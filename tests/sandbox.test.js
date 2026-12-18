@@ -1545,3 +1545,52 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   const cut = sbxHistory(many, { inputs: ['binary_sensor.m'], outputs: ['light.out'], autos: [], from, to, max: 3 });
   check('N12 cut at 3 changes: compared only up to the third (the light going off at 50 minutes, after it, isn\'t expected)', cut.cut && cut.until === from + 3 * M && JSON.stringify(cut.real['light.out'].map((x) => x.s)) === '["on"]', cut);
 })();
+
+// ---- 0.37.1, a third review: saved checks and replay that hung on the home as it is now
+(async () => {
+  const lib = require('./lib/board-lib');
+  const o = (live, items) => ({ states: live, items, tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  // (25) a captured switch toggles a light it didn't capture; expect it on
+  const tog = lib.cleanCheck({ id: 't1', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }], expect: [{ k: 'state', id: 'light.a', state: 'on' }] });
+  const togItems = [{ id: 'automation.tog', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], actions: [{ action: 'light.toggle', target: { entity_id: 'light.a' } }] } }];
+  const t1 = await lib.runCheck(tog, o({ 'switch.s': S('off'), 'light.a': S('off') }, togItems));
+  const t2 = await lib.runCheck(tog, o({ 'switch.s': S('off'), 'light.a': S('on') }, togItems));
+  // a counter it didn't capture, incremented; expect 2
+  const inc = lib.cleanCheck({ id: 't2', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }], expect: [{ k: 'state', id: 'counter.c', state: '2' }] });
+  const incItems = [{ id: 'automation.inc', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.c' } }] } }];
+  const c1 = await lib.runCheck(inc, o({ 'switch.s': S('off'), 'counter.c': S('1', { step: 1 }) }, incItems));
+  // a light it didn't capture, set on by the check, a trigger from off to on
+  const from = lib.cleanCheck({ id: 't3', at: 1000, start: {}, steps: [{ op: 'set', id: 'light.a', state: 'on' }], expect: [{ k: 'ran', id: 'automation.from' }] });
+  const fromItems = [{ id: 'automation.from', cfg: { triggers: [{ trigger: 'state', entity_id: 'light.a', from: 'off', to: 'on' }], actions: [] } }];
+  const f1 = await lib.runCheck(from, o({ 'light.a': S('off') }, fromItems));
+  // captured: a plain pass, run once more (nothing it didn't capture to turn)
+  const capd = lib.cleanCheck({ id: 't4', at: 1000, start: { 'switch.s': { state: 'off' }, 'light.a': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }], expect: [{ k: 'state', id: 'light.a', state: 'on' }] });
+  const k1 = await lib.runCheck(capd, o({ 'switch.s': S('off'), 'light.a': S('on') }, togItems));
+  const unc = (r, id) => !r.ok && r.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes(id));
+  check('0.37.1 a third review (25): an outcome that hangs on a state it didn\'t capture (a toggle, a count, a trigger\'s from) is unsure, the home either way (it passed or failed with no doubt said); captured, a pass',
+    unc(t1, 'light.a') && unc(t2, 'light.a') && unc(c1, 'counter.c') && unc(f1, 'light.a') && k1.ok, { t1: [t1.ok, t1.gaps], t2: [t2.ok, t2.gaps], c1: [c1.ok, c1.gaps], f1: [f1.ok, f1.gaps], k1: [k1.ok, k1.gaps] });
+  // (32) a time no date can hold: said for that check, the next one still runs
+  const res = [];
+  for (const at of [1e20, -1e20, 0]) {
+    const c = lib.cleanCheck({ id: 'tt', at, start: { 'light.a': { state: 'off' } }, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.a', state: 'off' }] });
+    try { const r = await lib.runCheck(c, o({ 'light.a': S('off') }, [])); res.push(r.ok ? 'ok' : r.gaps.some((g) => g.why === 'time') ? 'time' : 'other'); } catch (e) { res.push('threw'); }
+  }
+  check('0.37.1 a third review (32): a check\'s time out of range either way is said for it (it threw RangeError); the epoch runs', res.join() === 'time,time,ok', res);
+})();
+(async () => {
+  const { sbxHistory, sbxCompare } = require('./lib/board-lib');
+  // (26) a late first row whose last run is inside the period: a run, so an empty replay isn't "the same"
+  const id = 'automation.a';
+  const h = sbxHistory({ [id]: [{ s: 'on', lu: 110, a: { last_triggered: new Date(110000).toISOString() } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
+  const cmp = sbxCompare(h, []).find((r) => r.id === id);
+  // the same, agreeing so far but recorded only from later on: not "the same"
+  const h2 = sbxHistory({ [id]: [{ s: 'on', lu: 110, a: { last_triggered: new Date(90000).toISOString() } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
+  const cmp2 = sbxCompare(h2, []).find((r) => r.id === id);
+  // a run seen twice (two rows, one time) is one run
+  const h3 = sbxHistory({ [id]: [{ s: 'on', lu: 100, a: { last_triggered: null } }, { s: 'on', lu: 111, a: { last_triggered: new Date(110000).toISOString() } }, { s: 'on', lu: 112, a: { last_triggered: new Date(110000).toISOString() } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
+  check('0.37.1 a third review (26): a late first row\'s run in the period counts (an empty replay was "the same"); agreeing on a late one is "recorded part way", not the same; a run seen twice is one',
+    h.runs[id].length === 1 && cmp.same === false && cmp2.same === null && cmp2.recorded === 'partly' && h3.runs[id].length === 1, { runs: h.runs[id], cmp, cmp2, h3: h3.runs[id] });
+  // (27) an output with no rows starts unknown, not as it is today
+  const h4 = sbxHistory({}, { inputs: [], outputs: ['light.out'], autos: [], from: 100000, to: 120000 });
+  check('0.37.1 a third review (27): an output the recorder has nothing on starts unknown in the replay (it kept how it is today)', h4.start['light.out'] && h4.start['light.out'].state === 'unknown', h4.start);
+})();

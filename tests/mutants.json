@@ -13365,5 +13365,95 @@
   "replace": "        if cid in seen:\n            continue",
   "suite": "backend",
   "expect": "test_one_check_an_id|test_checks_moved_out_of_a_layout_are_never_lost"
+ },
+ {
+  "name": "checks: an outcome that hangs on a state not captured passes (0.37.1, a third review: 25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  if (first.touched.length && !first.gaps.some((g) => g.why === 'uncaptured')) {",
+  "replace": "  if (false) {",
+  "suite": "sandbox",
+  "expect": "\\(25\\)"
+ },
+ {
+  "name": "checks: a time no date can hold throws (0.37.1, a third review: 32)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  if (!Number.isFinite(new Date(c.at).getTime())) return {",
+  "replace": "  if (false) return {",
+  "suite": "sandbox",
+  "expect": "\\(32\\)"
+ },
+ {
+  "name": "replay: a late first row is taken as the start, its run lost (0.37.1, a third review: 26)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "if (i === 0 && at0(x)) { last = lt; return; }",
+  "replace": "if (i === 0) { last = lt; return; }",
+  "suite": "sandbox",
+  "expect": "\\(26\\)"
+ },
+ {
+  "name": "replay: agreeing on what was recorded only from later on is 'the same' (0.37.1, a third review: 26)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  const part = (id, x) => (h.known && h.known[id] === 'late' && x.same ? Object.assign(x, { same: null, recorded: 'partly' }) : x);",
+  "replace": "  const part = (id, x) => x;",
+  "suite": "sandbox",
+  "expect": "\\(26\\)"
+ },
+ {
+  "name": "replay: an output with no rows starts as it is today (0.37.1, a third review: 27)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "(ins.has(id) || outs.has(id))",
+  "replace": "ins.has(id)",
+  "suite": "sandbox",
+  "expect": "\\(27\\)"
+ },
+ {
+  "name": "health: a step turned off is a conflict (0.37.1, a third review: 28)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "  if (r.role !== 'action' || !r.svc || r.off) return null;",
+  "replace": "  if (r.role !== 'action' || !r.svc) return null;",
+  "suite": "health",
+  "expect": "\\(28\\): turned off"
+ },
+ {
+  "name": "health: a time trigger turned off is a cause (0.37.1, a third review: 28)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    if (!t || t.enabled === false || (t.trigger || t.platform) !== 'time') return;",
+  "replace": "    if (!t || (t.trigger || t.platform) !== 'time') return;",
+  "suite": "health",
+  "expect": "\\(28\\): turned off"
+ },
+ {
+  "name": "wiring: what is under a step turned off isn't marked (0.37.1, a third review: 28)",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "    if (off) offN++;\n",
+  "replace": "",
+  "suite": "health",
+  "expect": "\\(28\\)"
+ },
+ {
+  "name": "replace: a scene whose config couldn't be read is taken for YAML (0.37.1, a third review: 29)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "          if (sg.failed) { unread('scene', id); continue; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a third review: Replace says",
+  "expect": "\\(29\\)"
+ },
+ {
+  "name": "replace: a list of dashboards that couldn't be read is passed over (0.37.1, a third review: 29)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "        if (dl.failed) unread('dashboard', 'dash:list', T('rep_dash_list'));\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a third review: Replace says",
+  "expect": "\\(29\\)"
+ },
+ {
+  "name": "release: by hand from main, nothing checks Validate passed (0.37.1, a third review: 33)",
+  "file": ".github/workflows/release.yml",
+  "find": "          if [ \"${{ github.event_name }}\" = \"workflow_dispatch\" ]; then\n            passed=",
+  "replace": "          if [ \"${{ github.event_name }}\" = \"workflow_dispatch\" ] && [ \"${{ github.ref }}\" != \"refs/heads/main\" ]; then\n            passed=",
+  "suite": "static",
+  "expect": "release.yml: by hand"
  }
 ]

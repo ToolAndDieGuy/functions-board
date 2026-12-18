@@ -116,6 +116,8 @@ taken, nothing is changed.
 **What couldn't be read.** If Home Assistant doesn't answer for an automation, a helper or a dashboard while Replace
 looks through them, it isn't passed over: it's listed under **To change by hand** as "couldn't be read just now", since
 it may use what you're replacing. Scan again to look once more. Every helper is asked about, however many there are.
+A scene whose config couldn't be read is listed the same way (never taken for one set up in YAML), and so is the list
+of your dashboards if it couldn't be read: the default dashboard is still looked through.
 
 ## What it can't change
 

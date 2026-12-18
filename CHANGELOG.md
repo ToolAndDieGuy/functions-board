@@ -188,6 +188,15 @@ saved check, which automations are on, what uses something) says what it couldn'
   holding both old and new kinds of saved version keeps both. A snapshot being written is no longer shown before it
   is kept, and the snapshot taken on opening the board is looked for before it stands for your first change (deleted
   on another board, it stood for nothing).
+- **What the board tells you depends on what it saw.** A saved check whose outcome hung on something it didn't
+  capture (a light it toggles, a counter, a trigger's "from") passed or failed on how your home is now; it is run a
+  second time with that turned the other way, and says it's unsure when the outcome changes. A replay from history
+  lost an automation's run when its first recorded row came part way through, and then called an empty replay "the
+  same"; agreeing with what was recorded only part way is now said as that. What a function changes starts unknown
+  when the recorder has nothing on it. A trigger or step turned off no longer makes a conflict. Replace says when a
+  scene's config or the list of dashboards couldn't be read. A saved check with a damaged time is said for that
+  check alone (it stopped every check after it).
+- **Releasing by hand from `main`** now needs Validate to have passed on that commit, as from a branch.
 - **Template Studio** could give a new helper's label and spec to an older sensor of the same name when Home Assistant
   registered the new one late. It now waits for the entity the new helper's own setup made, and says so.
 

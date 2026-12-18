@@ -266,8 +266,8 @@ test('problems', async ({ browser }) => {
   await fbq(page, '.pchip').click(); await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
   await snap(page, 'problems drawer');
   // (0.37.0) the function's Checks tab, beside it: one check that passes and one that fails
-  await el(page, (b) => b._setChecks(b._data.ui.current, [{ id: 'snok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
-    { id: 'snbad', name: 'Expects the wrong thing', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
+  await el(page, (b) => b._setChecks(b._data.ui.current, [{ id: 'snok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'snbad', name: 'Expects the wrong thing', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
   await fbq(page, '.drawer .ibar.ifn [data-act="insp-tab"][data-v="checks"]').click();
   await until(() => el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.fchk .ckr')]; return (r.length === 2 && r.every((x) => !x.classList.contains('ck-none'))) || null; }), 15000);
   await page.waitForTimeout(300);

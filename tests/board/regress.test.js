@@ -1848,7 +1848,7 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   const garage = await openFn(page, /garage/i);
   const D = (fn, arg) => el(page, fn, arg);
   await D((b, label) => {
-    b._layout(label).checks = [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [],
+    b._layout(label).checks = [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [],
       steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }],
       expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }, { k: 'ran', id: 'automation.garage_start_open_timer' }] }];
   }, garage);
@@ -5446,8 +5446,8 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   // the garage has two saved checks: one passes, one doesn't (each with the sun it reads captured, as a check saved
   // from a run has since 0.37.2: what it didn't capture makes it unsure)
   await el(page, (b, label) => b._setChecks(label, [
-    { id: 'hhok', name: 'Door left open starts the timer', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
-    { id: 'hhbad', name: 'Expects the wrong thing', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
+    { id: 'hhok', name: 'Door left open starts the timer', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'hhbad', name: 'Expects the wrong thing', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
   ]), garage);
   await el(page, (b) => b._renderList());
   // (answers and events can come late: the board has heard of everything above before Home health reads it)
@@ -8393,8 +8393,8 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   const garage = await openFn(page, /garage/i);
   const K = 'automation.garage_left_open';
   await el(page, (b, label) => b._setChecks(label, [
-    { id: 'fpok', name: 'Door left open starts the timer', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
-    { id: 'fpbad', name: 'Expects the wrong thing', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
+    { id: 'fpok', name: 'Door left open starts the timer', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'fpbad', name: 'Expects the wrong thing', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
   ]), garage);
   const at = () => el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.ibar.ifn .itabs'); return { mode: b._dw.state ? b._dw.state.mode : null, title: (d.querySelector('.dtitle') || {}).textContent,
     tabs: t ? [...t.querySelectorAll('[role="tab"]')].map((x) => x.dataset.v + (x.getAttribute('aria-selected') === 'true' ? '*' : '') + (x.querySelector('.fbn') ? '(' + x.querySelector('.fbn').textContent + ')' : '')).join() : null,
@@ -8691,7 +8691,7 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   const nav = await el(page, (b) => [...b._$.list.querySelectorAll('.lnav [data-act]')].map((x) => x.dataset.act));
   check('0.37.0 Sort into functions (the import) is in the left column, after Home', nav.indexOf('import') === nav.indexOf('go-home') + 1 && nav.includes('hh-open'), nav);
   // the sandbox: saved checks are a tab; Save as a check is beside Undo once something was done
-  await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
+  await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
   await el(page, (b) => b._lensGo('sandbox'));
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
@@ -11570,5 +11570,25 @@ test('0.37.1 a third review: Save over a version someone else saved over since i
   const said = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.aval'); return x && /saved over/.test(x.textContent) ? x.textContent : null; }), 8000).catch(() => null);
   const kept = await ws(page, { type: 'functions_board/version_get', label: garage, version_id: v.id });
   check('0.37.1 a third review (23): an older Save over is refused and said (it wrote over the other person\'s), theirs kept, description untouched', !!said && kept.print === 'theirs' && kept.snapshot.layout.note === 'theirs' && (kept.desc || '') === '', { said, print: kept.print, desc: kept.desc });
+  await ctx.close();
+});
+test('0.37.1 a third review: Replace says what it couldn\'t look through: a scene\'s config, the list of dashboards', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/scene\/config/, /lovelace\/dashboards\/list/];
+  await setMode(page, 'full');
+  await repNew(fake);
+  // a scene made in the editor, whose config read fails; and the list of dashboards refused
+  await fake.setState('scene.fb_evening', 'unknown', { friendly_name: 'Evening', id: 'fbscene1', entity_id: ['cover.garage_door'] });
+  fake.sceneCfgs = { fbscene1: { id: 'fbscene1', name: 'Evening', entities: { 'cover.garage_door': { state: 'closed' } } } };
+  fake.faults = [{ how: 'dropped', on: (k, m) => k === 'api' && m.method === 'GET' && m.path === 'config/scene/config/fbscene1' }, { how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'lovelace/dashboards/list' }];
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'home' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const man = await el(page, (b) => (b._rep.plan.manual || []).map((x) => [x.kind, x.id, x.reason]));
+  const lookedDefault = fake.calls.some((c) => c.kind === 'ws' && c.type === 'lovelace/config' && (c.msg.url_path == null));
+  check('0.37.1 a third review (29): a scene whose config couldn\'t be read is listed as not read (it was taken for YAML, or passed over), and so is the list of dashboards; the default dashboard is still looked through',
+    man.some(([k, id, why]) => k === 'scene' && id === 'scene.fb_evening' && why === 'unread') && man.some(([k, id, why]) => k === 'dashboard' && id === 'dash:list' && why === 'unread') && lookedDefault, { man, lookedDefault });
   await ctx.close();
 });

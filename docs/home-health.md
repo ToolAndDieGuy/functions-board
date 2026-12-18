@@ -59,6 +59,8 @@ cover and another closes it, both at 07:00.
 - Two automations turning a light on and off from *different* causes (motion detected, motion cleared) is the usual
   pattern and isn't a conflict.
 - Templates, toggles and values worked out at run time are left out: the board can't know what they'll do.
+- A trigger or step turned off (in Home Assistant's editor, or a sequence or branch it is in) does nothing, so it is no
+  conflict. What it names still counts when you delete something.
 - Their conditions may keep them apart: then it's fine. Within one function, the same conflict is one of its
   [problems](problems.md#what-it-finds), where you can dismiss it.
 

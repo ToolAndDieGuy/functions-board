@@ -50,10 +50,15 @@ jobs:
           if printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(a|b|rc)[0-9]+$'; then pre=yes; else pre=no; fi
           echo "pre=$pre" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.ref }}" != "refs/heads/main" ]; then
-            # from a branch: only a pre-release, and only of a commit Validate has passed on
+            # from a branch: only a pre-release
             if [ "$pre" != "yes" ]; then echo "::error::$v is not a pre-release version (0.37.0b1), and only main publishes a release"; exit 1; fi
+          fi
+          # (0.37.1, a third review: 33) by hand, from main as from a branch: only a commit Validate has passed on (from
+          # main, by hand, nothing checked it), and from main only its tip
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             passed=$(gh run list --workflow validate.yml --commit "$(git rev-parse HEAD)" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
             if [ "${passed:-0}" -lt 1 ]; then echo "::error::Validate has not passed on $(git rev-parse --short HEAD) yet: wait for it, then run this again"; exit 1; fi
+            if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then echo "::error::main has moved on since $(git rev-parse --short HEAD): run this again on its tip"; exit 1; fi
           fi
           if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "out=yes" >> "$GITHUB_OUTPUT"; echo "v$v is out already"; else echo "out=no" >> "$GITHUB_OUTPUT"; fi
       - name: Its notes, from the CHANGELOG

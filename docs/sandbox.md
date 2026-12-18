@@ -170,7 +170,9 @@ shows:
 
 - Something the recorder has from the start is the state it starts in. Something recorded only from later on starts
   **unknown**, and its first recorded state is replayed as a change at its time. The result lists these ("Recorded only
-  from later on").
+  from later on"). What the function changes starts unknown too when the recorder has nothing on it then: a toggle or
+  a count is never worked out from how it is today. An automation whose first row is part way through still has the
+  run that row shows counted, and agreeing with what was recorded only part way is said as that, not as "the same".
 - Each change is the whole state as it was recorded: an attribute that went away is gone here too.
 - Something the recorder has nothing on is **not known**: it isn't compared, and the result says so rather than "the
   same".
@@ -275,6 +277,9 @@ and what came of it: you tick which outcomes it expects (the door ends closed, "
 automation is stopped by its conditions, or doesn't run).
 
 The board replays every check on the function's current configs whenever they change and when you open the function.
+A check that reads something it didn't capture (a light it toggles, a counter it counts on, a state a trigger starts
+from) is run a second time with that turned the other way: if the outcome then differs, it depended on your home as
+it is now, and the check is **unsure**, saying so, never a pass or a fail on that alone.
 A check that stops passing becomes a red **problem** saying what happened instead. It's a regression test for a part of
 your home, and like the sandbox it never touches your devices.
 

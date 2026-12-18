@@ -686,8 +686,12 @@ export const replacePart = {
         const sceneIds = Object.keys(this._hass.states).filter((k) => k.startsWith('scene.') && (r.scope === 'home' || (r.fn && ((this._entMap.get(k) || {}).labels || []).includes(r.fn))));
         for (const id of sceneIds) {
           const st = this._hass.states[id], sid = st && st.attributes && st.attributes.id;
-          const probe = sid != null ? await this._api('GET', `config/scene/config/${encodeURIComponent(sid)}`, undefined, { optional: 'a scene set up in YAML has no stored config to read', fallback: null }) : null;
+          // (0.37.1, a third review: 29) not there (set up in YAML) is told apart from a read that failed: that one is
+          // listed as not read, never taken for YAML or passed over
+          const sg = sid != null ? await strict((o) => this._api('GET', `config/scene/config/${encodeURIComponent(sid)}`, undefined, o)) : { v: null };
           if (!live()) return;
+          if (sg.failed) { unread('scene', id); continue; }
+          const probe = sg.v;
           if (probe && typeof probe === 'object') {
             const res = replaceInConfig(probe, cfgEntityMap, deviceMap, cfgOpts);
             if (res.conflicts && res.conflicts.length) manual.push({ kind: 'scene', id, name: this._nameOf(id), hits: res.entityHits + res.deviceHits, places: res.places, reason: 'conflict', conflicts: [...new Set(res.conflicts.map((c) => c.key))] });
@@ -758,8 +762,12 @@ export const replacePart = {
         });
 
         // 3b. 0.20.1: dashboards, read only: cards that name it are listed to change by hand (the board never writes them)
-        const dashes = await this._ws({ type: 'lovelace/dashboards/list' }, { optional: 'dashboards are only listed, never needed', fallback: [] });
+        // (0.37.1, a third review: 29) a list of dashboards that couldn't be read is said (the others couldn't be looked
+        // through); the default one still is
+        const dl = await strict((o) => this._ws({ type: 'lovelace/dashboards/list' }, o));
         if (!live()) return;
+        if (dl.failed) unread('dashboard', 'dash:list', T('rep_dash_list'));
+        const dashes = dl.v;
         const devIds = Object.keys(deviceMap);
         for (const d of [{ url_path: null, title: T('rep_dash_default') }].concat(Array.isArray(dashes) ? dashes : [])) {
           const dg = await strict((o) => this._ws({ type: 'lovelace/config', url_path: d.url_path }, o));
