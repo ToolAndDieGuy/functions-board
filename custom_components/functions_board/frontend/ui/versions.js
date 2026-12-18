@@ -773,8 +773,10 @@ export const versionsPart = {
           const there = !!live && (hLists.get(it.dom) || []).some((x) => x.id === liveUid), hid = String(there ? liveUid : it.id);
           const key = `helper:${it.dom}:${hid}`;
           // (0.37.1) with the entity id it had: made again, it gets that back before any config naming it is saved
-          target[key] = Object.assign({ dom: it.dom, id: hid, cfg }, there ? {} : { entity_id: k });
-          if (there) now[key] = { dom: it.dom, id: hid, cfg: plan.read[k] || null };  // there now: updated, not made again
+          // (0.37.1, a second review: B3) and, there or not, the entity id the version's configs name it by: one whose
+          // update Home Assistant refuses holds what names it, as one that can't be made again does
+          target[key] = { dom: it.dom, id: hid, cfg, entity_id: k };
+          if (there) now[key] = { dom: it.dom, id: hid, cfg: plan.read[k] || null, entity_id: k };  // there now: updated, not made again
           keyOf.set(key, k);
         } else fail(name(k), 'unsupported domain: ' + it.dom, 'not', k);
       }

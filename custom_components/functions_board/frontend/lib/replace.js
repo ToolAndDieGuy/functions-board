@@ -122,6 +122,33 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
   return { config, changed: entityHits > 0 || deviceHits > 0, entityHits, deviceHits, places: [...places], conflicts, hits };
 }
 
+// (0.37.1, a second review: B4) the change from `from` to `to`, made on `now` (what is there now) only where `now` is
+// still as `from` had it: a box moved, a check added or edited by another board since is kept. Things with an id in a
+// list are matched by it; other lists go whole. → { value, kept: how many places were left as they are now }
+export function mergeOnto(now, from, to) {
+  let kept = 0;
+  const same = (a, b) => canon(a) === canon(b), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const byId = (a) => Array.isArray(a) && a.every((x) => obj(x) && x.id != null);
+  const go = (n, f, t) => {
+    if (same(f, t) || same(n, t)) return n;
+    if (same(n, f)) return t;
+    if (byId(n) && byId(f) && byId(t)) {
+      const fm = new Map(f.map((x) => [x.id, x])), tm = new Map(t.map((x) => [x.id, x])), out = [];
+      n.forEach((x) => { const v = go(x, fm.get(x.id), tm.get(x.id)); if (v !== undefined) out.push(v); });
+      t.forEach((x) => { if (!fm.has(x.id) && !n.some((y) => y.id === x.id)) out.push(x); });
+      return out;
+    }
+    if (obj(n) && obj(f) && obj(t)) {
+      const out = Object.assign({}, n);
+      new Set([...Object.keys(f), ...Object.keys(t)]).forEach((k) => { const v = go(n[k], f[k], t[k]); if (v === undefined) delete out[k]; else out[k] = v; });
+      return out;
+    }
+    kept += 1;
+    return n;
+  };
+  return { value: go(now, from, to), kept };
+}
+
 // Remap a function's layout (node positions, keep/paused lists, builder specs, saved test tools, and stale problem dismissals).
 export function replaceInLayout(layout, entityMap, deviceMap) {
   if (!layout || typeof layout !== 'object') return { layout, changed: false };

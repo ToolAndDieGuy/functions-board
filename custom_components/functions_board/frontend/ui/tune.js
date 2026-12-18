@@ -1940,7 +1940,13 @@ export const tunePart = {
         // (0.37.1, N29) a step whenever the recorder holds a write: one whose answer never came is in it (it may have
         // been made) though nothing here is known to be saved. It was dropped while only `done` was looked at
         kept = this._keep(rec, { label: c.label, text: named ? T('tune_step_preset', { name: pre.name, fnName: this._fnName(c.label) }) : done.length === 1 ? T('tune_step', { name: done[0].name }) : done.length ? T('tune_step_fn', { n: done.length, fnName: this._fnName(c.label) }) : T('tune_step', { name: failed ? failed.name : this._fnName(c.label) }) });
-        done.forEach((t) => { t.base = t.saved; delete t.saved; S.drafts.delete(t.key); });
+        // (0.37.1, a second review: H3) a later change kept when the panel was left while this was saving stays, on what
+        // was saved (with the pin moves still to come); only the change saved goes
+        done.forEach((t) => {
+          const d = S.drafts.get(t.key);
+          if (d && d.draft !== t.saved) S.drafts.set(t.key, { base: t.saved, draft: d.draft, rekeys: t.rekeys }); else S.drafts.delete(t.key);
+          t.base = t.saved; delete t.saved;
+        });
       }
       S.review = false;
       S.preset = null;

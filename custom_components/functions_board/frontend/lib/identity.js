@@ -44,8 +44,15 @@ export function liveId(saved, ents, has) {
 
 // Does a config name this entity id? As a whole id, wherever it is written: a target, a trigger, inside a template.
 // (`light.kitchen` is not named by `light.kitchen_2` or `xlight.kitchen`; `states.light.kitchen.state` names it.)
+// (0.37.1, a second review: B3) also in a template's subscript form, states.input_boolean['permission'] (either
+// quote), as Replace reads it: a key or any string of the config
 export function namesId(cfg, entityId) {
   if (cfg == null || !entityId) return false;
-  const esc = String(entityId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^A-Za-z0-9_.]|\\bstates\\.)${esc}($|[^A-Za-z0-9_])`).test(JSON.stringify(cfg));
+  const id = String(entityId), dot = id.indexOf('.');
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const whole = new RegExp(`(^|[^A-Za-z0-9_.]|\\bstates\\.)${esc(id)}($|[^A-Za-z0-9_])`);
+  const sub = dot > 0 ? new RegExp(`(^|[^A-Za-z0-9_.])states\\.${esc(id.slice(0, dot))}\\[\\s*(['"])${esc(id.slice(dot + 1))}\\2\\s*\\]`) : null;
+  const hit = (x) => whole.test(x) || (!!sub && sub.test(x));
+  const walk = (v) => (typeof v === 'string' ? hit(v) : Array.isArray(v) ? v.some(walk) : !!v && typeof v === 'object' && Object.entries(v).some(([k, x]) => hit(k) || walk(x)));
+  return walk(cfg);
 }

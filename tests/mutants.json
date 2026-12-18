@@ -11489,7 +11489,7 @@
  {
   "name": "put back: a part not done is a toast again (0.37.1)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => n.why === 'id_taken')) { this._toast(said); return; }",
+  "find": "      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => ['id_taken', 'labels_held', 'board_taken'].includes(n.why))) { this._toast(said); return; }",
   "replace": "      if (said) { this._toast(said); return; }",
   "suite": "board-regress",
   "expect": "0.37.1 not all put back: a list",
@@ -11563,8 +11563,8 @@
  {
   "name": "identity: a part of a longer entity id counts as named (0.37.1)",
   "file": "custom_components/functions_board/frontend/lib/identity.js",
-  "find": "${esc}($|[^A-Za-z0-9_])`)",
-  "replace": "${esc}`)",
+  "find": "  const whole = new RegExp(`(^|[^A-Za-z0-9_.]|\\\\bstates\\\\.)${esc(id)}($|[^A-Za-z0-9_])`);",
+  "replace": "  const whole = new RegExp(`(^|[^A-Za-z0-9_.]|\\\\bstates\\\\.)${esc(id)}`);",
   "suite": "identity",
   "expect": "namesId: not a part of a longer id"
  },
@@ -11603,7 +11603,7 @@
  {
   "name": "restore: a config naming an id that is another's now is ticked to save (0.37.1, N49)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "    if (taken.length) Object.assign(s, { how: 'manual', why: 'needs_id', tick: false, ids: taken.map((h) => h.idTaken) });\n",
+  "find": "    if (taken.length) Object.assign(s, { how: 'manual', why: 'needs_id', tick: false, ids: taken });\n",
   "replace": "",
   "suite": "restore",
   "expect": "N49 its entity id already another thing's when the plan is made"
@@ -11611,8 +11611,8 @@
  {
   "name": "restore: a template naming the helper isn't seen to need it (0.37.1, N49)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": ".concat(helperMake.filter((h) => h.entity && namesId(cfg, h.entity)).map((h) => h.key));",
-  "replace": ".concat(helperMake.filter((h) => h.entity && JSON.stringify(cfg).includes('\"' + h.entity + '\"')).map((h) => h.key));",
+  "find": ".concat(helperPut.filter((h) => h.entity && namesId(cfg, h.entity)).map((h) => h.key));",
+  "replace": ".concat(helperPut.filter((h) => h.entity && JSON.stringify(cfg).includes('\"' + h.entity + '\"')).map((h) => h.key));",
   "suite": "restore",
   "expect": "N49 the plan: a config that names a helper being made again needs it"
  },
@@ -11987,15 +11987,15 @@
  {
   "name": "homesnap: a recovery point stands though something changed since (0.37.1, N09)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
-  "replace": "    if (this.lastAt && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
+  "find": "      if (at && at.gen === this._gen && at.id && await this._kept(at.id) && this.lastAt === at && at.gen === this._gen) return { at: at.at, kept: true };",
+  "replace": "      if (at && at.id && await this._kept(at.id)) return { at: at.at, kept: true };",
   "suite": "homesnap",
   "expect": "N09 fresh: anything heard since, another is taken"
  },
  {
   "name": "homesnap: a recovery point is always taken again (0.37.1, N09)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
+  "find": "      if (at && at.gen === this._gen && at.id && await this._kept(at.id) && this.lastAt === at && at.gen === this._gen) return { at: at.at, kept: true };",
   "replace": "",
   "suite": "homesnap",
   "expect": "N09 fresh: nothing heard to change since, the newest stands"
@@ -12765,8 +12765,8 @@
  {
   "name": "homesnap: a recovery point stands without looking whether it is kept (0.37.1, a review: R8)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
-  "replace": "    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };",
+  "find": "      if (at && at.gen === this._gen && at.id && await this._kept(at.id) && this.lastAt === at && at.gen === this._gen) return { at: at.at, kept: true };",
+  "replace": "      if (at && at.gen === this._gen) return { at: at.at, kept: true };",
   "suite": "homesnap",
   "expect": "R8 fresh: deleted on another board"
  },
@@ -12902,5 +12902,156 @@
   "suite": "board-regress",
   "expect": "moved while it runs",
   "only": "layout moved since the review"
+ },
+ {
+  "name": "identity: a template's subscript form doesn't name an entity (0.37.1, a second review: B3)",
+  "file": "custom_components/functions_board/frontend/lib/identity.js",
+  "find": "  const hit = (x) => whole.test(x) || (!!sub && sub.test(x));",
+  "replace": "  const hit = (x) => whole.test(x);",
+  "suite": "identity",
+  "expect": "B3 namesId: states.domain"
+ },
+ {
+  "name": "restore: an entity renamed since doesn't hold what names its old id (0.37.1, a second review: B3)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "    if ((n && !it(n)) || elsewhere.length) moved.add(eid);",
+  "replace": "",
+  "suite": "restore",
+  "expect": "B3 an entity renamed since, another thing at its old id"
+ },
+ {
+  "name": "restore: what's there now stands for the whole registry (0.37.1, a second review: B3)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "    const elsewhere = o.ents ? sameIdentity(o.ents, dom, t.platform, t.unique_id).filter((e) => e.entity_id !== eid)",
+  "replace": "    const elsewhere = false ? sameIdentity(o.ents, dom, t.platform, t.unique_id).filter((e) => e.entity_id !== eid)",
+  "suite": "restore",
+  "expect": "B3 ... renamed since with nothing at its old id"
+ },
+ {
+  "name": "restore: a helper's update isn't needed by what names it (0.37.1, a second review: B3)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "  const helperPut = steps.filter((s) => s.kind === 'helper' && (s.how === 'make' || s.how === 'update'));",
+  "replace": "  const helperPut = steps.filter((s) => s.kind === 'helper' && s.how === 'make');",
+  "suite": "restore",
+  "expect": "B3 a helper refused its update"
+ },
+ {
+  "name": "restore: the board's data moved to a label's new id drops what is there (0.37.1, a second review: H4)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "          Object.keys(src).forEach((l) => { const to = labels[l] || l; if (to !== l && to in src) taken.push(l); });",
+  "replace": "",
+  "suite": "restore",
+  "expect": "H4 a label back under an id the board"
+ },
+ {
+  "name": "restore: an entity's labels go back with a label not made again (0.37.1, a second review: H4)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "        const lheld = (s.labelNeeds || []).filter((k) => !done.includes(k));\n        if (lheld.length) notes.push(",
+  "replace": "        const lheld = [];\n        if (lheld.length) notes.push(",
+  "suite": "restore",
+  "expect": "H4 an entity's label not made again"
+ },
+ {
+  "name": "homesnap: a change heard while the list is read doesn't count (0.37.1, a second review: B5)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "      if (at && at.gen === this._gen && at.id && await this._kept(at.id) && this.lastAt === at && at.gen === this._gen) return { at: at.at, kept: true };",
+  "replace": "      if (at && at.gen === this._gen && at.id && await this._kept(at.id)) return { at: at.at, kept: true };",
+  "suite": "homesnap",
+  "expect": "B5 fresh: a change heard while it is looked up"
+ },
+ {
+  "name": "homesnap: two batches at once take a snapshot each (0.37.1, a second review: B5)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "      if (!this._freshing) break;",
+  "replace": "      break;",
+  "suite": "homesnap",
+  "expect": "B5 fresh: two batches at once share one new snapshot"
+ },
+ {
+  "name": "homesnap: the snapshot changes stand on, deleted here, still stands (0.37.1, a second review: B5)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this._first && this._firstSettled && !this.lastAt) { this._first = null; this._opened = null; }",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "B5 the snapshot the session's changes stood on, deleted here"
+ },
+ {
+  "name": "homesnap: the snapshot changes stand on is never looked for again (0.37.1, a second review: B5)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "      if (!(await this._kept(this.lastAt.id))) { this._first = null; this._opened = null; this.lastAt = null; }",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "B5 ... deleted on another board or let go"
+ },
+ {
+  "name": "replace: the board's layouts are written as the scan had them (0.37.1, a second review: B4)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "          if (lr && lr.changed) { this._data.layouts[lid] = lr.layout;",
+  "replace": "          if (lr && lr.changed) { this._data.layouts[lid] = (p.layouts.find((x) => x.label === lid) || {}).after || lr.layout;",
+  "suite": "board-regress",
+  "expect": "Replace written while another board moved the box",
+  "only": "another board.s change to the layout and checks"
+ },
+ {
+  "name": "replace: Undo puts the layouts back as they were before it, whatever came since (0.37.1, a second review: B4)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "            doneLayouts.forEach((x) => { this._data.layouts[x.label] = mergeOnto(this._data.layouts[x.label] || null, x.after, x.before).value; });",
+  "replace": "            doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.before; });",
+  "suite": "board-regress",
+  "expect": "its Undo takes back only what it did",
+  "only": "another board.s change to the layout and checks"
+ },
+ {
+  "name": "replace: Undo puts the checks back as they were before it, whatever came since (0.37.1, a second review: B4)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksOf(x.label) || [], x.after, x.before).value || []); });",
+  "replace": "            doneChecks.forEach((x) => { this._setChecks(x.label, x.before); });",
+  "suite": "board-regress",
+  "expect": "its Undo takes back only what it did",
+  "only": "another board.s change to the layout and checks"
+ },
+ {
+  "name": "tune: a change kept when Edit was left during a save is dropped by the save (0.37.1, a second review: H3)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "          if (d && d.draft !== t.saved) S.drafts.set(t.key, { base: t.saved, draft: d.draft, rekeys: t.rekeys }); else S.drafts.delete(t.key);",
+  "replace": "          S.drafts.delete(t.key);",
+  "suite": "board-regress",
+  "expect": "left while saving",
+  "only": "left while a save is on its way"
+ },
+ {
+  "name": "health: a logbook with nothing for a run this week is a week of evidence (0.37.1, a second review: M1)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "          if (!mine.length) { it.recorded = false; return; }",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "watched a day, the logbook empty",
+  "only": "0.37.0 Templates not true"
+ },
+ {
+  "name": "replace: mergeOnto writes over what changed since (0.37.1, a second review: B4)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "    if (same(f, t) || same(n, t)) return n;\n    if (same(n, f)) return t;",
+  "replace": "    if (same(f, t) || same(n, t)) return n;\n    return t;",
+  "suite": "replace",
+  "expect": "B4 mergeOnto: a box moved by another board"
+ },
+ {
+  "name": "versions: a template's subscript form of a moved helper isn't seen (0.37.1, a second review: B3)",
+  "file": "custom_components/functions_board/frontend/lib/identity.js",
+  "find": "  const hit = (x) => whole.test(x) || (!!sub && sub.test(x));",
+  "replace": "  const hit = (x) => whole.test(x);",
+  "suite": "board-regress",
+  "only": "a template naming a moved helper as states",
+  "expect": "a template naming the moved helper as states"
+ },
+ {
+  "name": "versions: what names a helper whose update is refused is saved (0.37.1, a second review: B3)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          target[key] = { dom: it.dom, id: hid, cfg, entity_id: k };\n          if (there) now[key] = { dom: it.dom, id: hid, cfg: plan.read[k] || null, entity_id: k };",
+  "replace": "          target[key] = Object.assign({ dom: it.dom, id: hid, cfg }, there ? {} : { entity_id: k });\n          if (there) now[key] = { dom: it.dom, id: hid, cfg: plan.read[k] || null };",
+  "suite": "board-regress",
+  "only": "a template naming a moved helper as states",
+  "expect": "the helper's update refused"
  }
 ]

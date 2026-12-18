@@ -70,3 +70,12 @@ const of = (saved) => identify(saved, ents, has);
   check('namesId: not a part of a longer id, nor one never written', !namesId(cfg, 'light.kitchen') && !namesId(cfg, 'boolean.guest') && !namesId(cfg, 'sensor.power_2') && !namesId(cfg, 'light.attic') && !namesId(null, 'light.attic'));
   check('namesId: an id written as states.<domain>.<name> is named too', namesId(cfg, 'light.hall'));
 }
+{
+  // (0.37.1, a second review: B3) a template's subscript form names an entity too, with either quote; an id only alike doesn't
+  const tpl = (t) => ({ conditions: [{ condition: 'template', value_template: t }] });
+  check('B3 namesId: states.domain[\'object\'] and states.domain["object"] name it; states.domain[\'object_2\'] and a name in a longer id don\'t',
+    namesId(tpl("{{ states.input_boolean['permission'].state }}"), 'input_boolean.permission') && namesId(tpl('{{ states.input_boolean["permission"].state }}'), 'input_boolean.permission')
+    && namesId(tpl("{{ states.input_boolean[ 'permission' ] }}"), 'input_boolean.permission')
+    && !namesId(tpl("{{ states.input_boolean['permission_2'].state }}"), 'input_boolean.permission') && !namesId(tpl("{{ states.xinput_boolean['permission'] }}"), 'input_boolean.permission')
+    && namesId({ entities: { 'input_boolean.permission': { state: 'on' } } }, 'input_boolean.permission'));
+}

@@ -405,7 +405,11 @@ export const healthPart = {
         if (!live()) return null;
         part.forEach((it) => {
           if (!rows) { it.recorded = false; it.first = null; it.created = null; missed++; return; }
-          const t = rows.filter((r) => r.entity_id === it.id && typeof r.source === 'string' && r.source.endsWith(VIA_TEMPLATE)).reduce((m, r) => Math.max(m, r.when * 1000), 0);
+          // (0.37.1, a second review: M1) it ran this week, and the logbook has nothing for it: the logbook doesn't cover
+          // it (kept for less, or left out), so its week isn't known from there (only from what the integration watched)
+          const mine = rows.filter((r) => r.entity_id === it.id);
+          if (!mine.length) { it.recorded = false; return; }
+          const t = mine.filter((r) => typeof r.source === 'string' && r.source.endsWith(VIA_TEMPLATE)).reduce((m, r) => Math.max(m, r.when * 1000), 0);
           if (t) it.last = Math.max(it.last || 0, t);
         });
       }

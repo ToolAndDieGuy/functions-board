@@ -274,6 +274,36 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const last = calls.filter((x) => x.kind === 'ws' && x.a[0].type === 'functions_board/snapshot_take').pop().a[0];
     check('N09 ... with its cause', last.reason === 'write' && last.what === 'version.restore', last);
   }
+  // ---- 0.37.1, a second review of the release (B5): the snapshot a change stands on, deleted or let go, is taken again;
+  // one heard to change while its list is read doesn't stand; two batches at once share one new snapshot
+  {
+    const { snaps, calls, clock, kept } = pretend();
+    const takes = () => calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').length;
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    await snaps.delete(kept[kept.length - 1]);
+    snaps.heard(); clock.t += 60 * 60 * 1000;
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    check('B5 the snapshot the session\'s changes stood on, deleted here: the next change takes one of now (it kept standing on the deleted one)', takes() === 2, takes());
+    kept.splice(0, kept.length);
+    clock.t += 6 * 60 * 1000;
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    check('B5 ... deleted on another board or let go: looked at once in a while, and taken again', takes() === 3, takes());
+    clock.t += 60 * 1000;
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    check('B5 ... still kept: nothing more is taken, and the list isn\'t asked at every change', takes() === 3 && calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshots').length === 1, takes());
+  }
+  {
+    let during = null;
+    const { snaps, calls } = pretend({ state: () => 'yes', ws: (m) => { if (m.type === 'functions_board/snapshots' && during) { during(); during = null; } return undefined; } });
+    const takes = () => calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').length;
+    await snaps.fresh('replace');
+    during = () => snaps.heard();
+    const a = await snaps.fresh('replace');
+    check('B5 fresh: a change heard while it is looked up in the list: another is taken (it stood, of before the change)', takes() === 2 && a.kept === false, { a, takes: takes() });
+    snaps.heard();
+    const [x, y] = await Promise.all([snaps.fresh('replace'), snaps.fresh('version.restore')]);
+    check('B5 fresh: two batches at once share one new snapshot', takes() === 3 && x.at === y.at, { x, y, takes: takes() });
+  }
   // ---- 0.37.1, a review of the release (R8): the newest stands only while it is still kept
   {
     let failList = false;
