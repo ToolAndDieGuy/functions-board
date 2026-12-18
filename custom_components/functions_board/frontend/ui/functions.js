@@ -320,7 +320,23 @@ export const functionsPart = {
         return undefined;
       }
     },
-    async _deleteFnPlan(label, withItems, name, still) {
+    // (0.37.1, a third review: 07) the final deletion set (d.plan, ticked) against what uses each piece now: → Map(id →
+    // why it stays) for what something not deleted uses; what may go gets p.usedBy (its users among what goes, deleted
+    // before it). null: the uses couldn't be read
+    async _delFinalHold(d) {
+      const read = await this._impactRead();
+      if (!read) return null;
+      const idsOf = (p) => (p.id.startsWith('device:') ? [p.id].concat(this._ents.filter((e) => e.device_id === p.id.slice(7)).map((e) => e.entity_id)) : [p.id].concat(p.siblings || []));
+      const going = new Set(d.plan.flatMap(idsOf)), hold = new Map();
+      d.plan.forEach((p) => {
+        const ids = idsOf(p), imp = this._impactFor(read, ids, going), why = this._sharedWhy(p, d.label, [...going], imp);
+        if (why) { hold.set(p.id, why); return; }
+        const own = new Set(ids);
+        p.usedBy = [...new Set(this._impactFor(read, ids, own).users.filter((u) => going.has(u.who) && !own.has(u.who)).map((u) => u.who))];
+      });
+      return hold;
+    },
+    async _deleteFnPlan(label, withItems, name, still, hold) {
       const m = this._$.modal;
       await this._loadRegistries();
       const ents = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id);
@@ -338,6 +354,7 @@ export const functionsPart = {
           const ids = p.id.startsWith('device:') ? [p.id].concat(this._ents.filter((e) => e.device_id === p.id.slice(7)).map((e) => e.entity_id)) : [p.id].concat(p.siblings || []);
           const imp = read ? this._impactFor(read, ids, mine) : null, why = this._sharedWhy(p, label, ents, imp);
           if (why) Object.assign(p, { can: false, kept: true, why });
+          else if (hold && hold.has(p.id)) Object.assign(p, { can: false, kept: true, why: hold.get(p.id) });
           else if (imp && imp.ask.length) p.ask = imp.ask.map((u) => this._impactWho(u));
         });
       }
@@ -349,7 +366,7 @@ export const functionsPart = {
       const catLine = cats.length ? `<label class="chk"><input type="checkbox" data-delcats ${cats.every((c) => c.free) ? 'checked' : ''}>${T('also_delete_the_named', { count: esc(P('n_categories', cats.length)), name: esc(name), cats: esc(cats.map((c) => c.scope === 'helpers' ? 'helpers' : c.scope + 's').join(', ')), extra: cats.some((c) => !c.free) ? T('other_items_are_filed_there') : withItems ? '' : T('only_this_function_s_items') })}</label>` : '';
       m.innerHTML = dialog({ help: 'where-used#before-you-delete',
         icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }),
-        body: `<p class="dtext">${T('deletes_the_label')} <b>${esc(name)}</b>${T('home_assistant_removes_it_from', { n: esc(P('n_items', ents.length + devs.length)), extra: withItems ? '' : T('the_items_themselves_stay_where') })}</p><p class="dtext">${T('deletes_the_board_s_layout', { extra: box ? ', ' + P('n_frames', box) : '', extra2: notes ? ', ' + P('n_notes', notes) : '' })}</p>${withItems ? `<p class="dtext">${T('deletes_these_from_home_assistant')}</p>${items}` : ''}${catLine}<p class="dtext">${withItems && plan.some((p) => p.can && !p.undo) ? T('undo_brings_back_the_function') : T('undo_brings_it_all_back')}</p>`,
+        body: `${hold && hold.size ? `<div class="dwarn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('del_recheck_kept', hold.size))}</p></div></div>` : ''}<p class="dtext">${T('deletes_the_label')} <b>${esc(name)}</b>${T('home_assistant_removes_it_from', { n: esc(P('n_items', ents.length + devs.length)), extra: withItems ? '' : T('the_items_themselves_stay_where') })}</p><p class="dtext">${T('deletes_the_board_s_layout', { extra: box ? ', ' + P('n_frames', box) : '', extra2: notes ? ', ' + P('n_notes', notes) : '' })}</p>${withItems ? `<p class="dtext">${T('deletes_these_from_home_assistant')}</p>${items}` : ''}${catLine}<p class="dtext">${withItems && plan.some((p) => p.can && !p.undo) ? T('undo_brings_back_the_function') : T('undo_brings_it_all_back')}</p>`,
         foot: (withItems && plan.length ? this._snapFreshNote() : '') + dialogFoot({ primary: { act: 'del-go', text: withItems ? T('delete_function_and_items') : T('delete_function'), kind: 'danger', confirm: true } }),
       });
     },
@@ -362,6 +379,18 @@ export const functionsPart = {
         const picks = new Set([...m.querySelectorAll('[data-delpick]:checked')].map((x) => +x.dataset.delpick));
         d.plan = d.plan.filter((p, i) => p.can && picks.has(i));
         d.dropCats = !!(m.querySelector('[data-delcats]') && m.querySelector('[data-delcats]').checked);
+        // (0.37.1, a third review: 07) what uses each piece, looked at again against what is deleted in the end: a
+        // piece something staying uses (another of the function's, not ticked) stays, and the review is shown again
+        if (d.withItems && d.plan.length) {
+          let hold;
+          try { hold = await this._delFinalHold(d); } catch (e) { hold = null; this._toast(T('could_not_delete_2', { message: errText(e) })); }
+          if (!hold) { this._pendingDelete = null; this._closeModal(); return; }
+          if (hold.size) {
+            const name = this._fnName(d.label), mine = m.firstElementChild, still = () => !m.hidden && m.firstElementChild === mine;
+            await this._deleteFnPlan(d.label, true, name, still, hold);
+            return;
+          }
+        }
       }
       // (0.37.1, N09) deleting a function with its items: a snapshot of now first; none, nothing is deleted
       if (d.kind === 'function' && d.withItems && d.plan.length) {
@@ -374,14 +403,28 @@ export const functionsPart = {
       } catch (e) { this._toast(T('could_not_delete_2', { message: errText(e) })); }
       this._closeModal();
     },
-    async _deleteItems(plan) {
-      const done = [], failed = [];
-      for (const p of plan) {
-        if (!p.can) continue;
+    // (0.37.1, a third review: 01, 07, 08) each item read again just before it is deleted, found by who it is: gone,
+    // or not as the review (or Undo) left it (moved, edited, its settings changed), it is left and said; what is
+    // deleted, and kept for Undo, is what was read then. o.force ("Redo anyway"): changed or moved, the thing itself is
+    // still deleted, never what has its entity id. What uses others goes first, and a piece something not deleted uses
+    // (p.usedBy, its users among these) stays
+    async _deleteItems(plan, o = {}) {
+      const done = [], failed = [], logic = (p) => (p.how === 'config' ? 0 : 1);
+      const gone = new Set();
+      for (const p of plan.filter((x) => x.can).sort((a, b) => logic(a) - logic(b))) {
+        const stuck = (p.usedBy || []).filter((u) => !gone.has(u));
+        if (stuck.length) { failed.push(p.name + ': ' + T('del_kept_for', { names: stuck.map((u) => this._nameOf(u)).join(', ') })); continue; }
+        let r;
+        try { r = await this._delNow(p); } catch (e) { failed.push(p.name + ': ' + T('del_unread_now', { e: errText(e) })); continue; }
+        if (!r.now) { failed.push(p.name + ': ' + r.why); continue; }
+        if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); continue; }
+        const q = r.now;
         try {
-          if (p.how === 'config') await this._w.deleteConfig(p.dom, p.cid);
-          else if (p.how === 'collection') await this._w.helper(p.dom, 'delete', { [p.dom + '_id']: p.item.id });
-          else if (p.how === 'entry') await this._w.deleteEntry(p.entryId);
+          if (q.how === 'config') await this._w.deleteConfig(q.dom, q.cid);
+          else if (q.how === 'collection') await this._w.helper(q.dom, 'delete', { [q.dom + '_id']: q.item.id });
+          else if (q.how === 'entry') await this._w.deleteEntry(q.entryId);
+          Object.assign(p, { id: q.id, name: q.name, reg: q.reg, cfg: q.cfg, item: q.item, cid: q.cid, entryId: q.entryId, siblings: q.siblings, undo: q.undo, isBack: false });
+          [p.id].concat(p.siblings || []).forEach((x) => gone.add(x));
           done.push(p);
         } catch (e) { failed.push(p.name + ': ' + (errText(e))); }
       }

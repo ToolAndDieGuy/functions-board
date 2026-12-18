@@ -53,6 +53,13 @@ the board, and the dialog says what will refer to something that's gone once you
 
 **Deleting a function** (**⋮ → Delete function…**) deletes only the label and the layout; every item stays.
 
+**What you tick is what goes, as you saw it.** When you press Delete, what uses each piece is looked at again against
+what you ticked: a piece that something you left unticked uses (an automation of the function you're keeping, say)
+stays, and the list is shown again saying so. Each item is then read again just before it is deleted, and found by
+what it is, not by its entity ID: one edited, moved or given other settings since you opened the dialog is left, and
+the message says to open Delete again to see it as it is now. Automations and scripts go before the helpers they use,
+and a helper whose user couldn't be deleted stays.
+
 Every delete is an Undo step, and before the session's first change the board keeps a [snapshot](snapshots.md) that has
 everything it removes. Devices are never deleted.
 

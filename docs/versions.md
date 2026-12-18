@@ -185,7 +185,8 @@ active, or use Undo.
 - **Rename or describe** (under a row's **⋮**): only the saved version's name and description change.
 - **Delete** (under **⋮**): only the saved version is deleted, and nothing in Home Assistant changes, unless you tick
   something below. The dialog lists what **only this version has**: items still in Home Assistant but in no function,
-  no other version and used by nothing else. Tick any to delete it from Home Assistant too (Full manager); unticked to
+  no other version (of any function: every label with a saved version is looked through, including ones the board no
+longer lists) and used by nothing else, an automation or script turned off in Home Assistant's registry included. Tick any to delete it from Home Assistant too (Full manager); unticked to
   start. Each is the thing the version saved, found by its ID; what uses it is read at that moment, dashboards
   included, and if not everything can be read nothing is offered. What you tick is read again after a snapshot of how
   things are, just before it goes: if it is in a function, used or changed by then, it is left, and the toast says so.

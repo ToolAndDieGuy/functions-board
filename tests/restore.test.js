@@ -463,3 +463,47 @@ function pretendWriter(o = {}) {
   const upd = w.calls.find((c) => c[0] === 'registry' && c[1] === 'entity');
   check('H4 an entity\'s label not made again: its labels are left (they were set to a label that isn\'t there), its name goes back, and it is said', !!upd && !('labels' in upd[3]) && upd[3].name === 'Lamp' && r.notes.some((n) => n.why === 'labels_held' && n.id === 'gone'), { upd, notes: r.notes });
 })();
+(async () => {
+  // (0.37.1, a third review: 04) a helper renamed since, a consumer naming its old entity id: whether the old id is
+  // still there is asked of what's there now as read, with or without the helper's row in the snapshot of now
+  const old = { entity_id: 'input_boolean.before', unique_id: 'guest', platform: 'input_boolean', labels: [] };
+  const cur = Object.assign({}, old, { entity_id: 'input_boolean.after' });
+  const k = 'automation:automation.run';
+  const consumer = (id) => ({ id: '3', entity_id: 'automation.run', cfg: { alias: 'test', actions: [{ action: 'input_boolean.turn_on', target: { entity_id: id } }] } });
+  const target = { ['entity:' + old.entity_id]: old, [k]: consumer(old.entity_id) };
+  const shapes = {
+    'with the row': { ['entity:' + cur.entity_id]: cur, [k]: consumer(cur.entity_id) },
+    'without it': { [k]: consumer(cur.entity_id) },
+    'its old id another\'s': { ['entity:' + old.entity_id]: { entity_id: old.entity_id, unique_id: 'other', platform: 'input_boolean', labels: [] }, ['entity:' + cur.entity_id]: cur, [k]: consumer(cur.entity_id) },
+  };
+  const out = {};
+  for (const [name, live] of Object.entries(shapes)) {
+    const w = pretendWriter();
+    const plan = restorePlan(target, live, { ents: [cur] });
+    await restoreApply(plan, w, {});
+    const s = plan.find((x) => x.key === k);
+    out[name] = { how: s && s.how, why: s && s.why, saved: w.calls.filter((c) => c[0] === 'saveConfig').length };
+  }
+  check('0.37.1 a third review: a consumer naming a helper\'s old entity id is never saved with it, whatever the snapshot of now holds', Object.values(out).every((x) => x.how === 'manual' && x.why === 'needs_id' && x.saved === 0), out);
+})();
+(() => {
+  // (0.37.1, a third review: 17) the snapshot's own item under another entity id is never an extra to delete
+  const a = { id: 'a', entity_id: 'automation.old', cfg: { alias: 'A' } }, b = { id: 'b', entity_id: 'automation.old', cfg: { alias: 'B' } };
+  const at = (x, eid) => Object.assign({}, x, { entity_id: eid });
+  const del = (p, key) => p.some((s) => s.key === key && s.how === 'delete');
+  const reused = restorePlan({ 'automation:automation.old': a }, { 'automation:automation.old': b, 'automation:automation.new': at(a, 'automation.new') });
+  const moved = reused.find((s) => s.key === 'automation:automation.new');
+  // a rename chain: a moved to b's old id, b to a new one
+  const c = { id: 'c', entity_id: 'automation.two', cfg: { alias: 'C' } };
+  const chain = restorePlan({ 'automation:automation.old': a, 'automation:automation.two': c }, { 'automation:automation.two': at(a, 'automation.two'), 'automation:automation.three': at(c, 'automation.three') });
+  // a swap: each has the other's entity id
+  const swap = restorePlan({ 'automation:automation.old': a, 'automation:automation.two': c }, { 'automation:automation.old': at(c, 'automation.old'), 'automation:automation.two': at(a, 'automation.two') });
+  // an entity's registry entry too
+  const e = { entity_id: 'light.a', platform: 'hue', unique_id: 'a', labels: ['x'] };
+  const ents = restorePlan({ 'entity:light.a': e }, { 'entity:light.a': { entity_id: 'light.a', platform: 'hue', unique_id: 'z', labels: [] }, 'entity:light.b': Object.assign({}, e, { entity_id: 'light.b', labels: ['x', 'y'] }) });
+  check('0.37.1 a third review: an item matched by who it is is never offered to delete as something added (renamed with its old id reused, a rename chain, a swap, an entity)',
+    !del(reused, 'automation:automation.new') && moved && moved.how === 'manual' && moved.why === 'renamed_since' && moved.tick === false
+    && !del(chain, 'automation:automation.three') && !swap.some((s) => s.how === 'delete')
+    && !ents.some((s) => s.key === 'entity:light.b' && s.change === 'added' && s.how !== 'manual'),
+    { reused: reused.map((s) => [s.key, s.how, s.why]), chain: chain.map((s) => [s.key, s.how, s.why]), swap: swap.map((s) => [s.key, s.how]), ents: ents.map((s) => [s.key, s.change, s.how]) });
+})();

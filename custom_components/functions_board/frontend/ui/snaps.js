@@ -310,7 +310,7 @@ export const snapsPart = {
       const fields = s.change === 'changed' && s.target && s.now && (s.kind === 'entity' || s.kind === 'device' || s.kind === 'area')
         ? ['labels', 'categories', 'name', 'icon', 'area_id'].filter((k) => (k in s.target || k in s.now) && canon(norm0(s.target[k])) !== canon(norm0(s.now[k]))) : [];
       const fw = { labels: T('snap_f_labels'), categories: T('snap_f_categories'), name: T('snap_f_name'), icon: T('snap_f_icon'), area_id: T('snap_f_area') };
-      const what = s.how === 'manual' ? (s.why === 'reused_id' ? T('snap_rs_reused') : s.why === 'needs_id' ? T('snap_rs_needs_id', { id: (s.ids || []).join(', ') }) : T('snap_rs_entry_gone'))
+      const what = s.how === 'manual' ? (s.why === 'reused_id' ? T('snap_rs_reused') : s.why === 'needs_id' ? T('snap_rs_needs_id', { id: (s.ids || []).join(', ') }) : s.why === 'renamed_since' ? T('snap_rs_renamed') : T('snap_rs_entry_gone'))
         : s.how === 'relabel' ? T('snap_rs_relabel') : s.idTaken ? T('snap_rs_id_taken', { id: s.idTaken }) : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone')
         : fields.length ? T('snap_rs_changed_f', { what: fields.map((k) => fw[k]).join(', ') }) : T('snap_rs_changed');
       // (0.37.1, a review: R5) what it needs put back with it, said where it is ticked

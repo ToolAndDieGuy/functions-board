@@ -220,6 +220,10 @@ class Versions:
         """A function's versions, without their snapshots."""
         return [meta(v) for v in self.by_label.get(label, [])]
 
+    def labels(self) -> list[str]:
+        """Every label with a saved version, whether or not the board lists it as a function (0.37.1, a third review: 15)."""
+        return sorted(label for label, vs in self.by_label.items() if vs)
+
     def get(self, label: str, vid: str) -> dict[str, Any] | None:
         """One version with its snapshot if its blob store is cached."""
         m = self._meta(label, vid)

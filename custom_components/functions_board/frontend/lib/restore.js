@@ -59,6 +59,16 @@ function renamedSince(target, now) {
   return out;
 }
 
+// who an item is, whatever its entity id: a config by its kind and id, a registry entry by its domain, platform and
+// unique id; null when it has nothing to go by
+function identKey(key, it) {
+  const kind = kindOf(key);
+  if (!it) return null;
+  if (CONFIGS.has(kind)) return it.id != null ? kind + '|' + String(it.id) : null;
+  if (kind === 'entity') return it.platform && it.unique_id != null ? ['entity', domainOf(key.slice(7)), it.platform, String(it.unique_id)].join('|') : null;
+  return null;
+}
+
 // (0.36.3, D03) the same key, but not the same thing: an entity id (or a config's entity id) used since by another
 // entity (another integration, another unique id), or by another config (another id). Its old settings aren't put on
 // what has the id now
@@ -76,6 +86,9 @@ function reused(kind, t, n) {
 // since from what is gone (what's there now holds only what the snapshot covers)
 export function restorePlan(target, now, o = {}) {
   const steps = [];
+  // (0.37.1, a third review: 04) what's there now as it was read, before what was renamed since is filed under the
+  // snapshot's key: whether an entity id is still there is asked of this, never of the aliased copy
+  const raw = now;
   now = renamedSince(target, now);
   const keys = [...new Set([...Object.keys(target), ...Object.keys(now)])].filter((k) => KINDS.includes(kindOf(k)));
   for (const key of keys) {
@@ -108,7 +121,15 @@ export function restorePlan(target, now, o = {}) {
       if (t) step(n ? 'changed' : 'gone', n ? 'update' : 'make'); else step('added', 'delete');
     }
   }
-  depend(steps, target, now, o);
+  depend(steps, target, now, Object.assign({}, o, { raw }));
+  // (0.37.1, a third review: 17) something added since that is one of the snapshot's own items (the same config id,
+  // or the same platform and unique id), under another entity id than the snapshot's, is never offered to delete as
+  // an extra: it is listed to look at (its old entity id is another thing's, or a rename chain moved it on)
+  const own = new Set(Object.entries(target).map(([k, t]) => identKey(k, t)).filter(Boolean));
+  steps.forEach((st) => {
+    if (st.change !== 'added' || !(CONFIGS.has(st.kind) || st.kind === 'entity')) return;
+    if (own.has(identKey(st.key, st.now))) Object.assign(st, { how: 'manual', why: 'renamed_since', tick: false });
+  });
   // in the order they're carried out: labels and categories first (what's made again gets a new id the rest use),
   // then helpers, configs, settings, the registries, the board's data, and what was added since last
   const rank = (s) => (s.change === 'added' && s.how === 'delete' ? 20 + (s.kind === 'label' || s.kind === 'category' ? 1 : 0) : KINDS.indexOf(s.kind));
@@ -157,14 +178,16 @@ function depend(steps, target, now, o = {}) {
     if (there) s.idTaken = s.entity;
   });
   // what the snapshot had under an entity id that isn't that thing's now
-  const moved = new Set();
+  const moved = new Set(), raw = o.raw || now;
   Object.entries(target).forEach(([key, t]) => {
     if (kindOf(key) !== 'entity' || !t || !t.platform || t.unique_id == null) return;
-    const eid = key.slice(7), dom = domainOf(eid), n = now[key];
+    // (0.37.1, a third review: 04) asked of what's there now as read: a renamed entity filed under its old key (so
+    // its settings go back where it is) is still not at its old entity id
+    const eid = key.slice(7), dom = domainOf(eid), n = raw[key];
     const it = (x) => !!x && x.platform === t.platform && x.unique_id != null && String(x.unique_id) === String(t.unique_id);
-    if (n && it(n)) return;
+    if (n && it(n) && (!n.entity_id || n.entity_id === eid)) return;
     const elsewhere = o.ents ? sameIdentity(o.ents, dom, t.platform, t.unique_id).filter((e) => e.entity_id !== eid)
-      : Object.keys(now).filter((k) => kindOf(k) === 'entity' && k !== key && domainOf(k.slice(7)) === dom && it(now[k]));
+      : Object.keys(raw).filter((k) => kindOf(k) === 'entity' && k !== key && domainOf(k.slice(7)) === dom && it(raw[k]));
     // another thing has its entity id now, or it has another entity id now (one gone, with nothing at its id, is
     // made again or not; a config naming it names nothing either way)
     if ((n && !it(n)) || elsewhere.length) moved.add(eid);

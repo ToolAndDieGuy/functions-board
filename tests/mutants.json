@@ -581,8 +581,8 @@
  {
   "name": "actions: an undo step made around _history",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _history(step) {\n      if (this._ver) return;\n      this._undoStack.push(step);",
-  "replace": "    _history(step) {\n      if (this._ver) return;\n      this._undoStack.push(step); if (step.twice) this._undoStack.push(step);",
+  "find": "      this._histGen = (this._histGen || 0) + 1;\n      this._undoStack.push(step);",
+  "replace": "      this._histGen = (this._histGen || 0) + 1;\n      this._undoStack.push(step); if (step.twice) this._undoStack.push(step);",
   "suite": "static",
   "expect": "an undo step is made in one place"
  },
@@ -4150,8 +4150,8 @@
  {
   "name": "undo: busy only after the step's check (0.22.2)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      this._undoBusy = true; this._renderUndo();\n      const navBefore = this._navGen || 0;\n      try {\n        if (st.check",
-  "replace": "      const navBefore = this._navGen || 0;\n      try {\n        if (st.check",
+  "find": "      this._undoBusy = true; this._renderUndo();\n      const navBefore = this._navGen || 0, gen",
+  "replace": "      const navBefore = this._navGen || 0, gen",
   "suite": "board-regress",
   "only": "0.22.2 two Undos",
   "expect": "0.22.2 a second Undo while one runs does nothing"
@@ -5951,8 +5951,8 @@
  {
   "name": "recorder: a write made but its answer lost isn't recorded (0.36.2, B05)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "      if (!unsure(e)) throw e;\n",
-  "replace": "      throw e;\n",
+  "find": "    try { step.result = await run(); return this._push(step); } catch (e) {\n      if (!unsure(e)) throw e;\n",
+  "replace": "    try { step.result = await run(); return this._push(step); } catch (e) {\n      throw e;\n",
   "suite": "recorder",
   "expect": "B05 made, answer lost"
  },
@@ -13053,5 +13053,142 @@
   "suite": "board-regress",
   "only": "a template naming a moved helper as states",
   "expect": "the helper's update refused"
+ },
+ {
+  "name": "recorder: a helper made is compared by whether it is there, not as it was made (0.37.1, a third review: 13)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "        now: async () => look(await this._helper(dom, s.id)), before: null, after: look(made),",
+  "replace": "        now: async () => ((await this._helper(dom, s.id)) ? 'there' : 'gone'), before: 'gone', after: 'there',",
+  "suite": "recorder",
+  "expect": "a helper made, renamed elsewhere since, is a change"
+ },
+ {
+  "name": "recorder: a list of setup-flow entries that couldn't be read is taken as none (0.37.1, a third review: 13)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      const list = await this._read(false, `the ${handler} entries`, () => this.link.ask({ type: 'config_entries/get', domain: handler }, { optional: 'read to compare, nothing changed' }));",
+  "replace": "      const list = await this.link.ask({ type: 'config_entries/get', domain: handler }, { optional: 'read to compare, nothing changed' }).catch(() => []);",
+  "suite": "recorder",
+  "expect": "a list of entries that couldn't be read is no answer"
+ },
+ {
+  "name": "recorder: a setup-flow helper made is compared by whether it is there (0.37.1, a third review: 13)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      return v == null ? 'there' : v;",
+  "replace": "      return 'there';",
+  "suite": "recorder",
+  "expect": "a setup-flow helper made, then edited elsewhere, is a change"
+ },
+ {
+  "name": "recorder: setup-flow settings written with the answer lost leave no step (0.37.1, a third review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (!unsure(e)) throw e;\n      let now = NOTHING;\n      try { now = await values(); }",
+  "replace": "      throw e;\n      let now = NOTHING;\n      try { now = await values(); }",
+  "suite": "recorder",
+  "expect": "settings written but the answer lost: a step"
+ },
+ {
+  "name": "restore: whether an entity id is still there is asked of the renamed copy (0.37.1, a third review: 04)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "    const eid = key.slice(7), dom = domainOf(eid), n = raw[key];\n    const it = (x) => !!x && x.platform === t.platform && x.unique_id != null && String(x.unique_id) === String(t.unique_id);\n    if (n && it(n) && (!n.entity_id || n.entity_id === eid)) return;",
+  "replace": "    const eid = key.slice(7), dom = domainOf(eid), n = now[key];\n    const it = (x) => !!x && x.platform === t.platform && x.unique_id != null && String(x.unique_id) === String(t.unique_id);\n    if (n && it(n)) return;",
+  "suite": "restore",
+  "expect": "a consumer naming a helper's old entity id is never saved"
+ },
+ {
+  "name": "restore: the snapshot's own item under another entity id is offered to delete (0.37.1, a third review: 17)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "    if (own.has(identKey(st.key, st.now))) Object.assign(st, { how: 'manual', why: 'renamed_since', tick: false });",
+  "replace": "    if (false) Object.assign(st, { how: 'manual', why: 'renamed_since', tick: false });",
+  "suite": "restore",
+  "expect": "an item matched by who it is is never offered"
+ },
+ {
+  "name": "delete: Redo deletes whatever has the entity id now (0.37.1, a third review: 01)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        redo: () => this._redoDelete(done, !!this._confirmStep),",
+  "replace": "        redo: async () => { const again = await this._howDelete(p.id); if (again.can && again.how === 'config') await this._w.deleteConfig(again.dom, again.cid); },",
+  "suite": "board-regress",
+  "only": "a third review: an item is deleted",
+  "expect": "Redo anyway deletes the automation it put back"
+ },
+ {
+  "name": "delete: an item changed since the review is deleted anyway (0.37.1, a third review: 08)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "        if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); continue; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a third review: an item is deleted",
+  "expect": "\\(08\\): edited after the review"
+ },
+ {
+  "name": "delete: an Undo that put nothing back says Undone (0.37.1, a third review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (left.length) throw Object.assign(new Error(T('del_undo_left',",
+  "replace": "      if (false) throw Object.assign(new Error(T('del_undo_left',",
+  "suite": "board-regress",
+  "only": "a third review: an item is deleted",
+  "expect": "\\(11\\): an Undo Home Assistant refused"
+ },
+ {
+  "name": "history: an Undo whose check was pending pops a step added meanwhile (0.37.1, a third review: 12)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (!current()) { this._toast(T('undo_moved_on', { text: st.text })); return; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a third review: a history step",
+  "expect": "\\(12\\)"
+ },
+ {
+  "name": "delete: part of a function deleted against everything in it, not what stays (0.37.1, a third review: 07)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "          if (hold.size) {\n",
+  "replace": "          if (false) {\n",
+  "suite": "board-regress",
+  "only": "a third review: deleting part",
+  "expect": "\\(07\\): the helper alone ticked"
+ },
+ {
+  "name": "delete: a piece whose user wasn't deleted is deleted anyway (0.37.1, a third review: 07)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "        const stuck = (p.usedBy || []).filter((u) => !gone.has(u));",
+  "replace": "        const stuck = [];",
+  "suite": "board-regress",
+  "only": "a third review: deleting part",
+  "expect": "\\(07\\): ... both ticked"
+ },
+ {
+  "name": "versions: only here looks through the board's own functions alone (0.37.1, a third review: 15)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      for (const f of new Set(fns.concat(Object.keys(this._data.layouts || {}), kept.labels))) {",
+  "replace": "      for (const f of new Set(fns.concat(Object.keys(this._data.layouts || {})))) {",
+  "suite": "board-regress",
+  "only": "a third review: \"only in this version",
+  "expect": "\\(15\\)"
+ },
+ {
+  "name": "uses: what is turned off in the registry isn't read (0.37.1, a third review: 16)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const dormant = o.cfg ? [] :",
+  "replace": "      const dormant = [] ||",
+  "suite": "board-regress",
+  "only": "a third review: \"only in this version",
+  "expect": "\\(16\\): an automation turned off"
+ },
+ {
+  "name": "studio: a helper registered late is looked for by its name (0.37.1, a third review: 18)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "          if (entityId && label) await this._bldLabel(entityId, label, mine);\n",
+  "replace": "          if (!entityId && this._entMap.has(`${domain}.${slugify(name)}`)) entityId = `${domain}.${slugify(name)}`;\n          if (entityId && label) await this._bldLabel(entityId, label);\n",
+  "suite": "board-regress",
+  "only": "a third review: a new template helper",
+  "expect": "\\(18\\): registered late"
+ },
+ {
+  "name": "backend: versions with no label lists none (0.37.1, a third review: 15)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "        return sorted(label for label, vs in self.by_label.items() if vs)",
+  "replace": "        return []",
+  "suite": "backend",
+  "expect": "every_label_with_a_saved_version"
  }
 ]

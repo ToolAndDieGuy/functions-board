@@ -252,3 +252,24 @@ async def test_a_version_that_cant_be_written_is_said_so(hass: HomeAssistant, ha
     assert [v["name"] for v in listed["versions"]] == ["one"] and listed["active"] == {"id": a["id"], "print": "pA"}
     got = (await call({"type": "functions_board/version_get", "label": "f", "version_id": a["id"]}))["result"]
     assert got["print"] == "pA" and _alias(got) == "A"
+
+
+async def test_every_label_with_a_saved_version(hass, hass_ws_client) -> None:
+    """0.37.1, a third review: 15. With no label, every label with a saved version, so "only in this version" looks
+    through all of them, not only the functions the board lists."""
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "functions_board", {})
+    await hass.async_block_till_done()
+    ws = await hass_ws_client(hass)
+
+    async def call(msg):
+        await ws.send_json_auto_id(msg)
+        return await ws.receive_json()
+
+    for label in ("b", "a"):
+        assert (await call({"type": "functions_board/version_save", "label": label, "name": "one", "snapshot": _snap("A"), "print": "pA"}))["success"]
+    got = (await call({"type": "functions_board/versions"}))["result"]
+    assert got == {"labels": ["a", "b"]}, got
+    # one with none left isn't listed
+    await call({"type": "functions_board/version_delete", "label": "b"})
+    assert (await call({"type": "functions_board/versions"}))["result"] == {"labels": ["a"]}

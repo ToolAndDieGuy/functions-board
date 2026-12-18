@@ -329,8 +329,11 @@ export const buildersPart = {
       this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     // (0.22.0: once Home Assistant has its registry entry, through the write gateway's find)
-    async _bldLabel(key, label) {
-      if (!(await this._w.find((x) => x.entity_id === key, 10000))) return false;
+    // (0.37.1, a third review: 18) only once the registry entry there is the one just made (mine: its owner, a config
+    // entry or the script's own id), never whatever has that entity id
+    async _bldLabel(key, label, mine) {
+      const own = mine || ((x) => !key.startsWith('script.') || (x.platform === 'script' && String(x.unique_id) === key.slice(7)));
+      if (!(await this._w.find((x) => x.entity_id === key && own(x), 10000))) return false;
       for (let i = 0; i < 3; i++) {
         try { await this._label(key, label, true, true); return true; } catch (e) { await this._clock.pause(300); }
       }

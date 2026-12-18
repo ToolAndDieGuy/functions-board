@@ -197,6 +197,11 @@ lets it go.
 
 Undo takes back what Template Studio made.
 
+**A helper Home Assistant registers late.** The new helper is the entity its own setup made, never one found by its
+name: an older sensor called the same never gets the function's label or the studio's spec. If Home Assistant hasn't
+registered the new one by the time the studio looks, the message says so, and it gets them once it shows (within a
+minute; after that, add it to the function by hand).
+
 ## Opening it again
 
 **Edit** on a helper's box opens it in the studio again, with your answers, as long as its template is still what the

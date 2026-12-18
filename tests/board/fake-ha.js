@@ -597,7 +597,7 @@ class FakeHA {
         this._snapPrune();
         return { snapshot: clone(meta), stored: true };
       }
-      case 'functions_board/versions': this._admin(); return { versions: (this.versions[m.label] || []).map(meta), active: (this.vactive || {})[m.label] || null };
+      case 'functions_board/versions': this._admin(); if (!('label' in m)) return { labels: Object.keys(this.versions || {}).filter((l) => (this.versions[l] || []).length).sort() }; return { versions: (this.versions[m.label] || []).map(meta), active: (this.vactive || {})[m.label] || null };
       case 'functions_board/version_get': { this._admin(); const v = (this.versions[m.label] || []).find((x) => x.id === m.version_id); if (!v) throw new HAError('not_found', 'No such version'); return clone(v); }
       case 'functions_board/version_save': {
         this._admin();
