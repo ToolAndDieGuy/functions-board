@@ -389,3 +389,14 @@ function pretendWriter(o = {}) {
   check('R4 read again, a row the plan still lists, to look at by hand, isn\'t done (it was called done)', again.every((r) => r.state !== 'done'), again);
   void cfgOf;
 })();
+(async () => {
+  // a helper made again whose entity id is taken by the time it is given back: what names it is held, though the
+  // helper itself was made (it is done, under another id)
+  const target = {
+    'helper:input_boolean:guest_mode': { dom: 'input_boolean', id: 'guest_mode', entity_id: 'input_boolean.guest_mode', cfg: { name: 'Guest mode' } },
+    'automation:automation.uses': { dom: 'automation', entity_id: 'automation.uses', id: 'uses', cfg: { id: 'uses', alias: 'uses', triggers: [], conditions: [{ condition: 'state', entity_id: 'input_boolean.guest_mode', state: 'on' }], actions: [] } },
+  };
+  const w = pretendWriter({ answer: (op, a) => (op === 'registry' && a[0] === 'entity' && a[2] && a[2].new_entity_id ? false : {}) });
+  const r = await restoreApply(restorePlan(target, {}), w, {});
+  check('N49 a helper made, its entity id taken by the time it is given back: what names it is held (it was saved, pointing at the other thing)', r.done.includes('helper:input_boolean:guest_mode') && r.held.map((h) => h.key).join() === 'automation:automation.uses' && !w.calls.some((c) => c[0] === 'saveConfig'), { done: r.done, held: r.held, calls: w.calls.map((c) => c.slice(0, 3)) });
+})();

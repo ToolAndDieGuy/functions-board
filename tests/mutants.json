@@ -11649,12 +11649,12 @@
   "expect": "N08 ... and the label is put on nothing"
  },
  {
-  "name": "restore: a label that failed isn't held against what names it (0.37.1, N08)",
+  "name": "restore: an id taken when a helper is given it back isn't held against what names it (0.37.1, N49)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e), code: (e && e.code) || null });\n      bad.add(s.key);",
-  "replace": "      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e), code: (e && e.code) || null });",
+  "find": "      const miss = (s.needs || []).filter((k) => bad.has(k) || !done.includes(k));",
+  "replace": "      const miss = (s.needs || []).filter((k) => !done.includes(k));",
   "suite": "restore",
-  "expect": "N08 the label not made"
+  "expect": "N49 a helper made, its entity id taken by the time it is given back"
  },
  {
   "name": "home: a version's on and off by the entity ids of then (0.37.1, N35)",
@@ -11766,10 +11766,10 @@
  {
   "name": "versions: one that never came back doesn't stop it being active (0.37.1, N41)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        if (!live) { bad.push({ k, why: 'missing' }); continue; }",
-  "replace": "        if (!live) continue;",
+  "find": "          if (!live) { bad.push({ k, why: 'missing' }); continue; }",
+  "replace": "          if (!live) continue;",
   "suite": "board-regress",
-  "expect": "0.37.1 one the version made again that never came back is listed too",
+  "expect": "0.37.1 ... each thing once",
   "only": "0.37.1 Make active: a config edited in the moment"
  },
  {
