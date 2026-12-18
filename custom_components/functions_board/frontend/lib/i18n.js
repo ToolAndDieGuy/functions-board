@@ -2575,6 +2575,7 @@ export const STR = {
     snap_rs_entry_gone: 'gone since: a helper set up through a form can only be made again in Home Assistant\'s Settings → Helpers',
     snap_rs_go: { one: 'Put back {n} change', other: 'Put back {n} changes' },
     snap_rs_why_none: 'Tick what to put back',
+    ver_over_stale: 'Someone saved over "{name}" since you opened it, so nothing was written over theirs. Close this to see it as it is now, or save yours as a new version.',
     snap_rb_differs: 'Home Assistant took it, but it isn\'t as the snapshot has it when read back',
     snap_rb_unread: 'put back, but it couldn\'t be read back to check ({e})',
     snap_rs_renamed: 'the snapshot\'s own item, under another entity ID now (renamed since, while its old one is another\'s): left as it is for you to look at, never deleted as something added',

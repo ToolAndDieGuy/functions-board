@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
+import pytest
 from homeassistant.setup import async_setup_component
 
 
@@ -547,7 +548,8 @@ async def test_the_whole_store_written_counts_as_everything_saved_again(hass: Ho
 
 
 async def test_one_check_an_id(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
-    """(0.37.1, N27) Two checks with one id aren't stored; of two kept so before, the first is the one read."""
+    """(0.37.1, N27) Two checks with one id aren't stored; (a third review: 10) of two kept so before, both are read, the
+    second under its id with a number after it (the first was read alone, and the second lost at the next save)."""
     from custom_components.functions_board.const import STORAGE_KEY  # noqa: PLC0415
 
     c = lambda cid, name: {"id": cid, "name": name, "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}  # noqa: E731
@@ -555,12 +557,12 @@ async def test_one_check_an_id(hass: HomeAssistant, hass_ws_client, hass_storage
     await _ready(hass)
     ws = await hass_ws_client(hass)
     await ws.send_json_auto_id({"type": "functions_board/checks", "label": "garage"})
-    assert [x["name"] for x in (await ws.receive_json())["result"]["checks"]] == ["first", "other"]
+    assert [(x["id"], x["name"]) for x in (await ws.receive_json())["result"]["checks"]] == [("k1", "first"), ("k1-2", "second"), ("k2", "other")]
     await ws.send_json_auto_id({"type": "functions_board/set_checks", "label": "garage", "checks": [c("k1", "a"), c("k1", "b")]})
     res = await ws.receive_json()
     assert not res["success"] and res["error"]["code"] == "invalid_format", res
     await ws.send_json_auto_id({"type": "functions_board/checks", "label": "garage"})
-    assert [x["name"] for x in (await ws.receive_json())["result"]["checks"]] == ["first", "other"]
+    assert [x["name"] for x in (await ws.receive_json())["result"]["checks"]] == ["first", "second", "other"]
 
 
 async def test_a_check_is_a_scenario_and_what_should_come_of_it(hass: HomeAssistant, hass_ws_client) -> None:
@@ -575,3 +577,52 @@ async def test_a_check_is_a_scenario_and_what_should_come_of_it(hass: HomeAssist
         assert not res["success"] and res["error"]["code"] == "invalid_format", (bad, res)
     await ws.send_json_auto_id({"type": "functions_board/set_checks", "label": "garage", "checks": [good]})
     assert (await ws.receive_json())["success"]
+
+
+async def test_a_bad_check_row_never_stops_the_start(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    """(0.37.1, a third review: 21) A stored check whose id is a list, an object, null, a number or empty: the
+    integration starts (a list id stopped it), the good one beside it is read, and the bad rows are kept aside."""
+    from custom_components.functions_board.const import STORAGE_KEY  # noqa: PLC0415
+
+    c = lambda cid, name: {"id": cid, "name": name, "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}  # noqa: E731
+    rows = [c([], "list"), c({}, "object"), c(None, "null"), c(7, "number"), c("", "empty"), c("good", "good")]
+    hass_storage[f"{STORAGE_KEY}.checks"] = {"version": 1, "minor_version": 1, "key": f"{STORAGE_KEY}.checks", "data": {"functions": {"garage": rows}}}
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/checks", "label": "garage"})
+    assert [x["name"] for x in (await ws.receive_json())["result"]["checks"]] == ["good"]
+    assert len(hass.data["functions_board"].checks.invalid["garage"]) == 5
+
+
+@pytest.mark.parametrize("case", ["same_id", "too_big", "write_fails"])
+async def test_checks_moved_out_of_a_layout_are_never_lost(hass: HomeAssistant, hass_ws_client, hass_storage, monkeypatch, case) -> None:
+    """(0.37.1, a third review: 10) Checks kept in a layout (before 0.14) move to their own file. Two under one id: both
+    kept. Too big for that file, or the file can't be written: left in the layout, every one of them, and moved again
+    later. (The layout's copy went first, and one refused was gone.)"""
+    from homeassistant.helpers.storage import Store  # noqa: PLC0415
+    from homeassistant.util.file import WriteError  # noqa: PLC0415
+
+    from custom_components.functions_board import checks as cmod  # noqa: PLC0415
+    from custom_components.functions_board.const import STORAGE_KEY  # noqa: PLC0415
+
+    c = lambda cid, name: {"id": cid, "name": name, "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}  # noqa: E731
+    legacy = [c("k1", "first"), c("k1", "second")]
+    hass_storage[STORAGE_KEY] = {"version": 1, "minor_version": 1, "key": STORAGE_KEY, "data": {"functions": ["garage"], "layouts": {"garage": {"nodes": {}, "checks": legacy}}}}
+    if case == "too_big":
+        monkeypatch.setattr(cmod, "MAX_CHECKS_FN_BYTES", 10)
+    real = Store._async_write_data
+
+    async def write(self, data):
+        if case == "write_fails" and self.key == f"{STORAGE_KEY}.checks":
+            raise WriteError("No space left on device")
+        return await real(self, data)
+
+    monkeypatch.setattr(Store, "_async_write_data", write)
+    await _ready(hass)
+    board = hass.data["functions_board"]
+    got = board.checks.get("garage")
+    if case == "same_id":
+        assert [(x["id"], x["name"]) for x in got] == [("k1", "first"), ("k1-2", "second")]
+        assert "checks" not in board.data["layouts"]["garage"]
+    else:
+        assert got == [] and board.data["layouts"]["garage"]["checks"] == legacy, "left where it was"

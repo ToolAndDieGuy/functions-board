@@ -256,6 +256,8 @@ export const versionsPart = {
         body: `<p>${T('ver_over_text', { name: esc(v.name) })}</p>${field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea>` })}<div class="aval hint" role="alert"></div>`,
         foot: dialogFoot({ left: [btn({ kind: 'text', act: 'ver-new', text: T('ver_copy_b') })], primary: { act: 'ver-over-go', text: T('ver_over_b') } }),
       });
+      // (0.37.1, a third review: 23) the version as it was when this opened: what Save over is written at
+      if (m.firstElementChild && typeof v.at === 'number') { m.firstElementChild.dataset.vid = v.id; m.firstElementChild.dataset.seenAt = String(v.at); }
     },
     async _verOver() {
       const c = this._verCache, v = c && this._verFind(c.base), m = this._$.modal, label = this._data.ui.current;
@@ -264,9 +266,11 @@ export const versionsPart = {
       goBtn.disabled = true;
       try {
         const snap = await this._verSnapshot(label);
-        await this._ws({ type: 'functions_board/version_overwrite', label, version_id: v.id, snapshot: snap, print: verPrint(snap), client: this._client() });
-        if (desc !== (v.desc || '')) await this._ws({ type: 'functions_board/version_edit', label, version_id: v.id, desc, client: this._client() });
-      } catch (e) { val.textContent = T('ver_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
+        // (0.37.1, a third review: 23, 24) at the version as this board saw it (saved over by someone else since, it is
+        // refused, never written over theirs), with its description, in one change
+        const dlg = m.firstElementChild, seen = dlg && dlg.dataset.vid === v.id && dlg.dataset.seenAt ? Number(dlg.dataset.seenAt) : null;
+        await this._ws(Object.assign({ type: 'functions_board/version_overwrite', label, version_id: v.id, snapshot: snap, print: verPrint(snap), client: this._client() }, seen != null ? { expect_at: seen } : {}, desc !== (v.desc || '') ? { desc } : {}));
+      } catch (e) { val.textContent = e && e.code === 'stale' ? T('ver_over_stale', { name: v.name }) : T('ver_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       this._closeModal();
       this._toast(T('ver_saved', { name: v.name }));
       this._renderVersions();

@@ -137,6 +137,16 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     await snaps.beforeWrite({ kind: 'label.create' });
     check('opened: a change heard after it began: the first write takes its own', reasons(calls).join() === 'open,write', reasons(calls));
   }
+  // (0.37.1, a third review: 20) the opening snapshot, gone from what is kept (another board deleted it, or it was let
+  // go to make room) or with a list that can't be read: the first write takes one of now
+  for (const how of ['gone', 'unread']) {
+    let fail = false;
+    const { snaps, calls, kept } = pretend({ failList: () => fail });
+    await snaps.opened();
+    if (how === 'gone') kept.splice(0, kept.length); else fail = true;
+    await snaps.beforeWrite({ kind: 'label.create' }).catch(() => {});
+    check(`0.37.1 a third review (20): the opening snapshot ${how === 'gone' ? 'deleted elsewhere' : 'with a list that couldn\'t be read'}: the first write takes its own (it stood on one that wasn't kept)`, reasons(calls).join() === 'open,write', reasons(calls));
+  }
   {
     const { snaps, calls, clock } = pretend();
     await snaps.opened();

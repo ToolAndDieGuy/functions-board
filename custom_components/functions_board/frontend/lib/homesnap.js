@@ -238,6 +238,10 @@ export class HomeSnapshots {
     let r;
     try { r = await o.p; } catch (e) { return null; }
     if (o.gen !== this._gen || this.now() - o.at > SNAP_REUSE_MS || !r) return null;
+    // (0.37.1, a third review: 20) and still kept: deleted on another board, or let go to make room, it stands for
+    // nothing, so the first write takes one of now (a list that can't be read is no proof either way: one of now too)
+    const sid = r.snapshot ? r.snapshot.id : r.id;
+    if (!sid || !(await this._kept(sid)) || o !== this._opened) return null;
     return r;
   }
 

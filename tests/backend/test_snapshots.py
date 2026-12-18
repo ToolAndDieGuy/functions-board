@@ -501,3 +501,36 @@ async def test_a_delete_or_a_smaller_keep_that_cant_be_written_lets_nothing_go(h
     await ws.send_json_auto_id({"type": "functions_board/snapshot_delete", "snapshot_id": ids[0]})
     assert (await ws.receive_json())["success"]
     assert [s["id"] for s in await (await _restarted(hass)).metas()] == ids[1:]
+
+
+@pytest.mark.parametrize("ok", [True, False])
+async def test_no_one_reads_a_snapshot_before_it_is_kept(hass: HomeAssistant, hass_ws_client, monkeypatch, ok) -> None:
+    """(0.37.1, a third review: 22) While the index is being written, a reader (the Snapshots page, another board) is
+    told only of what is kept: the new one only once it is, with "keep the last 1" the old one until then, and after a
+    write that failed, the old one still (a reader that asked meanwhile cached one that was never kept)."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_settings", "keep_write": 1})
+    assert (await ws.receive_json())["success"]
+    first = (await _take(ws, _guest(1), reason="write", what="automation.save"))["result"]["snapshot"]["id"]
+    snaps = hass.data["functions_board"].snapshots
+    real = Store._async_write_data
+    seen = {}
+
+    async def slow(self, data):
+        if self.key == "functions_board.snapshots" and "during" not in seen:
+            seen["during"] = [s["id"] for s in await snaps.metas()]
+            seen["usage"] = (await snaps.settings())["usage"]["total_bytes"]
+            if not ok:
+                raise WriteError("No space left on device")
+        return await real(self, data)
+
+    monkeypatch.setattr(Store, "_async_write_data", slow)
+    res = await _take(ws, _guest(2), reason="write", what="automation.save")
+    monkeypatch.setattr(Store, "_async_write_data", real)
+    assert seen["during"] == [first], seen
+    after = [s["id"] for s in await snaps.metas()]
+    if ok:
+        assert res["success"] and after == [res["result"]["snapshot"]["id"]], (res, after)
+    else:
+        assert not res["success"] and after == [first], (res, after)

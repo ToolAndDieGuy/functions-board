@@ -176,6 +176,18 @@ saved check, which automations are on, what uses something) says what it couldn'
   skipped the second and still said done. Both halves are sent, and it says done only when each one is as asked.
 - **Replace that changed only the board's own layout** kept no Undo step, so its message's Undo undid the change
   before it. It is a step of its own now, and a message's Undo undoes only its own change, while it is the last.
+- **Two people, or an older board, and what is saved.** A save made while another board's change to the functions list
+  or a function's checks was being merged in could take that change out again on the next save; it now keeps both.
+  An older Save over (a dialog opened before someone else saved over the same version) is refused instead of writing
+  over theirs, and a Save writes its description and "made from this" with it, on the disk before it answers (a
+  rename too). Versions saved by this release are kept where 0.37.0 looks for them, so going back to it and renaming
+  one there no longer loses its snapshot.
+- **Kept data that isn't quite right.** One damaged saved check (an ID that is a list) stopped the integration
+  starting; it is set aside now and its neighbours stay. Checks moved out of an old layout are written to their own
+  file before they leave the layout (refused or too big, they were gone), two under one ID are both kept, and a list
+  holding both old and new kinds of saved version keeps both. A snapshot being written is no longer shown before it
+  is kept, and the snapshot taken on opening the board is looked for before it stands for your first change (deleted
+  on another board, it stood for nothing).
 - **Template Studio** could give a new helper's label and spec to an older sensor of the same name when Home Assistant
   registered the new one late. It now waits for the entity the new helper's own setup made, and says so.
 
