@@ -13579,5 +13579,37 @@
   "suite": "board-regress",
   "only": "a fourth review: putting a snapshot back reads back",
   "expect": "0.37.1 a fourth review \\(19\\): a config written with a label's new id reads back as put back"
+ },
+ {
+  "name": "versions: a save over whose copy under its id failed is said saved (0.37.1, a fourth review: 05)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            if await self._settle(label, vid):\n                return {**meta(new), \"snapshot\": snapshot}, None",
+  "replace": "            if True:\n                await self._settle(label, vid)\n                return {**meta(new), \"snapshot\": snapshot}, None",
+  "suite": "backend",
+  "expect": "test_saving_over_whose_copy_under_its_id_fails_is_not_saved"
+ },
+ {
+  "name": "versions: the list isn't put back when the copy fails (0.37.1, a fourth review: 05)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            self.by_label, self.active = was_by, was_act\n            self._blobs[label] = was_blobs",
+  "replace": "            self._blobs[label] = was_blobs",
+  "suite": "backend",
+  "expect": "test_saving_over_whose_copy_under_its_id_fails_is_not_saved"
+ },
+ {
+  "name": "versions: a snapshot the list still describes is let go as unused (0.37.1, a fourth review: 05)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "                if row is not None and not row.get(\"p\") and str(row.get(\"at\")) == at:\n                    snaps[vid] = snaps[k]",
+  "replace": "                if False:\n                    snaps[vid] = snaps[k]",
+  "suite": "backend",
+  "expect": "test_saving_over_whose_copy_and_undoing_both_fail_is_pending_and_kept"
+ },
+ {
+  "name": "versions: a later save's leftover is taken for the version's (0.37.1, a fourth review: 05)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "                if row is not None and not row.get(\"p\") and str(row.get(\"at\")) == at:",
+  "replace": "                if row is not None and not row.get(\"p\"):",
+  "suite": "backend",
+  "expect": "test_saving_over_whose_copy_and_undoing_both_fail_is_pending_and_kept"
  }
 ]

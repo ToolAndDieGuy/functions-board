@@ -981,6 +981,7 @@ export const STR = {
     ver_save_h: 'Save as a new version',
     ver_save_hint: 'Kept by the integration, with the function as it is now. Nothing in Home Assistant changes.',
     ver_saved: 'Saved "{name}"',
+    ver_saved_pending: 'Saved "{name}", but the disk refused part of the write. Restart Home Assistant before going back to an older version of Functions Board: until then, that one would open this version with its earlier contents.',
     ver_title: 'Versions · {fnName}',
     ver_try: 'Try in sandbox',
     nb_mark: 'Made with the Functions Board notification builder.',
