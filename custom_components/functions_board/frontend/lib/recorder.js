@@ -249,11 +249,15 @@ export class Recorder {
     }
     if (op === 'create') {
       const made = await this.w.helper(dom, op, data);
+      // (0.37.1, a third review: 13) compared as it was made, not only whether it is there: one renamed or edited
+      // since is a change, and Undo asks before deleting it. What it was made as is Home Assistant's answer (its id
+      // aside: one made again has another); a read that fails is no answer either way (_helper throws, unreadable)
+      const look = (x) => { if (!x) return null; const o = Object.assign({}, x); delete o.id; return o; };
       const s = {
         result: made, id: made && made.id,
         undo: () => this.w.helper(dom, 'delete', { [dom + '_id']: s.id }),
-        redo: async () => { const again = await this.w.helper(dom, 'create', data); s.id = again && again.id; },
-        now: async () => ((await this._helper(dom, s.id)) ? 'there' : 'gone'), before: 'gone', after: 'there',
+        redo: async () => { const again = await this.w.helper(dom, 'create', data); s.id = again && again.id; s.after = look(again); },
+        now: async () => look(await this._helper(dom, s.id)), before: null, after: look(made),
       };
       return this._push(s);
     }
@@ -309,27 +313,51 @@ export class Recorder {
     // (0.22.2) settings it couldn't read it couldn't put back: refused before writing
     if (!was) throw new Error(`a recorder can't take back the settings of ${entryId}: they couldn't be read`);
     if ('on' in opt) onCheck(`the settings of ${entryId}`, was.values, opt.on);
-    const result = await this.w.flowWrite(entryId, body);
     const values = () => this._flowValues(entryId);
-    const after = await values();
-    return this._push({
-      result,
+    const step = {
       undo: () => this.w.flowWrite(entryId, Object.assign({}, was.values)),
       redo: () => this.w.flowWrite(entryId, body),
-      now: values, before: was.values, after,
-    });
+      now: values, before: was.values, after: undefined,
+    };
+    let result;
+    try { result = await this.w.flowWrite(entryId, body); } catch (e) {
+      // (0.37.1, a third review: 14) no answer came: the settings may have been written anyway. Read again: as they
+      // were, the error stands (nothing changed); anything else is a step, so Undo can put back what was there; as
+      // asked (every field written reads back so), it's done; otherwise not known, and said
+      if (!unsure(e)) throw e;
+      let now = NOTHING;
+      try { now = await values(); } catch (x) { now = NOTHING; }
+      if (now !== NOTHING && now && canon(now) === canon(was.values)) throw e;
+      const asked = typeof body === 'function' ? null : Object.assign({}, was.values, body);
+      step.after = now !== NOTHING && now ? now : asked;
+      this._push(step);
+      if (asked && now !== NOTHING && now && Object.keys(body).every((k) => canon(now[k]) === canon(body[k]))) return undefined;
+      throw Object.assign(new Error(`Home Assistant didn't answer (${errText(e)}), so whether the settings were saved isn't known. Undo puts back what was there, if they were.`), { code: 'unknown_outcome', cause: e });
+    }
+    step.result = result;
+    step.after = await values();
+    return this._push(step);
   }
 
   // a new setup-flow helper (Template Studio): taken back by deleting its entry; made again from the same answers
   async flowCreate(handler, step, body) {
     const made = await this.w.flowCreate(handler, step, body);
+    // (0.37.1, a third review: 13) compared as it was made (its settings as its options form reads them), not only
+    // whether it is there; and a list that couldn't be read is no answer (it was read as "gone", so Redo made a
+    // second one): _read throws unreadable, and the step's check says it couldn't tell
+    const look = async (id) => {
+      const list = await this._read(false, `the ${handler} entries`, () => this.link.ask({ type: 'config_entries/get', domain: handler }, { optional: 'read to compare, nothing changed' }));
+      if (!(list || []).some((e) => e.entry_id === id)) return null;
+      const v = await this._flowValues(id);
+      return v == null ? 'there' : v;
+    };
     const s = {
       result: made, id: made && made.result && made.result.entry_id,
       undo: () => this.w.deleteEntry(s.id),
-      redo: async () => { const again = await this.w.flowCreate(handler, step, body); s.id = again && again.result && again.result.entry_id; s.result = again; },
-      now: async () => ((await this.link.ask({ type: 'config_entries/get', domain: handler }, { optional: 'read to compare, nothing changed', fallback: [] }) || []).some((e) => e.entry_id === s.id) ? 'there' : 'gone'),
-      before: 'gone', after: 'there',
+      redo: async () => { const again = await this.w.flowCreate(handler, step, body); s.id = again && again.result && again.result.entry_id; s.result = again; s.after = s.id ? await look(s.id).catch(() => 'there') : 'there'; },
+      now: () => look(s.id), before: null, after: 'there',
     };
+    if (s.id) { try { s.after = await look(s.id); } catch (e) { s.after = 'there'; } }
     return this._push(s);
   }
   // a change already made some other way (the board's own data, a delete the restore engine takes back): how to read

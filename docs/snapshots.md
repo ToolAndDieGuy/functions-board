@@ -52,6 +52,16 @@ part way: the second of three saves refused, an answer that never came, a browse
 done is in the step; the message says what wasn't, with **Undo** beside it. Should a tool lose track of its own
 changes altogether, the board makes the step itself after a few seconds ("Changes that stopped part way").
 
+**Undo and Redo of a delete** find the item by what it is, never by its entity ID. If Home Assistant refuses to make
+it again, Undo says which and stays, to try again ("Not put back: …"); nothing is said to be undone that isn't back.
+Redo deletes only what Undo put back, and only while it is as Undo left it: renamed since, edited, or with another
+automation at its old entity ID, Redo asks first, and **Redo anyway** still deletes only the item itself, wherever it
+is now. Something made by the board (a helper, a template helper) and then edited elsewhere is a change the same way:
+Undo asks before deleting it.
+
+**One step at a time.** If a new change is made while Undo is still checking the step before it, that Undo does
+nothing and says so: the new change is the last one now.
+
 **Automations turned on and off** are recorded by what each one did, not by what was asked. If one of a group didn't
 switch, or Home Assistant refused half way, the message says how many switched and names the ones that didn't, and
 Undo takes back exactly those that did. **Paused** is said only for automations that are in fact off.
@@ -204,6 +214,11 @@ A few things to know:
   isn't rewritten; the result says which to fix.
 - Just before putting back, what's there now is read again. If something changed since you reviewed it, nothing is
   changed: the list is updated to how things are now, for you to look over again.
+
+**What was renamed since is never mistaken for something else.** An item of the snapshot that is under another
+entity ID now (renamed, while its old ID is another thing's, or moved along a chain of renames) is listed to look at,
+never offered to delete as something added since. A config that names an entity ID that is another thing's now, or
+no longer there, is listed to look at rather than saved, however the snapshot of now was taken.
 
 ### When not all of it is put back
 

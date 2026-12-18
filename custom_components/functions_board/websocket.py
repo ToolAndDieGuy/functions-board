@@ -469,12 +469,19 @@ def _user_name(connection: websocket_api.ActiveConnection) -> str:
     return user.name if user and user.name else ""
 
 
-@websocket_api.websocket_command({vol.Required("type"): "functions_board/versions", vol.Required("label"): LABEL})
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/versions", vol.Optional("label"): LABEL})
 @websocket_api.require_admin
 @callback
 def ws_versions(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """A function's saved versions, oldest first, without their snapshots, and the one it was last made from."""
+    """A function's saved versions, oldest first, without their snapshots, and the one it was last made from.
+
+    With no label (0.37.1, a third review: 15): every label that has a saved version, so "only in this version" can
+    look through all of them, not only the functions the board lists.
+    """
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
+        return
+    if "label" not in msg:
+        connection.send_result(msg["id"], {"labels": vs.labels()})
         return
     connection.send_result(msg["id"], {"versions": vs.list(msg["label"]), "active": vs.active.get(msg["label"])})
 

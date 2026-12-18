@@ -11283,3 +11283,178 @@ test('0.37.3 Replace: Choose places lists every place, a place left out keeps th
   check('0.37.3 Replace in part: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// ---- 0.37.1, a third review of the release: deleting, Undo and Redo
+test('0.37.1 a third review: an item is deleted as it was reviewed, Undo says what came back, and Redo never deletes what has its entity id since', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  page.allowFail = [/automation\/config/, /invalid_format/];
+  const K = 'automation.garage_left_open', K2 = 'automation.garage_left_open_moved', CID = '2002';
+  const review = async () => { await el(page, (b, k) => b._deleteItemDialog(k), K); await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 }); };
+  const deletes = (n, id) => fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'DELETE' && c.path === 'config/automation/config/' + id);
+  // (08) edited elsewhere between the review and Delete: not deleted, and said
+  await review();
+  fake.autos[CID] = Object.assign({}, fake.autos[CID], { alias: 'Garage: left open, edited elsewhere' });
+  let n = fake.calls.length;
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  const said08 = await toastSaid(page, /edited since/);
+  check('0.37.1 a third review (08): edited after the review, it isn\'t deleted (it was, and Undo put back the copy from the review), and it is said', !!said08 && deletes(n, CID).length === 0 && !!fake.autos[CID], { said08, autos: !!fake.autos[CID] });
+  // deleted as it is now
+  await review();
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await stepNamed(page, /Delete/);
+  check('0.37.1 a third review: ... reviewed again, it is deleted', !fake.autos[CID]);
+  // (11) Undo, Home Assistant refusing to make it again: said, and Undo stays to try again
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'api' && m.method === 'POST' && m.path === 'config/automation/config/' + CID, times: 1, code: 'invalid_format', message: 'Message malformed' }];
+  await el(page, (b) => b._undo());
+  const said11 = await toastSaid(page, /Not put back/);
+  const st11 = await el(page, (b) => ({ undo: b._undoStack.map((s) => s.text), redo: b._redoStack.map((s) => s.text) }));
+  check('0.37.1 a third review (11): an Undo Home Assistant refused says it wasn\'t put back (it said "Undone"), and stays to undo again (it went to Redo)', !!said11 && !fake.autos[CID] && /Delete/.test(st11.undo[st11.undo.length - 1] || '') && !st11.redo.length, { said11, st11 });
+  await el(page, (b) => b._undo());
+  await until(() => !!fake.autos[CID] || null, 10000);
+  await until(() => el(page, (b) => b._redoStack.length || null), 10000);
+  check('0.37.1 a third review: ... Undo again puts it back', !!fake.autos[CID] && fake.states.has(K));
+  // (01) since Undo: it is given another entity id, and another automation takes its old one
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, new_entity_id: K2 });
+  await autoAt(fake, K, 'fbother', 'Another automation');
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  n = fake.calls.length;
+  await el(page, (b) => b._redo());
+  const said01 = await toastSaid(page, /changed since|somewhere else/);
+  check('0.37.1 a third review (01): Redo asks, and deletes nothing (it deleted the other automation, which had its old entity id)', !!said01 && deletes(n, 'fbother').length === 0 && deletes(n, CID).length === 0 && !!fake.autos.fbother && !!fake.autos[CID], { said01, fbother: !!fake.autos.fbother });
+  // Redo anyway: the thing itself, wherever it is now; never the other one
+  await el(page, async (b) => { b._confirmStep = true; try { await b._redo(); } finally { b._confirmStep = false; } });
+  await until(() => !fake.autos[CID] || null, 10000);
+  check('0.37.1 a third review (01): ... Redo anyway deletes the automation it put back, under its new entity id, and never the one with its old id', !fake.autos[CID] && !!fake.autos.fbother && deletes(n, 'fbother').length === 0 && fake.states.has(K), { calls: fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'DELETE').map((c) => c.path) });
+  await ctx.close();
+});
+test('0.37.1 a third review: a history step whose check is still being read gives way to a step added meanwhile', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, async (b) => {
+    const ran = [];
+    let open;
+    const gate = new Promise((res) => { open = res; });
+    b._undoStack = []; b._redoStack = [];
+    b._history({ label: null, text: 'A', check: () => gate, undo: async () => { ran.push('undo A'); }, redo: async () => { ran.push('redo A'); } });
+    const going = b._undo();
+    b._history({ label: null, text: 'B', undo: async () => { ran.push('undo B'); }, redo: async () => { ran.push('redo B'); } });
+    open(true);
+    await going;
+    return { ran, undo: b._undoStack.map((s) => s.text), redo: b._redoStack.map((s) => s.text) };
+  });
+  check('0.37.1 a third review (12): A\'s Undo, whose check was pending when B came, does nothing: B stays on top, A under it, nothing on Redo (A ran and B was popped)', r.ran.length === 0 && r.undo.join() === 'A,B' && r.redo.length === 0, r);
+  await ctx.close();
+});
+test('0.37.1 a third review: deleting part of a function keeps what something staying uses', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  page.allowFail = [/automation\/config/, /invalid_format/];
+  const made = await fake._helper('input_boolean', 'create', { name: 'Fb test' });
+  const IB = 'input_boolean.' + made.id, CID = '2002';
+  fake.entities.get(IB).labels = [garage];
+  fake.autos[CID] = Object.assign({}, fake.autos[CID], { actions: (fake.autos[CID].actions || []).concat([{ action: 'input_boolean.turn_on', target: { entity_id: IB } }]) });
+  delete fake.autoByEntity['automation.garage_left_open'];
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const open = async () => {
+    await fbq(page, '.title [data-act="fn-menu"]').click();
+    await fbq(page, '.menu [data-act="fnm-delall"]').click();
+    await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+  };
+  const tick = (names) => page.locator('functions-board .modal .drow').evaluateAll((els, ns) => els.forEach((x) => { const i = x.querySelector('input'); if (!i.disabled) i.checked = ns.some((n) => x.innerText.includes(n)); }), names);
+  await open();
+  await tick(['Fb test']);
+  let n = fake.calls.length;
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  const again = await until(() => el(page, (b) => { const w = b._$.modal.querySelector('.dwarn[role="alert"]'); return w && /Looked at again/.test(w.textContent) ? w.textContent : null; }), 10000).catch(() => null);
+  const row = await page.locator('functions-board .modal .drow', { hasText: 'Fb test' }).evaluate((x) => ({ off: x.querySelector('input').disabled, text: x.innerText })).catch(() => null);
+  check('0.37.1 a third review (07): the helper alone ticked, an automation left uses it: the review is shown again with it kept, and nothing is deleted (it was deleted, the automation left pointing at nothing)', !!again && row && row.off && /uses|used/.test(row.text) && fake.states.has(IB) && !fake.calls.slice(n).some((c) => /delete/.test(c.type || '') || c.method === 'DELETE'), { again, row });
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // both ticked, the automation refused: the helper it uses stays
+  await open();
+  await tick(['Fb test', 'Garage: left open']);
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'api' && m.method === 'DELETE' && m.path === 'config/automation/config/' + CID, times: 1, code: 'invalid_format', message: 'no' }];
+  n = fake.calls.length;
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  await fake.idle(400);
+  check('0.37.1 a third review (07): ... both ticked and the automation not deleted, the helper it uses stays too (automations go first)', fake.states.has(IB) && !!fake.autos[CID] && !fake.calls.slice(n).some((c) => c.kind === 'ws' && c.type === 'input_boolean/delete'), { ib: fake.states.has(IB) });
+  await ctx.close();
+});
+test('0.37.1 a third review: "only in this version" looks through every saved version and what is turned off in the registry', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer } = await verSetup(browser, fake);
+  page.allowFail = [/automation\/config/];
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  const K = 'automation.fb_only_here', MINE = 'fbmine';
+  await autoAt(fake, K, MINE, 'Only here', [garage]);
+  await fresh(); await fake.idle(300);
+  const v1 = await saveVer('With it');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, labels: [] });
+  await fresh(); await fake.idle(300);
+  const only = () => el(page, async (b, [l, id]) => { const r = await b._verOnlyHere(l, id); return { ids: r.plans.map((p) => p.id), unread: r.unread }; }, [garage, v1.id]);
+  const base = await only();
+  check('0.37.1 a third review: (control) in this version alone, nothing else using it: offered', base.ids.join() === K && !base.unread, base);
+  // (15) another saved version holds it, under a label the board doesn't list (no function, no layout)
+  const snap = (await ws(page, { type: 'functions_board/version_get', label: garage, version_id: v1.id })).snapshot;
+  await ws(page, { type: 'functions_board/version_save', label: 'fb_hidden_fn', name: 'Elsewhere', desc: '', snapshot: snap, auto: true });
+  const o15 = await only();
+  check('0.37.1 a third review (15): a version under a label the board doesn\'t list holds it too: not offered (it was, as "only here")', o15.ids.length === 0, o15);
+  await ws(page, { type: 'functions_board/version_delete', label: 'fb_hidden_fn' });
+  // (16) an automation turned off in the registry (no state) would turn it on: not offered, and found as a user
+  const D = 'automation.fb_dormant', DID = 'fbdormant';
+  fake.entities.set(D, { entity_id: D, id: 'fbid' + DID, platform: 'automation', unique_id: DID, labels: [], area_id: null, device_id: null, disabled_by: 'user', hidden_by: null, name: null, original_name: 'Dormant', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autos[DID] = { id: DID, alias: 'Dormant', triggers: [{ trigger: 'time', at: '05:00:00' }], conditions: [], actions: [{ action: 'automation.turn_on', target: { entity_id: K } }] };
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await fresh();
+  const o16 = await only();
+  const users = await el(page, async (b, k) => { const r = await b._impactRead(false); return { users: b._impactFor(r, [k], new Set([k])).users.map((u) => u.who), complete: r.looked.complete }; }, K);
+  check('0.37.1 a third review (16): an automation turned off in the registry, with no state, still names it: a user, and it isn\'t offered (it was, "complete")', o16.ids.length === 0 && users.users.includes(D) && users.complete, { o16, users });
+  // its config can't be read: the look isn't complete, so nothing is offered
+  delete fake.autos[DID];
+  await fresh();
+  const o16b = await only();
+  check('0.37.1 a third review (16): ... one whose config can\'t be read makes the look incomplete: nothing offered, and said', o16b.ids.length === 0 && o16b.unread, o16b);
+  await ctx.close();
+});
+test('0.37.1 a third review: a new template helper registered late never gives its label and spec to an older one of its name', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const OLD = 'binary_sensor.boiler';
+  fake.entities.set(OLD, { entity_id: OLD, id: 'fbidboiler', platform: 'template', unique_id: 'oldentry', labels: [], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Boiler', icon: null, categories: {}, config_entry_id: 'oldentry', has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState(OLD, 'off', { friendly_name: 'Boiler' });
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  // Home Assistant registers the new one's entity late (after the studio stops looking)
+  const orig = fake.api.bind(fake);
+  let late = null;
+  fake.api = async (method, p, body) => {
+    const r = await orig(method, p, body);
+    if (method === 'POST' && /flow\/tplflow_/.test(p) && r && r.type === 'create_entry') {
+      const e = [...fake.entities.values()].find((x) => x.config_entry_id === r.result.entry_id);
+      late = { e, s: fake.states.get(e.entity_id) };
+      fake.entities.delete(e.entity_id); fake.states.delete(e.entity_id);
+      await fake.push();
+      setTimeout(async () => { fake.entities.set(late.e.entity_id, late.e); fake.states.set(late.e.entity_id, late.s); await fake.push(); await fake.emit('entity_registry_updated', { action: 'create', entity_id: late.e.entity_id }); }, 9000);
+    }
+    return r;
+  };
+  await el(page, (b) => b._twOpen({ goal: 'yesno', fn: b._data.ui.current }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
+  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
+  await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
+  await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Boiler');
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  const said = await toastSaid(page, /hasn't registered/, 15000);
+  const now1 = await el(page, (b, [l, k]) => ({ labels: (b._entMap.get(k) || {}).labels || [], spec: !!((b._data.layouts[l] || {}).builders || {})[k] }), [garage, OLD]);
+  check('0.37.1 a third review (18): registered late, the older "Boiler" gets neither the label nor the spec (it got both), and it is said', !!said && !now1.labels.includes(garage) && !now1.spec && !!late, { said, now1 });
+  const NEW = late && late.e.entity_id;
+  const got = await until(() => el(page, (b, [l, k]) => (((b._entMap.get(k) || {}).labels || []).includes(l) && ((b._data.layouts[l] || {}).builders || {})[k] ? true : null), [garage, NEW]), 30000).catch(() => false);
+  const old2 = await el(page, (b, k) => (b._entMap.get(k) || {}).labels || [], OLD);
+  check('0.37.1 a third review (18): ... once registered, the new one gets them, and the older one still has none', got === true && !old2.includes(garage), { NEW, got, old2 });
+  await ctx.close();
+});

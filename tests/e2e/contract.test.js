@@ -130,6 +130,9 @@ test('the fake answers like the real Home Assistant', async () => {
   check('contract: saving a version answers in the same shape', !fits(shape(vf), shape(vr)).length, fits(shape(vf), shape(vr)));
   const [lf, lr] = await both({ type: 'functions_board/versions', label: CFN });
   check('contract: ... and the list of versions too', !fits(shape(lf), shape(lr)).length && lf.versions.length === lr.versions.length, [lf, lr]);
+  // (0.37.1, a third review: 15) with no label: every label with a saved version
+  const [af, ar] = await both({ type: 'functions_board/versions' });
+  check('contract: 0.37.1 with no label, every label with a saved version, in the same shape', Array.isArray(af.labels) && Array.isArray(ar.labels) && af.labels.includes(CFN) && ar.labels.includes(CFN), [af, ar]);
   await both({ type: 'functions_board/version_delete', label: CFN });
   const [nf, nr] = await both({ type: 'functions_board/set_layout', label: CFN, layout: null });
   check('contract: deleting a layout: the same answer', JSON.stringify(nf) === JSON.stringify(nr), [nf, nr]);

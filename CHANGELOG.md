@@ -151,6 +151,27 @@ saved check, which automations are on, what uses something) says what it couldn'
 - **A layout the worker never finishes no longer holds every one after it.** After 90 seconds it is given up and big
   functions are laid out on the page.
 
+- **Deleting, Undo and Redo do it to what you reviewed** (a third review of this release). Redo of a delete found the
+  item by its entity ID, so after a rename it could delete another automation that had taken the old one; it now
+  finds the item by what it is, asks if it changed since Undo, and **Redo anyway** never deletes anything else. A
+  delete reads each item again just before: one edited since you opened the dialog is left (it was deleted, and Undo
+  put back the copy from the dialog). An Undo Home Assistant refused said "Undone"; it now says what wasn't put back
+  and stays to try again. Deleting part of a function looks again at what you ticked: a helper an automation you're
+  keeping uses stays, and automations go before the helpers they use. A new change made while Undo was checking the
+  step before could make Undo pop the new one; it now gives way.
+- **Undo of something the board made** (a helper, a template helper) compared only whether it was there, so one
+  renamed or edited elsewhere since was deleted without asking. It is now compared as it was made. A list Home
+  Assistant couldn't give is no longer read as "gone" (Redo then made a second one). A template helper's settings
+  saved with no answer back are read again, and kept as an Undo step when they were written.
+- **"Only in this version"** looked through the board's own functions only: a version kept under a label the board no
+  longer lists, or an automation turned off in Home Assistant's registry that would use the item, didn't stop it being
+  offered for deletion. Both count now; one whose config can't be read means nothing is offered.
+- **Putting a snapshot back**: an item renamed since whose old entity ID is another thing's was offered to delete as
+  "added since" (unticked). It is listed to look at instead. A config naming a helper renamed since could be saved
+  with the old ID when the snapshot of now held the helper's own entry; it is held either way.
+- **Template Studio** could give a new helper's label and spec to an older sensor of the same name when Home Assistant
+  registered the new one late. It now waits for the entity the new helper's own setup made, and says so.
+
 ### Changed
 - **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list
   you can read, copy and check again, under Not done, Not known (no answer came), Held back, Left as they are and

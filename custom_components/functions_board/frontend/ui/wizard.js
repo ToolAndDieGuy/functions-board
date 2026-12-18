@@ -1932,6 +1932,18 @@ export const wizardPart = {
     },
 
     // Home Assistant's own template helper flow: a new helper, or the one it reopened (its options flow)
+    // (0.37.1, a third review: 18) a helper Home Assistant hadn't registered when the studio looked: once its entity
+    // is there (owned by its entry), it gets its label and its spec, once; not there within a minute, it is said
+    _twLate(entryId, mine, label, spec, name) {
+      this._ha.soft((async () => {
+        const e = await this._w.find(mine, 60000);
+        if (!e) { this._toast(T('tw_late_never', { name })); return; }
+        await this._regNow();
+        if (label) await this._bldLabel(e.entity_id, label, mine);
+        if (label && spec) { const LL = this._layout(label); if (!(LL.builders || {})[e.entity_id]) { LL.builders = Object.assign({}, LL.builders || {}, { [e.entity_id]: { kind: 'blocks', spec } }); this._save(); } }
+        this._store.changed('reg');
+      })(), 'a helper registered late gets its label and spec', null);
+    },
     async _twSave() {
       const tw = this._tsw, made = this._twMade(), m = this._$.page;
       if (!tw || !made || !this._full() || tw.busy) return;
@@ -1946,6 +1958,7 @@ export const wizardPart = {
       const label = tw.fn || null;
       // (0.37.1, N29) made before the work, so whatever it wrote before something stopped it is still an undo step
       const rec = this._rec();
+      let late = false;
       try {
         let entityId = tw.key, entryId = tw.entryId;
         // (0.22.0: through the write gateway's flow driver, which gives the form up when it isn't saved)
@@ -1961,11 +1974,15 @@ export const wizardPart = {
         } else {
           const fin = await rec.flowCreate('template', domain, (schema) => this._twBody(schema, wanted, helper.availability));
           entryId = (fin.result && fin.result.entry_id) || null;
-          const found = entryId ? await this._w.find((e) => e.config_entry_id === entryId, 6000) : null;
+          // (0.37.1, a third review: 18) the helper made is the entity its new entry owns, of the domain asked: never
+          // one found by its name (an older sensor of that name got the label and the spec). Registered late, it gets
+          // them once it is there (_twLate), and is said so
+          const mine = (e) => e.config_entry_id === entryId && e.platform === 'template' && e.entity_id.startsWith(domain + '.');
+          const found = entryId ? await this._w.find(mine, 6000) : null;
           if (found) entityId = found.entity_id;
           await this._regNow();
-          if (!entityId && this._entMap.has(`${domain}.${slugify(name)}`)) entityId = `${domain}.${slugify(name)}`;
-          if (entityId && label) await this._bldLabel(entityId, label);
+          if (entityId && label) await this._bldLabel(entityId, label, mine);
+          if (!entityId && entryId) { late = true; this._twLate(entryId, mine, label, made.spec, name); }
         }
         if (entityId && label && made.spec) {
           const LL = this._layout(label);
@@ -1996,7 +2013,7 @@ export const wizardPart = {
           const nowSpec = made.spec ? { kind: 'blocks', spec: made.spec } : prevSpec;
           this._keep(rec, { label, text: T('ts_step_edit', { name }), onUndo: () => { setSpec(prevSpec); this._store.changed('reg'); }, onRedo: () => { setSpec(nowSpec); this._store.changed('reg'); } });
         }
-        this._toast(madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(late ? T('tw_late', { name }) : madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {
         this._keep(rec, { label, text: tw.entryId ? T('ts_step_edit', { name }) : T('ts_step_new', { name }), onUndo: () => { this._store.changed('reg'); }, onRedo: () => { this._store.changed('reg'); } });
         tw.busy = false;

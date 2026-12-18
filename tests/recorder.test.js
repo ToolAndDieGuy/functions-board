@@ -281,8 +281,10 @@ function home() {
   const w = {
     flowCreate: async (handler, step, body) => { const id = 'e' + (++n); entries.push({ entry_id: id, domain: handler, body: typeof body === 'function' ? body([]) : body }); return { type: 'create_entry', result: { entry_id: id } }; },
     deleteEntry: async (id) => { entries = entries.filter((e) => e.entry_id !== id); },
+    flowRead: async (id) => { const e = entries.find((x) => x.entry_id === id); return e ? { values: Object.assign({}, e.body) } : null; },
   };
-  const link = { ask: async (m) => (m.type === 'config_entries/get' ? entries.filter((e) => e.domain === m.domain) : null) };
+  let listFails = false;
+  const link = { ask: async (m) => { if (m.type === 'config_entries/get' && listFails) throw Object.assign(new Error('time out'), { code: 'timeout' }); return m.type === 'config_entries/get' ? entries.filter((e) => e.domain === m.domain) : null; } };
   const r = new Recorder(w, link);
   await r.flowCreate('template', 'sensor', () => ({ name: 'Door open' }));
   check('flowCreate: made, and unchanged since', entries.length === 1 && await r.unchanged('undo'), entries);
@@ -290,6 +292,65 @@ function home() {
   check('... Undo deletes the entry it made', entries.length === 0 && await r.unchanged('redo'), entries);
   await r.redo();
   check('... Redo makes it again from the same answers, and checks it by its new entry', entries.length === 1 && entries[0].entry_id === 'e2' && entries[0].body.name === 'Door open' && r.steps[0].id === 'e2' && await r.unchanged('undo'), entries);
+  // (0.37.1, a third review: 13) its settings changed since: a change, Undo asks
+  entries[0].body = { name: 'Door open', state: 'edited elsewhere' };
+  check('0.37.1 a third review: a setup-flow helper made, then edited elsewhere, is a change', !(await r.unchanged('undo')), entries);
+  entries[0].body = { name: 'Door open' };
+  await r.undo();
+  listFails = true;
+  let said = null;
+  try { await r.unchanged('redo'); } catch (e) { said = e.code; }
+  check('0.37.1 a third review: a list of entries that couldn\'t be read is no answer (not "gone", so no second one is made)', said === 'unreadable', said);
+  listFails = false;
+})();
+
+// (0.37.1, a third review: 13) a helper made is compared as it was made, not only whether it is there
+(async () => {
+  let item = { id: 'x', name: 'A' };
+  const rec = new Recorder({ helper: async () => item }, { ask: async () => [item] });
+  await rec.helper('input_boolean', 'create', { name: 'A' });
+  const same = await rec.unchanged('undo');
+  item = { id: 'x', name: 'B' };
+  check('0.37.1 a third review: a helper made, renamed elsewhere since, is a change (Undo asks before deleting it)', same && !(await rec.unchanged('undo')), item);
+  let fail = false;
+  const rec2 = new Recorder({ helper: async () => ({ id: 'y', name: 'C' }) }, { ask: async () => { if (fail) throw Object.assign(new Error('lost'), { code: 'timeout' }); return []; } });
+  await rec2.helper('input_boolean', 'create', { name: 'C' });
+  fail = true;
+  let said = null;
+  try { await rec2.unchanged('undo'); } catch (e) { said = e.code; }
+  check('0.37.1 a third review: ... a list that couldn\'t be read says so (not "gone", not "as made")', said === 'unreadable', said);
+})();
+
+// (0.37.1, a third review: 14) a setup-flow helper's settings written, the answer lost
+(async () => {
+  const mk = (apply) => {
+    const h = { values: { a: 1, b: 2 }, fails: false, lost: true };
+    const w = { flowRead: async () => (h.fails ? null : { values: Object.assign({}, h.values) }), flowWrite: async (id, body) => { if (!h.lost) { Object.assign(h.values, body); return {}; } h.lost = false; if (apply) Object.assign(h.values, body); throw Object.assign(new Error('time out'), { code: 'timeout' }); } };
+    return { h, r: new Recorder(w, {}) };
+  };
+  {
+    const { h, r } = mk(true);
+    let said = 'none';
+    try { await r.flowWrite('e1', { a: 5 }); } catch (e) { said = e.code; }
+    const st = r.steps[0];
+    check('0.37.1 a third review: settings written but the answer lost: a step, and done (they read back as asked)', said === 'none' && r.steps.length === 1 && st.after && st.after.a === 5 && h.values.a === 5, { said, steps: r.steps.length });
+    await r.undo();
+    check('0.37.1 a third review: ... Undo puts back what was there', h.values.a === 1, h.values);
+  }
+  {
+    const { r } = mk(false);
+    let said = 'none';
+    try { await r.flowWrite('e1', { a: 5 }); } catch (e) { said = e.code; }
+    check('0.37.1 a third review: not written, the answer lost: the error, no step', said === 'timeout' && r.steps.length === 0, { said, steps: r.steps.length });
+  }
+  {
+    const { h, r } = mk(true);
+    const w = r.w, write = w.flowWrite;
+    w.flowWrite = async (id, body) => { try { await write(id, body); } finally { h.fails = true; } };
+    let said = 'none';
+    try { await r.flowWrite('e1', { a: 5 }); } catch (e) { said = e.code; }
+    check('0.37.1 a third review: the answer lost and the read after failing: a step, and not known (said)', said === 'unknown_outcome' && r.steps.length === 1, { said, steps: r.steps.length });
+  }
 })();
 
 // 0.22.2 edge cases

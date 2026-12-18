@@ -388,7 +388,12 @@ export const versionsPart = {
       }
       if (!cands.length) return { plans: [], unread: false };
       const others = new Set();
-      for (const f of new Set(fns.concat(Object.keys(this._data.layouts || {})))) {
+      // (0.37.1, a third review: 15) every label with a saved version, as the integration keeps them, not only the
+      // functions and layouts the board knows (an orphaned or half put back one held it too); unread, nothing offered
+      let kept;
+      try { kept = await this._ws({ type: 'functions_board/versions' }); } catch (e) { kept = null; }
+      if (!kept || !Array.isArray(kept.labels)) return { plans: [], unread: true };
+      for (const f of new Set(fns.concat(Object.keys(this._data.layouts || {}), kept.labels))) {
         const { vs } = await this._verListAll(f);
         for (const x of vs) {
           if (f === label && x.id === id) continue;
