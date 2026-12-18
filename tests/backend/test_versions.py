@@ -72,7 +72,8 @@ async def test_a_version_is_on_the_disk_when_it_is_said_to_be_kept(hass: HomeAss
     a, problem = await vs.add("f", "one", "", "u", _snap("A"), print_="pA")
     assert problem is None and stop_at.seen == ["snapshots", "list"], stop_at.seen
     row = hass_storage[LIST]["data"]["functions"]["f"][0]
-    assert row["id"] == a["id"] and row["print"] == "pA" and row["p"] != a["id"]
+    # (0.37.1, a third review: 05) a new version's snapshot is under its own id, where 0.37.0 looks for it
+    assert row["id"] == a["id"] and row["print"] == "pA" and "p" not in row
     assert "p" not in a, "where a snapshot is kept is the store's own business"
     got = await (await _fresh(hass)).async_get("f", a["id"])
     assert got["print"] == "pA" and _alias(got) == "A" and "p" not in got
@@ -107,12 +108,10 @@ async def test_saved_over_it_is_the_new_one_and_the_old_snapshot_goes(hass: Home
     """After the list is written the version is the new one; the old snapshot is room given back, never read."""
     vs = vmod.Versions(hass)
     a, _ = await vs.add("f", "one", "", "u", _snap("A"), print_="pA")
-    old_key = hass_storage[LIST]["data"]["functions"]["f"][0]["p"]
     b, problem = await vs.overwrite("f", a["id"], "u", _snap("B"), "pB")
     assert problem is None and b["id"] == a["id"] and _alias(b) == "B"
-    new_key = hass_storage[LIST]["data"]["functions"]["f"][0]["p"]
-    assert new_key != old_key and list(vs._blobs["f"]) == [new_key]
-    # stopped right after the list was written (the old snapshot still in the file): a restart reads the new one
+    # (0.37.1, a third review: 05) settled: under the version's id again, the list with no key of its own
+    assert "p" not in hass_storage[LIST]["data"]["functions"]["f"][0] and list(vs._blobs["f"]) == [a["id"]]
     got = await (await _fresh(hass)).async_get("f", a["id"])
     assert (got["print"], _alias(got)) == ("pB", "B")
 
@@ -273,3 +272,98 @@ async def test_every_label_with_a_saved_version(hass, hass_ws_client) -> None:
     # one with none left isn't listed
     await call({"type": "functions_board/version_delete", "label": "b"})
     assert (await call({"type": "functions_board/versions"}))["result"] == {"labels": ["a"]}
+
+
+async def _as_0370(hass: HomeAssistant, hass_storage, rename: str | None = None) -> None:
+    """What 0.37.0 makes of the list: it reads each row's fields and nothing else (no key of its own), and a rename
+    writes the list back so."""
+    rows = hass_storage[LIST]["data"]["functions"]
+    hass_storage[LIST]["data"]["functions"] = {lab: [{k: v.get(k) for k in vmod.META} | ({"name": rename} if rename else {}) for v in vs] for lab, vs in rows.items()}
+
+
+async def test_a_version_0370_rewrote_still_opens(hass: HomeAssistant, hass_storage, stop_at) -> None:
+    """(0.37.1, a third review: 05) Saved here, read and renamed by 0.37.0 (which keeps no key of its own for a
+    snapshot), then read here again and tidied: every version still opens with its own snapshot. A new version and one
+    saved over are both under their id. Stopped between the steps of settling a save over, it is still whole."""
+    vs = vmod.Versions(hass)
+    a, _ = await vs.add("f", "one", "", "u", _snap("A"), print_="pA")
+    b, _ = await vs.add("f", "two", "", "u", _snap("B"), print_="pB")
+    assert (await vs.overwrite("f", b["id"], "u", _snap("B2"), "pB2"))[1] is None
+    await _as_0370(hass, hass_storage, rename="renamed in 0.37.0")
+    again = await _fresh(hass)
+    for v, alias in ((a, "A"), (b, "B2")):
+        got = await again.async_get("f", v["id"])
+        assert got is not None and _alias(got) == alias and got["name"] == "renamed in 0.37.0", (v["id"], got)
+    # (what is left in the function's file is each version's snapshot under its id; the save over's own key let go)
+    assert set(again._blobs["f"]) == {a["id"], b["id"]}
+    # a save over stopped after its list was written, before it was settled: whole, and settled at the next start
+    stop_at(None)
+    real = vs._settle
+
+    async def stopped(label, vid):
+        return None
+
+    vs._settle = stopped
+    assert (await vs.overwrite("f", a["id"], "u", _snap("A2"), "pA2"))[1] is None
+    vs._settle = real
+    row = next(x for x in hass_storage[LIST]["data"]["functions"]["f"] if x["id"] == a["id"])
+    assert row.get("p") and row["p"] != a["id"]
+    got = await (await _fresh(hass)).async_get("f", a["id"])
+    assert _alias(got) == "A2" and "p" not in next(x for x in hass_storage[LIST]["data"]["functions"]["f"] if x["id"] == a["id"])
+    await _as_0370(hass, hass_storage)
+    assert _alias(await (await _fresh(hass)).async_get("f", a["id"])) == "A2"
+
+
+async def test_both_kinds_of_row_are_kept(hass: HomeAssistant, hass_storage) -> None:
+    """(0.37.1, a third review: 30) A list with a row whose snapshot is in the function's file and one with its
+    snapshot inside the list (as before 0.16): both open, twice over (moving it in was writing the file with the moved
+    one alone)."""
+    vs = vmod.Versions(hass)
+    a, _ = await vs.add("f", "current", "", "u", _snap("A"), print_="pA")
+    old = {"id": "b" * 32, "name": "legacy", "desc": "", "at": 1, "by": "u", "size": 10, "auto": False, "print": "pL", "snapshot": _snap("L")}
+    hass_storage[LIST]["data"]["functions"]["f"].append(old)
+    for _ in range(2):
+        again = await _fresh(hass)
+        assert _alias(await again.async_get("f", a["id"])) == "A" and _alias(await again.async_get("f", old["id"])) == "L"
+
+
+async def test_a_list_or_snapshot_of_the_wrong_shape(hass: HomeAssistant, hass_storage, hass_ws_client) -> None:
+    """(0.37.1, a third review: 31) The list's functions that aren't a mapping, a size that isn't a number: read as
+    nothing and none, the integration starts and the good rows stay. A snapshot's members are checked whether or not
+    it has items."""
+    hass_storage[LIST] = {"version": 1, "minor_version": 1, "key": LIST, "data": {"functions": ["f"], "active": {}}}
+    vs = await _fresh(hass)
+    assert vs.by_label == {}
+    hass_storage[LIST] = {"version": 1, "minor_version": 1, "key": LIST, "data": {"functions": {"f": [{"id": "c" * 32, "name": "n", "size": "big"}]}, "active": {}}}
+    vs = await _fresh(hass)
+    assert vs.list("f")[0]["size"] == 0 and vs.counts()["bytes"] == 0
+    for snap in ({"members": "garage"}, {"members": "garage", "items": None}, {"members": [1], "items": {}}):
+        assert vmod.snapshot_problem(snap), snap
+    assert vmod.snapshot_problem({"members": ["automation.a"]}) is None
+
+
+async def test_saving_over_is_at_the_version_seen_and_one_change(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    """(0.37.1, a third review: 23, 24) Two people open one version; the second saves over it; the first's older save
+    over is refused, and the second's stays (it was written over it). A save over writes its description and "the
+    function is made from this" with it, all on the disk when it answers; a rename is on the disk when it answers."""
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "functions_board", {})
+    await hass.async_block_till_done()
+    ws = await hass_ws_client(hass)
+
+    async def call(msg):
+        await ws.send_json_auto_id(msg)
+        return await ws.receive_json()
+
+    v = (await call({"type": "functions_board/version_save", "label": "f", "name": "V", "snapshot": _snap("A"), "print": "pA"}))["result"]
+    seen = v["at"]
+    b = await call({"type": "functions_board/version_overwrite", "label": "f", "version_id": v["id"], "snapshot": _snap("B"), "print": "pB", "expect_at": seen, "desc": "by B"})
+    assert b["success"], b
+    a = await call({"type": "functions_board/version_overwrite", "label": "f", "version_id": v["id"], "snapshot": _snap("A2"), "print": "pA2", "expect_at": seen, "desc": "by A"})
+    assert not a["success"] and a["error"]["code"] == "stale", a
+    row = hass_storage[LIST]["data"]["functions"]["f"][0]
+    assert (row["print"], row["desc"]) == ("pB", "by B") and hass_storage[LIST]["data"]["active"]["f"] == {"id": v["id"], "print": "pB"}
+    got = (await call({"type": "functions_board/version_get", "label": "f", "version_id": v["id"]}))["result"]
+    assert _alias(got) == "B"
+    assert (await call({"type": "functions_board/version_edit", "label": "f", "version_id": v["id"], "name": "Renamed"}))["success"]
+    assert hass_storage[LIST]["data"]["functions"]["f"][0]["name"] == "Renamed", "on the disk when it answers"

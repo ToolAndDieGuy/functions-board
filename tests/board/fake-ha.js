@@ -633,7 +633,9 @@ class FakeHA {
         }
         const v = (this.versions[m.label] || []).find((x) => x.id === m.version_id);
         if (!v) throw new HAError('not_found', 'No such version');
-        Object.assign(v, { snapshot: clone(m.snapshot), print: m.print, size: Buffer.byteLength(JSON.stringify(m.snapshot)), at: this._now(), by: this.owner().name, auto: false });
+        // (0.37.1, a third review: 23) at the version as it was seen; (24) its description with it
+        if (m.expect_at != null && v.at !== m.expect_at) throw new HAError('stale', 'Someone saved over this version since you opened it: nothing was written over theirs');
+        Object.assign(v, { snapshot: clone(m.snapshot), print: m.print, size: Buffer.byteLength(JSON.stringify(m.snapshot)), at: this._now(), by: this.owner().name, auto: false }, m.desc != null ? { desc: m.desc } : {});
         (this.vactive = this.vactive || {})[m.label] = { id: v.id, print: m.print };
         await this.notifyStore({ what: 'versions', label: m.label, client: m.client || '' });
         return meta(v);

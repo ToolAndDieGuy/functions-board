@@ -14,12 +14,33 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
 
 from .const import DOMAIN, MAX_CHECKS_BYTES, MAX_CHECKS_FN_BYTES, MAX_CHECKS_PER_FN
-from .storage import Kept
+from .storage import Kept, WriteFailed
 
 STORAGE_KEY = f"{DOMAIN}.checks"
 STORAGE_VERSION = 1
 
 CHECK_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _check_ok(item: Any, strict: bool) -> bool:
+    """One saved check is what a check is: an id, a name, its steps and what should come of them."""
+    if not isinstance(item, dict):
+        return False
+    cid, name, steps, expect = item.get("id"), item.get("name"), item.get("steps"), item.get("expect")
+    if not isinstance(cid, str) or not CHECK_ID.match(cid):
+        return False
+    if not isinstance(name, str) or not name or len(name) > 160:
+        return False
+    # (0.37.2, N27) a check is a scenario and what should come of it: none of either is no check (the board's own
+    # cleaning drops one, so it was stored and never shown); each step and expectation names what it is
+    if not isinstance(steps, list) or not isinstance(expect, list):
+        return False
+    return not strict or (
+        bool(steps)
+        and bool(expect)
+        and all(isinstance(x, dict) and isinstance(x.get("op"), str) for x in steps)
+        and all(isinstance(x, dict) and isinstance(x.get("k"), str) for x in expect)
+    )
 
 
 def clean_checks(raw: Any, strict: bool = False) -> list[dict[str, Any]] | None:
@@ -31,49 +52,38 @@ def clean_checks(raw: Any, strict: bool = False) -> list[dict[str, Any]] | None:
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
     for item in raw:
-        if not isinstance(item, dict):
-            return None
-        cid = item.get("id")
-        name = item.get("name")
-        steps = item.get("steps")
-        expect = item.get("expect")
-        if not isinstance(cid, str) or not CHECK_ID.match(cid):
-            return None
-        if not isinstance(name, str) or not name or len(name) > 160:
-            return None
-        # (0.37.2, N27) a check is a scenario and what should come of it: none of either is no check (the board's own
-        # cleaning drops one, so it was stored and never shown); each step and expectation names what it is
-        if not isinstance(steps, list) or not isinstance(expect, list):
-            return None
-        if strict and (
-            not steps
-            or not expect
-            or not all(isinstance(x, dict) and isinstance(x.get("op"), str) for x in steps)
-            or not all(isinstance(x, dict) and isinstance(x.get("k"), str) for x in expect)
-        ):
+        if not _check_ok(item, strict):
             return None
         # (0.37.1, N27) one check an id: two with one id are one row to the board and two to the list, so which
         # of them a later edit or delete reaches isn't said
-        if cid in seen:
+        if item["id"] in seen:
             return None
-        seen.add(cid)
+        seen.add(item["id"])
         out.append(dict(item))
     return out
 
 
-def _dedupe(raw: Any) -> Any:
-    """What's stored, read: of two checks kept under one id before 0.37.1, the first stays (the one the board showed)."""
+def _sort_out(raw: Any) -> tuple[list[dict[str, Any]], list[Any]]:
+    """(0.37.1, a third review: 10, 21) A stored list, read one check at a time: (the good ones, each id once; what
+    isn't a check). An id of the wrong kind (a list, an object) is a row that isn't a check, never the end of the
+    integration's start (it was used as a set's key). Of two good ones under one id, the second gets the id with a
+    number after it, so both stay to be seen."""
     if not isinstance(raw, list):
-        return raw
-    seen: set[Any] = set()
-    out = []
+        return [], ([raw] if raw is not None else [])
+    good: list[dict[str, Any]] = []
+    bad: list[Any] = []
+    seen: set[str] = set()
     for item in raw:
-        cid = item.get("id") if isinstance(item, dict) else None
-        if isinstance(cid, str) and cid in seen:
+        if not _check_ok(item, False):
+            bad.append(item)
             continue
+        cid, n = item["id"], 2
+        while cid in seen:
+            cid = f"{item['id'][:60]}-{n}"
+            n += 1
         seen.add(cid)
-        out.append(item)
-    return out
+        good.append(dict(item) if cid == item["id"] else {**item, "id": cid})
+    return good[:MAX_CHECKS_PER_FN], bad + good[MAX_CHECKS_PER_FN:]
 
 
 class Checks:
@@ -89,21 +99,40 @@ class Checks:
         self.store = Kept(hass, "checks", STORAGE_VERSION)
         self.by_label: dict[str, list[dict[str, Any]]] = {}
         self.revs: dict[str, int] = {}
+        # (0.37.1, a third review: 21) rows that aren't checks, kept as they were for a diagnostics file to show, not used
+        self.invalid: dict[str, list[Any]] = {}
 
     async def async_load(self) -> None:
-        """Read the store; anything malformed is dropped."""
+        """Read the store, one check at a time: a row that isn't a check is kept aside, and its good neighbours stay."""
         raw = await self.store.read()
         out: dict[str, list[dict[str, Any]]] = {}
+        bad: dict[str, list[Any]] = {}
         if isinstance(raw, dict) and isinstance(raw.get("functions"), dict):
             for label, checks in raw["functions"].items():
-                if isinstance(label, str) and label and (cleaned := clean_checks(_dedupe(checks))) is not None and cleaned:
-                    out[label] = cleaned
+                if not isinstance(label, str) or not label:
+                    continue
+                good, odd = _sort_out(checks)
+                if good:
+                    out[label] = good
+                if odd:
+                    bad[label] = odd
+        kept = raw.get("invalid") if isinstance(raw, dict) else None
+        for label, rows in (kept if isinstance(kept, dict) else {}).items():
+            if isinstance(label, str) and isinstance(rows, list):
+                bad[label] = [*rows, *bad.get(label, [])]
         self.by_label = out
+        self.invalid = bad
         revs = raw.get("revs") if isinstance(raw, dict) else None
         self.revs = {k: v for k, v in (revs if isinstance(revs, dict) else {}).items() if isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and v >= 0}
 
+    def _data(self, by_label: dict[str, list[dict[str, Any]]] | None = None) -> dict[str, Any]:
+        out: dict[str, Any] = {"functions": self.by_label if by_label is None else by_label, "revs": self.revs}
+        if self.invalid:
+            out["invalid"] = self.invalid
+        return out
+
     def _save(self) -> None:
-        self.store.save(lambda: {"functions": self.by_label, "revs": self.revs})
+        self.store.save(self._data)
 
     def rev(self, label: str) -> int:
         """How many times this function's checks have been saved."""
@@ -140,18 +169,49 @@ class Checks:
         self._save()
         return None
 
-    def migrate_from_layouts(self, layouts: Any) -> bool:
-        """Move any legacy layout.checks into this store and strip them from layouts."""
+    async def async_migrate_from_layouts(self, layouts: Any) -> bool:
+        """Move any legacy layout.checks into this store and strip them from layouts.
+
+        (0.37.1, a third review: 10) The checks are put here and written to the disk first; only then are they taken out
+        of the layouts (the caller writes those). A list this store can't take (too big, the store full) stays where it
+        is; checks under one id are each kept (the second under the id with a number after it); a row that isn't a
+        check is kept aside. Stopped anywhere, every check is still in one place or the other, and moving them again
+        finds them here. Before, the layout's copy went first, and one that was then refused was gone."""
         if not isinstance(layouts, dict):
             return False
-        changed = False
+        moved: list[str] = []
+        by_label = dict(self.by_label)
+        invalid = {k: list(v) for k, v in self.invalid.items()}
         for label, layout in layouts.items():
             if not isinstance(label, str) or not label or not isinstance(layout, dict) or "checks" not in layout:
                 continue
-            raw = layout.pop("checks", None)
-            changed = True
-            if label not in self.by_label and isinstance(raw, list) and raw:
-                cleaned = clean_checks(raw)
-                if cleaned:
-                    self.set(label, cleaned, strict=False)
-        return changed
+            if label in by_label:
+                moved.append(label)
+                continue
+            good, odd = _sort_out(layout.get("checks"))
+            if good:
+                try:
+                    size = len(json_bytes(good))
+                except (TypeError, ValueError, RecursionError):
+                    continue
+                total = sum(len(json_bytes(v)) for v in by_label.values())
+                if size > MAX_CHECKS_FN_BYTES or total + size > MAX_CHECKS_BYTES:
+                    continue
+                by_label[label] = good
+            if odd:
+                invalid[label] = [*invalid.get(label, []), *odd]
+            moved.append(label)
+        if not moved:
+            return False
+        revs = {**self.revs, **{label: self.rev(label) + 1 for label in moved if label in by_label and label not in self.by_label}}
+        data: dict[str, Any] = {"functions": by_label, "revs": revs}
+        if invalid:
+            data["invalid"] = invalid
+        try:
+            await self.store.save_now(data)
+        except WriteFailed:
+            return False
+        self.by_label, self.revs, self.invalid = by_label, revs, invalid
+        for label in moved:
+            layouts[label].pop("checks", None)
+        return True

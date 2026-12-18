@@ -58,7 +58,13 @@ Once you change something (boxes moved included), the top row says **Unsaved cha
 - or "Not the same as any version".
 
 **Save** writes over that version, after asking ("*Winter timings* is replaced with the function as it is now…"), and
-**Save as copy** keeps it and saves a new one.
+**Save as copy** keeps it and saves a new one. If someone saved over the same version after you opened that dialog,
+your Save is refused and says so, rather than writing over theirs: close it to see the version as it is now, or save
+yours as a copy. A Save writes the version, its description and "the function is made from this" in one go, all on the
+disk before it says saved; a rename or a new description is on the disk before it is shown too.
+
+**Going back to an older board.** Versions saved by this release are kept where 0.37.0 also looks for them, so going
+back to it, renaming a version there and coming back loses nothing.
 
 ## Opening a version
 

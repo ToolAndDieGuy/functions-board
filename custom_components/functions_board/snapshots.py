@@ -360,16 +360,19 @@ class Snapshots:
                     blobs["items"][h] = json.loads(canon[k])
             blobs["maps"][sid] = hmap
             meta = {"id": sid, "at": time.time(), "reason": reason, "name": name, "desc": desc, "by": by, "print": print_, "count": len(hmap), "kinds": kinds, "cause": cause}
-            snaps.append(meta)
+            # (0.37.1, a third review: 22) worked out on a copy of the list, which is what's there only once it is on the
+            # disk: a reader asking meanwhile (the Snapshots page, another board) never sees one that may not be kept
+            was = list(snaps)
+            staged = {**index, "snapshots": [*was, meta]}
             # (0.23.0) named snapshots may take at most MAX_SNAPS_NAMED_BYTES (every item any named snapshot holds,
             # shared items included), so automatic snapshots always keep room
-            if reason == "named" and self._blobs_bytes(blobs, {s["id"] for s in snaps if s["reason"] == "named"}) > MAX_SNAPS_NAMED_BYTES:
-                self._drop(index, blobs, {sid})
+            if reason == "named" and self._blobs_bytes(blobs, {s["id"] for s in staged["snapshots"] if s["reason"] == "named"}) > MAX_SNAPS_NAMED_BYTES:
+                self._drop(staged, blobs, {sid})
                 return None, False, "named_full"
-            drop = self._to_drop(index, blobs, new_sid=sid)
+            drop = self._to_drop(staged, blobs, new_sid=sid)
             if sid in drop:
                 # (0.22.2) the new one doesn't fit: only it goes; the snapshots kept stay as they were
-                self._drop(index, blobs, {sid})
+                self._drop(staged, blobs, {sid})
                 return None, False, "full"
             # (0.36.2, D02) on disk before it's said to be kept: the items first, then the index that names them, so a
             # stop between the two leaves items no snapshot names (let go on the next start), never a snapshot without
@@ -380,18 +383,17 @@ class Snapshots:
             # every kept one's, then the index without the ones pushed out, and only then are their items let go.
             # Before, they were let go first: a write that then failed had already taken them (with "keep the last 1",
             # the only one there was), and the new one wasn't kept either.
-            was = snaps
+            kept = [s for s in staged["snapshots"] if s["id"] not in drop]
             try:
                 await self.blobs.save_now(blobs)
-                index["snapshots"] = [s for s in was if s["id"] not in drop]
-                await self.index.save_now(index)
+                await self.index.save_now({**index, "snapshots": kept})
             except WriteFailed as err:
                 _LOGGER.warning("Functions Board: a snapshot couldn't be kept: %s", err)
-                index["snapshots"] = was
-                self._drop(index, blobs, {sid})
+                self._drop(staged, blobs, {sid})
                 # (its items, if they reached the disk, are room to give back; nothing kept depends on this write)
                 self.blobs.save()
                 return None, False, "write_failed"
+            index["snapshots"] = kept
             if drop:
                 self._drop(index, blobs, drop)
                 self.blobs.save()

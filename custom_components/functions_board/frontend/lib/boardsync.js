@@ -191,6 +191,9 @@ export class BoardSync {
     if (merged && mj !== fj) {
       // stored with another board's changes: taken in, unless this board changed the list again meanwhile
       if (JSON.stringify(d.functions) === fj) d.functions = mine.slice();
+      // (0.37.1, a third review: 09) changed again meanwhile: this board's newer changes (since what it sent) are put on
+      // what is stored now. Kept as it was, its next save, at the stored revision, took the other board's out
+      else d.functions = mergeFunctions(JSON.parse(fj), d.functions, mine);
       conflicts.push({ kind: 'functions' });
     }
   }
@@ -221,6 +224,8 @@ export class BoardSync {
       d.checks = d.checks || {};
       const now = d.checks[label] && d.checks[label].length ? JSON.stringify(d.checks[label]) : null;
       if (now === j) { if (mine.length) d.checks[label] = mine; else delete d.checks[label]; }
+      // (0.37.1, a third review: 09) the same for checks changed again meanwhile
+      else { const re = mergeChecks(j == null ? [] : JSON.parse(j), d.checks[label] || [], mine).list; if (re.length) d.checks[label] = re; else delete d.checks[label]; }
       conflicts.push({ kind: 'checks', label, ids, back });
     } else if (merged && back.length) conflicts.push({ kind: 'checks', label, ids, back });  // (what was stored is this board's own list: only the word)
   }

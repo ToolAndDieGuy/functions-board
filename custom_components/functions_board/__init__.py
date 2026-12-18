@@ -148,7 +148,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await versions.async_load()
     hass.data[DATA_KEY].checks = checks = Checks(hass)
     await checks.async_load()
-    if checks.migrate_from_layouts(hass.data[DATA_KEY].data.get("layouts")):
+    if await checks.async_migrate_from_layouts(hass.data[DATA_KEY].data.get("layouts")):
         hass.data[DATA_KEY].save()
     hass.data[DATA_KEY].tplwatch = watch = TemplateWatch(hass)
     await watch.async_load()

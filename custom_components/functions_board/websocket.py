@@ -149,8 +149,8 @@ def ws_get(
     }
 )
 @websocket_api.require_admin
-@callback
-def ws_set(
+@websocket_api.async_response
+async def ws_set(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
@@ -181,7 +181,8 @@ def ws_set(
                 return
     board = _board(hass)
     if board.checks is not None and isinstance(raw_layouts, dict):
-        board.checks.migrate_from_layouts(raw_layouts)
+        # (0.37.1, a third review: 10) written to the checks' own file before they leave the layouts
+        await board.checks.async_migrate_from_layouts(raw_layouts)
     board.data = data
     layouts = raw_layouts if isinstance(raw_layouts, dict) else {}
     # (0.37.1, N42) everything this replaces counts as saved again: every layout there was or is (one that's gone
@@ -517,7 +518,9 @@ async def ws_version_save(hass: HomeAssistant, connection: websocket_api.ActiveC
     """Keep a snapshot the board made as a new version."""
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
         return
-    version, problem = await vs.add(msg["label"], msg["name"], msg["desc"], _user_name(connection), msg["snapshot"], msg["auto"], msg["print"])
+    # a version saved from what's there now is what the function is made from now (not a backup taken on the way):
+    # (0.37.1, a third review: 24) said in the same write as the version itself
+    version, problem = await vs.add(msg["label"], msg["name"], msg["desc"], _user_name(connection), msg["snapshot"], msg["auto"], msg["print"], make_active=not msg["auto"])
     if problem or version is None:
         text = {
             "invalid_format": "The snapshot isn't in a form versions keep",
@@ -528,9 +531,6 @@ async def ws_version_save(hass: HomeAssistant, connection: websocket_api.ActiveC
         }
         connection.send_error(msg["id"], problem or "failed", text.get(problem or "", "Not saved"))
         return
-    # a version saved from what's there now is what the function is made from now (not a backup taken on the way)
-    if not msg["auto"]:
-        await vs.set_active(msg["label"], version["id"], msg["print"])
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
     connection.send_result(msg["id"], version_meta(version))
 
@@ -554,6 +554,9 @@ async def ws_version_edit(hass: HomeAssistant, connection: websocket_api.ActiveC
     if (v := await vs.edit(msg["label"], msg["version_id"], msg.get("name"), msg.get("desc"))) is None:
         connection.send_error(msg["id"], "not_found", "No such version")
         return
+    if v == "write_failed":
+        connection.send_error(msg["id"], "write_failed", "The change couldn't be written to the disk: the version is as it was")
+        return
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
     connection.send_result(msg["id"], version_meta(v))
 
@@ -568,6 +571,8 @@ PRINT = vol.All(str, vol.Length(max=64))
         vol.Required("version_id"): VID,
         vol.Required("snapshot"): dict,
         vol.Required("print"): PRINT,
+        vol.Optional("desc"): VTEXT,
+        vol.Optional("expect_at"): vol.All(int, vol.Range(min=0)),
         vol.Optional("client"): CLIENT,
     }
 )
@@ -577,18 +582,20 @@ async def ws_version_overwrite(hass: HomeAssistant, connection: websocket_api.Ac
     """Save over a version on purpose (Save, 0.11.3): its snapshot replaced, its name kept; it's then the active one."""
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
         return
-    v, problem = await vs.overwrite(msg["label"], msg["version_id"], _user_name(connection), msg["snapshot"], msg["print"])
+    # (0.37.1, a third review: 23, 24) at the version as it was seen (expect_at), with its description and as the one
+    # the function is made from, in one write
+    v, problem = await vs.overwrite(msg["label"], msg["version_id"], _user_name(connection), msg["snapshot"], msg["print"], desc=msg.get("desc"), expect_at=msg.get("expect_at"), active=True)
     if problem or v is None:
         text = {
             "invalid_format": "The snapshot isn't in a form versions keep",
             "not_found": "No such version",
+            "stale": "Someone saved over this version since you opened it: nothing was written over theirs",
             "too_large": "A snapshot can be at most 1 MB",
             "full": "Versions can take at most 20 MB in all",
             "write_failed": "The version couldn't be written to the disk: it is still as it was",
         }
         connection.send_error(msg["id"], problem or "failed", text.get(problem or "", "Not saved"))
         return
-    await vs.set_active(msg["label"], msg["version_id"], msg["print"])
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
     connection.send_result(msg["id"], version_meta(v))
 
@@ -608,7 +615,11 @@ async def ws_version_active(hass: HomeAssistant, connection: websocket_api.Activ
     """Note which version the function was just made from, with its fingerprint then (0.11.3)."""
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
         return
-    if not await vs.set_active(msg["label"], msg["version_id"], msg["print"]):
+    ok = await vs.set_active(msg["label"], msg["version_id"], msg["print"])
+    if ok is None:
+        connection.send_error(msg["id"], "write_failed", "The change couldn't be written to the disk")
+        return
+    if not ok:
         connection.send_error(msg["id"], "not_found", "No such version")
         return
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})

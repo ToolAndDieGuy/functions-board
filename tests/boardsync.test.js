@@ -253,3 +253,50 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     }
   }
 })();
+
+// (0.37.1, a third review: 09) a list changed again while a merged write was on its way: the next save keeps what the
+// other board added, and this board's later change; for checks the same, and a removal is still a removal
+(async () => {
+  {
+    const { st, sync } = pretend({ data: { functions: [], layouts: {} } });
+    const r = await sync.load();
+    const d = r.data;
+    sync.markSaved(d);
+    // another board adds B first; this board adds A, and C while A is on its way
+    st.data.functions = ['B']; st.fnRev = 1;
+    const ask = sync.link.ask;
+    let once = true;
+    sync.link.ask = async (m) => { const x = await ask(m); if (once && m.type === 'functions_board/set_functions') { once = false; d.functions.push('C'); } return x; };
+    d.functions.push('A');
+    await sync.write(d);
+    sync.link.ask = ask;
+    await sync.write(d);
+    const stored1 = st.data.functions.slice().sort().join();
+    // a reload, and C taken out on purpose: B and A stay
+    const again = pretend({ data: { functions: st.data.functions.slice(), layouts: {} } });
+    again.st.fnRev = st.fnRev;
+    const r2 = await again.sync.load();
+    again.sync.markSaved(r2.data);
+    r2.data.functions = r2.data.functions.filter((x) => x !== 'C');
+    await again.sync.write(r2.data);
+    check('0.37.1 a third review (09): a merged write with the list changed again meanwhile: the next save keeps the other board\'s B and this board\'s later C (it took B out), and a removal after a reload is still one', stored1 === 'A,B,C' && again.st.data.functions.slice().sort().join() === 'A,B', { stored1, after: again.st.data.functions });
+  }
+  {
+    const chk = (id) => ({ id, name: id, at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] });
+    const { st, sync } = pretend({ data: { functions: ['g'], layouts: {} } });
+    const r = await sync.load();
+    const d = r.data;
+    d.checks = d.checks || {};
+    sync.markSaved(d);
+    st.checks.g = [chk('b')]; st.checkRevs = { g: 1 };
+    const ask = sync.link.ask;
+    let once = true;
+    sync.link.ask = async (m) => { const x = await ask(m); if (once && m.type === 'functions_board/set_checks') { once = false; d.checks.g = d.checks.g.concat([chk('c')]); } return x; };
+    d.checks.g = [chk('a')];
+    await sync.write(d);
+    sync.link.ask = ask;
+    await sync.write(d);
+    const ids = (st.checks.g || []).map((c) => c.id).sort().join();
+    check('0.37.1 a third review (09): ... and a function\'s checks: the other board\'s check and this board\'s later one both kept', ids === 'a,b,c', { ids, local: d.checks.g.map((c) => c.id) });
+  }
+})();

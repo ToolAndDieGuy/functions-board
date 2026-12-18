@@ -1948,16 +1948,16 @@
  {
   "name": "versions: Save over doesn't make it active",
   "file": "custom_components/functions_board/websocket.py",
-  "find": "    await vs.set_active(msg[\"label\"], msg[\"version_id\"], msg[\"print\"])\n    _board(hass).notify",
-  "replace": "    _board(hass).notify",
+  "find": "desc=msg.get(\"desc\"), expect_at=msg.get(\"expect_at\"), active=True)",
+  "replace": "desc=msg.get(\"desc\"), expect_at=msg.get(\"expect_at\"), active=False)",
   "suite": "backend",
   "expect": "test_versions_save_over_and_the_active_one"
  },
  {
   "name": "versions: a backup on the way becomes the active one",
   "file": "custom_components/functions_board/websocket.py",
-  "find": "    if not msg[\"auto\"]:\n        await vs.set_active(",
-  "replace": "    if True:\n        await vs.set_active(",
+  "find": "make_active=not msg[\"auto\"])",
+  "replace": "make_active=True)",
   "suite": "backend",
   "expect": "test_versions_save_over_and_the_active_one"
  },
@@ -4267,8 +4267,8 @@
  {
   "name": "backend: a snapshot that doesn't fit lets the kept ones go (0.22.2)",
   "file": "custom_components/functions_board/snapshots.py",
-  "find": "            if sid in drop:\n                # (0.22.2) the new one doesn't fit: only it goes; the snapshots kept stay as they were\n                self._drop(index, blobs, {sid})",
-  "replace": "            if sid in drop:\n                self._drop(index, blobs, drop)",
+  "find": "                self._drop(staged, blobs, {sid})\n                return None, False, \"full\"",
+  "replace": "                self._drop(index, blobs, drop)\n                return None, False, \"full\"",
   "suite": "backend",
   "expect": "test_one_that_does_not_fit_leaves_the_kept_ones_alone"
  },
@@ -4291,7 +4291,7 @@
  {
   "name": "snapshots: named snapshots allowed past their space share (0.23.0)",
   "file": "custom_components/functions_board/snapshots.py",
-  "find": "            if reason == \"named\" and self._blobs_bytes(blobs, {s[\"id\"] for s in snaps if s[\"reason\"] == \"named\"}) > MAX_SNAPS_NAMED_BYTES:",
+  "find": "            if reason == \"named\" and self._blobs_bytes(blobs, {s[\"id\"] for s in staged[\"snapshots\"] if s[\"reason\"] == \"named\"}) > MAX_SNAPS_NAMED_BYTES:",
   "replace": "            if False:",
   "suite": "backend",
   "expect": "test_named_share_refused_counting_shared_items"
@@ -11241,8 +11241,8 @@
  {
   "name": "Python: a new snapshot lets the ones it pushes out go before it is kept (0.37.1)",
   "file": "custom_components/functions_board/snapshots.py",
-  "find": "            was = snaps\n            try:\n                await self.blobs.save_now(blobs)",
-  "replace": "            was = snaps\n            self._drop(index, blobs, drop)\n            try:\n                await self.blobs.save_now(blobs)",
+  "find": "            kept = [s for s in staged[\"snapshots\"] if s[\"id\"] not in drop]\n            try:\n                await self.blobs.save_now(blobs)",
+  "replace": "            kept = [s for s in staged[\"snapshots\"] if s[\"id\"] not in drop]\n            self._drop(index, blobs, drop)\n            try:\n                await self.blobs.save_now(blobs)",
   "suite": "backend",
   "expect": "test_a_snapshot_that_cant_be_written_takes_none_with_it"
  },
@@ -11273,8 +11273,8 @@
  {
   "name": "Python: checks' revisions aren't written with the checks (0.37.1)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "self.store.save(lambda: {\"functions\": self.by_label, \"revs\": self.revs})",
-  "replace": "self.store.save(lambda: {\"functions\": self.by_label})",
+  "find": "        out: dict[str, Any] = {\"functions\": self.by_label if by_label is None else by_label, \"revs\": self.revs}",
+  "replace": "        out: dict[str, Any] = {\"functions\": self.by_label if by_label is None else by_label}",
   "suite": "backend",
   "expect": "test_revisions_are_kept_with_what_they_count"
  },
@@ -11305,16 +11305,16 @@
  {
   "name": "Python: two checks with one id are stored (0.37.1)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "        if cid in seen:\n            return None\n        seen.add(cid)\n        out.append(dict(item))",
-  "replace": "        seen.add(cid)\n        out.append(dict(item))",
+  "find": "        if item[\"id\"] in seen:\n            return None\n        seen.add(item[\"id\"])",
+  "replace": "        seen.add(item[\"id\"])",
   "suite": "backend",
   "expect": "test_one_check_an_id"
  },
  {
   "name": "Python: checks kept twice under one id drop the whole function's checks (0.37.1)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "clean_checks(_dedupe(checks))",
-  "replace": "clean_checks(checks)",
+  "find": "                good, odd = _sort_out(checks)",
+  "replace": "                good, odd = (clean_checks(checks) or []), []",
   "suite": "backend",
   "expect": "test_one_check_an_id"
  },
@@ -12240,8 +12240,8 @@
  {
   "name": "Python: a check with no steps or expectations is stored (0.37.2, N27)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "        if strict and (\n            not steps\n            or not expect\n",
-  "replace": "        if False and (\n            not steps\n            or not expect\n",
+  "find": "    return not strict or (\n        bool(steps)",
+  "replace": "    return True or (\n        bool(steps)",
   "suite": "backend",
   "expect": "test_a_check_is_a_scenario_and_what_should_come_of_it"
  },
@@ -13244,5 +13244,126 @@
   "suite": "board-regress",
   "only": "a third review: putting a snapshot",
   "expect": "\\(19\\)"
+ },
+ {
+  "name": "boardsync: a list changed again during a merged write is kept as it was (0.37.1, a third review: 09)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "      else d.functions = mergeFunctions(JSON.parse(fj), d.functions, mine);\n",
+  "replace": "",
+  "suite": "boardsync",
+  "expect": "\\(09\\): a merged write"
+ },
+ {
+  "name": "boardsync: checks changed again during a merged write are kept as they were (0.37.1, a third review: 09)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "      else { const re = mergeChecks(j == null ? [] : JSON.parse(j), d.checks[label] || [], mine).list; if (re.length) d.checks[label] = re; else delete d.checks[label]; }\n",
+  "replace": "",
+  "suite": "boardsync",
+  "expect": "\\(09\\): ... and a function's checks"
+ },
+ {
+  "name": "snapshots: the opening snapshot stands for the first write without being looked for (0.37.1, a third review: 20)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (!sid || !(await this._kept(sid)) || o !== this._opened) return null;\n",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "\\(20\\)"
+ },
+ {
+  "name": "versions: a save over is never settled under the version's id (0.37.1, a third review: 05)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "        if not v or not p or p == vid or p not in snaps:\n            return",
+  "replace": "        if True:\n            return",
+  "suite": "backend",
+  "expect": "test_a_version_0370_rewrote_still_opens"
+ },
+ {
+  "name": "versions: moving inline snapshots in writes the file with them alone (0.37.1, a third review: 30)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "                merged = {**snaps, **have}",
+  "replace": "                merged = snaps",
+  "suite": "backend",
+  "expect": "test_both_kinds_of_row_are_kept"
+ },
+ {
+  "name": "versions: a snapshot's members are checked only with items (0.37.1, a third review: 31)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "    members = snapshot.get(\"members\")\n    if members is not None and (not isinstance(members, list) or any(not isinstance(m, str) for m in members)):\n        return \"snapshot members must be a list of entity ids\"\n    items = snapshot.get(\"items\")",
+  "replace": "    items = snapshot.get(\"items\")",
+  "suite": "backend",
+  "expect": "test_a_list_or_snapshot_of_the_wrong_shape"
+ },
+ {
+  "name": "versions: the list's functions are read whatever they are (0.37.1, a third review: 31)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "        if isinstance(functions, dict):\n            for label, vs in functions.items():",
+  "replace": "        if functions:\n            for label, vs in functions.items():",
+  "suite": "backend",
+  "expect": "test_a_list_or_snapshot_of_the_wrong_shape"
+ },
+ {
+  "name": "snapshots: a reader sees one being written (0.37.1, a third review: 22)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            staged = {**index, \"snapshots\": [*was, meta]}",
+  "replace": "            index[\"snapshots\"].append(meta)\n            staged = index",
+  "suite": "backend",
+  "expect": "test_no_one_reads_a_snapshot_before_it_is_kept"
+ },
+ {
+  "name": "versions: a save over isn't held to the version seen (0.37.1, a third review: 23)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            if expect_at is not None and v.get(\"at\") != expect_at:\n                return None, \"stale\"\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_saving_over_is_at_the_version_seen"
+ },
+ {
+  "name": "versions: the board saves over without saying what it saw (0.37.1, a third review: 23)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "seen != null ? { expect_at: seen } : {}",
+  "replace": "{}",
+  "suite": "board-regress",
+  "only": "a third review: Save over",
+  "expect": "\\(23\\)"
+ },
+ {
+  "name": "versions: a rename is written a second later (0.37.1, a third review: 24)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            try:\n                await self.store.save_now(self._index(by_label))\n            except WriteFailed:\n                return \"write_failed\"\n            self.by_label = by_label",
+  "replace": "            self.by_label = by_label\n            self._save()",
+  "suite": "backend",
+  "expect": "test_saving_over_is_at_the_version_seen"
+ },
+ {
+  "name": "versions: a save over doesn't say the function is made from it (0.37.1, a third review: 24)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            act = {**self.active, label: {\"id\": vid, \"print\": print_}} if active else dict(self.active)",
+  "replace": "            act = dict(self.active)",
+  "suite": "backend",
+  "expect": "test_saving_over_is_at_the_version_seen"
+ },
+ {
+  "name": "checks: a row with an id of the wrong kind is used as a key (0.37.1, a third review: 21)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        if not _check_ok(item, False):\n            bad.append(item)\n            continue\n        cid, n = item[\"id\"], 2",
+  "replace": "        cid, n = item.get(\"id\") if isinstance(item, dict) else None, 2",
+  "suite": "backend",
+  "expect": "test_a_bad_check_row_never_stops_the_start"
+ },
+ {
+  "name": "checks: moving checks out of a layout takes them out first (0.37.1, a third review: 10)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        if not moved:\n            return False\n        revs =",
+  "replace": "        for label in moved:\n            layouts[label].pop(\"checks\", None)\n        if not moved:\n            return False\n        revs =",
+  "suite": "backend",
+  "expect": "test_checks_moved_out_of_a_layout_are_never_lost"
+ },
+ {
+  "name": "checks: of two under one id the second is dropped (0.37.1, a third review: 10)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        while cid in seen:\n            cid = f\"{item['id'][:60]}-{n}\"\n            n += 1",
+  "replace": "        if cid in seen:\n            continue",
+  "suite": "backend",
+  "expect": "test_one_check_an_id|test_checks_moved_out_of_a_layout_are_never_lost"
  }
 ]

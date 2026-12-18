@@ -11553,3 +11553,22 @@ test('0.37.1 a third review: putting a snapshot back leaves what another person 
   check('0.37.1 a third review (19): a write Home Assistant answered and didn\'t keep is not done when read back (it said "Put back 1 change")', (rows2['res-not'] || rows2['res-unknown'] || []).some((t) => /isn't as the snapshot has it/.test(t)) && /Changed again/.test(fake.autos['2002'].alias), rows2);
   await ctx.close();
 });
+test('0.37.1 a third review: Save over a version someone else saved over since is refused, and theirs stays', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer } = await verSetup(browser, fake);
+  const v = await saveVer('Shared');
+  // unsaved changes over it, and the Save over dialog open
+  await el(page, (b, l) => { b._data.layouts[l].dir = 'down'; b._save(); }, garage);
+  if (!(await el(page, (b) => !!(b._dw.state && b._dw.state.mode === 'versions')))) await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await fbq(page, '.drawer .vrow.top [data-act="ver-over"]').waitFor({ timeout: 10000 });
+  await fbq(page, '.drawer .vrow.top [data-act="ver-over"]').click();
+  await fbq(page, '.modal [data-act="ver-over-go"]').waitFor({ timeout: 5000 });
+  // meanwhile another person saves over it
+  const theirs = { members: [], items: {}, layout: { nodes: {}, note: 'theirs' } };
+  await ws(page, { type: 'functions_board/version_overwrite', label: garage, version_id: v.id, snapshot: theirs, print: 'theirs' });
+  await fbq(page, '.modal textarea[name="vdesc"]').fill('mine');
+  await fbq(page, '.modal [data-act="ver-over-go"]').click();
+  const said = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.aval'); return x && /saved over/.test(x.textContent) ? x.textContent : null; }), 8000).catch(() => null);
+  const kept = await ws(page, { type: 'functions_board/version_get', label: garage, version_id: v.id });
+  check('0.37.1 a third review (23): an older Save over is refused and said (it wrote over the other person\'s), theirs kept, description untouched', !!said && kept.print === 'theirs' && kept.snapshot.layout.note === 'theirs' && (kept.desc || '') === '', { said, print: kept.print, desc: kept.desc });
+  await ctx.close();
+});
