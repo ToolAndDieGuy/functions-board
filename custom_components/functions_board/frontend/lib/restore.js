@@ -10,7 +10,7 @@
 // the person to make in Home Assistant.
 
 import { canon } from './constants.js';
-import { domainOf, isIdentity, namesId } from './identity.js';
+import { domainOf, isIdentity, namesId, sameIdentity } from './identity.js';
 import { isUnsure } from './link.js';
 
 // the order things are put back in: what others name comes before what names it. (0.37.1, N49) Helpers come before
@@ -72,7 +72,9 @@ function reused(kind, t, n) {
 // ---- the plan: [{ key, kind, change: 'changed' | 'gone' | 'added', how, name, tick, target, now }]
 //   how: 'save' (a config), 'make' (a helper made again), 'update', 'delete', 'options' (a setup-flow helper's
 //   settings), 'registry', 'board', 'manual' (with why)
-export function restorePlan(target, now) {
+// o.ents: Home Assistant's whole entity registry as it is now (0.37.1, a second review: B3), to tell what was renamed
+// since from what is gone (what's there now holds only what the snapshot covers)
+export function restorePlan(target, now, o = {}) {
   const steps = [];
   now = renamedSince(target, now);
   const keys = [...new Set([...Object.keys(target), ...Object.keys(now)])].filter((k) => KINDS.includes(kindOf(k)));
@@ -106,7 +108,7 @@ export function restorePlan(target, now) {
       if (t) step(n ? 'changed' : 'gone', n ? 'update' : 'make'); else step('added', 'delete');
     }
   }
-  depend(steps, target, now);
+  depend(steps, target, now, o);
   // in the order they're carried out: labels and categories first (what's made again gets a new id the rest use),
   // then helpers, configs, settings, the registries, the board's data, and what was added since last
   const rank = (s) => (s.change === 'added' && s.how === 'delete' ? 20 + (s.kind === 'label' || s.kind === 'category' ? 1 : 0) : KINDS.indexOf(s.kind));
@@ -138,21 +140,46 @@ function helperEntity(key, t, target) {
 //    config naming that id would point at the other thing: it is listed to look at, not saved (`needs_id`);
 //  - a config that isn't otherwise changed but names a label being made again is a step of its own (`relabel`):
 //    if the label comes back under a new id, that one field gets it, on a fresh read, and nothing else is touched.
-function depend(steps, target, now) {
+//  - (0.37.1, a second review: B3) a helper being updated is needed the same way: refused, what names it isn't saved
+//    (it would run against the helper as it is, not as it was);
+//  - an entity the snapshot had under an entity id that is another thing's now, or that has another entity id now
+//    (renamed since), whether or not anything is made again: a config naming the old id would point at the other
+//    thing, or at nothing. It is listed to look at, not saved (`needs_id`);
+//  - an entity's, a device's or an area's labels need the labels made again among them (`labelNeeds`): one not put
+//    back, its labels are left as they are (its other settings still go back).
+function depend(steps, target, now, o = {}) {
   const labelMake = steps.filter((s) => s.kind === 'label' && s.how === 'make'), helperMake = steps.filter((s) => s.kind === 'helper' && s.how === 'make');
-  helperMake.forEach((s) => {
+  const helperPut = steps.filter((s) => s.kind === 'helper' && (s.how === 'make' || s.how === 'update'));
+  helperPut.forEach((s) => {
     s.entity = helperEntity(s.key, s.target, target);
-    const there = s.entity && now['entity:' + s.entity];
+    const there = s.how === 'make' && s.entity && now['entity:' + s.entity];
     // (what has its entity id now isn't it: it is gone)
     if (there) s.idTaken = s.entity;
   });
+  // what the snapshot had under an entity id that isn't that thing's now
+  const moved = new Set();
+  Object.entries(target).forEach(([key, t]) => {
+    if (kindOf(key) !== 'entity' || !t || !t.platform || t.unique_id == null) return;
+    const eid = key.slice(7), dom = domainOf(eid), n = now[key];
+    const it = (x) => !!x && x.platform === t.platform && x.unique_id != null && String(x.unique_id) === String(t.unique_id);
+    if (n && it(n)) return;
+    const elsewhere = o.ents ? sameIdentity(o.ents, dom, t.platform, t.unique_id).filter((e) => e.entity_id !== eid)
+      : Object.keys(now).filter((k) => kindOf(k) === 'entity' && k !== key && domainOf(k.slice(7)) === dom && it(now[k]));
+    // another thing has its entity id now, or it has another entity id now (one gone, with nothing at its id, is
+    // made again or not; a config naming it names nothing either way)
+    if ((n && !it(n)) || elsewhere.length) moved.add(eid);
+  });
   const lids = new Map(labelMake.map((s) => [s.key.slice(6), s.key]));
   steps.filter((s) => CONFIGS.has(s.kind) && s.how === 'save').forEach((s) => {
-    const cfg = s.target && s.target.cfg;
-    const needs = labelsNamed(cfg).filter((l) => lids.has(l)).map((l) => lids.get(l)).concat(helperMake.filter((h) => h.entity && namesId(cfg, h.entity)).map((h) => h.key));
+    const cfg = s.target && s.target.cfg, own = s.key.slice(s.key.indexOf(':') + 1);
+    const needs = labelsNamed(cfg).filter((l) => lids.has(l)).map((l) => lids.get(l)).concat(helperPut.filter((h) => h.entity && namesId(cfg, h.entity)).map((h) => h.key));
     if (needs.length) s.needs = needs;
-    const taken = helperMake.filter((h) => h.idTaken && namesId(cfg, h.idTaken));
-    if (taken.length) Object.assign(s, { how: 'manual', why: 'needs_id', tick: false, ids: taken.map((h) => h.idTaken) });
+    const taken = [...new Set(helperMake.filter((h) => h.idTaken && namesId(cfg, h.idTaken)).map((h) => h.idTaken).concat([...moved].filter((m) => m !== own && namesId(cfg, m))))];
+    if (taken.length) Object.assign(s, { how: 'manual', why: 'needs_id', tick: false, ids: taken });
+  });
+  steps.filter((s) => (s.kind === 'entity' || s.kind === 'device' || s.kind === 'area') && s.target).forEach((s) => {
+    const ln = (s.target.labels || []).filter((l) => lids.has(l)).map((l) => lids.get(l));
+    if (ln.length) s.labelNeeds = ln;
   });
   if (!labelMake.length) return;
   // (0.37.1, a review: R12) the board's own data keyed by a label being made again (its functions, layouts, checks):
@@ -276,7 +303,10 @@ export async function restoreApply(steps, w, ctx = {}) {
         // (not there, and nothing here made it again: there's nothing to put its settings on)
         if (!eid) { skipped.push(s.key); continue; }
         // labelled or filed since (not in the snapshot): only its labels and categories go
-        const fields = s.target ? REG.entity : ['labels', 'categories'];
+        // (0.37.1, a second review: H4) a label among them not made again (not ticked, or refused): its labels are left
+        const lheld = (s.labelNeeds || []).filter((k) => !done.includes(k));
+        if (lheld.length) notes.push({ key: s.key, name: s.name, why: 'labels_held', id: lheld.map((k) => k.slice(6)).join(', ') });
+        const fields = (s.target ? REG.entity : ['labels', 'categories']).filter((f) => !(lheld.length && f === 'labels'));
         const want = pick(s.target ? t : null, fields), cur = pick(s.now, fields);
         if (want.labels) want.labels = mapLabels(want.labels);
         if (want.categories) {
@@ -297,17 +327,29 @@ export async function restoreApply(steps, w, ctx = {}) {
           } else await w.registry('entity', 'update', msg);
         }
       } else if (s.kind === 'device' || s.kind === 'area') {
+        const lheld = (s.labelNeeds || []).filter((k) => !done.includes(k));
+        if (lheld.length) { notes.push({ key: s.key, name: s.name, why: 'labels_held', id: lheld.map((k) => k.slice(6)).join(', ') }); skipped.push(s.key); continue; }
         const want = s.target ? pick(t, REG[s.kind]) : { labels: [] };
         want.labels = mapLabels(want.labels);
         await w.registry(s.kind, 'update', Object.assign({ [s.kind + '_id']: id }, want));
       } else if (s.kind === 'board') {
+        // (0.37.1, a second review: H4) a key moved to a label's new id where the data already has one under that id: both
+        // are left where they are (nothing is lost), and said
+        const taken = [];
+        const moveKeys = (obj) => {
+          const out = {}, src = obj || {};
+          Object.keys(src).forEach((l) => { const to = labels[l] || l; if (to !== l && to in src) taken.push(l); });
+          Object.entries(src).forEach(([l, v]) => { const to = labels[l] && !taken.includes(l) ? labels[l] : l; if (!(to in out)) out[to] = v; });
+          return out;
+        };
         if (id === 'data') {
-          const fns = (t.functions || []).map((l) => labels[l] || l);
-          const layouts = Object.fromEntries(Object.entries(t.layouts || {}).map(([l, v]) => [labels[l] || l, v]));
+          const layouts = moveKeys(t.layouts);
+          const fns = [...new Set((t.functions || []).map((l) => (labels[l] && !taken.includes(l) ? labels[l] : l)))];
           if (ctx.setBoard) await ctx.setBoard({ functions: fns, layouts });
         } else if (ctx.setChecks) {
-          await ctx.setChecks(Object.fromEntries(Object.entries(t || {}).map(([l, v]) => [labels[l] || l, v])));
+          await ctx.setChecks(moveKeys(t));
         }
+        if (taken.length) notes.push({ key: s.key, name: s.name, why: 'board_taken', id: [...new Set(taken)].join(', ') });
       }
       done.push(s.key);
     } catch (e) {

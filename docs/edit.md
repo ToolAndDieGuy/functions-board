@@ -357,7 +357,8 @@ changed in Home Assistant's editor is saved as that editor wrote it.
 ## Changes not saved yet
 
 Closing Edit with changes not saved keeps them, and says so, with a way back: open Edit on the same box again and
-they're still there, until you save or discard them. A click on the board beside Edit doesn't close it while you have
+they're still there, until you save or discard them. That includes a change made while a save was on its way: the
+save writes what you pressed it for, and the later change waits for the next. A click on the board beside Edit doesn't close it while you have
 changes: it says so, and **✕** still closes it (keeping them).
 
 ## What Edit doesn't do

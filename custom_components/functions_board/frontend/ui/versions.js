@@ -1,4 +1,4 @@
-import { restoreResult, isNotFound, identify, isIdentity, platformOf, btn, canon, namesId, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, restoreApply, restorePlan, snapOn, swapDevs, T, uid, VER_DOMAINS, VER_HELPERS, verLayoutKey, verPrint } from '../lib/index.js';
+import { restoreResult, isNotFound, identify, isIdentity, platformOf, verBehaves, btn, canon, namesId, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, restoreApply, restorePlan, snapOn, swapDevs, T, uid, VER_DOMAINS, VER_HELPERS, verLayoutKey, verPrint } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -528,17 +528,24 @@ export const versionsPart = {
       // just before)
       await this._regNow();
       const diff = await this._verDiff(label, snap), cur = new Set(this._verMembers(label));
-      const plan = { write: [], recreate: [], same: [], yaml: [], rejoin: [], added: [], missing: [], taken: [], held: [], moved: {}, holds: {} };
+      const plan = { write: [], recreate: [], same: [], yaml: [], rejoin: [], added: [], missing: [], taken: [], held: [], moved: {}, holds: {}, lost: [] };
       Object.entries(snap.items || {}).forEach(([k, it]) => {
         if (!it || !VER_DOMAINS.has(it.dom)) return;
-        if (it.yaml || !it.cfg || (!it.id && (it.dom === 'automation' || it.dom === 'script'))) { plan.yaml.push(k); return; }
-        const who = this._identOf(k, it), live = this._liveOf(k, it);
+        const who = this._identOf(k, it);
         // (two entities answering to one identity can't be told apart: nothing is written on either)
         if (who.state === 'ambiguous') throw new Error(T('ver_ambiguous', { name: it.name || k, ids: who.ids.join(', ') }));
-        // (0.37.1, N01, N49) gone, and its entity id is another thing's now: made again, it can't have that id back
-        if (who.state === 'reused') plan.taken.push(k);
         // (0.37.1, a review: R3) renamed since: its saved entity id names another thing now, or nothing
         if (who.state === 'renamed') plan.moved[k] = who.id;
+        if (it.yaml || !it.cfg || (!it.id && (it.dom === 'automation' || it.dom === 'script'))) {
+          plan.yaml.push(k);
+          // (0.37.1, a second review: B1) set up in YAML, with an id, and not there under it any more (another thing
+          // has its entity id, or nothing does): it can't be made again here, and nothing of the version is done to it
+          if (it.id && (who.state === 'reused' || who.state === 'missing')) plan.lost.push(k);
+          return;
+        }
+        const live = this._liveOf(k, it);
+        // (0.37.1, N01, N49) gone, and its entity id is another thing's now: made again, it can't have that id back
+        if (who.state === 'reused') plan.taken.push(k);
         if (!live) plan.recreate.push(k); else if (live !== k || diff.changed.has(k)) plan.write.push(k); else plan.same.push(k);
       });
       (snap.members || []).forEach((k) => {
@@ -562,7 +569,7 @@ export const versionsPart = {
       // another thing since, or the item has another one now): whatever of the version names it would, put back,
       // point at the other thing or at nothing. Those are held: left as they are now (not written, not put in the
       // function, not turned on or off), and the version isn't made active in full
-      const gone = plan.taken.concat(Object.keys(plan.moved));
+      const gone = plan.taken.concat(Object.keys(plan.moved), plan.lost);
       if (gone.length) {
         new Set(plan.write.concat(plan.recreate, plan.rejoin, plan.on, plan.off)).forEach((k) => {
           const it = snap.items && snap.items[k], names = it && it.cfg ? gone.filter((t) => t !== k && namesId(it.cfg, t)) : [];
@@ -586,6 +593,10 @@ export const versionsPart = {
       // (0.37.1, a review: R2) who each thing added since is: what is deleted or turned off is that thing, never
       // whatever has its entity id by the time it is done
       plan.addedWho = Object.fromEntries(plan.added.map((k) => { const e = this._entMap.get(k); return [k, e ? [e.platform, e.unique_id == null ? null : String(e.unique_id)] : null]; }));
+      // (0.37.1, a second review: B2) ... and what else made deleting, turning off or unlabelling it safe when it was
+      // reviewed: its labels (it is in no other function) and its config. Each is read again just before it is done
+      plan.extra = {};
+      for (const k of plan.added.concat(plan.shared.map((x) => x.k))) plan.extra[k] = await this._verExtra(k);
       // and what restore writes back that's also in another function or used elsewhere: it changes there too (a warning)
       plan.writeShared = plan.write.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, impOf(k), true) })).filter((x) => x.why);
       const liveSnap = await this._verSnapshot(label);
@@ -594,13 +605,16 @@ export const versionsPart = {
       // the function, which automations are on, what is shared, and the version itself. Planned again when Go is
       // pressed, anything here that differs means the review is shown again and nothing is written.
       plan.read = diff.read;
+      // (0.37.1, a second review: H2) the board's own layout as it is now, which Make active writes over (not its zoom
+      // and place on the screen): moved since, the review is drawn again
+      plan.liveLayout = this._verLiveLayout(label);
       plan.sig = canon({
         // (0.37.1, a review: R6) the version as a whole: its configs, its on and off, the ids it was saved with, its
         // layout. A version saved over since (even only which automations are on) is planned again from what it is now
         ver: canon(snap), live: verPrint(liveSnap) + '|' + canon(snapOn(liveSnap) || {}), read: diff.read,
         who: Object.fromEntries(Object.keys(snap.items || {}).sort().map((k) => { const w = this._identOf(k, snap.items[k]); return [k, [w.state, w.id, w.holder]]; })),
         lists: ['write', 'recreate', 'same', 'yaml', 'rejoin', 'added', 'missing', 'taken', 'held', 'on', 'off'].map((f) => (plan[f] || []).slice().sort()), moved: plan.moved, holds: plan.holds,
-        shared: plan.shared.map((x) => [x.k, x.why]), addedWho: plan.addedWho, writeShared: plan.writeShared.map((x) => [x.k, x.why]),
+        liveLayout: plan.liveLayout, shared: plan.shared.map((x) => [x.k, x.why]), addedWho: plan.addedWho, extra: plan.extra, lost: plan.lost, writeShared: plan.writeShared.map((x) => [x.k, x.why]),
       });
       return plan;
     },
@@ -759,8 +773,10 @@ export const versionsPart = {
           const there = !!live && (hLists.get(it.dom) || []).some((x) => x.id === liveUid), hid = String(there ? liveUid : it.id);
           const key = `helper:${it.dom}:${hid}`;
           // (0.37.1) with the entity id it had: made again, it gets that back before any config naming it is saved
-          target[key] = Object.assign({ dom: it.dom, id: hid, cfg }, there ? {} : { entity_id: k });
-          if (there) now[key] = { dom: it.dom, id: hid, cfg: plan.read[k] || null };  // there now: updated, not made again
+          // (0.37.1, a second review: B3) and, there or not, the entity id the version's configs name it by: one whose
+          // update Home Assistant refuses holds what names it, as one that can't be made again does
+          target[key] = { dom: it.dom, id: hid, cfg, entity_id: k };
+          if (there) now[key] = { dom: it.dom, id: hid, cfg: plan.read[k] || null, entity_id: k };  // there now: updated, not made again
           keyOf.set(key, k);
         } else fail(name(k), 'unsupported domain: ' + it.dom, 'not', k);
       }
@@ -783,6 +799,7 @@ export const versionsPart = {
       (res.held || []).forEach((h) => { const msg = T('ver_held', { name: name(keyOf.get(h.key) || h.key), needs: h.needs.map((x) => name(keyOf.get(x) || x)).join(', ') }); errs.push(msg); failed.push(msg); });
       (plan.held || []).forEach((k) => { const needs = (plan.holds[k] || []).join(', '); fail(plan.taken.some((t) => (plan.holds[k] || []).includes(t)) ? T('ver_held', { name: name(k), needs }) : T('ver_held_moved', { name: name(k), needs }), '', 'held', k); });
       (plan.taken || []).forEach((k) => fail(T('ver_taken', { name: name(k), id: k }), '', 'held'));
+      (plan.lost || []).forEach((k) => fail(T('ver_yaml_lost', { name: name(k), id: k }), '', 'held', k));
       const newIds = new Map();
       for (const [key, k] of keyOf) {
         const it = snap.items[k], made = res.made[it.dom + ':' + key.slice(key.lastIndexOf(':') + 1)];
@@ -811,7 +828,7 @@ export const versionsPart = {
       const doneK = new Set(res.done.map((key) => keyOf.get(key)).filter(Boolean)), why = new Map();
       res.failed.forEach((f) => { const k = keyOf.get(f.key); if (k) why.set(k, ''); });
       (res.held || []).forEach((h) => { const k = keyOf.get(h.key); if (k) why.set(k, ''); });
-      (plan.held || []).forEach((k) => why.set(k, ''));
+      (plan.held || []).concat(plan.lost || []).forEach((k) => why.set(k, ''));
       // (a write the engine had to make and didn't; one it had nothing to write for is as the version has it already)
       steps.forEach((st) => { const k = keyOf.get(st.key); if (k && (st.how === 'manual' || (st.tick && !doneK.has(k))) && !why.has(k)) why.set(k, ''); });
       for (let grew = true; grew;) {
@@ -843,10 +860,19 @@ export const versionsPart = {
           try { await this._label(id, label, true, false); } catch (e) { fail(name(k), errText(e), 'not', k); }
         }
       }
+      // (0.37.1, a second review: B1) who each is, read again before anything is switched: one made again and given its
+      // entity id back above is there now, not under the id it was made with
+      try { reg = await this._verAsk((o) => this._ws({ type: 'config/entity_registry/list' }, o)); } catch (e) { reg = null; fail(T('ver_verify_unread', { e: errText(e) })); }
       // what was added since and is shared only leaves the function (0.11.0)
+      // (0.37.1, a second review: B2) while it is still the thing reviewed, with the labels it had
       for (const x of plan.shared || []) {
-        try { await this._label(x.k, label, false, false); } catch (e) { fail(this._boxName(x.k), errText(e)); }
+        try {
+          const why2 = await this._verExtraStill(x.k, (plan.extra || {})[x.k], false);
+          if (why2) { fail(this._boxName(x.k), why2, 'not'); continue; }
+          await this._label(x.k, label, false, false);
+        } catch (e) { fail(this._boxName(x.k), errText(e)); }
       }
+      let readNow = null;
       // what was added since: per-item choice (turn off, remove from function leaving on/as is, or delete)
       // (0.37.1, a review: R2) done only to the thing the review listed: what has its entity id now is read again,
       // and one that isn't it (renamed, deleted, another made under its id) is left alone and said
@@ -856,13 +882,25 @@ export const versionsPart = {
         const want = (plan.addedWho || {})[k], e = reg && reg.find((x) => x.entity_id === k);
         if (want && !(e && e.platform === want[0] && String(e.unique_id) === String(want[1]))) { fail(this._boxName(k), T('ver_added_moved'), 'not'); continue; }
         try {
+          // (0.37.1, a second review: B2) read again just before: still the thing reviewed, with its labels and its
+          // config as reviewed, and (to be turned off or deleted) still used by nothing outside the function; a read
+          // that fails is not known, and nothing is done to it
+          const why2 = await this._verExtraStill(k, (plan.extra || {})[k]);
+          if (why2) { fail(this._boxName(k), why2, 'not'); continue; }
+          if (act !== 'leave') {
+            if (!readNow) readNow = await this._impactRead(false);
+            const mineNow = this._verMembers(label), shared = this._sharedWhy({ id: k }, label, mineNow, this._impactFor(readNow, [k], new Set(mineNow)));
+            if (shared) { fail(this._boxName(k), T('ver_added_shared_now', { why: shared }), 'not'); continue; }
+          }
           if (dom === 'automation') {
             if (act === 'leave') {
               await this._label(k, label, false, false);
             } else if (act === 'delete') {
-              const r = await this._ws({ type: 'automation/config', entity_id: k }, { optional: 'an automation or script without an id has no stored config', fallback: null }), aid = r && r.config && r.config.id;
+              // (0.37.1, a second review: B2) read strictly: only Home Assistant saying it has no stored config is "set up
+              // in YAML"; a read that failed (a time limit, the connection lost) is not known, and nothing is done
+              const r = await this._verAsk((o) => this._ws({ type: 'automation/config', entity_id: k }, o)), aid = r && r.config && r.config.id;
               if (want && aid != null && String(aid) !== String(want[1])) throw new Error(T('ver_added_moved'));
-              if (aid && (await this._api('GET', `config/automation/config/${encodeURIComponent(aid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null }))) await this._w.deleteConfig('automation', aid);
+              if (aid && (await this._verAsk((o) => this._api('GET', `config/automation/config/${encodeURIComponent(aid)}`, undefined, o)))) await this._w.deleteConfig('automation', aid);
               else {
                 // set up in YAML: Home Assistant can't delete it, so it's turned off, and the toast says so
                 await this._w.service('automation', 'turn_off', { entity_id: k });
@@ -876,7 +914,7 @@ export const versionsPart = {
               const sid = (e && e.unique_id) || k.slice(7);
               // set up in YAML (a package): Home Assistant can't delete it, so it's left as it is, and the toast says so
               // (0.16.2: the delete was sent anyway and failed with Home Assistant's own words)
-              if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._w.deleteConfig('script', sid);
+              if (await this._verAsk((o) => this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, o))) await this._w.deleteConfig('script', sid);
               else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
               await this._label(k, label, false, false);
@@ -885,7 +923,7 @@ export const versionsPart = {
             if (act === 'delete') {
               // only a helper made in the UI can be deleted; one set up in YAML is left as it is, and the toast says so
               // (0.16.2: nothing happened and nothing was said)
-              const made = e && e.unique_id ? await this._ws({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }) : [];
+              const made = e && e.unique_id ? (await this._verAsk((o) => this._ws({ type: dom + '/list' }, o), ['unknown_command'])) || [] : [];
               if (e && e.unique_id && (made || []).some((x) => x.id === e.unique_id)) await this._w.helper(dom, 'delete', { [dom + '_id']: e.unique_id });
               else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
@@ -909,7 +947,11 @@ export const versionsPart = {
         try { await this._w.service('automation', svc, { entity_id: ids }); } catch (e) { fail(T('ver_onoff_fail', { e: errText(e) })); }
       }
       // the board as it was laid out
-      if (snap.layout) { this._data.layouts[label] = Object.assign(cleanLayout(JSON.parse(JSON.stringify(snap.layout))) || {}, { view: (this._data.layouts[label] || {}).view || null }); this._save(); }
+      // (0.37.1, a second review: H2) ... over the layout the review was made on: one moved meanwhile (a box moved,
+      // a frame or a note changed) is left, and said
+      const layMoved = !!snap.layout && this._verLayoutMoved(plan.liveLayout, this._verLiveLayout(label));
+      if (layMoved) fail(T('ver_layout_left'));
+      if (snap.layout && !layMoved) { this._data.layouts[label] = Object.assign(cleanLayout(JSON.parse(JSON.stringify(snap.layout))) || {}, { view: (this._data.layouts[label] || {}).view || null }); this._save(); }
       // (0.36.6, D32) its dialog is closed only while it's the one open (another opened meanwhile stays)
       // (0.37.1) ... once what was done is read back: it says so meanwhile, rather than the board saying nothing
       this._verPending = null;
@@ -962,6 +1004,39 @@ export const versionsPart = {
       }
       if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions();
     },
+    // the function's layout as Make active would write over it: everything but its zoom and place on the screen
+    _verLiveLayout(label) {
+      const L = this._data.layouts[label];
+      if (!L) return null;
+      const c = JSON.parse(JSON.stringify(L));
+      delete c.view;
+      return c;
+    },
+    // ... changed since `was`: a box that was placed then is somewhere else, or anything else of it changed (a box the
+    // board places meanwhile, new on the board, isn't a change: the version's layout is what goes there)
+    _verLayoutMoved(was, now) {
+      if (!was || !now) return !was !== !now;
+      const nodes = (L) => L.nodes || {}, rest = (L) => canon(Object.assign({}, L, { nodes: null }));
+      return rest(was) !== rest(now) || Object.entries(nodes(was)).some(([k, p]) => canon(nodes(now)[k]) !== canon(p));
+    },
+    // (0.37.1, a second review: B2) what something added since (or shared) is, as the review saw it: who it is, its
+    // labels, and its config (an automation's, a script's, a helper's). Read strictly: a read that fails stops it
+    async _verExtra(k, e = this._entMap.get(k)) {
+      const dom = k.split('.')[0], out = { who: e ? [e.platform, e.unique_id == null ? null : String(e.unique_id)] : null, labels: e ? [...(e.labels || [])].sort() : [] };
+      if (dom === 'automation' || dom === 'script') out.cfg = canon(await this._verLiveCfg(dom, k));
+      else if (VER_HELPERS.has(dom) && e && e.unique_id != null) { const x = (await this._verHelpers(dom, new Map())).find((y) => String(y.id) === String(e.unique_id)); out.cfg = canon(x || null); }
+      return out;
+    },
+    // ... and whether it still is, read now, just before something is done to it: '' when it is, else why it is left
+    // (another thing under its entity id, in another function or taken out of this one since, edited since)
+    async _verExtraStill(k, want, cfgToo = true) {
+      if (!want) return '';
+      const e = await this._verAsk((o) => this._ws({ type: 'config/entity_registry/get', entity_id: k }, o));
+      if (want.who && !(e && e.platform === want.who[0] && String(e.unique_id) === String(want.who[1]))) return T('ver_added_moved');
+      if (canon(e ? [...(e.labels || [])].sort() : []) !== canon(want.labels)) return T('ver_added_relabelled');
+      if (cfgToo && want.cfg !== undefined && (await this._verExtra(k, e)).cfg !== want.cfg) return T('ver_added_edited');
+      return '';
+    },
     // (0.37.1, N41) Is the function what the version is, now? Every item the version meant to put back is looked for
     // by who it is (strictly): 'missing' never came back, 'out' isn't in the function, 'differs' isn't as the
     // version has it, 'switch' isn't on or off as the version has it. What the review said would be left (set up in
@@ -973,21 +1048,29 @@ export const versionsPart = {
     // `settle`, what isn't so yet is read again a few times, a second apart: a state follows a service call a moment
     // later, and the registry an automation made again
     async _verVerify(label, snap, plan, map, newIds, o = {}) {
-      const skip = new Set((plan.yaml || []).concat(plan.held || []));
-      const asSaved = (now, want) => !!now && typeof now === 'object' && Object.keys(want || {}).every((f) => f === 'id' || canon(now[f]) === canon(want[f]));
+      // (0.37.1, a second review: B1) one set up in YAML with an id is looked for too: in the function, on or off as
+      // the version has it (its config isn't written, so it isn't compared)
+      const skip = new Set((plan.yaml || []).filter((k) => !(snap.items[k] && snap.items[k].id)).concat(plan.held || [], plan.lost || []));
+      // (0.37.1, a second review: H1) ... and what makes an automation or script behave is compared both ways: a
+      // trigger, condition or step added since, or another mode, is a difference though every field the version has
+      // reads back the same (verBehaves: each in Home Assistant's equivalent forms)
+      const asSaved = (now, want, dom) => !!now && typeof now === 'object' && Object.keys(want || {}).every((f) => f === 'id' || canon(now[f]) === canon(want[f]))
+        && (dom !== 'automation' && dom !== 'script' ? true : verBehaves(now) === verBehaves(want));
       let res = null;
       for (let i = 0; i < (o.settle ? 4 : 1); i++) {
         if (i) { await this._clock.pause(1000); await this._regNow(); }
         const bad = [], ok = new Set(), lists = new Map(), cur = new Set(this._verMembers(label));
         for (const [k, it] of Object.entries(snap.items || {})) {
-          if (!it || !VER_DOMAINS.has(it.dom) || skip.has(k) || !it.cfg || it.yaml) continue;
+          if (!it || !VER_DOMAINS.has(it.dom) || skip.has(k) || (!it.cfg && !it.yaml)) continue;
           const uid = (newIds && newIds.get(k)) || it.id;
           const e = (this._ents || []).find((x) => isIdentity(x, it.dom, it.dom, uid)), live = e ? e.entity_id : null;
           if (!live) { bad.push({ k, why: 'missing' }); continue; }
-          let now = null;
-          if (it.dom === 'automation' || it.dom === 'script') now = await this._verLiveCfg(it.dom, live);
-          else { const x = (await this._verHelpers(it.dom, lists)).find((y) => String(y.id) === String(uid)); if (x) { now = Object.assign({}, x); delete now.id; } }
-          if (!asSaved(now, swapDevs(it.cfg, map || {}))) { bad.push({ k, why: 'differs' }); continue; }
+          if (!it.yaml) {
+            let now = null;
+            if (it.dom === 'automation' || it.dom === 'script') now = await this._verLiveCfg(it.dom, live);
+            else { const x = (await this._verHelpers(it.dom, lists)).find((y) => String(y.id) === String(uid)); if (x) { now = Object.assign({}, x); delete now.id; } }
+            if (!asSaved(now, swapDevs(it.cfg, map || {}), it.dom)) { bad.push({ k, why: 'differs' }); continue; }
+          }
           if ((snap.members || []).includes(k) && !cur.has(live)) { bad.push({ k, why: 'out' }); continue; }
           if (it.dom === 'automation' && typeof it.on === 'boolean') {
             const st = this._hass.states[live];

@@ -400,3 +400,60 @@ function pretendWriter(o = {}) {
   const r = await restoreApply(restorePlan(target, {}), w, {});
   check('N49 a helper made, its entity id taken by the time it is given back: what names it is held (it was saved, pointing at the other thing)', r.done.includes('helper:input_boolean:guest_mode') && r.held.map((h) => h.key).join() === 'automation:automation.uses' && !w.calls.some((c) => c[0] === 'saveConfig'), { done: r.done, held: r.held, calls: w.calls.map((c) => c.slice(0, 3)) });
 })();
+
+// 0.37.1, a second review of the release (B3, H4): an entity renamed since, its old id another thing's or nobody's,
+// holds the configs naming the old id whether or not anything is made again; a helper refused its update holds what
+// names it; the board's data moved to a label's new id never drops what already has that id; an entity's labels need
+// the labels made again among them.
+(async () => {
+  const auto = (id, cond) => ({ dom: 'automation', entity_id: 'automation.' + id, id, cfg: { id, alias: id, triggers: [], conditions: [cond], actions: [] } });
+  const perm = { entity_id: 'input_boolean.permission', platform: 'input_boolean', unique_id: 'perm', name: null, icon: null, area_id: null, labels: [], categories: {} };
+  const holder = Object.assign({}, perm, { unique_id: 'other' });
+  const target = {
+    'entity:input_boolean.permission': perm,
+    'automation:automation.direct': auto('direct', { condition: 'state', entity_id: 'input_boolean.permission', state: 'on' }),
+    'automation:automation.single': auto('single', { condition: 'template', value_template: "{{ states.input_boolean['permission'].state == 'on' }}" }),
+    'automation:automation.double': auto('double', { condition: 'template', value_template: '{{ states.input_boolean["permission"].state == "on" }}' }),
+    'automation:automation.alike': auto('alike', { condition: 'state', entity_id: 'input_boolean.permission_2', state: 'on' }),
+  };
+  const now = Object.assign({ 'entity:input_boolean.permission': holder }, Object.fromEntries(['direct', 'single', 'double', 'alike'].map((k) => ['automation:automation.' + k, Object.assign({}, target['automation:automation.' + k], { cfg: Object.assign({}, target['automation:automation.' + k].cfg, { description: 'edited' }) })])));
+  const ents = [Object.assign({}, perm, { entity_id: 'input_boolean.permission_moved' }), holder];
+  const plan = restorePlan(target, now, { ents }), by = Object.fromEntries(plan.map((s) => [s.key, s]));
+  const held = ['direct', 'single', 'double'].map((k) => by['automation:automation.' + k]);
+  check('B3 an entity renamed since, another thing at its old id: every config naming the old id is held, in a field, in a template with either quotes (it was saved, pointing at the other thing)', held.every((s) => s.how === 'manual' && s.why === 'needs_id' && !s.tick && s.ids.join() === 'input_boolean.permission'), held.map((s) => [s.key, s.how, s.ids]));
+  check('B3 ... one naming an id only alike is put back', by['automation:automation.alike'].how === 'save' && by['automation:automation.alike'].tick, by['automation:automation.alike']);
+  const free = restorePlan(target, Object.assign({}, now, { 'entity:input_boolean.permission': undefined }), { ents: [ents[0]] });
+  check('B3 ... renamed since with nothing at its old id: held too (it would point at nothing)', free.find((s) => s.key === 'automation:automation.direct').how === 'manual', free.map((s) => [s.key, s.how]));
+  const gone = restorePlan(target, Object.assign({}, now, { 'entity:input_boolean.permission': undefined }), { ents: [] });
+  check('B3 ... gone, with nothing at its id: what names it is put back as it was', gone.find((s) => s.key === 'automation:automation.direct').how === 'save', gone.map((s) => [s.key, s.how]));
+})();
+(async () => {
+  // a helper whose update is refused holds what names it; another config is saved
+  const h = { dom: 'input_boolean', id: 'guest', entity_id: 'input_boolean.guest', cfg: { name: 'Guest' } };
+  const auto = (id, ent) => ({ dom: 'automation', entity_id: 'automation.' + id, id, cfg: { id, alias: id, triggers: [], conditions: ent ? [{ condition: 'state', entity_id: ent, state: 'on' }] : [], actions: [] } });
+  const target = { 'helper:input_boolean:guest': h, 'automation:automation.uses': auto('uses', 'input_boolean.guest'), 'automation:automation.other': auto('other') };
+  const now = { 'helper:input_boolean:guest': Object.assign({}, h, { cfg: { name: 'Guest, renamed' } }), 'automation:automation.uses': Object.assign(auto('uses', 'input_boolean.guest'), { cfg: Object.assign(auto('uses', 'input_boolean.guest').cfg, { description: 'edited' }) }), 'automation:automation.other': Object.assign(auto('other'), { cfg: Object.assign(auto('other').cfg, { description: 'edited' }) }) };
+  const w = pretendWriter({ fail: (op, a) => op === 'helper' && a[1] === 'update' });
+  const r = await restoreApply(restorePlan(target, now), w, {});
+  check('B3 a helper refused its update: what names it isn\'t saved (it was, running against the helper as it is), and the rest is', r.held.map((x) => x.key).join() === 'automation:automation.uses' && w.calls.filter((c) => c[0] === 'saveConfig').map((c) => c[2]).join() === 'other', { held: r.held, calls: w.calls.map((c) => c.slice(0, 3)) });
+})();
+(async () => {
+  // the board's data, changed, with a layout and checks already under the label's new id: nothing dropped
+  const target = { 'label:a': { name: 'A' }, 'board:data': { functions: ['a', 'b'], layouts: { a: { nodes: { x: 1 } }, b: { nodes: { y: 2 } } } }, 'board:checks': { a: [{ id: 'c1' }], b: [{ id: 'c2' }] } };
+  const now = { 'board:data': { functions: [], layouts: {} }, 'board:checks': {} };
+  const w = pretendWriter({ answer: (op, a) => (op === 'registry' && a[0] === 'label' ? { label_id: 'b' } : {}) });
+  w.registry = (reg, op, data) => (w.calls.push(['registry', reg, op, data]), Promise.resolve(reg === 'label' && op === 'create' ? { label_id: 'b' } : {}));
+  let board = null, checks = null;
+  const r = await restoreApply(restorePlan(target, now), w, { setBoard: async (d) => { board = d; }, setChecks: async (d) => { checks = d; } });
+  check('H4 a label back under an id the board\'s data already has: both kept where they are (one was dropped), and said', board && board.layouts.a && board.layouts.b && board.layouts.b.nodes.y === 2 && checks && checks.a && checks.b && checks.b[0].id === 'c2' && r.notes.filter((n) => n.why === 'board_taken').length === 2, { board, checks, notes: r.notes });
+})();
+(async () => {
+  // an entity's labels with a label not made again (left unticked): its labels are left, its other settings go back
+  const ent = { entity_id: 'light.a', platform: 'hue', unique_id: 'a', name: 'Lamp', icon: null, area_id: null, labels: ['gone'], categories: {} };
+  const target = { 'label:gone': { name: 'Gone' }, 'entity:light.a': ent };
+  const now = { 'entity:light.a': Object.assign({}, ent, { name: 'Lamp, renamed', labels: [] }) };
+  const plan = restorePlan(target, now), w = pretendWriter();
+  const r = await restoreApply(plan.filter((s) => s.kind !== 'label'), w, {});
+  const upd = w.calls.find((c) => c[0] === 'registry' && c[1] === 'entity');
+  check('H4 an entity\'s label not made again: its labels are left (they were set to a label that isn\'t there), its name goes back, and it is said', !!upd && !('labels' in upd[3]) && upd[3].name === 'Lamp' && r.notes.some((n) => n.why === 'labels_held' && n.id === 'gone'), { upd, notes: r.notes });
+})();

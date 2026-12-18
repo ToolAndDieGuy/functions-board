@@ -1,4 +1,4 @@
-import { isNotFound, EXACT_RE, P, REGID_RE, T, actSummary, analyze, applyChanges, btn, canon, condSummary, dialog, page, dialogFoot, errText, esc, field, html, trigSummary, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
+import { isNotFound, mergeOnto, EXACT_RE, P, REGID_RE, T, actSummary, analyze, applyChanges, btn, canon, condSummary, dialog, page, dialogFoot, errText, esc, field, html, trigSummary, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
 
 // 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
 const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
@@ -811,7 +811,7 @@ export const replacePart = {
         }
         // (0.37.3) maps: how each item is changed again for the places chosen; only: id → the places chosen, for an item
         // replaced in part (none there: every place, the default)
-        r.plan = { items, manual, layouts, checks, labels, outside, maps: { em: cfgEntityMap, dm: deviceMap, opts: cfgOpts }, only: new Map() };
+        r.plan = { items, manual, layouts, checks, labels, outside, maps: { em: cfgEntityMap, dm: deviceMap, opts: cfgOpts }, only: new Map(), board: { fns: fnLabels.slice(), em: entityMap, dm: deviceMap } };
       } catch (e) {
         if (live()) r.err = T('rep_scan_err', { e: errText(e) });
       } finally {
@@ -896,10 +896,20 @@ export const replacePart = {
       // (0.37.3) and not when it was replaced in part: the old one is still used where it was left
       const skipBoard = part || (errs.length > 0 && chosen.length > 0);
       if (skipBoard && !part && (p.layouts.length || p.checks.length)) errs.push(T('rep_board_kept'));
-      const doneLayouts = skipBoard ? [] : p.layouts.slice();
-      doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.after; });
-      const doneChecks = skipBoard ? [] : p.checks.slice();
-      doneChecks.forEach((x) => { this._setChecks(x.label, x.after); });
+      // (0.37.1, a second review: B4) worked out again on the board's data as it is now, not the scan's: a box moved
+      // or a check added by another board since the scan is kept, with the new one in it. A function whose checks
+      // now hold both the old and the new one is left as it is, and said
+      const doneLayouts = [], doneChecks = [];
+      if (!skipBoard && p.board) {
+        p.board.fns.forEach((lid) => {
+          const lb = this._liveLayout(lid) ? JSON.parse(JSON.stringify(this._liveLayout(lid))) : null, lr = lb ? replaceInLayout(lb, p.board.em, p.board.dm) : null;
+          // (what was written, kept apart from the layout itself: the board goes on changing that)
+          if (lr && lr.changed) { this._data.layouts[lid] = lr.layout; doneLayouts.push({ label: lid, before: lb, after: JSON.parse(JSON.stringify(lr.layout)) }); }
+          const cb = JSON.parse(JSON.stringify(this._checksOf(lid) || [])), cr = replaceInChecks(cb, p.board.em, p.board.dm);
+          if ((cr.conflicts || []).length) { errs.push(T('rep_checks_clash_now')); return; }
+          if (cr.changed) { this._setChecks(lid, cr.checks); doneChecks.push({ label: lid, before: cb, after: JSON.parse(JSON.stringify(cr.checks)) }); }
+        });
+      }
       if (doneLayouts.length || doneChecks.length) this._save();
 
       const total = doneItems.length + doneLabels.length + doneLayouts.length + doneChecks.length;
@@ -920,15 +930,17 @@ export const replacePart = {
         this._keep(rec, {
           label: curLabel,
           text: desc,
+          // (0.37.1, a second review: B4) taken back (and made again) only where it is still as this left it: what another
+          // board changed since is kept
           onUndo: async () => {
-            doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.before; });
-            doneChecks.forEach((x) => { this._setChecks(x.label, x.before); });
+            doneLayouts.forEach((x) => { this._data.layouts[x.label] = mergeOnto(this._data.layouts[x.label] || null, x.after, x.before).value; });
+            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksOf(x.label) || [], x.after, x.before).value || []); });
             if (doneLayouts.length || doneChecks.length) this._save();
             await refresh();
           },
           onRedo: async () => {
-            doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.after; });
-            doneChecks.forEach((x) => { this._setChecks(x.label, x.after); });
+            doneLayouts.forEach((x) => { this._data.layouts[x.label] = mergeOnto(this._data.layouts[x.label] || null, x.before, x.after).value; });
+            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksOf(x.label) || [], x.before, x.after).value || []); });
             if (doneLayouts.length || doneChecks.length) this._save();
             await refresh();
           },

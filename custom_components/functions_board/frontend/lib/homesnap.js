@@ -26,6 +26,8 @@ export const SNAP_RETRY_MS = 15 * 1000;
 // (0.37.3, N09) the session's snapshot before a change is taken again when it is this old and something has changed
 // since (an edit of the board's own counts): a long session doesn't rest on one from its start
 export const SNAP_REFRESH_MS = 30 * 60 * 1000;
+// (0.37.1, a second review: B5) how often a change asks whether the snapshot it stands on is still kept
+export const SNAP_KEPT_MS = 5 * 60 * 1000;
 
 // items in parts of at most `max` bytes (as JSON), in their order
 // (0.22.2: counted in UTF-8 bytes, as the integration counts them, not in JavaScript's UTF-16 units)
@@ -167,6 +169,7 @@ export class HomeSnapshots {
     this.last = r;
     // (0.37.1) what it is of: nothing heard to change since gen, at this time
     this.lastAt = { gen, at: this.now(), id: (r && r.snapshot && r.snapshot.id) || null };
+    this._keptAt = this.now();
     return r;
   }
 
@@ -183,8 +186,16 @@ export class HomeSnapshots {
     if (st !== 'yes') throw Object.assign(new Error('whether a snapshot can be taken couldn\'t be read from Home Assistant, so nothing was changed'), { code: 'no_snapshot' });
     // (0.37.1, a review: R8) ... and only while it is still kept: deleted here or on another board, or let go to make
     // room, it stands for nothing; whether it is can't be read, another is taken
-    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };
-    try { await this.takeNow(cause); } catch (e) { throw Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e }); }
+    // (0.37.1, a second review: B5) ... looked at again after the list is read: a change heard meanwhile, or another
+    // snapshot taken, and it doesn't stand. Two batches asking at once share one new snapshot
+    for (let i = 0; i < 3; i++) {
+      const at = this.lastAt;
+      if (at && at.gen === this._gen && at.id && await this._kept(at.id) && this.lastAt === at && at.gen === this._gen) return { at: at.at, kept: true };
+      if (!this._freshing) break;
+      try { await this._freshing; } catch (e) { /* its own caller is told; this one takes its own */ }
+    }
+    const p = this._freshing || (this._freshing = this.takeNow(cause).finally(() => { if (this._freshing === p) this._freshing = null; }));
+    try { await p; } catch (e) { throw Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e }); }
     return { at: this.lastAt.at, kept: false };
   }
 
@@ -242,6 +253,13 @@ export class HomeSnapshots {
     if (!this._first && this._failed && this.now() - this._failed.at < SNAP_RETRY_MS) throw this._failed.error;
     // (0.37.3, N09) over half an hour old, with something changed since it was taken: this change takes one of now
     if (this._first && this._firstSettled && this.lastAt && this.now() - this.lastAt.at > SNAP_REFRESH_MS && this.lastAt.gen !== this._gen) { this._first = null; this._opened = null; }
+    // (0.37.1, a second review: B5) the one it stood on is gone: deleted here, or (looked at once in a while)
+    // deleted on another board or let go to make room. This change takes one of now
+    if (this._first && this._firstSettled && !this.lastAt) { this._first = null; this._opened = null; }
+    if (this._first && this._firstSettled && this.lastAt && this.lastAt.id && this.now() - (this._keptAt || 0) > SNAP_KEPT_MS) {
+      this._keptAt = this.now();
+      if (!(await this._kept(this.lastAt.id))) { this._first = null; this._opened = null; this.lastAt = null; }
+    }
     if (!this._first) {
       this._setFirst(this._stands().then((r) => r || this.take('write', { cause: what && what.kind, desc: String(this.where() || '').slice(0, 120) })).catch((e) => {
         this._first = null; this._opened = null;
@@ -269,7 +287,8 @@ export class HomeSnapshots {
   get(id) { return this.link.ask({ type: 'functions_board/snapshot_get', snapshot_id: id }); }
   delete(id) {
     // (0.37.1, a review: R8) the newest this board took, deleted, no longer stands for a batch
-    if (this.lastAt && this.lastAt.id === id) this.lastAt = null;
+    // (a second review: B5) nor for the next change (beforeWrite takes one of now, with lastAt gone)
+    if (this.lastAt && this.lastAt.id === id) { this.lastAt = null; this._opened = null; }
     return this.link.ask({ type: 'functions_board/snapshot_delete', snapshot_id: id });
   }
   settings(policy) {

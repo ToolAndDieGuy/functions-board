@@ -37,8 +37,11 @@ const of = (saved) => identify(saved, ents, has);
   check('gone, and nothing has its id: missing', m.state === 'missing' && m.id === null && m.holder === null, m);
 }
 {
-  const r = of({ key: 'automation.yaml_one', dom: 'automation', yaml: true, id: 'x' });
-  check('set up in YAML (no identity): by its entity id, and said to be by name', r.state === 'byname' && r.id === 'automation.yaml_one', r);
+  const r = of({ key: 'automation.yaml_one', dom: 'automation', yaml: true });
+  check('set up in YAML with no id (no identity): by its entity id, and said to be by name', r.state === 'byname' && r.id === 'automation.yaml_one', r);
+  // (0.37.1, a second review: B1) set up in YAML with an id: found by it like any other, never by what has its entity id
+  const y = of({ key: 'automation.morning', dom: 'automation', yaml: true, id: '200' }), y2 = of({ key: 'automation.yaml_one', dom: 'automation', yaml: true, id: 'x' });
+  check('B1 set up in YAML with an id: by that id (renamed: where it is now; its entity id another\'s: not it)', y.state === 'renamed' && y.id === 'automation.morning_renamed' && y2.state === 'reused' && y2.id === null, { y, y2 });
   const old = of({ key: 'automation.night', dom: 'automation' });
   check('kept without an id: by name too', old.state === 'byname' && old.id === 'automation.night', old);
   const gone = of({ key: 'automation.yaml_gone', dom: 'automation', yaml: true });
@@ -66,4 +69,13 @@ const of = (saved) => identify(saved, ents, has);
   check('namesId: a whole entity id, in a field or a template', namesId(cfg, 'input_boolean.guest') && namesId(cfg, 'sensor.power') && namesId(cfg, 'light.kitchen_2'));
   check('namesId: not a part of a longer id, nor one never written', !namesId(cfg, 'light.kitchen') && !namesId(cfg, 'boolean.guest') && !namesId(cfg, 'sensor.power_2') && !namesId(cfg, 'light.attic') && !namesId(null, 'light.attic'));
   check('namesId: an id written as states.<domain>.<name> is named too', namesId(cfg, 'light.hall'));
+}
+{
+  // (0.37.1, a second review: B3) a template's subscript form names an entity too, with either quote; an id only alike doesn't
+  const tpl = (t) => ({ conditions: [{ condition: 'template', value_template: t }] });
+  check('B3 namesId: states.domain[\'object\'] and states.domain["object"] name it; states.domain[\'object_2\'] and a name in a longer id don\'t',
+    namesId(tpl("{{ states.input_boolean['permission'].state }}"), 'input_boolean.permission') && namesId(tpl('{{ states.input_boolean["permission"].state }}'), 'input_boolean.permission')
+    && namesId(tpl("{{ states.input_boolean[ 'permission' ] }}"), 'input_boolean.permission')
+    && !namesId(tpl("{{ states.input_boolean['permission_2'].state }}"), 'input_boolean.permission') && !namesId(tpl("{{ states.xinput_boolean['permission'] }}"), 'input_boolean.permission')
+    && namesId({ entities: { 'input_boolean.permission': { state: 'on' } } }, 'input_boolean.permission'));
 }

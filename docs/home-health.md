@@ -139,7 +139,9 @@ the home. **N dismissed** opens them, each with **Bring back**. **Explain** open
 Where it comes from:
 
 - **The week** is read from what Home Assistant already keeps: the recorder's history of the sensor (ten days by
-  default), each automation's last run, and the logbook's note of what started a run ("… via template").
+  default), each automation's last run, and the logbook's note of what started a run ("… via template"). An automation
+  that ran this week and has nothing in the logbook (kept for less time, or left out of it) isn't judged on the
+  logbook: only on what the integration watched.
 - **The month** needs longer than the recorder keeps, so the integration listens and keeps things itself: when each
   template binary sensor last turned on and when it went off again ("last true" is when it stopped being true), when
   each automation was last started by a template trigger, and when it first saw each. So a month is counted from

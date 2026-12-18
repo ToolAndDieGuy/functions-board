@@ -91,7 +91,9 @@ Each item is kept once, however many snapshots hold it, so a snapshot that chang
 - **Before a big change**: making a version active, Replace, deleting a function with its items, and merging or
   deleting a label each take a snapshot of how things are now before they start, unless the newest one the board took
   is already of now (nothing has changed since) and is still kept (not deleted here or on another board, nor let go
-  to make room). Deleting a version together with what only it had takes one too. Their dialogs say so, and the message afterwards says when it was
+  to make room), and nothing was heard to change while that was looked up; two at once share one new snapshot.
+  Deleting a version together with what only it had takes one too. The snapshot ordinary changes stand on is let go
+  when you delete it, and looked for again every few minutes. Their dialogs say so, and the message afterwards says when it was
   taken ("A snapshot from 11:52 holds how things were before"), so you know which one to put back. Before, the
   snapshot from the session's first change stood for these too, and putting it back also undid everything done in
   between. If it can't be taken, the change doesn't start, and it says why.
@@ -179,10 +181,15 @@ A few things to know:
   name's), everything that wore the old one, functions included, wears the new one. An automation that names the
   label and is otherwise unchanged is listed too ("names a label that is made again"): only that one field gets the
   new ID, on the automation as it is at that moment. The board's own layouts and checks kept under the old ID move
-  to the new one, as they are now; one the board already has under the new ID is left, and the result says so.
+  to the new one, as they are now; one the board already has under the new ID is left, and the result says so. The
+  same holds when the board's data is put back as the snapshot had it.
 - A helper whose old entity ID is something else's by now comes back under a new one, and says so. An automation in
   the snapshot that names the old ID isn't put back (it would point at the other thing): it's listed under **Not put
-  back here**.
+  back here**. The same goes for any entity that has another entity ID now than in the snapshot, or whose entity ID is
+  another thing's: what names the old ID, in a field or a template, is listed to look at, not put back.
+- A helper Home Assistant refuses to update holds back the automations and scripts that name it.
+- An entity's, device's or area's labels go back only with the labels it needs: one not put back (unticked, or it
+  couldn't be made), its labels are left as they are and its other settings still go back.
 - Two entities are the same thing only when their kind, their integration and their ID inside it all match. A
   sensor and a binary sensor of one integration can share an ID; they are never taken for each other.
 - A helper made again gets its old entity ID back.
