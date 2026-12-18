@@ -966,8 +966,8 @@
  {
   "name": "restore: what's shared stays in the function",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        try { await this._label(x.k, label, false, false); } catch (e) {",
-  "replace": "        try { void 0; } catch (e) {",
+  "find": "          await this._label(x.k, label, false, false);",
+  "replace": "          void 0;",
   "suite": "board-regress",
   "only": "restoring a version never",
   "expect": "restore: the shared automation is still there|restore: the script used outside"
@@ -2806,7 +2806,7 @@
  {
   "name": "versions: Delete on restore is sent for a script set up in YAML",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._w.deleteConfig('script'",
+  "find": "if (await this._verAsk((o) => this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, o))) await this._w.deleteConfig('script'",
   "replace": "if (true) await this._w.deleteConfig('script'",
   "suite": "board-regress",
   "only": "0.13.2 audit",
@@ -11545,12 +11545,12 @@
   "expect": "isIdentity: the domain, the platform and the unique id"
  },
  {
-  "name": "identity: one set up in YAML is looked for by an id (0.37.1)",
+  "name": "identity: one set up in YAML with an id isn't looked for by it (0.37.1, a second review: B1)",
   "file": "custom_components/functions_board/frontend/lib/identity.js",
-  "find": "const uid = saved.yaml || saved.id == null || saved.id === '' ? null : String(saved.id);",
-  "replace": "const uid = saved.id == null || saved.id === '' ? null : String(saved.id);",
+  "find": "  const uid = saved.id == null || saved.id === '' ? null : String(saved.id);",
+  "replace": "  const uid = saved.yaml || saved.id == null || saved.id === '' ? null : String(saved.id);",
   "suite": "identity",
-  "expect": "by its entity id, and said to be by name"
+  "expect": "B1 set up in YAML with an id"
  },
  {
   "name": "identity: two answering to one identity, the first is taken (0.37.1)",
@@ -12589,8 +12589,8 @@
  {
   "name": "versions: an item with another entity id now holds nothing that names its old one (0.37.1, a review: R3)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "      const gone = plan.taken.concat(Object.keys(plan.moved));",
-  "replace": "      const gone = plan.taken.concat([]);",
+  "find": "      const gone = plan.taken.concat(Object.keys(plan.moved), plan.lost);",
+  "replace": "      const gone = plan.taken.concat([], plan.lost);",
   "suite": "board-regress",
   "only": "a helper with another entity id now",
   "expect": "what names the helper's old entity id isn't written back"
@@ -12625,7 +12625,7 @@
  {
   "name": "versions: a config read back isn't compared (0.37.1, a review: R7)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "          if (!asSaved(now, swapDevs(it.cfg, map || {}))) { bad.push({ k, why: 'differs' }); continue; }",
+  "find": "            if (!asSaved(now, swapDevs(it.cfg, map || {}), it.dom)) { bad.push({ k, why: 'differs' }); continue; }",
   "replace": "",
   "suite": "board-regress",
   "only": "a config Home Assistant answers for",
@@ -12812,5 +12812,95 @@
   "suite": "board-regress",
   "only": "changed again while its save is on its way",
   "expect": "saved while changed again: the first change is written"
+ },
+ {
+  "name": "versions: one set up in YAML and not there under its id isn't said (0.37.1, a second review: B1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          if (it.id && (who.state === 'reused' || who.state === 'missing')) plan.lost.push(k);",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "and the result holds the one that isn't there under its id",
+  "only": "set up in YAML with an id is found"
+ },
+ {
+  "name": "versions: who each is isn't read again before switching (0.37.1, a second review: B1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      try { reg = await this._verAsk((o) => this._ws({ type: 'config/entity_registry/list' }, o)); } catch (e) { reg = null; fail(T('ver_verify_unread', { e: errText(e) })); }",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "made again under another name and given its entity id back: turned off there, once",
+  "only": "made again under another name and given"
+ },
+ {
+  "name": "versions: what was added since isn't read again just before (0.37.1, a second review: B2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          if (why2) { fail(this._boxName(k), why2, 'not'); continue; }",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "put in another function meanwhile",
+  "only": "read just before"
+ },
+ {
+  "name": "versions: what was added since is taken for the same with other labels (0.37.1, a second review: B2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      if (canon(e ? [...(e.labels || [])].sort() : []) !== canon(want.labels)) return T('ver_added_relabelled');",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "put in another function meanwhile",
+  "only": "read just before"
+ },
+ {
+  "name": "versions: what was added since is taken for the same edited (0.37.1, a second review: B2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      if (cfgToo && want.cfg !== undefined && (await this._verExtra(k, e)).cfg !== want.cfg) return T('ver_added_edited');",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "edited meanwhile",
+  "only": "read just before"
+ },
+ {
+  "name": "versions: what is shared is taken out of the function whatever has its entity id (0.37.1, a second review: B2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          if (why2) { fail(this._boxName(x.k), why2, 'not'); continue; }",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "replaced under its entity id meanwhile",
+  "only": "read just before"
+ },
+ {
+  "name": "versions: a read of what was added since that failed is taken for YAML (0.37.1, a second review: B2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "              if (aid && (await this._verAsk((o) => this._api('GET', `config/automation/config/${encodeURIComponent(aid)}`, undefined, o)))) await this._w.deleteConfig('automation', aid);",
+  "replace": "              if (aid && (await this._api('GET', `config/automation/config/${encodeURIComponent(aid)}`, undefined, { optional: 'x', fallback: null }))) await this._w.deleteConfig('automation', aid);",
+  "suite": "board-regress",
+  "expect": "a read that failed: not deleted and not turned off",
+  "only": "read just before"
+ },
+ {
+  "name": "versions: a config that does more than the version's is the version (0.37.1, a second review: H1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        && (dom !== 'automation' && dom !== 'script' ? true : verBehaves(now) === verBehaves(want));",
+  "replace": "        && true;",
+  "suite": "board-regress",
+  "expect": "read back with a condition the version doesn't have",
+  "only": "does more than the version"
+ },
+ {
+  "name": "versions: the layout isn't part of what the review was of (0.37.1, a second review: H2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        liveLayout: plan.liveLayout, shared:",
+  "replace": "        shared:",
+  "suite": "board-regress",
+  "expect": "a box moved after the review",
+  "only": "layout moved since the review"
+ },
+ {
+  "name": "versions: a layout moved while Make active runs is written over (0.37.1, a second review: H2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      const layMoved = !!snap.layout && this._verLayoutMoved(plan.liveLayout, this._verLiveLayout(label));",
+  "replace": "      const layMoved = false;",
+  "suite": "board-regress",
+  "expect": "moved while it runs",
+  "only": "layout moved since the review"
  }
 ]

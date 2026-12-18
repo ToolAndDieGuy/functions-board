@@ -37,8 +37,11 @@ const of = (saved) => identify(saved, ents, has);
   check('gone, and nothing has its id: missing', m.state === 'missing' && m.id === null && m.holder === null, m);
 }
 {
-  const r = of({ key: 'automation.yaml_one', dom: 'automation', yaml: true, id: 'x' });
-  check('set up in YAML (no identity): by its entity id, and said to be by name', r.state === 'byname' && r.id === 'automation.yaml_one', r);
+  const r = of({ key: 'automation.yaml_one', dom: 'automation', yaml: true });
+  check('set up in YAML with no id (no identity): by its entity id, and said to be by name', r.state === 'byname' && r.id === 'automation.yaml_one', r);
+  // (0.37.1, a second review: B1) set up in YAML with an id: found by it like any other, never by what has its entity id
+  const y = of({ key: 'automation.morning', dom: 'automation', yaml: true, id: '200' }), y2 = of({ key: 'automation.yaml_one', dom: 'automation', yaml: true, id: 'x' });
+  check('B1 set up in YAML with an id: by that id (renamed: where it is now; its entity id another\'s: not it)', y.state === 'renamed' && y.id === 'automation.morning_renamed' && y2.state === 'reused' && y2.id === null, { y, y2 });
   const old = of({ key: 'automation.night', dom: 'automation' });
   check('kept without an id: by name too', old.state === 'byname' && old.id === 'automation.night', old);
   const gone = of({ key: 'automation.yaml_gone', dom: 'automation', yaml: true });

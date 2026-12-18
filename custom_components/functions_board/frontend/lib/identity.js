@@ -5,7 +5,9 @@
 // been taken by another one since was written over that other one.
 //
 // saved: { key: the entity id it had, dom, id: its unique id (a config's id, a helper's id), platform, yaml }
-//   (platform: the domain's own when not given; yaml: set up in YAML, so no identity)
+//   (platform: the domain's own when not given; yaml: set up in YAML. (0.37.1, a second review: B1) That says only
+//   that its config can't be written back: one set up in YAML with an id has a registry entry under that id, and is
+//   found by it like any other. Only with no id is there nothing but its entity id to go by)
 // ents: the entity registry's entries ({ entity_id, platform, unique_id }); has(entity id): is anything there now
 // → { state, id, holder }
 //   'same'      it is where it was (id: its entity id)
@@ -19,7 +21,7 @@ export const domainOf = (entityId) => String(entityId || '').split('.', 1)[0];
 
 export function identify(saved, ents, has) {
   const key = saved.key, dom = saved.dom || domainOf(key);
-  const uid = saved.yaml || saved.id == null || saved.id === '' ? null : String(saved.id);
+  const uid = saved.id == null || saved.id === '' ? null : String(saved.id);
   const there = !!(has && has(key));
   if (uid == null) return there ? { state: 'byname', id: key, holder: null } : { state: 'missing', id: null, holder: null };
   const mine = sameIdentity(ents, dom, saved.platform || platformOf(dom), uid);

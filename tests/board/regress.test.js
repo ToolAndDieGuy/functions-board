@@ -10460,6 +10460,153 @@ test('0.37.1 Put back: a step and what it needs are ticked together (one left ou
   check('0.37.1 nothing unknown asked (ticked together)', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
 });
+// ---- 0.37.1, a second review of the release (B1, B2, H1, H2): Make active on YAML automations with an id, on one
+// made again under another name, on what was added since as it is just before it is done, on a config that does
+// more than the version's, and over a layout moved since the review.
+// (an automation set up in YAML with an id: Home Assistant has it in the registry under that id, and no stored config)
+const yamlAt = async (fake, id, uid, alias, labels = [], state = 'on') => {
+  fake.entities.set(id, { entity_id: id, id: 'fbid' + uid, platform: 'automation', unique_id: uid, labels: labels.slice(), area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: alias, icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autoByEntity[id] = { id: uid, alias, triggers: [{ trigger: 'time', at: '05:00:00' }], conditions: [], actions: [] };
+  await fake.setState(id, state, { friendly_name: alias, id: uid, last_triggered: null, mode: 'single', current: 0 });
+};
+test('0.37.1 Make active: an automation set up in YAML with an id is found by it; another one under its old entity id is asked nothing', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, active, resRows } = await verSetup(browser, fake);
+  const A = 'automation.fb_yaml_a', A2 = A + '_moved', B = 'automation.fb_yaml_b';
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await yamlAt(fake, A, 'yml_a', 'Yaml A', [garage]); await yamlAt(fake, B, 'yml_b', 'Yaml B', [garage]);
+  await fresh(); await fake.idle(300);
+  const v = await saveVer('Both on');
+  const items = (await ws(page, { type: 'functions_board/version_get', label: garage, version_id: v.id })).snapshot.items;
+  check('0.37.1 (both saved as set up in YAML, each with its id, on)', items[A] && items[A].yaml && items[A].id === 'yml_a' && items[A].on === true && items[B] && items[B].yaml && items[B].id === 'yml_b', [items[A], items[B]]);
+  // since: A has another entity id and is off; B is gone, and another automation (in no function, off) has its entity id
+  await ws(page, { type: 'config/entity_registry/update', entity_id: A, new_entity_id: A2 });
+  await fake.setState(A2, 'off', fake.states.get(A2).attributes);
+  fake.entities.delete(B); delete fake.autoByEntity[B]; fake.states.delete(B);
+  await autoAt(fake, B, 'fbunrelated', 'Unrelated');
+  await fake.setState(B, 'off', fake.states.get(B).attributes);
+  await fresh(); await fake.idle(400);
+  const n = fake.calls.length;
+  await goMakeActive(page, v.id);
+  const rows = await resRows();
+  check('0.37.1 what has the old entity id of one set up in YAML is asked nothing: not labelled, not turned on (it was both, and the version marked active)', writesNaming(fake, B, n).length === 0 && fake.states.get(B).state === 'off' && (fake.entities.get(B).labels || []).length === 0, writesNaming(fake, B, n).map((c) => [c.type || c.service, c.msg || c.data]));
+  check('0.37.1 ... the one renamed is turned on where it is', fake.states.get(A2).state === 'on' && writesNaming(fake, A2, n).some((c) => c.service === 'turn_on'), writesNaming(fake, A2, n).map((c) => c.type || c.service));
+  check('0.37.1 ... and the result holds the one that isn\'t there under its id; the version isn\'t active', (rows['res-held'] || []).some((t) => /Yaml B/.test(t) && /set up in YAML/.test(t)) && !(await active()), rows);
+  check('0.37.1 nothing unknown asked (YAML with an id)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: one made again under another name and given its entity id back is switched there, once', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, active } = await verSetup(browser, fake);
+  const K = 'automation.fb_old', GEN = 'automation.generated';
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await autoAt(fake, K, 'fbold', 'Generated', [garage]);
+  await fake.setState(K, 'off', fake.states.get(K).attributes);
+  await fresh(); await fake.idle(300);
+  const v = await saveVer('Off');
+  // since: deleted. Made again, Home Assistant names it after its alias (on), and the board gives it its entity id back
+  delete fake.autos.fbold; fake.states.delete(K); fake.entities.delete(K);
+  await fake.push();
+  await fresh(); await fake.idle(400);
+  const n = fake.calls.length;
+  await goMakeActive(page, v.id, null);
+  await until(async () => ((await active()) ? true : null), 20000).catch(() => {});
+  const offs = fake.calls.slice(n).filter((c) => c.kind === 'svc' && c.domain === 'automation');
+  check('0.37.1 made again under another name and given its entity id back: turned off there, once (it was asked of the name it was made under)', offs.length === 1 && offs[0].service === 'turn_off' && JSON.stringify(offs[0].data) === JSON.stringify({ entity_id: [K] }) && fake.states.get(K).state === 'off' && !fake.states.has(GEN), offs.map((c) => [c.service, c.data]));
+  check('0.37.1 ... and it is active', ((await active()) || {}).id === v.id, await active());
+  check('0.37.1 nothing unknown asked (made again, renamed)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: what was added since is deleted, turned off or taken out only while it is still what was reviewed, read just before', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, active, resRows } = await verSetup(browser, fake);
+  page.allowFail = [/config\/automation\/config/];
+  const other = await el(page, (b, l) => b._data.functions.find((x) => x !== l), garage);
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  const v = await saveVer('Before');
+  const X = (i) => 'automation.fb_extra_' + i, U = (i) => 'fbextra' + i;
+  for (const i of [1, 2, 4, 5]) await autoAt(fake, X(i), U(i), 'Extra ' + i, [garage]);
+  await autoAt(fake, X(3), U(3), 'Extra 3', [garage, other]);
+  await fresh(); await fake.idle(300);
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  for (const i of [1, 2, 4, 5]) await fbq(page, `.modal select.vextra[data-k="${X(i)}"]`).selectOption('delete').catch(() => {});
+  const plan = await el(page, (b) => ({ added: b._verPending.plan.added, shared: b._verPending.plan.shared.map((x) => x.k) }));
+  check('0.37.1 (four added since to delete, one shared to take out)', [1, 2, 4, 5].every((i) => plan.added.includes(X(i))) && plan.shared.includes(X(3)), plan);
+  // the copy of what's there now held on its way; meanwhile: 1 is put in another function too, 2 is edited, 3 is
+  // replaced by another automation under its entity id (in this function), and a read of 4 will fail
+  let open;
+  fake.gates = { 'functions_board/version_save': new Promise((r) => { open = r; }) };
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.calls.some((c) => c.kind === 'ws' && c.type === 'functions_board/version_save' && c.msg.auto) ? true : null), 15000).catch(() => {});
+  await ws(page, { type: 'config/entity_registry/update', entity_id: X(1), labels: [garage, other] });
+  fake.autos[U(2)] = Object.assign({}, fake.autos[U(2)], { alias: 'Extra 2, edited' });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: X(3), new_entity_id: X(3) + '_moved' });
+  await autoAt(fake, X(3), 'fbreplacement', 'Replacement', [garage]);
+  fake.faults = [{ how: 'refuse', code: 'timeout', message: 'no answer', times: 1, on: (kind, m) => kind === 'api' && m.method === 'GET' && m.path === `config/automation/config/${U(4)}` }];
+  const n = fake.calls.length;
+  open(); fake.gates = null;
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 30000 }).catch(() => {});
+  fake.faults = [];
+  const rows = await resRows(), notDone = (rows['res-not'] || []).join('\n');
+  check('0.37.1 put in another function meanwhile: not deleted (it was, with both labels)', !!fake.autos[U(1)] && /Extra 1.*another function/.test(notDone), notDone);
+  check('0.37.1 edited meanwhile: not deleted (the edit was deleted)', !!fake.autos[U(2)] && fake.autos[U(2)].alias === 'Extra 2, edited' && /Extra 2.*edited since/.test(notDone), notDone);
+  check('0.37.1 replaced under its entity id meanwhile: the replacement keeps its label (it lost it)', (fake.entities.get(X(3)).labels || []).includes(garage) && writesNaming(fake, X(3), n).length === 0, writesNaming(fake, X(3), n).map((c) => [c.type, c.msg && c.msg.labels]));
+  check('0.37.1 a read that failed: not deleted and not turned off (it was taken for YAML and turned off)', !!fake.autos[U(4)] && fake.states.get(X(4)).state === 'on' && writesNaming(fake, X(4), n).length === 0, writesNaming(fake, X(4), n).map((c) => c.service || c.type));
+  check('0.37.1 ... the one unchanged is deleted, and the version isn\'t active', !fake.autos[U(5)] && !(await active()), { left: !!fake.autos[U(5)], act: await active() });
+  check('0.37.1 nothing unknown asked (added since, read just before)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: a config that does more than the version\'s isn\'t the version (a condition added); one with a field Home Assistant keeps besides is', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, active, resRows } = await verSetup(browser, fake);
+  const K = 'automation.fb_plain', U = 'fbplain';
+  await autoAt(fake, K, U, 'Plain', [garage]);
+  fake.autos[U] = { id: U, alias: 'Plain', triggers: [{ trigger: 'time', at: '04:00:00' }], actions: [] };
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const v = await saveVer('Plain');
+  fake.autos[U] = Object.assign({}, fake.autos[U], { alias: 'Edited' });
+  await el(page, (b) => { b._store.changed('cfg:'); });
+  // Home Assistant keeps the config with a condition the version doesn't have
+  const saved = fake._automationSaved.bind(fake);
+  fake._automationSaved = async (id) => { if (id === U) fake.autos[id] = Object.assign({}, fake.autos[id], { conditions: [{ condition: 'template', value_template: '{{ false }}' }] }); return saved(id); };
+  await goMakeActive(page, v.id);
+  const rows = await resRows();
+  check('0.37.1 read back with a condition the version doesn\'t have: not as the version has it, not active (it was marked active)', (rows['res-not'] || []).some((t) => /Plain/.test(t) && /isn.t as the version has it/.test(t)) && !(await active()), rows);
+  fake._automationSaved = saved;
+  check('0.37.1 nothing unknown asked (more than the version)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: the board\'s layout moved since the review is drawn up again; moved while it runs, it is left', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT, edit, fresh, saveVer, active, resRows } = await verSetup(browser, fake);
+  const pos = () => el(page, (b, [l, k]) => JSON.stringify((b._data.layouts[l].nodes || {})[k] || null), [garage, LEFT]);
+  await el(page, (b, [l, k]) => { b._data.layouts[l].nodes[k] = { x: 2, y: 2 }; b._save(); }, [garage, LEFT]);
+  const v = await saveVer('At 2');
+  await el(page, (b, [l, k]) => { b._data.layouts[l].nodes[k] = { x: 1, y: 1 }; b._save(); }, [garage, LEFT]);
+  edit(LEFT, { alias: 'Edited since' });
+  await fresh();
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  // the box moved after the review: drawn up again, nothing written; the zoom changed: no matter
+  await el(page, (b, [l, k]) => { b._data.layouts[l].nodes[k] = { x: 99, y: 99 }; b._data.layouts[l].view = { k: 2, x: 5, y: 5 }; b._save(); }, [garage, LEFT]);
+  const n = fake.calls.length;
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  const moved = await until(() => el(page, (b) => (b._$.modal.querySelector('.vrdlg .vmoved') ? true : null)), 12000).catch(() => null);
+  check('0.37.1 a box moved after the review: drawn up again, nothing written (the layout was written over)', !!moved && writesSince(fake, n).length === 0 && (await pos()) === JSON.stringify({ x: 99, y: 99 }), { moved, pos: await pos() });
+  // moved while it runs (the copy of now held on its way): the layout is left, and said
+  let open;
+  fake.gates = { 'functions_board/version_save': new Promise((r) => { open = r; }) };
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.calls.some((c) => c.kind === 'ws' && c.type === 'functions_board/version_save' && c.msg.auto) ? true : null), 15000).catch(() => {});
+  await el(page, (b, [l, k]) => { b._data.layouts[l].nodes[k] = { x: 50, y: 50 }; b._save(); }, [garage, LEFT]);
+  open(); fake.gates = null;
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 30000 }).catch(() => {});
+  const rows = await resRows();
+  check('0.37.1 moved while it runs: the layout is left as it is now, said, and the version isn\'t active', (await pos()) === JSON.stringify({ x: 50, y: 50 }) && (rows['res-not'] || []).some((t) => /layout was changed/.test(t)) && !(await active()), { pos: await pos(), rows });
+  check('0.37.1 nothing unknown asked (layout moved)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
 
 // ---- 0.37.1: Replace, when not everything can be read; and a snapshot of now before it writes (N09)
 const repNew = async (fake) => {
