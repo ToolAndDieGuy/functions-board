@@ -13760,5 +13760,41 @@
   "replace": "      if (false) { } else if",
   "suite": "recorder",
   "expect": "0.37.1 a fifth review \\(14\\): a folded section"
+ },
+ {
+  "name": "undo delete: what Undo read back is taken for what it made (0.37.1, a sixth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "            cfg: p.how === 'config' ? (asSent ? r.now.cfg : sent) : p.cfg,",
+  "replace": "            cfg: p.how === 'config' ? r.now.cfg : p.cfg,",
+  "suite": "board-regress",
+  "only": "a sixth review",
+  "expect": "0.37.1 a sixth review \\(11\\): changed while Undo ran"
+ },
+ {
+  "name": "undo delete: registry settings read back are taken for what Undo wrote (0.37.1, a sixth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "            reg: regSame ? r.now.reg : Object.assign({}, r.now.reg, want),",
+  "replace": "            reg: r.now.reg,",
+  "suite": "board-regress",
+  "only": "a sixth review",
+  "expect": "0.37.1 a sixth review \\(11\\): its name set while Undo ran"
+ },
+ {
+  "name": "undo delete: a config changed before what Undo made was read is taken as made (0.37.1, a sixth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "made.body = now != null && sent != null && !this._delAsSent(p.dom, now, sent) ? sent : now;",
+  "replace": "made.body = now;",
+  "suite": "board-regress",
+  "only": "a sixth review",
+  "expect": "0.37.1 a sixth review \\(11\\): registered too late, changed meanwhile"
+ },
+ {
+  "name": "undo delete: anything read back counts as what Undo sent (0.37.1, a sixth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (!got || typeof got !== 'object' || !sent) return false;\n      const blank",
+  "replace": "      return true;\n      const blank",
+  "suite": "board-regress",
+  "only": "a sixth review",
+  "expect": "0.37.1 a sixth review \\(11\\): changed while Undo ran"
  }
 ]

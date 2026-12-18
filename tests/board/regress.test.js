@@ -11461,6 +11461,114 @@ test('0.37.1 a fifth review: Undo again after a delete made again keeps what oth
   check('0.37.1 a fifth review (11C): ... and with nothing changed since, ordinary Redo deletes it again', !fake.autos[CID] && dels(n) === 1, { dels: dels(n), toast: await toast() });
   await ctx.close();
 });
+// (0.37.1, a sixth review: 11) what Redo compares with is what Undo sent, never what it read back: an automation
+// another editor changes while the first Undo still runs (its registry step answered but not yet back; its entry
+// registered late; and found too late, then Undo again) is not taken for Undo's own, so ordinary Redo asks and
+// deletes nothing. Changed just after Undo, Redo asks too; nobody changing it, Redo deletes it, once
+test('0.37.1 a sixth review: an automation edited while the first Undo of its delete runs is never deleted by ordinary Redo', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  page.allowFail = [/automation\/config/, /entity_registry/];
+  const K = 'automation.garage_left_open', CID = '2002', path = 'config/automation/config/' + CID;
+  const orig = fake.api.bind(fake), ws0 = fake.ws.bind(fake), cfg0 = JSON.parse(JSON.stringify(fake.autos[CID]));
+  const labels = () => ((fake.entities.get(K) || {}).labels || []);
+  const edit = () => orig('POST', path, Object.assign({}, fake.autos[CID], { alias: 'Concurrent edit' }));
+  const anyway = () => el(page, async (b) => { const a = (b._toastActs || []).find((x) => /anyway/i.test(x.text)); if (a) await a.fn(); return !!a; });
+  const fresh = async () => {
+    fake.ws = ws0;
+    if (!fake.autos[CID] || fake.autos[CID].alias !== cfg0.alias) await orig('POST', path, cfg0);
+    await fake.idle(200);
+    if (!labels().includes(garage)) await ws(page, { type: 'config/entity_registry/update', entity_id: K, labels: [garage] });
+    await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+    await fake.idle(200);
+  };
+  const del = async () => {
+    await el(page, (b, k) => b._deleteItemDialog(k), K);
+    await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+    await fbq(page, '.modal [data-act="del-go"]').click();
+    await until(() => (!fake.autos[CID] ? true : null), 10000);
+    await stepNamed(page, /Delete/);
+  };
+  // Redo, ordinary: how many DELETEs, and whether it asked
+  const redo = async () => {
+    const n = fake.calls.length;
+    await el(page, (b) => b._redo());
+    await fake.idle(300);
+    const said = await el(page, (b) => b._$.toast.textContent);
+    return { dels: fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'DELETE' && c.path === path).length, said, alias: fake.autos[CID] && fake.autos[CID].alias };
+  };
+  // (lists of the entity registry from now on that leave it out, and what to do at the n-th)
+  const hide = (n, at, fn) => {
+    let lists = 0;
+    fake.ws = async (m, ...a) => {
+      const r = await ws0(m, ...a);
+      if (m.type === 'config/entity_registry/list' && fake.autos[CID]) {
+        lists++;
+        if (lists === at && fn) await fn();
+        if (lists <= n) return (r || []).filter((x) => x.entity_id !== K);
+      }
+      return r;
+    };
+  };
+  const out = {};
+  // during: after its registry step is applied, before its answer is back
+  await fresh(); await del();
+  let edited = false;
+  fake.ws = async (m, ...a) => { const r = await ws0(m, ...a); if (!edited && m.type === 'config/entity_registry/update' && m.entity_id === K) { edited = true; await edit(); } return r; };
+  await el(page, (b) => b._undo());
+  fake.ws = ws0;
+  await fake.idle(300);
+  out.during = Object.assign({ before: fake.autos[CID] && fake.autos[CID].alias, edited }, await redo());
+  // its registry settings changed while Undo ran (after its registry step, before the answer)
+  await fresh(); await del();
+  let named = false;
+  fake.ws = async (m, ...a) => { const r = await ws0(m, ...a); if (!named && m.type === 'config/entity_registry/update' && m.entity_id === K) { named = true; await ws0({ type: 'config/entity_registry/update', entity_id: K, name: 'Other editor' }); } return r; };
+  await el(page, (b) => b._undo());
+  fake.ws = ws0;
+  await fake.idle(300);
+  out.settings = Object.assign({ named, name: (fake.entities.get(K) || {}).name }, await redo());
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, name: null }).catch(() => {});
+  // just after Undo
+  await fresh(); await del();
+  await el(page, (b) => b._undo());
+  await edit();
+  await fake.idle(300);
+  out.after = Object.assign({ before: fake.autos[CID] && fake.autos[CID].alias }, await redo());
+  // registered late (its entry left out of 8 lists), changed at the 5th
+  await fresh(); await del();
+  hide(8, 5, edit);
+  await el(page, (b) => b._undo());
+  fake.ws = ws0;
+  await fake.idle(300);
+  out.late = Object.assign({ before: fake.autos[CID] && fake.autos[CID].alias, labels: labels() }, await redo());
+  // registered too late (left out of 24 lists), changed at the 5th: not back yet; Undo again asks; Undo anyway, then Redo
+  await fresh(); await del();
+  hide(24, 5, edit);
+  await el(page, (b) => b._undo());
+  fake.ws = ws0;
+  const pending = await toastSaid(page, /registered|Not put back/);
+  await el(page, (b) => b._undo());
+  const asked = await toastSaid(page, /changed since|somewhere else/);
+  const took = await anyway();
+  await until(() => (labels().includes(garage) ? true : null), 10000).catch(() => {});
+  await until(() => el(page, (b) => b._redoStack.length || null), 10000).catch(() => {});
+  out.tooLate = Object.assign({ before: fake.autos[CID] && fake.autos[CID].alias, pending: !!pending, asked: !!asked, took, labels: labels() }, await redo());
+  // nobody changing it
+  await fresh(); await del();
+  await el(page, (b) => b._undo());
+  await fake.idle(300);
+  out.control = await redo();
+  fake.ws = ws0;
+  const kept = (r) => r && r.before === 'Concurrent edit' && r.dels === 0 && r.alias === 'Concurrent edit' && /changed|edited|somewhere else/i.test(r.said || '');
+  check('0.37.1 a sixth review (11): changed while Undo ran (its registry step answered, the answer not yet back): ordinary Redo asks and deletes nothing (it deleted their edit)', out.during.edited && kept(out.during), out.during);
+  check('0.37.1 a sixth review (11): its name set while Undo ran: ordinary Redo asks and deletes nothing', out.settings.named && out.settings.name === 'Other editor' && out.settings.dels === 0 && !!out.settings.alias && /changed|settings|somewhere else/i.test(out.settings.said || ''), out.settings);
+  check('0.37.1 a sixth review (11): changed just after Undo: ordinary Redo asks and deletes nothing', kept(out.after), out.after);
+  check('0.37.1 a sixth review (11): registered late, changed meanwhile: ordinary Redo asks and deletes nothing', kept(out.late) && out.late.labels.includes(garage), out.late);
+  check('0.37.1 a sixth review (11): registered too late, changed meanwhile: not back yet, Undo again asks, and after Undo anyway ordinary Redo still asks and deletes nothing', out.tooLate.pending && out.tooLate.asked && out.tooLate.took && out.tooLate.labels.includes(garage) && kept(out.tooLate), out.tooLate);
+  check('0.37.1 a sixth review (11): ... nobody changing it: ordinary Redo deletes it, once', out.control.dels === 1 && !out.control.alias, out.control);
+  await ctx.close();
+});
 test('0.37.1 a third review: a history step whose check is still being read gives way to a step added meanwhile', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
