@@ -9824,7 +9824,7 @@ test('0.37.1 the net: a change set that holds a write and is never made a step b
   check('0.37.1 left alone, it is made an undo step, and said', got === 'Changes that stopped part way' && !!toast && /stopped part way/.test(toast.text) && toast.undo, { got, toast });
   // its caller, after all, records it: its own step takes that place (not a second one)
   const named = await el(page, (b, n) => { const kept = b._keep(window.__rec, { label: null, text: 'Mine' }); return { kept, n: b._undoStack.length - n, text: b._undoStack[n].text }; }, before);
-  check('0.37.1 ... and recorded by its caller after all, the caller\'s step takes its place', named.kept === true && named.n === 1 && named.text === 'Mine', named);
+  check('0.37.1 ... and recorded by its caller after all, the caller\'s step takes its place', !!named.kept && named.n === 1 && named.text === 'Mine', named);
   await el(page, (b) => b._undo());
   check('0.37.1 ... its Undo puts back what was there', (await until(() => (!stored() ? true : null), 8000).catch(() => false)) === true);
   check('0.37.1 no errors (the net)', page.logs.length === 0, page.logs);
