@@ -11185,8 +11185,8 @@
  {
   "name": "Python: a version saved over keeps its snapshot's old key, so a list not written names the new contents (0.37.1)",
   "file": "custom_components/functions_board/versions.py",
-  "find": "new = {**v, \"print\": print_, \"size\": size, \"at\": int(time.time() * 1000), \"by\": by, \"auto\": False, \"p\": uuid.uuid4().hex}",
-  "replace": "new = {**v, \"print\": print_, \"size\": size, \"at\": int(time.time() * 1000), \"by\": by, \"auto\": False, \"p\": _pkey(v)}",
+  "find": "new = {**v, \"print\": print_, \"size\": size, \"at\": at, \"by\": by, \"auto\": False, \"p\": uuid.uuid4().hex}",
+  "replace": "new = {**v, \"print\": print_, \"size\": size, \"at\": at, \"by\": by, \"auto\": False, \"p\": _pkey(v)}",
   "suite": "backend",
   "expect": "test_saving_over_a_version_that_stops_leaves_the_old_one_whole"
  },
