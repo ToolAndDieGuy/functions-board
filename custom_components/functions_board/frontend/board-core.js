@@ -239,7 +239,15 @@ export class FunctionsBoard extends HTMLElement {
       // (the net got there first, its caller still at work: the caller's own step, with its words, takes that place)
       if (at >= 0) { this._undoStack[at] = step; this._renderUndo(); } else this._history(step);
       rec.lost = null;
-      return true;
+      // (0.37.1, a third review: 02) the step itself, so a message's Undo can be bound to it (_undoThis)
+      return step;
+    }
+    // (0.37.1, a third review: 02) a message's Undo: this step, only while it is the last change; otherwise nothing is
+    // undone (it undid whatever was last, another change altogether) and that is said
+    _undoThis(step) {
+      if (step && this._undoStack[this._undoStack.length - 1] === step) return this._undo();
+      this._toast(T('undo_not_last'));
+      return undefined;
     }
     // ... and the net under it: a change set that holds a write, has none in hand, has been left for REC_IDLE_MS and
     // was never made a step is made one here, under plain words, and said. Nothing the board changed is without Undo
@@ -2426,17 +2434,28 @@ export class FunctionsBoard extends HTMLElement {
       // calls had answered, so a half done had no Undo and the button could say Paused for automations still on.
       const rec = this._rec();
       let err = null;
-      try {
-        if (on.length) await rec.service('automation', 'turn_on', {}, { entity_id: on });
-        if (off.length) await rec.service('automation', 'turn_off', {}, { entity_id: off });
-      } catch (e) { err = e; }
-      // (all of them switched is all of it done, whether or not the answer came: their states say so)
-      const sw = this._switchDid(rec), all = !sw.not.length && (!err || err.code === 'unknown_outcome');
-      const now = what === 'pause' ? [...new Set(s.back.concat(all ? onNow : sw.off))] : all ? null : (was || []).filter((id) => !this._isOn(id));
+      const unsent = [];
+      // (0.37.1, a third review: 06) each half is sent whatever became of the other (a lost answer to turning some on
+      // skipped turning the rest off), unless nothing may be written at all (no snapshot, the mode)
+      const run = async (svc, ids) => {
+        if (!ids.length) return;
+        if (err && ['no_snapshot', 'not_allowed'].includes(err.code)) { unsent.push(...ids); return; }
+        try { await rec.service('automation', svc, {}, { entity_id: ids }); } catch (e) { if (!err) err = e; }
+      };
+      await run('turn_on', on);
+      await run('turn_off', off);
+      // (all of them switched is all of it done, whether or not the answer came: their states say so) and it is told
+      // from the whole of what was asked, each automation as it is now: one never sent, or not switched, is not done
+      const stateOf = (id) => (this._hass.states[id] || {}).state;
+      const miss = on.filter((id) => stateOf(id) === 'off').concat(off.filter((id) => stateOf(id) === 'on'));
+      const sw = this._switchDid(rec);
+      sw.not = [...new Set(sw.not.concat(miss))];
+      const all = !miss.length && !unsent.length && (!err || err.code === 'unknown_outcome');
+      const now = what === 'pause' ? [...new Set(s.back.concat(off.filter((id) => stateOf(id) === 'off')))] : all ? null : (was || []).filter((id) => !this._isOn(id));
       set(now);
       const kept = this._keep(rec, { label, text, onUndo: () => set(was), onRedo: () => set(all ? paused : now) });
       if (all) this._toast(done);
-      else this._toast(this._switchSaid(sw, err), kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined);
+      else this._toast(this._switchSaid(sw, err), kept ? [{ text: T('undo'), fn: () => this._undoThis(kept) }] : undefined);
       delete this._$.pause.dataset.sig; this._renderPause();
     }
     // (0.37.1) what a change set's switching of automations came to: which were turned on, which off, which were

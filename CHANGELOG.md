@@ -169,6 +169,13 @@ saved check, which automations are on, what uses something) says what it couldn'
 - **Putting a snapshot back**: an item renamed since whose old entity ID is another thing's was offered to delete as
   "added since" (unticked). It is listed to look at instead. A config naming a helper renamed since could be saved
   with the old ID when the snapshot of now held the helper's own entry; it is held either way.
+- **Putting a snapshot back** wrote over an edit someone made while it ran (it checked once, at the start): each item
+  is read again just before it is written, and one changed since is left and listed. Each one written is read back
+  too; one Home Assistant answered but didn't keep is listed as not done, not counted in "Put back".
+- **Turning some automations on and others off** (Partly on, as a version has them): a lost answer to the first half
+  skipped the second and still said done. Both halves are sent, and it says done only when each one is as asked.
+- **Replace that changed only the board's own layout** kept no Undo step, so its message's Undo undid the change
+  before it. It is a step of its own now, and a message's Undo undoes only its own change, while it is the last.
 - **Template Studio** could give a new helper's label and spec to an older sensor of the same name when Home Assistant
   registered the new one late. It now waits for the entity the new helper's own setup made, and says so.
 

@@ -62,9 +62,14 @@ Undo asks before deleting it.
 **One step at a time.** If a new change is made while Undo is still checking the step before it, that Undo does
 nothing and says so: the new change is the last one now.
 
-**Automations turned on and off** are recorded by what each one did, not by what was asked. If one of a group didn't
+**Automations turned on and off** are recorded by what each one did, not by what was asked. When some are to be
+turned on and others off, both halves are sent even if Home Assistant doesn't answer the first, and the result is
+"done" only when every automation is on or off as asked. If one of a group didn't
 switch, or Home Assistant refused half way, the message says how many switched and names the ones that didn't, and
 Undo takes back exactly those that did. **Paused** is said only for automations that are in fact off.
+
+**A message's Undo** (in the toast after a change) undoes that change only while it is the last one; after another
+change it does nothing and says so, and the toolbar's Undo says what it will take back.
 
 The last 50 steps are kept until you leave the page. For anything older, use a snapshot.
 
@@ -219,6 +224,11 @@ A few things to know:
 entity ID now (renamed, while its old ID is another thing's, or moved along a chain of renames) is listed to look at,
 never offered to delete as something added since. A config that names an entity ID that is another thing's now, or
 no longer there, is listed to look at rather than saved, however the snapshot of now was taken.
+
+**While it runs.** Each automation, script, scene and helper is read again just before it is written: if someone
+changed it since the put-back began (in Home Assistant's editor, on another board), it is left as they made it, and
+listed under Not done as changed since, with whatever depends on it. Afterwards each one written is read back: one
+Home Assistant took but that isn't as the snapshot has it is listed under Not done too, not counted as put back.
 
 ### When not all of it is put back
 

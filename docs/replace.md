@@ -108,7 +108,8 @@ some places and not others is worse than one not done. If Home Assistant refuses
 alone, what was changed is one step for Undo, and the function's layout and saved checks stay as they were, so the board
 doesn't name the new one where Home Assistant still uses the old.
 
-**Undo** puts everything back: configs, helper settings and labels. Replace also takes a
+**Undo** puts everything back: configs, helper settings and labels, and the function's layout and saved checks, also
+when those were all it changed. Replace also takes a
 [snapshot](snapshots.md) of how things are just before it changes anything, and its message says when; if that can't be
 taken, nothing is changed.
 
