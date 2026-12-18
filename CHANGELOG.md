@@ -204,10 +204,13 @@ saved check, which automations are on, what uses something) says what it couldn'
   without checking that one.
 - **Putting a snapshot back no longer writes over an automation, script or scene someone made again meanwhile.** One
   that was gone when you reviewed is made again only if it is still gone. If it can't tell, nothing is written.
-- **A helper's settings whose save got no answer**, read back as neither what was there nor what was asked (someone
-  else's change), no longer lets Undo put the old settings over theirs: Undo asks first.
+- **A helper's settings changed by someone else just as you saved yours** (answered or not) no longer let Undo put the
+  old settings over theirs, including a field your save left empty that they filled in: Undo asks first.
 - **Undo of a delete that couldn't put back the labels** (or categories, name, area) no longer says "Undone". It says
-  what is missing, and Undo again puts back only those, without making the automation a second time.
+  what is missing, and Undo again puts back only those, without making the automation a second time. Undo again asks
+  if the automation was changed in between, never clears a name, icon or area someone set meanwhile, and Redo then
+  asks before deleting anything changed since Undo made it. It also covers Home Assistant registering the automation
+  too late for its labels to go back on.
 - **Putting a snapshot back with a label made again under a new ID** no longer reports the automations that name it
   as not put back: it reads them back against what it wrote.
 - **Save over a version**: if the disk refuses the copy an older version of Functions Board reads, the save is undone

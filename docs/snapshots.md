@@ -49,7 +49,9 @@ taken back stay so, and pressing **Undo** again carries on with the rest. Redo w
 been made anyway. The board reads what's there: made, it's an ordinary step you can undo; not made, nothing is
 recorded; if even that can't be read, it says it doesn't know, and keeps the step so Undo can put back what was there.
 If what's read is neither what was there nor what was asked (someone else changed it at that moment), the step is kept
-too, and Undo asks before putting anything over that change.
+too, and Undo asks before putting anything over that change. A helper's settings are read back the same way when the
+answer did come: a change someone made just after yours, or a field yours left empty that they filled in, makes Undo
+ask.
 
 **Whatever was changed can be undone.** A step is kept for everything the board changed, also when the work stopped
 part way: the second of three saves refused, an answer that never came, a browser tab left in the middle. What was

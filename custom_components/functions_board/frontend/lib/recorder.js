@@ -35,6 +35,22 @@ function onCheck(what, now, on) {
   if (!now || canon(now) !== canon(on)) throw Object.assign(new Error(`${what} was changed somewhere else since it was read; nothing was saved over it`), { code: 'stale' });
 }
 
+// (0.37.1, a fifth review: 14) a setup-flow helper's settings as one write of them leaves them, field by field: a field
+// sent reads back as sent (empty and gone are one); one not sent is as it was, or gone (an options form clears what
+// it isn't given); a folded section is looked into the same way. Anything else read is someone else's
+const blankVal = (x) => x === undefined || x === null || x === '';
+const sameVal = (a, b) => (blankVal(a) && blankVal(b)) || canon(a) === canon(b);
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+export function flowFits(got, sent, was) {
+  const g = got || {}, s = sent || {}, w = was || {};
+  for (const k of new Set([...Object.keys(w), ...Object.keys(g), ...Object.keys(s)])) {
+    if (k in s) {
+      if (isObj(s[k]) && isObj(g[k])) { if (!flowFits(g[k], s[k], isObj(w[k]) ? w[k] : {})) return false; } else if (!sameVal(g[k], s[k])) return false;
+    } else if (!blankVal(g[k]) && canon(g[k]) !== canon(w[k])) return false;
+  }
+  return true;
+}
+
 export class Recorder {
   // w: the write gateway; link: the board's Link (reads only); opt: { state(entity_id) } the state the board holds
   constructor(w, link, opt = {}) {
@@ -322,6 +338,11 @@ export class Recorder {
     // (0.37.1, a fourth review: 14) the answers as they were sent, a form's built from its schema too
     let sent = typeof body === 'function' ? undefined : body;
     const send = typeof body === 'function' ? (schema) => (sent = body(schema)) : body;
+    // (an options form takes no name: the gateway leaves it out)
+    const sentF = () => Object.fromEntries(Object.entries(sent || {}).filter(([k]) => k !== 'name' || k in was.values));
+    // (0.37.1, a fifth review: 14) what the write asked for, over what was there: what the step stands for whenever
+    // what is read back isn't this write's alone
+    const asked = () => Object.assign({}, was.values, sentF());
     let result;
     try { result = await this.w.flowWrite(entryId, send); } catch (e) {
       // (0.37.1, a third review: 14) no answer came: the settings may have been written anyway. Read again: as they
@@ -334,20 +355,25 @@ export class Recorder {
       try { now = await values(); } catch (x) { now = NOTHING; }
       const got = now !== NOTHING && now ? now : null;
       if (got && canon(got) === canon(was.values)) throw e;
-      // (an options form takes no name: the gateway leaves it out)
-      const keys = Object.keys(sent || {}).filter((k) => k !== 'name' || k in was.values);
-      const asked = Object.assign({}, was.values);
-      for (const k of keys) asked[k] = sent[k];
-      if (got && keys.every((k) => canon(got[k]) === canon(sent[k]))) { step.after = got; this._push(step); return undefined; }
+      const S = sentF();
+      // (0.37.1, a fifth review: 14) written (what was sent reads back so): done, and the step stands for what was read
+      // only when every field of it is this write's (one left out that someone set since was taken as this write's)
+      if (got && Object.keys(S).every((k) => sameVal(got[k], S[k]))) { step.after = flowFits(got, S, was.values) ? got : asked(); this._push(step); return undefined; }
       // (0.37.1, a fourth review: 14) read back as neither: another editor's value, or none. The step stands for what
       // was asked, never for what was found, so Undo's check finds it isn't there and asks (it took the other
       // editor's value back)
-      step.after = asked;
+      step.after = asked();
       this._push(step);
       throw Object.assign(new Error(`Home Assistant didn't answer (${errText(e)}), so whether the settings were saved isn't known. Undo puts back what was there, if they were.`), { code: 'unknown_outcome', cause: e });
     }
     step.result = result;
-    step.after = await values();
+    // (0.37.1, a fifth review: 14) the same rule when the answer came: what is read back stands for the step only when
+    // all of it is this write's. Another editor's change made before the read (a value of theirs, or a field this
+    // write left out that they set) is not: the step stands for what was asked, so Undo's check asks (it put the
+    // whole old form back over theirs)
+    let got = null;
+    try { got = await values(); } catch (x) { got = null; }
+    step.after = got && flowFits(got, sentF(), was.values) ? got : asked();
     return this._push(step);
   }
 

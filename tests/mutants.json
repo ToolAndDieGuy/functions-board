@@ -13478,8 +13478,8 @@
  {
   "name": "recorder: a lost answer's step stands for the value found (0.37.1, a fourth review: 14)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "      step.after = asked;\n      this._push(step);",
-  "replace": "      step.after = got || asked;\n      this._push(step);",
+  "find": "      step.after = asked();\n      this._push(step);",
+  "replace": "      step.after = got || asked();\n      this._push(step);",
   "suite": "recorder",
   "expect": "0.37.1 a fourth review \\(14\\): the answer lost and another editor's value read back: not known, and Undo's check refuses$"
  },
@@ -13720,5 +13720,45 @@
   "suite": "board-regress",
   "only": "a fifth review",
   "expect": "0.37.1 a fifth review \\(11C\\): found too late"
+ },
+ {
+  "name": "recorder: a settings write's read-back taken whole when the answer came (0.37.1, a fifth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    step.after = got && flowFits(got, sentF(), was.values) ? got : asked();",
+  "replace": "    step.after = got || asked();",
+  "suite": "recorder",
+  "expect": "0.37.1 a fifth review \\(14\\): another editor's value written before the read: Undo asks, and theirs stays \\(the answer came\\)"
+ },
+ {
+  "name": "recorder: a settings write's read-back taken whole when no answer came (0.37.1, a fifth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "step.after = flowFits(got, S, was.values) ? got : asked();",
+  "replace": "step.after = got;",
+  "suite": "recorder",
+  "expect": "0.37.1 a fifth review \\(14\\): a field left out that another editor set before the read: Undo asks, and their kW stays \\(no answer came\\)"
+ },
+ {
+  "name": "recorder: a field left out is taken as this write's whatever it reads (0.37.1, a fifth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    } else if (!blankVal(g[k]) && canon(g[k]) !== canon(w[k])) return false;\n",
+  "replace": "    }\n",
+  "suite": "recorder",
+  "expect": "0.37.1 a fifth review \\(14\\): a field left out that another editor set before the read: Undo asks, and their kW stays \\(the answer came\\)"
+ },
+ {
+  "name": "recorder: an empty field sent and one gone are told apart (0.37.1, a fifth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "const sameVal = (a, b) => (blankVal(a) && blankVal(b)) || canon(a) === canon(b);",
+  "replace": "const sameVal = (a, b) => canon(a) === canon(b);",
+  "suite": "recorder",
+  "expect": "0.37.1 a fifth review \\(14\\): a folded section"
+ },
+ {
+  "name": "recorder: a folded section compared whole (0.37.1, a fifth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (isObj(s[k]) && isObj(g[k])) { if (!flowFits(g[k], s[k], isObj(w[k]) ? w[k] : {})) return false; } else if",
+  "replace": "      if (false) { } else if",
+  "suite": "recorder",
+  "expect": "0.37.1 a fifth review \\(14\\): a folded section"
  }
 ]
