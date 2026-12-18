@@ -11185,7 +11185,7 @@
  {
   "name": "Python: a version saved over keeps its snapshot's old key, so a list not written names the new contents (0.37.1)",
   "file": "custom_components/functions_board/versions.py",
-  "find": "new = {**v, \"print\": print_, \"size\": size, \"at\": at, \"by\": by, \"auto\": False, \"p\": uuid.uuid4().hex}",
+  "find": "new = {**v, \"print\": print_, \"size\": size, \"at\": at, \"by\": by, \"auto\": False, \"p\": f\"{vid}@{at}\"}",
   "replace": "new = {**v, \"print\": print_, \"size\": size, \"at\": at, \"by\": by, \"auto\": False, \"p\": _pkey(v)}",
   "suite": "backend",
   "expect": "test_saving_over_a_version_that_stops_leaves_the_old_one_whole"
@@ -12192,8 +12192,8 @@
  {
   "name": "checks: a state the check set is said to be uncaptured (0.37.2, N23)",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();",
-  "replace": "  const unc = [...new Set([...uncaptured].concat([...condFirst]))].sort();",
+  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep]))].sort();",
+  "replace": "  const unc = [...new Set([...uncaptured].concat([...condFirst], [...prevDep]))].sort();",
   "suite": "sandbox",
   "expect": "N23 ... set by the check itself"
  },
@@ -12791,8 +12791,8 @@
  {
   "name": "checks: a condition's read made before the check set it counts as the check's (0.37.1, a review: R10)",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();",
-  "replace": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)))].sort();",
+  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep]))].sort();",
+  "replace": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...prevDep]))].sort();",
   "suite": "sandbox",
   "expect": "R10 \\.\\.\\. a number the second run doesn't move across the line"
  },
@@ -13635,5 +13635,29 @@
   "replace": "                if size",
   "suite": "backend",
   "expect": "test_checks_moved_into_a_function_that_has_some\\[over\\]"
+ },
+ {
+  "name": "checks: a trigger's previous value on a state not captured is the check's (0.37.1, a fourth review: 25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }",
+  "replace": "    if (!first.has(id)) { first.add(id); if (false) prevDep.add(id); }",
+  "suite": "sandbox",
+  "expect": "0.37.1 a fourth review \\(25\\): a trigger's .{1,6}from.{1,6} on a state it never captured"
+ },
+ {
+  "name": "checks: a captured state's previous value counts as the home's (0.37.1, a fourth review: 25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }",
+  "replace": "    if (!first.has(id)) { first.add(id); if (listened(id)) prevDep.add(id); }",
+  "suite": "sandbox",
+  "expect": "0.37.1 a fourth review \\(25\\): \\.\\.\\. captured, a pass"
+ },
+ {
+  "name": "checks: a state nothing listens to counts as decided by its previous value (0.37.1, a fourth review: 25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  const listened = (id) => [...eng.items.values()].some(",
+  "replace": "  const listened = (id) => true || [...eng.items.values()].some(",
+  "suite": "sandbox",
+  "expect": "0.37.1 a fourth review \\(25\\): \\.\\.\\. captured, a pass; set with no trigger listening"
  }
 ]

@@ -428,7 +428,9 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const sb = make(live2, ASK);
     await sb.start(); await sb.userSet('input_boolean.go', 'on');
     const askText = sb.asks[0];
-    const withAns = cleanCheck({ id: 'c3', name: 'Porch at sunset', at: at('20:00'), start: {}, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }],
+    // (0.37.1, a fourth review: 25) what its trigger listens to captured, as the board records it: not captured, what
+    // it was before (the home's now) could have decided whether it ran
+    const withAns = cleanCheck({ id: 'c3', name: 'Porch at sunset', at: at('20:00'), start: { 'input_boolean.go': { state: 'off' } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }],
       answers: [{ key: 'automation.sunset', text: askText, value: true }], expect: [{ k: 'state', id: 'light.porch', state: 'on' }] });
     const r5 = await runCheck(withAns, o2);
     check('checks: the answers given when it was saved are given again', !!askText && r5.ok && !r5.unsure, { askText, r5: r5.res, unsure: r5.unsure });
@@ -1517,6 +1519,22 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   const r10n = { id: 'n10n', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }, { op: 'set', id: 'sensor.t', state: '3' }], expect: [{ k: 'ran', id: 'automation.r10n' }] };
   const o10n = { states: { 'switch.s': S('off'), 'sensor.t': S('7') }, items: [{ id: 'automation.r10n', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], conditions: [{ condition: 'numeric_state', entity_id: 'sensor.t', above: 5 }], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' };
   const r10n1 = await lib.runCheck(lib.cleanCheck(r10n), o10n);
+  // (0.37.1, a fourth review: 25) a trigger "from 20 to 25" on a sensor it never captured: whatever the home's value
+  // now, the check is unsure (18 and 21 passed: turned to 19 and 22 once, the run never showed it hung on 20)
+  const r25 = { id: 'n25', at: 1000, start: {}, steps: [{ op: 'set', id: 'sensor.temp', state: '25' }], expect: [{ k: 'notran', id: 'automation.a25' }] };
+  const o25 = (live, trig) => ({ states: { 'sensor.temp': S(live) }, items: [{ id: 'automation.a25', cfg: { triggers: [trig], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  const fromTo = { trigger: 'state', entity_id: 'sensor.temp', from: '20', to: '25' };
+  const got25 = [];
+  for (const live of ['18', '19', '20', '21']) got25.push([live, await lib.runCheck(lib.cleanCheck(r25), o25(live, fromTo))]);
+  check('0.37.1 a fourth review (25): a trigger\'s "from" on a state it never captured: unsure whatever it is now (18 and 21 were a pass)', got25.every(([, r]) => !r.ok && r.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes('sensor.temp'))), got25.map(([l, r]) => [l, r.ok, r.unsure]));
+  // a number crossing a line, and a state of many values set to what it may be already
+  const above = await lib.runCheck(lib.cleanCheck(r25), o25('30', { trigger: 'numeric_state', entity_id: 'sensor.temp', above: 22 }));
+  const many = await lib.runCheck(lib.cleanCheck(Object.assign({}, r25, { steps: [{ op: 'set', id: 'select.mode', state: 'away' }] })), Object.assign(o25('0', { trigger: 'state', entity_id: 'select.mode', to: 'away' }), { states: { 'select.mode': S('away') } }));
+  check('0.37.1 a fourth review (25): ... a number crossing a line, and a state of many values: unsure too', !above.ok && !many.ok && above.gaps.some((g) => g.why === 'uncaptured') && many.gaps.some((g) => g.why === 'uncaptured'), { above: above.unsure, many: many.unsure });
+  // captured, it is the check's own: a pass, and set with nothing listening, a pass too
+  const cap25 = await lib.runCheck(lib.cleanCheck(Object.assign({}, r25, { start: { 'sensor.temp': { state: '18' } } })), o25('20', fromTo));
+  const blind = await lib.runCheck(lib.cleanCheck({ id: 'n25b', at: 1000, start: { 'sensor.temp': { state: '18' } }, steps: [{ op: 'set', id: 'light.b', state: 'on' }], expect: [{ k: 'state', id: 'light.b', state: 'on' }, { k: 'notran', id: 'automation.a25' }] }), Object.assign(o25('20', fromTo), { states: { 'sensor.temp': S('20'), 'light.b': S('off') } }));
+  check('0.37.1 a fourth review (25): ... captured, a pass; set with no trigger listening, a pass', cap25.ok && blind.ok, { cap: cap25.unsure, blind: blind.unsure });
   check('R10 ... a number the second run doesn\'t move across the line: still unsure, by the condition\'s read before the check set it', !r10n1.ok && r10n1.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes('sensor.t')), r10n1.gaps);
   check('R10 a state a condition read before the check set it: unsure, the home on or off (it passed, with the light on now)', !r10on.ok && !r10off.ok && [r10on, r10off].every((r) => r.gaps.some((g) => g.why === 'uncaptured' && g.ids.includes('light.a'))), { on: [r10on.ok, r10on.gaps], off: [r10off.ok, r10off.gaps] });
   // (N11) whole states: a set marked whole replaces its attributes
