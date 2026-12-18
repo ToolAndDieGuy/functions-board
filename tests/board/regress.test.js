@@ -9389,21 +9389,25 @@ test('0.37.0 Versions say how each differs from now, one menu a row; a version\'
   const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
   await fake.setState(autos[0], 'off');
   await el(page, (b) => b._openVersions());
+  // (under jitter on a loaded runner the drawer and the saved version come late: 15 s, and a late page fails a check
+  // by name rather than stopping the test)
+  await fbq(page, '.drawer [data-act="ver-new"]').first().waitFor({ timeout: 15000 });
   await fbq(page, '.drawer [data-act="ver-new"]').first().click();
   await fbq(page, '.modal input[name="vname"]').fill('Winter');
   await fbq(page, '.modal [data-act="ver-save"]').click();
-  await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 15000 });
+  await until(() => ((fake.versions[garage] || [])[0] ? true : null), 15000);
   const vid = fake.versions[garage][0].id;
   const rowNow = () => el(page, (b, id) => {
     const d = b._$.drawer, acts = [...d.querySelectorAll(`.vers [data-id="${id}"][data-act]`)].map((x) => x.dataset.act);
     const over = d.querySelector('[data-act="ver-over"]'), dn = d.querySelector(`.vdn[data-id="${id}"]`), oo = d.querySelector('.vonoff');
     return { acts, over: over ? { off: over.disabled, title: over.title } : null, dn: dn ? dn.textContent.trim() : null, onoff: oo ? oo.textContent.replace(/\s+/g, ' ').trim() : null };
   }, vid);
-  const r0 = await until(async () => { const r = await rowNow(); return r.over ? r : null; }, 8000);
-  check('0.37.0 a version\'s row: Show on the board, Compare, Try in sandbox, Make active and one menu (no pencil, download and bin in a row)', !r0.acts.includes('ver-edit') && !r0.acts.includes('ver-del') && r0.acts.includes('ver-more') && r0.acts.includes('ver-open'), r0.acts);
-  check('0.37.0 with nothing changed since it was saved, Save on the active version is off, and says why', r0.over.off && /nothing has changed/i.test(r0.over.title) && !r0.onoff, r0);
+  const r0 = (await until(async () => { const r = await rowNow(); return r.over ? r : null; }, 15000)) || { acts: [], over: null };
+  check('0.37.0 a version\'s row: Show on the board, Compare, Try in sandbox, Make active and one menu (no pencil, download and bin in a row)', r0.acts.includes('ver-more') && r0.acts.includes('ver-open') && !r0.acts.includes('ver-edit') && !r0.acts.includes('ver-del'), r0.acts);
+  check('0.37.0 with nothing changed since it was saved, Save on the active version is off, and says why', !!r0.over && r0.over.off && /nothing has changed/i.test(r0.over.title) && !r0.onoff, r0);
   await fbq(page, `.drawer [data-act="ver-more"][data-id="${vid}"]`).click();
-  const menu = await until(() => el(page, (b) => (b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : null)), 4000);
+  const menu = (await until(() => el(page, (b) => (b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : null)), 8000)) || [];
   check('0.37.0 ... the menu holds Rename or describe, Download for debugging and Delete', menu.join() === 'ver-edit,diag,ver-del', menu);
   await el(page, (b) => b._closeMenu());
   // only which automations are on differs from the active version: the row says so, with the way back, and Save is on
@@ -9421,11 +9425,11 @@ test('0.37.0 Versions say how each differs from now, one menu a row; a version\'
   // the version's tab: on and off as saved, whatever they are now; its sandbox starts so
   await fake.setState(autos[0], 'on');
   await fbq(page, `.drawer [data-act="ver-open"][data-id="${vid}"]`).click();
-  await fbq(page, '.vtabs .vban').waitFor({ timeout: 8000 });
+  await fbq(page, '.vtabs .vban').waitFor({ timeout: 15000 });
   const tab = await el(page, (b, k) => ({ st: (b._stOf(k) || {}).state, now: b._hass.states[k].state }), autos[0]);
   check('0.37.0 a version\'s tab shows an automation off as the version has it, though it is on now', tab.st === 'off' && tab.now === 'on', tab);
   await el(page, (b) => { b._data.ui.sbxIntro = false; b._openSandbox(); });
-  const sb = await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng ? { st: b._sbx.eng.get(k).state, notes: (b._sbx.opts.notes || []).join(' | ') } : null), autos[0]), 10000);
+  const sb = (await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng ? { st: b._sbx.eng.get(k).state, notes: (b._sbx.opts.notes || []).join(' | ') } : null), autos[0]), 15000)) || {};
   check('0.37.0 ... and its sandbox starts with that automation off, and says which', sb.st === 'off' && /This version has 1 automation off/.test(sb.notes), sb);
   await el(page, (b) => b._closeDrawer());
   // a page over the board: the version's tabs are the board's, not the page's
