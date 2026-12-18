@@ -324,7 +324,9 @@ class Versions:
                 return None, "stale"
             if self._total() - v.get("size", 0) + size > MAX_VERSIONS_BYTES:
                 return None, "full"
-            new = {**v, "print": print_, "size": size, "at": int(time.time() * 1000), "by": by, "auto": False, "p": uuid.uuid4().hex}
+            # (its time moves on with every save over, even two in one millisecond: what a later Save over is checked by)
+            at = max(int(time.time() * 1000), int(v["at"]) + 1 if isinstance(v.get("at"), int) and not isinstance(v.get("at"), bool) else 0)
+            new = {**v, "print": print_, "size": size, "at": at, "by": by, "auto": False, "p": uuid.uuid4().hex}
             if desc is not None:
                 new["desc"] = desc
             vs = [new if x["id"] == vid else x for x in self.by_label[label]]
