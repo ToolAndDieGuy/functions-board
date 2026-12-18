@@ -8548,7 +8548,7 @@ test('0.37.0 The phone\'s sheet: a row tapped opens the panel two thirds high wi
 // (0.37.0, the rebuild's fifth phase) a big function's layout and routes are worked out off the page, and every
 // layout and set of routes is kept by what it was worked out from. The test home's functions are small, so the worker
 // is forced on for them here (_offMode 'always'); a usual function never makes one
-test('0.37.0 Off the page: a big function\'s layout and routes come from the worker and are the page\'s own, the board says it is laying out, results are kept, the newest ask wins, and a worker that can\'t start changes nothing', async ({ browser }) => {
+test('0.37.0 Off the page: a big function\'s layout and routes come from the worker and are the page\'s own, the board says it is laying out, results are kept, the newest ask wins, and a worker that can\'t start changes nothing', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   await onBoard(page);
@@ -8608,6 +8608,9 @@ test('0.37.0 Off the page: a big function\'s layout and routes come from the wor
   const und = await el(page, (b, label) => Object.keys(b._layout(label).nodes || {}).length, garage);
   check('0.37.0 ... as one step: Undo puts the moved box back', und === 1, und);
   await el(page, (b) => b._redo());
+  await quiet();
+  // (and what Redo set going in Home Assistant answered: under jitter a late event drew the arrows again inside the count)
+  await fake.idle(300);
   await quiet();
 
   // the newest ask wins: boxes moved twice before any routes are in are drawn once, where they are now
