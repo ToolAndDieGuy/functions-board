@@ -27,12 +27,16 @@ saved check, which automations are on, what uses something) says what it couldn'
   written over the other one. Saved items are now found by what they are (their ID inside Home Assistant); what has
   the old entity ID is treated as what it is, something added since. Pause's "as the version has them" follows a
   renamed automation the same way. Putting it in the function and turning it on or off go to it too; they went to
-  whatever had its old entity ID. Something added since that you chose to turn off or delete is changed only while it
-  is still what you reviewed.
+  whatever had its old entity ID. An automation set up in YAML with an `id` is found by that `id` too. Something added
+  since that you chose to turn off, delete or take out of the function is read again just before: it is changed only
+  while it is still the thing you reviewed, in the same functions, with the same config, used by nothing outside (a
+  read that fails leaves it, where it used to be taken for "set up in YAML" and turned off).
 - **An entity ID that's something else's now.** A helper deleted since comes back under a new entity ID when its old
   one is taken. Automations naming the old ID were saved all the same, pointing at the other thing. They are now left
   as they are, the review says so before you start, and the version isn't marked active. The same goes for an item
-  that has a new entity ID since the version was saved: what names the old one is left as it is.
+  that has a new entity ID since the version was saved: what names the old one is left as it is, in a template's
+  `states.domain['object']` form too. Putting a snapshot back does the same for any entity renamed since, and holds
+  what names a helper Home Assistant refused to update.
 - **Make active, item by item.** Something that couldn't be put back (held, refused, changed since you reviewed it,
   or no answer) is no longer put in the function or turned on or off, and neither is anything of the version that
   names it. **Check again** calls a row done only once it has read it back as the version has it; a row held back
@@ -41,7 +45,9 @@ saved check, which automations are on, what uses something) says what it couldn'
 - **Putting a snapshot back: what a change needs goes with it.** Unticking a label left an automation that names it
   ticked, and it was saved naming a label that wasn't there. The two are now ticked together, the review says so, and
   a change whose prerequisite isn't put back is held back however it is handed over. The board's own layouts and checks
-  follow a label that comes back under a new ID. Check again no longer calls done what is listed to do yourself.
+  follow a label that comes back under a new ID, and never drop what already has that ID. An entity's labels go back
+  only with the labels it needs (its other settings still go back). Check again no longer calls done what is listed
+  to do yourself.
 - **Putting a snapshot back, in the right order.** Helpers are made again, and given their entity IDs, before the
   automations and scripts that name them (it was the other way round). If a label or helper can't be made again, what
   names it is held back and listed, not saved naming something that isn't there. A label that comes back under a new
@@ -59,7 +65,11 @@ saved check, which automations are on, what uses something) says what it couldn'
 - **A version is marked active only when what it meant to put back is there.** Something Home Assistant accepted but
   never set up was passed over quietly. Each piece is now looked for and read back afterwards, those just written too:
   if one is missing, not as the version has it, not in the function, or not on or off as the version has it, the
-  version isn't marked active and the result says which.
+  version isn't marked active and the result says which. An automation that does more than the version's (a
+  condition added, another mode) isn't the version either. One made again under another name and given its entity
+  ID back is switched under that ID.
+- **Make active over a moved layout.** The board's layout is put back over the one you reviewed: moved after the
+  review, the review is drawn up again; moved while it runs, it is left and said.
 - **Deleting a version offered to delete the wrong thing.** What only the version had was looked for by its saved
   entity ID, so another automation that had that ID by now could be offered, and deleted if ticked. It is now the
   thing the version saved, judged on everything read at that moment (dashboards too); if not everything can be read,
@@ -93,6 +103,8 @@ saved check, which automations are on, what uses something) says what it couldn'
 - **A check you changed while another administrator deleted it** came back without a word. Your change still wins,
   and now you're told.
 
+- **Templates not true in a while: a logbook with nothing for an automation's run isn't evidence.** It was taken for
+  a quiet week. Such an automation is now judged only on what the integration watched.
 - **Templates not true in a while, judged on what was watched.** A sensor on for weeks that went off a week ago was
   said to be "not true in a month" (only when it came on was kept). A template edited yesterday inherited months of
   quiet, and so did an automation turned back on. Time when Home Assistant was off or the integration wasn't set up
@@ -128,7 +140,8 @@ saved check, which automations are on, what uses something) says what it couldn'
   moved its pins in the layout at once, before the change was saved, and only in the function open; presets naming
   its values kept the old step, and an Undo acted on whichever function was open. The pins are now shown following it
   and written with the save, in every function that pins it, presets included, and its Undo puts them all back. A
-  step changed again while its save is on its way keeps that second change to save, its pins with it.
+  step changed again while its save is on its way keeps that second change to save, its pins with it, also when Edit
+  is closed before the save is done.
 - **Two steps alike but for their area can each be pinned.** A step's areas, floors and labels (and the devices it
   targets) are part of what it is. A pin made before on such a step is moved to the step it still stands for alone.
 - **A step's editor only changes the step with what it means.** An answer that wasn't a list was taken for the step
@@ -152,10 +165,13 @@ saved check, which automations are on, what uses something) says what it couldn'
   every item uses the old entity or device (which trigger, condition or action, and what of it), to leave some naming
   the old one, for a device that takes over part of another's work. In part, the board's layouts, saved checks and
   the old one's labels are left as they are, since it is still in use. A choice that would make two entries one (a
-  scene's two entities, with different settings) is refused, and said.
+  scene's two entities, with different settings) is refused, and said. Replace changes the board's layouts and saved
+  checks as they are when it writes (a box moved or a check added on another board meanwhile is kept), and its Undo
+  takes back only what is still as it left it.
 - **A fresh snapshot in a long session.** A change made once the session's snapshot is over half an hour old, with
   anything changed since, takes a new one first. The snapshot a big change counts on must still be kept: one deleted
-  (here or on another board) or let go to make room is taken again.
+  (here or on another board) or let go to make room is taken again, also for ordinary changes, and one that was heard
+  to change while it was being looked up doesn't stand.
 - **Contrast themes.** With Windows' forced colors, what's selected (a box, a row, a lens, a choice, a tab) is marked
   by an outline, since the theme takes away the backgrounds and shadows that marked it.
 

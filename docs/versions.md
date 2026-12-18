@@ -126,8 +126,13 @@ Before anything is written:
 - **Who is who.** A saved automation, script or helper is found by what it is (its ID inside Home Assistant), not by
   its entity ID. So one whose entity ID you changed since gets its config back where it is now, and is put in the
   function and turned on or off there. And if its old entity ID belongs to something else by now, that other thing is
-  never written over, labelled or switched: it is listed as added since, like anything else new. Something added
-  since that you chose to turn off or delete is changed only while it is still what you reviewed.
+  never written over, labelled or switched: it is listed as added since, like anything else new. An automation set up
+  in YAML is found by its `id` the same way (its config isn't written back, but it is put in the function and turned
+  on or off where it is); one with no `id` has only its entity ID to go by.
+- **What was added since is read again just before.** Something you chose to turn off or delete, or that is only
+  taken out of this function, is changed only while it is still the thing you reviewed: the same entity, in the same
+  functions, its config as it was, and (to turn off or delete) used by nothing outside the function. One that changed
+  in between, or that couldn't be read just then, is left, and the result says why.
 - **An entity ID that's taken.** If something was deleted since and another thing has its entity ID now, it comes back
   under a new entity ID. Anything in the version that names the old ID is left as it is now, rather than saved
   pointing at the other thing. The same goes for an item that has another entity ID now than in the version: what
@@ -135,6 +140,11 @@ Before anything is written:
   version isn't marked active: sort out the entity IDs in Home Assistant, then make it active again.
 - **What couldn't be put back holds what needs it.** Something that is held, refused, changed since you reviewed it or
   got no answer isn't put in the function or turned on or off, and neither is anything of the version that names it.
+  A helper Home Assistant refuses to update holds the configs that name it before they are saved. A name counts
+  wherever it is written: a field, a template, `states.input_boolean['guest']` too.
+- **The layout.** The board's layout is put back as the version has it, over the one you reviewed. If a box was moved
+  or a frame or note changed after the review, the review is drawn up again; if it changes while Make active runs, the
+  layout is left as it is and the result says so. Zooming and panning don't count.
 
 Then it writes, through Home Assistant's own config APIs, as its editors do. Helpers come back first, with their entity
 IDs, then the automations and scripts that name them. If anything fails, it says what, and the
@@ -152,7 +162,9 @@ Two things are checked around the writes, so that what you reviewed is what happ
   is also written only if what it replaces is still what the list was made on.
 - **Afterwards**, every piece the version meant to put back is looked for and read again, the ones just written too.
   The function is marked as made from the version only if each one came back, has every setting the version has, is
-  in the function, and (an automation) is on or off as the version has it. What isn't so yet is read again a few
+  in the function, and (an automation) is on or off as the version has it. An automation or script must also do what
+  the version's does: a trigger, condition or step it has and the version hasn't, or another run mode, is a
+  difference (a description Home Assistant keeps besides isn't). What isn't so yet is read again a few
   times, a second apart.
 
 If Home Assistant can't be read at any of these points (a time limit, the connection lost), it stops and says so

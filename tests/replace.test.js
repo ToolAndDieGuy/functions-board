@@ -310,7 +310,7 @@ const { check } = require('./lib/check');
   const undo = mergeOnto(now, after, before);
   check('B4 mergeOnto: undone on what is there now: the box back under its old id, what another board added kept', JSON.stringify(undo.value.nodes) === JSON.stringify({ 'light.c': { x: 5, y: 5 }, 'cover.a': { x: 1, y: 1 } }) && undo.value.dir === 'down' && undo.kept === 0, undo);
   const moved = mergeOnto({ nodes: { 'cover.b': { x: 99, y: 99 } }, pins: [] }, after, before);
-  check('B4 mergeOnto: a box moved by another board since is left where it is, and counted', moved.value.nodes['cover.b'].x === 99 && moved.kept === 1, moved);
+  check('B4 mergeOnto: a box moved by another board since is left where it is, and counted', ((moved.value.nodes || {})['cover.b'] || {}).x === 99 && moved.kept === 1, moved);
   const checks = mergeOnto([{ id: 'c1', v: 'b' }, { id: 'c2', v: 'new' }], [{ id: 'c1', v: 'b' }], [{ id: 'c1', v: 'a' }]);
   check('B4 mergeOnto: checks by id: the one changed goes back, one added since by another board stays', JSON.stringify(checks.value) === JSON.stringify([{ id: 'c1', v: 'a' }, { id: 'c2', v: 'new' }]) && checks.kept === 0, checks);
 }

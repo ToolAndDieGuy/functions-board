@@ -92,6 +92,10 @@ anything is done, and refuses it the same way.
 When the replacement is in part (a place or an item left out), the old one is still in use, so the board's layouts and
 saved checks keep it, and **Take the old one's label off** doesn't apply: the old one stays in its functions.
 
+The board's layouts and saved checks are changed as they are when Replace writes, not as they were when it looked: a
+box moved or a check added on another board meanwhile is kept, with the new one in it. Undo and Redo take back or
+make again only what is still as they left it.
+
 ## Replacing
 
 **Replace in N places** (Full manager) changes them through Home Assistant's own APIs, then says how many items it

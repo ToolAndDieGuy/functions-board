@@ -12962,8 +12962,8 @@
  {
   "name": "homesnap: two batches at once take a snapshot each (0.37.1, a second review: B5)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "      if (!this._freshing) break;",
-  "replace": "      break;",
+  "find": "      if (!this._freshing) break;\n      try { await this._freshing; } catch (e) { /* its own caller is told; this one takes its own */ }\n    }\n    const p = this._freshing || (this._freshing = this.takeNow(cause)",
+  "replace": "      break;\n      try { await this._freshing; } catch (e) { /* its own caller is told; this one takes its own */ }\n    }\n    const p = (this._freshing = this.takeNow(cause)",
   "suite": "homesnap",
   "expect": "B5 fresh: two batches at once share one new snapshot"
  },
