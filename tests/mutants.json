@@ -13704,13 +13704,13 @@
   "expect": "0.37.1 a fifth review \\(11B\\)"
  },
  {
-  "name": "undo delete: what is there after Undo again is taken for what Undo made (0.37.1, a fifth review: 11)",
+  "name": "undo delete: what Undo again put settings on is compared as if made now (0.37.1, a fifth review: 11)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "        if (regOnly.has(p)) continue;\n",
   "replace": "",
   "suite": "board-regress",
   "only": "a fifth review",
-  "expect": "0.37.1 a fifth review \\(11A\\): \\.\\.\\. ordinary Redo asks"
+  "expect": "0.37.1 a fifth review \\(11C\\): \\.\\.\\. and with nothing changed since, ordinary Redo deletes it again"
  },
  {
   "name": "undo delete: an entry found too late counts as back (0.37.1, a fifth review: 11)",
