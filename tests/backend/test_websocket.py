@@ -594,6 +594,38 @@ async def test_a_bad_check_row_never_stops_the_start(hass: HomeAssistant, hass_w
     assert len(hass.data["functions_board"].checks.invalid["garage"]) == 5
 
 
+@pytest.mark.parametrize("case", ["distinct", "identical", "same_id_other_body", "over"])
+async def test_checks_moved_into_a_function_that_has_some(hass: HomeAssistant, hass_ws_client, hass_storage, monkeypatch, case) -> None:
+    """(0.37.1, a fourth review: 10) The layout's checks moved into a function that has checks in their own file
+    already (a backup put back, a move that stopped): those not there are added, the same ones once, two under one
+    id both kept, and too many together leaves the layout's where they were; read again twice, nothing more is added.
+    (They were all dropped as if the same, and the layout's copy taken out.)"""
+    from custom_components.functions_board import checks as cmod  # noqa: PLC0415
+    from custom_components.functions_board.const import STORAGE_KEY  # noqa: PLC0415
+
+    c = lambda cid, name: {"id": cid, "name": name, "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}  # noqa: E731
+    here = [c("x", "in the file")]
+    legacy = {"distinct": [c("y", "in the layout")], "identical": [c("x", "in the file")], "same_id_other_body": [c("x", "another under x")], "over": [c("y", "in the layout")]}[case]
+    if case == "over":
+        monkeypatch.setattr(cmod, "MAX_CHECKS_PER_FN", 1)
+    hass_storage[f"{STORAGE_KEY}.checks"] = {"version": 1, "minor_version": 1, "key": f"{STORAGE_KEY}.checks", "data": {"functions": {"garage": here}, "revs": {"garage": 3}}}
+    hass_storage[STORAGE_KEY] = {"version": 1, "minor_version": 1, "key": STORAGE_KEY, "data": {"functions": ["garage"], "layouts": {"garage": {"nodes": {}, "checks": legacy}}}}
+    want = {"distinct": [("x", "in the file"), ("y", "in the layout")], "identical": [("x", "in the file")], "same_id_other_body": [("x", "in the file"), ("x-2", "another under x")], "over": [("x", "in the file")]}[case]
+    await _ready(hass)
+    board = hass.data["functions_board"]
+    assert [(x["id"], x["name"]) for x in board.checks.get("garage")] == want, board.checks.get("garage")
+    if case == "over":
+        assert board.data["layouts"]["garage"]["checks"] == legacy, "too many together: left where they were"
+        return
+    assert "checks" not in board.data["layouts"]["garage"]
+    # moved again (the layout's copy put back, as a backup would): nothing more added
+    for _ in range(2):
+        again = cmod.Checks(hass)
+        await again.async_load()
+        await again.async_migrate_from_layouts({"garage": {"nodes": {}, "checks": legacy}})
+        assert [(x["id"], x["name"]) for x in again.get("garage")] == want, again.get("garage")
+
+
 @pytest.mark.parametrize("case", ["same_id", "too_big", "write_fails"])
 async def test_checks_moved_out_of_a_layout_are_never_lost(hass: HomeAssistant, hass_ws_client, hass_storage, monkeypatch, case) -> None:
     """(0.37.1, a third review: 10) Checks kept in a layout (before 0.14) move to their own file. Two under one id: both

@@ -13611,5 +13611,29 @@
   "replace": "                if row is not None and not row.get(\"p\"):",
   "suite": "backend",
   "expect": "test_saving_over_whose_copy_and_undoing_both_fail_is_pending_and_kept"
+ },
+ {
+  "name": "checks: a function's layout checks dropped when it has some here (0.37.1, a fourth review: 10)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "            add = _new_checks(have, good)",
+  "replace": "            add = [] if label in by_label else _new_checks(have, good)",
+  "suite": "backend",
+  "expect": "test_checks_moved_into_a_function_that_has_some\\[distinct\\]"
+ },
+ {
+  "name": "checks: the same check moved twice is kept twice (0.37.1, a fourth review: 10)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        if b in known:\n            continue\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_checks_moved_into_a_function_that_has_some\\[identical\\]"
+ },
+ {
+  "name": "checks: too many together still moved (0.37.1, a fourth review: 10)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "                if len(merged) > MAX_CHECKS_PER_FN or size",
+  "replace": "                if size",
+  "suite": "backend",
+  "expect": "test_checks_moved_into_a_function_that_has_some\\[over\\]"
  }
 ]
