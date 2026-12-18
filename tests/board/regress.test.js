@@ -11341,6 +11341,35 @@ test('0.37.1 a third review: an item is deleted as it was reviewed, Undo says wh
   check('0.37.1 a third review (01): ... Redo anyway deletes the automation it put back, under its new entity id, and never the one with its old id', !fake.autos[CID] && !!fake.autos.fbother && deletes(n, 'fbother').length === 0 && fake.states.has(K), { calls: fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'DELETE').map((c) => c.path) });
   await ctx.close();
 });
+// (0.37.1, a fourth review: 11) Undo of a delete made the automation again, and Home Assistant refused its labels: not
+// "Undone" (it was, with the labels gone and the step on Redo); Undo again puts back only the labels
+test('0.37.1 a fourth review: an Undo that made a deleted item again but not its labels says so, and Undo again puts back only those', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  page.allowFail = [/automation\/config/, /invalid_format/, /entity_registry/];
+  const K = 'automation.garage_left_open', CID = '2002';
+  const had = ((fake.entities.get(K) || {}).labels || []).slice();
+  await el(page, (b, k) => b._deleteItemDialog(k), K);
+  await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await stepNamed(page, /Delete/);
+  const n = fake.calls.length;
+  const posts = () => fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'POST' && c.path === 'config/automation/config/' + CID).length;
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/entity_registry/update', times: 1, code: 'invalid_format', message: 'Not now' }];
+  await el(page, (b) => b._undo());
+  const said = await toastSaid(page, /weren't put back/);
+  fake.faults = [];
+  const st = await el(page, (b) => ({ undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) }));
+  const now = fake.entities.get(K) || {};
+  check('0.37.1 a fourth review (11): made again with its labels refused: said, and the step stays to undo again (it said "Undone" and went to Redo)', had.includes(garage) && !!said && !!fake.autos[CID] && !(now.labels || []).includes(garage) && /Delete/.test(st.undo[st.undo.length - 1] || '') && !st.redo.length, { had, said, st, labels: now.labels });
+  await el(page, (b) => b._undo());
+  await until(() => (((fake.entities.get(K) || {}).labels || []).includes(garage) ? true : null), 10000).catch(() => {});
+  await until(() => el(page, (b) => b._redoStack.length || null), 10000).catch(() => {});
+  const st2 = await el(page, (b) => ({ undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) }));
+  check('0.37.1 a fourth review (11): ... Undo again puts back its labels, made once in all (it was made a second time), and goes to Redo', ((fake.entities.get(K) || {}).labels || []).includes(garage) && posts() === 1 && /Delete/.test(st2.redo[st2.redo.length - 1] || ''), { posts: posts(), st2, labels: (fake.entities.get(K) || {}).labels });
+  await ctx.close();
+});
 test('0.37.1 a third review: a history step whose check is still being read gives way to a step added meanwhile', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
@@ -11636,6 +11665,51 @@ test('0.37.1 a fourth review: putting a snapshot back never makes again over one
   // still gone, looked for: made again (as before)
   const c = await run(null);
   check('0.37.1 a fourth review (03): ... still gone, it is made again', c.posts === 1 && !!fake.autos[GONE] && fake.autos[GONE].alias === goneCfg.alias, { c, alias: fake.autos[GONE] && fake.autos[GONE].alias });
+  await ctx.close();
+});
+// (0.37.1, a fourth review: 19) a label made again under a new id: the config naming it is written with the new id,
+// and reading it back compares with that (it compared with the snapshot's copy, and said it hadn't been put back)
+test('0.37.1 a fourth review: putting a snapshot back reads back a config as written, a label made again with its new id', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config\//];
+  await openFn(page, /garage/i);
+  const AID = '2003';
+  const lid = await el(page, async (b, a) => {
+    b._fbMode = 'full';
+    const l = await b._w.registry('label', 'create', { name: 'Fb spare' });
+    await b._w.registry('label', 'update', { label_id: l.label_id, name: 'Spare one' });
+    const cfg = await b._api('GET', `config/automation/config/${a}`);
+    await b._w.saveConfig('automation', a, Object.assign({}, cfg, { actions: (cfg.actions || []).concat([{ action: 'light.turn_on', target: { label_id: l.label_id } }]) }));
+    return l.label_id;
+  }, AID);
+  await fake.idle(300);
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'With the spare label' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const run = async (alter) => {
+    await el(page, async (b, [a, l]) => {
+      await b._w.registry('label', 'delete', { label_id: l });
+      await b._w.saveConfig('automation', a, Object.assign({}, await b._api('GET', `config/automation/config/${a}`), { alias: 'Changed ' + Date.now() }));
+    }, [AID, lid]);
+    await fake.idle(300);
+    await el(page, (b) => b._snapOpen());
+    await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+    await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+    const orig = fake.api.bind(fake);
+    if (alter) fake.api = async (method, p, body) => orig(method, p, method === 'POST' && p === 'config/automation/config/' + AID ? alter(body) : body);
+    await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+    await fbq(page, '.modal .resdlg').waitFor({ timeout: 20000 }).catch(() => {});
+    fake.api = orig;
+    const rows = await el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((x) => [x.dataset.key, [...x.querySelectorAll('.fbrow')].map((r) => r.textContent.replace(/\s+/g, ' '))])));
+    await el(page, (b) => b._closeModal());
+    const target = ((fake.autos[AID].actions || []).find((x) => x.target && x.target.label_id) || {}).target;
+    return { rows, target, made: fake.labels.filter((x) => x.name === 'Spare one').map((x) => x.label_id) };
+  };
+  const a = await run(null);
+  const name = fake.autos[AID].alias;
+  check('0.37.1 a fourth review (19): a config written with a label\'s new id reads back as put back (it was said not to be)', !!a.target && a.target.label_id !== lid && a.made.includes(a.target.label_id) && !Object.keys(a.rows).some((k) => k !== 'res-done' && (a.rows[k] || []).some((t) => t.includes(name))), a);
+  // Home Assistant keeping a third label in its place: not put back, and said
+  const b2 = await run((body) => JSON.parse(JSON.stringify(body).replace(/"label_id":"spare_one[_0-9]*"/, '"label_id":"a_third_label"')));
+  check('0.37.1 a fourth review (19): ... one kept with a third label is said not to have been put back', !!b2.target && b2.target.label_id === 'a_third_label' && (b2.rows['res-not'] || []).some((t) => /didn't keep|isn't as|differs|wasn't/.test(t)), b2);
   await ctx.close();
 });
 test('0.37.1 a third review: putting a snapshot back leaves what another person edits while it runs, and reads back what it wrote', async ({ browser, fake }) => {

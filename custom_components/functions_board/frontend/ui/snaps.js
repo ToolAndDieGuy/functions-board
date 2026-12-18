@@ -501,7 +501,10 @@ export const snapsPart = {
         const next = [];
         for (const s of left) {
           let ok = false;
-          try { ok = canon(await read(s)) === canon(s.target.cfg); } catch (e) { s.readBack = errText(e); }
+          // (0.37.1, a fourth review: 19) compared with what was written (a label made again under a new id named by
+          // it), not the snapshot's copy (a config rightly given the new id was said not to have been put back)
+          const want = (res.wrote || {})[s.key] !== undefined ? res.wrote[s.key] : s.target.cfg;
+          try { ok = canon(await read(s)) === canon(want); } catch (e) { s.readBack = errText(e); }
           if (!ok) next.push(s);
         }
         left = next;

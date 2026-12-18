@@ -13542,5 +13542,50 @@
   "suite": "board-regress",
   "only": "a fourth review: putting a snapshot back",
   "expect": "0.37.1 a fourth review \\(03\\): \\.\\.\\. no config yet but an entity made from its id"
+ },
+ {
+  "name": "undo delete: made again with its settings refused counts as back (0.37.1, a fourth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (ef) { p.cfgBack = true; p.notBack = T('del_reg_not_back', { e: ef.error }); continue; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a fourth review: an Undo that made",
+  "expect": "0.37.1 a fourth review \\(11\\): made again with its labels refused"
+ },
+ {
+  "name": "undo delete: Undo again doesn't put back only the settings (0.37.1, a fourth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      for (const p of done.filter((x) => x.undo && x.cfgBack)) {",
+  "replace": "      for (const p of []) {",
+  "suite": "board-regress",
+  "only": "a fourth review: an Undo that made",
+  "expect": "0.37.1 a fourth review \\(11\\): \\.\\.\\. Undo again puts back its labels"
+ },
+ {
+  "name": "undo delete: the check refuses one this step made again (0.37.1, a fourth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          if (p.cfgBack) continue;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a fourth review: an Undo that made",
+  "expect": "0.37.1 a fourth review \\(11\\): \\.\\.\\. Undo again puts back its labels"
+ },
+ {
+  "name": "restore read back: compared with the snapshot's copy (0.37.1, a fourth review: 19)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "          const want = (res.wrote || {})[s.key] !== undefined ? res.wrote[s.key] : s.target.cfg;",
+  "replace": "          const want = s.target.cfg;",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back reads back",
+  "expect": "0.37.1 a fourth review \\(19\\): a config written with a label's new id reads back as put back"
+ },
+ {
+  "name": "restore: what was written is kept before its labels are mapped (0.37.1, a fourth review: 19)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "          wrote[s.key] = cfg;",
+  "replace": "          wrote[s.key] = it.cfg;",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back reads back",
+  "expect": "0.37.1 a fourth review \\(19\\): a config written with a label's new id reads back as put back"
  }
 ]

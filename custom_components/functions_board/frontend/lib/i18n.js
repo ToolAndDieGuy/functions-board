@@ -1483,6 +1483,7 @@ export const STR = {
     del_unread_now: 'it couldn\'t be read just before deleting it, so it wasn\'t ({e})',
     del_kept_for: 'kept, as {names} uses it and wasn\'t deleted',
     del_not_back: 'Home Assistant didn\'t make it again',
+    del_reg_not_back: 'made again, but its labels, categories, name and area weren\'t put back ({e}): Undo again puts them back',
     del_undo_left: 'Not put back: {list}. Undo again to try those again.',
     del_redo_left: 'Not deleted again: {list}',
     del_recheck_kept: { one: 'Looked at again against what you ticked: 1 piece stays, as something you are keeping uses it. Check the list and delete again.', other: 'Looked at again against what you ticked: {n} pieces stay, as something you are keeping uses them. Check the list and delete again.' },
