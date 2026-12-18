@@ -2928,11 +2928,49 @@ export function cleanCheck(c) {
 // step or device action it doesn't know, a run of something not there, steps stopped by the loop limit, or a check cut to
 // the limits makes it unsure (gaps), never a pass. "Doesn't run" about an automation with a trigger it doesn't follow is
 // unsure too: nothing here could have started it
+// (0.37.1, a third review: 25) a state turned the other way, to see whether an outcome hangs on it: on and off, open
+// and closed swapped, a number moved by one, anything else unknown (unknown and unavailable: on)
+export function sbxFlip(s) {
+  const st = s ? String(s.state) : 'unknown', n = Number(st);
+  const to = { on: 'off', off: 'on', open: 'closed', closed: 'open', home: 'not_home', not_home: 'home', locked: 'unlocked', unlocked: 'locked', unknown: 'on', unavailable: 'on' }[st]
+    || (st.trim() !== '' && Number.isFinite(n) ? String(n + 1) : 'unknown');
+  return Object.assign({}, s || { attributes: {} }, { state: to });
+}
 export async function runCheck(c, o) {
-  const states = Object.assign({}, o.states);
+  // (0.37.1, a third review: 32) a time no date can hold (a check damaged, or written by hand) is said, for this
+  // check alone: it threw, and stopped every check after it
+  if (!Number.isFinite(new Date(c.at).getTime())) return { ok: false, unsure: T('chk_bad_time'), gaps: [{ why: 'time' }], res: c.expect.map(() => ({ ok: false, got: null })), log: [], eng: null };
+  const first = await runOnce(c, o, o.states);
+  // (0.37.1, a third review: 25) what it read of this home and didn't capture, turned the other way: an outcome that
+  // then differs hung on the home as it is now (a toggle, a count, a trigger's "from"), whatever the run changed after
+  // it read it. Such a check is unsure, never a pass or a fail on that alone
+  if (first.touched.length && !first.gaps.some((g) => g.why === 'uncaptured')) {
+    const alt = Object.assign({}, o.states);
+    first.touched.forEach((id) => { alt[id] = sbxFlip(o.states[id]); });
+    const second = await runOnce(c, o, alt);
+    const differs = first.res.some((r, i) => !second.res[i] || r.ok !== second.res[i].ok || r.got !== second.res[i].got);
+    if (differs && !first.gaps.some((g) => g.why === 'uncaptured')) {
+      const unc = first.touched.slice().sort();
+      first.gaps.push({ why: 'uncaptured', what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });
+    }
+  }
+  const { gaps, res } = first;
+  let unsure = first.asked;
+  if (!unsure && gaps.length) {
+    const g = gaps[0], name = g.id ? (o.name ? o.name(g.id) : g.id) : '';
+    const what = g.what || '';
+    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), halted: () => T('chk_gap_halted'),
+      missing: () => T('chk_gap_missing', { name }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }) }[g.why] || (() => T('chk_gap_other'));
+    unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
+  } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
+  return { ok: !unsure && res.every((r) => r.ok), unsure, gaps, res, log: first.log, eng: first.eng };
+}
+// one run of a check, from these states of the home (what it didn't capture)
+async function runOnce(c, o, live) {
+  const states = Object.assign({}, live);
   // (0.36.4, D10) the states as they were captured, attributes and all (none captured: none), at the check's own time
   const when = new Date(c.at).toISOString();
-  Object.entries(c.start).forEach(([k, v]) => { states[k] = Object.assign({}, o.states[k] || {}, { state: v.state, attributes: v.attributes || {}, last_changed: when, last_updated: when }); });
+  Object.entries(c.start).forEach(([k, v]) => { states[k] = Object.assign({}, live[k] || {}, { state: v.state, attributes: v.attributes || {}, last_changed: when, last_updated: when }); });
   const answers = c.answers.slice();
   let unsure = null;
   const eng = new Sandbox(Object.assign({}, o, {
@@ -2986,14 +3024,8 @@ export async function runCheck(c, o) {
   eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (!mine(id) && !(setAt.has(id) && setAt.get(id) < i)) condFirst.add(id); }); });
   const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();
   if (unc.length) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });
-  if (!unsure && gaps.length) {
-    const g = gaps[0], name = g.id ? (o.name ? o.name(g.id) : g.id) : '';
-    const what = g.what || '';
-    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), halted: () => T('chk_gap_halted'),
-      missing: () => T('chk_gap_missing', { name }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }) }[g.why] || (() => T('chk_gap_other'));
-    unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
-  } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
-  return { ok: !unsure && res.every((r) => r.ok), unsure, gaps, res, log: eng.log, eng };
+  // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
+  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort() };
 }
 
 // ---- replay from history (0.11.2): Home Assistant's history (history/history_during_period, compressed rows: s
@@ -3017,15 +3049,16 @@ export function sbxHistory(hist, o) {
   const rows = (id) => (Array.isArray(hist && hist[id]) ? hist[id] : []);
   // each row's state with the attributes as they stand (a row without "a" keeps the last; "a": {} is none)
   const walk = (id, each) => { let A = {}; rows(id).forEach((r, i) => { if (r.a && typeof r.a === 'object') A = r.a; each({ t: histT(r), lc: r.lc != null ? r.lc * 1000 : histT(r), state: String(r.s), attributes: Object.assign({}, A) }, i); }); };
-  const ins = new Set(o.inputs || []);
+  const ins = new Set(o.inputs || []), outs = new Set(o.outputs || []);
   // the start: a row at or before it (a second's slack: Home Assistant writes the start's row at the start)
   const at0 = (x) => x.t <= o.from + 1000;
   [...ins, ...(o.outputs || []), ...(o.autos || [])].forEach((id) => {
     const r = rows(id);
     known[id] = !r.length ? 'none' : at0({ t: histT(r[0]) }) ? 'yes' : 'late';
     walk(id, (x, i) => { if (i === 0 && at0(x)) start[id] = { state: x.state, attributes: x.attributes, last_changed: new Date(x.lc).toISOString() }; });
-    // not recorded at the start: unknown then, not borrowed from now (an input's later rows are its changes)
-    if (known[id] !== 'yes' && ins.has(id)) start[id] = { state: 'unknown', attributes: {} };
+    // not recorded at the start: unknown then, not borrowed from now (an input's later rows are its changes). (0.37.1, a
+    // third review: 27) an output too: a toggle or a count from it went from how it is today
+    if (known[id] !== 'yes' && (ins.has(id) || outs.has(id))) start[id] = { state: 'unknown', attributes: {} };
   });
   ins.forEach((id) => walk(id, (x, i) => { if ((i > 0 || !at0(x)) && x.t > o.from && x.t <= o.to) changes.push(Object.assign({ id }, x)); }));
   changes.sort((a, b) => a.t - b.t);
@@ -3040,7 +3073,9 @@ export function sbxHistory(hist, o) {
   (o.autos || []).forEach((id) => {
     const out = [];
     let last = null;
-    walk(id, (x, i) => { const lt = x.attributes.last_triggered; if (i === 0) { last = lt; return; } if (lt && lt !== last) { const t = Date.parse(lt); if (t > o.from && t <= until) out.push({ t }); } last = lt; });
+    // (0.37.1, a third review: 26) the first row is the run before the period only when it is at its start: a later first
+    // row whose last run falls inside the period is a run of the period (it was taken as the start, and the run lost)
+    walk(id, (x, i) => { const lt = x.attributes.last_triggered; if (i === 0 && at0(x)) { last = lt; return; } if (lt && lt !== last) { const t = Date.parse(lt); if (t > o.from && t <= until) out.push({ t }); } last = lt; });
     runs[id] = out;
   });
   let tAt = o.from;
@@ -3060,20 +3095,23 @@ export function sbxCompare(h, log, slack) {
   const sl = slack == null ? 60e3 : slack, out = [], until = h.until == null ? Infinity : h.until;
   const near = (a, b) => Math.abs(a - b) <= sl;
   const none = (id) => h.known && h.known[id] === 'none';
+  // (0.37.1, a third review: 26) recorded only from later on: what came before isn't known, so agreeing so far is not
+  // "the same" (recorded: 'partly', same: null); a difference is still one
+  const part = (id, x) => (h.known && h.known[id] === 'late' && x.same ? Object.assign(x, { same: null, recorded: 'partly' }) : x);
   Object.entries(h.real).forEach(([id, real]) => {
     if (none(id)) { out.push({ id, kind: 'state', real, here: [], same: null, recorded: false, first: null }); return; }
     const here = [];
     log.filter((e) => e.kind === 'state' && e.key === id && e.by !== 'you' && (e.t == null || e.t <= until)).forEach((e) => { if (!here.length || here[here.length - 1].s !== String(e.to)) here.push({ t: e.t, s: String(e.to) }); });
     let first = null;
     for (let i = 0; i < Math.max(real.length, here.length) && !first; i++) if (!real[i] || !here[i] || real[i].s !== here[i].s || !near(real[i].t, here[i].t)) first = { i, real: real[i] || null, here: here[i] || null };
-    out.push({ id, kind: 'state', real, here, same: !first, first });
+    out.push(part(id, { id, kind: 'state', real, here, same: !first, first }));
   });
   Object.entries(h.runs).forEach(([id, real]) => {
     if (none(id)) { out.push({ id, kind: 'runs', real, here: [], same: null, recorded: false, first: null }); return; }
     const here = log.filter((e) => e.kind === 'run' && e.key === id && e.outcome !== 'stopped' && e.started != null && e.started <= until).map((e) => ({ t: e.started })).sort((a, b) => a.t - b.t);
     let first = null;
     for (let i = 0; i < Math.max(real.length, here.length) && !first; i++) if (!real[i] || !here[i] || !near(real[i].t, here[i].t)) first = { i, real: real[i] || null, here: here[i] || null };
-    out.push({ id, kind: 'runs', real, here, same: !first, first });
+    out.push(part(id, { id, kind: 'runs', real, here, same: !first, first }));
   });
   return out;
 }

@@ -761,3 +761,11 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const change = readFront('lib/change.js');
   check('every config a view saves through a recorder is saved over what it read (on), or through applyChanges', bare.length === 0 && /rec\.saveConfig\(w\.dom, w\.id, w\.to, \{ on: w\.on \}\)/.test(change), bare);
 }
+
+// (0.37.1, a third review: 33) a release made by hand, from main as from a branch, goes out only for a commit Validate
+// has passed on (from main, by hand, nothing checked it), and from main only for its tip
+{
+  const rel = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  const block = (rel.match(/\n(\s+)if \[ "\$\{\{ github\.event_name \}\}" = "workflow_dispatch" \]; then\n([\s\S]*?)\n\1fi\n/g) || []).find((b) => !/refs\/heads\/main" \]; then/.test(b.split('\n')[1] || '')) || '';
+  check('release.yml: by hand, from main or a branch, only a commit Validate passed on, and from main only its tip', /gh run list --workflow validate\.yml --commit "\$\(git rev-parse HEAD\)"/.test(block) && /select\(\.conclusion == "success"\)/.test(block) && /refs\/heads\/main" \] && \[ "\$\(git rev-parse origin\/main\)" != "\$\(git rev-parse HEAD\)" \]/.test(block), block);
+}

@@ -477,7 +477,9 @@ export const sandboxPart = {
       const g = this._sbx, H = g && g.hist;
       if (!H) return '';
       const t = (ms) => esc(this._sbxWhen(ms, true)), nm = (k) => esc(this._boxName(k));
-      const diff = H.cmp.filter((x) => x.same === false), same = H.cmp.filter((x) => x.same && (x.real.length || x.here.length)), unrec = H.cmp.filter((x) => x.same === null);
+      const diff = H.cmp.filter((x) => x.same === false), same = H.cmp.filter((x) => x.same && (x.real.length || x.here.length)), unrec = H.cmp.filter((x) => x.same === null && x.recorded !== 'partly');
+      // (0.37.1, a third review: 26) recorded only from later on and agreeing so far: not "the same", said apart
+      const partly = H.cmp.filter((x) => x.recorded === 'partly');
       // (0.37.2, N44, N10, N12) what it went on: what wasn't recorded, what was recorded only from later on, and that
       // it ran on the automations as they are now
       const known = H.known || {}, late = Object.keys(known).filter((k) => known[k] === 'late'), gone = Object.keys(known).filter((k) => known[k] === 'none');
@@ -490,7 +492,7 @@ export const sandboxPart = {
       };
       return `<div class="sbhistp" role="status"><b>${P('sbx_hist_done', H.n, { from: t(H.from), to: t(H.to) })}</b>${H.cut ? ` <span class="warn">${T('sbx_hist_cut')}</span>` : ''}`
         + cover
-        + (H.cmp.length ? (diff.length ? `<ul>${diff.map(row).join('')}</ul>` : unrec.length ? '' : `<p>${T('sbx_hist_same')}</p>`) + (unrec.length ? `<p class="warn">${P('sbx_hist_unrec_cmp', unrec.length, { list: names(unrec.map((x) => x.id)) })}</p>` : '') + (same.length ? `<p class="muted">${T('sbx_hist_same_list', { list: same.map((x) => nm(x.id)).join(', ') })}</p>` : '') : `<p class="muted">${T('sbx_hist_nothing_to')}</p>`)
+        + (H.cmp.length ? (diff.length ? `<ul>${diff.map(row).join('')}</ul>` : unrec.length || partly.length ? '' : `<p>${T('sbx_hist_same')}</p>`) + (unrec.length ? `<p class="warn">${P('sbx_hist_unrec_cmp', unrec.length, { list: names(unrec.map((x) => x.id)) })}</p>` : '') + (partly.length ? `<p class="warn">${P('sbx_hist_partly_cmp', partly.length, { list: names(partly.map((x) => x.id)) })}</p>` : '') + (same.length ? `<p class="muted">${T('sbx_hist_same_list', { list: same.map((x) => nm(x.id)).join(', ') })}</p>` : '') : `<p class="muted">${T('sbx_hist_nothing_to')}</p>`)
         + '</div>';
     },
     // o.again: what was done is done again on the new one (another set of automations, the same steps)

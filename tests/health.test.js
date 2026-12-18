@@ -204,3 +204,22 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
     && HEALTH_ADDR.conf === 'conflicts' && HEALTH_ADDR.tpl === 'templates' && healthTabOf('orph') === null && healthTabOf(undefined) === null && healthTabOf(false) === null, HEALTH_ADDR);
   check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0, truth: null }), healthCounts(null));
 }
+
+// (0.37.1, a third review: 28) a trigger, step, branch or sequence turned off (enabled: false) does nothing: no conflict
+{
+  const on = { id: 'automation.coop_on', cfg: { triggers: [{ trigger: 'time', at: '10:00:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.coop' } }] } };
+  const mk = (cfg) => [on, { id: 'automation.coop_off', cfg }].map((x) => Object.assign({}, x, { refs: analyze(x.cfg, false, (e) => e).refs }));
+  const off = (o) => findConflicts(mk(o), null).filter((c) => c.entity === 'light.coop');
+  const trig = { trigger: 'time', at: '10:00:00' }, act = { action: 'light.turn_off', target: { entity_id: 'light.coop' } };
+  const both = off({ triggers: [Object.assign({ enabled: false }, trig)], actions: [Object.assign({ enabled: false }, act)] });
+  const trigOnly = off({ triggers: [Object.assign({ enabled: false }, trig)], actions: [act] });
+  const actOnly = off({ triggers: [trig], actions: [Object.assign({ enabled: false }, act)] });
+  const parent = off({ triggers: [trig], actions: [{ enabled: false, sequence: [act] }] });
+  const branch = off({ triggers: [trig], actions: [{ choose: [{ conditions: [], sequence: [Object.assign({ enabled: false }, act)] }] }] });
+  const live = off({ triggers: [trig], actions: [act] });
+  const apart = off({ triggers: [{ trigger: 'time', at: '11:00:00' }], actions: [act] });
+  check('0.37.1 a third review (28): turned off (trigger and step, the trigger, the step, a sequence holding it, a branch\'s step) is no conflict; both on is; different times aren\'t',
+    !both.length && !trigOnly.length && !actOnly.length && !parent.length && !branch.length && live.length === 1 && live[0].how === 'opposite' && !apart.length, { both, trigOnly, actOnly, parent, branch, live, apart });
+  const refs = analyze({ triggers: [trig], actions: [Object.assign({ enabled: false }, act)] }, false, (e) => e).refs;
+  check('0.37.1 a third review (28): ... what a step turned off names is still read (deleting it still matters), marked off', refs.some((r) => r.ref === 'light.coop' && r.off === true), refs);
+}

@@ -11572,3 +11572,23 @@ test('0.37.1 a third review: Save over a version someone else saved over since i
   check('0.37.1 a third review (23): an older Save over is refused and said (it wrote over the other person\'s), theirs kept, description untouched', !!said && kept.print === 'theirs' && kept.snapshot.layout.note === 'theirs' && (kept.desc || '') === '', { said, print: kept.print, desc: kept.desc });
   await ctx.close();
 });
+test('0.37.1 a third review: Replace says what it couldn\'t look through: a scene\'s config, the list of dashboards', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/scene\/config/, /lovelace\/dashboards\/list/];
+  await setMode(page, 'full');
+  await repNew(fake);
+  // a scene made in the editor, whose config read fails; and the list of dashboards refused
+  await fake.setState('scene.fb_evening', 'unknown', { friendly_name: 'Evening', id: 'fbscene1', entity_id: ['cover.garage_door'] });
+  fake.sceneCfgs = { fbscene1: { id: 'fbscene1', name: 'Evening', entities: { 'cover.garage_door': { state: 'closed' } } } };
+  fake.faults = [{ how: 'dropped', on: (k, m) => k === 'api' && m.method === 'GET' && m.path === 'config/scene/config/fbscene1' }, { how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'lovelace/dashboards/list' }];
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'home' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const man = await el(page, (b) => (b._rep.plan.manual || []).map((x) => [x.kind, x.id, x.reason]));
+  const lookedDefault = fake.calls.some((c) => c.kind === 'ws' && c.type === 'lovelace/config' && (c.msg.url_path == null));
+  check('0.37.1 a third review (29): a scene whose config couldn\'t be read is listed as not read (it was taken for YAML, or passed over), and so is the list of dashboards; the default dashboard is still looked through',
+    man.some(([k, id, why]) => k === 'scene' && id === 'scene.fb_evening' && why === 'unread') && man.some(([k, id, why]) => k === 'dashboard' && id === 'dash:list' && why === 'unread') && lookedDefault, { man, lookedDefault });
+  await ctx.close();
+});
