@@ -13478,8 +13478,8 @@
  {
   "name": "recorder: a lost answer's step stands for the value found (0.37.1, a fourth review: 14)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "      step.after = asked;\n      this._push(step);",
-  "replace": "      step.after = got || asked;\n      this._push(step);",
+  "find": "      step.after = asked();\n      this._push(step);",
+  "replace": "      step.after = got || asked();\n      this._push(step);",
   "suite": "recorder",
   "expect": "0.37.1 a fourth review \\(14\\): the answer lost and another editor's value read back: not known, and Undo's check refuses$"
  },
@@ -13538,8 +13538,8 @@
  {
   "name": "undo delete: made again with its settings refused counts as back (0.37.1, a fourth review: 11)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        if (ef) { p.cfgBack = true; p.notBack = T('del_reg_not_back', { e: ef.error }); continue; }\n",
-  "replace": "",
+  "find": "        if (ef || (res.skipped || []).includes(ek) || (res.held || []).some((h) => h.key === ek)) {",
+  "replace": "        if (false) {",
   "suite": "board-regress",
   "only": "a fourth review: an Undo that made",
   "expect": "0.37.1 a fourth review \\(11\\): made again with its labels refused"
@@ -13556,8 +13556,8 @@
  {
   "name": "undo delete: the check refuses one this step made again (0.37.1, a fourth review: 11)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "          if (p.cfgBack) continue;\n",
-  "replace": "",
+  "find": "            if (canon(await this._delBody(p)) !== canon(made.body)) return false;",
+  "replace": "            return false;",
   "suite": "board-regress",
   "only": "a fourth review: an Undo that made",
   "expect": "0.37.1 a fourth review \\(11\\): \\.\\.\\. Undo again puts back its labels"
@@ -13675,5 +13675,90 @@
   "replace": "    walk(id, (x, i) => { const lt = x.attributes.last_triggered; if (i === 0 && x.t <= o.from + 1000) { last = lt; return; } if (lt && lt !== last) {",
   "suite": "sandbox",
   "expect": "0.37.1 a fourth review \\(26\\): a run at the start is the one before"
+ },
+ {
+  "name": "undo delete: a config edited between the two Undos is taken as made (0.37.1, a fifth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "            if (canon(await this._delBody(p)) !== canon(made.body)) return false;",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a fifth review",
+  "expect": "0.37.1 a fifth review \\(11A\\): its config edited between"
+ },
+ {
+  "name": "undo delete: registry settings changed between the two Undos aren't asked about (0.37.1, a fifth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "            if (e && (canon(this._delRegOf(e)) !== canon(this._delRegOf(made.reg)) || (made.reg.entity_id && made.reg.entity_id !== e.entity_id))) return false;",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a fifth review",
+  "expect": "0.37.1 a fifth review \\(11B\\)"
+ },
+ {
+  "name": "undo delete: Undo again clears what others set (0.37.1, a fifth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (canon(now[f]) !== canon(w) && canon(now[f]) === canon(base[f])) msg[f] = w;",
+  "replace": "if (canon(now[f]) !== canon(w)) msg[f] = w;",
+  "suite": "board-regress",
+  "only": "a fifth review",
+  "expect": "0.37.1 a fifth review \\(11B\\)"
+ },
+ {
+  "name": "undo delete: what is there after Undo again is taken for what Undo made (0.37.1, a fifth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (regOnly.has(p)) continue;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a fifth review",
+  "expect": "0.37.1 a fifth review \\(11A\\): \\.\\.\\. ordinary Redo asks"
+ },
+ {
+  "name": "undo delete: an entry found too late counts as back (0.37.1, a fifth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (ef || (res.skipped || []).includes(ek) ||",
+  "replace": "if (ef ||",
+  "suite": "board-regress",
+  "only": "a fifth review",
+  "expect": "0.37.1 a fifth review \\(11C\\): found too late"
+ },
+ {
+  "name": "recorder: a settings write's read-back taken whole when the answer came (0.37.1, a fifth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    step.after = got && flowFits(got, sentF(), was.values) ? got : asked();",
+  "replace": "    step.after = got || asked();",
+  "suite": "recorder",
+  "expect": "0.37.1 a fifth review \\(14\\): another editor's value written before the read: Undo asks, and theirs stays \\(the answer came\\)"
+ },
+ {
+  "name": "recorder: a settings write's read-back taken whole when no answer came (0.37.1, a fifth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "step.after = flowFits(got, S, was.values) ? got : asked();",
+  "replace": "step.after = got;",
+  "suite": "recorder",
+  "expect": "0.37.1 a fifth review \\(14\\): a field left out that another editor set before the read: Undo asks, and their kW stays \\(no answer came\\)"
+ },
+ {
+  "name": "recorder: a field left out is taken as this write's whatever it reads (0.37.1, a fifth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    } else if (!blankVal(g[k]) && canon(g[k]) !== canon(w[k])) return false;\n",
+  "replace": "    }\n",
+  "suite": "recorder",
+  "expect": "0.37.1 a fifth review \\(14\\): a field left out that another editor set before the read: Undo asks, and their kW stays \\(the answer came\\)"
+ },
+ {
+  "name": "recorder: an empty field sent and one gone are told apart (0.37.1, a fifth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "const sameVal = (a, b) => (blankVal(a) && blankVal(b)) || canon(a) === canon(b);",
+  "replace": "const sameVal = (a, b) => canon(a) === canon(b);",
+  "suite": "recorder",
+  "expect": "0.37.1 a fifth review \\(14\\): a folded section"
+ },
+ {
+  "name": "recorder: a folded section compared whole (0.37.1, a fifth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (isObj(s[k]) && isObj(g[k])) { if (!flowFits(g[k], s[k], isObj(w[k]) ? w[k] : {})) return false; } else if",
+  "replace": "      if (false) { } else if",
+  "suite": "recorder",
+  "expect": "0.37.1 a fifth review \\(14\\): a folded section"
  }
 ]

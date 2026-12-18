@@ -1,4 +1,4 @@
-import { namesId, identify, sameIdentity, platformOf, OFF_LIMIT, VERSION, HEALTH_ADDR, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
+import { namesId, identify, isNotFound, sameIdentity, platformOf, OFF_LIMIT, VERSION, HEALTH_ADDR, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -4434,12 +4434,12 @@ export class FunctionsBoard extends HTMLElement {
     }
     // put deleted items back, with their registry settings (name, icon, labels, area, categories, entity id): through
     // the restore engine (0.22.0), as a snapshot is put back. Returns the items put back.
-    async _restoreItems(done) {
-      const target = {}, keyOf = new Map(), back = [];
+    async _restoreItems(done, force) {
+      const target = {}, keyOf = new Map(), back = [], regOnly = new Set();
       // (0.37.1, a fourth review: 11) made again already, only its settings (labels, categories, name, area) left: only
       // those are put back (it was made again a second time)
       for (const p of done.filter((x) => x.undo && x.cfgBack)) {
-        try { await this._delRegBack(p); delete p.notBack; delete p.cfgBack; back.push(p); } catch (e) { p.notBack = T('del_reg_not_back', { e: errText(e) }); }
+        try { await this._delRegBack(p, force); delete p.notBack; delete p.cfgBack; delete p.made; delete p.want; back.push(p); regOnly.add(p); } catch (e) { p.notBack = T('del_reg_not_back', { e: errText(e) }); }
       }
       for (const p of done) {
         if (!p.undo || p.cfgBack || back.includes(p)) continue;
@@ -4455,7 +4455,7 @@ export class FunctionsBoard extends HTMLElement {
         // (0.22.2: a scene made in the UI is registered by the 'homeassistant' platform)
         target['entity:' + p.id] = { entity_id: p.id, platform: r.platform || (p.dom === 'scene' ? 'homeassistant' : p.dom), unique_id: p.how === 'config' ? p.cid : String(p.item.id), name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
       }
-      const res = keyOf.size ? await restoreApply(restorePlan(target, {}), this._w) : { done: [], failed: [], made: {} };
+      const res = keyOf.size ? await restoreApply(restorePlan(target, {}), this._w) : { done: [], failed: [], skipped: [], held: [], made: {} };
       for (const [p, key] of keyOf) {
         if (!res.done.includes(key)) {
           // (0.37.1, a third review: 11) why it didn't come back, for the message
@@ -4467,37 +4467,89 @@ export class FunctionsBoard extends HTMLElement {
         if (p.how === 'collection' && res.made[p.dom + ':' + p.item.id]) p.item = Object.assign({}, p.item, { id: res.made[p.dom + ':' + p.item.id] });
         // (0.37.1, a fourth review: 11) made again, its settings refused: not back yet, and said (it said "Undone" with
         // its labels gone); Undo again puts back only those
-        const ef = (res.failed || []).find((x) => x.key === 'entity:' + p.id);
-        if (ef) { p.cfgBack = true; p.notBack = T('del_reg_not_back', { e: ef.error }); continue; }
+        // (0.37.1, a fifth review: 11) also when its entry wasn't found in time to put them on (skipped), or they were
+        // held: not back until they are on. What Undo made is read now, before anyone else can change it: what an
+        // Undo again compares with, and what Redo later compares with (never what is there by then)
+        const ek = 'entity:' + p.id, ef = (res.failed || []).find((x) => x.key === ek);
+        if (ef || (res.skipped || []).includes(ek) || (res.held || []).some((h) => h.key === ek)) {
+          p.cfgBack = true;
+          p.want = Object.assign({}, p.reg || {});
+          p.made = await this._delMade(p);
+          p.notBack = ef ? T('del_reg_not_back', { e: ef.error }) : T('del_reg_late');
+          continue;
+        }
         delete p.notBack;
         back.push(p);
       }
       // (0.37.1, a third review: 01, 08) what Redo compares with is what was put back, as read now (Home Assistant's
-      // own form of it, where it is), not what was deleted
+      // own form of it, where it is), not what was deleted. (0.37.1, a fifth review: 11) Not for one only its settings
+      // were put back on now: that was made earlier, and what is there now may be someone else's since
       for (const p of back) {
+        if (regOnly.has(p)) continue;
         try { const r = await this._delNow(p); if (r.now) Object.assign(p, { id: r.now.id, name: r.now.name, reg: r.now.reg, cfg: r.now.cfg, item: r.now.item, cid: r.now.cid, siblings: r.now.siblings }); } catch (e) { /* compared as deleted: Redo then asks */ }
       }
       return back;
     }
-    // (0.37.1, a third review: 11) Undo of a delete, as far as it goes: each item knows whether it is back (p.isBack),
-    // so Undo again carries on with the rest, and Redo deletes only what is back. Anything not put back is an error,
-    // saying what and why, and the step stays to be undone again (it said "Undone" with nothing back)
+    // (0.37.1, a fifth review: 11) a deleted item's registry entry now, found by who it is: null when there is none
+    // (not registered yet); throws when more than one answers, or the list couldn't be read
+    async _delEntry(p) {
+      const who = this._delIdent(p);
+      const mine = sameIdentity((await this._ws({ type: 'config/entity_registry/list' })) || [], who.dom, who.platform, who.uid);
+      if (mine.length > 1) throw new Error(T('del_ambiguous'));
+      return mine[0] || null;
+    }
+    // ... its config (or a helper's settings, without its id) now: null when Home Assistant says it isn't there; throws
+    // when it couldn't be read
+    async _delBody(p) {
+      if (p.how === 'config') {
+        try { return await this._api('GET', `config/${p.dom}/config/${encodeURIComponent(p.cid)}`, undefined, { optional: 'read to compare with what Undo made' }); } catch (e) { if (isNotFound(e)) return null; throw e; }
+      }
+      const x = ((await this._ws({ type: p.dom + '/list' })) || []).find((y) => String(y.id) === String(p.item.id));
+      return x ? Object.assign({}, x, { id: null }) : null;
+    }
+    // ... and what Undo made of it, read as soon as it was made: { body, reg }. A registry entry not there yet is a new
+    // entry's own settings (no name, icon or area, no labels or categories). Either that couldn't be read is null
+    async _delMade(p) {
+      const made = { body: null, reg: null };
+      try { made.body = await this._delBody(p); } catch (e) { made.body = null; }
+      try { const e = await this._delEntry(p); made.reg = e ? Object.assign({ entity_id: e.entity_id }, this._delRegOf(e)) : this._delRegOf(null); } catch (e) { made.reg = null; }
+      return made;
+    }
+    _delRegOf(r) { r = r || {}; return { name: r.name ?? null, icon: r.icon ?? null, area_id: r.area_id ?? null, labels: [...(r.labels || [])].sort(), categories: r.categories || {} }; }
     // (0.37.1, a fourth review: 11) a deleted item made again whose settings weren't put back: they go back on it,
     // found by who it is (one thing with its identity, or nothing is written)
-    async _delRegBack(p) {
-      const r = p.reg || {}, uid = p.how === 'config' ? p.cid : String(p.item.id);
-      const mine = sameIdentity((await this._ws({ type: 'config/entity_registry/list' })) || [], p.dom, r.platform || platformOf(p.dom), uid);
-      if (mine.length !== 1) throw new Error(T('del_not_back'));
-      const msg = { entity_id: mine[0].entity_id, name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
-      if (mine[0].entity_id !== p.id) {
+    // (0.37.1, a fifth review: 11) as Undo left it, field by field: a name, icon, area or category someone set since is
+    // kept (it was cleared to the deleted one's), and labels are only added. Its config changed since: only with Undo
+    // anyway (force), and then still never taken for what Undo made
+    async _delRegBack(p, force) {
+      const want = p.want || p.reg || {}, made = p.made || {}, base = made.reg || this._delRegOf(null);
+      if (!force && (made.body == null || made.reg == null || canon(await this._delBody(p)) !== canon(made.body))) throw Object.assign(new Error(T('del_edited')), { code: 'stale' });
+      const e = await this._delEntry(p);
+      if (!e) throw new Error(T('del_not_back'));
+      const now = this._delRegOf(e), msg = { entity_id: e.entity_id };
+      ['name', 'icon', 'area_id'].forEach((f) => { const w = want[f] ?? null; if (canon(now[f]) !== canon(w) && canon(now[f]) === canon(base[f])) msg[f] = w; });
+      const labels = [...new Set(now.labels.concat(want.labels || []))];
+      if (labels.length !== now.labels.length) msg.labels = labels;
+      const cats = {};
+      Object.entries(want.categories || {}).forEach(([sc, id]) => { if (now.categories[sc] !== id && (now.categories[sc] ?? null) === ((base.categories || {})[sc] ?? null)) cats[sc] = id; });
+      if (Object.keys(cats).length) msg.categories = Object.assign({}, now.categories, cats);
+      // its old entity id back, unless it was renamed since Undo made it
+      let id = e.entity_id;
+      if (e.entity_id !== p.id && (!base.entity_id || base.entity_id === e.entity_id)) {
         const ok = await this._w.registry('entity', 'update', Object.assign({ new_entity_id: p.id }, msg), { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
-        if (ok !== false) return;
-      }
-      await this._w.registry('entity', 'update', msg);
+        if (ok !== false) id = p.id;
+        else if (Object.keys(msg).length > 1) await this._w.registry('entity', 'update', msg);
+      } else if (Object.keys(msg).length > 1) await this._w.registry('entity', 'update', msg);
+      // what Redo compares with: as Undo made it, with these settings on (never what is there now)
+      p.id = id;
+      p.reg = Object.assign({}, e, msg, { entity_id: id });
+      delete p.reg.new_entity_id;
+      if (p.how === 'config') p.cfg = made.body;
+      else if (p.how === 'collection') p.item = made.body ? Object.assign({}, made.body, { id: p.item.id }) : { id: p.item.id, unknown: true };
     }
     async _undoDelete(items) {
       const todo = items.filter((p) => p.undo && !p.isBack);
-      const back = await this._restoreItems(todo);
+      const back = await this._restoreItems(todo, !!this._confirmStep);
       back.forEach((p) => { p.isBack = true; });
       const left = todo.filter((p) => !p.isBack);
       if (left.length) throw Object.assign(new Error(T('del_undo_left', { list: left.map((p) => p.name + (p.notBack ? ': ' + p.notBack : '')).join('; ') })), { code: 'not_back' });
@@ -4513,8 +4565,17 @@ export class FunctionsBoard extends HTMLElement {
     async _delCheck(items, dir) {
       for (const p of items) {
         if (dir === 'undo' && p.undo && !p.isBack) {
-          // (made again by this step already: only its settings are left to put back)
-          if (p.cfgBack) continue;
+          // (made again by this step already: only its settings are left to put back) (0.37.1, a fifth review: 11)
+          // while it is as Undo made it: its config, and its registry settings; changed since, it asks. What Undo
+          // made couldn't be read: it can't tell, and says so
+          if (p.cfgBack) {
+            const made = p.made || {};
+            if (made.body == null || made.reg == null) throw new Error(T('del_made_unknown'));
+            if (canon(await this._delBody(p)) !== canon(made.body)) return false;
+            const e = await this._delEntry(p);
+            if (e && (canon(this._delRegOf(e)) !== canon(this._delRegOf(made.reg)) || (made.reg.entity_id && made.reg.entity_id !== e.entity_id))) return false;
+            continue;
+          }
           if ((await this._delNow(p)).now) return false;
           if (this._hass.states[p.id] && (await this._ws({ type: 'config/entity_registry/get', entity_id: p.id }, { optional: 'deleted: this is the step that deleted it', fallback: null }))) return false;
         }

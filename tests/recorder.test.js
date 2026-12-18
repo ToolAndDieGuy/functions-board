@@ -1,6 +1,6 @@
 // Undo made by the write gateway (0.22.0, class Recorder in lib/recorder.js): each write recorded with what was
 // there before; undo, redo, and the check that nothing was changed elsewhere since. Run: node --test tests/recorder.test.js
-const { Recorder } = require('./lib/board-lib');
+const { Recorder, flowFits } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 // a home held in hand: configs, the entity registry, labels, a helper list, states
@@ -381,6 +381,60 @@ function home() {
     try { await r.flowWrite('e1', () => ({ a: 2 })); } catch (e) { said = e.code; }
     check('0.37.1 a fourth review (14): the form never opened (no answers built), the read after failing too: the error, no step', said === 'timeout' && r.steps.length === 0, { said, steps: r.steps.length });
   }
+})();
+
+// (0.37.1, a fifth review: 14) what is read back stands for the step only when all of it is this write's, on both
+// replies: another editor's value written before the read, or a field this write left out that they set, is theirs,
+// and Undo asks (it put the whole old form back over theirs). Unchanged, Undo goes ahead
+(async () => {
+  // how the form is written: an options form clears what it isn't given (clears: false keeps it)
+  const mk = (start, { lost = false, between = null, clears = true } = {}) => {
+    const h = { cur: JSON.parse(JSON.stringify(start)), writes: 0 };
+    const w = {
+      flowRead: async () => ({ values: JSON.parse(JSON.stringify(h.cur)) }),
+      flowWrite: async (id, body) => {
+        const v = typeof body === 'function' ? body([]) : body;
+        h.writes++;
+        h.cur = clears ? JSON.parse(JSON.stringify(v)) : Object.assign({}, h.cur, JSON.parse(JSON.stringify(v)));
+        if (h.writes === 1 && between) between(h);
+        if (h.writes === 1 && lost) throw Object.assign(new Error('time out'), { code: 'timeout' });
+        return { result: 'ok' };
+      },
+    };
+    return { h, r: new Recorder(w, {}) };
+  };
+  for (const lost of [false, true]) {
+    const how = lost ? ' (no answer came)' : ' (the answer came)';
+    // another editor's value in the field written, before the read
+    {
+      const { h, r } = mk({ a: 1 }, { lost, between: (x) => { x.cur = { a: 3 }; } });
+      try { await r.flowWrite('e', { a: 2 }); } catch (e) { /* not known */ }
+      const ok = await r.unchanged('undo');
+      if (ok) await r.undo();
+      check('0.37.1 a fifth review (14): another editor\'s value written before the read: Undo asks, and theirs stays' + how, ok === false && h.cur.a === 3, { ok, cur: h.cur, after: r.steps[0] && r.steps[0].after });
+    }
+    // a field left out of the write (an empty unit) that another editor set before the read
+    {
+      const { h, r } = mk({ state: '{{ 1 }}', unit_of_measurement: 'W' }, { lost, between: (x) => { x.cur = Object.assign({}, x.cur, { unit_of_measurement: 'kW' }); } });
+      try { await r.flowWrite('e', () => ({ state: '{{ 2 }}' })); } catch (e) { /* not known */ }
+      const ok = await r.unchanged('undo');
+      if (ok) await r.undo();
+      check('0.37.1 a fifth review (14): a field left out that another editor set before the read: Undo asks, and their kW stays' + how, ok === false && h.cur.unit_of_measurement === 'kW', { ok, cur: h.cur });
+    }
+    // the controls: nothing between, the field cleared by leaving it out, or kept by a form that keeps it
+    for (const clears of [true, false]) {
+      const { h, r } = mk({ state: '{{ 1 }}', unit_of_measurement: 'W' }, { lost, clears });
+      let said = 'none';
+      try { await r.flowWrite('e', () => ({ state: '{{ 2 }}' })); } catch (e) { said = e.code; }
+      const ok = await r.unchanged('undo');
+      if (ok) await r.undo();
+      check('0.37.1 a fifth review (14): ... nothing between' + (clears ? ', the field left out cleared' : ', the field left out kept') + ': done, and Undo puts the old settings back' + how, said === 'none' && ok === true && h.cur.state === '{{ 1 }}' && h.cur.unit_of_measurement === 'W', { said, ok, cur: h.cur });
+    }
+  }
+  // a folded section, looked into the same way
+  const fits = flowFits;
+  check('0.37.1 a fifth review (14): a folded section: a field left out of it cleared is this write\'s; one someone set is not',
+    fits({ s: 'b', adv: { x: 1 } }, { s: 'b', adv: { x: 1 } }, { s: 'a', adv: { x: 0, y: 2 } }) && fits({ s: 'b', adv: { x: 1, y: 2 } }, { s: 'b', adv: { x: 1 } }, { s: 'a', adv: { x: 0, y: 2 } }) && !fits({ s: 'b', adv: { x: 1, y: 5 } }, { s: 'b', adv: { x: 1 } }, { s: 'a', adv: { x: 0, y: 2 } }) && fits({ s: 'b', u: '' }, { s: 'b', u: '' }, { s: 'a', u: 'W' }) && fits({ s: 'b' }, { s: 'b', u: '' }, { s: 'a', u: 'W' }));
 })();
 
 // 0.22.2 edge cases
