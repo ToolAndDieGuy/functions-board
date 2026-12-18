@@ -277,6 +277,17 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   await until(() => hasLabel(page, hid, garage), 10000);
   const back = await regWhenThere(page, hid);
   check('8.2 Undo brings the helper back with its label and icon', back && back.labels.includes(garage) && (await ws(page, { type: 'input_boolean/list' })).some((x) => x.name === 'FB test toggle' && x.icon === 'mdi:flask'), back);
+  // (0.37.1, a sixth review: 11) on the real one, nobody changing it: Redo deletes it again without asking (what Undo
+  // sent reads back as Home Assistant keeps it), and Undo brings it back again
+  const redoBack = async (k, what) => {
+    await fbq(page, '[data-act="redo"]').click();
+    await until(() => page.evaluate((x) => !document.querySelector('home-assistant').hass.states[x] || null, k), 10000).catch(() => {});
+    const gone2 = await page.evaluate((x) => !document.querySelector('home-assistant').hass.states[x], k);
+    check(`0.37.1 a sixth review (11): on the real one, nobody changing ${what}, Redo deletes it again without asking`, gone2, await el(page, (b) => b._$.toast.textContent));
+    await fbq(page, '[data-act="undo"]').click();
+    await until(() => hasLabel(page, k, garage), 10000);
+  };
+  await redoBack(hid, 'the helper');
 
   // an automation in automations.yaml
   const aent = 'automation.fb_uses_the_toggle';
@@ -292,6 +303,7 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   await until(() => hasLabel(page, aent, garage), 10000);
   const cfg = await api(page, 'GET', 'config/automation/config/' + aid).catch(() => null);
   check('8.2 Undo writes the automation back, same id, same entity, labelled', cfg && cfg.alias === 'FB uses the toggle' && ((await regEntry(page, aent)).labels || []).includes(garage));
+  await redoBack(aent, 'the automation');
 
   // delete the Morning function, items stay; undo
   const morning = await openFn(page, /morning/i);

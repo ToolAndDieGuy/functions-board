@@ -1,4 +1,4 @@
-import { namesId, identify, isNotFound, sameIdentity, platformOf, OFF_LIMIT, VERSION, HEALTH_ADDR, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
+import { namesId, identify, isNotFound, sameIdentity, verBehaves, platformOf, OFF_LIMIT, VERSION, HEALTH_ADDR, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -4474,7 +4474,7 @@ export class FunctionsBoard extends HTMLElement {
         if (ef || (res.skipped || []).includes(ek) || (res.held || []).some((h) => h.key === ek)) {
           p.cfgBack = true;
           p.want = Object.assign({}, p.reg || {});
-          p.made = await this._delMade(p);
+          p.made = await this._delMade(p, this._delSent(p, key, target, res));
           p.notBack = ef ? T('del_reg_not_back', { e: ef.error }) : T('del_reg_late');
           continue;
         }
@@ -4484,11 +4484,44 @@ export class FunctionsBoard extends HTMLElement {
       // (0.37.1, a third review: 01, 08) what Redo compares with is what was put back, as read now (Home Assistant's
       // own form of it, where it is), not what was deleted. (0.37.1, a fifth review: 11) Not for one only its settings
       // were put back on now: that was made earlier, and what is there now may be someone else's since
+      // (0.37.1, a sixth review: 11) ... and only where it is what Undo sent: a change another editor made while Undo
+      // ran (after its write, before this read) is not taken for Undo's own. Then Redo compares with what was sent, and
+      // asks (it deleted their change). Home Assistant's own forms of the same thing are no difference
       for (const p of back) {
         if (regOnly.has(p)) continue;
-        try { const r = await this._delNow(p); if (r.now) Object.assign(p, { id: r.now.id, name: r.now.name, reg: r.now.reg, cfg: r.now.cfg, item: r.now.item, cid: r.now.cid, siblings: r.now.siblings }); } catch (e) { /* compared as deleted: Redo then asks */ }
+        const key = keyOf.get(p), sent = this._delSent(p, key, target, res), want = this._delRegOf(target['entity:' + p.id]);
+        try {
+          const r = await this._delNow(p);
+          if (!r.now) continue;
+          const body = r.now.how === 'config' ? r.now.cfg : Object.assign({}, r.now.item, { id: null });
+          const asSent = sent != null && this._delAsSent(p.dom, body, sent);
+          const regSame = canon(this._delRegOf(r.now.reg)) === canon(want);
+          Object.assign(p, { id: r.now.id, name: r.now.name, cid: r.now.cid, siblings: r.now.siblings,
+            reg: regSame ? r.now.reg : Object.assign({}, r.now.reg, want),
+            cfg: p.how === 'config' ? (asSent ? r.now.cfg : sent) : p.cfg,
+            item: p.how === 'collection' ? (asSent ? r.now.item : Object.assign({}, sent, { id: r.now.item.id })) : r.now.item });
+        } catch (e) { /* compared as deleted: Redo then asks */ }
       }
       return back;
+    }
+    // (0.37.1, a sixth review: 11) what Undo sent to make a deleted item again: a config as saved (a label made again
+    // under a new id in it), a helper's settings; null when not known
+    _delSent(p, key, target, res) {
+      if (p.how === 'config') return ((res && res.wrote) || {})[key] || (target[key] && target[key].cfg) || null;
+      if (p.how === 'collection') return (target[key] && target[key].cfg) || null;
+      return null;
+    }
+    // ... and whether what is read is that: a config field for field (its id aside), what makes an automation or
+    // script behave in Home Assistant's equivalent forms (a singular key, one step without a list); a helper's settings
+    // as sent, anything it keeps besides empty
+    _delAsSent(dom, got, sent) {
+      if (!got || typeof got !== 'object' || !sent) return false;
+      const blank = (x) => x === undefined || x === null || x === '';
+      const keys = new Set([...Object.keys(got), ...Object.keys(sent)].filter((k) => k !== 'id'));
+      if (dom !== 'automation' && dom !== 'script' && dom !== 'scene') return [...keys].every((k) => (k in sent ? canon(got[k]) === canon(sent[k]) : blank(got[k])));
+      const behave = dom === 'scene' ? null : new Set(['triggers', 'trigger', 'conditions', 'condition', 'actions', 'action', 'sequence', 'mode', 'max', 'max_exceeded', 'variables', 'trigger_variables', 'fields', 'use_blueprint']);
+      if (behave && verBehaves(got) !== verBehaves(sent)) return false;
+      return [...keys].every((k) => (behave && behave.has(k)) || (blank(got[k]) && blank(sent[k])) || canon(got[k]) === canon(sent[k]));
     }
     // (0.37.1, a fifth review: 11) a deleted item's registry entry now, found by who it is: null when there is none
     // (not registered yet); throws when more than one answers, or the list couldn't be read
@@ -4509,10 +4542,13 @@ export class FunctionsBoard extends HTMLElement {
     }
     // ... and what Undo made of it, read as soon as it was made: { body, reg }. A registry entry not there yet is a new
     // entry's own settings (no name, icon or area, no labels or categories). Either that couldn't be read is null
-    async _delMade(p) {
+    // (0.37.1, a sixth review: 11) never what is read in place of what was sent: a config changed by someone else
+    // while Undo ran is not what Undo made, so what was sent stands for it, and Undo again asks. Its registry entry is a
+    // new one's own settings, whatever is read (the registry step didn't run): who it is, from the read
+    async _delMade(p, sent) {
       const made = { body: null, reg: null };
-      try { made.body = await this._delBody(p); } catch (e) { made.body = null; }
-      try { const e = await this._delEntry(p); made.reg = e ? Object.assign({ entity_id: e.entity_id }, this._delRegOf(e)) : this._delRegOf(null); } catch (e) { made.reg = null; }
+      try { const now = await this._delBody(p); made.body = now != null && sent != null && !this._delAsSent(p.dom, now, sent) ? sent : now; } catch (e) { made.body = null; }
+      try { const e = await this._delEntry(p); made.reg = Object.assign(e ? { entity_id: e.entity_id } : {}, this._delRegOf(null)); } catch (e) { made.reg = null; }
       return made;
     }
     _delRegOf(r) { r = r || {}; return { name: r.name ?? null, icon: r.icon ?? null, area_id: r.area_id ?? null, labels: [...(r.labels || [])].sort(), categories: r.categories || {} }; }

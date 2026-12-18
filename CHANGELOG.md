@@ -211,6 +211,8 @@ saved check, which automations are on, what uses something) says what it couldn'
   if the automation was changed in between, never clears a name, icon or area someone set meanwhile, and Redo then
   asks before deleting anything changed since Undo made it. It also covers Home Assistant registering the automation
   too late for its labels to go back on.
+- **Redo of a delete no longer deletes an automation, script, scene or helper someone changed while Undo was still
+  bringing it back.** What Redo compares with is what Undo sent, not what it read back afterwards.
 - **Putting a snapshot back with a label made again under a new ID** no longer reports the automations that name it
   as not put back: it reads them back against what it wrote.
 - **Save over a version**: if the disk refuses the copy an older version of Functions Board reads, the save is undone

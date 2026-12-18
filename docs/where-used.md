@@ -64,7 +64,8 @@ Every delete is an Undo step, and before the session's first change the board ke
 everything it removes. Devices are never deleted. If Undo makes an item again but Home Assistant refuses its labels,
 categories, name or area, Undo says what is missing and stays; **Undo** again puts back only those. If the automation
 was changed in between, **Undo** asks first, a name, icon or area someone set meanwhile is kept, and a later **Redo**
-asks before deleting what was changed.
+asks before deleting what was changed. **Redo** of a delete compares with what Undo sent to bring the item back, so a
+change someone made while Undo was still running is not deleted without asking either.
 
 ## When Edit and Versions ask
 
