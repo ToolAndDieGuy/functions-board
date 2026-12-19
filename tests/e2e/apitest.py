@@ -346,6 +346,15 @@ async def main():
             async with s.get(BASE + (murl3 or "/missing")) as r:
                 served = r.status
             check("0.37.1b4 added back after that: the page is there and served", "functions" in p and f2.get("type") == "create_entry" and served == 200, [f2.get("type"), murl3, served])
+            # the template watch made afresh listens again: it notes the automations there are (10 s after it starts), as
+            # one started with Home Assistant has by now (the suites after this one read it)
+            tw = {}
+            for _ in range(40):
+                tw = (await ws.call(type="functions_board/template_watch")).get("result") or {}
+                if tw.get("autos"):
+                    break
+                await asyncio.sleep(0.5)
+            check("0.37.1b4 added back after that: the template watch starts again and notes the automations", bool(tw.get("autos")), list(tw.get("autos") or {})[:3])
             # reset store for the UI test
             await ws.call(type="functions_board/set", data={"v": 1, "functions": [], "layouts": {}})
         await ws.ws.close()
