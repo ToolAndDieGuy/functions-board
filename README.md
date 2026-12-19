@@ -243,7 +243,9 @@ except tests and deleting a helper that an integration set up.
 
 Before the board changes anything, it keeps a **snapshot** of what it can change (automations, scripts, scenes and helpers made in the UI, labels, categories and its own data), which **Snapshots** in the left column can put back, changing only what you tick.
 
-In either mode, the sandbox, History, Why?, the problems check and Home health only read. The full list:
+In either mode, the sandbox, History, Why?, the problems check and Home health only read. Deleting the integration
+keeps the board's own data (its functions, layouts, checks, versions and snapshots) unless its settings say to delete it
+too ([removing it](docs/what-it-changes.md#removing-the-integration)). The full list:
 [what it changes, and privacy](docs/what-it-changes.md).
 
 ## Privacy

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from typing import TYPE_CHECKING, Any
@@ -79,7 +80,21 @@ def async_register(hass: HomeAssistant) -> None:
         ws_template_watch_dismiss,
         ws_template_watch_marks,
     ):
-        websocket_api.async_register_command(hass, handler)
+        websocket_api.async_register_command(hass, _while_set_up(handler) if handler in _CHANGES else handler)
+
+
+def _while_set_up(handler: Any) -> Any:
+    """(0.37.1b4) A command that changes what the integration keeps, refused once the integration is deleted (until
+    it's added again): a page left open can't write its data back (or, deleted with its data, make it again)."""
+
+    @functools.wraps(handler)
+    def wrapped(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+        if _board(hass).removed:
+            connection.send_error(msg["id"], "not_set_up", "Functions Board isn't set up")
+            return None
+        return handler(hass, connection, msg)
+
+    return wrapped
 
 
 def _board(hass: HomeAssistant) -> BoardData:
@@ -926,3 +941,25 @@ def ws_template_watch_dismiss(hass: HomeAssistant, connection: websocket_api.Act
         return
     board.notify(hass, {"what": "tplwatch", "client": msg["client"]})
     connection.send_result(msg["id"], {"dismissed": board.tplwatch.data["dismissed"]})
+
+
+# (0.37.1b4) the commands that change what the integration keeps (see _while_set_up)
+_CHANGES = frozenset(
+    (
+        ws_set,
+        ws_set_functions,
+        ws_set_layout,
+        ws_nodered_keep,
+        ws_set_checks,
+        ws_version_save,
+        ws_version_edit,
+        ws_version_overwrite,
+        ws_version_active,
+        ws_version_delete,
+        ws_snapshot_part,
+        ws_snapshot_take,
+        ws_snapshot_delete,
+        ws_snapshot_settings,
+        ws_template_watch_dismiss,
+    )
+)

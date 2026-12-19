@@ -10,17 +10,24 @@ after a change, batching quick ones, or at once when asked. Every key is the int
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
+from pathlib import Path
+import weakref
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.storage import Store
+from homeassistant.helpers.storage import STORAGE_DIR, Store
+from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
 
 # old major version, old minor version, old data → the data as this version keeps it
 Migrate = Callable[[int, int, Any], Awaitable[Any]]
+
+
+# (0.37.1b4) every Kept made this run, so removing the integration's data can drop each one's pending write
+_LIVE: HassKey[weakref.WeakSet[Kept]] = HassKey(f"{DOMAIN}_kept")
 
 
 class WriteFailed(HomeAssistantError):
@@ -64,6 +71,7 @@ class Kept:
         self.lock = asyncio.Lock()
         self._loaded = False
         self.data: Any = None
+        hass.data.setdefault(_LIVE, weakref.WeakSet()).add(self)
 
     async def read(self) -> Any:
         """What's stored, as it is (None when nothing is)."""
@@ -95,3 +103,27 @@ class Kept:
         self.data = None
         self._loaded = False
         await self.store.async_remove()
+
+
+async def remove_all(hass: HomeAssistant, names: Iterable[str]) -> list[str]:
+    """(0.37.1b4) Every store of the integration's removed, for "Delete its data" when the integration is deleted: each
+    named store and each Kept made this run (its pending write dropped first, so none is written again after), then any
+    other file under the integration's name in .storage (one an older version kept). The names of what was removed."""
+    live = {k.key: k for k in list(hass.data.get(_LIVE, ()))}
+    for name in names:
+        key = f"{DOMAIN}.{name}" if name else DOMAIN
+        if key not in live:
+            live[key] = Kept(hass, name)
+    for kept in live.values():
+        await kept.remove()
+
+    def sweep() -> list[str]:
+        gone = []
+        folder = Path(hass.config.path(STORAGE_DIR))
+        for path in folder.glob(f"{DOMAIN}*") if folder.is_dir() else ():
+            if path.is_file() and (path.name == DOMAIN or path.name.startswith(f"{DOMAIN}.")):
+                path.unlink(missing_ok=True)
+                gone.append(path.name)
+        return gone
+
+    return sorted(set(live) | set(await hass.async_add_executor_job(sweep)))

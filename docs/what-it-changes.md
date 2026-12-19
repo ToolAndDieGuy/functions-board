@@ -49,7 +49,24 @@ In either mode:
 - **Snapshots** (0.22.0): a few seconds after the board opens, before the first change it makes in a session, and in the background when you open a UI-made automation, script or scene in Home Assistant's editor from the board (without making the editor wait), it takes a snapshot of what it can change: it reads the automations, scripts and scenes made in Home Assistant's UI and the helpers made there (through Home Assistant's own APIs, the same reads its editors make), and the integration adds the setup-flow helpers' settings, labels, categories, the names, icons, areas, labels and categories of the entities and devices they cover, and the board's own data and saved checks. They're kept in `.storage/functions_board.snapshots` and `.storage/functions_board.snapshots.items`, each item once however many snapshots hold it: automatic snapshots are kept by category (**On opening**, default last 5, and **Before a change**, default last 20 — each configurable from 1 to 100 in **Retention…**; an automatic one isn't kept again when nothing changed since the newest in its category), and up to 25 named ones (never pruned automatically, at most 50 MB of the 80 MB total so automatic snapshots always keep at least 30 MB). When the 80 MB total is reached, oldest **On opening** snapshots are pruned before **Before a change**, never below one of each. Any snapshot can be deleted from the Snapshots dialog, freeing items nothing holds any more. Taking one changes nothing in Home Assistant. If a snapshot can't be taken, the change it was for isn't made. Putting one back (Full manager) changes only what you tick in its list, through Home Assistant's own APIs, after taking a snapshot of how things are now. A snapshot is your home's whole configuration: it's never in the diagnostics file, and only administrators can read it.
 - **How this list is held:** every change the board makes goes through one part of its code, which checks the mode (Organize only or Full manager) before anything is sent. The rest of the board can only ask Home Assistant things: a change handed to it any other way is refused before it's sent, and a check on every push fails if one is written anywhere else. The integration's own Python changes Home Assistant only by raising Repairs for missing references and keeping its own files above.
 
-Removing the integration takes the page out of the sidebar. Labels and categories stay; they are ordinary Home Assistant labels you can delete under **Settings → Areas, labels & zones → Labels**.
+### Removing the integration
+
+Deleting the integration (**Settings → Devices & services → Functions Board → ⋮ → Delete**) takes the page out of the
+sidebar. Labels and categories stay; they are ordinary Home Assistant labels you can delete under **Settings → Areas,
+labels & zones → Labels**. Your automations, scripts, helpers and scenes are Home Assistant's and stay too.
+
+What happens to the board's own data (the `.storage/functions_board*` files above: which labels are functions and their
+layouts, saved checks, versions and snapshots) is set beforehand, in the integration's **Configure**, under **When this
+integration is deleted**:
+
+- **Keep the board's data** (the default): it stays, and adding the integration again picks up where you left off.
+- **Delete the board's data**: those files, and the copy of the page's files in the cache folder, are deleted along
+  with the integration. This can't be undone (a Home Assistant backup made before still holds them).
+
+Home Assistant doesn't let an integration ask anything as it's deleted, which is why it's an option set beforehand.
+Delete the integration in **Settings** before removing Functions Board in HACS: removing it in HACS alone deletes its
+code but not the integration, and nothing is cleaned up. Once the integration is deleted, a board page left open can't
+change the board's data any more.
 
 ## Privacy
 

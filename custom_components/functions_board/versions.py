@@ -248,6 +248,10 @@ class Versions:
         """A function's versions, without their snapshots."""
         return [meta(v) for v in self.by_label.get(label, [])]
 
+    def store_names(self) -> list[str]:
+        """(0.37.1b4) the names of every store versions keep (the index, and each function's snapshots), for removing them."""
+        return ["versions", *(f"versions.{_blob_key(label)}" for label in self.by_label)]
+
     def labels(self) -> list[str]:
         """Every label with a saved version, whether or not the board lists it as a function (0.37.1, a third review: 15)."""
         return sorted(label for label, vs in self.by_label.items() if vs)

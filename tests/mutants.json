@@ -11265,8 +11265,8 @@
  {
   "name": "Python: the functions list's revision begins again at 0 with a restart (0.37.1)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "        fn_rev=fn_rev if isinstance(fn_rev, int) and not isinstance(fn_rev, bool) and fn_rev >= 0 else 0,",
-  "replace": "        fn_rev=0,",
+  "find": "    board.fn_rev = fn_rev if isinstance(fn_rev, int) and not isinstance(fn_rev, bool) and fn_rev >= 0 else 0",
+  "replace": "    board.fn_rev = 0",
   "suite": "backend",
   "expect": "test_revisions_are_kept_with_what_they_count"
  },
@@ -13883,5 +13883,69 @@
   "replace": "\"homeassistant\": \"2026.11.0\"",
   "suite": "static",
   "expect": "minimum Home Assistant is the one the weekly run tests"
+ },
+ {
+  "name": "backend: deleting the integration keeps its data whatever the option says (0.37.1b4)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    if entry.options.get(CONF_ON_DELETE, ON_DELETE_KEEP) != ON_DELETE_DELETE or hass.config_entries.async_entries(DOMAIN):",
+  "replace": "    if True:",
+  "suite": "backend",
+  "expect": "test_deleted_with_its_data_deleted"
+ },
+ {
+  "name": "backend: deleting the integration deletes its data with Keep chosen (0.37.1b4)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    if entry.options.get(CONF_ON_DELETE, ON_DELETE_KEEP) != ON_DELETE_DELETE or hass.config_entries.async_entries(DOMAIN):",
+  "replace": "    if hass.config_entries.async_entries(DOMAIN):",
+  "suite": "backend",
+  "expect": "test_deleted_with_its_data_kept"
+ },
+ {
+  "name": "backend: deleting its data leaves a store this run never opened (0.37.1b4)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\"]",
+  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\"]",
+  "suite": "backend",
+  "expect": "test_deleted_with_what_an_earlier_version_kept"
+ },
+ {
+  "name": "backend: deleting its data leaves a write waiting, which makes the store again (0.37.1b4)",
+  "file": "custom_components/functions_board/storage.py",
+  "find": "    live = {k.key: k for k in list(hass.data.get(_LIVE, ()))}",
+  "replace": "    live = {}",
+  "suite": "backend",
+  "expect": "test_deleted_with_its_data_deleted"
+ },
+ {
+  "name": "backend: deleting its data keeps what's in memory, so the integration added back has it all again (0.37.1b4)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    await _load(hass, board)\n    _LOGGER.info",
+  "replace": "    _LOGGER.info",
+  "suite": "backend",
+  "expect": "test_deleted_with_its_data_deleted"
+ },
+ {
+  "name": "backend: deleting its data leaves the copy of the page's files (0.37.1b4)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    await hass.async_add_executor_job(shutil.rmtree, hass.config.cache_path(DOMAIN), True)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_deleted_with_its_data_deleted"
+ },
+ {
+  "name": "backend: a page left open still changes the board's data once the integration is deleted (0.37.1b4)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "        if _board(hass).removed:\n            connection.send_error(msg[\"id\"], \"not_set_up\"",
+  "replace": "        if False:\n            connection.send_error(msg[\"id\"], \"not_set_up\"",
+  "suite": "backend",
+  "expect": "test_deleted_with_its_data_kept"
+ },
+ {
+  "name": "backend: the option defaults to Delete (0.37.1b4)",
+  "file": "custom_components/functions_board/config_flow.py",
+  "find": "CONF_ON_DELETE, default=options.get(CONF_ON_DELETE, ON_DELETE_KEEP)",
+  "replace": "CONF_ON_DELETE, default=options.get(CONF_ON_DELETE, ON_DELETE_DELETE)",
+  "suite": "backend",
+  "expect": "test_the_option_is_asked_and_keep_is_the_default"
  }
 ]

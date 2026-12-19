@@ -79,6 +79,9 @@ The full list, mode by mode: [What it changes, and privacy](what-it-changes.md).
 The same options screen has **Make the Functions card available on dashboards**, for using the board as a card
 ([the dashboard card](board.md#as-a-dashboard-card)).
 
+It also has **When this integration is deleted**: keep the board's own data (the default) or delete it along with the
+integration ([Removing the integration](what-it-changes.md#removing-the-integration)).
+
 ## First run: import what you already have
 
 Open **Functions** from the sidebar. The page opens on a short welcome with two buttons.
