@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Undo and Redo.** Turning an automation on or off from its box can now be undone. Redo after undoing "Make this a
+  setting" always said the helper had been changed somewhere else; it now makes the helper again with its value and
+  the function's label. Undoing a function's delete no longer stops part way when the list of areas can't be read
+  at that moment.
+- **Deleting several items at once** (a function with its items) refused a script that one of the automations being
+  deleted calls when the script came first in the list. What another of them uses now waits for it, whatever the
+  order.
+- **The sandbox.** An answer typed as a plain value (a word, a number) was refused unless it was written as JSON; it
+  is taken as typed. An action's data that can't be read now says why. If Home Assistant was slow to answer once, the
+  sandbox decided until the page was reloaded that its templates needed a newer Home Assistant; it now asks again.
+  Setting a date and time helper with a time like "7:05" gave a state Home Assistant never has ("7:05:00:").
+- **Template Studio.** Every kind of helper it makes (a switch, a light, a cover and the rest) reopens in the studio
+  as it was made; only sensors and binary sensors did, the others opened as Custom Jinja once the board had tidied its
+  data. "Keep another entity's value" with no entity picked yet made a time sensor rather than waiting for one. A
+  test Home Assistant doesn't allow in a limited template is now flagged, as filters and functions already were.
+- **Replace.** Pins in a function's Edit panel and test buttons that named the old device by its ID kept the old one.
+  A saved check that, once the old and new are one, would expect two different things of one automation's run (ran
+  for one, stopped for the other) is now listed to settle by hand, as clashing states already were.
+  With Node-RED's switch on, its flows are read for the scan even when no function has read them yet. Replacing in
+  part with only the old one's labels ticked took a snapshot and said "0 places"; there is nothing to do.
+- **Home health and Where used** didn't ask what a helper set up in YAML without a unique ID reads (such as a
+  template sensor), so what only it reads could be listed as used by nothing.
+- **History**, once its list was full, put a late, older run in and pushed it out again every few seconds.
+- **Lists.** A row's icon and tags were no longer laid out beside its words since 0.37.0.
+- **Edit.** A setup-flow helper's form was made again whenever the panel redrew, losing the field being typed in.
+- **Sections.** A box added to a folded section stayed selected while hidden, and a folded section deleted left its
+  boxes hidden until something redrew.
+- A page such as Labels opened before any function was replaced by the first function after a change in Home
+  Assistant's registries. The layout worker is stopped when the board is made again for another language.
+- **Put back** says why when a helper it made again didn't show up as an entity in time. A config that couldn't be
+  read at first and then differs from what was put back is said to differ, not to be unreadable.
+- Removing a reference with the arrow editor no longer leaves an empty list behind (such as `entity_id: []`), which
+  Home Assistant refuses.
+- **Two boards open.** Another board's change to the functions list that arrived while this one was saving the list
+  could be taken over this one's own and then shown as old. Several changes made at once now ask Home Assistant once
+  whether the session's snapshot is kept.
+- **The integration's own files.** A write that failed in an unusual way (not a disk error) could be counted as done,
+  so a snapshot or version said "kept" without being on the disk. A snapshot taken while the board's data was being
+  saved could hold part of each. Checks saved in the first moments after updating from a version before 0.14.0 could
+  be lost while the older ones moved to their own file. A template dismissed from "not true in a while" is timed by
+  Home Assistant's clock, as the rest of that list is. A deleted integration refuses the template watch's marks too.
+
 ## 0.37.1b4 (2026-12-19)
 
 ### Fixed

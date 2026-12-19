@@ -186,6 +186,9 @@ export const debugPart = {
       if (g.cleared && e.t && e.t < g.cleared) return null;
       if (!e.id) e.id = e.kind + ':' + (++this._dbgSeq);
       if (g.byId.has(e.id)) return g.byId.get(e.id);
+      // (0.37.1b5) the list full, one older than all it holds isn't added: it went out to make room, and was read
+      // again every 4 seconds, put in and pushed out again (with the list drawn each time)
+      if (g.entries.length >= DBG_MAX && e.t != null && g.entries.length && e.t <= g.entries[0].t) return null;
       g.byId.set(e.id, e);
       // in time order: most arrive last, the 15 minutes read at the start can come in between
       let i = g.entries.length;

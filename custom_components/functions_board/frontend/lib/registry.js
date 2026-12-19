@@ -329,7 +329,7 @@ export const USES = {
       '_save', '_setChecks', '_showPage', '_snapFresh', '_snapFreshNote', '_toast', '_undoThis', '_ws'],
     functions: ['_label'],
     list: ['_fnName'],
-    nodered: ['_nrState'],
+    nodered: ['_nodered', '_nrState'],
     problems: ['_clearCheckRes', '_scanProblems'],
   },
   sandbox: {

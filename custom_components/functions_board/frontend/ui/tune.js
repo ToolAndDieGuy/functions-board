@@ -1613,7 +1613,9 @@ export const tunePart = {
         if (!ent || !ent.entity_id) throw Object.assign(new Error(T('set_not_found')), { code: 'not_found' });
         eid = ent.entity_id;
         await this._tuneSetHelper(eid, settingValue(mk.plan, mk.v));
-        await this._label(eid, c.label, true, true, rec);
+        // (0.37.1b5) labelled outside the change set, as Template Studio's new helper is: Undo deletes the helper and its
+        // entity with it, and a label step for that entity made Redo say it was changed elsewhere (it can't be read)
+        await this._label(eid, c.label, true, true);
         for (const [k, cfg] of this._tuneMkConfigs(eid)) {
           const t = this._tuneItemOf(k);
           await rec.saveConfig(t.dom, t.id, cfg, { on: t.base });
@@ -1623,7 +1625,16 @@ export const tunePart = {
       } catch (e) { err = e; }
       // (0.36.11, J07) whenever anything was written, the helper alone included: its entity not found in time left it
       // there with no step to take it back
-      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }) });
+      // (0.37.1b5) Redo makes the helper again at Home Assistant's start (an input_number at its least): the value it
+      // was given goes back on it, as it did the first time
+      const val = settingValue(mk.plan, mk.v), made0 = rec.steps[0];
+      const onRedo = async () => {
+        const e = made0 && made0.id != null ? await this._w.find((x) => isIdentity(x, dom, dom, made0.id), 6000) : null;
+        if (!e || !e.entity_id) return;
+        await this._tuneSetHelper(e.entity_id, val);
+        await this._label(e.entity_id, c.label, true, true);
+      };
+      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }), onRedo });
       S.mk = null;
       if (S.cur === c && this._dw.is('tune')) this._tuneDraw();
       if (err) this._toast(T('set_err', { name, e: errText(err) }), rec.steps.length ? [{ text: T('undo'), fn: () => this._undo() }] : []);

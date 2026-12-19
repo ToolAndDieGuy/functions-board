@@ -301,6 +301,9 @@ has more on using checks well.
 
 Some things the sandbox can't know by itself: an integration's own condition, or a template Home Assistant couldn't
 render. It asks in the drawer, and your answer is used for that step. A run's result is only as good as your answer.
+An answer is taken as you type it: `21.5`, `on` or `true`, or JSON for a list or a set of values. Data for a step
+(a Run's fields, an event's, a webhook's body) is JSON or `key: value` lines, and data it can't read is said, not
+sent.
 
 ## What it follows
 

@@ -492,11 +492,13 @@ button{font:inherit;color:inherit}
 .fbrow.fbpick:focus-visible{outline:2px solid var(--primary-color);outline-offset:1px}
 label.fbrow{cursor:pointer}
 .dlg label.fbrow,.fbpage label.fbrow{flex-direction:row;align-items:center;gap:var(--fb-s3);font-size:inherit;color:var(--primary-text-color)}
-.fbrl,.fbrx,/* (0.37.0) a row's words always have room: where its tags and buttons would leave them less than a dozen letters wide
+.fbrl,.fbrx,.fbra{flex:none;display:flex;align-items:center;gap:var(--fb-s1)}
+/* (0.37.0) a row's words always have room: where its tags and buttons would leave them less than a dozen letters wide
    (a phone, a narrow panel), those go to a line of their own under the words, at its right. Before, the words were
-   squeezed to nothing and the row ran down the page a letter at a time */
+   squeezed to nothing and the row ran down the page a letter at a time. (0.37.1b5) A rule of its own: written between
+   the selectors above, it took .fbrl and .fbrx out of theirs, and a row's icon and its tags lost their layout */
 .fbrow{flex-wrap:wrap}
-.fbra{flex:none;display:flex;align-items:center;gap:var(--fb-s1);margin-left:auto;max-width:100%}
+.fbra{margin-left:auto;max-width:100%}
 .fbra .fbb{min-width:0}
 .fbra .fbb>span{overflow:hidden;text-overflow:ellipsis}
 .fbrm{flex:1 1 12em;min-width:0;display:flex;flex-direction:column}

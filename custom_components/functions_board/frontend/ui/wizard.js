@@ -581,6 +581,9 @@ export const wizardPart = {
       if (src.by === 'entities' && !src.ids.length) return null;
       if (['label', 'area', 'floor', 'device', 'integration'].includes(src.by) && !src.id && !(src.ids && src.ids.length)) return null;
       if (badWindow(s)) return null;
+      // (0.37.1b5) "Keep another entity's value" picked with no entity yet: nothing made (the answers read as "keep
+      // the time", and Save made a timestamp sensor)
+      if (s.combine === 'remember' && tw.remKeep === 'value' && !(s.keep === 'value' && s.of)) return null;
       return tplCompile(s);
     },
 

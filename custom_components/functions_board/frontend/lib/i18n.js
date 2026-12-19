@@ -763,6 +763,7 @@ export const STR = {
     sbx_fire: 'Fire',
     sbx_fire_here: 'Fire in the sandbox',
     sbx_needs_newer: 'reading templates in the sandbox needs a newer Home Assistant (one with the as_function template function)',
+    sbx_tpl_retry: 'Home Assistant didn\'t answer in time (asked again next time)',
     sbx_next: 'Next: {label} in {d}',
     sbx_no_pause: 'Pause changes your real automations. Close the sandbox first.',
     sbx_no_test: 'The sandbox can\'t run that kind of test.',
@@ -3542,6 +3543,8 @@ export const STR = {
     pq_off_done: 'Turned off {name}',
     pq_off_step: 'Turn off {name}',
     toggle_err: 'Could not turn {name} on or off: {e}',
+    toggle_step_on: 'Turn on {name}',
+    toggle_step_off: 'Turn off {name}',
     pq_off_err: 'Could not turn off {name}: {e}',
     // v0.16.0: Impact / "Where is this used?" inspector
     imp_btn: 'Where used',

@@ -411,13 +411,11 @@ export const functionsPart = {
     async _deleteItems(plan, o = {}) {
       const done = [], failed = [], logic = (p) => (p.how === 'config' ? 0 : 1);
       const gone = new Set();
-      for (const p of plan.filter((x) => x.can).sort((a, b) => logic(a) - logic(b))) {
-        const stuck = (p.usedBy || []).filter((u) => !gone.has(u));
-        if (stuck.length) { failed.push(p.name + ': ' + T('del_kept_for', { names: stuck.map((u) => this._nameOf(u)).join(', ') })); continue; }
+      const go = async (p) => {
         let r;
-        try { r = await this._delNow(p); } catch (e) { failed.push(p.name + ': ' + T('del_unread_now', { e: errText(e) })); continue; }
-        if (!r.now) { failed.push(p.name + ': ' + r.why); continue; }
-        if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); continue; }
+        try { r = await this._delNow(p); } catch (e) { failed.push(p.name + ': ' + T('del_unread_now', { e: errText(e) })); return; }
+        if (!r.now) { failed.push(p.name + ': ' + r.why); return; }
+        if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); return; }
         const q = r.now;
         try {
           if (q.how === 'config') await this._w.deleteConfig(q.dom, q.cid);
@@ -427,7 +425,20 @@ export const functionsPart = {
           [p.id].concat(p.siblings || []).forEach((x) => gone.add(x));
           done.push(p);
         } catch (e) { failed.push(p.name + ': ' + (errText(e))); }
+      };
+      // (0.37.1b5) in rounds: what something else in the batch uses waits for it (a script that an automation in the
+      // batch calls, met first, was refused), until a round deletes nothing more; what still waits then is said
+      let left = plan.filter((x) => x.can).sort((a, b) => logic(a) - logic(b));
+      for (let moved = true; moved && left.length;) {
+        moved = false;
+        const wait = [];
+        for (const p of left) {
+          if ((p.usedBy || []).some((u) => !gone.has(u))) wait.push(p);
+          else { moved = true; await go(p); }
+        }
+        left = wait;
       }
+      left.forEach((p) => { const stuck = (p.usedBy || []).filter((u) => !gone.has(u)); failed.push(p.name + ': ' + T('del_kept_for', { names: stuck.map((u) => this._nameOf(u)).join(', ') })); });
       return { done, failed };
     },
     // take a function off the list (the label stays); opens another one if it was on screen
