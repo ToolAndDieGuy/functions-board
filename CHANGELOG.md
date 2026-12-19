@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.37.1b5 (2026-12-19)
 
 ### Fixed
 
@@ -45,11 +45,6 @@
   saved could hold part of each. Checks saved in the first moments after updating from a version before 0.14.0 could
   be lost while the older ones moved to their own file. A template dismissed from "not true in a while" is timed by
   Home Assistant's clock, as the rest of that list is. A deleted integration refuses the template watch's marks too.
-
-## 0.37.1b4 (2026-12-19)
-
-### Fixed
-
 - A slow template typed in Template Studio, looked at in Explain or worked out by the sandbox could stop all of Home
   Assistant until it was done. Each now has 3 seconds: Home Assistant tries it in the background first and refuses
   one that takes longer.
