@@ -966,7 +966,7 @@
  {
   "name": "restore: what's shared stays in the function",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "          await this._label(x.k, label, false, false);",
+  "find": "          await this._labelNow(x.k, label, false);",
   "replace": "          void 0;",
   "suite": "board-regress",
   "only": "restoring a version never",
@@ -2055,7 +2055,7 @@
  {
   "name": "builder: a new script not put in the function",
   "file": "custom_components/functions_board/frontend/ui/builders.js",
-  "find": "      if (!b.oid) labelled = await this._bldLabel(key, label);\n",
+  "find": "      if (!b.oid) labelled = await this._bldLabel(rec.entity((x) => x.platform === 'script' && String(x.unique_id) === oid, key), label, rec);\n",
   "replace": "",
   "suite": "board-regress",
   "only": "notification builder",
@@ -2538,8 +2538,8 @@
  {
   "name": "versions: per-item leave option turns automation off instead of removing from function",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "          if (dom === 'automation') {\n            if (act === 'leave') {\n              await this._label(k, label, false, false);",
-  "replace": "          if (dom === 'automation') {\n            if (false && act === 'leave') {\n              await this._label(k, label, false, false);",
+  "find": "          if (dom === 'automation') {\n            if (act === 'leave') {\n              await this._labelNow(k, label, false);",
+  "replace": "          if (dom === 'automation') {\n            if (false && act === 'leave') {\n              await this._labelNow(k, label, false);",
   "suite": "board-regress",
   "only": "0.13.2",
   "expect": "0.14.0 version restore applies per-item choices"
@@ -3761,8 +3761,8 @@
  {
   "name": "gateway: a config saved past the gateway (0.22.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      return this._w.saveConfig(dom, id, cfg);",
-  "replace": "      return this._ha.api('POST', `config/${dom}/config/${encodeURIComponent(id)}`, cfg);",
+  "find": "        save: (dom, id, cfg) => this._w.saveConfig(dom, id, cfg),",
+  "replace": "        save: (dom, id, cfg) => this._ha.api('POST', `config/${dom}/config/${encodeURIComponent(id)}`, cfg),",
   "suite": "static",
   "expect": "the link is called only by"
  },
@@ -5710,7 +5710,7 @@
  {
   "name": "setting: the helper isn't labelled with the function (0.32.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        await this._label(eid, c.label, true, true);\n",
+  "find": "        await this._label(t, c.label, true, true, rec);\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.32.0",
@@ -5719,8 +5719,8 @@
  {
   "name": "setting: a live change makes no Undo step (0.32.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      this._keep(rec, { label, text: T('set_live_step', { name, v: String(v) }) });\n",
-  "replace": "",
+  "find": "      this._keep(rec, { label, text });\n      this._toast(T('set_live_done'",
+  "replace": "      this._toast(T('set_live_done'",
   "suite": "board-regress",
   "only": "0.32.0",
   "expect": "a value let go is set at once"
@@ -5868,8 +5868,8 @@
  {
   "name": "recorder: a label move written from the list read before, not fresh (0.36.1, B03)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "    const apply = async (plus, minus) => {\n      const e = await this._entry(reg, key, true);",
-  "replace": "    const apply = async (plus, minus) => {\n      const e = was;",
+  "find": "      const cur = await at(TARGET_WAIT_MS);\n      const e = cur ? await this._entry(reg, keyOf(cur), true) : null;\n      if (!e) throw gone(who);\n      const P = this._ids(plus)",
+  "replace": "      const cur = await at(TARGET_WAIT_MS);\n      const e = was;\n      if (!e) throw gone(who);\n      const P = this._ids(plus)",
   "suite": "recorder",
   "expect": "undo takes back only the move, keeping both"
  },
@@ -6654,8 +6654,8 @@
  {
   "name": "board: items deleted before a label's delete failed are no undo step (0.36.11, J04)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        const gone = st.items;\n        if (gone.length) {",
-  "replace": "        const gone = st.items;\n        if (false) {",
+  "find": "        const kept = this._keep(rec, { label, text: T('fn_del_items_step'",
+  "replace": "        const kept = this._recs.delete(rec) && null && this._keep(rec, { label, text: T('fn_del_items_step'",
   "suite": "board-regress",
   "only": "0\\.36\\.11 a function deleted",
   "expect": "\\(J04\\) the label's delete failed"
@@ -6690,8 +6690,8 @@
  {
   "name": "board: a setting's helper made with no step when its entity isn't found (0.36.11, J07)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }), onRedo });",
-  "replace": "      if (eid) this._keep(rec, { label: c.label, text: T('set_step', { name }), onRedo });",
+  "find": "      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }) });",
+  "replace": "      if (eid) this._keep(rec, { label: c.label, text: T('set_step', { name }) });",
   "suite": "board-regress",
   "only": "0\\.36\\.11 Make this",
   "expect": "\\(J07\\) the helper was made"
@@ -11415,8 +11415,8 @@
  {
   "name": "recorder: a state that comes after the answer isn't waited for (0.37.1, N40)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "waited += SWITCH_LOOK_MS) await this.pause(SWITCH_LOOK_MS);",
-  "replace": "waited += SWITCH_WAIT_MS) await null;",
+  "find": "!ids.every((id) => stateOf(id) === to); waited += SWITCH_LOOK_MS) await this.pause(SWITCH_LOOK_MS);",
+  "replace": "!ids.every((id) => stateOf(id) === to); waited += SWITCH_WAIT_MS) await null;",
   "suite": "recorder",
   "expect": "0.37.1 a state that comes a moment after the answer is waited for"
  },
@@ -13169,8 +13169,8 @@
  {
   "name": "studio: a helper registered late is looked for by its name (0.37.1, a third review: 18)",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "          if (entityId && label) await this._bldLabel(entityId, label, mine);\n",
-  "replace": "          if (!entityId && this._entMap.has(`${domain}.${slugify(name)}`)) entityId = `${domain}.${slugify(name)}`;\n          if (entityId && label) await this._bldLabel(entityId, label);\n",
+  "find": "          if (entityId && label) await this._bldLabel(madeT, label, rec);\n",
+  "replace": "          if (!entityId && this._entMap.has(`${domain}.${slugify(name)}`)) entityId = `${domain}.${slugify(name)}`;\n          if (entityId && label) await this._bldLabel(entityId, label, rec);\n",
   "suite": "board-regress",
   "only": "a third review: a new template helper",
   "expect": "\\(18\\): registered late"
@@ -14123,18 +14123,18 @@
  },
  {
   "name": "tune: Redo of Make this a setting leaves the helper at its least (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        if (!e || !e.entity_id) return;\n        await this._tuneSetHelper(e.entity_id, val);\n",
-  "replace": "        if (!e || !e.entity_id) return;\n",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      redo: () => set(v),\n",
+  "replace": "      redo: () => null,\n",
   "suite": "board-regress",
   "only": "0\\.37\\.1b5 Make this",
   "expect": "0.37.1b5 Make this a setting, undone and redone"
  },
  {
-  "name": "tune: the setting's helper labelled inside the change set, so Redo says it was changed elsewhere (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        await this._label(eid, c.label, true, true);\n",
-  "replace": "        await this._label(eid, c.label, true, true, rec);\n",
+  "name": "recorder: a write to something made here, taken back with it, is taken for changed elsewhere (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "  _goneWant(t, step) { return typeof t !== 'string' && step.back ? B(step) : null; }",
+  "replace": "  _goneWant() { return null; }",
   "suite": "board-regress",
   "only": "0\\.37\\.1b5 Make this",
   "expect": "0.37.1b5 Make this a setting, undone and redone"
@@ -14230,12 +14230,143 @@
   "expect": "0.37.1b5 read back after Put back"
  },
  {
-  "name": "delete: the areas' list read in the loop with no fallback, stopping Undo (0.37.1b5)",
+  "name": "recorder: a label deleted with what has it is deleted again whatever was given it since (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "        return Object.entries(now).every(([r, ids]) => ids.every((x) => (had[r] || []).includes(x)));",
+  "replace": "        return true;",
+  "suite": "recorder",
+  "expect": "something new given it since: not ready to redo"
+ },
+ {
+  "name": "recorder: a label deleted with what has it comes back on nothing (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "            if (!e || (e.labels || []).includes(cur())) continue;",
+  "replace": "            continue;",
+  "suite": "recorder",
+  "expect": "undone: made again under a new id, followed, and put back on each"
+ },
+ {
+  "name": "recorder: a label made again by Redo isn't followed (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": " s.id = reg === 'label' ? again.label_id : again.category_id; this.ids.set(first, s.id); },",
+  "replace": " s.id = reg === 'label' ? again.label_id : again.category_id; },",
+  "suite": "recorder",
+  "expect": "Redo makes it again under a new id, and gives that one"
+ },
+ {
+  "name": "recorder: a category deleted with what is filed under it comes back with nothing filed (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "          if (!e || (e.categories || {})[scope]) continue;",
+  "replace": "          continue;",
+  "suite": "recorder",
+  "expect": "undone: made again under a new id and each filed under it again"
+ },
+ {
+  "name": "recorder: refile moves one filed elsewhere (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    if ((e0.categories || {})[scope]) return null;\n",
+  "replace": "",
+  "suite": "recorder",
+  "expect": "one filed already is left where it is"
+ },
+ {
+  "name": "recorder: a helper made again by Redo isn't followed by later writes (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "        redo: async () => { const again = await this.w.helper(dom, 'create', data); s.id = again && again.id; s.after = look(again); },",
+  "replace": "        redo: async () => { const again = await this.w.helper(dom, 'create', data); s.after = look(again); },",
+  "suite": "recorder",
+  "expect": "redone: made again under another id, and the label and value go to that one"
+ },
+ {
+  "name": "recorder: a label made here and given to something else since passes Undo's check (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "            return Object.entries(has).every(([r, ids]) => ids.every((x) => given[r].has(x)));",
+  "replace": "            return true;",
+  "suite": "recorder",
+  "expect": "the label given to something else since: not ready to undo"
+ },
+ {
+  "name": "recorder: a helper's value isn't compared (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    step.after = stateOf(eid);\n",
+  "replace": "",
+  "suite": "recorder",
+  "expect": "set somewhere else since: not ready to undo"
+ },
+ {
+  "name": "recorder: an Undo stopped after making a label again can't carry on (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "        if (!s.back && s.again) return !!lab && JSON.stringify(labelLook(lab)) === JSON.stringify(labelLook(fields));\n",
+  "replace": "",
+  "suite": "recorder",
+  "expect": "ready to undo again \\(made again, as it was made\\)"
+ },
+ {
+  "name": "board: a function deleted without taking its label off what has it (0.37.1b6)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "          const areas = st.areas.length ? await this._ws({ type: 'config/area_registry/list' }, { fallback: [] }) : [];",
-  "replace": "          const areas = st.areas.length ? await this._ws({ type: 'config/area_registry/list' }) : [];",
+  "find": "      try { await rec.registry('label', 'delete', { label_id: label }, { strip: true }); } catch (e) {",
+  "replace": "      try { await rec.registry('label', 'delete', { label_id: label }); } catch (e) {",
   "suite": "board-regress",
-  "only": "0\\.37\\.1b5 a function deleted, undone",
-  "expect": "0.37.1b5 the areas' list unreadable"
+  "only": "0\\.37\\.1b6 a function deleted with its",
+  "expect": "0.37.1b6 a function deleted with its categories: the label off everything"
+ },
+ {
+  "name": "board: Redo of an import leaves the function off the list (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "            onRedo: async () => { put(); if (!this._data.ui.current) this._data.ui.current = rec.idOf(lid); await this._loadRegistries(); },",
+  "replace": "            onRedo: async () => { if (!this._data.ui.current) this._data.ui.current = rec.idOf(lid); await this._loadRegistries(); },",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b6 an import",
+  "expect": "0.37.1b6 \\.\\.\\. redone: the same pieces under the new label"
+ },
+ {
+  "name": "board: a function made again names its old categories (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "        if (cats) L.categories = Object.fromEntries(Object.entries(cats).map(([sc, c]) => [sc, rec.idOf(c)]));",
+  "replace": "        if (cats) L.categories = cats;",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b6 a function made",
+  "expect": "0.37.1b6 \\.\\.\\. redone: made again under new ids, and the board"
+ },
+ {
+  "name": "static: a piece labelled past the change set (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "        const u = await this._label(id, c.label, true, true, rec);",
+  "replace": "        const u = await this._label(id, c.label, true, true, this._w);",
+  "suite": "static",
+  "expect": "0.37.1b6 the board changes Home Assistant only through a change set"
+ },
+ {
+  "name": "static: a piece labelled with no change set (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "            await this._label(n.key, label, false, false, rec);",
+  "replace": "            await this._label(n.key, label, false, false);",
+  "suite": "static",
+  "expect": "every _label\\(\\) names one"
+ },
+ {
+  "name": "static: an undo hook that labels (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/ui/builders.js",
+  "find": "        onRedo: () => { this._store.changed('cfg:'); setSpec(spec); },",
+  "replace": "        onRedo: () => { this._store.changed('cfg:'); setSpec(spec); return this._bldLabel(key, label, rec); },",
+  "suite": "static",
+  "expect": "no undo hook"
+ },
+ {
+  "name": "versions: what only a deleted version had is deleted with no undo step (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (done.length) this._itemsStep(",
+  "replace": "        if (false) this._itemsStep(",
+  "suite": "board-regress",
+  "only": "0\\.11\\.3 versions: deleting one",
+  "expect": "0.37.1b6 what only a deleted version had"
+ },
+ {
+  "name": "recorder: a step's before and after as accessors of its own, which V8 keeps with the board (0.37.1b6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    step.beforeOf = () => look(this._ids(rems));\n    step.afterOf = () => look(this._ids(adds));",
+  "replace": "    Object.defineProperty(step, 'before', { enumerable: true, get: () => look(this._ids(rems)) });\n    Object.defineProperty(step, 'after', { enumerable: true, get: () => look(this._ids(adds)) });",
+  "suite": "board-leak",
+  "expect": "L4 the"
  }
 ]

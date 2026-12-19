@@ -30,8 +30,8 @@ export const PARTS = {
   functions: {
     owns: ['_watch', '_fnIcon', '_fnColor'],
     offers: ['_captureMatch', '_captured', '_deleteFnDialog', '_deleteGo', '_deleteItemDialog', '_deleteItems',
-      '_dropCategories', '_endCapture', '_fnModal', '_hideFunction', '_isWatched', '_label', '_labelCount',
-      '_labelMany', '_labelStep', '_resumeCapture', '_rewatch', '_saveFn', '_takeOff', '_unlabel'],
+      '_endCapture', '_fnModal', '_hideFunction', '_isWatched', '_label', '_labelMany', '_labelNow', '_resumeCapture', '_rewatch',
+      '_saveFn', '_takeOff'],
   },
   manager: {
     owns: ['_mgr', '_pick'],
@@ -82,7 +82,8 @@ export const PARTS = {
   versions: {
     owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp', '_verDn', '_verDnGen', '_verOnDrawn'],
     offers: ['_openVersions', '_renderVersions', '_renderVtabs', '_restoreFn', '_verCfg', '_verFromUrl', '_verList',
-      '_verListAll', '_verMembers', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_verSnapshot', '_verWhen', '_vert'],
+      '_verListAll', '_verMembers', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_verSnapshot', '_verWhen',
+      '_vert'],
   },
   nodered: {
     owns: ['_nrCache', '_nrWait'],
@@ -146,7 +147,26 @@ export const PARTS = {
 
 // core: the board's shared state and its kernel (the store, the model, the canvas, the page). What the parts use of it
 export const CORE = {
-  offers: ['_addMenu', '_addMonitor', '_api', '_applyFocus', '_applyView', '_applyWhy', '_arrangeData', '_boxName', '_boxesNow', '_buttonEvent', '_canLabel', '_canLink', '_candOf', '_catGroups', '_categories', '_centerOn', '_checksOf', '_cleanLayouts', '_clearWorld', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_cluster', '_configChanged', '_countText', '_cxGo', '_delNow', '_describeTest', '_drawEdges', '_editItem', '_editOrOpen', '_ensureSelector', '_expText', '_fetchConfig', '_fieldHTML', '_fillTemplates', '_fit', '_fitK', '_fitLitbar', '_flt', '_flushSave', '_fmtState', '_fnCategories', '_fnConflicts', '_fnsOfKey', '_followRules', '_frameKeys', '_freeze', '_full', '_goOptions', '_goTo', '_haRunning', '_history', '_howDelete', '_identOf', '_impactFor', '_impactHtml', '_impactRead', '_impactWho', '_importGroup', '_isOn', '_itemId', '_keep', '_keepTest', '_known', '_layout', '_layoutMenu', '_layoutStep', '_leavePage', '_lensDraw', '_lensOf', '_linkKey', '_linkKinds', '_liveConfig', '_liveLayout', '_liveOf', '_loadRegistries', '_logicIds', '_lookedMissed', '_memRow', '_menu', '_menuAt', '_mkNode', '_mode', '_modeModal', '_moreInfo', '_nameClash', '_nameOf', '_noLabelWhy', '_nodeActs', '_nodeMoreItems', '_onDo', '_onNow', '_onOff', '_onRefDrop', '_open', '_openDrawer', '_openHeight', '_openItem', '_openTraces', '_openWidth', '_ownerCfg', '_pageDone', '_pageRefresh', '_pageSync', '_pageToBoard', '_place', '_placeUndo', '_prefill', '_promise', '_put', '_reachPrep', '_reached', '_readStoredConfig', '_rec', '_refreshStates', '_regNow', '_render', '_renderHeader', '_renderLegend', '_renderNodebar', '_renderRaw', '_resolveTargets', '_runFnDelete', '_runItemDelete', '_save', '_saveTool', '_saveView', '_scopeOf', '_scriptFields', '_select', '_selectFrame', '_setChecks', '_setEmpty', '_setFlt', '_setShow', '_sharedWhy', '_showBox', '_showPage', '_snap', '_snapFresh', '_snapFreshNote', '_stOf', '_stateHints', '_status', '_stepText', '_suggestName', '_syncTools', '_tagOf', '_targetEntities', '_toast', '_undo', '_undoThis', '_usesRead', '_valsOf', '_viewFor', '_visEdges', '_visibleKeys', '_ws', '_yamlWarn'],
+  offers: ['_addMenu', '_addMonitor', '_api', '_applyFocus', '_applyView', '_applyWhy', '_arrangeData', '_boxName',
+    '_boxesNow', '_buttonEvent', '_canLabel', '_canLink', '_candOf', '_catGroups', '_categories', '_centerOn',
+    '_checksOf', '_cleanLayouts', '_clearWorld', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_cluster',
+    '_configChanged', '_countText', '_cxGo', '_delNow', '_describeTest', '_drawEdges', '_editItem', '_editOrOpen',
+    '_ensureSelector', '_expText', '_fetchConfig', '_fieldHTML', '_fillTemplates', '_fit', '_fitK', '_fitLitbar',
+    '_flt', '_flushSave', '_fmtState', '_fnCategories', '_fnConflicts', '_fnsOfKey', '_followRules', '_frameKeys',
+    '_freeze', '_full', '_goOptions', '_goTo', '_haRunning', '_howDelete', '_identOf', '_impactFor', '_impactHtml',
+    '_impactRead', '_impactWho', '_importGroup', '_isOn', '_itemId', '_itemsStep', '_keep', '_keepTest', '_known',
+    '_layout', '_layoutMenu', '_layoutStep', '_leavePage', '_lensDraw', '_lensOf', '_linkKey', '_linkKinds',
+    '_liveConfig', '_liveLayout', '_liveOf', '_loadRegistries', '_logicIds', '_lookedMissed', '_memRow', '_menu',
+    '_menuAt', '_mkNode', '_mode', '_modeModal', '_moreInfo', '_nameClash', '_nameOf', '_noLabelWhy', '_nodeActs',
+    '_nodeMoreItems', '_onDo', '_onNow', '_onOff', '_onRefDrop', '_open', '_openDrawer', '_openHeight', '_openItem',
+    '_openTraces', '_openWidth', '_ownerCfg', '_pageDone', '_pageRefresh', '_pageSync', '_pageToBoard', '_place',
+    '_placeUndo', '_prefill', '_promise', '_put', '_reachPrep', '_reached', '_readStoredConfig', '_rec',
+    '_refreshStates', '_regNow', '_render', '_renderHeader', '_renderLegend', '_renderNodebar', '_renderRaw',
+    '_resolveTargets', '_runFnDelete', '_runItemDelete', '_save', '_saveTool', '_saveView', '_scopeOf',
+    '_scriptFields', '_select', '_selectFrame', '_setChecks', '_setEmpty', '_setFlt', '_setShow', '_sharedWhy',
+    '_showBox', '_showPage', '_snap', '_snapFresh', '_snapFreshNote', '_stOf', '_stateHints', '_status', '_stepText',
+    '_suggestName', '_syncTools', '_tagOf', '_targetEntities', '_toast', '_undo', '_undoThis', '_usesRead', '_valsOf',
+    '_viewFor', '_visEdges', '_visibleKeys', '_ws', '_yamlWarn'],
 };
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
@@ -190,9 +210,8 @@ export const USES = {
     debug: ['_dbgFollow', '_dbgOnly', '_dbgResume', '_dbgStates', '_dbgStop', '_loadRuns', '_openDebug'],
     diagnostics: ['_aboutModal', '_diagGo', '_diagModal'],
     explain: ['_txClosed'],
-    functions: ['_captureMatch', '_captured', '_deleteGo', '_deleteItemDialog', '_deleteItems', '_dropCategories',
-      '_endCapture', '_isWatched', '_label', '_labelCount', '_labelStep', '_resumeCapture', '_rewatch', '_saveFn',
-      '_takeOff', '_unlabel'],
+    functions: ['_captureMatch', '_captured', '_deleteGo', '_deleteItemDialog', '_deleteItems', '_endCapture',
+      '_isWatched', '_label', '_resumeCapture', '_rewatch', '_saveFn', '_takeOff'],
     health: ['_hhTrueTheirs'],
     inspector: ['_checksDraw', '_inspActs', '_inspBarRefresh', '_inspFnRefresh', '_inspFocus', '_inspFollow',
       '_inspOn', '_inspShow', '_inspWidth', '_sheetDown'],
@@ -239,11 +258,11 @@ export const USES = {
   },
   functions: {
     core: ['_addMenu', '_api', '_categories', '_clearWorld', '_closeMenu', '_closeModal', '_delNow',
-      '_ensureSelector', '_fnCategories', '_full', '_goOptions', '_history', '_howDelete', '_impactFor',
-      '_impactHtml', '_impactRead', '_impactWho', '_keep', '_layout', '_layoutMenu', '_leavePage', '_loadRegistries',
-      '_menu', '_menuAt', '_mode', '_modeModal', '_nameClash', '_nameOf', '_noLabelWhy', '_open', '_openDrawer',
-      '_pageSync', '_rec', '_renderHeader', '_runFnDelete', '_runItemDelete', '_save', '_scopeOf', '_setEmpty',
-      '_sharedWhy', '_snapFresh', '_snapFreshNote', '_tagOf', '_toast', '_undo', '_ws'],
+      '_ensureSelector', '_fnCategories', '_full', '_goOptions', '_howDelete', '_impactFor', '_impactHtml',
+      '_impactRead', '_impactWho', '_keep', '_layout', '_layoutMenu', '_leavePage', '_loadRegistries', '_menu',
+      '_menuAt', '_mode', '_modeModal', '_nameClash', '_nameOf', '_noLabelWhy', '_open', '_openDrawer', '_pageSync',
+      '_rec', '_renderHeader', '_runFnDelete', '_runItemDelete', '_save', '_scopeOf', '_setEmpty', '_sharedWhy',
+      '_snapFresh', '_snapFreshNote', '_tagOf', '_toast', '_undo', '_ws'],
     list: ['_fnName', '_renderList'],
   },
   health: {
@@ -387,10 +406,10 @@ export const USES = {
   },
   versions: {
     core: ['_api', '_boxName', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_fitLitbar', '_full',
-      '_howDelete', '_identOf', '_impactFor', '_impactRead', '_keep', '_layout', '_liveOf', '_loadRegistries',
-      '_menu', '_nameOf', '_onDo', '_onNow', '_onRefDrop', '_open', '_put', '_rec', '_regNow', '_save', '_sharedWhy',
-      '_snapFresh', '_snapFreshNote', '_tagOf', '_toast', '_ws', '_yamlWarn'],
-    functions: ['_deleteItems', '_label', '_takeOff'],
+      '_howDelete', '_identOf', '_impactFor', '_impactRead', '_itemsStep', '_keep', '_layout', '_liveOf',
+      '_loadRegistries', '_menu', '_nameOf', '_onDo', '_onNow', '_onRefDrop', '_open', '_put', '_rec', '_regNow',
+      '_save', '_sharedWhy', '_snapFresh', '_snapFreshNote', '_tagOf', '_toast', '_ws', '_yamlWarn'],
+    functions: ['_deleteItems', '_labelNow', '_takeOff'],
     inspector: ['_inspBarRefresh'],
     list: ['_fnName', '_renderList'],
     sandbox: ['_clearLit', '_openSandbox', '_sbxIntro', '_sbxOn'],

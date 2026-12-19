@@ -3,9 +3,17 @@
 // again (redo), and checked first: an undo whose item was changed somewhere else since (Home Assistant's editor,
 // another board) says so instead of overwriting it. The board turns a recorder into an undo step with step().
 //
-// What it can record: a config saved, a registry entry updated or made (labels, categories), a helper updated or
-// made, an automation turned on or off, a setup-flow helper's settings or a new one. Anything else (the board's own
-// data, a delete the restore engine takes back) is noted with note(): every undo step on the board is a recorder's.
+// What it can record: a config saved, a registry entry updated or made (labels, categories), a label or category
+// deleted with what has it, labels added to or taken off an entry, an entity filed under a category, a helper updated
+// or made, a helper's value, an automation turned on or off, a setup-flow helper's settings or a new one. Anything
+// else (the board's own data, a delete the restore engine takes back) is noted with note(): every undo step on the
+// board is a recorder's.
+//
+// (0.37.1b6, one undo path) Every change the board makes to Home Assistant is one of these writes; an undo step's own
+// hooks (onUndo, onRedo, a note's undo and redo) change only the board's own data. Something made by a write here
+// (a helper, a setup-flow entry, a script) is named for later writes by who it is (a target: made(), entity()), so on
+// Redo, when it is made again, they go to the new one; a label or category made again under a new id is followed the
+// same way (this.ids).
 import { canon } from './constants.js';
 import { isNotFound, isUnsure } from './link.js';
 import { errText } from './writer.js';
@@ -18,15 +26,32 @@ const ID_KEY = { entity: 'entity_id', device: 'device_id', area: 'area_id', floo
 // not have been made. Home Assistant saying no (an error with its code) is a write not made
 const unsure = isUnsure;
 const NOTHING = Symbol('not read');
+// (0.37.1b6) what a step was before and is after, read as it is now (a label made again has another id): a function
+// beforeOf/afterOf when it follows ids, else the value. Never an accessor defined on the step: V8 keeps the first such
+// getter (and through it its Recorder and the board) in the shape it shares with every step made at that place, so a
+// board taken off the page was never let go
+const B = (s) => (typeof s.beforeOf === 'function' ? s.beforeOf() : s.before);
+const A = (s) => (typeof s.afterOf === 'function' ? s.afterOf() : s.after);
+// an undo step: its label read through labelOf when it follows a label made again (on the prototype, so no step has an
+// accessor of its own; see above)
+class UndoStep {
+  get label() { return typeof this.labelOf === 'function' ? this.labelOf() : this.labelIs; }
+  set label(v) { this.labelIs = v; this.labelOf = null; }
+}
 // the Recorder's writes: while one is in hand the change set isn't finished
-const WRITES = ['saveConfig', 'registry', 'relabel', 'helper', 'service', 'flowWrite', 'flowCreate'];
+const WRITES = ['saveConfig', 'registry', 'relabel', 'refile', 'helper', 'setValue', 'service', 'flowWrite', 'flowCreate'];
 // how long an automation's new state is waited for after it was switched, and how often it is looked at
 export const SWITCH_WAIT_MS = 2000, SWITCH_LOOK_MS = 100;
 // how long a change set that holds a write may be left, with none in hand, before the board makes it an undo step
 // itself (core's _recSweep: no write without Undo because its caller never got to recording it)
 export const REC_IDLE_MS = 8000;
+// how long something just made is waited for in the registry before a write to it (it is registered a moment after)
+export const TARGET_WAIT_MS = 10000;
 // a label's own settings, as compared and made again
 const LABEL_FIELDS = ['name', 'icon', 'color', 'description'];
+const gone = (what) => Object.assign(new Error(`${what} isn't there, so it wasn't changed`), { code: 'gone' });
+// a helper's value, as its state reads and as it is set (the values Tune's settings take)
+const VALUE_DOMAINS = ['input_number', 'input_datetime'];
 const labelLook = (l) => (l ? Object.fromEntries(LABEL_FIELDS.map((k) => [k, l[k] ?? null])) : 'gone');
 
 // a write made on what the caller read (`on`): refused when that isn't what's there now
@@ -75,8 +100,39 @@ export class Recorder {
     // are read through this map (old id → the id it has now)
     this.ids = new Map();
   }
-  _ids(v) { return Array.isArray(v) ? v.map((x) => (typeof x === 'string' && this.ids.has(x) ? this.ids.get(x) : x)) : v; }
-  _mapped(o) { return o && Array.isArray(o.labels) ? Object.assign({}, o, { labels: this._ids(o.labels) }) : o; }
+  // (0.37.1b6) categories too: a category made again has a new id as a label does
+  idOf(x) { return typeof x === 'string' && this.ids.has(x) ? this.ids.get(x) : x; }
+  _ids(v) { return Array.isArray(v) ? v.map((x) => this.idOf(x)) : v; }
+  _mapped(o) {
+    if (!o) return o;
+    let out = o;
+    if (Array.isArray(o.labels)) out = Object.assign({}, out, { labels: this._ids(o.labels) });
+    if (o.categories && typeof o.categories === 'object') out = Object.assign({}, out, { categories: Object.fromEntries(Object.entries(o.categories).map(([k, v]) => [k, this.idOf(v)])) });
+    return out;
+  }
+
+  // ---- targets (0.37.1b6): an entity named by who it is, found in the registry each time a write is applied. A string
+  // is an entity id as it is; a target is { find(ms), name }. made(): the entity of what this change set made last (a
+  // helper, a setup-flow entry), whatever id it has now (Redo makes it again under another); entity(test): the one
+  // entity the test picks (a script or automation saved under an id the board chose)
+  entity(test, name = 'what was made') { return { target: true, name, find: (ms) => this.w.find(test, ms) }; }
+  made(extra, name) {
+    const s = [...this.steps].reverse().find((x) => x.who);
+    if (!s) return null;
+    return this.entity((x) => s.who(x) && (!extra || extra(x)), name);
+  }
+  async _at(t, ms) {
+    if (typeof t === 'string') return t;
+    const e = t ? await t.find(ms) : null;
+    return e ? e.entity_id : null;
+  }
+  // the entity id a target has now (waited for: it may be registered a moment after it was made); a string as it is
+  idNow(t) { return this._at(t, TARGET_WAIT_MS); }
+  // (0.37.1b6) a write to something this change set made, taken back with it: while it is taken back the thing it
+  // was made to is gone (Undo deleted it), which is as the step was left; Redo makes it again first. Gone at any other
+  // time (or a thing named by its entity id) is a change
+  _goneWant(t, step) { return typeof t !== 'string' && step.back ? B(step) : null; }
+  _whoName(t) { return typeof t === 'string' ? t : (t && t.name) || 'what was made'; }
 
   // ---- what's there now (each null when there's nothing). strict (0.23.1): read before a write, so only Home
   // Assistant saying it isn't there counts as nothing; any other failure refuses the write, because an undo built on
@@ -98,9 +154,9 @@ export class Recorder {
       if (!unsure(e)) throw e;
       let now = NOTHING;
       try { now = await step.now(); } catch (x) { now = NOTHING; }
-      if (now !== NOTHING && canon(now) === canon(step.before)) throw e;
+      if (now !== NOTHING && canon(now) === canon(B(step))) throw e;
       this._push(step);
-      if (now !== NOTHING && canon(now) === canon(step.after)) return undefined;
+      if (now !== NOTHING && canon(now) === canon(A(step))) return undefined;
       throw Object.assign(new Error(`Home Assistant didn't answer (${errText(e)}), so whether the change was made isn't known. Undo puts back what was there, if it was made.`), { code: 'unknown_outcome', cause: e });
     }
   }
@@ -146,7 +202,7 @@ export class Recorder {
       now: () => this._cfg(dom, id), before, after: cfg,
     }, () => this.w.saveConfig(dom, id, cfg));
   }
-  async registry(reg, op, data) {
+  async registry(reg, op, data, opt = {}) {
     if (op === 'update') {
       const fields = Object.keys(data).filter((k) => k !== ID_KEY[reg] && !(reg === 'category' && (k === 'scope' || k === 'category_id')));
       const was = await this._entry(reg, data, true);
@@ -164,8 +220,8 @@ export class Recorder {
         now: async () => pick(await this._entry(reg, data)),
       };
       // what it was and what it left, read through the label ids as they are now
-      Object.defineProperty(step, 'before', { enumerable: true, get: () => pick(this._mapped(before)) });
-      Object.defineProperty(step, 'after', { enumerable: true, get: () => pick(this._mapped(data)) });
+      step.beforeOf = () => pick(this._mapped(before));
+      step.afterOf = () => pick(this._mapped(data));
       return this._written(step, () => this.w.registry(reg, op, data));
     }
     // (0.36.0) a label deleted (Home Assistant takes it off everything that has it, so a merge moves those first):
@@ -173,6 +229,11 @@ export class Recorder {
     // change set follows (this.ids); made again by deleting it under the id it has then. (0.36.1) Deleted only while
     // nothing has it and it's as it was: checked from a fresh read at the moment it's deleted, the first time and on
     // every redo, so a holder added meanwhile (here or elsewhere) is never stripped of it
+    // (0.37.1b6) a label deleted while things have it (a function deleted: Home Assistant takes it off them): what has
+    // it is noted. Undo makes it again (the rest of the change set follows its new id) and puts it back on each of
+    // those still there; Redo deletes it again only while nothing new has it and it is as Undo made it
+    if (op === 'delete' && reg === 'label' && opt.strip) return this._stripLabel(data.label_id);
+    if (op === 'delete' && reg === 'category' && opt.strip) return this._stripCategory(data.scope, data.category_id);
     if (op === 'delete' && reg === 'label') {
       const was = await this._entry('label', data, true);
       if (!was) throw new Error(`a recorder can't take back deleting label ${data.label_id}: it isn't there`);
@@ -189,17 +250,34 @@ export class Recorder {
     }
     if (op === 'create' && (reg === 'label' || reg === 'category')) {
       const made = await this.w.registry(reg, op, data);
+      const first = reg === 'label' ? made.label_id : made.category_id;
       const s = {
         result: made,
-        id: reg === 'label' ? made.label_id : made.category_id,
+        id: first,
         // (0.36.1) a label made is taken back only while nothing has it and it's as it was made
+        // (0.37.1b6) a category too: only while nothing is filed under it (Home Assistant would take it off them)
         undo: async () => {
           if (reg === 'label') await this._labelFree(s.id, data);
+          else await this._categoryFree(data.scope, s.id);
           return this.w.registry(reg, 'delete', reg === 'label' ? { label_id: s.id } : { scope: data.scope, category_id: s.id });
         },
-        redo: async () => { const again = await this.w.registry(reg, 'create', data); s.id = reg === 'label' ? again.label_id : again.category_id; },
-        now: async () => ((await this._entry(reg, reg === 'label' ? { label_id: s.id } : { scope: data.scope, category_id: s.id })) ? 'there' : 'gone'),
-        before: 'gone', after: 'there',
+        // (0.37.1b6) made again under a new id: the rest of the change set follows it
+        redo: async () => { const again = await this.w.registry(reg, 'create', data); s.id = reg === 'label' ? again.label_id : again.category_id; this.ids.set(first, s.id); },
+        // (0.37.1b6) made (as this left it): it is there, and, to be taken back, nothing has it or is filed under it but
+        // what this change set gave it (Undo would be refused part way: what came before it was undone already). Taken
+        // back: still gone, and nothing has its name (Redo couldn't make it again)
+        check: async (dir) => {
+          const e = await this._entry(reg, reg === 'label' ? { label_id: s.id } : { scope: data.scope, category_id: s.id });
+          if (s.back) return !e && !(await this._named(reg, data));
+          if (!e || dir !== 'undo') return !!e;
+          if (reg === 'label') {
+            if (JSON.stringify(labelLook(e)) !== JSON.stringify(labelLook(data))) return false;
+            const given = await this._given(first), has = await this._holders(s.id);
+            return Object.entries(has).every(([r, ids]) => ids.every((x) => given[r].has(x)));
+          }
+          const filed = await this._filed(first, data.scope);
+          return (await this._filedUnder(data.scope, s.id)).every((x) => filed.has(x));
+        },
       };
       return this._push(s);
     }
@@ -209,31 +287,36 @@ export class Recorder {
   // time it's applied (now, on undo, on redo) the entry is read fresh and only these labels change, so labels given
   // to it meanwhile, here or elsewhere, are kept. Only what actually changes is recorded (a label it already had
   // isn't taken off by undo); null, and nothing written, when nothing would change
+  // (0.37.1b6) id may be a target (an entity made in this change set, found by who it is each time)
   async relabel(reg, id, add = [], remove = []) {
-    const key = { [ID_KEY[reg]]: id };
-    const was = await this._entry(reg, key, true);
-    if (!was) throw Object.assign(new Error(`${reg} ${id} isn't there, so its labels weren't changed`), { code: 'gone' });
+    const keyOf = (x) => ({ [ID_KEY[reg]]: x }), who = `${reg} ${this._whoName(id)}`;
+    const at = (ms) => this._at(id, ms);
+    const id0 = await at(TARGET_WAIT_MS);
+    const was = id0 ? await this._entry(reg, keyOf(id0), true) : null;
+    if (!was) throw gone(`${who}`);
     const had = new Set(was.labels || []);
-    const adds = add.filter((x) => !had.has(x)), rems = remove.filter((x) => had.has(x));
+    const adds = this._ids(add).filter((x) => !had.has(x)), rems = this._ids(remove).filter((x) => had.has(x));
     if (!adds.length && !rems.length) return null;
     const apply = async (plus, minus) => {
-      const e = await this._entry(reg, key, true);
-      if (!e) throw Object.assign(new Error(`${reg} ${id} isn't there, so its labels weren't changed`), { code: 'gone' });
+      const cur = await at(TARGET_WAIT_MS);
+      const e = cur ? await this._entry(reg, keyOf(cur), true) : null;
+      if (!e) throw gone(who);
       const P = this._ids(plus), M = new Set(this._ids(minus));
       const labels = (e.labels || []).filter((x) => !M.has(x));
       P.forEach((x) => { if (!labels.includes(x)) labels.push(x); });
       if (labels.length === (e.labels || []).length && labels.every((x) => (e.labels || []).includes(x))) return null;
-      return this.w.registry(reg, 'update', Object.assign({}, key, { labels }));
+      return this.w.registry(reg, 'update', Object.assign({}, keyOf(cur), { labels }));
     };
     // compared on these labels only: has each, or not
     const look = (labels) => Object.fromEntries(this._ids(adds.concat(rems)).map((x) => [x, (labels || []).includes(x)]));
     const step = {
+      gives: { reg, labels: adds, at: () => at(0) },
       undo: () => apply(rems, adds),
       redo: () => apply(adds, rems),
-      now: async () => { const e = await this._entry(reg, key); return e ? look(e.labels) : null; },
+      now: async () => { const cur = await at(0); const e = cur ? await this._entry(reg, keyOf(cur)) : null; return e ? look(e.labels) : this._goneWant(id, step); },
     };
-    Object.defineProperty(step, 'before', { enumerable: true, get: () => look(this._ids(rems)) });
-    Object.defineProperty(step, 'after', { enumerable: true, get: () => look(this._ids(adds)) });
+    step.beforeOf = () => look(this._ids(rems));
+    step.afterOf = () => look(this._ids(adds));
     return this._written(step, () => apply(adds, rems));
   }
   // (0.36.1) a label may be deleted only while nothing has it (entities, devices, areas: read now) and it's as it was
@@ -247,6 +330,164 @@ export class Recorder {
     const lists = await Promise.all(['entity', 'device', 'area'].map((r) => this._read(true, `the ${r} registry`, () => this.link.ask({ type: `config/${r}_registry/list` }, { optional: 'read to compare, nothing changed' }))));
     const n = lists.reduce((sum, list) => sum + (list || []).filter((x) => (x.labels || []).includes(lid)).length, 0);
     if (n) throw Object.assign(new Error(`label "${lab.name || lid}" is on ${n} item${n === 1 ? '' : 's'} now, so it wasn't deleted`), { code: 'label_in_use' });
+  }
+  // (0.37.1b6) an entity filed under a category (a function's): only when it has none in that scope, so one filed
+  // elsewhere is left where it is; Undo takes it out while it's still there, Redo files it again only while it has
+  // none. null, and nothing written, when it has one already. target: an entity id, or a target
+  async refile(target, scope, category) {
+    const who = this._whoName(target), at = (ms) => this._at(target, ms);
+    const read = async (ms, strict) => { const cur = await at(ms); return cur ? this._entry('entity', { entity_id: cur }, strict) : null; };
+    const e0 = await read(TARGET_WAIT_MS, true);
+    if (!e0) throw gone(who);
+    if ((e0.categories || {})[scope]) return null;
+    const apply = async (file) => {
+      const e = await read(TARGET_WAIT_MS, true);
+      if (!e) throw gone(who);
+      const has = (e.categories || {})[scope] ?? null, cat = this.idOf(category);
+      if (file ? has : has !== cat) return null;
+      return this.w.registry('entity', 'update', { entity_id: e.entity_id, categories: { [scope]: file ? cat : null } });
+    };
+    const step = {
+      files: { scope, category, at: () => at(0) },
+      undo: () => apply(false),
+      redo: () => apply(true),
+      now: async () => { const e = await read(0, false); return e ? ((e.categories || {})[scope] ?? null) : typeof target !== 'string' && step.back ? B(step) : 'gone'; },
+      before: null,
+    };
+    step.afterOf = () => this.idOf(category);
+    return this._written(step, () => apply(true));
+  }
+  // (0.37.1b6) what has a label now: { entity: [entity ids], device: [ids], area: [ids] }, read strictly
+  async _holders(lid) {
+    const out = {};
+    for (const r of ['entity', 'device', 'area']) {
+      const list = await this._read(true, `the ${r} registry`, () => this.link.ask({ type: `config/${r}_registry/list` }, { optional: 'read to compare, nothing changed' }));
+      out[r] = (list || []).filter((x) => (x.labels || []).includes(lid)).map((x) => x[ID_KEY[r]] || x.id);
+    }
+    return out;
+  }
+  async _labelNamed(name) {
+    const list = await this._read(false, 'the labels', () => this.link.ask({ type: 'config/label_registry/list' }, { optional: 'read to compare, nothing changed' }));
+    return (list || []).find((l) => String(l.name).toLowerCase() === String(name).toLowerCase()) || null;
+  }
+  async _named(reg, data) {
+    if (reg === 'label') return !!(await this._labelNamed(data.name));
+    const list = await this._read(false, 'the categories', () => this.link.ask({ type: 'config/category_registry/list', scope: data.scope }, { optional: 'read to compare, nothing changed' }));
+    return (list || []).some((c) => String(c.name).toLowerCase() === String(data.name).toLowerCase());
+  }
+  // (0.37.1b6) what this change set gave a label (its relabel steps not taken back), and filed under a category (its
+  // refile steps), by who each is now: { entity, device, area } of Sets; a Set of entity ids
+  async _given(lid) {
+    const out = { entity: new Set(), device: new Set(), area: new Set() };
+    for (const x of this.steps) {
+      if (x.back || !x.gives || !x.gives.labels.includes(lid)) continue;
+      const id = await x.gives.at();
+      if (id) out[x.gives.reg].add(id);
+    }
+    return out;
+  }
+  async _filed(cid, scope) {
+    const out = new Set();
+    for (const x of this.steps) {
+      if (x.back || !x.files || x.files.category !== cid || x.files.scope !== scope) continue;
+      const id = await x.files.at();
+      if (id) out.add(id);
+    }
+    return out;
+  }
+  async _stripLabel(lid) {
+    const was = await this._entry('label', { label_id: lid }, true);
+    if (!was) throw gone(`label ${lid}`);
+    const fields = Object.fromEntries(LABEL_FIELDS.filter((k) => was[k] != null).map((k) => [k, was[k]]));
+    const had = await this._holders(lid);
+    const result = await this.w.registry('label', 'delete', { label_id: lid });
+    const cur = () => this.idOf(lid);
+    const s = {
+      result,
+      undo: async () => {
+        // (an Undo that stopped after making it again carries on with what had it)
+        if (!s.again || !(await this._entry('label', { label_id: cur() }, true))) {
+          const again = await this.w.registry('label', 'create', fields);
+          this.ids.set(lid, again.label_id);
+          s.again = true;
+        }
+        for (const [r, ids] of Object.entries(had)) {
+          for (const x of ids) {
+            const e = await this._entry(r, { [ID_KEY[r]]: x }, true);
+            if (!e || (e.labels || []).includes(cur())) continue;
+            await this.w.registry(r, 'update', { [ID_KEY[r]]: x, labels: (e.labels || []).concat([cur()]) });
+          }
+        }
+      },
+      redo: async () => {
+        if (!(await s.check('redo'))) throw Object.assign(new Error(`label "${fields.name || lid}" was changed or given to something else since, so it wasn't deleted`), { code: 'changed_elsewhere' });
+        s.again = false;
+        return this.w.registry('label', 'delete', { label_id: cur() });
+      },
+      // deleted (as this left it): it is still gone, and, to be made again, no label has its name; taken back: it is as
+      // Undo made it, and nothing has it that didn't when it was deleted
+      check: async (dir) => {
+        const lab = await this._entry('label', { label_id: cur() });
+        // (an Undo that stopped after making it again: it is there, as made, and the rest of Undo carries on)
+        if (!s.back && s.again) return !!lab && JSON.stringify(labelLook(lab)) === JSON.stringify(labelLook(fields));
+        if (!s.back) return !lab && (dir !== 'undo' || !(await this._labelNamed(fields.name)));
+        if (!lab || JSON.stringify(labelLook(lab)) !== JSON.stringify(labelLook(fields))) return false;
+        const now = await this._holders(cur());
+        return Object.entries(now).every(([r, ids]) => ids.every((x) => (had[r] || []).includes(x)));
+      },
+    };
+    return this._push(s);
+  }
+  // (0.37.1b6) a category of a scope: its entry, and what is filed under it now
+  async _category(scope, cid) { return this._entry('category', { scope, category_id: cid }, true); }
+  async _filedUnder(scope, cid) {
+    const list = await this._read(true, 'the entity registry', () => this.link.ask({ type: 'config/entity_registry/list' }, { optional: 'read to compare, nothing changed' }));
+    return (list || []).filter((e) => (e.categories || {})[scope] === cid).map((e) => e.entity_id);
+  }
+  async _categoryFree(scope, cid) {
+    const n = (await this._filedUnder(scope, cid)).length;
+    if (n) throw Object.assign(new Error(`a category has ${n} item${n === 1 ? '' : 's'} filed under it now, so it wasn't deleted`), { code: 'category_in_use' });
+  }
+  async _stripCategory(scope, cid) {
+    const was = await this._category(scope, cid);
+    if (!was) throw gone(`category ${cid}`);
+    const fields = Object.fromEntries(['name', 'icon'].filter((k) => was[k] != null).map((k) => [k, was[k]]));
+    const had = await this._filedUnder(scope, cid);
+    const result = await this.w.registry('category', 'delete', { scope, category_id: cid });
+    const cur = () => this.idOf(cid);
+    const named = async () => {
+      const list = await this._read(false, 'the categories', () => this.link.ask({ type: 'config/category_registry/list', scope }, { optional: 'read to compare, nothing changed' }));
+      return (list || []).some((c) => String(c.name).toLowerCase() === String(fields.name).toLowerCase());
+    };
+    const s = {
+      result,
+      undo: async () => {
+        if (!s.again || !(await this._category(scope, cur()))) {
+          const again = await this.w.registry('category', 'create', Object.assign({ scope }, fields));
+          this.ids.set(cid, again.category_id);
+          s.again = true;
+        }
+        // filed again, each still there and filed nowhere else in that scope meanwhile
+        for (const id of had) {
+          const e = await this._entry('entity', { entity_id: id }, true);
+          if (!e || (e.categories || {})[scope]) continue;
+          await this.w.registry('entity', 'update', { entity_id: id, categories: { [scope]: cur() } });
+        }
+      },
+      redo: async () => {
+        if (!(await s.check('redo'))) throw Object.assign(new Error(`a category was changed or had something filed under it since, so it wasn't deleted`), { code: 'changed_elsewhere' });
+        s.again = false;
+        return this.w.registry('category', 'delete', { scope, category_id: cur() });
+      },
+      check: async (dir) => {
+        const c = await this._entry('category', { scope, category_id: cur() });
+        if (!s.back && s.again) return !!c && ['name', 'icon'].every((k) => (c[k] ?? null) === (fields[k] ?? null));
+        if (!s.back) return !c && (dir !== 'undo' || !(await named()));
+        if (!c || ['name', 'icon'].some((k) => (c[k] ?? null) !== (fields[k] ?? null))) return false;
+        return (await this._filedUnder(scope, cur())).every((x) => had.includes(x));
+      },
+    };
+    return this._push(s);
   }
   async helper(dom, op, data, opt = {}) {
     const hid = data[dom + '_id'];
@@ -271,6 +512,8 @@ export class Recorder {
       const look = (x) => { if (!x) return null; const o = Object.assign({}, x); delete o.id; return o; };
       const s = {
         result: made, id: made && made.id,
+        // (0.37.1b6) its entity, whatever id it has now (made(): later writes to it follow it when Redo makes it again)
+        who: (x) => x.platform === dom && String(x.unique_id) === String(s.id),
         undo: () => this.w.helper(dom, 'delete', { [dom + '_id']: s.id }),
         redo: async () => { const again = await this.w.helper(dom, 'create', data); s.id = again && again.id; s.after = look(again); },
         now: async () => look(await this._helper(dom, s.id)), before: null, after: look(made),
@@ -278,6 +521,34 @@ export class Recorder {
       return this._push(s);
     }
     throw new Error(`a recorder can't take back ${dom} ${op}`);
+  }
+  // (0.37.1b6) a helper's value set (a setting's: an input_number or input_datetime). target: an entity id, or a target
+  // (a helper this change set made). What is recorded is the state it had and the state it has once set (its state
+  // arrives as an event of its own: given a moment); compared as states
+  async setValue(target, v) {
+    const who = this._whoName(target), at = (ms) => this._at(target, ms);
+    const eid = await at(TARGET_WAIT_MS);
+    if (!eid) throw gone(who);
+    const dom = eid.split('.')[0];
+    if (!VALUE_DOMAINS.includes(dom)) throw new Error(`a recorder can't take back setting the value of ${eid}`);
+    const stateOf = (id) => (this.state(id) || {}).state ?? null;
+    const set = async (x) => {
+      const id = await at(TARGET_WAIT_MS);
+      if (!id) throw gone(who);
+      return dom === 'input_datetime' ? this.w.service('input_datetime', 'set_datetime', { entity_id: id, time: x })
+        : this.w.service('input_number', 'set_value', { entity_id: id, value: +x });
+    };
+    const before = stateOf(eid);
+    const step = {
+      undo: () => (before == null ? null : set(before)),
+      redo: () => set(v),
+      now: async () => { const id = await at(0); return id ? stateOf(id) : this._goneWant(target, step); },
+      before,
+    };
+    const result = await this._written(step, () => set(v));
+    for (let waited = 0; waited < SWITCH_WAIT_MS && stateOf(eid) === before && String(before) !== String(v); waited += SWITCH_LOOK_MS) await this.pause(SWITCH_LOOK_MS);
+    step.after = stateOf(eid);
+    return result;
   }
   // an automation turned on or off (one entity id or a list): taken back to what each was.
   // (0.37.1, N30, N40) What is recorded is what happened to each, not what was asked: the service's answer says
@@ -391,6 +662,7 @@ export class Recorder {
     };
     const s = {
       result: made, id: made && made.result && made.result.entry_id,
+      who: (x) => x.config_entry_id === s.id,
       undo: () => this.w.deleteEntry(s.id),
       redo: async () => { const again = await this.w.flowCreate(handler, step, body); s.id = again && again.result && again.result.entry_id; s.result = again; s.after = s.id ? await look(s.id).catch(() => 'there') : 'there'; },
       now: () => look(s.id), before: null, after: 'there',
@@ -431,7 +703,7 @@ export class Recorder {
   async unchanged(dir) {
     for (const s of this.steps) {
       if (s.check) { if (!(await s.check(dir))) return false; continue; }
-      const want = s.back ? s.before : s.after;
+      const want = s.back ? B(s) : A(s);
       if (want === undefined) continue;  // a note with nothing to check that way
       if (canon(await s.now()) !== canon(want)) return false;
     }
@@ -441,16 +713,15 @@ export class Recorder {
   // (label: the function's label, or a property descriptor whose getter gives it)
   step({ label, text, onUndo, onRedo }) {
     this.stepped = true;
-    const st = {
+    const st = Object.assign(new UndoStep(), {
       text,
       // (0.36.2) a step the board may keep in its history after Undo or Redo stopped partway: doing it again carries on
       resumable: true,
       check: (dir) => this.unchanged(dir),
       undo: async () => { await this.undo(); if (onUndo) await onUndo(); },
       redo: async () => { await this.redo(); if (onRedo) await onRedo(); },
-    };
-    if (label && typeof label === 'object' && ('get' in label || 'value' in label)) Object.defineProperty(st, 'label', Object.assign({ enumerable: true }, label.get ? { get: label.get } : { value: label.value }));
-    else st.label = label;
+    });
+    if (label && typeof label === 'object' && ('get' in label || 'value' in label)) { if (label.get) st.labelOf = label.get; else st.label = label.value; } else st.label = label;
     return st;
   }
 }

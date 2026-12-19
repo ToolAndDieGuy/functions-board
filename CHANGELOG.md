@@ -1,13 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **One way to undo.** Every change the board makes to Home Assistant now goes through the same undo machinery, which
+  reads before it writes, checks before each Undo or Redo, carries on from where an Undo stopped, and follows a label or
+  category made again under a new ID. Before, making, importing and deleting functions, adding and removing pieces, a
+  setting's value, and the labels of things made by Make this a setting, Template Studio and the builders each wrote
+  their own Undo. About half of the Undo bugs found in this release were in those copies.
+
+### Fixed
+
+- **Undo of deleting a function** said nothing when it couldn't put a label or category back (it ignored the error), and
+  could leave a restored item with the old, deleted label ID beside the new one. It now stops and says so, and Undo
+  again carries on; a restored item gets the label and categories under their new IDs.
+- **Redo of deleting a function** took the label off anything given it since Undo. It now asks first.
+- **Redo of an import** ran the import again, so it could label other pieces than the first time. It now does exactly
+  what was undone.
+
 ## 0.37.1b5 (2026-12-19)
 
 ### Fixed
 
 - **Undo and Redo.** Turning an automation on or off from its box can now be undone. Redo after undoing "Make this a
   setting" always said the helper had been changed somewhere else; it now makes the helper again with its value and
-  the function's label. Undoing a function's delete no longer stops part way when the list of areas can't be read
-  at that moment.
+  the function's label. Undoing a function's delete when the list of areas couldn't be read stopped part way, and Undo
+  again made its label a second time; it now carries on from where it stopped.
 - **Deleting several items at once** (a function with its items) refused a script that one of the automations being
   deleted calls when the script came first in the list. What another of them uses now waits for it, whatever the
   order.

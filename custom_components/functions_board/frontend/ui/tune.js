@@ -1,4 +1,4 @@
-import { isIdentity, actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, SEC_KIND, section, seg, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneLine, tuneLineParts, tuneMain, tuneNorm, tuneOffered, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, tuneUnit, uid, sigMoved, tuneCarry } from '../lib/index.js';
+import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, SEC_KIND, section, seg, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneLine, tuneLineParts, tuneMain, tuneNorm, tuneOffered, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, tuneUnit, uid, sigMoved, tuneCarry } from '../lib/index.js';
 
 // how many of a part's values the function's Tune shows before any is pinned
 const TUNE_MAIN = 4;
@@ -1472,11 +1472,6 @@ export const tunePart = {
       return `<div class="tfld tset" ${fp}><span class="tfl"><span class="fbl">${word} ${tag(T('set_live'), 'blue')}</span><span class="tctx">${sub}</span>${why ? `<span class="tctx">${why}</span>` : ''}</span>`
         + `<span class="tctlw"><span class="fbfld tlivew">${ctl}</span></span><span class="tsetacts">${unset}</span></div>`;
     },
-    // a setting's helper given a value (the only services Tune calls: a value the person set, or the one a setting starts at)
-    _tuneSetHelper(eid, v) {
-      if (eid.startsWith('input_datetime.')) return this._w.service('input_datetime', 'set_datetime', { entity_id: eid, time: v });
-      return this._w.service('input_number', 'set_value', { entity_id: eid, value: +v });
-    },
     // a setting's value changed and let go: set live through the gateway, one Undo step
     async _tuneLive(el) {
       const eid = el.dataset.eid, dom = eid.split('.')[0], st = this._hass.states[eid], c = this._tune.cur;
@@ -1485,12 +1480,11 @@ export const tunePart = {
       const v = dom === 'input_datetime' ? settingValue(plan, el.value) : +el.value;
       const was = dom === 'input_datetime' ? st.state : +st.state;
       if (String(v) === String(was) || (dom !== 'input_datetime' && !Number.isFinite(v))) return;
-      const set = (x) => this._tuneSetHelper(eid, x);
       const name = (st.attributes && st.attributes.friendly_name) || eid, label = c && c.label;
-      try { await set(v); } catch (e) { this._toast(T('set_live_err', { name, e: errText(e) })); el.value = String(was); return; }
-      const rec = this._rec();
-      rec.note({ now: async () => { const s2 = this._hass.states[eid]; return s2 ? (dom === 'input_datetime' ? s2.state : +s2.state) : null; }, before: was, after: v, undo: () => set(was), redo: () => set(v) });
-      this._keep(rec, { label, text: T('set_live_step', { name, v: String(v) }) });
+      // (0.37.1b6, one undo path) a helper's value is a Recorder write (setValue): compared as its state
+      const rec = this._rec(), text = T('set_live_step', { name, v: String(v) });
+      try { await rec.setValue(eid, v); } catch (e) { this._keep(rec, { label, text }); this._toast(T('set_live_err', { name, e: errText(e) })); el.value = String(was); return; }
+      this._keep(rec, { label, text });
       this._toast(T('set_live_done', { name, v: String(v) + (st.attributes.unit_of_measurement ? ' ' + st.attributes.unit_of_measurement : '') }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     // the places a Make this a setting or Make it fixed again acts on: one value, or every place of a linked set
@@ -1606,16 +1600,16 @@ export const tunePart = {
         if (moved.length) { moved.forEach((t) => { t.stale = true; }); S.mk = null; this._tuneDraw(); return; }
         const data = Object.assign({}, mk.form, { name });
         if (!data.unit_of_measurement) delete data.unit_of_measurement;
-        const made = await rec.helper(dom, 'create', data);
+        await rec.helper(dom, 'create', data);
         // (0.36.6, D33) the entity Home Assistant made for it, by what it is (its helper's id), not a guess at its entity
         // id: one taken already gets another. Not there: the configs aren't touched (Undo takes the helper back)
-        const ent = await this._w.find((e) => isIdentity(e, dom, dom, made.id));
-        if (!ent || !ent.entity_id) throw Object.assign(new Error(T('set_not_found')), { code: 'not_found' });
-        eid = ent.entity_id;
-        await this._tuneSetHelper(eid, settingValue(mk.plan, mk.v));
-        // (0.37.1b5) labelled outside the change set, as Template Studio's new helper is: Undo deletes the helper and its
-        // entity with it, and a label step for that entity made Redo say it was changed elsewhere (it can't be read)
-        await this._label(eid, c.label, true, true);
+        // (0.37.1b6, one undo path) its value and label in the same change set, on the helper by who it is (a target):
+        // Redo makes it again and they go to that one (Redo's own hook did, outside any check)
+        const t = rec.made(null, name);
+        eid = await rec.idNow(t);
+        if (!eid) throw Object.assign(new Error(T('set_not_found')), { code: 'not_found' });
+        await rec.setValue(t, settingValue(mk.plan, mk.v));
+        await this._label(t, c.label, true, true, rec);
         for (const [k, cfg] of this._tuneMkConfigs(eid)) {
           const t = this._tuneItemOf(k);
           await rec.saveConfig(t.dom, t.id, cfg, { on: t.base });
@@ -1625,16 +1619,7 @@ export const tunePart = {
       } catch (e) { err = e; }
       // (0.36.11, J07) whenever anything was written, the helper alone included: its entity not found in time left it
       // there with no step to take it back
-      // (0.37.1b5) Redo makes the helper again at Home Assistant's start (an input_number at its least): the value it
-      // was given goes back on it, as it did the first time
-      const val = settingValue(mk.plan, mk.v), made0 = rec.steps[0];
-      const onRedo = async () => {
-        const e = made0 && made0.id != null ? await this._w.find((x) => isIdentity(x, dom, dom, made0.id), 6000) : null;
-        if (!e || !e.entity_id) return;
-        await this._tuneSetHelper(e.entity_id, val);
-        await this._label(e.entity_id, c.label, true, true);
-      };
-      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }), onRedo });
+      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }) });
       S.mk = null;
       if (S.cur === c && this._dw.is('tune')) this._tuneDraw();
       if (err) this._toast(T('set_err', { name, e: errText(err) }), rec.steps.length ? [{ text: T('undo'), fn: () => this._undo() }] : []);

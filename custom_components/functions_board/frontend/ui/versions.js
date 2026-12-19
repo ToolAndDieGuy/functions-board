@@ -365,6 +365,8 @@ export const versionsPart = {
       const said = [];
       if (also.length) {
         const { done, failed } = await this._deleteItems(also);
+        // (0.37.1b6) an undo step, as deleting an item is anywhere else (it was none: only a snapshot brought it back)
+        if (done.length) this._itemsStep(done, label, T('ver_del_items_step', { count: P('n_items', done.length) }));
         this._store.changed('cfg:');
         said.push(failed.length ? T('ver_del_some_failed', { list: failed.join('; ') }) : P('ver_del_deleted', done.length));
       }
@@ -870,7 +872,7 @@ export const versionsPart = {
           if (renamed !== false) id = k;
         }
         if (plan.rejoin.includes(k) || plan.recreate.includes(k) || id !== k || !(((reg || []).find((x) => x.entity_id === id) || {}).labels || []).includes(label)) {
-          try { await this._label(id, label, true, false); } catch (e) { fail(name(k), errText(e), 'not', k); }
+          try { await this._labelNow(id, label, true); } catch (e) { fail(name(k), errText(e), 'not', k); }
         }
       }
       // (0.37.1, a second review: B1) who each is, read again before anything is switched: one made again and given its
@@ -882,7 +884,7 @@ export const versionsPart = {
         try {
           const why2 = await this._verExtraStill(x.k, (plan.extra || {})[x.k], false);
           if (why2) { fail(this._boxName(x.k), why2, 'not'); continue; }
-          await this._label(x.k, label, false, false);
+          await this._labelNow(x.k, label, false);
         } catch (e) { fail(this._boxName(x.k), errText(e)); }
       }
       let readNow = null;
@@ -909,7 +911,7 @@ export const versionsPart = {
           }
           if (dom === 'automation') {
             if (act === 'leave') {
-              await this._label(k, label, false, false);
+              await this._labelNow(k, label, false);
             } else if (act === 'delete') {
               // (0.37.1, a second review: B2) read strictly: only Home Assistant saying it has no stored config is "set up
               // in YAML"; a read that failed (a time limit, the connection lost) is not known, and nothing is done
@@ -932,7 +934,7 @@ export const versionsPart = {
               if (await this._verAsk((o) => this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, o))) await this._w.deleteConfig('script', sid);
               else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
-              await this._label(k, label, false, false);
+              await this._labelNow(k, label, false);
             }
           } else if (VER_HELPERS.has(dom)) {
             if (act === 'delete') {
@@ -942,9 +944,9 @@ export const versionsPart = {
               if (e && e.unique_id && (made || []).some((x) => x.id === e.unique_id)) await this._w.helper(dom, 'delete', { [dom + '_id']: e.unique_id });
               else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
-              await this._label(k, label, false, false);
+              await this._labelNow(k, label, false);
             }
-          } else await this._label(k, label, false, false);
+          } else await this._labelNow(k, label, false);
         } catch (e2) { fail(this._boxName(k), errText(e2)); }
       }
       // (0.37.0) on and off as the version has them (0.37.1, a review: R1, R4: each by who it is now, and only what was

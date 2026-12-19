@@ -288,9 +288,10 @@ const svcCalls = code.match(/this\._w\.service\(\s*[^,]+/g) || [];
 const hassSvc = code.match(/callService\([^)]*\)/g) || [];
 // (0.17.0: and reloading templates, when the person asks Template Studio to find a helper they pasted as YAML)
 check('A4 services: pausing automations, a logbook note, reloading templates, a setting\'s value (0.32.0), and the person\'s own test steps only', svcCalls.length > 0 && svcCalls.every((c) => /_w\.service\(\s*('automation'|'logbook'|'template'|'input_number'|'input_datetime'|svc\.slice\(0)/.test(c)) && hassSvc.length === 1 && /service: \(domain, service, data, target\) => this\._hass\.callService\(domain, service, data, target\)/.test(code), { svcCalls, hassSvc });
-// (0.32.0) a setting's helper: given its value, and nothing else
-const setSvc = code.match(/this\._w\.service\('input_(number|datetime)', '[a-z_]+'/g) || [];
-check('A4 ... a setting\'s helper is only given its value (input_number.set_value, input_datetime.set_datetime)', setSvc.length === 2 && setSvc.includes("this._w.service('input_number', 'set_value'") && setSvc.includes("this._w.service('input_datetime', 'set_datetime'"), setSvc);
+// (0.32.0) a setting's helper: given its value, and nothing else (0.37.1b6: by the Recorder's setValue, so it is in an
+// undo step; the board's own code gives a helper no value)
+const setSvc = code.match(/this\.w\.service\('input_(number|datetime)', '[a-z_]+'/g) || [];
+check('A4 ... a setting\'s helper is only given its value (input_number.set_value, input_datetime.set_datetime), by the Recorder', setSvc.length === 2 && setSvc.includes("this.w.service('input_number', 'set_value'") && setSvc.includes("this.w.service('input_datetime', 'set_datetime'") && !/this\._w\.service\('input_/.test(code), setSvc);
 const testCall = code.match(/const call = \(svc, data, target\) => \{[^\n]*_w\.service\(svc\.slice\(0, i\)/g) || [];
 const toolsCode = readFront('ui/tools.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
 check('A4 ... a test step\'s service is called in one place: running the person\'s test', testCall.length === 1 && toolsCode.indexOf(testCall[0]) > toolsCode.indexOf('async _execTest(t) {') && toolsCode.indexOf(testCall[0]) - toolsCode.indexOf('async _execTest(t) {') < 200, null);
@@ -345,6 +346,62 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   check('no empty catch block in the board: one that ignores an error says why in a comment', empty.length === 0, empty);
 }
 
+// 0.37.1b6 (one undo path): every change the board makes to Home Assistant is a Recorder's write, so it is in an undo
+// step that reads before it writes and checks before Undo and Redo; an undo step's own hooks change only the board's own
+// data. The gateway's writes are called, and the gateway handed to a library writer, by the board's own code only in
+// these engines, each taken back its own way. Before, a dozen places wrote their own Undo
+{
+  const ENGINES = {
+    _rec: 'the Recorder is made on the gateway',
+    _init: "Home Assistant's editor (EditorWatch): a change made there, recorded as it is seen",
+    _deleteItems: 'deleting items: what it deletes is kept, and put back by the restore engine; its callers record it as one step',
+    _restoreItems: '... a deleted item put back, through the restore engine',
+    _delRegBack: "... a deleted item's registry settings put back on it",
+    _verRestoreGo: "Versions' Make active: taken back by the version of what was there, saved first",
+    _labelNow: "... Make active's labels",
+    _snapGo: 'Put back a snapshot: taken back by the snapshot of now, taken first',
+    _rewatch: "the label Home Assistant's save dialog took off something just made, put back under the step that added it",
+    _execTest: 'a test button: a run, not a change',
+    _logTest: '... its line in the logbook',
+    _twReloadFind: 'reloading templates: nothing stored changes',
+  };
+  const WRITE = /this\._w\.(saveConfig|deleteConfig|helper|registry|service|setState|fireEvent|flowWrite|flowCreate|deleteEntry)\(|this\._w[,)]/g;
+  const outside = [], seen = new Set();
+  for (const f of boardFiles) {
+    const t = f.text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+    for (const m of t.matchAll(WRITE)) {
+      const heads = [...t.slice(0, m.index).matchAll(/\n    (?:async )?(_[A-Za-z0-9]+)\([^\n]*\)\s*\{/g)], name = heads.length ? heads[heads.length - 1][1] : '?';
+      seen.add(name);
+      if (!Object.hasOwn(ENGINES, name)) outside.push(`${f.rel}:${t.slice(0, m.index).split('\n').length} ${name}: ${m[0]}`);
+    }
+  }
+  check('0.37.1b6 the board changes Home Assistant only through a change set (the Recorder), but in the engines taken back their own way', outside.length === 0, outside);
+  check('0.37.1b6 ... and every engine on that list still writes (none kept on it for nothing)', Object.keys(ENGINES).every((k) => seen.has(k)), Object.keys(ENGINES).filter((k) => !seen.has(k)));
+  // a function's label given or taken off in a change set: _label names one, always, and has no default
+  const labelCalls = [], args = (s) => { let d = 0, n = 1; for (const c of s) { if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--; else if (c === ',' && d === 0) n++; } return n; };
+  for (const f of boardFiles) {
+    for (const m of f.text.matchAll(/this\._label\(/g)) {
+      let d = 1, i = m.index + m[0].length;
+      for (; i < f.text.length && d; i++) { if (f.text[i] === '(') d++; else if (f.text[i] === ')') d--; }
+      const inner = f.text.slice(m.index + m[0].length, i - 1);
+      if (args(inner) !== 5) labelCalls.push(`${f.rel}: this._label(${inner})`);
+    }
+  }
+  check('0.37.1b6 ... a function\'s label is given or taken off in a change set: every _label() names one (it has no default)', labelCalls.length === 0 && /async _label\(id, label, add, withCat, rec\) \{/.test(uiFiles.map((f) => f.text).join('\n')), labelCalls);
+  // the Recorder's undo hooks: no write of the gateway's, nor an engine's, inside an onUndo, onRedo or a note's undo or redo
+  const hooks = [];
+  for (const f of boardFiles) {
+    for (const m of f.text.matchAll(/\b(onUndo|onRedo|undo|redo):\s*(async\s*)?\(\)\s*=>\s*\{?/g)) {
+      const from = m.index + m[0].length;
+      let d = m[0].endsWith('{') ? 1 : 0, i = from;
+      if (d) { for (; i < f.text.length && d; i++) { if (f.text[i] === '{') d++; else if (f.text[i] === '}') d--; } } else { const end = f.text.slice(from).search(/,\s*\n|\s*\}\)|\n/); i = from + (end < 0 ? 0 : end); }
+      const body = f.text.slice(from, i);
+      if (/this\._w\.(saveConfig|deleteConfig|helper|registry|service|setState|fireEvent|flowWrite|flowCreate|deleteEntry)\(|this\._(labelNow|bldLabel|label)\(|this\._tuneSetHelper\(/.test(body)) hooks.push(`${f.rel}:${f.text.slice(0, m.index).split('\n').length} ${m[1]}`);
+    }
+  }
+  check('0.37.1b6 ... and no undo hook (onUndo, onRedo, a note\'s undo or redo) changes Home Assistant: the Recorder takes back its own writes', hooks.length === 0, hooks);
+}
+
 // 0.22.0: every change to Home Assistant goes through the write gateway (class Writer, this._w): the board's own
 // calls only ask (_ws and _api refuse a write at run time, and the board has no _svc), and the link's calls are made
 // in two places, the board's _ws and _api
@@ -357,7 +414,11 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
     for (const m of t.matchAll(WRITE_SRC)) if (!/functions_board\/|set_user_data/.test(t.slice(m.index, m.index + 60)) && !/callService\(domain, service, data, target\)/.test(t.slice(m.index, m.index + 50))) writes.push(at(m.index) + ' ' + m[0]);
     for (const m of t.matchAll(/this\._ha\.(ask|api|service)\(/g)) linkCalls.push(at(m.index));
     for (const m of t.matchAll(/this\._w\.registry\(\s*'([a-z]+)',\s*'([a-z]+)'/g)) regs.push(`config/${m[1]}_registry/${m[2]}`);
+    // (0.37.1b6) and through a change set (most of them now)
+    for (const m of t.matchAll(/\brec\.registry\(\s*'([a-z]+)',\s*'([a-z]+)'/g)) regs.push(`config/${m[1]}_registry/${m[2]}`);
   }
+  // ... and those the Recorder makes itself (a label or category made again, what had it given it back)
+  for (const m of fs.readFileSync(path.join(FRONT, 'lib/recorder.js'), 'utf8').matchAll(/this\.w\.registry\(\s*(?:'([a-z]+)'|r|reg),\s*'([a-z]+)'/g)) if (m[1]) regs.push(`config/${m[1]}_registry/${m[2]}`);
   check('no change to Home Assistant is written past the write gateway', writes.length === 0, writes);
   check('... the link is called only by the board\'s _ws and _api (both refuse a write) and by the gateway', linkCalls.length === 2
     && /_ws\(msg, o\) \{ this\._readOnly\(\{ ws: msg \}\); return this\._ha\.ask\(msg, o\); \}/.test(coreSrc)

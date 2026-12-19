@@ -2137,6 +2137,10 @@ test('0.11.3 versions: deleting one offers to delete what only it has from Home 
   await fbq(page, '.modal [data-act="ver-del-go"]').click();
   await until(() => (!fake.scripts[OID]) || null, 10000);
   check('0.11.3 ... ticked, it\'s deleted from Home Assistant with the version', !fake.scripts[OID] && !(await rows()).some((r) => r.name === 'With it again'));
+  // (0.37.1b6) an undo step, as deleting an item is anywhere else
+  await el(page, (b) => b._undo());
+  await until(() => (!!fake.scripts[OID]) || null, 10000).catch(() => null);
+  check('0.37.1b6 what only a deleted version had, deleted with it, is an undo step: Undo puts it back', !!fake.scripts[OID], null);
   // something a function has, or another version, isn't offered
   await saveAs('Plain');
   txt = await delDialog('Plain');
@@ -4449,7 +4453,7 @@ test('0.22.1 the snapshot on opening stands for the first write', async ({ brows
 // step takes them back out
 test('0.22.1 Import: a detected group added to the open function', async ({ browser, fake }) => {
   const { ctx, page } = await session(browser);
-  const lid = await el(page, async (b) => { const st = await b._createFn({ name: 'Target', icon: 'mdi:target' }); await b._loadRegistries(); await b._open(st.lid); return st.lid; });
+  const lid = await el(page, async (b) => { const rec = b._rec(), st = await b._createFn({ name: 'Target', icon: 'mdi:target' }, rec); b._keep(rec, { label: st.lid, text: 'make Target' }); await b._loadRegistries(); await b._open(st.lid); return st.lid; });
   await el(page, (b) => b._openManager('detect'));
   await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const title = await el(page, (b) => { const x = b._$.page.querySelector('[data-act="mgr-to-open"]'); return x && x.getAttribute('title'); });
@@ -12041,10 +12045,103 @@ test('0.37.1b5 a folded section: a box added to it isn\'t left selected, and the
   check('0.37.1b5 a folded section deleted: its boxes are shown again at once (they stayed hidden until something redrew)', shown.every(Boolean), shown);
   await ctx.close();
 });
-test('0.37.1b5 a function deleted, undone while the areas can\'t be read: the rest of Undo still happens', async ({ browser, fake }) => {
+// (0.37.1b6, one undo path) making, importing and deleting a function: every change to Home Assistant one change set's
+// write, taken back and made again by the Recorder (checked first), with the board's own data following the label's
+// and categories' new ids
+const catOf = (fake, name) => ['automation', 'script', 'helpers'].map((sc) => ((fake.categories[sc] || []).find((c) => c.name === name) || {}).category_id || null);
+const labelNamed = (fake, name) => (fake.labels.find((l) => l.name === name) || {}).label_id || null;
+const said = (page) => el(page, (b) => (b._$.toast && b._$.toast.textContent) || '');
+test('0.37.1b6 a function made with its categories: Undo and Redo through one change set', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fbq(page, '.list [data-act="newfn"]').first().click();
+  await fbq(page, '.modal input[name=name]').fill('Porch light');
+  const box = fbq(page, '.modal input[name=cats]');
+  if (await box.count()) await box.check();
+  await fbq(page, '.modal [data-act="modal-save"]').click();
+  const lid = await until(() => labelNamed(fake, 'Porch light'), 8000);
+  await until(() => el(page, (b, l) => b._data.functions.includes(l) || null, lid), 8000);
+  const made = { cats: catOf(fake, 'Porch light'), on: await el(page, (b, l) => b._data.functions.includes(l), lid) };
+  check('0.37.1b6 a function made: its label, a category in each scope, on the list', !!lid && made.cats.every(Boolean) && made.on, { lid, made });
+  await el(page, (b) => b._undo());
+  await until(() => !labelNamed(fake, 'Porch light') || null, 8000);
+  const undone = { cats: catOf(fake, 'Porch light'), on: await el(page, (b, l) => b._data.functions.includes(l), lid) };
+  check('0.37.1b6 ... undone: the label and its categories deleted, and off the list', undone.cats.every((x) => !x) && !undone.on, undone);
+  await el(page, (b) => b._redo());
+  const lid2 = await until(() => labelNamed(fake, 'Porch light'), 8000);
+  await until(() => catOf(fake, 'Porch light').every(Boolean) || null, 8000);
+  const cats2 = catOf(fake, 'Porch light');
+  const redone = await el(page, (b, l) => ({ on: b._data.functions.includes(l), cats: (b._data.layouts[l] || {}).categories || null }), lid2);
+  // (Home Assistant makes a label's id from its name: made again, it may have the one it had)
+  check('0.37.1b6 ... redone: made again under new ids, and the board\'s own data follows them (on the list, its layout naming the new categories)', !!lid2 && redone.on && cats2.every((c, i) => c && c !== made.cats[i]) && !!redone.cats && Object.values(redone.cats).every((c) => cats2.includes(c)), { lid2, redone, cats2 });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'cover.garage_door', labels: [...((fake.entities.get('cover.garage_door') || {}).labels || []), lid2] });
+  await el(page, (b) => b._undo());
+  const told = await said(page);
+  check('0.37.1b6 ... the label given to something else since: Undo asks (changed since) and deletes nothing', /changed since|somewhere else/i.test(told) && !!labelNamed(fake, 'Porch light') && catOf(fake, 'Porch light').every(Boolean), told);
+  check('0.37.1b6 a function made, undone and redone: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+test('0.37.1b6 an import undone and redone: exactly what it did, under the new ids', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const ids = ['cover.garage_door', 'automation.garage_left_open'];
+  const scopeOf = (id) => (id.startsWith('automation.') ? 'automation' : null);
+  const filedBefore = Object.fromEntries(ids.map((id) => [id, ((fake.entities.get(id) || {}).categories || {})[scopeOf(id)] || null]));
+  const r = await el(page, (b, x) => b._importGroup('Side gate', 'mdi:gate', 'indigo', x, true), ids);
+  const lid = labelNamed(fake, 'Side gate'), cat = catOf(fake, 'Side gate')[0];
+  const has = (id, l) => ((fake.entities.get(id) || {}).labels || []).includes(l);
+  const filed = (id) => ((fake.entities.get(id) || {}).categories || {})[scopeOf(id)] || null;
+  check('0.37.1b6 an import: the label on each piece, an automation with no category filed under the new one', !!lid && r.done.length === 2 && ids.every((id) => has(id, lid)) && (filedBefore['automation.garage_left_open'] ? true : filed('automation.garage_left_open') === cat), { lid, cat, r, filedBefore });
+  await el(page, (b) => b._undo());
+  await until(() => !labelNamed(fake, 'Side gate') || null, 8000);
+  check('0.37.1b6 ... undone: off each piece, the label and the category deleted, each piece filed as it was', ids.every((id) => !has(id, lid)) && !catOf(fake, 'Side gate')[0] && ids.every((id) => !scopeOf(id) || filed(id) === filedBefore[id]) && !(await el(page, (b, l) => b._data.functions.includes(l), lid)), { filed: ids.map(filed) });
+  await el(page, (b) => b._redo());
+  const lid2 = await until(() => labelNamed(fake, 'Side gate'), 8000);
+  await until(() => ids.every((id) => has(id, lid2)) || null, 8000);
+  const cat2 = catOf(fake, 'Side gate')[0];
+  check('0.37.1b6 ... redone: the same pieces under the new label, filed under the new category as before, and on the list', !!lid2 && cat2 !== cat && ids.every((id) => has(id, lid2)) && (filedBefore['automation.garage_left_open'] ? true : filed('automation.garage_left_open') === cat2) && (await el(page, (b, l) => b._data.functions.includes(l), lid2)), { lid2, cat2 });
+  check('0.37.1b6 an import, undone and redone: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+test('0.37.1b6 a function deleted with its categories: Undo puts the label back on what had it, Redo asks when something new has it', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const ids = ['cover.garage_door', 'automation.garage_left_open'];
+  await el(page, (b, x) => b._importGroup('Side gate', 'mdi:gate', 'indigo', x, true), ids);
+  const lid = labelNamed(fake, 'Side gate');
+  await ws(page, { type: 'config/area_registry/update', area_id: 'kitchen', labels: [lid] });
+  await el(page, async (b, l) => { b._store.changed('reg'); await b._reload(); await b._open(l); }, lid);
+  await fbq(page, '.title [data-act="fn-menu"]').click();
+  await fbq(page, '.menu [data-act="fnm-del"]').click();
+  await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+  const dc = fbq(page, '.modal [data-delcats]');
+  if (await dc.count()) await dc.check();
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  // (the categories go after the label)
+  await until(() => (!labelNamed(fake, 'Side gate') && !catOf(fake, 'Side gate')[0]) || null, 8000);
+  const has = (id, l) => ((fake.entities.get(id) || {}).labels || []).includes(l);
+  check('0.37.1b6 a function deleted with its categories: the label off everything, the category gone', ids.every((id) => !has(id, lid)) && !catOf(fake, 'Side gate')[0] && !(fake.areas.find((a) => a.area_id === 'kitchen').labels || []).includes(lid), null);
+  await el(page, (b) => b._undo());
+  const lid2 = await until(() => labelNamed(fake, 'Side gate'), 8000);
+  await until(() => ids.every((id) => has(id, lid2)) || null, 8000);
+  const cat2 = catOf(fake, 'Side gate')[0];
+  const back = await el(page, (b, l) => ({ on: b._data.functions.includes(l), cats: (b._data.layouts[l] || {}).categories || null }), lid2);
+  check('0.37.1b6 ... undone: the label made again and put back on each piece and the area, the category made again with what was filed under it, the function back with its layout naming them', !!lid2 && ids.every((id) => has(id, lid2)) && (fake.areas.find((a) => a.area_id === 'kitchen').labels || []).includes(lid2) && !!cat2 && back.on && !!back.cats && Object.values(back.cats).includes(cat2) && fake.labels.filter((l) => l.name === 'Side gate').length === 1, { lid2, cat2, back });
+  const other = [...fake.entities.values()].find((e) => !ids.includes(e.entity_id) && !(e.labels || []).includes(lid2));
+  await ws(page, { type: 'config/entity_registry/update', entity_id: other.entity_id, labels: [...(other.labels || []), lid2] });
+  await el(page, (b) => b._redo());
+  const told = await said(page);
+  check('0.37.1b6 ... given to something else since: Redo asks and takes it off nothing', /changed since|somewhere else/i.test(told) && !!labelNamed(fake, 'Side gate') && has(other.entity_id, lid2), { told, other: other.entity_id });
+  await ctx.close();
+});
+test('0.37.1b6 a function deleted, undone while the areas can\'t be read: Undo stops and says so, and Undo again carries on (the label made once)', async ({ browser, fake }) => {
   fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
+  const name = fake.labels.find((l) => l.label_id === garage).name;
   await ws(page, { type: 'config/area_registry/update', area_id: 'kitchen', labels: [garage] });
   await el(page, (b) => { b._store.changed('reg'); return b._reload(); });
   await fbq(page, '.title [data-act="fn-menu"]').click();
@@ -12052,12 +12149,15 @@ test('0.37.1b5 a function deleted, undone while the areas can\'t be read: the re
   await fbq(page, '.modal [data-act="del-go"]').click();
   await until(() => el(page, (b) => (b._$.modal.hidden && b._undoStack.length) || null), 10000);
   page.allowFail = [/area_registry\/list/];
-  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/area_registry/list', times: 5, code: 'unknown_error', message: 'Not now' }];
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/area_registry/list', times: 1, code: 'unknown_error', message: 'Not now' }];
   await el(page, (b) => b._undo());
-  const back = await until(() => el(page, (b) => b._data.functions.some((l) => /garage/i.test(b._fnName(l))) || null), 10000).catch(() => null);
+  const first = { told: await said(page), back: await el(page, (b, n) => b._data.functions.some((l) => b._fnName(l) === n), name), top: await el(page, (b) => (b._undoStack[b._undoStack.length - 1] || {}).text) };
   fake.faults = [];
-  const st = await el(page, (b) => ({ redo: b._redoStack.length, layout: !!Object.keys(b._layout(b._data.ui.current) || {}).length }));
-  check('0.37.1b5 the areas\' list unreadable while a deleted function is undone: the function and its layout still come back (the rest of Undo stopped there)', !!back && st.redo === 1 && st.layout, { back, st });
+  await el(page, (b) => b._undo());
+  const back = await until(() => el(page, (b, n) => b._data.functions.some((l) => b._fnName(l) === n) || null, name), 10000).catch(() => null);
+  const lid2 = (fake.labels.find((l) => l.name === name) || {}).label_id;
+  check('0.37.1b6 the areas\' list unreadable while a deleted function is undone: Undo stops part way and says so, the step kept', /stopped/i.test(first.told) && !first.back && /Delete/.test(first.top || ''), first);
+  check('0.37.1b6 ... Undo again carries on: the function back, the area given the label again, the label made once', !!back && !!lid2 && (fake.areas.find((a) => a.area_id === 'kitchen').labels || []).includes(lid2) && fake.labels.filter((l) => l.name === name).length === 1, { back, lid2, labels: fake.labels.map((l) => l.name) });
   await ctx.close();
 });
 test('0.37.1b5 Put back, read back: a look that failed and then differs says it differs', async ({ browser }) => {

@@ -3470,21 +3470,23 @@ export class FunctionsBoard extends HTMLElement {
       }
       if (a === 'remove') {
         this._twoStep(el, T('remove_from_function'), async () => {
+          const rec = this._rec(), text = T('remove_from_2', { name: n.name, fnName: this._fnName(label) });
           try {
-            const u = await this._label(n.key, label, false);
-            this._labelStep(T('remove_from_2', { name: n.name, fnName: this._fnName(label) }), label, [u]);
+            await this._label(n.key, label, false, false, rec);
+            this._keep(rec, { label, text });
             this._toast(T('removed_from_it_still_exists', { name: n.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
             this._select(null);
-          } catch (e) { this._toast(T('could_not_remove', { message: errText(e) })); }
+          } catch (e) { this._keep(rec, { label, text }); this._toast(T('could_not_remove', { message: errText(e) })); }
         });
         return;
       }
       if (a === 'add') {
+        const rec = this._rec(), text = T('add_to_5', { name: n.name, fnName: this._fnName(label) });
         try {
-          const u = await this._label(n.key, label, true, true);
-          this._labelStep(T('add_to_5', { name: n.name, fnName: this._fnName(label) }), label, [u]);
+          await this._label(n.key, label, true, true, rec);
+          this._keep(rec, { label, text });
           this._toast(T('added_to_3', { name: n.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
-        } catch (e) { this._toast(T('could_not_add_3', { name: n.name, noLabelWhy: this._noLabelWhy(n.key, e) })); }
+        } catch (e) { this._keep(rec, { label, text }); this._toast(T('could_not_add_3', { name: n.name, noLabelWhy: this._noLabelWhy(n.key, e) })); }
       }
     }
     // a small menu under a toolbar button
@@ -3896,9 +3898,6 @@ export class FunctionsBoard extends HTMLElement {
       const plural = { trigger: 'triggers', condition: 'conditions', action: 'actions', call: 'actions' }[kind], single = plural.slice(0, -1);
       return cfg[plural] == null && cfg[single] != null ? single : plural;
     }
-    _saveCfg(dom, id, cfg) {
-      return this._w.saveConfig(dom, id, cfg);
-    }
     // (0.36.11) one way to change things (lib/change.js): each write only over what its tool read, nothing written when
     // any place has moved. Whatever was written is an undo step, also when a later write failed. Gives applyChanges'
     // result, with the recorder
@@ -4177,19 +4176,19 @@ export class FunctionsBoard extends HTMLElement {
       if (!box.isConnected && body) body.appendChild(box);
       else if (!box.isConnected && btns) btns.before(box);
     }
-    // categories named after a function, one per scope; an existing one with the same name is reused.
-    // Returns { ids: { scope: category_id }, made: [[scope, category_id]] } (made = created here, for undo)
-    async _categories(name, icon, scopes) {
-      const ids = {}, made = [];
+    // categories named after a function, one per scope; an existing one with the same name is reused. Made in a change
+    // set (rec, 0.37.1b6: its Undo deletes one made here only while nothing else is filed under it). Returns { scope:
+    // category_id } (the ids as made: the change set follows one made again under a new id, rec.idOf)
+    async _categories(name, icon, scopes, rec) {
+      const ids = {};
       for (const scope of scopes || ['automation', 'script', 'helpers']) {
         try {
           const list = await this._ws({ type: 'config/category_registry/list', scope });
           const f = (list || []).find((c) => String(c.name).toLowerCase() === name.toLowerCase());
-          if (f) ids[scope] = f.category_id;
-          else { ids[scope] = (await this._w.registry('category', 'create', { scope, name, icon })).category_id; made.push([scope, ids[scope]]); }
-        } catch (e) { /* leave this scope without a category */ }
+          ids[scope] = f ? f.category_id : (await rec.registry('category', 'create', { scope, name, icon })).category_id;
+        } catch (e) { if (e && e.code === 'no_snapshot') throw e; /* else leave this scope without a category */ }
       }
-      return { ids, made };
+      return ids;
     }
     _closeModal() { this._txClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
@@ -4470,12 +4469,14 @@ export class FunctionsBoard extends HTMLElement {
     }
     // put deleted items back, with their registry settings (name, icon, labels, area, categories, entity id): through
     // the restore engine (0.22.0), as a snapshot is put back. Returns the items put back.
-    async _restoreItems(done, force) {
-      const target = {}, keyOf = new Map(), back = [], regOnly = new Set();
+    // (0.37.1b6) map: the ids of labels and categories made again by the same change set (a function deleted with its
+    // items: the label and its categories come back under new ids), for the item's own labels and categories
+    async _restoreItems(done, force, map) {
+      const target = {}, keyOf = new Map(), back = [], regOnly = new Set(), m = map || ((x) => x);
       // (0.37.1, a fourth review: 11) made again already, only its settings (labels, categories, name, area) left: only
       // those are put back (it was made again a second time)
       for (const p of done.filter((x) => x.undo && x.cfgBack)) {
-        try { await this._delRegBack(p, force); delete p.notBack; delete p.cfgBack; delete p.made; delete p.want; back.push(p); regOnly.add(p); } catch (e) { p.notBack = T('del_reg_not_back', { e: errText(e) }); }
+        try { await this._delRegBack(p, force, map); delete p.notBack; delete p.cfgBack; delete p.made; delete p.want; back.push(p); regOnly.add(p); } catch (e) { p.notBack = T('del_reg_not_back', { e: errText(e) }); }
       }
       for (const p of done) {
         if (!p.undo || p.cfgBack || back.includes(p)) continue;
@@ -4489,7 +4490,7 @@ export class FunctionsBoard extends HTMLElement {
         keyOf.set(p, key);
         const r = p.reg || {};
         // (0.22.2: a scene made in the UI is registered by the 'homeassistant' platform)
-        target['entity:' + p.id] = { entity_id: p.id, platform: r.platform || (p.dom === 'scene' ? 'homeassistant' : p.dom), unique_id: p.how === 'config' ? p.cid : String(p.item.id), name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
+        target['entity:' + p.id] = { entity_id: p.id, platform: r.platform || (p.dom === 'scene' ? 'homeassistant' : p.dom), unique_id: p.how === 'config' ? p.cid : String(p.item.id), name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: (r.labels || []).map(m), categories: Object.fromEntries(Object.entries(r.categories || {}).map(([sc, c]) => [sc, m(c)])) };
       }
       const res = keyOf.size ? await restoreApply(restorePlan(target, {}), this._w) : { done: [], failed: [], skipped: [], held: [], made: {} };
       for (const [p, key] of keyOf) {
@@ -4593,8 +4594,10 @@ export class FunctionsBoard extends HTMLElement {
     // (0.37.1, a fifth review: 11) as Undo left it, field by field: a name, icon, area or category someone set since is
     // kept (it was cleared to the deleted one's), and labels are only added. Its config changed since: only with Undo
     // anyway (force), and then still never taken for what Undo made
-    async _delRegBack(p, force) {
-      const want = p.want || p.reg || {}, made = p.made || {}, base = made.reg || this._delRegOf(null);
+    async _delRegBack(p, force, map) {
+      const m = map || ((x) => x), w0 = p.want || p.reg || {};
+      const want = Object.assign({}, w0, { labels: (w0.labels || []).map(m), categories: Object.fromEntries(Object.entries(w0.categories || {}).map(([sc, c]) => [sc, m(c)])) });
+      const made = p.made || {}, base = made.reg || this._delRegOf(null);
       if (!force && (made.body == null || made.reg == null || canon(await this._delBody(p)) !== canon(made.body))) throw Object.assign(new Error(T('del_edited')), { code: 'stale' });
       const e = await this._delEntry(p);
       if (!e) throw new Error(T('del_not_back'));
@@ -4619,9 +4622,9 @@ export class FunctionsBoard extends HTMLElement {
       if (p.how === 'config') p.cfg = made.body;
       else if (p.how === 'collection') p.item = made.body ? Object.assign({}, made.body, { id: p.item.id }) : { id: p.item.id, unknown: true };
     }
-    async _undoDelete(items) {
+    async _undoDelete(items, map) {
       const todo = items.filter((p) => p.undo && !p.isBack);
-      const back = await this._restoreItems(todo, !!this._confirmStep);
+      const back = await this._restoreItems(todo, !!this._confirmStep, map);
       back.forEach((p) => { p.isBack = true; });
       const left = todo.filter((p) => !p.isBack);
       if (left.length) throw Object.assign(new Error(T('del_undo_left', { list: left.map((p) => p.name + (p.notBack ? ': ' + p.notBack : '')).join('; ') })), { code: 'not_back' });
@@ -4655,6 +4658,16 @@ export class FunctionsBoard extends HTMLElement {
       }
       return true;
     }
+    // (0.37.1b6) items deleted by the item engine (_deleteItems), as one undo step of their own: Undo puts them back
+    // through the restore engine and Redo deletes them again, each by who it is, checked first (_delCheck)
+    _itemsStep(done, label, text) {
+      this._history(this._rec().wrap({
+        label, text,
+        check: (dir) => this._delCheck(done, dir),
+        undo: () => this._undoDelete(done),
+        redo: () => this._redoDelete(done, !!this._confirmStep),
+      }));
+    }
     async _runItemDelete(d) {
       const p = d.plan[0], label = d.label;
       const { done, failed } = await this._deleteItems(d.plan);
@@ -4662,122 +4675,73 @@ export class FunctionsBoard extends HTMLElement {
       if (this._model && this._model.nodes.has(p.id)) this._select(null);
       // (0.37.1, a third review: 01, 11) Undo and Redo by who it is: Redo never deletes what has its entity id since
       // (it deleted another automation), and an Undo that put nothing back says so and stays
-      this._history(this._rec().wrap({
-        label, text: T('delete', { name: p.name }),
-        check: (dir) => this._delCheck(done, dir),
-        undo: () => this._undoDelete(done),
-        redo: () => this._redoDelete(done, !!this._confirmStep),
-      }));
+      this._itemsStep(done, label, T('delete', { name: p.name }));
       this._store.changed('cfg:');
       this._toast(T('deleted_2', { name: p.name }), p.undo ? [{ text: T('undo'), fn: () => this._undo() }] : []);
     }
+    // (0.37.1b6, one undo path) one change set: the items (the item engine's own step: what it deletes is kept and put
+    // back by the restore engine), the label taken off everything that has it, the categories with what is filed under
+    // them, all through the Recorder. Undo makes the label and categories again (new ids, which the items put back and
+    // the board's own data follow) and puts them back on what had them; each is checked first (a label of its name made
+    // since, something new given it). Before, Undo was written here, re-labelling by hand with failures ignored, and Redo
+    // deleted the label whatever had it since
     async _runFnDelete(d) {
       const label = d.label, lab = this._labelMap.get(label), name = lab ? lab.name : label;
-      const keep = { name, icon: lab && lab.icon, color: lab && lab.color, description: lab && lab.description };
       const layout = this._data.layouts[label] ? JSON.parse(JSON.stringify(this._data.layouts[label])) : null;
       const pos = this._data.functions.indexOf(label);
-      const areas = (await this._ws({ type: 'config/area_registry/list' }, { fallback: [] })).filter((a) => (a.labels || []).includes(label)).map((a) => a.area_id);
-      const st = { label, ents: d.ents, devs: d.devs, areas, cats: d.dropCats ? d.cats : [], items: [] };
+      const savedChecks = this._checksOf(label).map((c) => JSON.parse(JSON.stringify(c)));
+      const rec = this._rec(), cur = () => rec.idOf(label);
+      let items = [];
       // 1. the items, when asked
       if (d.withItems && d.plan.length) {
         const r = await this._deleteItems(d.plan);
-        st.items = r.done;
+        items = r.done;
         if (r.failed.length) this._toast(T('some_items_could_not_be', { failed: r.failed.join('; ') }));
+        // (whatever of them didn't come back is said, and the rest of Undo goes on, as before: the function comes back)
+        if (items.length) {
+          rec.note({
+            check: (dir) => this._delCheck(items, dir),
+            undo: () => this._undoDelete(items, (x) => rec.idOf(x)).catch((e) => { this._toast(errText(e)); }),
+            redo: () => this._redoDelete(items, !!this._confirmStep),
+          });
+        }
       }
       // 2. the label (Home Assistant takes it off every entity, device and area)
       // (0.36.11, J04) if that fails, the function stays as it is, but its items above are deleted all the same: that
-      // much is an undo step of its own, and the message says what was and wasn't done. Before, the failure was all
-      // that was said ("Could not delete"), and nothing could take the items back but a snapshot.
-      try { await this._w.registry('label', 'delete', { label_id: label }); } catch (e) {
-        const gone = st.items;
-        if (gone.length) {
-          this._history(this._rec().wrap({
-            label, text: T('fn_del_items_step', { count: P('n_items', gone.length), name }),
-            check: (dir) => this._delCheck(gone, dir),
-            undo: () => this._undoDelete(gone),
-            redo: () => this._redoDelete(gone, !!this._confirmStep),
-          }));
-          this._store.changed('cfg:');
-        }
-        this._toast(gone.length ? T('fn_del_part', { count: P('n_items', gone.length), name, e: errText(e) }) : T('could_not_delete_2', { message: errText(e) }), gone.some((p) => p.undo) ? [{ text: T('undo'), fn: () => this._undo() }] : []);
+      // much is an undo step of its own, and the message says what was and wasn't done
+      try { await rec.registry('label', 'delete', { label_id: label }, { strip: true }); } catch (e) {
+        const kept = this._keep(rec, { label, text: T('fn_del_items_step', { count: P('n_items', items.length), name }) });
+        if (kept) this._store.changed('cfg:');
+        this._toast(items.length ? T('fn_del_part', { count: P('n_items', items.length), name, e: errText(e) }) : T('could_not_delete_2', { message: errText(e) }), items.some((p) => p.undo) ? [{ text: T('undo'), fn: () => this._undo() }] : []);
         return;
       }
-      // 3. the categories (Home Assistant un-files whatever is still in them), the layout, and saved checks
-      for (const c of st.cats) await this._w.registry('category', 'delete', { scope: c.scope, category_id: c.id }, { fallback: null });
-      const savedChecks = this._checksOf(label).map((c) => JSON.parse(JSON.stringify(c)));
-      this._takeOff(label);
-      delete this._data.layouts[label];
-      this._setChecks(label, []);
-      this._save();
-      this._history(this._rec().wrap({
-        get label() { return st.label; }, text: T('delete', { name }),
-        check: async (dir) => dir !== 'undo' || !(await this._ws({ type: 'config/label_registry/list' })).some((l) => String(l.name).toLowerCase() === name.toLowerCase()),
-        undo: async () => {
-          const msg = { name: keep.name, icon: keep.icon || 'mdi:puzzle-outline' };
-          if (keep.color) msg.color = keep.color;
-          if (keep.description) msg.description = keep.description;
-          const nl = await this._w.registry('label', 'create', msg);
-          const newId = nl.label_id;
-          await this._undoDelete(st.items).catch((e) => { this._toast(errText(e)); });
-          const back = st.items.filter((p) => p.isBack);
-          // categories come back with the same names; whatever was filed there is filed again
-          const catIds = {};
-          for (const c of st.cats) {
-            const made = await this._w.registry('category', 'create', { scope: c.scope, name: c.name, icon: c.icon || undefined }, { fallback: null });
-            if (!made) continue;
-            catIds[c.scope] = made.category_id;
-            for (const id of c.members) await this._w.registry('entity', 'update', { entity_id: id, categories: { [c.scope]: made.category_id } }, { fallback: null });
-          }
-          const deleted = new Set(st.items.map((p) => p.id).filter((id) => !back.some((p) => p.id === id)));
-          for (const id of st.ents) {
-            if (deleted.has(id)) continue;
-            const r = await this._ws({ type: 'config/entity_registry/get', entity_id: id }, { optional: 'an entity set up in YAML has no registry entry', fallback: null });
-            if (r) await this._w.registry('entity', 'update', { entity_id: id, labels: [...new Set((r.labels || []).concat([newId]))] }, { fallback: null });
-          }
-          const devs = st.devs.length ? await this._ws({ type: 'config/device_registry/list' }, { fallback: [] }) : [];
-          for (const did of st.devs) {
-            const dev = (devs || []).find((x) => x.id === did.slice(7));
-            if (dev) await this._w.registry('device', 'update', { device_id: dev.id, labels: [...new Set((dev.labels || []).concat([newId]))] }, { fallback: null });
-          }
-          // (0.37.1b5) read once, as the devices are, and a failed read is no area (it stopped the rest of Undo)
-          const areas = st.areas.length ? await this._ws({ type: 'config/area_registry/list' }, { fallback: [] }) : [];
-          for (const aid of st.areas) {
-            const a = (areas || []).find((x) => x.area_id === aid);
-            if (a) await this._w.registry('area', 'update', { area_id: aid, labels: [...new Set((a.labels || []).concat([newId]))] }, { fallback: null });
-          }
-          if (layout) { const L = cleanLayout(layout); if (Object.keys(catIds).length) L.categories = Object.assign({}, L.categories || {}, catIds); this._data.layouts[newId] = L; }
-          if (savedChecks.length) this._setChecks(newId, savedChecks);
-          if (!this._data.functions.includes(newId)) this._data.functions.splice(Math.max(0, pos), 0, newId);
-          this._data.ui.current = newId;
-          st.label = newId;
-          this._save();
-          await this._loadRegistries();
-        },
-        // (0.37.1, a third review: 01) its items by who they are, as Undo left them (Redo anyway: wherever they are)
-        redo: async () => {
-          await this._loadRegistries();
-          const cats = st.cats.length ? await this._fnCategories(st.label, []) : [];
-          const r = await this._runFnDeleteQuiet(st.label, st.items.filter((p) => p.isBack), cats, !!this._confirmStep);
-          await this._loadRegistries();
-          if (r && r.failed.length) this._toast(T('del_redo_left', { list: r.failed.join('; ') }));
-        },
-      }));
+      // 3. the categories (Home Assistant un-files whatever is still in them)
+      const catErrs = [];
+      for (const c of d.dropCats ? d.cats : []) {
+        try { await rec.registry('category', 'delete', { scope: c.scope, category_id: c.id }, { strip: true }); } catch (e) { catErrs.push(`${c.name || c.id}: ${errText(e)}`); }
+      }
+      // 4. the board's own data: off now, back with Undo under the label's new id
+      const off = () => { const id = cur(); this._takeOff(id); delete this._data.layouts[id]; this._setChecks(id, []); this._save(); };
+      const put = () => {
+        const id = cur();
+        if (layout) { const L = cleanLayout(layout); if (L.categories) L.categories = Object.fromEntries(Object.entries(L.categories).map(([sc, c]) => [sc, rec.idOf(c)])); this._data.layouts[id] = L; }
+        if (savedChecks.length) this._setChecks(id, savedChecks);
+        if (!this._data.functions.includes(id)) this._data.functions.splice(Math.max(0, pos), 0, id);
+        this._data.ui.current = id;
+        this._save();
+      };
+      off();
+      this._keep(rec, {
+        label: { get: cur }, text: T('delete', { name }),
+        onUndo: async () => { put(); await this._loadRegistries(); },
+        onRedo: async () => { off(); await this._loadRegistries(); },
+      });
       await this._loadRegistries();
       this._renderList();
       // (0.37.0) deleted from a page (Home's column), the page stays; with no functions left there is no Home
-      if (this._page && this._data.functions.length) { if (this._model && this._model.label === st.label) { this._model = null; this._clearWorld(); } this._pageSync(); }
+      if (this._page && this._data.functions.length) { if (this._model && this._model.label === label) { this._model = null; this._clearWorld(); } this._pageSync(); }
       else if (this._data.ui.current) this._open(this._data.ui.current); else { this._leavePage(); this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
-      this._toast([T('deleted', { name, extra: st.items.length ? T('and', { count: P('n_items', st.items.length) }) : '' }), d.snapSaid || ''].filter(Boolean).join(' '), [{ text: T('undo'), fn: () => this._undo() }]);
-    }
-    async _runFnDeleteQuiet(label, items, cats, force) {
-      const r = items.length ? await this._deleteItems(items, { force }) : null;
-      for (const c of cats) await this._w.registry('category', 'delete', { scope: c.scope, category_id: c.id }, { fallback: null });
-      await this._w.registry('label', 'delete', { label_id: label }, { fallback: null });
-      this._takeOff(label);
-      delete this._data.layouts[label];
-      this._setChecks(label, []);
-      this._save();
-      return r;
+      this._toast([T('deleted', { name, extra: items.length ? T('and', { count: P('n_items', items.length) }) : '' }), catErrs.length ? T('fn_del_cats_left', { list: catErrs.join('; ') }) : '', d.snapSaid || ''].filter(Boolean).join(' '), [{ text: T('undo'), fn: () => this._undo() }]);
     }
 
     /* ---------- types ---------- */
@@ -5009,59 +4973,60 @@ export class FunctionsBoard extends HTMLElement {
     }
     // Create (or reuse) the label, file under categories, label every piece that can take a label, and put the
     // function on the board even when some pieces are skipped. Returns { label, done, skipped }.
-    async _importGroup(name, icon, color, ids, withCats, catName, opt = {}) {
-      let label = this._labels.find((l) => String(l.name).toLowerCase() === name.toLowerCase()), made = false;
-      if (!label) {
-        const msg = { name, icon: icon || 'mdi:puzzle-outline' };
-        if (color) msg.color = color;
-        label = await this._w.registry('label', 'create', msg);
-        this._labels.push(label); this._labelMap.set(label.label_id, label);
-        made = true;
+    // (0.37.1b6, one undo path) one change set: the label and categories made, each piece labelled and filed, all
+    // through the Recorder, so Undo takes back each write (checked first: a piece given the label or filed under the
+    // category elsewhere since stops it), and Redo makes them again (the pieces follow the label's and categories' new
+    // ids). The board's own data (the function on the list, its layout) goes with the step. Before, Undo and Redo were
+    // written here: failures quieted, the label counted, Redo running the whole import again
+    async _importGroup(name, icon, color, ids, withCats, catName) {
+      const rec = this._rec(), had = this._labels.find((l) => String(l.name).toLowerCase() === name.toLowerCase());
+      const done = [], skipped = [];
+      let lid = had ? had.label_id : null, cats = null, wasOn = false, layout = null;
+      // the board's own data under the label's id as it is now (made again by Redo: another)
+      const put = () => {
+        const id = rec.idOf(lid);
+        if (layout && !this._data.layouts[id]) this._data.layouts[id] = layout;
+        if (cats) { const L = this._layout(id); L.categories = Object.fromEntries(Object.entries(cats).map(([sc, c]) => [sc, rec.idOf(c)])); }
+        if (!this._data.functions.includes(id)) this._data.functions.push(id);
+        this._save();
+      };
+      const off = () => {
+        const id = rec.idOf(lid);
+        if (!wasOn) this._takeOff(id);
+        if (!had) { layout = this._data.layouts[id] || null; delete this._data.layouts[id]; }
+        this._save();
+      };
+      try {
+        if (!had) {
+          const msg = { name, icon: icon || 'mdi:puzzle-outline' };
+          if (color) msg.color = color;
+          const label = await rec.registry('label', 'create', msg);
+          this._labels.push(label); this._labelMap.set(label.label_id, label);
+          lid = label.label_id;
+        }
+        wasOn = this._data.functions.includes(lid);
+        const L = this._layout(lid);
+        if (withCats && !L.categories) {
+          const scopes = [...new Set(ids.map((id) => this._scopeOf(id)).filter(Boolean))];
+          cats = await this._categories(catName || name, icon || 'mdi:puzzle-outline', scopes, rec);
+        }
+        put();
+        for (const id of ids) {
+          try { await this._label(id, lid, true, withCats, rec); done.push(id); }
+          catch (e) { if (e && e.code === 'no_snapshot') throw e; skipped.push({ id, why: this._noLabelWhy(id, e) }); }
+        }
+      } finally {
+        if (lid) {
+          // (a label already there, and nothing to label: putting it on the board is the step)
+          if (!rec.steps.length && !wasOn) rec.note({ undo: async () => {}, redo: async () => {}, check: async () => true });
+          this._keep(rec, {
+            label: { get: () => rec.idOf(lid) }, text: T('import', { name }),
+            onUndo: async () => { off(); await this._loadRegistries(); },
+            onRedo: async () => { put(); if (!this._data.ui.current) this._data.ui.current = rec.idOf(lid); await this._loadRegistries(); },
+          });
+        }
       }
-      const lid = label.label_id;
-      if (opt.layout && !this._data.layouts[lid]) this._data.layouts[lid] = opt.layout;
-      const L = this._layout(lid);
-      let madeCats = [];
-      if (withCats && !L.categories) {
-        const scopes = [...new Set(ids.map((id) => this._scopeOf(id)).filter(Boolean))];
-        const r = await this._categories(catName || name, icon || 'mdi:puzzle-outline', scopes);
-        L.categories = r.ids; madeCats = r.made;
-      }
-      const recs = [], skipped = [];
-      for (const id of ids) {
-        try { recs.push(await this._label(id, lid, true, withCats)); }
-        catch (e) { skipped.push({ id, why: this._noLabelWhy(id, e) }); }
-      }
-      const wasOn = this._data.functions.includes(lid);
-      if (!wasOn) this._data.functions.push(lid);
-      this._save();
-      const st = { lid, made, madeCats, recs, wasOn, layout: null };
-      if (!opt.quiet) {
-        this._history(this._rec().wrap({
-          get label() { return st.lid; }, text: T('import', { name }),
-          check: async (dir) => dir !== 'undo' || !st.made || (await this._labelCount(st.lid)) <= st.recs.filter((u) => !u.had).length,
-          undo: async () => {
-            for (const u of st.recs) await this._ha.quiet(this._unlabel(u), 'its calls to Home Assistant report their own failures');
-            if (!st.wasOn) this._takeOff(st.lid);
-            await this._dropCategories(st.madeCats);
-            if (st.made) {
-              st.layout = this._data.layouts[st.lid] || null;
-              delete this._data.layouts[st.lid];
-              await this._w.registry('label', 'delete', { label_id: st.lid });
-            }
-            this._save();
-            await this._loadRegistries();
-          },
-          redo: async () => {
-            await this._loadRegistries();
-            const r = await this._importGroup(name, icon, color, ids, withCats, catName, { quiet: true, layout: st.layout });
-            Object.assign(st, r.state);
-            if (!this._data.ui.current) this._data.ui.current = st.lid;
-            await this._loadRegistries();
-          },
-        }));
-      }
-      return { label: lid, done: recs.map((u) => u.id), skipped, state: st };
+      return { label: lid, done, skipped };
     }
     _noLabelWhy(id, e) {
       if (!this._canLabel(id)) return T('no_unique_id_add_id');
