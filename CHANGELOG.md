@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **When this integration is deleted**, in the integration's **Configure**: keep the board's own data (the default:
+  adding the integration again picks up where you left off) or delete it along with the integration (its list of
+  functions and their layouts, saved checks, versions and snapshots, and the copy of its page files). Home Assistant
+  doesn't let an integration ask as it's deleted, so it's set beforehand. Once the integration is deleted, a board page
+  left open can't change the board's data any more.
+
 ## 0.37.1b3 (2026-12-18)
 
 ### Fixed

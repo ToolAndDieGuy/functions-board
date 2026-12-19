@@ -76,3 +76,7 @@ CONF_MODE: Final = "mode"
 MODE_ORGANISE: Final = "organise"
 MODE_FULL: Final = "full"
 CONF_CARD: Final = "card"
+# (0.37.1b4) what happens to the board's own data when the integration is deleted: kept (the default) or deleted
+CONF_ON_DELETE: Final = "on_delete"
+ON_DELETE_KEEP: Final = "keep"
+ON_DELETE_DELETE: Final = "delete"
