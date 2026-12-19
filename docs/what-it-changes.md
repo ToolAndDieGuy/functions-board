@@ -61,7 +61,9 @@ integration is deleted**:
 
 - **Keep the board's data** (the default): it stays, and adding the integration again picks up where you left off.
 - **Delete the board's data**: those files, and the copy of the page's files in the cache folder, are deleted along
-  with the integration. This can't be undone (a Home Assistant backup made before still holds them).
+  with the integration. This can't be undone (a Home Assistant backup made before still holds them). A save in
+  progress (a version being saved on a board still open) finishes first and is deleted with the rest; nothing a board
+  left open sends after is written.
 
 Home Assistant doesn't let an integration ask anything as it's deleted, which is why it's an option set beforehand.
 Delete the integration in **Settings** before removing Functions Board in HACS: removing it in HACS alone deletes its

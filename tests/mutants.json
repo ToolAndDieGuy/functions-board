@@ -6654,8 +6654,8 @@
  {
   "name": "board: items deleted before a label's delete failed are no undo step (0.36.11, J04)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        const kept = this._keep(rec, { label, text: T('fn_del_items_step'",
-  "replace": "        const kept = this._recs.delete(rec) && null && this._keep(rec, { label, text: T('fn_del_items_step'",
+  "find": "        const kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome'",
+  "replace": "        const kept = this._recs.delete(rec) && null && this._keep(rec, { label, text: e && e.code === 'unknown_outcome'",
   "suite": "board-regress",
   "only": "0\\.36\\.11 a function deleted",
   "expect": "\\(J04\\) the label's delete failed"
@@ -14232,7 +14232,7 @@
  {
   "name": "recorder: a label deleted with what has it is deleted again whatever was given it since (0.37.1b6)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "        return Object.entries(now).every(([r, ids]) => ids.every((x) => (had[r] || []).includes(x)));",
+  "find": "        return ['entity', 'device', 'area'].every((r) => now[r].every((x) => had[r].includes(x) || mine.has(x)));",
   "replace": "        return true;",
   "suite": "recorder",
   "expect": "something new given it since: not ready to redo"
@@ -14240,8 +14240,8 @@
  {
   "name": "recorder: a label deleted with what has it comes back on nothing (0.37.1b6)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "            if (!e || (e.labels || []).includes(cur())) continue;",
-  "replace": "            continue;",
+  "find": "            if ((e.labels || []).includes(cur())) continue;\n            await this.w.registry(r, 'update',",
+  "replace": "            continue;\n            await this.w.registry(r, 'update',",
   "suite": "recorder",
   "expect": "undone: made again under a new id, followed, and put back on each"
  },
@@ -14256,8 +14256,8 @@
  {
   "name": "recorder: a category deleted with what is filed under it comes back with nothing filed (0.37.1b6)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "          if (!e || (e.categories || {})[scope]) continue;",
-  "replace": "          continue;",
+  "find": "          if ((e.categories || {})[scope]) continue;\n          await this.w.registry('entity', 'update', { entity_id: e.entity_id, categories: { [scope]: cur() } });",
+  "replace": "          continue;\n          await this.w.registry('entity', 'update', { entity_id: e.entity_id, categories: { [scope]: cur() } });",
   "suite": "recorder",
   "expect": "undone: made again under a new id and each filed under it again"
  },
@@ -14280,7 +14280,7 @@
  {
   "name": "recorder: a label made here and given to something else since passes Undo's check (0.37.1b6)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "            return Object.entries(has).every(([r, ids]) => ids.every((x) => given[r].has(x)));",
+  "find": "            return ['entity', 'device', 'area'].every((r) => has[r].every((x) => given[r].has(r === 'entity' ? has.eid.get(x) || x : x)));",
   "replace": "            return true;",
   "suite": "recorder",
   "expect": "the label given to something else since: not ready to undo"
@@ -14288,8 +14288,8 @@
  {
   "name": "recorder: a helper's value isn't compared (0.37.1b6)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "    step.after = stateOf(eid);\n",
-  "replace": "",
+  "find": "      before, after: form(v),\n",
+  "replace": "      before,\n",
   "suite": "recorder",
   "expect": "set somewhere else since: not ready to undo"
  },
@@ -14304,8 +14304,8 @@
  {
   "name": "board: a function deleted without taking its label off what has it (0.37.1b6)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      try { await rec.registry('label', 'delete', { label_id: label }, { strip: true }); } catch (e) {",
-  "replace": "      try { await rec.registry('label', 'delete', { label_id: label }); } catch (e) {",
+  "find": "      try { await rec.registry('label', 'delete', { label_id: label }, { strip: true, ours }); } catch (e) {",
+  "replace": "      try { await rec.registry('label', 'delete', { label_id: label }, { ours }); } catch (e) {",
   "suite": "board-regress",
   "only": "0\\.37\\.1b6 a function deleted with its",
   "expect": "0.37.1b6 a function deleted with its categories: the label off everything"
@@ -14368,5 +14368,99 @@
   "replace": "    Object.defineProperty(step, 'before', { enumerable: true, get: () => look(this._ids(rems)) });\n    Object.defineProperty(step, 'after', { enumerable: true, get: () => look(this._ids(adds)) });",
   "suite": "board-leak",
   "expect": "L4 the"
+ },
+ {
+  "name": "recorder: a helper's value takes what it reads after for its own (0.37.2, R1)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    try { step.result = await set(v); } catch (e) {",
+  "replace": "    try { step.result = await set(v); step.after = stateOf(eid); } catch (e) {",
+  "suite": "recorder",
+  "expect": "set elsewhere while the service ran: not taken for this step"
+ },
+ {
+  "name": "recorder: a value read as it is, 7 and 7.0 two values (0.37.2, R1)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "  if (dom === 'input_number') { const n = Number(x); return Number.isFinite(n) ? n : x; }",
+  "replace": "  if (dom === 'input_number') return String(x);",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 a setting",
+  "expect": "0.37.2 \\(R1\\) \\.\\.\\. nobody else"
+ },
+ {
+  "name": "recorder: a holder found by its entity id, not who it is (0.37.2, R3)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "const regId = (r, x) => (r === 'entity' ? x.id || x.entity_id : r === 'area' ? x.area_id : x.id);",
+  "replace": "const regId = (r, x) => (r === 'entity' ? x.entity_id : r === 'area' ? x.area_id : x.id);",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 a function deleted, undone after",
+  "expect": "0.37.2 \\(R3\\) the automation renamed since"
+ },
+ {
+  "name": "board: Redo of a function's delete doesn't look at its own data (0.37.2, R4)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      rec.note({ check: async (dir) => dir !== 'redo' || restored == null || ownNow() === restored, undo: async () => {}, redo: async () => {} });",
+  "replace": "      rec.note({ check: async () => true, undo: async () => {}, redo: async () => {} });",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 a function deleted and undone",
+  "expect": "0.37.2 \\(R4\\)"
+ },
+ {
+  "name": "recorder: a step stopped part way ends the change set (0.37.2, R5)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "        if (e && e.carryOn) { held = held || e; continue; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 a function deleted with an item, its Undo",
+  "expect": "0.37.2 \\(R5\\) Undo refused for the item"
+ },
+ {
+  "name": "board: items not all back taken as undone (0.37.2, R5)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "            undo: async () => { try { await this._undoDelete(items, (x) => rec.idOf(x)); } catch (e) { throw Object.assign(e, { carryOn: true }); } },",
+  "replace": "            undo: async () => { try { await this._undoDelete(items, (x) => rec.idOf(x)); } catch (e) { this._toast(errText(e)); } },",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 a function deleted with an item, its Undo",
+  "expect": "0.37.2 \\(R5\\) Undo refused for the item"
+ },
+ {
+  "name": "recorder: a delete answered with nothing is no step (0.37.2, R6)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (now !== NOTHING && now) throw e;\n      this._push(s);\n      if (now === NOTHING) throw Object.assign(new Error(`Home Assistant didn't answer (${errText(e)}), and whether ${what} was deleted",
+  "replace": "      throw e;\n      this._push(s);\n      if (now === NOTHING) throw Object.assign(new Error(`Home Assistant didn't answer (${errText(e)}), and whether ${what} was deleted",
+  "suite": "recorder",
+  "expect": "a label's delete answered with nothing, and it is gone"
+ },
+ {
+  "name": "board: what Undo put back itself taken for new holders (0.37.2, R7)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const ours = async () => items.filter((p) => p.isBack).map((p) => p.id);",
+  "replace": "      const ours = async () => [];",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 a function deleted with an item, undone and redone",
+  "expect": "0.37.2 \\(R7\\)"
+ },
+ {
+  "name": "storage: a store removed takes writes after (0.37.2, R2)",
+  "file": "custom_components/functions_board/storage.py",
+  "find": "        if self.closed:\n            raise WriteFailed(f\"{self.key} was removed with the integration's data\")\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_closed_store_writes_nothing"
+ },
+ {
+  "name": "versions: a save after the data was removed writes its function's file (0.37.2, R2)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "        if self.store.closed:\n            return False\n        try:",
+  "replace": "        try:",
+  "suite": "backend",
+  "expect": "test_a_closed_store_writes_nothing"
+ },
+ {
+  "name": "storage: a store a write admitted before made meanwhile isn't removed (0.37.2, R2)",
+  "file": "custom_components/functions_board/storage.py",
+  "find": "    while todo := [k for k in list(live.values()) + list(hass.data.get(_LIVE, ())) if id(k) not in gone]:",
+  "replace": "    for todo in [list(live.values())]:",
+  "suite": "backend",
+  "expect": "test_a_version_save_waiting_for_the_lock"
  }
 ]

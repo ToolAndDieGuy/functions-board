@@ -12160,6 +12160,148 @@ test('0.37.1b6 a function deleted, undone while the areas can\'t be read: Undo s
   check('0.37.1b6 ... Undo again carries on: the function back, the area given the label again, the label made once', !!back && !!lid2 && (fake.areas.find((a) => a.area_id === 'kitchen').labels || []).includes(lid2) && fake.labels.filter((l) => l.name === name).length === 1, { back, lid2, labels: fake.labels.map((l) => l.name) });
   await ctx.close();
 });
+// (0.37.2, a review of 0.37.1) the board's own Undo, under edits from elsewhere and answers that don't come
+const GLO = 'automation.garage_left_open', GLO_PATH = 'config/automation/config/2002';
+const toastOf = (page) => el(page, (b) => (b._$.toast && b._$.toast.textContent) || '');
+const tops = (page) => el(page, (b) => ({ undo: (b._undoStack[b._undoStack.length - 1] || {}).text || null, redo: (b._redoStack[b._redoStack.length - 1] || {}).text || null, fns: b._data.functions.slice() }));
+// delete the open function (Garage), keeping its items or deleting only `pick`, with or without its categories
+const delGarage = async (page, label, pick, cats = true) => {
+  await el(page, (b, [l, w]) => b._deleteFnPlan(l, w, 'Garage', () => true), [label, !!pick]);
+  await el(page, (b, [id, drop]) => {
+    const q = b._pendingDelete, m = b._$.modal;
+    for (const x of m.querySelectorAll('[data-delpick]')) x.checked = q.plan[+x.dataset.delpick].id === id;
+    const c = m.querySelector('[data-delcats]'); if (c) c.checked = drop;
+  }, [pick || null, cats]);
+  await el(page, (b) => b._deleteGo());
+};
+test('0.37.2 a setting\'s value: what Undo compares with is what was asked, whenever another editor set it (R1)', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const id = 'input_number.probe_minutes';
+  const set = (x) => fake.setState(id, String(x), { friendly_name: 'Probe minutes', min: 0, max: 60, step: 1 });
+  const original = fake.service.bind(fake);
+  const run = async (when) => {
+    await set(5);
+    await fake.idle(200);
+    let writes = 0;
+    fake.service = async (domain, service, data, target) => {
+      const answer = await original(domain, service, data, target);
+      if (domain === 'input_number' && ++writes === 1 && when === 'during') { await set(9); await new Promise((ok) => setTimeout(ok, 200)); }
+      return answer;
+    };
+    if (when === 'lost') fake.faults = [{ how: 'lost', on: (k, m) => k === 'svc' && m.domain === 'input_number', times: 1 }];
+    await el(page, async (b, eid) => { b._tuneState(); await b._tuneLive({ dataset: { eid }, value: '7' }); }, id);
+    fake.faults = [];
+    if (when === 'after' || when === 'lost') await set(9);
+    await fake.idle(300);
+    await el(page, (b) => b._undo());
+    await fake.idle(300);
+    fake.service = original;
+    return { state: fake.states.get(id).state, told: await toastOf(page) };
+  };
+  page.allowFail = [/input_number/];
+  const during = await run('during'), lost = await run('lost'), after = await run('after'), clean = await run('clean');
+  check('0.37.2 (R1) another editor set it while the service ran: Undo asks, and their value stays', during.state === '9' && /changed since|somewhere else/i.test(during.told), during);
+  check('0.37.2 (R1) ... its answer lost, then set elsewhere: Undo asks, and their value stays', lost.state === '9' && /changed since|somewhere else/i.test(lost.told), lost);
+  check('0.37.2 (R1) ... set elsewhere after it was done: Undo asks', after.state === '9' && /changed since|somewhere else/i.test(after.told), after);
+  check('0.37.2 (R1) ... nobody else: Undo puts the old value back (7 and 7.0 are one value)', clean.state === '5.0', clean);
+  await el(page, (b) => b._redo());
+  await fake.idle(300);
+  check('0.37.2 (R1) ... and Redo sets it again', fake.states.get(id).state === '7.0', fake.states.get(id).state);
+  await ctx.close();
+});
+test('0.37.2 a function deleted, undone after its automation was renamed and another made under the old id: the label goes to the one that had it (R3)', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const label = await openFn(page, /garage/i);
+  await delGarage(page, label, null, true);
+  await until(() => !fake.labels.some((l) => l.label_id === label) || null, 8000);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: GLO, new_entity_id: GLO + '_moved' });
+  await fake.api('POST', 'config/automation/config/other', { alias: 'Garage left open', triggers: [], conditions: [], actions: [] });
+  await until(() => fake.entities.get(GLO) || null, 5000);
+  await el(page, (b) => b._undo());
+  const back = await until(() => (fake.labels.find((l) => l.name === 'Garage') || {}).label_id || null, 8000);
+  await fake.idle(500);
+  const moved = fake.entities.get(GLO + '_moved') || {}, other = fake.entities.get(GLO) || {};
+  check('0.37.2 (R3) the automation renamed since gets the label back; the other one made under its old entity id is left alone', (moved.labels || []).includes(back) && !(other.labels || []).includes(back) && !Object.keys(other.categories || {}).length, { moved, other });
+  check('0.37.2 (R3) ... the other one is said', /Not given back|something else has its entity ID/i.test(await toastOf(page)) || (other.unique_id === 'other'), await toastOf(page));
+  await ctx.close();
+});
+test('0.37.2 a function deleted and undone, a check saved on another board, then Redo: it asks, and the check stays (R4)', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const label = await openFn(page, /garage/i);
+  await delGarage(page, label, null, false);
+  await until(() => !fake.labels.some((l) => l.label_id === label) || null, 8000);
+  await el(page, (b) => b._undo());
+  const back = await until(() => (fake.labels.find((l) => l.name === 'Garage') || {}).label_id || null, 8000);
+  await until(() => el(page, (b, l) => b._data.functions.includes(l) || null, back), 8000);
+  await new Promise((ok) => setTimeout(ok, 2000));
+  const chk = { id: 'c1', name: 'Second editor', at: 0, items: [], steps: [{ op: 'next' }], answers: [], start: { 'cover.garage_door': { state: 'closed', attributes: {} } }, expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] };
+  await fake.ws({ type: 'functions_board/set_checks', label: back, checks: [chk], client: 'another' });
+  await until(() => el(page, (b, l) => b._checksOf(l).some((c) => c.name === 'Second editor') || null, back), 8000);
+  await el(page, (b) => b._redo());
+  await new Promise((ok) => setTimeout(ok, 2200));
+  const told = await toastOf(page), st = await tops(page);
+  check('0.37.2 (R4) Redo asks (changed since), and the function and the other board\'s check stay', /changed since|somewhere else/i.test(told) && st.fns.includes(back) && (fake.checks[back] || []).some((c) => c.name === 'Second editor'), { told, st, checks: fake.checks[back] });
+  await ctx.close();
+});
+test('0.37.2 a function deleted with an item, its Undo refused for the item: the rest comes back, the step stays in Undo, and Undo again puts the item back (R5)', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const label = await openFn(page, /garage/i);
+  await delGarage(page, label, GLO, true);
+  await until(() => !fake.autos['2002'] || null, 8000);
+  page.allowFail = [/automation\/config/];
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'api' && m.method === 'POST' && m.path === GLO_PATH, times: 1 }];
+  await el(page, (b) => b._undo());
+  await fake.idle(500);
+  fake.faults = [];
+  const first = await tops(page), told = await toastOf(page), back = (fake.labels.find((l) => l.name === 'Garage') || {}).label_id;
+  check('0.37.2 (R5) Undo refused for the item: the function back, the item not, said, and the step still the one to Undo', !!back && first.fns.includes(back) && !fake.autos['2002'] && /Delete Garage/.test(first.undo || '') && !/^Undone/.test(told), { first, told });
+  await el(page, (b) => b._undo());
+  await until(() => fake.autos['2002'] || null, 8000);
+  const second = await tops(page);
+  check('0.37.2 (R5) ... Undo again puts the item back, once, and the step goes to Redo', !!fake.autos['2002'] && /Delete Garage/.test(second.redo || '') && fake.labels.filter((l) => l.name === 'Garage').length === 1, second);
+  await ctx.close();
+});
+for (const reg of ['label', 'category']) test(`0.37.2 a function deleted, its ${reg}'s delete answered with nothing: a step all the same, and Undo puts it back (R6)`, async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  {
+    const { ctx, page } = await imported(browser);
+    const label = await openFn(page, /garage/i);
+    page.allowFail = [new RegExp(reg + '_registry/delete')];
+    fake.faults = [{ how: 'lost', on: (k, m) => k === 'ws' && m.type === `config/${reg}_registry/delete`, times: 1 }];
+    await delGarage(page, label, null, true);
+    await fake.idle(800);
+    fake.faults = [];
+    const after = await tops(page);
+    check(`0.37.2 (R6) the ${reg}'s delete answered with nothing: the function is deleted, and its Undo is the step to Undo`, !after.fns.includes(label) && /Delete Garage/.test(after.undo || ''), after);
+    await el(page, (b) => b._undo());
+    await fake.idle(800);
+    const lid = (fake.labels.find((l) => l.name === 'Garage') || {}).label_id;
+    const cat = ((fake.categories.automation || []).find((c) => c.name === 'Garage') || {}).category_id;
+    check(`0.37.2 (R6) ... Undo puts the label and the category back, the automation filed and labelled`, !!lid && !!cat && ((fake.entities.get(GLO) || {}).labels || []).includes(lid) && ((fake.entities.get(GLO) || {}).categories || {}).automation === cat, { lid, cat, e: fake.entities.get(GLO) });
+    await ctx.close();
+  }
+});
+test('0.37.2 a function deleted with an item, undone and redone with nothing changed: Redo doesn\'t ask, and deletes the item once (R7)', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const label = await openFn(page, /garage/i);
+  await delGarage(page, label, GLO, true);
+  await until(() => !fake.autos['2002'] || null, 8000);
+  await el(page, (b) => b._undo());
+  await until(() => fake.autos['2002'] || null, 8000);
+  await fake.idle(500);
+  const n0 = fake.calls.filter((c) => c.kind === 'api' && c.method === 'DELETE' && c.path === GLO_PATH).length;
+  await el(page, (b) => b._redo());
+  await fake.idle(800);
+  const told = await toastOf(page), dels = fake.calls.filter((c) => c.kind === 'api' && c.method === 'DELETE' && c.path === GLO_PATH).length - n0;
+  check('0.37.2 (R7) Redo with nothing changed doesn\'t ask (the item Undo put back is its own), and deletes the item once', !/changed since|somewhere else/i.test(told) && !fake.autos['2002'] && dels === 1, { told, dels });
+  await ctx.close();
+});
 test('0.37.1b5 Put back, read back: a look that failed and then differs says it differs', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

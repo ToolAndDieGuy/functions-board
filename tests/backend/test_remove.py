@@ -149,3 +149,107 @@ async def test_deleted_with_what_an_earlier_version_kept(hass: HomeAssistant, ha
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert _ours(hass_storage) == []
+
+
+async def test_a_version_save_waiting_for_the_lock_cant_bring_deleted_data_back(hass, hass_ws_client, hass_storage):
+    """(0.37.2, a review: R2) a save admitted before the integration was deleted ("Delete it"), waiting for the versions'
+    lock, finishes before the files are removed (removal waits for the lock) or writes nothing: never back after."""
+    import asyncio
+
+    from custom_components.functions_board import DATA_KEY
+    from custom_components.functions_board.versions import Versions
+
+    entry = await _setup(hass, {"on_delete": "delete"})
+    ws = await hass_ws_client(hass)
+    versions = hass.data[DATA_KEY].versions
+
+    async def save(name):
+        return await _ask(ws, {"type": "functions_board/version_save", "label": "garage", "name": name, "snapshot": SNAP})
+
+    assert (await save("Old"))["success"]
+    lock = versions.store.lock
+    async with lock:
+        # (another function's: its file isn't made before the removal, and isn't made after)
+        pending = asyncio.create_task(_ask(ws, {"type": "functions_board/version_save", "label": "porch", "name": "Winter", "snapshot": SNAP}))
+        async with asyncio.timeout(3):
+            while not lock._waiters:
+                await asyncio.sleep(0)
+        removal = asyncio.create_task(hass.config_entries.async_remove(entry.entry_id))
+        async with asyncio.timeout(5):
+            while not hass.data[DATA_KEY].removed and not removal.done():
+                await asyncio.sleep(0)
+        await asyncio.wait({removal}, timeout=1)
+    await asyncio.wait_for(asyncio.gather(pending, removal), 10)
+    await hass.async_block_till_done()
+    fresh = Versions(hass)
+    await fresh.async_load()
+    assert not fresh.list("garage") and not fresh.list("porch")
+    assert not _ours(hass_storage)
+
+
+async def test_a_version_save_between_its_writes_cant_bring_deleted_data_back(hass, hass_ws_client, hass_storage):
+    """(0.37.2, R2) the same, paused between taking the lock and writing its function's file: the removal closes the
+    files, and the write after is refused (the save says it couldn't be kept)."""
+    import asyncio
+
+    from custom_components.functions_board import DATA_KEY
+    from custom_components.functions_board.storage import Kept
+    from custom_components.functions_board.versions import Versions
+
+    entry = await _setup(hass, {"on_delete": "delete"})
+    ws = await hass_ws_client(hass)
+    assert (await _ask(ws, {"type": "functions_board/version_save", "label": "garage", "name": "Old", "snapshot": SNAP}))["success"]
+    gate, reached = asyncio.Event(), asyncio.Event()
+    real = Kept.save_now
+
+    async def held(self, data):
+        if ".versions." in self.key and not reached.is_set():
+            reached.set()
+            await gate.wait()
+        return await real(self, data)
+
+    Kept.save_now = held
+    try:
+        pending = asyncio.create_task(_ask(ws, {"type": "functions_board/version_save", "label": "garage", "name": "Winter", "snapshot": SNAP}))
+        async with asyncio.timeout(3):
+            await reached.wait()
+        removal = asyncio.create_task(hass.config_entries.async_remove(entry.entry_id))
+        async with asyncio.timeout(5):
+            while not hass.data[DATA_KEY].removed:
+                await asyncio.sleep(0)
+        await asyncio.sleep(0.05)
+        gate.set()
+        answer = await asyncio.wait_for(pending, 10)
+        await asyncio.wait_for(removal, 10)
+    finally:
+        Kept.save_now = real
+    await hass.async_block_till_done()
+    fresh = Versions(hass)
+    await fresh.async_load()
+    assert not fresh.list("garage")
+    assert not _ours(hass_storage)
+    assert not answer["success"] or answer["result"] is not None
+
+
+async def test_a_closed_store_writes_nothing(hass, hass_storage):
+    """(0.37.2, R2) a store closed with the integration's data refuses a write at once and drops one asked for later;
+    Versions writes no function's file for it (a store made after the removal is one it never saw)."""
+    from custom_components.functions_board.storage import Kept, WriteFailed
+    from custom_components.functions_board.versions import Versions
+
+    kept = Kept(hass, "checks")
+    await kept.close()
+    try:
+        await kept.save_now({"x": 1})
+        refused = False
+    except WriteFailed:
+        refused = True
+    kept.save(lambda: {"x": 2}, delay=0)
+    await hass.async_block_till_done()
+    assert refused and "functions_board.checks" not in hass_storage
+    vs = Versions(hass)
+    await vs.async_load()
+    await vs.store.close()
+    _, problem = await vs.add("porch", "Winter", "", "u", SNAP, print_="p")
+    await hass.async_block_till_done()
+    assert problem and not _ours(hass_storage)

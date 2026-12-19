@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A setting's value, undone.** If someone else set the value while the board was setting it (or its answer was lost
+  and they set it after), Undo put the old value over theirs without asking. Undo now compares with what you asked for,
+  and asks when it's different.
+- **Deleting the integration with "Delete it"** while a version was being saved could bring the deleted versions back.
+  Deleting now waits for a save in progress and refuses any after it.
+- **Undo of deleting a function** gave the label and category back by entity ID, so after you renamed an automation
+  and made another under its old ID, the other one got them. It now finds each by who it is, and says when one is gone.
+- **Redo of deleting a function** deleted a check saved on another board since the Undo. It now asks first.
+- **Undo of deleting a function, when an item couldn't come back,** said "Undone" and moved on, so the next Undo acted
+  on an unrelated change. The function now comes back, the step stays in Undo, and Undo again puts back only the items
+  that are missing.
+- **Deleting a function whose label or category delete got no answer** left the board and Home Assistant out of step,
+  with nothing to undo. The board now reads it back: deleted, and it is an undo step like any other.
+- **Redo of deleting a function with an item,** with nothing changed, asked "changed since, somewhere else". The item
+  Undo put back is no longer taken for something new.
+
 ## 0.37.1 (2026-12-19)
 
 ### Fixed

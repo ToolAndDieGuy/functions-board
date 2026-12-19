@@ -69,6 +69,9 @@ class Kept:
         self.key = f"{DOMAIN}.{name}" if name else DOMAIN
         self.store = _Store(hass, version, self.key, minor_version, migrate, atomic)
         self.lock = asyncio.Lock()
+        # (0.37.2, a review: R2) removed with the integration's data: nothing is written through it again (a write
+        # admitted before, waiting for the lock, wrote both version files back after they were removed)
+        self.closed = False
         self._loaded = False
         self.data: Any = None
         hass.data.setdefault(_LIVE, weakref.WeakSet()).add(self)
@@ -87,11 +90,15 @@ class Kept:
         return self.data
 
     def save(self, data: Callable[[], Any] | None = None, delay: float = 1) -> None:
-        """Written shortly, with what `data()` gives then (or what `data` holds)."""
+        """Written shortly, with what `data()` gives then (or what `data` holds); never once it's closed."""
+        if self.closed:
+            return
         self.store.async_delay_save(data or (lambda: self.data), delay)
 
     async def save_now(self, data: Any) -> None:
-        """Written at once; WriteFailed if it couldn't be (0.36.9, S3)."""
+        """Written at once; WriteFailed if it couldn't be (0.36.9, S3), or it's closed (removed, 0.37.2)."""
+        if self.closed:
+            raise WriteFailed(f"{self.key} was removed with the integration's data")
         self.store.failed = None
         # (0.37.1b5) whatever stopped the write: Home Assistant's store logs a disk error and carries on (noted in
         # failed), but anything else it lets through; each is a write that didn't happen, so the callers' rollback runs
@@ -105,10 +112,18 @@ class Kept:
             raise WriteFailed(f"{self.key} couldn't be written: {err}") from err
 
     async def remove(self) -> None:
-        """The file removed, and nothing held."""
+        """The file removed, and nothing held (a function's last version gone: a version saved after makes it again)."""
         self.data = None
         self._loaded = False
         await self.store.async_remove()
+
+    async def close(self) -> None:
+        """(0.37.2, a review: R2) Removed with the integration's data, for good: once what holds its lock is done (a write
+        admitted before the integration was deleted finishes, and is removed with the rest), and closed: whatever waits
+        for the lock after writes nothing."""
+        async with self.lock:
+            self.closed = True
+            await self.remove()
 
 
 async def remove_all(hass: HomeAssistant, names: Iterable[str]) -> list[str]:
@@ -120,8 +135,16 @@ async def remove_all(hass: HomeAssistant, names: Iterable[str]) -> list[str]:
         key = f"{DOMAIN}.{name}" if name else DOMAIN
         if key not in live:
             live[key] = Kept(hass, name)
-    for kept in live.values():
-        await kept.remove()
+    # (0.37.2, a review: R2) each removed once what holds it is done, and then whatever that made meanwhile (a write
+    # admitted before, finishing first, can make a store of its own: another function's versions), until none is left
+    gone: set[int] = set()
+    keys = set(live)
+    while todo := [k for k in list(live.values()) + list(hass.data.get(_LIVE, ())) if id(k) not in gone]:
+        for kept in todo:
+            gone.add(id(kept))
+            keys.add(kept.key)
+            await kept.close()
+        live = {}
 
     def sweep() -> list[str]:
         gone = []
@@ -132,4 +155,4 @@ async def remove_all(hass: HomeAssistant, names: Iterable[str]) -> list[str]:
                 gone.append(path.name)
         return gone
 
-    return sorted(set(live) | set(await hass.async_add_executor_job(sweep)))
+    return sorted(keys | set(await hass.async_add_executor_job(sweep)))
