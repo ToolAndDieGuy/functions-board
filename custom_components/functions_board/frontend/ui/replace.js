@@ -748,8 +748,10 @@ export const replacePart = {
           }
         }
 
-        // 3. Node-RED flows (read-only notice when loaded)
-        const nr = this._nrState();
+        // 3. Node-RED flows (read-only notice when loaded). (0.37.1b5) Read now with the board's switch on, as Home health
+        // reads them: opened from Home, with no function opened yet, there were none to look through
+        const nr = this._data.ui.nodered === true ? await this._nodered() : this._nrState();
+        if (!live()) return;
         const oldSet = new Set(Object.keys(entityMap));
         const fnMembers = r.scope === 'fn' && r.fn
           ? new Set((this._ents || []).filter((e) => (e.labels || []).includes(r.fn) || (e.device_id && ((this._devMap.get(e.device_id) || {}).labels || []).includes(r.fn))).map((e) => e.entity_id))
@@ -832,7 +834,8 @@ export const replacePart = {
       if (!r || !r.plan || !this._full() || r.busy) return;
       const p = r.plan;
       const chosen = p.items.filter((x) => !r.skip.has(x.id));
-      const doLabels = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && x.delOld)) : [];
+      // (0.37.1b5) in part, the old one keeps its labels (as the count and the switch say): those aren't work to do
+      const doLabels = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && !this._repInPart() && x.delOld)) : [];
       if (!chosen.length && !p.layouts.length && !p.checks.length && !doLabels.length) return;
       // (0.37.1, a review: R9) worked out again for the places chosen: one that makes two keys one stops it all, before
       // anything is done

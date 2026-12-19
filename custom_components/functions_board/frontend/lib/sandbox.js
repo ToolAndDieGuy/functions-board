@@ -331,9 +331,11 @@ export function sbxEffect(dom, svc, cur, d, nowIso) {
     case 'input_text.set_value': case 'text.set_value': return d.value == null ? null : [String(d.value), {}];
     case 'input_datetime.set_datetime': {
       if (d.datetime != null) return [String(d.datetime).replace('T', ' ').slice(0, 19), {}];
-      if (d.date != null && d.time != null) return [`${d.date} ${parseHMS(d.time) ? String(d.time).padEnd(8, ':00').slice(0, 8) : d.time}`, {}];
+      // (0.37.1b5) a time as Home Assistant keeps it (07:05:00), from however it was written ("7:05" became "7:05:00:")
+      const hms = (v) => { const t = parseHMS(v); return t ? t.map((x) => String(x).padStart(2, '0')).join(':') : null; };
+      if (d.date != null && d.time != null) return [`${d.date} ${hms(d.time) || d.time}`, {}];
       if (d.date != null) return [String(d.date), {}];
-      if (d.time != null) { const t = parseHMS(d.time); return t ? [t.map((x) => String(x).padStart(2, '0')).join(':'), {}] : null; }
+      if (d.time != null) { const t = hms(d.time); return t ? [t, {}] : null; }
       return null;
     }
     case 'input_button.press': case 'button.press': return [nowIso, {}];

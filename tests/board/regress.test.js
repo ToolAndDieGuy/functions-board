@@ -11832,6 +11832,271 @@ test('0.37.1b3 Home health tells live from dormant by the list it read, whatever
   check('0.37.1b3 an automation added while Home health reads moves nothing: only the one turned off in the registry is dormant', held && !!got && dormant.length === 1 && dormant[0] === D, { held, dormant, n: (got || []).length });
   await ctx.close();
 });
+test('0.37.1b5 a row\'s icon and tags keep their own layout', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const st = await el(page, (b) => {
+    const d = document.createElement('div');
+    d.className = 'fbrow';
+    d.innerHTML = '<span class="fbrl">i</span><div class="fbrm">w</div><span class="fbrx">t</span><span class="fbra">a</span>';
+    b.shadowRoot.appendChild(d);
+    const c = (q) => getComputedStyle(d.querySelector(q));
+    const r = { l: c('.fbrl').display, ls: c('.fbrl').flexShrink, x: c('.fbrx').display, xs: c('.fbrx').flexShrink, a: c('.fbra').display, am: c('.fbra').marginLeft !== '0px', wrap: getComputedStyle(d).flexWrap };
+    d.remove();
+    return r;
+  });
+  check('0.37.1b5 a row\'s leading icon (.fbrl) and its tags (.fbrx) are laid out as a row that doesn\'t shrink, as its buttons (.fbra) are',
+    st.l === 'flex' && st.ls === '0' && st.x === 'flex' && st.xs === '0' && st.a === 'flex' && st.wrap === 'wrap', st);
+  await ctx.close();
+});
+test('0.37.1b5 deleting several items: what another of them uses waits for it, whatever order they came in', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, async (b) => {
+    const was = { delNow: b._delNow, w: b._w }, gone = [];
+    b._delNow = async (p) => ({ now: { how: 'config', dom: p.dom, cid: p.cid, id: p.id, name: p.name }, same: true });
+    b._w = { deleteConfig: async (dom, cid) => { gone.push(cid); } };
+    const item = (id, usedBy) => ({ can: true, how: 'config', id, dom: id.split('.')[0], cid: id.split('.')[1], name: id, usedBy });
+    // the script an automation of the batch calls comes first
+    const a = await b._deleteItems([item('script.b', ['automation.a']), item('automation.a', [])]);
+    const first = { gone: gone.slice(), failed: a.failed };
+    gone.length = 0;
+    // two that use each other: neither can go first
+    const c = await b._deleteItems([item('script.x', ['script.y']), item('script.y', ['script.x'])]);
+    b._delNow = was.delNow; b._w = was.w;
+    return { first, loop: { gone: gone.slice(), failed: c.failed.length } };
+  });
+  check('0.37.1b5 a script the batch\'s automation calls, met first, is deleted after it (it was refused as used); two using each other are both kept and said',
+    r.first.gone.join() === 'a,b' && r.first.failed.length === 0 && r.loop.gone.length === 0 && r.loop.failed === 2, r);
+  await ctx.close();
+});
+test('0.37.1b5 what reads what, for Home health and Where used: also what has a state but no registry entry', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  // a template sensor from YAML with no unique id: a state, no registry entry; it reads an input_boolean
+  await fake.setState('sensor.fb_yaml_t', '1', { friendly_name: 'Yaml t' });
+  fake.sources['sensor.fb_yaml_t'] = { entities: ['input_boolean.fb_only_yaml'], domains: [], all: false, how: 'template' };
+  const n = fake.calls.length;
+  const asked = await el(page, async (b) => { await b._usesRead({}); return true; });
+  const sent = fake.calls.slice(n).filter((c) => c.type === 'functions_board/sources').flatMap((c) => c.msg.entity_ids || []);
+  check('0.37.1b5 the read of what each helper reads asks about an entity with a state and no registry entry (a YAML template sensor), not about automations',
+    asked && sent.includes('sensor.fb_yaml_t') && !sent.some((x) => /^(automation|script|scene)\./.test(x)), sent.filter((x) => !/^(input_|counter|timer)/.test(x)).slice(0, 12));
+  await ctx.close();
+});
+test('0.37.1b5 the sandbox: data that can\'t be read is said, and an answer is a value as typed', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, (b) => {
+    const bad = b._sbxLoose('not data', false), toast = b._$.toast.hidden ? '' : b._$.toast.textContent;
+    return { bad: bad === undefined, toast, n: b._sbxLoose('21.5', true), on: b._sbxLoose('on', true), j: JSON.stringify(b._sbxLoose('{"a": 1}', true)), kv: JSON.stringify(b._sbxLoose('a: 1\nb: on', false)) };
+  });
+  check('0.37.1b5 data that can\'t be read is said in a toast (it threw, unsaid); an answer is taken as typed ("21.5", "on", JSON), which only "key: value" was',
+    r.bad && /can't read "not data"/.test(r.toast) && r.n === 21.5 && r.on === 'on' && r.j === '{"a":1}' && r.kv === '{"a":1,"b":"on"}', r);
+  const probe = await el(page, async (b) => {
+    const was = b._renderRaw;
+    b._renderRaw = () => Promise.reject(new Error('timeout'));
+    const t = await b._sbxAsFn();
+    b._renderRaw = () => Promise.reject(new Error("TemplateAssertionError: No filter named 'as_function'."));
+    const f = await b._sbxAsFn();
+    b._renderRaw = was;
+    return { t, f };
+  });
+  check('0.37.1b5 whether templates have as_function: no answer in time is asked again (null), only Home Assistant\'s "no such filter" is kept as no', probe.t === null && probe.f === false, probe);
+  await ctx.close();
+});
+test('0.37.1b5 Make this a setting, undone and redone: the helper made again has the value it was given', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const A = 'automation.fb_set8_a';
+  await addPiece(page, fake, A, { alias: 'Porch light off 8', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'off', for: '00:05:00' }],
+    actions: [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, a) => (bb._model && bb._model.nodes.has(a)) || null, A), 8000);
+  const sig = await el(page, async (bb, a) => { const t = await bb._tuneItem(bb._model.nodes.get(a)); return bb._tuneModel(t).fields.find((x) => /#for$/.test(x.f.sig)).f.sig; }, A);
+  await el(page, (bb, [l, a, s]) => { bb._layout(l).pins = [{ k: a, sig: s }]; bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); }, [lid, A, sig]);
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tline [data-act="tune-step"]')) || null), 8000);
+  await stepAct(page, ['triggers', 0], 'tune-mkset');
+  await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tmk')), 5000);
+  await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tmkf [data-f="name"]'); i.value = 'Kept setting'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
+  await fbq(page, '.drawer [data-act="tune-mk-ok"]').click();
+  const eid = () => [...fake.states.keys()].find((k) => k.startsWith('input_number.') && (fake.states.get(k).attributes || {}).friendly_name === 'Kept setting');
+  await until(() => (eid() && el(page, (bb) => bb._undoStack.length || null)) || null, 8000).catch(() => null);
+  const v1 = eid() && fake.states.get(eid()).state;
+  await el(page, (bb) => bb._undo());
+  await until(() => !eid() || null, 8000).catch(() => null);
+  const mid = { gone: !eid(), redo: await el(page, (bb) => bb._redoStack.length), toast: await el(page, (bb) => bb._$.toast.textContent) };
+  await el(page, (bb) => bb._redo());
+  await until(() => (eid() && fake.states.get(eid()).state === v1) || null, 8000).catch(() => null);
+  const v2 = eid() && fake.states.get(eid()).state;
+  mid.after = await el(page, (bb) => ({ undo: bb._undoStack.length, toast: bb._$.toast.textContent }));
+  mid.nums = [...fake.states.keys()].filter((k) => k.startsWith('input_number.')).map((k) => k + '=' + fake.states.get(k).state);
+  const lab = eid() && ((fake.entities.get(eid()) || {}).labels || []).includes(lid);
+  check('0.37.1b5 Make this a setting, undone and redone: Redo isn\'t refused as changed elsewhere, and the helper made again holds the value it was given, with the function\'s label',
+    !!v1 && v1 !== '0.0' && v2 === v1 && lab, { v1, v2, lab, mid });
+  await ctx.close();
+});
+test('0.37.1b5 Template Studio: "Keep another entity\'s value" with no entity makes nothing', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, (b) => {
+    b._tsw = { mode: 'guided', remKeep: 'value', spec: { src: { by: 'entity', id: 'binary_sensor.movement_backyard' }, combine: 'remember', keep: 'time' } };
+    const none = b._twMade();
+    b._tsw.remKeep = null;
+    const time = b._twMade();
+    b._tsw = null;
+    return { none, time: !!(time && /now\(\)/.test(time.state)) };
+  });
+  check('0.37.1b5 Template Studio: "Keep another entity\'s value" picked with no entity makes nothing (a timestamp sensor was saved); "the time" still makes one', r.none === null && r.time, r);
+  await ctx.close();
+});
+test('0.37.1b5 History: the list full, an older run read again isn\'t put in and pushed out every few seconds', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, (b) => {
+    b._dbg = { entries: [], byId: new Map(), rec: false };
+    let i = 0;
+    for (; i < 3000; i++) b._dbgAdd({ id: 'n' + i, kind: 'note', t: 1000 + i, text: 'x' });
+    const full = b._dbg.entries.length, oldest = b._dbg.entries[0].id;
+    const back = b._dbgAdd({ id: 'old', kind: 'note', t: 10, text: 'old' });
+    const r2 = { full, i, back: back === null, oldest: b._dbg.entries[0].id === oldest, has: b._dbg.byId.has('old') };
+    b._dbg = null;
+    return r2;
+  });
+  check('0.37.1b5 History full: one older than all it holds isn\'t added (it went in and the oldest out, every 4 seconds), and nothing moves', r.back && r.oldest && !r.has && r.full < r.i, r);
+  await ctx.close();
+});
+test('0.37.1b5 a box\'s Turn off from its menu is an undo step', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const key = await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); return [...b._model.nodes.keys()].find((k) => k.startsWith('automation.') && b._hass.states[k] && b._hass.states[k].state === 'on'); });
+  await el(page, async (b, k) => { b._sel = k; await b._nodeAction('toggle'); }, key);
+  await until(() => (fake.states.get(key).state === 'off') || null, 8000).catch(() => null);
+  const st = await el(page, (b) => ({ n: b._undoStack.length, text: (b._undoStack[b._undoStack.length - 1] || {}).text }));
+  await el(page, (b) => b._undo());
+  await until(() => (fake.states.get(key).state === 'on') || null, 8000).catch(() => null);
+  check('0.37.1b5 an automation turned off from its box is an undo step ("Turn off …"), and Undo turns it back on', st.n === 1 && /^Turn off/.test(st.text || '') && fake.states.get(key).state === 'on', { st, now: fake.states.get(key).state });
+  await ctx.close();
+});
+test('0.37.1b5 a registry change while a page shows, with no function open, leaves the page where it is', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._data.ui.current = null; b._model = null; b._showPage({ page: 'labels', parts: [] }); });
+  await el(page, (b) => b._reload());
+  await page.waitForTimeout(300);
+  const pg = await el(page, (b) => (b._page && b._page.page) || null);
+  check('0.37.1b5 Labels showing and no function open: a registry change keeps Labels (it opened the first function over it)', pg === 'labels', pg);
+  await ctx.close();
+});
+test('0.37.1b5 a language changed: the layout worker is stopped with the rest', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, (b) => { let stopped = false; const off = b._off, was = off.stop.bind(off); off.stop = () => { stopped = true; was(); }; b._relang(); return { stopped, fresh: b._off !== off }; });
+  check('0.37.1b5 the board made again for another language stops its layout worker (it was dropped running)', r.stopped && r.fresh, r);
+  await ctx.close();
+});
+test('0.37.1b5 Replace: in part, the old one\'s labels are no work; Node-RED read for the scan', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const s0 = fake.calls.filter((c) => c.type === 'functions_board/snapshot_take').length;
+  const r = await el(page, async (b) => {
+    // a plan with only a label to take off the old one, in part: nothing to do, no snapshot, no "0 places"
+    const n0 = b._undoStack.length;
+    b._rep = Object.assign(b._repState({}), { plan: { items: [], layouts: [], checks: [], labels: [{ label: 'x', addNew: false, delOld: true }], manual: [] }, includeLabels: true, unlabelOld: true, skip: new Set() });
+    const was = b._repInPart; b._repInPart = () => true;
+    await b._repApply();
+    b._repInPart = was;
+    const part = { steps: b._undoStack.length - n0 };
+    b._rep = null;
+    return part;
+  });
+  const snaps = fake.calls.filter((c) => c.type === 'functions_board/snapshot_take').length - s0;
+  check('0.37.1b5 Replace in part with only the old one\'s labels ticked: nothing is done (a snapshot was taken and "0 places" said)', r.steps === 0 && snaps === 0, { r, snaps });
+  await ctx.close();
+});
+test('0.37.1b5 a folded section: a box added to it isn\'t left selected, and the section deleted shows its boxes again', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { loadFunction } = require('./yamlhome');
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
+  const label = await loadFunction(fake, twinUnits(), 'Twin units');
+  await until(() => el(page, (b) => !!(b._data && !b._booting) || null), 20000);
+  await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  await until(() => el(page, async (b, l) => { if (!b._labelMap.has(l)) await b._loadRegistries(); return b._labelMap.has(l) || null; }, label), 30000);
+  await fake.idle(500);
+  await el(page, (b, l) => b._open(l), label);
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 40000 });
+  await fake.idle(500);
+  const S = ['script.pause_alarms', 'automation.resume'];
+  await el(page, (b, k) => { const n = b._model.nodes.get(k), L = b._layout(b._model.label); L.frames.push({ id: 'fsec2', title: 'Pause', x: n.x - 12, y: n.y - 40, w: n.w + 24, h: n.h + 52, section: { members: [k] } }); b._save(); b._render(); b._secFold('fsec2', true); }, S[0]);
+  await page.waitForTimeout(200);
+  const added = await el(page, (b, k) => { b._select(k); b._secAdd(k, 'fsec2'); return { sel: b._sel, hidden: b._els.get(k).classList.contains('infold') }; }, S[1]);
+  check('0.37.1b5 a box added to a folded section isn\'t left selected (it is hidden there)', added.sel !== S[1], added);
+  await el(page, (b) => b._delFrame('fsec2'));
+  await page.waitForTimeout(200);
+  const shown = await el(page, (b, ks) => ks.map((k) => b._els.get(k) && !b._els.get(k).classList.contains('infold')), S);
+  check('0.37.1b5 a folded section deleted: its boxes are shown again at once (they stayed hidden until something redrew)', shown.every(Boolean), shown);
+  await ctx.close();
+});
+test('0.37.1b5 a function deleted, undone while the areas can\'t be read: the rest of Undo still happens', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  await ws(page, { type: 'config/area_registry/update', area_id: 'kitchen', labels: [garage] });
+  await el(page, (b) => { b._store.changed('reg'); return b._reload(); });
+  await fbq(page, '.title [data-act="fn-menu"]').click();
+  await fbq(page, '.menu [data-act="fnm-del"]').click();
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await until(() => el(page, (b) => (b._$.modal.hidden && b._undoStack.length) || null), 10000);
+  page.allowFail = [/area_registry\/list/];
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/area_registry/list', times: 5, code: 'unknown_error', message: 'Not now' }];
+  await el(page, (b) => b._undo());
+  const back = await until(() => el(page, (b) => b._data.functions.some((l) => /garage/i.test(b._fnName(l))) || null), 10000).catch(() => null);
+  fake.faults = [];
+  const st = await el(page, (b) => ({ redo: b._redoStack.length, layout: !!Object.keys(b._layout(b._data.ui.current) || {}).length }));
+  check('0.37.1b5 the areas\' list unreadable while a deleted function is undone: the function and its layout still come back (the rest of Undo stopped there)', !!back && st.redo === 1 && st.layout, { back, st });
+  await ctx.close();
+});
+test('0.37.1b5 Put back, read back: a look that failed and then differs says it differs', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, async (b) => {
+    const was = { api: b._api, pause: b._clock.pause }; let n = 0;
+    b._api = async () => { n++; if (n === 1) throw new Error('no answer in 60 s'); return { id: '1', alias: 'Something else' }; };
+    b._clock.pause = async () => {};
+    const s = { key: 'automation:automation.x', kind: 'automation', how: 'save', name: 'X', target: { id: '1', cfg: { id: '1', alias: 'As kept' } } };
+    const res = { done: [s.key], failed: [] };
+    await b._snapReadBack([s], res);
+    b._api = was.api; b._clock.pause = was.pause;
+    return res.failed[0] || null;
+  });
+  check('0.37.1b5 read back after Put back: a read that failed and then a config that differs is "differs", sure (it was "couldn\'t be read", unsure, with the first error)', !!r && r.unsure === false && !/no answer/.test(r.error), r);
+  await ctx.close();
+});
+test('0.37.1b5 Replace opened before any function: Node-RED is read for the scan', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fake.setState('cover.garage_door_new', 'closed', { friendly_name: 'Garage Door New' });
+  fake.entities.set('cover.garage_door_new', { entity_id: 'cover.garage_door_new', unique_id: 'garage_door_new', platform: 'demo', name: null, original_name: 'Garage Door New',
+    labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'ent_garage_new2', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
+  await el(page, (b) => {
+    b._data.ui.nodered = true; b._nrCache = null;
+    b._nodered = async () => ({ at: Date.now(), groups: [{ id: 'g1', name: 'Garage flow', trig: ['cover.garage_door'], read: [], change: [], calls: [] }] });
+    b._store.changed('reg');
+    return b._loadRegistries();
+  });
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'home' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const nr = await el(page, (b) => b._rep.plan.manual.filter((x) => x.kind === 'nodered').map((x) => x.name));
+  check('0.37.1b5 Replace with the Node-RED switch on and its flows not read yet: they are read, and a flow naming the old one is listed to change by hand', nr.includes('Garage flow'), nr);
+  await ctx.close();
+});
 test('0.37.1 a third review: a new template helper registered late never gives its label and spec to an older one of its name', async ({ browser, fake }) => {
   fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);

@@ -23665,6 +23665,70 @@
    "t": "Template"
   }
  },
+ "trap_limited_test": {
+  "ok": true,
+  "source": "{{ 'light.porch' is is_state('on') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    37,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          29,
+          33
+         ],
+         "t": "Const",
+         "value": "on"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "is_state",
+       "node": {
+        "l": 1,
+        "s": [
+         3,
+         16
+        ],
+        "t": "Const",
+        "value": "light.porch"
+       },
+       "s": [
+        3,
+        34
+       ],
+       "t": "Test"
+      }
+     ],
+     "s": [
+      3,
+      34
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    37
+   ],
+   "t": "Template"
+  }
+ },
  "trap_map_default": {
   "ok": true,
   "source": "{{ [states('sensor.a'), states('sensor.u')] | map('float') | sum }}",

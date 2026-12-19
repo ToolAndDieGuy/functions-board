@@ -4249,8 +4249,8 @@
  {
   "name": "toggle: a refusal unsaid (0.22.2)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "          catch (e) { this._toast(T('toggle_err', { name: n.name, e: errText(e) })); }",
-  "replace": "          catch (e) { void e; }",
+  "find": "          if (err) this._toast(T('toggle_err',",
+  "replace": "          if (false) this._toast(T('toggle_err',",
   "suite": "board-regress",
   "only": "0.22.2 an automation switched",
   "expect": "0.22.2 the switch's refusal is said in a toast"
@@ -5710,7 +5710,7 @@
  {
   "name": "setting: the helper isn't labelled with the function (0.32.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        await this._label(eid, c.label, true, true, rec);\n",
+  "find": "        await this._label(eid, c.label, true, true);\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.32.0",
@@ -6690,8 +6690,8 @@
  {
   "name": "board: a setting's helper made with no step when its entity isn't found (0.36.11, J07)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }) });",
-  "replace": "      if (eid) this._keep(rec, { label: c.label, text: T('set_step', { name }) });",
+  "find": "      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }), onRedo });",
+  "replace": "      if (eid) this._keep(rec, { label: c.label, text: T('set_step', { name }), onRedo });",
   "suite": "board-regress",
   "only": "0\\.36\\.11 Make this",
   "expect": "\\(J07\\) the helper was made"
@@ -11489,7 +11489,7 @@
  {
   "name": "put back: a part not done is a toast again (0.37.1)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => ['id_taken', 'labels_held', 'board_taken'].includes(n.why))) { this._toast(said); return; }",
+  "find": "      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }",
   "replace": "      if (said) { this._toast(said); return; }",
   "suite": "board-regress",
   "expect": "0.37.1 not all put back: a list",
@@ -12248,7 +12248,7 @@
  {
   "name": "replace: two expectations made one aren't seen (0.37.2, N17)",
   "file": "custom_components/functions_board/frontend/lib/replace.js",
-  "find": "      if (was && was.state !== x.state) keys.add(em[x.id] || x.id);",
+  "find": "      if (was && (was.state !== x.state || was.k !== x.k)) keys.add(em[x.id] || x.id);",
   "replace": "",
   "suite": "replace",
   "expect": "N17 ... two expectations of one"
@@ -12970,7 +12970,7 @@
  {
   "name": "homesnap: the snapshot changes stand on is never looked for again (0.37.1, a second review: B5)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "      if (!(await this._kept(this.lastAt.id))) { this._first = null; this._opened = null; this.lastAt = null; }",
+  "find": "        if (!kept && this.lastAt && this.lastAt.id === id) { this._first = null; this._opened = null; this.lastAt = null; }",
   "replace": "",
   "suite": "homesnap",
   "expect": "B5 ... deleted on another board or let go"
@@ -13106,7 +13106,7 @@
  {
   "name": "delete: an item changed since the review is deleted anyway (0.37.1, a third review: 08)",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
-  "find": "        if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); continue; }",
+  "find": "        if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); return; }",
   "replace": "",
   "suite": "board-regress",
   "only": "a third review: an item is deleted",
@@ -13142,8 +13142,8 @@
  {
   "name": "delete: a piece whose user wasn't deleted is deleted anyway (0.37.1, a third review: 07)",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
-  "find": "        const stuck = (p.usedBy || []).filter((u) => !gone.has(u));",
-  "replace": "        const stuck = [];",
+  "find": "          if ((p.usedBy || []).some((u) => !gone.has(u))) wait.push(p);",
+  "replace": "          if (false) wait.push(p);",
   "suite": "board-regress",
   "only": "a third review: deleting part",
   "expect": "\\(07\\): ... both ticked"
@@ -13947,5 +13947,295 @@
   "replace": "CONF_ON_DELETE, default=options.get(CONF_ON_DELETE, ON_DELETE_DELETE)",
   "suite": "backend",
   "expect": "test_the_option_is_asked_and_keep_is_the_default"
+ },
+ {
+  "name": "backend: a write that fails some other way than a disk error isn't WriteFailed (0.37.1b5)",
+  "file": "custom_components/functions_board/storage.py",
+  "find": "        except Exception as err:\n            self.store.failed = None\n            raise WriteFailed(f\"{self.key} couldn't be written: {err}\") from err",
+  "replace": "        except WriteFailed:\n            raise",
+  "suite": "backend",
+  "expect": "test_a_write_that_fails_any_way_is_write_failed"
+ },
+ {
+  "name": "backend: a snapshot's checks are the board's own dict, which a save changes while the worker reads it (0.37.1b5)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "        out[\"board:checks\"] = dict(checks)",
+  "replace": "        out[\"board:checks\"] = checks",
+  "suite": "backend",
+  "expect": "test_the_boards_own_parts_are_copies"
+ },
+ {
+  "name": "backend: the template marks are taken once the integration is deleted (0.37.1b5)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "        ws_template_watch_marks,\n    )\n)",
+  "replace": "    )\n)",
+  "suite": "backend",
+  "expect": "test_deleted_with_its_data_kept"
+ },
+ {
+  "name": "backend: a dismissal's answer has no clock of Home Assistant's (0.37.1b5)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "{\"now\": time.time(), \"dismissed\": board.tplwatch.data[\"dismissed\"]}",
+  "replace": "{\"dismissed\": board.tplwatch.data[\"dismissed\"]}",
+  "suite": "backend",
+  "expect": "test_dismissals_are_kept_shared_and_validated"
+ },
+ {
+  "name": "backend: a layout's revision of true or below none is read as it is (0.37.1b5)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "isinstance(v, int) and not isinstance(v, bool) and v >= 0\n    }",
+  "replace": "isinstance(v, int)\n    }",
+  "suite": "backend",
+  "expect": "test_revisions_read_are_whole_numbers"
+ },
+ {
+  "name": "backend: checks saved while older ones move in are undone by the move (0.37.1b5)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        later = {label for label in {*self.revs, *revs0} if self.revs.get(label) != revs0.get(label)}",
+  "replace": "        later = set()",
+  "suite": "backend",
+  "expect": "test_checks_saved_while_older_ones_move_in_are_kept"
+ },
+ {
+  "name": "boardsync: the functions list being written isn't marked in flight (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    this.flying.add('fns');\n",
+  "replace": "",
+  "suite": "boardsync",
+  "expect": "0.37.1b5 the functions list being written"
+ },
+ {
+  "name": "homesnap: each write asked while the board looks whether its snapshot is kept looks on its own (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this._keptLook) await this._keptLook;\n    else if",
+  "replace": "    if (false) await this._keptLook;\n    else if",
+  "suite": "homesnap",
+  "expect": "0.37.1b5 a write asked while the board looks"
+ },
+ {
+  "name": "clean: only a sensor's and a binary sensor's guided answers are kept (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/clean.js",
+  "find": "else if (b.kind === 'blocks' && Object.hasOwn(TPL_KINDS, k.slice(0, k.indexOf('.'))))",
+  "replace": "else if (b.kind === 'blocks' && /^(sensor|binary_sensor)\\./.test(k))",
+  "suite": "tpl",
+  "expect": "0.37.1b5 a switch's and a cover's guided answers"
+ },
+ {
+  "name": "replace: a device's id in a pin's identity or a test button's target stays the old one (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "  const devText = (x) => (typeof x === 'string' && devRe ? x.replace(devRe, (m, pfx, id) => pfx + dm[id]) : x);",
+  "replace": "  const devText = (x) => x;",
+  "suite": "replace",
+  "expect": "0.37.1b5 a device replaced: its id in a pin"
+ },
+ {
+  "name": "replace: ran and didn't run of one automation aren't a conflict (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "      const kind = x.k === 'state' ? 'state' : 'run';",
+  "replace": "      const kind = x.k;",
+  "suite": "replace",
+  "expect": "0.37.1b5 a check that expects the old one to run"
+ },
+ {
+  "name": "sandbox: set_datetime pads a short time with ':00' (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "      if (d.date != null && d.time != null) return [`${d.date} ${hms(d.time) || d.time}`, {}];",
+  "replace": "      if (d.date != null && d.time != null) return [`${d.date} ${parseHMS(d.time) ? String(d.time).padEnd(8, ':00').slice(0, 8) : d.time}`, {}];",
+  "suite": "sandbox",
+  "expect": "0.37.1b5 input_datetime.set_datetime with a date"
+ },
+ {
+  "name": "wiring: the last entity dropped leaves an empty list (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "    if (Array.isArray(parent[f]) && left.length) parent[f] = left.length === 1 ? left[0] : left; else delete parent[f];",
+  "replace": "    if (Array.isArray(parent[f])) parent[f] = left.length === 1 ? left[0] : left; else delete parent[f];",
+  "suite": "wiring",
+  "expect": "0.37.1b5 the last entity of a target with an area"
+ },
+ {
+  "name": "tpl: a test a limited template may not use isn't a trap (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "      if (n.t === 'Test' && lim('tests', n.name)) add(",
+  "replace": "      if (false && n.t === 'Test' && lim('tests', n.name)) add(",
+  "suite": "tpl",
+  "expect": "0.17.0 each trap is found in the template made to show it"
+ },
+ {
+  "name": "restore: a helper made again whose entity didn't appear says nothing (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "              notes.push({ key: s.key, name: s.name, why: 'entity_late', id: s.entity });",
+  "replace": "",
+  "suite": "restore",
+  "expect": "0.37.1b5 a helper made again whose entity hasn't appeared"
+ },
+ {
+  "name": "styles: a row's icon and tags lose their layout again (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".fbrl,.fbrx,.fbra{flex:none;display:flex;align-items:center;gap:var(--fb-s1)}",
+  "replace": ".fbra{flex:none;display:flex;align-items:center;gap:var(--fb-s1)}",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 a row",
+  "expect": "0.37.1b5 a row's leading icon"
+ },
+ {
+  "name": "draw: Home Assistant's form in a .selbox is made again on every draw (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/draw.js",
+  "find": " || o.firstElementChild.tagName === 'HA-FORM'))",
+  "replace": "))",
+  "suite": "board-draw",
+  "expect": "D5 \\(0\\.37\\.1b5\\)"
+ },
+ {
+  "name": "delete: one pass, so what another of the batch uses and comes first is refused (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "      for (let moved = true; moved && left.length;) {",
+  "replace": "      for (let moved = true, once = 0; moved && left.length && once++ < 1;) {",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 deleting several",
+  "expect": "0.37.1b5 a script the batch's automation calls"
+ },
+ {
+  "name": "uses: what has no registry entry isn't asked what it reads (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "\n          .concat(Object.keys(this._hass.states).filter((id) => !this._entMap.has(id) && !/^(automation|script|scene)\\./.test(id)));",
+  "replace": ";",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 what reads what",
+  "expect": "0.37.1b5 the read of what each helper reads asks"
+ },
+ {
+  "name": "sandbox: an answer is read as data, never a plain value (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      if (value) { const t = String(raw == null ? '' : raw).trim(); try { return JSON.parse(t); } catch (e) { return scalar(t); } }",
+  "replace": "      if (value) return String(raw);",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 the sandbox",
+  "expect": "0.37.1b5 data that can't be read is said"
+ },
+ {
+  "name": "sandbox: no answer in time is kept as 'needs a newer Home Assistant' (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "/as_function|no filter named/i.test(String((e && e.message) || '')) ? false : null;",
+  "replace": "false;",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 the sandbox",
+  "expect": "0.37.1b5 whether templates have as_function"
+ },
+ {
+  "name": "tune: Redo of Make this a setting leaves the helper at its least (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        if (!e || !e.entity_id) return;\n        await this._tuneSetHelper(e.entity_id, val);\n",
+  "replace": "        if (!e || !e.entity_id) return;\n",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 Make this",
+  "expect": "0.37.1b5 Make this a setting, undone and redone"
+ },
+ {
+  "name": "tune: the setting's helper labelled inside the change set, so Redo says it was changed elsewhere (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        await this._label(eid, c.label, true, true);\n",
+  "replace": "        await this._label(eid, c.label, true, true, rec);\n",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 Make this",
+  "expect": "0.37.1b5 Make this a setting, undone and redone"
+ },
+ {
+  "name": "studio: Keep another entity's value with none picked makes a timestamp sensor (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "      if (s.combine === 'remember' && tw.remKeep === 'value' && !(s.keep === 'value' && s.of)) return null;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 Template Studio",
+  "expect": "0.37.1b5 Template Studio: \"Keep another entity's value\""
+ },
+ {
+  "name": "history: a run older than the full list holds goes in and out again (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "      if (g.entries.length >= DBG_MAX && e.t != null && g.entries.length && e.t <= g.entries[0].t) return null;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 History",
+  "expect": "0.37.1b5 History full"
+ },
+ {
+  "name": "toggle: an automation turned off from its box is no undo step (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          const kept = this._keep(rec, { label, text: on ? T('toggle_step_on', { name: n.name }) : T('toggle_step_off', { name: n.name }) });",
+  "replace": "          const kept = false;",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 a box's Turn off",
+  "expect": "0.37.1b5 an automation turned off from its box is an undo step"
+ },
+ {
+  "name": "reload: a page showing with no function open is left for the first function (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      else if (this._page && this._data.functions.length) this._pageSync();\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 a registry change while a page",
+  "expect": "0.37.1b5 Labels showing and no function open"
+ },
+ {
+  "name": "relang: the layout worker is dropped running (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (this._off) this._off.stop();\n      const keep",
+  "replace": "      const keep",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 a language changed",
+  "expect": "0.37.1b5 the board made again for another language"
+ },
+ {
+  "name": "replace: in part, the old one's labels to take off count as work (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "(r.unlabelOld && !this._repInPart() && x.delOld)) : [];",
+  "replace": "(r.unlabelOld && x.delOld)) : [];",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 Replace: in part",
+  "expect": "0.37.1b5 Replace in part with only the old one's labels"
+ },
+ {
+  "name": "replace: Node-RED's flows not read for the scan (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "        const nr = this._data.ui.nodered === true ? await this._nodered() : this._nrState();",
+  "replace": "        const nr = this._nrState();",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 Replace opened before",
+  "expect": "0.37.1b5 Replace with the Node-RED switch on"
+ },
+ {
+  "name": "sections: a box added to a folded section is left selected (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/sections.js",
+  "find": "      if (name && this._sel === key && this._secIsFolded(fid)) this._select(null);\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 a folded section",
+  "expect": "0.37.1b5 a box added to a folded section"
+ },
+ {
+  "name": "frames: a folded section deleted leaves its boxes hidden (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (sec) this._render(); else this._renderFrames();",
+  "replace": "      this._renderFrames();",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 a folded section",
+  "expect": "0.37.1b5 a folded section deleted"
+ },
+ {
+  "name": "put back: a read-back error is carried to the next look (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "          delete s.readBack;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 Put back, read back",
+  "expect": "0.37.1b5 read back after Put back"
+ },
+ {
+  "name": "delete: the areas' list read in the loop with no fallback, stopping Undo (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          const areas = st.areas.length ? await this._ws({ type: 'config/area_registry/list' }, { fallback: [] }) : [];",
+  "replace": "          const areas = st.areas.length ? await this._ws({ type: 'config/area_registry/list' }) : [];",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1b5 a function deleted, undone",
+  "expect": "0.37.1b5 the areas' list unreadable"
  }
 ]

@@ -348,6 +348,12 @@ for (const [name, cfgs, want] of phase2) { const got = loops(cfgs); check(name, 
   check('7.5 removing them: whole triggers, conditions and steps go; a list keeps its other entity', out.triggers.length === 2 && out.triggers[0].entity_id === 'binary_sensor.d' && out.conditions.length === 1
     && out.actions[1].then.length === 1 && out.actions[1].then[0].action === 'script.close', out);
   check('7.5 the original config is left alone', cfg.triggers.length === 3 && cfg.actions[1].then.length === 2);
+  // (0.37.1b5) the only entity of a target that has an area too: its field goes, not left as an empty list
+  {
+    const c2 = { triggers: [], actions: [{ action: 'light.turn_on', target: { entity_id: ['light.a'], area_id: 'kitchen' } }] };
+    const t = dropRefs(c2, refsTo(c2, false, 'light.a')).actions[0].target;
+    check('0.37.1b5 the last entity of a target with an area: the field goes, the area stays', !('entity_id' in t) && t.area_id === 'kitchen', t);
+  }
   check('7.5 a light in a list of two: only it goes', JSON.stringify(dropRefs(cfg, refsTo(cfg, false, 'light.b')).actions[0].target.entity_id) === '"light.a"');
   const la = refsTo(cfg, false, 'light.a');
   check('7.5 a step that also targets an area keeps the area', la.find((x) => x.path[1] === 3).mode === 'drop' && dropRefs(cfg, la).actions[3].target.area_id === 'kitchen' && !dropRefs(cfg, la).actions[3].target.entity_id, dropRefs(cfg, la).actions[3]);

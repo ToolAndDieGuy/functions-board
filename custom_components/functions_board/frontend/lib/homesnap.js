@@ -260,9 +260,16 @@ export class HomeSnapshots {
     // (0.37.1, a second review: B5) the one it stood on is gone: deleted here, or (looked at once in a while)
     // deleted on another board or let go to make room. This change takes one of now
     if (this._first && this._firstSettled && !this.lastAt) { this._first = null; this._opened = null; }
-    if (this._first && this._firstSettled && this.lastAt && this.lastAt.id && this.now() - (this._keptAt || 0) > SNAP_KEPT_MS) {
-      this._keptAt = this.now();
-      if (!(await this._kept(this.lastAt.id))) { this._first = null; this._opened = null; this.lastAt = null; }
+    // (0.37.1b5) one look for every write asked while it's made: the time of the last look is set once the answer
+    // came, so a write asked meanwhile waits for it rather than going on as if it were looked at already
+    if (this._keptLook) await this._keptLook;
+    else if (this._first && this._firstSettled && this.lastAt && this.lastAt.id && this.now() - (this._keptAt || 0) > SNAP_KEPT_MS) {
+      const id = this.lastAt.id;
+      this._keptLook = this._kept(id).then((kept) => {
+        this._keptAt = this.now();
+        if (!kept && this.lastAt && this.lastAt.id === id) { this._first = null; this._opened = null; this.lastAt = null; }
+      }).finally(() => { this._keptLook = null; });
+      await this._keptLook;
     }
     if (!this._first) {
       this._setFirst(this._stands().then((r) => r || this.take('write', { cause: what && what.kind, desc: String(this.where() || '').slice(0, 120) })).catch((e) => {

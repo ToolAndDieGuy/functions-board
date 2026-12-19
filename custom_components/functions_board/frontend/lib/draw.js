@@ -48,7 +48,8 @@ export function morphChildren(old, nu, focused) {
         morphAttrs(o, n, focused);
         // an <svg>'s content, and an element of another namespace, put whole
         if (o.namespaceURI !== n.namespaceURI || /\/svg$/.test(o.namespaceURI || '')) { if (o.innerHTML !== n.innerHTML) o.innerHTML = n.innerHTML; }
-        else if (o.classList.contains('selbox') && o.firstElementChild && o.firstElementChild.tagName === 'HA-SELECTOR') { /* keep mounted HA selector across redraws */ }
+        // (0.37.1b5) and Home Assistant's form (a setup-flow helper's settings in Edit), which was made again on every draw
+        else if (o.classList.contains('selbox') && o.firstElementChild && (o.firstElementChild.tagName === 'HA-SELECTOR' || o.firstElementChild.tagName === 'HA-FORM')) { /* keep mounted HA selector across redraws */ }
         else morphChildren(o, n, focused);
         morphField(o, focused);
       } else if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue;

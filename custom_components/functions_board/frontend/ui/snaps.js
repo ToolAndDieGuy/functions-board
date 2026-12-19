@@ -422,7 +422,7 @@ export const snapsPart = {
     },
     // a row's second line: what Home Assistant said, what it waits for, what to check
     _resultWhy(x, st) {
-      return [x.why, (x.needs || []).length ? T('res_needs', { names: x.needs.join(', ') }) : '', x.note === 'label_template' ? T('res_note_tpl') : x.note === 'id_taken' ? T('res_note_id', { id: x.id, now: x.now }) : x.note === 'board_taken' ? T('res_note_board', { id: x.id }) : x.note === 'labels_held' ? T('res_note_labels', { id: x.id }) : '',
+      return [x.why, (x.needs || []).length ? T('res_needs', { names: x.needs.join(', ') }) : '', x.note === 'label_template' ? T('res_note_tpl') : x.note === 'id_taken' ? T('res_note_id', { id: x.id, now: x.now }) : x.note === 'board_taken' ? T('res_note_board', { id: x.id }) : x.note === 'labels_held' ? T('res_note_labels', { id: x.id }) : x.note === 'entity_late' ? T('res_note_late', { id: x.id }) : '',
         x.checked && st === 'done' ? T('res_row_checked') : ''].filter(Boolean).join(' ');
     },
     _resultText() {
@@ -501,6 +501,8 @@ export const snapsPart = {
         const next = [];
         for (const s of left) {
           let ok = false;
+          // (0.37.1b5) this look's own: a read that failed before and differs now is "differs", not "couldn't be read"
+          delete s.readBack;
           // (0.37.1, a fourth review: 19) compared with what was written (a label made again under a new id named by
           // it), not the snapshot's copy (a config rightly given the new id was said not to have been put back)
           const want = (res.wrote || {})[s.key] !== undefined ? res.wrote[s.key] : s.target.cfg;
@@ -588,7 +590,7 @@ export const snapsPart = {
         + (notes.length ? ' ' + P('snap_rs_tpl', notes.length, { list: notes.slice(0, 3).join(', ') }) : '');
       // (0.37.1) anything not done, not known or left: all of it in a dialog to read, copy and check again, where
       // the toast named three and was gone
-      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => ['id_taken', 'labels_held', 'board_taken'].includes(n.why))) { this._toast(said); return; }
+      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }
       const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = meta ? this._snapWhen(meta.at) : '';
       this._resultOpen({ title: T('snap_res_title'), lead: T('snap_res_lead', { when }), help: 'snapshots#when-not-all-of-it-is-put-back', rows: restoreResult(steps, res),
         check: async (rows) => { const [snap, now] = await Promise.all([this._snaps.get(id), this._snaps.current()]); return restoreRecheck(rows, restorePlan(snap.items || {}, now, { ents: this._ents })); } });

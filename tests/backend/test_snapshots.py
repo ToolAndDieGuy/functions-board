@@ -555,3 +555,18 @@ async def test_a_snapshot_is_hashed_off_the_event_loop(hass: HomeAssistant, hass
     res = await _take(ws, {**AUTO, **HELPER}, reason="named", name="Off the loop")
     assert res["success"], res
     assert where == [False]
+
+
+async def test_the_boards_own_parts_are_copies(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.37.1b5) the board's functions, layouts and checks go into a snapshot as copies made on the event loop: they
+    are written out and hashed in a worker, and a board's save puts checks in place in the same dict meanwhile."""
+    from custom_components.functions_board import DATA_KEY  # noqa: PLC0415
+
+    await _ready(hass)
+    board = hass.data[DATA_KEY]
+    board.checks.by_label["garage"] = []
+    own = await snapmod.Snapshots(hass).own_items(board.data, board.checks.by_label, set())
+    board.checks.by_label["porch"] = []  # (as a save would, while the worker reads)
+    board.data.setdefault("layouts", {})["porch"] = {}
+    assert own["board:checks"] is not board.checks.by_label and "porch" not in own["board:checks"]
+    assert own["board:data"]["layouts"] is not board.data["layouts"] and "porch" not in own["board:data"]["layouts"]

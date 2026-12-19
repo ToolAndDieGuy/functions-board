@@ -314,3 +314,18 @@ const { check } = require('./lib/check');
   const checks = mergeOnto([{ id: 'c1', v: 'b' }, { id: 'c2', v: 'new' }], [{ id: 'c1', v: 'b' }], [{ id: 'c1', v: 'a' }]);
   check('B4 mergeOnto: checks by id: the one changed goes back, one added since by another board stays', JSON.stringify(checks.value) === JSON.stringify([{ id: 'c1', v: 'a' }, { id: 'c2', v: 'new' }]) && checks.kept === 0, checks);
 }
+
+// (0.37.1b5) a device replaced: its id where the layout keeps it in a text of its own (a pin's identity, a test
+// button's target), and a check whose run expectations of the old and new one differ (ran, didn't run) is said
+{
+  const L = {
+    pins: [{ k: 'automation.a', sig: 'actions|light.turn_on|device:aaa111||||' }, { k: 'automation.a', sig: 'actions|device_id|aaa111,light.a||||' }],
+    tools: [{ id: 't1', type: 'inject', title: 'Press', test: { kind: 'press', target: 'device:aaa111' } }],
+  };
+  const r = replaceInLayout(L, {}, { aaa111: 'bbb222' });
+  check('0.37.1b5 a device replaced: its id in a pin\'s identity and a test button\'s target follows it',
+    r.changed && r.layout.pins[0].sig === 'actions|light.turn_on|device:bbb222||||' && r.layout.pins[1].sig === 'actions|device_id|bbb222,light.a||||' && r.layout.tools[0].test.target === 'device:bbb222' && L.tools[0].test.target === 'device:aaa111', r.layout);
+  const c = { id: 'c1', name: 'Runs', at: 1, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: [{ k: 'ran', id: 'automation.old' }, { k: 'notran', id: 'automation.new' }] };
+  const rc = replaceInChecks([c], { 'automation.old': 'automation.new' }, {});
+  check('0.37.1b5 a check that expects the old one to run and the new one not to: a conflict, said and left as it is', rc.conflicts.length === 1 && rc.conflicts[0].keys.includes('automation.new') && rc.checks[0] === c, rc.conflicts);
+}

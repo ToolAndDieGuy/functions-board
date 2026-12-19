@@ -159,7 +159,7 @@ async def _load(hass: HomeAssistant, board: BoardData) -> None:
     board.revs = {
         k: v
         for k, v in (revs if isinstance(revs, dict) else {}).items()
-        if isinstance(k, str) and isinstance(v, int)
+        if isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and v >= 0
     }
     board.nodered = kept = NodeRedKept(hass)
     await kept.async_load()

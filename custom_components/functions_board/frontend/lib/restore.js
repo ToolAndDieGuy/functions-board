@@ -305,7 +305,11 @@ export async function restoreApply(steps, w, ctx = {}) {
             if (e && e.entity_id !== s.entity) {
               const ok = await w.registry('entity', 'update', { entity_id: e.entity_id, new_entity_id: s.entity }, { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
               if (ok === false) { bad.add(s.key); taken.add(s.entity); notes.push({ key: s.key, name: s.name, why: 'id_taken', id: s.entity, now: e.entity_id }); } else moved.set(e.entity_id, s.entity);
-            } else if (!e) bad.add(s.key);
+            } else if (!e) {
+              // (0.37.1b5) made, but its entity wasn't there in time: what names it waits (held), and the row says why
+              bad.add(s.key);
+              notes.push({ key: s.key, name: s.name, why: 'entity_late', id: s.entity });
+            }
           }
         }
         else await w.helper(dom, 'delete', { [dom + '_id']: hid });

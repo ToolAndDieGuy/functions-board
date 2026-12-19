@@ -120,6 +120,8 @@ export class FunctionsBoard extends HTMLElement {
       if (this._twClosed) this._twClosed();
       if (this._ro) this._ro.disconnect();
       this._clock.stop();
+      // (0.37.1b5) the layout worker too: dropped without being stopped, it ran on beside the new one
+      if (this._off) this._off.stop();
       const keep = new Set(['_hass', '_config', '_panelObj', '_route', '_narrow', '_isPanel', '_layoutMode',
         '_flushNow', '_winKeyFn', '_rootOn']);
       const undo = this._undoStack, redo = this._redoStack;
@@ -783,6 +785,9 @@ export class FunctionsBoard extends HTMLElement {
       this._renderList();
       const cur = this._data.ui.current;
       if (cur && this._data.functions.includes(cur)) await this._open(cur, true);
+      // (0.37.1b5) a page showing (Home, Labels …) stays: a registry change with no function open took the person
+      // from it to the first function
+      else if (this._page && this._data.functions.length) this._pageSync();
       else if (this._data.functions.length) await this._open(this._data.functions[0]);
       else { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
     }
@@ -3453,9 +3458,13 @@ export class FunctionsBoard extends HTMLElement {
       if (a === 'toggle') {
         const st = this._hass.states[n.key];
         // (0.22.2: a refusal, no snapshot or the mode, was lost unsaid)
+        // (0.37.1b5) recorded, with an Undo step, as the board's other ways to turn an automation on or off are
         if (st) {
-          try { await this._w.service('automation', st.state === 'on' ? 'turn_off' : 'turn_on', {}, { entity_id: n.key }); }
-          catch (e) { this._toast(T('toggle_err', { name: n.name, e: errText(e) })); }
+          const rec = this._rec(), on = st.state !== 'on';
+          let err = null;
+          try { await rec.service('automation', on ? 'turn_on' : 'turn_off', {}, { entity_id: n.key }); } catch (e) { err = e; }
+          const kept = this._keep(rec, { label, text: on ? T('toggle_step_on', { name: n.name }) : T('toggle_step_off', { name: n.name }) });
+          if (err) this._toast(T('toggle_err', { name: n.name, e: errText(err) }), kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined);
         }
         return;
       }
@@ -4128,9 +4137,13 @@ export class FunctionsBoard extends HTMLElement {
     }
     _delFrame(id) {
       const label = this._model.label, L = this._layout(label), before = this._snap(label);
+      // (0.37.1b5) a section (folded, its boxes hidden and its arrows drawn into it): the board is drawn again, so its
+      // boxes and arrows show; before, only the frames were, and the boxes stayed hidden until something else redrew
+      const sec = L.frames.some((f) => f.id === id && f.section);
       L.frames = L.frames.filter((f) => f.id !== id);
       if (this._selFrame === id) { this._selFrame = null; this._frameAlone = false; }
-      this._save(); this._renderFrames();
+      this._save();
+      if (sec) this._render(); else this._renderFrames();
       this._layoutStep(label, before, T('delete_frame'));
     }
     _delNote(id) {
@@ -4324,7 +4337,10 @@ export class FunctionsBoard extends HTMLElement {
       const srcUnread = [];
       if (this._storeMode === 'shared') {
         // (0.36.6, D35) every helper's sources, 500 at a time (the command's limit), not only the first 500
-        const all = this._ents.filter((e) => HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id);
+        // (0.37.1b5) and what has a state but no registry entry (a template sensor set up in YAML without a unique id):
+        // what it reads was left out, so a helper only it reads was said to be used by nothing
+        const all = this._ents.filter((e) => HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id)
+          .concat(Object.keys(this._hass.states).filter((id) => !this._entMap.has(id) && !/^(automation|script|scene)\./.test(id)));
         helpersOk = true;
         for (let i = 0; i < all.length; i += 500) {
           const r = await this._ws({ type: 'functions_board/sources', entity_ids: all.slice(i, i + 500) }, { fallback: null });
@@ -4723,8 +4739,10 @@ export class FunctionsBoard extends HTMLElement {
             const dev = (devs || []).find((x) => x.id === did.slice(7));
             if (dev) await this._w.registry('device', 'update', { device_id: dev.id, labels: [...new Set((dev.labels || []).concat([newId]))] }, { fallback: null });
           }
+          // (0.37.1b5) read once, as the devices are, and a failed read is no area (it stopped the rest of Undo)
+          const areas = st.areas.length ? await this._ws({ type: 'config/area_registry/list' }, { fallback: [] }) : [];
           for (const aid of st.areas) {
-            const a = (await this._ws({ type: 'config/area_registry/list' })).find((x) => x.area_id === aid);
+            const a = (areas || []).find((x) => x.area_id === aid);
             if (a) await this._w.registry('area', 'update', { area_id: aid, labels: [...new Set((a.labels || []).concat([newId]))] }, { fallback: null });
           }
           if (layout) { const L = cleanLayout(layout); if (Object.keys(catIds).length) L.categories = Object.assign({}, L.categories || {}, catIds); this._data.layouts[newId] = L; }

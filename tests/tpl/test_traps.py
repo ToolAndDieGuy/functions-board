@@ -38,6 +38,7 @@ CASES = {
     "trap_unknown": ("unknown", TemplateError, None),
     "trap_immutable": ("immutable", TemplateError, "1"),
     "trap_limited": ("limited", TemplateError, None),
+    "trap_limited_test": ("limited", TemplateError, None),
     "trap_no_entity": ("no_entity", "unknown", None),
     "trap_all_states": ("all_states", "1", None),
     "trap_attr_math": ("attr_math", TemplateError, "0.0"),
@@ -74,7 +75,7 @@ async def test_each_trap_is_what_home_assistant_does(hass: HomeAssistant, traps:
     for key, (trap, before, after) in CASES.items():
         found = {t["id"]: t for t in traps[key]}
         assert trap in found, (key, traps[key])
-        limited = key == "trap_limited"
+        limited = key.startswith("trap_limited")
         if before is TemplateError:
             try:
                 got = _render(hass, CORPUS[key], limited)

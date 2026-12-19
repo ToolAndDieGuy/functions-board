@@ -329,7 +329,7 @@ export const USES = {
       '_save', '_setChecks', '_showPage', '_snapFresh', '_snapFreshNote', '_toast', '_undoThis', '_ws'],
     functions: ['_label'],
     list: ['_fnName'],
-    nodered: ['_nrState'],
+    nodered: ['_nodered', '_nrState'],
     problems: ['_clearCheckRes', '_scanProblems'],
   },
   sandbox: {
@@ -413,7 +413,7 @@ export const LIBS = {
   'bundles': [],
   'cause': ['wiring'],
   'change': ['constants'],
-  'clean': ['builders', 'constants', 'i18n', 'sandbox', 'tpl/blocks', 'tune'],
+  'clean': ['builders', 'constants', 'i18n', 'sandbox', 'tpl/blocks', 'tpl/helper', 'tune'],
   'clock': [],
   'connectors': ['constants'],
   'constants': ['i18n'],

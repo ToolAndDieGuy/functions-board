@@ -1,4 +1,4 @@
-import { humanize, analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
+import { humanize, analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, scalar, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
 
 export const sandboxPart = {
     /* ======================================================================================================
@@ -562,7 +562,8 @@ export const sandboxPart = {
     async _sbxTpl(t, vars, engine, opt) {
       const g = this._sbx, eng = engine || (g && g.eng);
       if (!eng) return { ok: false, err: 'closed' };
-      if (this._asFn == null) this._asFn = await this._renderRaw('{%- macro m(returns) -%}{%- do returns(1) -%}{%- endmacro -%}{{ (m | as_function)() }}', {}).then((v) => String(v) === '1', () => false);
+      if (this._asFn == null) this._asFn = await this._sbxAsFn();
+      if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
       if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
       const rw = sbxRewrite(t), fb_s = {};
       const add = (id) => { const s = eng.get(id); if (s) fb_s[id] = { state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated }; };
@@ -582,7 +583,8 @@ export const sandboxPart = {
     // (0.37.0) a template worked out by Home Assistant as though some entities were in other states (Explain's What
     // if): the same stand-ins, with no sandbox open. states: { entity_id: { state, attributes, last_changed, last_updated } }
     async _sbxTplIf(t, states, vars) {
-      if (this._asFn == null) this._asFn = await this._renderRaw('{%- macro m(returns) -%}{%- do returns(1) -%}{%- endmacro -%}{{ (m | as_function)() }}', {}).then((v) => String(v) === '1', () => false);
+      if (this._asFn == null) this._asFn = await this._sbxAsFn();
+      if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
       if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
       const rw = sbxRewrite(t);
       let variables = {};
@@ -888,6 +890,20 @@ export const sandboxPart = {
       inp.hidden = !other;
       if (other && focus) inp.focus();
     },
+    // (0.37.1b5) what was typed for data (JSON, or "key: value" lines) or for an answer: one that can't be read says why
+    // (it threw, and nothing was said). An answer is a value as it is typed ("21.5", "on", or JSON): it went through
+    // the data's reading, which takes only "key: value", so no plain value could be given. undefined: not read
+    _sbxLoose(raw, value) {
+      if (value) { const t = String(raw == null ? '' : raw).trim(); try { return JSON.parse(t); } catch (e) { return scalar(t); } }
+      try { return parseLoose(raw); } catch (e) { this._toast(`${T('sbx_bad_data')} ${errText(e)}`); return undefined; }
+    },
+    // (0.37.1b5) whether this Home Assistant's templates have as_function (2025.x), which the sandbox's stand-ins need:
+    // only its answer is kept. A failure that isn't one (no answer in time, the connection gone) is asked again next
+    // time; kept, it said "needs a newer Home Assistant" for the rest of the visit
+    async _sbxAsFn() {
+      try { return String(await this._renderRaw('{%- macro m(returns) -%}{%- do returns(1) -%}{%- endmacro -%}{{ (m | as_function)() }}', {})) === '1'; }
+      catch (e) { return /as_function|no filter named/i.test(String((e && e.message) || '')) ? false : null; }
+    },
     _sbxVal(cls) {
       const d = this._$.drawer, sel = d.querySelector(`.${cls}-sel`), inp = d.querySelector(`input.${cls}`);
       return sel && sel.value !== SBX_OTHER ? sel.value : inp ? inp.value.trim() : '';
@@ -1085,7 +1101,7 @@ export const sandboxPart = {
         case 'sbx-hook': {
           const raw = this._sbxVal('sbhookd');
           let data = {};
-          if (raw) { try { data = JSON.parse(raw); } catch (e) { const p = parseLoose(raw); if (p && typeof p === 'object') data = p; else { this._toast(T('sbx_bad_data')); return; } } }
+          if (raw) { try { data = JSON.parse(raw); } catch (e) { const p = this._sbxLoose(raw); if (p && typeof p === 'object') data = p; else return; } }
           this._sbxStep({ op: 'webhook', id: q('.sbhook').value, method: q('.sbhookm').value, data });
           break;
         }
@@ -1141,7 +1157,7 @@ export const sandboxPart = {
           const type = this._sbxVal('sbev'), raw = this._sbxVal('sbevd');
           if (!type) { this._toast(T('sbx_pick_event')); return; }
           let data = {};
-          if (raw) { try { data = JSON.parse(raw); } catch (e) { const p = parseLoose(raw); if (p && typeof p === 'object') data = p; else { this._toast(T('sbx_bad_data')); return; } } }
+          if (raw) { try { data = JSON.parse(raw); } catch (e) { const p = this._sbxLoose(raw); if (p && typeof p === 'object') data = p; else return; } }
           this._sbxDo((e) => { this._sbxRec({ op: 'event', type, data }); return e.userEvent(type, data); });
           break;
         }
@@ -1149,7 +1165,7 @@ export const sandboxPart = {
           const id = q('.sbrun').value, tv = q('.sbtrig') && !q('.sbtrig').hidden ? q('.sbtrig').value : '';
           const conds = q('.sbconds').checked, ti = tv === '' ? null : +tv, vw = q('.sbvarsw');
           let vars;
-          if (vw && !vw.hidden) { const raw = this._sbxVal('sbvars'); if (raw) { try { vars = JSON.parse(raw); } catch (e) { const p = parseLoose(raw); if (p && typeof p === 'object') vars = p; else { this._toast(T('sbx_bad_data')); return; } } } }
+          if (vw && !vw.hidden) { const raw = this._sbxVal('sbvars'); if (raw) { try { vars = JSON.parse(raw); } catch (e) { const p = this._sbxLoose(raw); if (p && typeof p === 'object') vars = p; else return; } } }
           if (id) this._sbxStep(Object.assign({ op: 'run', id, conds, ti }, vars ? { vars } : {}));
           break;
         }
@@ -1162,7 +1178,7 @@ export const sandboxPart = {
         }
         case 'sbx-next': this._sbxDo((e) => { this._sbxRec({ op: 'next' }); return e.toNext(); }); break;
         case 'sbx-reset': this._sbxReset(); break;
-        case 'sbx-ans': { const a = this._sbx && this._sbx.asks[+el.dataset.i]; if (!a) return; if (a.q.value) { const inp = d.querySelector(`.sbav[data-i="${el.dataset.i}"]`); a.res(parseLoose(inp ? inp.value : '')); } else a.res(el.dataset.v === '1'); break; }
+        case 'sbx-ans': { const a = this._sbx && this._sbx.asks[+el.dataset.i]; if (!a) return; if (a.q.value) { const inp = d.querySelector(`.sbav[data-i="${el.dataset.i}"]`); const v = this._sbxLoose(inp ? inp.value : '', true); if (v === undefined) return; a.res(v); } else a.res(el.dataset.v === '1'); break; }
         case 'sbx-pick': this._sbxLight(+el.dataset.id); break;
         default: break;
       }

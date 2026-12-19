@@ -514,3 +514,14 @@ function pretendWriter(o = {}) {
     && !ents.some((s) => s.key === 'entity:light.b' && s.change === 'added' && s.how !== 'manual'),
     { reused: reused.map((s) => [s.key, s.how, s.why]), chain: chain.map((s) => [s.key, s.how, s.why]), swap: swap.map((s) => [s.key, s.how]), ents: ents.map((s) => [s.key, s.change, s.how]) });
 })();
+
+// (0.37.1b5) a helper made again whose entity hasn't appeared when it is looked for: it is made (done), what names it
+// waits (held), and its row says why, so the two don't read as a contradiction
+(async () => {
+  const target = { 'helper:input_boolean:guest_mode': { dom: 'input_boolean', id: 'guest_mode', cfg: { name: 'Guest mode' } }, 'entity:input_boolean.guest_mode': { entity_id: 'input_boolean.guest_mode', platform: 'input_boolean', unique_id: 'guest_mode', name: null, icon: null, area_id: null, labels: [], categories: {} } };
+  const w = { helper: () => Promise.resolve({ id: 'guest_mode_2' }), find: () => Promise.resolve(null), registry: () => Promise.resolve({}) };
+  const plan = restorePlan(target, {});
+  const r = await restoreApply(plan, w);
+  const rows = restoreResult(plan, r), row = rows.find((x) => x.key === 'helper:input_boolean:guest_mode');
+  check('0.37.1b5 a helper made again whose entity hasn\'t appeared yet: done, and its row says what names it waited', row && row.state === 'done' && row.note === 'entity_late' && row.id === 'input_boolean.guest_mode', { row, notes: r.notes });
+})();

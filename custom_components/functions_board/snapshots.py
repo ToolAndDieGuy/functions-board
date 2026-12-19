@@ -316,8 +316,10 @@ class Snapshots:
         for scope, by_id in cats.categories.items():
             for cid, c in by_id.items():
                 out[f"category:{scope}:{cid}"] = {"name": c.name, "icon": c.icon}
-        out["board:data"] = {"functions": board_data.get("functions", []), "layouts": board_data.get("layouts", {})}
-        out["board:checks"] = checks
+        # (0.37.1b5) copies, taken here on the event loop: they are written out and hashed in a worker, while a board's
+        # save (checks are put in place in their dict) could change them under it
+        out["board:data"] = {"functions": list(board_data.get("functions", [])), "layouts": dict(board_data.get("layouts", {}))}
+        out["board:checks"] = dict(checks)
         return out
 
     # ---- keeping one

@@ -7,6 +7,8 @@ says how many it watches, never which.
 
 from __future__ import annotations
 
+import time
+
 from datetime import timedelta
 import json
 
@@ -157,6 +159,8 @@ async def test_dismissals_are_kept_shared_and_validated(hass: HomeAssistant, has
             heard.append(msg["event"])
         else:
             assert msg["success"] and msg["result"]["dismissed"]["sensor|binary_sensor.door_open"]["level"] == "week"
+            # (0.37.1b5) with Home Assistant's clock, as template_watch answers, so the board puts the time on its own
+            assert isinstance(msg["result"].get("now"), float) and abs(msg["result"]["now"] - time.time()) < 60
     # every board is told (with who did it), so another board shows it dismissed too
     assert heard == [{"what": "tplwatch", "client": "c1"}]
     kept = _watch(hass).seen()["dismissed"]["sensor|binary_sensor.door_open"]
