@@ -158,6 +158,9 @@ with their fixes, which change the template you're writing. The availability tem
 
 The result type (text, a number, on or off, a date and time) follows what the template gives until you pick one.
 
+A template that takes Home Assistant more than 3 seconds to work out isn't shown: the live value gives Home Assistant's reason (it exceeded the time).
+Home Assistant tries it in the background first, so a slow one never holds up the rest of your home.
+
 **Guided builder** from here reads your template into answers when it's one the questions make (a template the studio
 wrote, with or without your changes to its numbers and names; a set read by an attribute, an attribute among several
 things and a path into a value included); one they can't make is kept under Custom Jinja, and the studio says so.

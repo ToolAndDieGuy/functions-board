@@ -143,6 +143,8 @@ export const getPath = (o, path) => path.reduce((x, k) => (x == null ? x : x[k])
 // JSON with its keys sorted: two configs compare equal whatever order Home Assistant stored their keys in
 // the UI helpers whose settings a version keeps (their <domain>/list, update, create and delete commands)
 // a path on this Home Assistant ("/config/…"), not an address elsewhere ("//host", "https://…")
+// (0.37.1b3) how long Home Assistant may take to render a template the board asks for, in seconds
+export const RENDER_SECS = 3;
 export const SAME_ORIGIN = /^\/(?![\/\\])/;
 // the person asked their system for less motion: flows show their last step, views jump instead of gliding
 export const lessMotion = () => !!(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);

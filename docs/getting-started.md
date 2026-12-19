@@ -13,7 +13,7 @@ From nothing to your first function on a board, in about ten minutes. [All the d
 
 ## What you need
 
-- **Home Assistant 2026.11 or newer.**
+- **Home Assistant 2026.11.1 or newer.**
 - **An administrator account.** The Functions page only appears for administrators, because reading automation
   configs and changing labels needs admin rights. People who aren't administrators don't see it, and the board's
   data can't be read without an administrator's login.

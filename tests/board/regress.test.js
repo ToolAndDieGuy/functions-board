@@ -11794,6 +11794,44 @@ test('0.37.1b2 Home health looks for problems only in what can run; an automatio
   check('0.37.1b2 ... turned back on, its problems are listed (the broken reference, the duplicate name)', on.broken.includes(D) && on.config.includes(D), on);
   await ctx.close();
 });
+test('0.37.1b3 every template the board asks Home Assistant to render carries a time limit', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/render_template|templates are rendered|start_preview|template preview/];
+  await openFn(page, /garage/i);
+  const n0 = fake.calls.length;
+  // the sandbox's and Template Studio's way (_renderRaw), and Template Studio's Custom Jinja as it's typed
+  await el(page, (b) => b._renderRaw('{{ 1 }}', { x: 1 }).then(() => null, () => null));
+  const C = require('../tpl/corpus.json');
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t }), C.trap_attr_math);
+  await until(() => fake.calls.slice(n0).filter((c) => c.type === 'render_template').length >= 2 || null, 8000).catch(() => null);
+  const sent = fake.calls.slice(n0).filter((c) => c.type === 'render_template').map((c) => c.msg.timeout);
+  check('0.37.1b3 a template rendered for the board has a time limit (without one, a slow template stopped all of Home Assistant until it was done)',
+    sent.length >= 2 && sent.every((t) => typeof t === 'number' && t > 0 && t <= 5), sent);
+  await ctx.close();
+});
+test('0.37.1b3 Home health tells live from dormant by the list it read, whatever is added meanwhile', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const D = 'automation.fb_dormant3', DID = 'fbdormant3', N = 'automation.fb_new3', NID = 'fbnew3';
+  fake.entities.set(D, { entity_id: D, id: 'fbid' + DID, platform: 'automation', unique_id: DID, labels: [], area_id: null, device_id: null, disabled_by: 'user', hidden_by: null, name: null, original_name: 'Dormant three', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autos[DID] = { id: DID, alias: 'Dormant three', triggers: [], conditions: [], actions: [] };
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._loadRegistries(); });
+  // the configs held while another automation is added (as Home Assistant answers while one is made elsewhere)
+  let open; fake.gates = { 'automation/config': new Promise((r) => { open = r; }) };
+  const n0 = fake.calls.length;
+  let done = false;
+  const reading = el(page, async (b) => { const r = await b._usesRead(); return r && r.logic.map((x) => [x.id, x.dormant]); }).then((x) => { done = true; return x; });
+  await until(() => fake.calls.slice(n0).some((c) => c.type === 'automation/config') || null, 8000).catch(() => null);
+  fake.autos[NID] = { id: NID, alias: 'New three', triggers: [], conditions: [], actions: [] };
+  await fake.setState(N, 'on', { friendly_name: 'New three', id: NID });
+  await until(() => el(page, (b, n) => !!b._hass.states[n], N).then((x) => x || null), 5000).catch(() => null);
+  const held = !done;
+  open(); fake.gates = {};
+  const got = await reading;
+  const dormant = (got || []).filter(([, d]) => d).map(([id]) => id);
+  check('0.37.1b3 an automation added while Home health reads moves nothing: only the one turned off in the registry is dormant', held && !!got && dormant.length === 1 && dormant[0] === D, { held, dormant, n: (got || []).length });
+  await ctx.close();
+});
 test('0.37.1 a third review: a new template helper registered late never gives its label and spec to an older one of its name', async ({ browser, fake }) => {
   fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
