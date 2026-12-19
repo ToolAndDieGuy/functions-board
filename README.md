@@ -197,7 +197,7 @@ Assistant.
 
 ## Install
 
-You need Home Assistant **2026.11** or newer and an administrator account (the page only appears for
+You need Home Assistant **2026.11.1** or newer and an administrator account (the page only appears for
 administrators, because reading automation configs and changing labels needs admin rights).
 
 ### With the Marketplace
@@ -243,7 +243,9 @@ except tests and deleting a helper that an integration set up.
 
 Before the board changes anything, it keeps a **snapshot** of what it can change (automations, scripts, scenes and helpers made in the UI, labels, categories and its own data), which **Snapshots** in the left column can put back, changing only what you tick.
 
-In either mode, the sandbox, History, Why?, the problems check and Home health only read. The full list:
+In either mode, the sandbox, History, Why?, the problems check and Home health only read. Deleting the integration
+keeps the board's own data (its functions, layouts, checks, versions and snapshots) unless its settings say to delete it
+too ([removing it](docs/what-it-changes.md#removing-the-integration)). The full list:
 [what it changes, and privacy](docs/what-it-changes.md).
 
 ## Privacy
@@ -274,7 +276,7 @@ every week. Where it can't follow something (a device action, a service it doesn
 
 ## Feedback
 
-This is an early release (v0.37.0), and what would help most is hearing how it does in a real home:
+This is an early release (v0.37.1b4), and what would help most is hearing how it does in a real home:
 
 - What did **Import** get right or wrong about your setup?
 - Did the board show something you didn't know about your own automations (a problem, a loop, a reason one didn't

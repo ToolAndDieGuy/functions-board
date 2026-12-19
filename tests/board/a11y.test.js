@@ -8,6 +8,7 @@
 //       dialogs take focus, keep it and give it back, the drawer takes focus and gives it back, Escape closes
 //   N   what's read out: a box says what it shows and its problems; the list's count says what it counts
 //   M   less motion: with the system set to reduce motion, a flow shows its last step instead of playing
+//   FC  forced colors (0.37.3): what marks a picked box or a choice made shows by an outline
 const fs = require('fs');
 const { chromium, fbq, board, until, suite, freshBoard, current, importAll, openFn, ws, svc } = require('./helpers');
 
@@ -54,8 +55,8 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.pchip').click(); await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
     await audit(page, 'problems', found);
     // (0.37.0) the function's Checks tab: one check that passes and one that fails, then none
-    await el(page, (b) => b._setChecks(b._data.ui.current, [{ id: 'a11ok', name: 'Door left open starts the timer', at: 1, start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
-      { id: 'a11bad', name: 'Expects the wrong thing', at: 1, start: {}, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
+    await el(page, (b) => b._setChecks(b._data.ui.current, [{ id: 'a11ok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+      { id: 'a11bad', name: 'Expects the wrong thing', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
     await fbq(page, '.drawer .ibar.ifn [data-act="insp-tab"][data-v="checks"]').click();
     await until(() => el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.fchk .ckr')]; return (r.length === 2 && r.every((x) => !x.classList.contains('ck-none'))) || null; }), 15000);
     await audit(page, 'the function\'s panel, Checks', found);
@@ -452,6 +453,23 @@ test('a11y', async ({ browser }) => {
   const dots = await el(page, (b) => getComputedStyle(b.shadowRoot.querySelector('.fdot') || b.shadowRoot.host).display);
   check('M1 ... and no dots run along the arrows', dots === 'none' || !(await el(page, (b) => !!b.shadowRoot.querySelector('.fdot'))), dots);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // FC (0.37.3) forced colors (a contrast theme): with backgrounds and shadows gone, a picked box, the lens that is on
+  // and the choice made in a switch still show, by an outline
+  await page.emulateMedia({ forcedColors: 'active' });
+  const fc = await el(page, async (b) => {
+    const k = [...b._model.nodes.keys()][0];
+    b._olSet && b._olSet('board');
+    b._select(k);
+    await new Promise((r) => setTimeout(r, 300));
+    const o = (q) => { const x = b.shadowRoot.querySelector(q); return x ? getComputedStyle(x).outlineStyle : 'missing'; };
+    // an arrow keeps a line to see (its stroke isn't taken away)
+    const e = b.shadowRoot.querySelector('.edges path.e[data-edge]'), es = e ? getComputedStyle(e) : null;
+    return { box: o('.node.sel'), seg: o('.fbseg button.on'), arrow: es ? es.stroke + ' ' + es.strokeWidth : 'missing', forced: matchMedia('(forced-colors: active)').matches };
+  });
+  check('FC with forced colors, a picked box and the choice made in a switch are outlined (their background and shadow are gone)', fc.forced && fc.box !== 'none' && fc.box !== 'missing' && fc.seg !== 'none' && fc.seg !== 'missing', fc);
+  check('FC ... and the arrows keep their lines', fc.arrow !== 'missing' && !/^none/.test(fc.arrow) && !/ 0px$/.test(fc.arrow), fc);
+  await page.emulateMedia({ forcedColors: 'none' });
 
   check('no errors', page.logs.length === 0, page.logs);
   await ctx.close();

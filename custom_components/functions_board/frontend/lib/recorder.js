@@ -7,7 +7,7 @@
 // made, an automation turned on or off, a setup-flow helper's settings or a new one. Anything else (the board's own
 // data, a delete the restore engine takes back) is noted with note(): every undo step on the board is a recorder's.
 import { canon } from './constants.js';
-import { isNotFound } from './link.js';
+import { isNotFound, isUnsure } from './link.js';
 import { errText } from './writer.js';
 
 // lists of names (labels) compared whatever order Home Assistant keeps them in
@@ -16,9 +16,15 @@ const ID_KEY = { entity: 'entity_id', device: 'device_id', area: 'area_id', floo
 
 // (0.36.2) an answer that never came (a time limit, the connection lost, the request not sent): the write may or may
 // not have been made. Home Assistant saying no (an error with its code) is a write not made
-const UNSURE = new Set(['timeout', 'connection_lost', 'not_connected', 3, 1]);
-const unsure = (e) => !!e && (UNSURE.has(e.code) || e instanceof TypeError);
+const unsure = isUnsure;
 const NOTHING = Symbol('not read');
+// the Recorder's writes: while one is in hand the change set isn't finished
+const WRITES = ['saveConfig', 'registry', 'relabel', 'helper', 'service', 'flowWrite', 'flowCreate'];
+// how long an automation's new state is waited for after it was switched, and how often it is looked at
+export const SWITCH_WAIT_MS = 2000, SWITCH_LOOK_MS = 100;
+// how long a change set that holds a write may be left, with none in hand, before the board makes it an undo step
+// itself (core's _recSweep: no write without Undo because its caller never got to recording it)
+export const REC_IDLE_MS = 8000;
 // a label's own settings, as compared and made again
 const LABEL_FIELDS = ['name', 'icon', 'color', 'description'];
 const labelLook = (l) => (l ? Object.fromEntries(LABEL_FIELDS.map((k) => [k, l[k] ?? null])) : 'gone');
@@ -29,13 +35,42 @@ function onCheck(what, now, on) {
   if (!now || canon(now) !== canon(on)) throw Object.assign(new Error(`${what} was changed somewhere else since it was read; nothing was saved over it`), { code: 'stale' });
 }
 
+// (0.37.1, a fifth review: 14) a setup-flow helper's settings as one write of them leaves them, field by field: a field
+// sent reads back as sent (empty and gone are one); one not sent is as it was, or gone (an options form clears what
+// it isn't given); a folded section is looked into the same way. Anything else read is someone else's
+const blankVal = (x) => x === undefined || x === null || x === '';
+const sameVal = (a, b) => (blankVal(a) && blankVal(b)) || canon(a) === canon(b);
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+export function flowFits(got, sent, was) {
+  const g = got || {}, s = sent || {}, w = was || {};
+  for (const k of new Set([...Object.keys(w), ...Object.keys(g), ...Object.keys(s)])) {
+    if (k in s) {
+      if (isObj(s[k]) && isObj(g[k])) { if (!flowFits(g[k], s[k], isObj(w[k]) ? w[k] : {})) return false; } else if (!sameVal(g[k], s[k])) return false;
+    } else if (!blankVal(g[k]) && canon(g[k]) !== canon(w[k])) return false;
+  }
+  return true;
+}
+
 export class Recorder {
   // w: the write gateway; link: the board's Link (reads only); opt: { state(entity_id) } the state the board holds
   constructor(w, link, opt = {}) {
     this.w = w;
     this.link = link;
     this.state = opt.state || (() => null);
+    // (0.37.1) a wait inside a write (the board's clock): how the states of automations just switched are given a
+    // moment to arrive. With none, nothing is waited for
+    this.pause = opt.pause || (async () => {});
     this.steps = [];
+    // (0.37.1, N29) what the board needs to know to never lose a step: a write in hand (busy), whether this change
+    // set has been made an undo step (stepped), and what its automations did when they were switched (switches)
+    this.busy = 0;
+    this.stepped = false;
+    this.at = Date.now();
+    this.switches = [];
+    for (const name of WRITES) {
+      const run = this[name].bind(this);
+      this[name] = async (...a) => { this.busy++; try { return await run(...a); } finally { this.busy--; this.at = Date.now(); } };
+    }
     // (0.36.0) a label deleted and made again has a new id: the labels lists this recorder took back or makes again
     // are read through this map (old id → the id it has now)
     this.ids = new Map();
@@ -91,7 +126,7 @@ export class Recorder {
       return (list || []).find((x) => String(x.id) === String(id)) || null;
     });
   }
-  _push(s) { this.steps.push(s); return s.result; }
+  _push(s) { this.steps.push(s); this.at = Date.now(); return s.result; }
   // what's stored now for a write of lib/change.js ({ dom, id } a config; { helper, id } a helper), read strictly;
   // { entry } a setup-flow helper's settings as its options form gives them (null when the form can't be read, which
   // is never what a tool built on)
@@ -230,17 +265,28 @@ export class Recorder {
     }
     if (op === 'create') {
       const made = await this.w.helper(dom, op, data);
+      // (0.37.1, a third review: 13) compared as it was made, not only whether it is there: one renamed or edited
+      // since is a change, and Undo asks before deleting it. What it was made as is Home Assistant's answer (its id
+      // aside: one made again has another); a read that fails is no answer either way (_helper throws, unreadable)
+      const look = (x) => { if (!x) return null; const o = Object.assign({}, x); delete o.id; return o; };
       const s = {
         result: made, id: made && made.id,
         undo: () => this.w.helper(dom, 'delete', { [dom + '_id']: s.id }),
-        redo: async () => { const again = await this.w.helper(dom, 'create', data); s.id = again && again.id; },
-        now: async () => ((await this._helper(dom, s.id)) ? 'there' : 'gone'), before: 'gone', after: 'there',
+        redo: async () => { const again = await this.w.helper(dom, 'create', data); s.id = again && again.id; s.after = look(again); },
+        now: async () => look(await this._helper(dom, s.id)), before: null, after: look(made),
       };
       return this._push(s);
     }
     throw new Error(`a recorder can't take back ${dom} ${op}`);
   }
-  // an automation turned on or off (one entity id or a list): taken back to what each was
+  // an automation turned on or off (one entity id or a list): taken back to what each was.
+  // (0.37.1, N30, N40) What is recorded is what happened to each, not what was asked: the service's answer says
+  // nothing of which of a group switched, and may not come at all. So each automation's state is looked at after
+  // (given a moment: the state comes as an event of its own), and
+  //  - whatever switched is a step, taken back to what it was, whether the answer came, was lost or was an error;
+  //  - nothing switched and Home Assistant said no: the error, and no step (nothing was changed);
+  //  - nothing switched and no answer came: a step all the same (it may yet switch), and `unknown_outcome`.
+  // this.switches gets { to, switched, not } for the caller to say.
   async service(domain, service, data, target) {
     if (domain !== 'automation' || !['turn_on', 'turn_off'].includes(service)) throw new Error(`a recorder can't take back ${domain}.${service}`);
     const all = [].concat((target && target.entity_id) || (data && data.entity_id) || []);
@@ -249,10 +295,18 @@ export class Recorder {
     // change somewhere else
     const ids = all.filter((id) => ['on', 'off'].includes(stateOf(id)));
     const was = Object.fromEntries(ids.map((id) => [id, stateOf(id)]));
-    const result = await this.w.service(domain, service, data, target);
     const to = service === 'turn_on' ? 'on' : 'off';
     const states = () => Object.fromEntries(ids.map((id) => [id, stateOf(id)]));
-    return this._push({
+    let result, err = null;
+    try { result = await this.w.service(domain, service, data, target); } catch (e) { err = e; }
+    // a refusal before anything was sent (the mode, no snapshot) changed nothing: no need to look
+    const sent = !err || unsure(err) || !['not_allowed', 'no_snapshot'].includes(err.code);
+    for (let waited = 0; sent && waited < SWITCH_WAIT_MS && !ids.every((id) => stateOf(id) === to); waited += SWITCH_LOOK_MS) await this.pause(SWITCH_LOOK_MS);
+    const switched = ids.filter((id) => was[id] !== to && stateOf(id) === to), not = ids.filter((id) => stateOf(id) !== to);
+    this.switches.push({ to, switched, not, error: err });
+    if (err && !unsure(err) && !switched.length) throw err;
+    const after = states();
+    this._push({
       result,
       undo: async () => {
         const on = ids.filter((id) => was[id] === 'on'), off = ids.filter((id) => was[id] === 'off');
@@ -260,8 +314,14 @@ export class Recorder {
         if (off.length) await this.w.service('automation', 'turn_off', {}, { entity_id: off });
       },
       redo: () => this.w.service(domain, service, data, target),
-      now: async () => states(), before: was, after: Object.fromEntries(ids.map((id) => [id, to])),
+      now: async () => states(), before: was, after,
     });
+    if (err) {
+      throw Object.assign(new Error(unsure(err)
+        ? `no answer came (${errText(err)}): ${switched.length} of ${ids.length} switched so far; Undo takes back whatever did`
+        : `${errText(err)}: ${switched.length} of ${ids.length} switched; Undo takes those back`), { code: unsure(err) ? 'unknown_outcome' : err.code, cause: err, switched, not });
+    }
+    return result;
   }
   // opt.on (0.36.12): the form's values the caller built `body` on, checked as saveConfig's is
   async flowWrite(entryId, body, opt = {}) {
@@ -269,33 +329,79 @@ export class Recorder {
     // (0.22.2) settings it couldn't read it couldn't put back: refused before writing
     if (!was) throw new Error(`a recorder can't take back the settings of ${entryId}: they couldn't be read`);
     if ('on' in opt) onCheck(`the settings of ${entryId}`, was.values, opt.on);
-    const result = await this.w.flowWrite(entryId, body);
     const values = () => this._flowValues(entryId);
-    const after = await values();
-    return this._push({
-      result,
+    const step = {
       undo: () => this.w.flowWrite(entryId, Object.assign({}, was.values)),
       redo: () => this.w.flowWrite(entryId, body),
-      now: values, before: was.values, after,
-    });
+      now: values, before: was.values, after: undefined,
+    };
+    // (0.37.1, a fourth review: 14) the answers as they were sent, a form's built from its schema too
+    let sent = typeof body === 'function' ? undefined : body;
+    const send = typeof body === 'function' ? (schema) => (sent = body(schema)) : body;
+    // (an options form takes no name: the gateway leaves it out)
+    const sentF = () => Object.fromEntries(Object.entries(sent || {}).filter(([k]) => k !== 'name' || k in was.values));
+    // (0.37.1, a fifth review: 14) what the write asked for, over what was there: what the step stands for whenever
+    // what is read back isn't this write's alone
+    const asked = () => Object.assign({}, was.values, sentF());
+    let result;
+    try { result = await this.w.flowWrite(entryId, send); } catch (e) {
+      // (0.37.1, a third review: 14) no answer came: the settings may have been written anyway. Read again: as they
+      // were, the error stands (nothing changed); anything else is a step, so Undo can put back what was there; as
+      // asked (every field written reads back so), it's done; otherwise not known, and said
+      if (!unsure(e)) throw e;
+      // answers never built were never sent (the form didn't open): nothing changed
+      if (sent === undefined) throw e;
+      let now = NOTHING;
+      try { now = await values(); } catch (x) { now = NOTHING; }
+      const got = now !== NOTHING && now ? now : null;
+      if (got && canon(got) === canon(was.values)) throw e;
+      const S = sentF();
+      // (0.37.1, a fifth review: 14) written (what was sent reads back so): done, and the step stands for what was read
+      // only when every field of it is this write's (one left out that someone set since was taken as this write's)
+      if (got && Object.keys(S).every((k) => sameVal(got[k], S[k]))) { step.after = flowFits(got, S, was.values) ? got : asked(); this._push(step); return undefined; }
+      // (0.37.1, a fourth review: 14) read back as neither: another editor's value, or none. The step stands for what
+      // was asked, never for what was found, so Undo's check finds it isn't there and asks (it took the other
+      // editor's value back)
+      step.after = asked();
+      this._push(step);
+      throw Object.assign(new Error(`Home Assistant didn't answer (${errText(e)}), so whether the settings were saved isn't known. Undo puts back what was there, if they were.`), { code: 'unknown_outcome', cause: e });
+    }
+    step.result = result;
+    // (0.37.1, a fifth review: 14) the same rule when the answer came: what is read back stands for the step only when
+    // all of it is this write's. Another editor's change made before the read (a value of theirs, or a field this
+    // write left out that they set) is not: the step stands for what was asked, so Undo's check asks (it put the
+    // whole old form back over theirs)
+    let got = null;
+    try { got = await values(); } catch (x) { got = null; }
+    step.after = got && flowFits(got, sentF(), was.values) ? got : asked();
+    return this._push(step);
   }
 
   // a new setup-flow helper (Template Studio): taken back by deleting its entry; made again from the same answers
   async flowCreate(handler, step, body) {
     const made = await this.w.flowCreate(handler, step, body);
+    // (0.37.1, a third review: 13) compared as it was made (its settings as its options form reads them), not only
+    // whether it is there; and a list that couldn't be read is no answer (it was read as "gone", so Redo made a
+    // second one): _read throws unreadable, and the step's check says it couldn't tell
+    const look = async (id) => {
+      const list = await this._read(false, `the ${handler} entries`, () => this.link.ask({ type: 'config_entries/get', domain: handler }, { optional: 'read to compare, nothing changed' }));
+      if (!(list || []).some((e) => e.entry_id === id)) return null;
+      const v = await this._flowValues(id);
+      return v == null ? 'there' : v;
+    };
     const s = {
       result: made, id: made && made.result && made.result.entry_id,
       undo: () => this.w.deleteEntry(s.id),
-      redo: async () => { const again = await this.w.flowCreate(handler, step, body); s.id = again && again.result && again.result.entry_id; s.result = again; },
-      now: async () => ((await this.link.ask({ type: 'config_entries/get', domain: handler }, { optional: 'read to compare, nothing changed', fallback: [] }) || []).some((e) => e.entry_id === s.id) ? 'there' : 'gone'),
-      before: 'gone', after: 'there',
+      redo: async () => { const again = await this.w.flowCreate(handler, step, body); s.id = again && again.result && again.result.entry_id; s.result = again; s.after = s.id ? await look(s.id).catch(() => 'there') : 'there'; },
+      now: () => look(s.id), before: null, after: 'there',
     };
+    if (s.id) { try { s.after = await look(s.id); } catch (e) { s.after = 'there'; } }
     return this._push(s);
   }
   // a change already made some other way (the board's own data, a delete the restore engine takes back): how to read
   // it now, what it was before and after, and how to take it back and make it again
   //   check(dir): instead of now/before/after, a check of its own (true when it's safe to undo or redo)
-  note({ now, before, after, undo, redo, check }) { this.steps.push({ now: now || (async () => after), before, after, undo, redo, check }); }
+  note({ now, before, after, undo, redo, check }) { this.steps.push({ now: now || (async () => after), before, after, undo, redo, check }); this.at = Date.now(); }
   // an undo step written as one (several kinds of change woven together: making or deleting a function, the import),
   // noted whole, with its own check; its label may be a getter (a function made again has a new label id)
   wrap(step) {
@@ -334,6 +440,7 @@ export class Recorder {
   // the undo step the board keeps (with what its own data does on undo and redo, if anything)
   // (label: the function's label, or a property descriptor whose getter gives it)
   step({ label, text, onUndo, onRedo }) {
+    this.stepped = true;
     const st = {
       text,
       // (0.36.2) a step the board may keep in its history after Undo or Redo stopped partway: doing it again carries on

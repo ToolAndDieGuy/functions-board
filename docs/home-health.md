@@ -59,6 +59,8 @@ cover and another closes it, both at 07:00.
 - Two automations turning a light on and off from *different* causes (motion detected, motion cleared) is the usual
   pattern and isn't a conflict.
 - Templates, toggles and values worked out at run time are left out: the board can't know what they'll do.
+- A trigger or step turned off (in Home Assistant's editor, or a sequence or branch it is in) does nothing, so it is no
+  conflict. What it names still counts when you delete something.
 - Their conditions may keep them apart: then it's fine. Within one function, the same conflict is one of its
   [problems](problems.md#what-it-finds), where you can dismiss it.
 
@@ -129,16 +131,31 @@ meant to stay false. So each has a Dismiss, worded by what it does:
 - **Ask again at a month** (at a week): it's quiet until it has gone a month without being true.
 - **Dismiss until edited** (at a month): it stays quiet until its template is edited. Then it's listed again.
 
+Either is for that template and that quiet spell: if the template is edited, or it's true again and then goes quiet
+again, it's listed again. A dismissal goes with its entity: if the entity is renamed it moves, and if it's removed it
+goes.
+
 Dismissals are shared by everyone who uses the board, since whether a template is meant to stay quiet is a fact about
 the home. **N dismissed** opens them, each with **Bring back**. **Explain** opens the template step by step.
 
 Where it comes from:
 
 - **The week** is read from what Home Assistant already keeps: the recorder's history of the sensor (ten days by
-  default), each automation's last run, and the logbook's note of what started a run ("… via template").
-- **The month** needs longer than the recorder keeps, so the integration listens and keeps three things itself: when
-  each template binary sensor last turned on, when each automation was last started by a template trigger, and when
-  it first saw each. So a month is counted from when you installed 0.37.0, not from before it.
+  default), each automation's last run, and the logbook's note of what started a run ("… via template"). An automation
+  that ran this week and has nothing in the logbook (kept for less time, or left out of it) isn't judged on the
+  logbook: only on what the integration watched.
+- **The month** needs longer than the recorder keeps, so the integration listens and keeps things itself: when each
+  template binary sensor last turned on and when it went off again ("last true" is when it stopped being true), when
+  each automation was last started by a template trigger, and when it first saw each. So a month is counted from
+  when you installed 0.37.0, not from before it.
+- **What nobody was listening to.** The integration notes once an hour that it's listening. A silence of more than two
+  hours (Home Assistant was off, or the integration wasn't set up) is a gap. A week or a month with more than a tenth
+  of it in gaps isn't counted as watched, so nothing is said about it from what the integration kept; a row says how
+  much of its window wasn't watched ("not watched for 2 days of it").
+- **An edited template starts again.** When the board sees that a template changed since it last looked (or an
+  automation was turned on again after being off), its week and month start again from then.
+- The recorder's week counts only when the recorder has the sensor from the week's start. If it only has the last few
+  days (it was set up recently, or the sensor is excluded), it doesn't count.
 - A template counts only once it has existed for the whole week or month, and only as far back as something has been
   watching it. One neither the recorder nor the integration has watched for a week isn't listed at all.
 - Template conditions and wait templates are left out: Home Assistant keeps nothing durable about them.
@@ -162,7 +179,8 @@ the helpers that read others, groups and scenes, 1 dashboard").
 
 If anything that could use a helper couldn't be read (an automation's config, what helpers read, a dashboard, or
 Node-RED's flows when they weren't read just now: Node-RED's integration is set up and the board's Node-RED is off, or
-it's on and the flows couldn't be read, or only an older read is kept), no helper is listed: it says what couldn't be read instead. Open Home health again to try again. Deleting something (its dialog's
+it's on and the flows couldn't be read, or only an older read is kept; or helpers whose inner workings this Home Assistant keeps
+somewhere the board doesn't know, after an update moved them), no helper is listed: it says what couldn't be read instead. Open Home health again to try again. Deleting something (its dialog's
 **What uses it**) says the same, and keeps what it can't be sure about.
 
 You may still use one by hand, or another integration may, so it never says one is safe to remove. Before deleting
@@ -198,6 +216,8 @@ whose attributes automations and scripts read (every recorded change, so an attr
 seen; one not seen is reported as not seen in that time, not as impossible). Always what Home Assistant has now, even
 with a version's tab open. What couldn't be read (a template Home Assistant didn't answer for, part of the history,
 the traces) or was past a limit (1,500 templates, 1,000 entities' history) is said in its section, never taken as
-clear. A blueprint automation is read as Home Assistant fills it in. It reads them once when it opens;
+clear. A blueprint automation is read as Home Assistant fills it in. An automation or script disabled in Home
+Assistant's settings is read only so that what it uses counts as used (a helper only it names is not "nothing uses");
+it is not looked over for problems, since it can't run. It reads them once when it opens;
 close and open it again to read them anew. It changes nothing. The board keeps, for you only, when every function was
 last checked and on which Home Assistant version.

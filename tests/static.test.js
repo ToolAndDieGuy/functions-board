@@ -275,7 +275,7 @@ const WS_OK = new Set(('automation/config blueprint/list blueprint/substitute co
   + 'frontend/set_user_data functions_board/checks functions_board/diagnostics functions_board/get functions_board/nodered functions_board/nodered_keep '
   + 'functions_board/set functions_board/set_checks functions_board/set_functions functions_board/set_layout functions_board/sources functions_board/subscribe '
   + 'functions_board/version_active functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_overwrite functions_board/version_save '
-  + 'functions_board/snapshot_current functions_board/snapshot_delete functions_board/snapshot_get functions_board/snapshot_part functions_board/snapshot_settings functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_watch functions_board/template_watch_dismiss functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls logbook/get_events manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
+  + 'functions_board/snapshot_current functions_board/snapshot_delete functions_board/snapshot_get functions_board/snapshot_part functions_board/snapshot_settings functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_watch functions_board/template_watch_dismiss functions_board/template_watch_marks functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls logbook/get_events manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
   + 'script/config subscribe_events subscribe_trigger supervisor/api template/start_preview test_condition trace/get trace/list validate_config').split(' '));
 // Home Assistant's websocket commands without a slash, so a new one is noticed even though it looks like a word
 const WS_PLAIN = /^(render_template|subscribe_trigger|fire_event|call_service|test_condition|validate_config|extract_from_target|execute_script|subscribe_events|get_states|get_config|get_services|get_panels|subscribe_entities|ping)$/;
@@ -370,8 +370,16 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
 // 0.22.0: every undo step is a recorder's (class Recorder): made by rec.step() or a compound one by wrap()
 {
   const steps = [];
-  for (const f of boardFiles) for (const m of f.text.matchAll(/this\._history\(([^\n]{0,40})/g)) if (!/^(\w+\.step\(|this\._rec\(\)\.wrap\()/.test(m[1])) steps.push(f.rel + ' ' + m[1]);
+  // (0.37.1, N29) ... and a recorder's own step reaches history in one place, _keep (with the net under it,
+  // _recSweep): whenever the recorder holds anything, whatever happened after. No view records `rec.step(…)` itself,
+  // where it was once done only after everything had gone well
+  for (const f of boardFiles) for (const m of f.text.matchAll(/this\._history\(([^\n]{0,40})/g)) if (!/^(this\._rec\(\)\.wrap\(|step\);|rec\.lost\);)/.test(m[1]) || (!/^this\._rec\(\)\.wrap\(/.test(m[1]) && f.rel !== 'board-core.js')) steps.push(f.rel + ' ' + m[1]);
   check('every undo step is made by a recorder', steps.length === 0, steps);
+  const keepSrc = (coreSrc.match(/\n    _keep\(rec, def\) \{[\s\S]*?\n    \}\n/) || [''])[0], sweepSrc = (coreSrc.match(/\n    _recSweep\(now = Date\.now\(\)\) \{[\s\S]*?\n    \}\n/) || [''])[0];
+  const outside = coreSrc.replace(keepSrc, '').replace(sweepSrc, '');
+  check('a recorder\'s step is kept in one place (_keep), with the net under it (_recSweep)',
+    /if \(!rec\.steps\.length\) return false;/.test(keepSrc) && /this\._history\(step\)/.test(keepSrc) && /this\._history\(rec\.lost\)/.test(sweepSrc) && !/this\._history\((step|rec\.lost)\)/.test(outside)
+    && /this\._recs\.add\(rec\)/.test(coreSrc) && !boardFiles.some((f) => /\brec\.step\(/.test(f.rel === 'board-core.js' ? outside : f.text)), [keepSrc.length, sweepSrc.length]);
 }
 
 // 0.22.0: the board's own data (functions, layouts, saved checks, the per-person view) is written only through
@@ -752,4 +760,21 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   });
   const change = readFront('lib/change.js');
   check('every config a view saves through a recorder is saved over what it read (on), or through applyChanges', bare.length === 0 && /rec\.saveConfig\(w\.dom, w\.id, w\.to, \{ on: w\.on \}\)/.test(change), bare);
+}
+
+// (0.37.1, a third review: 33) a release made by hand, from main as from a branch, goes out only for a commit Validate
+// has passed on (from main, by hand, nothing checked it), and from main only for its tip
+{
+  const rel = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  const block = (rel.match(/\n(\s+)if \[ "\$\{\{ github\.event_name \}\}" = "workflow_dispatch" \]; then\n([\s\S]*?)\n\1fi\n/g) || []).find((b) => !/refs\/heads\/main" \]; then/.test(b.split('\n')[1] || '')) || '';
+  check('release.yml: by hand, from main or a branch, only a commit Validate passed on, and from main only its tip', /gh run list --workflow validate\.yml --commit "\$\(git rev-parse HEAD\)"/.test(block) && /select\(\.conclusion == "success"\)/.test(block) && /refs\/heads\/main" \] && \[ "\$\(git rev-parse origin\/main\)" != "\$\(git rev-parse HEAD\)" \]/.test(block), block);
+}
+
+// (0.37.1b3) the oldest Home Assistant HACS offers the board to is the oldest the weekly run tests (FB_HA_MIN), and the
+// docs say the same: HACS said 2026.11.0, which no run had ever tried
+{
+  const hacs = JSON.parse(fs.readFileSync(path.join(ROOT, 'hacs.json'), 'utf8')).homeassistant;
+  const min = (fs.readFileSync(path.join(ROOT, 'tests', 'setup.sh'), 'utf8').match(/^FB_HA_MIN=(\S+)$/m) || [])[1];
+  const said = ['README.md', 'docs/getting-started.md'].filter((f) => !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`Home Assistant **${min}** or newer`) && !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`Home Assistant ${min} or newer`));
+  check('hacs.json\'s minimum Home Assistant is the one the weekly run tests (FB_HA_MIN), and the README and Getting started say it', !!min && hacs === min && said.length === 0, { hacs, min, said });
 }

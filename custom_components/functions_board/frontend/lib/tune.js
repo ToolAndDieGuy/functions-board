@@ -109,7 +109,14 @@ const DATA_TARGETS = ['entity_id', 'device_id', 'area_id', 'floor_id', 'label_id
 // a step's identity for a pin (0.24.0): its id or alias where it has one, else what kind of step it is and what it acts
 // on; never its place in a list or its values, so a pin survives steps added or moved and values changed
 const STEP_KINDS = ['delay', 'wait_template', 'wait_for_trigger', 'if', 'choose', 'repeat', 'parallel', 'sequence', 'event', 'stop', 'variables', 'scene', 'device_id'];
-const ents = (n) => [...toL(n.entity_id), ...toL(n.target && n.target.entity_id), ...toL(n.data && n.data.entity_id), ...toL(n.device_id)].filter((x) => typeof x === 'string').sort().join(',');
+// (0.37.3, N36) what a step acts on is its entities and devices, and its areas, floors and labels: two steps alike but
+// for the area they turn on are two steps, each its own to pin. A pin made before (without them) is carried over to
+// the step it still stands for alone (tuneCarry); LEGACY is how a step was known then.
+let LEGACY = false;
+const WHERE = [['device_id', 'device:'], ['area_id', 'area:'], ['floor_id', 'floor:'], ['label_id', 'label:']];
+const ents = (n) => [...toL(n.entity_id), ...toL(n.target && n.target.entity_id), ...toL(n.data && n.data.entity_id), ...toL(n.device_id)]
+  .concat(LEGACY ? [] : WHERE.flatMap(([k, tag]) => [n.target, n.data].concat(k === 'device_id' ? [] : [n]).flatMap((o) => (isObj(o) ? toL(o[k]) : []).filter((x) => typeof x === 'string').map((x) => tag + x))))
+  .filter((x) => typeof x === 'string').sort().join(',');
 const toL = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 export function stepIdent(node, sec) {
   if (typeof node === 'string') return sec + ':template';
@@ -231,7 +238,13 @@ function acts(c, path, depth, out, psig = '') {
 }
 // the top level keys an automation's parts are under (triggers or the older trigger, and so on)
 const at = (cfg, a, b) => (a in cfg ? a : b in cfg ? b : a);
-export function tuneSteps(cfg, dom) {
+// o.legacy: the steps as they were known before 0.37.3 (what they act on without areas, floors and labels: tuneCarry)
+export function tuneSteps(cfg, dom, o) {
+  const was = LEGACY;
+  LEGACY = !!(o && o.legacy);
+  try { return stepsOf(cfg, dom); } finally { LEGACY = was; }
+}
+function stepsOf(cfg, dom) {
   const out = { bp: false, settings: [], groups: [] };
   if (!isObj(cfg)) return out;
   const set = { path: [], fields: [] };
@@ -255,6 +268,38 @@ export function tuneSteps(cfg, dom) {
   trigs(cfg[tk], [tk], 0, t); conds(cfg[ck], [ck], 0, c); acts(cfg[ak], [ak], 0, a);
   out.groups.push({ sec: 'triggers', key: tk, rows: t }, { sec: 'conditions', key: ck, rows: c }, { sec: 'actions', key: ak, rows: a });
   return unique(out);
+}
+// (0.37.3, N36) pins made before a step's areas, floors and labels were part of what it is: each that no step or value
+// has now, but that exactly one had as it was known then, moves to what that one is now. → [[was, now], ...]
+export function tuneCarry(cfg, dom, sigs) {
+  const all = (st) => {
+    const m = new Map();
+    st.groups.forEach((g) => g.rows.forEach((r) => { if (r.head) return; if (r.sig) m.set('r' + pathKey(r.path), r.sig); r.fields.forEach((f) => { if (f.sig) m.set('f' + pathKey(f.path), f.sig); }); }));
+    return m;
+  };
+  if (!isObj(cfg) || !Array.isArray(sigs) || !sigs.length) return [];
+  const now = all(tuneSteps(cfg, dom)), was = all(tuneSteps(cfg, dom, { legacy: true })), have = new Set(now.values()), out = [];
+  sigs.forEach((sig) => {
+    if (typeof sig !== 'string' || have.has(sig) || out.some(([a]) => a === sig)) return;
+    const at = [...was].filter(([, s]) => s === sig);
+    const to = at.length === 1 ? now.get(at[0][0]) : null;
+    if (to && to !== sig) out.push([sig, to]);
+  });
+  return out;
+}
+// (0.37.3, N19, N39) a step's identity changed in Edit: its pins, its values' pins and what presets hold of them follow
+// it. pairs: [[from, to], ...] in the order they happened (back: undone, last first). exact: only a sig that is one
+// (tuneCarry's, each found on its own); else the step's own and everything under it (its values '#', steps '>' and
+// branches '/').
+export function sigMoved(sig, pairs, o) {
+  if (typeof sig !== 'string' || !Array.isArray(pairs)) return sig;
+  const list = o && o.back ? pairs.slice().reverse().map(([a, b]) => [b, a]) : pairs;
+  let s = sig;
+  list.forEach(([from, to]) => {
+    if (s === from) s = to;
+    else if (!(o && o.exact) && ['#', '>', '/'].some((x) => s.startsWith(from + x))) s = to + s.slice(from.length);
+  });
+  return s;
 }
 // two values with the same identity (two steps alike, with no id or alias) can't be pinned: a pin would land on either
 function unique(out) {

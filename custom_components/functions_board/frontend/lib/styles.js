@@ -492,11 +492,13 @@ button{font:inherit;color:inherit}
 .fbrow.fbpick:focus-visible{outline:2px solid var(--primary-color);outline-offset:1px}
 label.fbrow{cursor:pointer}
 .dlg label.fbrow,.fbpage label.fbrow{flex-direction:row;align-items:center;gap:var(--fb-s3);font-size:inherit;color:var(--primary-text-color)}
-.fbrl,.fbrx,/* (0.37.0) a row's words always have room: where its tags and buttons would leave them less than a dozen letters wide
+.fbrl,.fbrx,.fbra{flex:none;display:flex;align-items:center;gap:var(--fb-s1)}
+/* (0.37.0) a row's words always have room: where its tags and buttons would leave them less than a dozen letters wide
    (a phone, a narrow panel), those go to a line of their own under the words, at its right. Before, the words were
-   squeezed to nothing and the row ran down the page a letter at a time */
+   squeezed to nothing and the row ran down the page a letter at a time. (0.37.1b5) A rule of its own: written between
+   the selectors above, it took .fbrl and .fbrx out of theirs, and a row's icon and its tags lost their layout */
 .fbrow{flex-wrap:wrap}
-.fbra{flex:none;display:flex;align-items:center;gap:var(--fb-s1);margin-left:auto;max-width:100%}
+.fbra{margin-left:auto;max-width:100%}
 .fbra .fbb{min-width:0}
 .fbra .fbb>span{overflow:hidden;text-overflow:ellipsis}
 .fbrm{flex:1 1 12em;min-width:0;display:flex;flex-direction:column}
@@ -796,6 +798,10 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 /* 0.37.0rc3: a version's tabs belong to the board: not over a page, and not over a panel that covers the board */
 .board.onpage .vtabs,.vtabs.covered{display:none}
 .vtabs:not([hidden])~.sbxpill{top:58px}
+/* 0.37.1: over the list the pill lay on the list's own head (Find, Sort). There it is a strip of its own above the
+   list, and the list starts under it */
+.vp.ol .sbxpill{top:0;left:0;right:0;z-index:4;box-sizing:border-box;height:var(--fb-h-dense);justify-content:center;border-width:0 0 1px;border-radius:0;white-space:normal;overflow:hidden}
+.vp.ol:has(.sbxpill:not([hidden])) .outline{top:var(--fb-h-dense)}
 .vtabs .vtrow{display:flex;flex-wrap:wrap;gap:var(--fb-s1);align-self:flex-start;padding:var(--fb-s1);border-radius:var(--fb-r2);background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:var(--fb-e1)}
 .vtabs .vtab{display:inline-flex;align-items:center;gap:var(--fb-s1);border-radius:var(--fb-r1);font-size:var(--fb-t-md);color:var(--secondary-text-color)}
 .vtabs button.vtab,.vtabs .vtab>button:first-child{border:0;background:none;padding:var(--fb-s1) var(--fb-s2);cursor:pointer;color:inherit;display:inline-flex;align-items:center;gap:var(--fb-s1);font-size:var(--fb-t-md)}
@@ -1463,4 +1469,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .snapdlg .snapgrp>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:2px solid var(--secondary-text-color);border-bottom:2px solid var(--secondary-text-color);transform:rotate(45deg)}
 .snapdlg .snapgrp[open]>summary::after{transform:rotate(-135deg)}
 .snapdlg .snapgrp>.fbrow{border-radius:0;border-width:1px 0 0}
-.snapdlg .snaptake{display:flex;gap:var(--fb-s2);align-items:stretch}.snapdlg .snaptake input{flex:1;min-width:0}.snapdlg .snaplist{display:flex;flex-direction:column;gap:var(--fb-s5)}.snapdlg .snaphead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s3);min-height:var(--fb-h-dense)}.snapdlg .snapside{color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep{display:inline-flex;flex-direction:row;align-items:center;gap:var(--fb-s2);color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep select{padding:var(--fb-s1) var(--fb-s2);font-size:var(--fb-t-md)}.snapdlg .snapask{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--fb-amber);border-radius:var(--fb-r1);background:color-mix(in srgb,var(--fb-amber) 10%,transparent);color:var(--fb-amber-ink)}.snapdlg .snapask span{flex:1;min-width:12em}.snapdlg .snapask .fbb{flex:none;min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .fbrow.snapdel{border-color:var(--fb-red);background:color-mix(in srgb,var(--fb-red) 8%,transparent)}.snapdlg .fbrow.snapdel .fbrt{color:var(--fb-red-ink)}.snapdlg .fbrow .fbra .fbb:not(.fbb-icon){min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .snapgrp>.fbb{align-self:flex-start}.snapdlg .snapspace{margin:0;font-size:var(--fb-t-sm)}.board.compact .snapdlg .fbrow{flex-wrap:wrap}.board.compact .snapdlg .fbrow .fbra{flex-basis:100%;justify-content:flex-end}`;
+.snapdlg .snaptake{display:flex;gap:var(--fb-s2);align-items:stretch}.snapdlg .snaptake input{flex:1;min-width:0}.snapdlg .snaplist{display:flex;flex-direction:column;gap:var(--fb-s5)}.snapdlg .snaphead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s3);min-height:var(--fb-h-dense)}.snapdlg .snapside{color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep{display:inline-flex;flex-direction:row;align-items:center;gap:var(--fb-s2);color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep select{padding:var(--fb-s1) var(--fb-s2);font-size:var(--fb-t-md)}.snapdlg .snapask{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--fb-amber);border-radius:var(--fb-r1);background:color-mix(in srgb,var(--fb-amber) 10%,transparent);color:var(--fb-amber-ink)}.snapdlg .snapask span{flex:1;min-width:12em}.snapdlg .snapask .fbb{flex:none;min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .fbrow.snapdel{border-color:var(--fb-red);background:color-mix(in srgb,var(--fb-red) 8%,transparent)}.snapdlg .fbrow.snapdel .fbrt{color:var(--fb-red-ink)}.snapdlg .fbrow .fbra .fbb:not(.fbb-icon){min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .snapgrp>.fbb{align-self:flex-start}.snapdlg .snapspace{margin:0;font-size:var(--fb-t-sm)}.board.compact .snapdlg .fbrow{flex-wrap:wrap}.board.compact .snapdlg .fbrow .fbra{flex-basis:100%;justify-content:flex-end}
+/* (0.37.3) forced colors (Windows' contrast themes): backgrounds and shadows are taken away, and with them what marks
+   a box or a row as picked, a lens or a choice as on. An outline in the system's highlight color says it instead */
+@media (forced-colors:active){.node.sel,.node.now,.olrow.sel,.olrow.now,.olrow.lit,.dbrow.on,.fbseg button.on,.tools .lens.on,.fbtabs button[aria-selected="true"],.sbtabs [role="tab"][aria-selected="true"],.sbviews [role="tab"][aria-selected="true"]{outline:2px solid Highlight;outline-offset:-2px}.fbtag{border:1px solid CanvasText}}`;

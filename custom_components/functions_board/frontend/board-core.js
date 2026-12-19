@@ -1,4 +1,4 @@
-import { VERSION, HEALTH_ADDR, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
+import { RENDER_SECS, namesId, identify, isNotFound, sameIdentity, verBehaves, platformOf, OFF_LIMIT, VERSION, HEALTH_ADDR, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -56,6 +56,8 @@ export class FunctionsBoard extends HTMLElement {
         make: () => new Worker(new URL('./lib/layworker.js', import.meta.url), { type: 'module' }),
         local: (kind, job) => (kind === 'lay' ? layRun(job) : routeRun(job)),
         onError: (e) => console.warn('Functions Board: the layout worker can\'t be used here; big functions are laid out on the page', (e && e.message) || e),
+        // (0.37.3, N34) a job unanswered this long fails (reported, and laid out on the page from then on)
+        limit: OFF_LIMIT, after: (ms, fn) => this._clock.limit(ms, fn),
       });
       this._dw = new Drawer({ show: () => { this._lensDraw(); this._inspWidth(); }, onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
         .mode('frame', {
@@ -73,7 +75,7 @@ export class FunctionsBoard extends HTMLElement {
         record: (r) => {
           const rec = this._rec();
           rec.note({ undo: r.undo, redo: r.redo, check: r.check });
-          this._history(rec.step({ label: r.label, text: T('edit', { name: r.name }) }));
+          this._keep(rec, { label: r.label, text: T('edit', { name: r.name }) });
           const step = this._undoStack[this._undoStack.length - 1];
           return { live: () => this._undoStack.includes(step), top: () => this._undoStack[this._undoStack.length - 1] === step, drop: () => this._historyDrop(step), amend: () => this._historyAmend() };
         },
@@ -88,6 +90,8 @@ export class FunctionsBoard extends HTMLElement {
       // configs ('cfg:<entity id>'), and the time of the shared board data ('data')
       this._store = new Store((key) => (key === 'reg' ? this._fetchRegistries() : key.startsWith('cfg:') ? this._readConfig(key.slice(4)) : key.startsWith('dtrig:') ? this._readDevTrig(key.slice(6)) : key.startsWith('zw:') ? this._readZw(key.slice(3)) : Promise.reject(new Error('the store has no way to read ' + key))));
       this._undoStack = []; this._redoStack = [];
+      // (0.37.1) the change sets made and not yet an undo step (_rec, _keep, _recSweep)
+      this._recs = new Set();
       this._tgt = new Map(); this._src = new Map();
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._cond = new Map(); this._liveE = new Map();
@@ -116,6 +120,8 @@ export class FunctionsBoard extends HTMLElement {
       if (this._twClosed) this._twClosed();
       if (this._ro) this._ro.disconnect();
       this._clock.stop();
+      // (0.37.1b5) the layout worker too: dropped without being stopped, it ran on beside the new one
+      if (this._off) this._off.stop();
       const keep = new Set(['_hass', '_config', '_panelObj', '_route', '_narrow', '_isPanel', '_layoutMode',
         '_flushNow', '_winKeyFn', '_rootOn']);
       const undo = this._undoStack, redo = this._redoStack;
@@ -143,7 +149,15 @@ export class FunctionsBoard extends HTMLElement {
       if (!this._data) { if (!this._booting) this._boot(); return; }
       this._clock.once('states', 1000, () => { this._cfgLate(); this._refreshStates(); });
       this._clock.once('probscan', 60000, () => this._scanProblems());
+      // (0.37.1b2) Home Assistant done starting: the counts again at once (while it starts, there are none)
+      const run = this._haRunning();
+      if (run && this._wasRunning === false) this._clock.once('probscan0', 2000, () => this._scanProblems());
+      this._wasRunning = run;
     }
+    // (0.37.1b2) whether Home Assistant has finished starting. Until then, integrations still being set up have no
+    // entities and no actions yet, and every function using them counted "isn't loaded" and "doesn't exist" (Home
+    // showed a function with 15 problems after a restart, gone when it was opened)
+    _haRunning() { const st = this._hass && this._hass.config && this._hass.config.state; return !st || st === 'RUNNING'; }
     get hass() { return this._hass; }
     // set by Home Assistant when this runs as the integration's sidebar page
     set panel(p) { this._panelObj = p; this._applyMode(); }
@@ -215,7 +229,77 @@ export class FunctionsBoard extends HTMLElement {
     _api(method, path, body, o) { this._readOnly({ api: [method, path, body] }); return this._ha.api(method, path, body, o); }
     // (0.22.0: _ws, _api and _svc only ask; a change goes through the write gateway, this._w)
     // a change set for an undo step (0.22.0): every write made through it recorded with what was there before
-    _rec() { return new Recorder(this._w, this._ha, { state: (id) => (this._hass ? this._hass.states[id] : null) }); }
+    // a change set (lib/recorder.js). (0.37.1, N29) Each one made is remembered until it is an undo step (_keep), so
+    // none that holds a write can be dropped on the way: see _recSweep
+    _rec() {
+      const rec = new Recorder(this._w, this._ha, { state: (id) => (this._hass ? this._hass.states[id] : null), pause: (ms) => this._clock.pause(ms) });
+      this._recs.add(rec);
+      this._clock.after('rec-sweep', REC_IDLE_MS + 500, () => this._recSweep());
+      return rec;
+    }
+    // (0.37.1, N29) The one way a change set becomes an undo step: whenever it holds anything, whatever happened after
+    // (a later write that failed, an answer that never came). Call it where the work ends, also when it ends in an
+    // error: `try { … } finally { this._keep(rec, …) }`. False: it held nothing, so there is nothing to undo.
+    // Before, each caller recorded its step once everything had gone well, and a write made before the one that
+    // failed (or the one write whose answer was lost) had no Undo.
+    _keep(rec, def) {
+      this._recs.delete(rec);
+      if (!rec.steps.length) return false;
+      const step = rec.step(def), at = rec.lost ? this._undoStack.indexOf(rec.lost) : -1;
+      // (the net got there first, its caller still at work: the caller's own step, with its words, takes that place)
+      if (at >= 0) { this._undoStack[at] = step; this._renderUndo(); } else this._history(step);
+      rec.lost = null;
+      // (0.37.1, a third review: 02) the step itself, so a message's Undo can be bound to it (_undoThis)
+      return step;
+    }
+    // (0.37.1, a third review: 02) a message's Undo: this step, only while it is the last change; otherwise nothing is
+    // undone (it undid whatever was last, another change altogether) and that is said
+    _undoThis(step) {
+      if (step && this._undoStack[this._undoStack.length - 1] === step) return this._undo();
+      this._toast(T('undo_not_last'));
+      return undefined;
+    }
+    // ... and the net under it: a change set that holds a write, has none in hand, has been left for REC_IDLE_MS and
+    // was never made a step is made one here, under plain words, and said. Nothing the board changed is without Undo
+    // because some caller forgot, or threw, on its way to _keep.
+    // (0.37.1b2) Not while an action is still at work: its change set is in its hands, between two writes (a new
+    // helper waited for while Home Assistant registers it took past REC_IDLE_MS, and said "stopped part way")
+    _recSweep(now = Date.now()) {
+      if (this._acting > 0) { this._clock.after('rec-sweep', REC_IDLE_MS, () => this._recSweep()); return; }
+      for (const rec of [...this._recs]) {
+        if (rec.stepped) { this._recs.delete(rec); continue; }
+        if (rec.busy || now - rec.at < REC_IDLE_MS) continue;
+        if (!rec.steps.length) { if (now - rec.at > 10 * REC_IDLE_MS) this._recs.delete(rec); continue; }
+        this._recs.delete(rec);
+        rec.lost = rec.step({ label: this._data.ui.current || null, text: T('undo_unfinished') });
+        this._history(rec.lost);
+        this._toast(T('undo_unfinished_said'), [{ text: T('undo'), fn: () => this._undo() }]);
+      }
+      if (this._recs.size) this._clock.after('rec-sweep', REC_IDLE_MS, () => this._recSweep());
+    }
+    // (0.37.1, N01, N35) Who a saved item is now (lib/identity.js): by its domain, platform and unique id; its
+    // entity id only when it has no identity to go by. k: the entity id it had; it: { dom, id, yaml } as a version
+    // keeps it. _liveOf is the entity id it has now, or null: gone, or what has its old id is another thing.
+    _identOf(k, it) {
+      return identify({ key: k, dom: it && it.dom, id: it && it.id, yaml: !!(it && it.yaml) }, this._ents || [], (id) => !!(this._hass.states[id] || this._entMap.has(id)));
+    }
+    _liveOf(k, it) {
+      const r = this._identOf(k, it);
+      return r.state === 'same' || r.state === 'renamed' || r.state === 'byname' ? r.id : null;
+    }
+    // (0.37.1, N09) a recovery point before a batch that deletes or rewrites many things: a snapshot of now, unless
+    // the newest this board took is of now. Answers the words for the message afterwards ("A snapshot from 11:52
+    // holds how things were"), '' where this Home Assistant keeps no snapshots; throws when none could be taken.
+    // ... said in the confirmation of such a batch, where snapshots are kept
+    _snapFreshNote() { return this._snapState === 'no' ? '' : `<p class="hint snapfirst">${T('snap_fresh_note')}</p>`; }
+    async _snapFresh(cause) {
+      const sn = await this._snaps.fresh(cause);
+      this._snapAt = sn;
+      if (!sn) return '';
+      let when;
+      try { when = new Date(sn.at).toLocaleTimeString(this._hass.language || undefined, { hour: 'numeric', minute: '2-digit' }); } catch (e) { when = new Date(sn.at).toLocaleTimeString(); }
+      return T('snap_fresh_said', { when });
+    }
     _readOnly(call) {
       if (!isWrite(call)) return;
       const e = Object.assign(new Error('a change to Home Assistant made past the write gateway: ' + JSON.stringify(call).slice(0, 120)), { code: 'not_through_gateway' });
@@ -283,7 +367,9 @@ export class FunctionsBoard extends HTMLElement {
         // (0.36.5, B06) the list or a function's checks, stored with another board's changes meanwhile: taken in
         if (c.kind === 'functions') { this._renderList(); continue; }
         if (c.kind === 'checks') {
-          if (c.ids.length) this._toast(P('chk_both_changed', c.ids.length, { fnName: this._fnName(c.label) }));
+          // (0.37.1, N05) and one this board changed that another deleted meanwhile: kept, and said
+          const said = [c.ids.length ? P('chk_both_changed', c.ids.length, { fnName: this._fnName(c.label) }) : '', (c.back || []).length ? P('chk_back_kept', c.back.length, { fnName: this._fnName(c.label) }) : ''].filter(Boolean).join(' ');
+          if (said) this._toast(said);
           if (this._clearCheckRes) this._clearCheckRes(c.label);
           if (this._sbx && this._sbx.label === c.label) this._renderChecks();
           else this._checksDraw();
@@ -699,6 +785,9 @@ export class FunctionsBoard extends HTMLElement {
       this._renderList();
       const cur = this._data.ui.current;
       if (cur && this._data.functions.includes(cur)) await this._open(cur, true);
+      // (0.37.1b5) a page showing (Home, Labels …) stays: a registry change with no function open took the person
+      // from it to the first function
+      else if (this._page && this._data.functions.length) this._pageSync();
       else if (this._data.functions.length) await this._open(this._data.functions[0]);
       else { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
     }
@@ -2235,6 +2324,8 @@ export class FunctionsBoard extends HTMLElement {
     }
 
     _isOn(id) { const st = this._hass.states[id]; return !!st && st.state === 'on'; }
+    // (0.37.2, N46) on, off, or neither (null: unavailable, unknown, no state): one that is neither isn't counted as off
+    _onOff(id) { const st = this._hass.states[id]; return st && st.state === 'on' ? true : st && st.state === 'off' ? false : null; }
     _pauseState() {
       const m = this._model;
       if (!m) return null;
@@ -2249,8 +2340,10 @@ export class FunctionsBoard extends HTMLElement {
     _offState() {
       const p = this._ver ? null : this._pauseState();
       if (!p) return null;
-      const ids = p.ids.filter((id) => this._hass.states[id]), off = ids.filter((id) => !this._isOn(id));
-      return off.length ? { n: ids.length, off } : null;
+      // (0.37.2, N46) one unavailable is neither: said apart, not counted as off
+      const ids = p.ids.filter((id) => this._hass.states[id]), known = ids.filter((id) => this._onOff(id) != null);
+      const off = known.filter((id) => !this._onOff(id)), na = ids.filter((id) => this._onOff(id) == null);
+      return off.length || na.length ? { n: known.length, off, na } : null;
     }
     // (0.37.0) where the function's automations stand (lib/home.js onState) against what is defined for them: all on,
     // the board's own Pause, or the version the function was last saved as or made from (which says which were on)
@@ -2258,8 +2351,9 @@ export class FunctionsBoard extends HTMLElement {
       const p = this._ver ? null : this._pauseState();
       if (!p) return null;
       const now = {}, label = this._model.label, ref = this._onRef && this._onRef.label === label ? this._onRef : null;
-      p.ids.forEach((id) => { if (this._hass.states[id]) now[id] = this._isOn(id); });
-      return Object.assign(onState(now, p.paused, ref && ref.on), { ids: Object.keys(now), ref, label });
+      p.ids.forEach((id) => { if (this._hass.states[id]) now[id] = this._onOff(id); });
+      // (ids: the ones on or off, what Pause, Resume and the choices act on; one unavailable is left alone)
+      return Object.assign(onState(now, p.paused, ref && ref.on), { ids: Object.keys(now).filter((k) => now[k] != null), ref, label });
     }
     // ... that version, read once it's needed (some are off) and again after a version is saved, made active or deleted
     async _onRefLoad(label) {
@@ -2268,18 +2362,20 @@ export class FunctionsBoard extends HTMLElement {
       const ref = { label, id: null, name: '', on: null };
       try {
         const { vs, made } = await this._verListAll(label), v = (made && vs.find((x) => x.id === made.id)) || vs[vs.length - 1] || null;
-        if (v) Object.assign(ref, { id: v.id, name: v.name, on: snapOn(await this._verSnapOf(label, v)) });
+        // (0.37.1, N35) by the entity ids they have now: one renamed since is still the version's
+        if (v) Object.assign(ref, { id: v.id, name: v.name, on: snapOn(await this._verSnapOf(label, v), (k, it) => this._liveOf(k, it)) });
       } catch (e) { /* its calls reported their own failure: there is no version to go by */ }
       this._onRefBusy = null;
       this._onRef = ref;
       if (this._model && this._model.label === label) this._renderPause();
     }
     _onRefDrop(label) { if (this._onRef && this._onRef.label === label) { this._onRef = null; this._renderPause(); } }
-    _offSig(o, s) { return o ? o.off.length + '/' + o.n + (s && s.state === 'saved' ? '/' + s.ref.id : '') : ''; }
+    _offSig(o, s) { return o ? o.off.length + '/' + o.n + '/' + o.na.length + (s && s.state === 'saved' ? '/' + s.ref.id + '/' + s.added : '') : ''; }
     _offChip() {
       const o = this._offState(), s = o && this._onNow(), saved = !!s && s.state === 'saved';
-      const words = o ? offWords(o.off.length, o.n) + (saved ? T('off_as_saved') : '') : '';
-      return `<span class="offslot" data-sig="${esc(this._offSig(o, s))}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" data-short="${esc(o.off.length >= o.n ? T('off_short_all') : T('off_short', { k: o.off.length, n: o.n }))}" title="${esc(saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'))}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(words)}</span></button>` : ''}</span>`;
+      const words = o ? offWords(o.off.length, o.n, o.na.length) + (saved ? T('off_as_saved') + (s.added ? P('off_as_saved_new', s.added) : '') : '') : '';
+      const short = !o ? '' : !o.off.length ? P('home_na', o.na.length) : o.off.length >= o.n ? T('off_short_all') : T('off_short', { k: o.off.length, n: o.n });
+      return `<span class="offslot" data-sig="${esc(this._offSig(o, s))}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" data-short="${esc(short)}" title="${esc(saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'))}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(words)}</span></button>` : ''}</span>`;
     }
     // ... kept in step as automations are turned on and off (from _renderPause, which every state change reaches)
     _renderOff() {
@@ -2293,7 +2389,8 @@ export class FunctionsBoard extends HTMLElement {
     // which they are: a menu, each one going to its box
     _offList(el) {
       const o = this._offState();
-      if (o) this._menu(el, o.off.map((id) => ({ act: 'off-pick', icon: 'mdi:robot-off-outline', text: this._boxName(id), data: { k: id } })), T('off_menu'));
+      if (o) this._menu(el, o.off.map((id) => ({ act: 'off-pick', icon: 'mdi:robot-off-outline', text: this._boxName(id), data: { k: id } }))
+        .concat(o.na.map((id) => ({ act: 'off-pick', icon: 'mdi:help-circle-outline', text: T('off_na_item', { name: this._boxName(id) }), data: { k: id } }))), T('off_menu'));
     }
     // The toolbar's button says what can be done from where the automations stand: Pause while they are all on (or as
     // a saved version has them, with some on); Resume only while the board's own Pause holds, since that is the one
@@ -2345,52 +2442,60 @@ export class FunctionsBoard extends HTMLElement {
       else if (what === 'back') { on = s.back; text = T('resume', { name }); done = T('resumed_back_on', { count: P('n_automations', on.length) }); }
       else if (what === 'pause') { off = onNow; paused = [...new Set(s.back.concat(onNow))]; text = T('pause_2', { name }); done = T('paused_off_until_you_resume', { count: P('n_automations', off.length) }); }
       else return;
-      const set = (v) => { const L = this._liveLayout(label); if (v) L.paused = v; else delete L.paused; this._save(); };
-      try {
-        // (recorded by the gateway: Undo turns back on and off only what this changed)
-        const rec = this._rec();
-        if (on.length) await rec.service('automation', 'turn_on', {}, { entity_id: on });
-        if (off.length) await rec.service('automation', 'turn_off', {}, { entity_id: off });
-        set(paused);
-        this._history(rec.step({ label, text, onUndo: () => set(was), onRedo: () => set(paused) }));
-        this._toast(done);
-      } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
+      const set = (v) => { const L = this._liveLayout(label); if (v && v.length) L.paused = v; else delete L.paused; this._save(); };
+      // (recorded by the gateway: Undo turns back on and off only what this changed)
+      // (0.37.1, N30, N40) what is kept and said is what each automation did. The first half done and the second
+      // refused, an answer that never came, one of a group that didn't switch: each is a step with its Undo, and the
+      // list of what Pause turned off is what was in fact turned off. Before, the step was recorded only when both
+      // calls had answered, so a half done had no Undo and the button could say Paused for automations still on.
+      const rec = this._rec();
+      let err = null;
+      const unsent = [];
+      // (0.37.1, a third review: 06) each half is sent whatever became of the other (a lost answer to turning some on
+      // skipped turning the rest off), unless nothing may be written at all (no snapshot, the mode)
+      const run = async (svc, ids) => {
+        if (!ids.length) return;
+        if (err && ['no_snapshot', 'not_allowed'].includes(err.code)) { unsent.push(...ids); return; }
+        try { await rec.service('automation', svc, {}, { entity_id: ids }); } catch (e) { if (!err) err = e; }
+      };
+      await run('turn_on', on);
+      await run('turn_off', off);
+      // (all of them switched is all of it done, whether or not the answer came: their states say so) and it is told
+      // from the whole of what was asked, each automation as it is now: one never sent, or not switched, is not done
+      const stateOf = (id) => (this._hass.states[id] || {}).state;
+      const miss = on.filter((id) => stateOf(id) === 'off').concat(off.filter((id) => stateOf(id) === 'on'));
+      const sw = this._switchDid(rec);
+      sw.not = [...new Set(sw.not.concat(miss))];
+      const all = !miss.length && !unsent.length && (!err || err.code === 'unknown_outcome');
+      const now = what === 'pause' ? [...new Set(s.back.concat(off.filter((id) => stateOf(id) === 'off')))] : all ? null : (was || []).filter((id) => !this._isOn(id));
+      set(now);
+      const kept = this._keep(rec, { label, text, onUndo: () => set(was), onRedo: () => set(all ? paused : now) });
+      if (all) this._toast(done);
+      else this._toast(this._switchSaid(sw, err), kept ? [{ text: T('undo'), fn: () => this._undoThis(kept) }] : undefined);
       delete this._$.pause.dataset.sig; this._renderPause();
     }
+    // (0.37.1) what a change set's switching of automations came to: which were turned on, which off, which were
+    // asked and didn't switch (rec.switches, from the Recorder looking at each one's state afterwards)
+    _switchDid(rec) {
+      const on = [], off = [], not = [];
+      rec.switches.forEach((x) => { (x.to === 'on' ? on : off).push(...x.switched); not.push(...x.not); });
+      return { on, off, not: [...new Set(not)], n: on.length + off.length };
+    }
+    // ... in words, when it wasn't all of them
+    _switchSaid(sw, err) {
+      const first = sw.not.slice(0, 3).map((id) => this._nameOf(id)).join(', '), names = sw.not.length > 3 ? T('and_more_2', { names: first, n: sw.not.length - 3 }) : first;
+      const unsure = !!err && err.code === 'unknown_outcome';
+      return [P('on_part', sw.n, { total: sw.n + sw.not.length }), sw.not.length ? T('on_part_not', { names }) : '', unsure ? T('on_part_unsure') : err ? errText(err.cause || err) : ''].filter(Boolean).join(' ');
+    }
     _pause(b) {
-      const s = this._onNow(), label = this._data.ui.current;
+      const s = this._onNow();
       if (!s) return;
       const mode = this._pauseMode(s);
       if (mode === 'menu') { this._onMenu(b, s); return; }
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
-      const name = this._fnName(label);
-      const done = () => { delete b.dataset.sig; this._renderPause(); };
-      if (mode === 'resume') {
-        const ids = s.back;
-        this._twoStep(b, T('turn_on_2', { count: P('n_automations', ids.length) }), async () => {
-          try {
-            // (0.22.0: recorded by the gateway; Undo turns back off only what this turned on)
-            const rec = this._rec();
-            if (ids.length) await rec.service('automation', 'turn_on', {}, { entity_id: ids });
-            delete this._liveLayout(label).paused; this._save();
-            this._history(rec.step({ label, text: T('resume', { name }), onUndo: () => { this._liveLayout(label).paused = ids; this._save(); }, onRedo: () => { delete this._liveLayout(label).paused; this._save(); } }));
-            this._toast(T('resumed_back_on', { count: P('n_automations', ids.length) }));
-          } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
-          done();
-        });
-      } else {
-        const ids = s.ids.filter((id) => this._isOn(id));
-        this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', ids.length) }), async () => {
-          this._liveLayout(label).paused = ids; this._save();
-          try {
-            const rec = this._rec();
-            await rec.service('automation', 'turn_off', {}, { entity_id: ids });
-            this._history(rec.step({ label, text: T('pause_2', { name }), onUndo: () => { delete this._liveLayout(label).paused; this._save(); }, onRedo: () => { this._liveLayout(label).paused = ids; this._save(); } }));
-            this._toast(T('paused_off_until_you_resume', { count: P('n_automations', ids.length) }));
-          } catch (e) { delete this._liveLayout(label).paused; this._save(); this._toast(T('failed_3', { message: errText(e) })); }
-          done();
-        });
-      }
+      // (0.37.1) both are _onDo's: one way to switch a function's automations, recorded as what each did
+      if (mode === 'resume') this._twoStep(b, T('turn_on_2', { count: P('n_automations', s.back.length) }), () => this._onDo('back'));
+      else this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', s.ids.filter((id) => this._isOn(id)).length) }), () => this._onDo('pause'));
     }
 
     _renderLegend() {
@@ -3038,17 +3143,21 @@ export class FunctionsBoard extends HTMLElement {
       // a button whose action is still being carried out takes no second click (0.22.1)
       if (el.getAttribute('aria-busy') === 'true') return;
       const r = h ? h(el, { a, label, need, ev }) : null;
-      if (r && typeof r.then === 'function') this._busy(el, r);
+      if (r && typeof r.then === 'function') this._busy(el, r, a);
       // a menu item done is a menu closed (the problems' ⋯ items are the row's own actions, which don't close it)
       if (inMenu && this._menuEl && this._menuEl.contains(el)) this._closeMenu();
     }
     // a handler that returns a promise: its button says it's busy, and is off, until the promise settles
-    _busy(el, p) {
+    // (0.37.1) an action that throws is reported (the Diagnostics file, the console), not swallowed: before, the
+    // button just came back on and nothing anywhere said its work had stopped half way
+    _busy(el, p, act) {
       el.setAttribute('aria-busy', 'true');
       const off = el.tagName === 'BUTTON' && !el.disabled;
       if (off) el.disabled = true;
-      const end = () => { el.removeAttribute('aria-busy'); if (off) el.disabled = false; };
-      p.then(end, end);
+      // (0.37.1b2) how many actions are still at work: the net under Undo (_recSweep) waits for them
+      this._acting = (this._acting || 0) + 1;
+      const end = () => { this._acting = Math.max(0, (this._acting || 0) - 1); el.removeAttribute('aria-busy'); if (off) el.disabled = false; };
+      p.then(end, (e) => { end(); this._ha.report('action', act || '', e); });
     }
     _acts() { return this._actMap || (this._actMap = actionMap(this._actionTables())); }
     /* ---------- actions (0.10.0): what every button does, one table per view ----------
@@ -3349,9 +3458,13 @@ export class FunctionsBoard extends HTMLElement {
       if (a === 'toggle') {
         const st = this._hass.states[n.key];
         // (0.22.2: a refusal, no snapshot or the mode, was lost unsaid)
+        // (0.37.1b5) recorded, with an Undo step, as the board's other ways to turn an automation on or off are
         if (st) {
-          try { await this._w.service('automation', st.state === 'on' ? 'turn_off' : 'turn_on', {}, { entity_id: n.key }); }
-          catch (e) { this._toast(T('toggle_err', { name: n.name, e: errText(e) })); }
+          const rec = this._rec(), on = st.state !== 'on';
+          let err = null;
+          try { await rec.service('automation', on ? 'turn_on' : 'turn_off', {}, { entity_id: n.key }); } catch (e) { err = e; }
+          const kept = this._keep(rec, { label, text: on ? T('toggle_step_on', { name: n.name }) : T('toggle_step_off', { name: n.name }) });
+          if (err) this._toast(T('toggle_err', { name: n.name, e: errText(err) }), kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined);
         }
         return;
       }
@@ -3661,6 +3774,9 @@ export class FunctionsBoard extends HTMLElement {
       const s = this._sbx.eng.get(k);
       return s ? { entity_id: k, state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated, context: {} } : undefined;
     }
+    // (0.37.1b3) with a time limit: Home Assistant tries the template in a worker first and refuses one slower than
+    // that. Without one it renders on its own event loop, and a slow template (one typed in Template Studio, say)
+    // stopped all of Home Assistant until it was done
     _renderRaw(template, variables) {
       if (!this._clock.running || !this.isConnected) return Promise.reject(new Error('stopped'));
       return new Promise((res, rej) => {
@@ -3672,7 +3788,7 @@ export class FunctionsBoard extends HTMLElement {
           if (!this._clock.running || !this.isConnected) { fin(rej, new Error('stopped')); return; }
           if (m && m.error) { if (m.level !== 'WARNING') fin(rej, new Error(String(m.error))); return; }
           fin(res, m ? m.result : null);
-        }, { type: 'render_template', template, variables, strict: false, report_errors: true }).then((u) => { if (done || !this._clock.running || !this.isConnected) dropOnce(u); return u; }).catch((e) => { fin(rej, new Error((e && (e.message || e.code)) || 'error')); return null; });
+        }, { type: 'render_template', template, variables, strict: false, report_errors: true, timeout: RENDER_SECS }).then((u) => { if (done || !this._clock.running || !this.isConnected) dropOnce(u); return u; }).catch((e) => { fin(rej, new Error((e && (e.message || e.code)) || 'error')); return null; });
       });
     }
     _fitK(R) { const a = this._flowArea(); return Math.min((a.W - 2 * a.pad) / Math.max(1, R.x1 - R.x0), (a.H - 2 * a.pad) / Math.max(1, R.y1 - R.y0)); }
@@ -3788,12 +3904,16 @@ export class FunctionsBoard extends HTMLElement {
     // result, with the recorder
     async _apply(writes, step, rec = this._rec()) {
       const r = await applyChanges(rec, writes);
-      if (r.done.length) { this._history(rec.step(step)); this._store.changed('cfg:'); }
+      // (0.37.1, N29) whenever the recorder holds a write, not only when one is known to be done: a write whose
+      // answer never came is recorded there too (unknown_outcome), and was dropped here
+      if (this._keep(rec, step)) this._store.changed('cfg:');
       return Object.assign(r, { rec });
     }
     // what to say when it wasn't all done; null when it was
     _applyWhy(r) {
       const nm = (w) => w.name || w.id;
+      // (0.37.1) not known: said as that, with the way back (its step is in Undo)
+      if (r.unsure && r.unsure.length) return (r.done.length ? P('chg_part', r.done.length, { name: nm(r.failed) }) + ' ' : '') + T('chg_unsure', { name: nm(r.unsure[0]) });
       if (r.taken.length) return T('chg_taken', { name: nm(r.taken[0]), id: r.taken[0].id });
       if (r.stale.length) return (r.done.length ? P('chg_part', r.done.length, { name: nm(r.failed) }) + ' ' : '') + T('chg_stale', { name: r.stale.map(nm).join(', ') });
       if (r.failed) return (r.done.length ? P('chg_part', r.done.length, { name: nm(r.failed) }) + ' ' : '') + T('chg_failed', { name: nm(r.failed), e: errText(r.error) });
@@ -3877,6 +3997,9 @@ export class FunctionsBoard extends HTMLElement {
     // since the step (someone edited it elsewhere); the board then asks before overwriting
     _history(step) {
       if (this._ver) return;
+      // (0.37.1, a third review: 12) each new step moves history on: an Undo or Redo whose check was still being
+      // read when this came gives way (it would have popped this step and done its own)
+      this._histGen = (this._histGen || 0) + 1;
       this._undoStack.push(step);
       if (this._undoStack.length > 50) this._undoStack.shift();
       this._redoStack = [];
@@ -3914,30 +4037,40 @@ export class FunctionsBoard extends HTMLElement {
     }
     async _undo() { await this._step(this._undoStack, this._redoStack, 'undo'); }
     async _redo() { await this._step(this._redoStack, this._undoStack, 'redo'); }
-    async _step(from, to, dir) {
+    async _step(from, to, dir, anyway) {
       if (this._undoBusy) return;
       const st = from[from.length - 1];
       if (!st) return;
+      // (0.37.1, a fourth review: 12) Undo anyway goes with the step it was offered for, as history was then: another
+      // step on top, or one added since, and it does nothing (it took whatever was on top, unchecked)
+      if (anyway && (st !== anyway.st || (this._histGen || 0) !== anyway.gen)) { this._toast(T('undo_moved_on', { text: anyway.st.text })); return; }
       // busy from the first await (0.22.2): a second Undo while the step's check reads Home Assistant took the same
       // step again and dropped the one under it
       this._undoBusy = true; this._renderUndo();
-      const navBefore = this._navGen || 0;
+      if (anyway) this._confirmStep = true;
+      const navBefore = this._navGen || 0, gen = this._histGen || 0;
+      // (0.37.1, a third review: 12) still the step on top, with nothing new in history since it was picked
+      const current = () => from[from.length - 1] === st && (this._histGen || 0) === gen;
       try {
         if (st.check && !this._confirmStep) {
           // (0.36.2, D15) a check that couldn't read refuses like one that found a change: it couldn't tell, and going
           // ahead on a guess could put back something over a change made elsewhere
           let ok = true, why = null;
           try { ok = await st.check(dir); } catch (e) { ok = false; why = e; }
+          // (0.37.1, a fourth review: 12) a step that gave way while its check ran offers nothing to do anyway
+          if (!ok && !current()) { this._toast(T('undo_moved_on', { text: st.text })); return; }
           if (!ok) {
             const msg = why ? T('undo_cant_check', { text: st.text, message: errText(why) }) : T('changed_since_somewhere_else', { text: st.text });
-            this._toast(msg, [{ text: dir === 'undo' ? T('undo_anyway') : T('redo_anyway'), fn: () => { this._confirmStep = true; this._step(from, to, dir).finally(() => { this._confirmStep = false; }); } }]);
+            this._toast(msg, [{ text: dir === 'undo' ? T('undo_anyway') : T('redo_anyway'), fn: () => this._step(from, to, dir, { st, gen }) }]);
             return;
           }
         }
+        if (!current()) { this._toast(T('undo_moved_on', { text: st.text })); return; }
         from.pop();
         try {
           await st[dir]();
-          to.push(st);
+          // (a step added meanwhile is the newest: this one's other way is gone, as with any new step)
+          if ((this._histGen || 0) === gen) to.push(st);
           this._toast((dir === 'undo' ? T('undone') : T('redone')) + st.text);
         } catch (e) {
           // no snapshot before it: nothing was changed, so the step stays where it was, to try again. (0.36.2, B05) a
@@ -3947,7 +4080,7 @@ export class FunctionsBoard extends HTMLElement {
           if (e && e.partial && e.partial.done) this._toast(T('undo_partial', { dir: dir === 'undo' ? T('undo') : T('redo'), text: st.text, done: e.partial.done, n: e.partial.n, message: errText(e) }));
           else this._toast(T('could_not', { dir, text: st.text, message: errText(e) }) + (st.resumable ? ' ' + T('undo_again') : ''));
         }
-      } finally { this._undoBusy = false; this._renderUndo(); }
+      } finally { this._undoBusy = false; if (anyway) this._confirmStep = false; this._renderUndo(); }
       this._renderList();
       // show the function the step changed (or what remains), unless the user navigated elsewhere while it ran
       if ((this._navGen || 0) === navBefore) {
@@ -3981,7 +4114,7 @@ export class FunctionsBoard extends HTMLElement {
       // another board may have changed this layout since: ask before overwriting that
       const rec = this._rec();
       rec.note({ now: async () => this._snap(label), before, after, undo: async () => apply(before), redo: async () => apply(after) });
-      this._history(rec.step({ label, text }));
+      this._keep(rec, { label, text });
     }
 
     /* ---------- frames and notes ---------- */
@@ -4004,9 +4137,13 @@ export class FunctionsBoard extends HTMLElement {
     }
     _delFrame(id) {
       const label = this._model.label, L = this._layout(label), before = this._snap(label);
+      // (0.37.1b5) a section (folded, its boxes hidden and its arrows drawn into it): the board is drawn again, so its
+      // boxes and arrows show; before, only the frames were, and the boxes stayed hidden until something else redrew
+      const sec = L.frames.some((f) => f.id === id && f.section);
       L.frames = L.frames.filter((f) => f.id !== id);
       if (this._selFrame === id) { this._selFrame = null; this._frameAlone = false; }
-      this._save(); this._renderFrames();
+      this._save();
+      if (sec) this._render(); else this._renderFrames();
       this._layoutStep(label, before, T('delete_frame'));
     }
     _delNote(id) {
@@ -4097,10 +4234,11 @@ export class FunctionsBoard extends HTMLElement {
     // the function's own layout, not a version's open in a tab
     _liveLayout(label) { return this._data.layouts[label] || this._layout(label); }
     // how one item would be deleted, whether Undo can bring it back, and why not when it can't
-    async _howDelete(id) {
+    // fresh: read its registry entry whether or not the board's copy of the registry has it yet
+    async _howDelete(id, fresh) {
       if (id.startsWith('device:')) return { id, name: this._mkNode(id, 'member').name, can: false, undo: false, why: T('devices_are_never_deleted_it') };
       const st = this._hass.states[id];
-      const reg = this._entMap.has(id) ? await this._ws({ type: 'config/entity_registry/get', entity_id: id }, { optional: 'an entity set up in YAML has no registry entry', fallback: null }) : null;
+      const reg = this._entMap.has(id) || fresh ? await this._ws({ type: 'config/entity_registry/get', entity_id: id }, { optional: 'an entity set up in YAML has no registry entry', fallback: null }) : null;
       const name = (st && st.attributes.friendly_name) || (reg && (reg.name || reg.original_name)) || id;
       const base = { id, name, reg, can: false, undo: false };
       const dom = id.split('.')[0];
@@ -4126,6 +4264,34 @@ export class FunctionsBoard extends HTMLElement {
       }
       return Object.assign(base, { why: T('not_an_automation_script_or') });
     }
+    // (0.37.1, a third review: 01, 08) Who a delete plan is about (_howDelete's), whatever its entity id: a config by
+    // its domain and id, a helper by its domain and id, a setup-flow helper by its entry
+    _delIdent(p) {
+      if (p.how === 'config') return { dom: p.dom, platform: (p.reg && p.reg.platform) || platformOf(p.dom), uid: String(p.cid) };
+      if (p.how === 'collection') return { dom: p.dom, platform: (p.reg && p.reg.platform) || p.dom, uid: String(p.item.id) };
+      if (p.how === 'entry') return { entry: p.entryId };
+      return null;
+    }
+    // ... and what it is now, read now: found by who it is (never by what has its entity id), as _howDelete reads it,
+    // and whether it is as `p` saw it (where it is, its config or settings, its registry settings). → { now, same, why }:
+    // now null when it is gone. Throws when the registry couldn't be read (not known is never "gone")
+    async _delNow(p) {
+      const who = this._delIdent(p);
+      if (!who) return { now: null, same: false, why: T('del_gone') };
+      const list = await this._ws({ type: 'config/entity_registry/list' });
+      const mine = who.entry ? (list || []).filter((e) => e.config_entry_id === who.entry) : sameIdentity(list, who.dom, who.platform, who.uid);
+      const at = who.entry ? (mine.find((e) => e.entity_id === p.id) || mine[0]) : mine.length === 1 ? mine[0] : null;
+      if (!who.entry && mine.length > 1) return { now: null, same: false, why: T('del_ambiguous') };
+      if (!at) return { now: null, same: false, why: T('del_gone') };
+      const now = await this._howDelete(at.entity_id, true);
+      const sameWho = now.can && now.how === p.how && (p.how === 'config' ? String(now.cid) === who.uid : p.how === 'collection' ? String(now.item.id) === who.uid : now.entryId === who.entry);
+      if (!sameWho) return { now: null, same: false, why: T('del_gone') };
+      const regOf = (r) => { r = r || {}; return { name: r.name ?? null, icon: r.icon ?? null, area_id: r.area_id ?? null, labels: [...(r.labels || [])].sort(), categories: r.categories || {} }; };
+      const body = (x) => (x.how === 'config' ? x.cfg : x.how === 'collection' ? Object.assign({}, x.item, { id: null }) : x.entryId);
+      const why = now.id !== p.id ? T('del_renamed', { id: now.id }) : canon(body(now)) !== canon(body(p)) ? T('del_edited')
+        : canon(regOf(now.reg)) !== canon(regOf(p.reg)) ? T('del_settings') : null;
+      return { now, same: !why, why };
+    }
     // what a reference reaches past its own name (0.16.2): an area, floor or label target, its entities (filtered as the
     // trigger or condition reads them); an action on a device, that device's entities of the action's domain. Where used
     // and the delete dialogs both ask; _reachPrep(refs) first, so the area, floor and label targets are resolved.
@@ -4150,23 +4316,39 @@ export class FunctionsBoard extends HTMLElement {
     // a dashboard) or was cut to a cap: nothing is then said to be unused
     async _usesRead(o = {}) {
       const live = () => !o.live || o.live();
-      const ids = this._logicIds();
-      const cfgs = await Promise.all(ids.map((e) => (o.cfg ? o.cfg(e) : this._liveConfig(e))));
+      // (0.37.1, a third review: 16) an automation or script turned off in the registry has no state, but its stored
+      // config still names what it would use once it is turned back on: read too, and one that can't be is counted
+      // as not read (so nothing is said to be unused on a look that missed it)
+      const dormant = o.cfg ? [] : (this._ents || []).filter((e) => /^(automation|script)\./.test(e.entity_id) && e.disabled_by && !this._hass.states[e.entity_id]);
+      // (0.37.1b3) the live ones counted once, before the wait: counted again after it, one added or removed
+      // meanwhile moved the line between live and dormant by one
+      const liveIds = this._logicIds(), nLive = liveIds.length;
+      const ids = liveIds.concat(dormant.map((e) => e.entity_id));
+      const cfgs = await Promise.all(liveIds.map((e) => (o.cfg ? o.cfg(e) : this._liveConfig(e))).concat(dormant.map((e) => this._dormantConfig(e))));
       if (!live()) return null;
       const known = (x) => this._known(x);
-      const logic = ids.map((e, i) => ({ id: e, cfg: cfgs[i] || null, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [] }));
+      // (0.37.1b2) dormant: turned off in the registry; what it uses counts as used, but it is no source of problems
+      const logic = ids.map((e, i) => ({ id: e, cfg: cfgs[i] || null, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], dormant: i >= nLive }));
       await this._reachPrep(logic.flatMap((x) => x.refs));
       if (!live()) return null;
       let sources = {}, helpersOk = false;
+      // (0.37.1, N51) helpers the integration couldn't look into (its answer for them is "nothing found", which is
+      // not "reads nothing"): counted, and the read isn't complete, so nothing is called unused or unshared on it
+      const srcUnread = [];
       if (this._storeMode === 'shared') {
         // (0.36.6, D35) every helper's sources, 500 at a time (the command's limit), not only the first 500
-        const all = this._ents.filter((e) => HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id);
+        // (0.37.1b5) and what has a state but no registry entry (a template sensor set up in YAML without a unique id):
+        // what it reads was left out, so a helper only it reads was said to be used by nothing
+        const all = this._ents.filter((e) => HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id)
+          .concat(Object.keys(this._hass.states).filter((id) => !this._entMap.has(id) && !/^(automation|script|scene)\./.test(id)));
         helpersOk = true;
         for (let i = 0; i < all.length; i += 500) {
           const r = await this._ws({ type: 'functions_board/sources', entity_ids: all.slice(i, i + 500) }, { fallback: null });
           if (!live()) return null;
-          if (!r) helpersOk = false;
-          Object.assign(sources, (r && r.sources) || {});
+          // (an answer that isn't the shape asked for is no answer)
+          if (!r || !r.sources || typeof r.sources !== 'object' || Array.isArray(r.sources)) { helpersOk = false; continue; }
+          Object.assign(sources, r.sources);
+          if (Array.isArray(r.unread)) srcUnread.push(...r.unread);
         }
       }
       const dashboards = o.dash ? await this._readDashboards() : [];
@@ -4189,9 +4371,22 @@ export class FunctionsBoard extends HTMLElement {
       const nrFresh = !!(nr && !nr.err && !nr.need && Array.isArray(nr.groups));
       const nrCompanion = !!(this._hass.config && (this._hass.config.components || []).includes('nodered'));
       const nrMissed = !nrFresh && (nrCompanion || (nrOn && !!(nr && nr.slug)));
-      const looked = { logic: ids.length, read, helpers: helpersOk, nodered: groups.length > 0, nrMissed, nrWhy: nrMissed ? (nrOn ? 'read' : 'off') : null, dashboards: o.dash ? dashboards.length : null, dashMissed };
-      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed;
+      const looked = { logic: ids.length, read, helpers: helpersOk, nodered: groups.length > 0, nrMissed, nrWhy: nrMissed ? (nrOn ? 'read' : 'off') : null, dashboards: o.dash ? dashboards.length : null, dashMissed, srcUnread: srcUnread.length };
+      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed && !srcUnread.length;
       return { uses, logic, dashboards, sources, looked };
+    }
+    // (0.37.1, a third review: 16) the stored config of an automation or script turned off in the registry (no state,
+    // so not read the usual way): by its config id; null when there is none to read (set up in YAML, or a failure)
+    async _dormantConfig(e) {
+      const dom = e.entity_id.split('.')[0];
+      if (e.unique_id == null) return null;
+      try { return await this._api('GET', `config/${dom}/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'one set up in YAML has no stored config; it is counted as not read' }); }
+      catch (x) { return null; }
+    }
+    // (0.36.4, B08; 0.37.2 for Where used too, N51) what couldn't be read of a _usesRead's look, in words ('' when all was)
+    _lookedMissed(looked) {
+      return [looked.read < looked.logic ? P('hh_missed_logic', looked.logic - looked.read) : '', this._storeMode === 'shared' && !looked.helpers ? T('hh_missed_helpers') : '', looked.srcUnread ? P('hh_missed_src', looked.srcUnread) : '',
+        looked.dashMissed ? P('hh_missed_dash', looked.dashMissed) : '', looked.nrMissed ? (looked.nrWhy === 'read' ? T('hh_missed_nr_read') : T('hh_missed_nr')) : ''].filter(Boolean).join(', ');
     }
     // every dashboard's config, read only (0.25.0; Replace reads them the same way): the default one and those listed.
     // One Home Assistant makes by itself has no config: left out
@@ -4275,10 +4470,15 @@ export class FunctionsBoard extends HTMLElement {
     }
     // put deleted items back, with their registry settings (name, icon, labels, area, categories, entity id): through
     // the restore engine (0.22.0), as a snapshot is put back. Returns the items put back.
-    async _restoreItems(done) {
-      const target = {}, keyOf = new Map();
+    async _restoreItems(done, force) {
+      const target = {}, keyOf = new Map(), back = [], regOnly = new Set();
+      // (0.37.1, a fourth review: 11) made again already, only its settings (labels, categories, name, area) left: only
+      // those are put back (it was made again a second time)
+      for (const p of done.filter((x) => x.undo && x.cfgBack)) {
+        try { await this._delRegBack(p, force); delete p.notBack; delete p.cfgBack; delete p.made; delete p.want; back.push(p); regOnly.add(p); } catch (e) { p.notBack = T('del_reg_not_back', { e: errText(e) }); }
+      }
       for (const p of done) {
-        if (!p.undo) continue;
+        if (!p.undo || p.cfgBack || back.includes(p)) continue;
         let key = null;
         if (p.how === 'config') { key = p.dom + ':' + p.id; target[key] = { dom: p.dom, entity_id: p.id, id: p.cid, cfg: p.cfg }; }
         else if (p.how === 'collection' && VER_HELPERS.has(p.dom)) {
@@ -4291,31 +4491,182 @@ export class FunctionsBoard extends HTMLElement {
         // (0.22.2: a scene made in the UI is registered by the 'homeassistant' platform)
         target['entity:' + p.id] = { entity_id: p.id, platform: r.platform || (p.dom === 'scene' ? 'homeassistant' : p.dom), unique_id: p.how === 'config' ? p.cid : String(p.item.id), name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
       }
-      const res = await restoreApply(restorePlan(target, {}), this._w);
-      const back = [];
+      const res = keyOf.size ? await restoreApply(restorePlan(target, {}), this._w) : { done: [], failed: [], skipped: [], held: [], made: {} };
       for (const [p, key] of keyOf) {
-        if (!res.done.includes(key)) continue;
+        if (!res.done.includes(key)) {
+          // (0.37.1, a third review: 11) why it didn't come back, for the message
+          const f = (res.failed || []).find((x) => x.key === key || x.key === 'entity:' + p.id);
+          p.notBack = f ? f.error : T('del_not_back');
+          continue;
+        }
         // a helper made again has a new id: deleting it again (Redo) deletes that one
         if (p.how === 'collection' && res.made[p.dom + ':' + p.item.id]) p.item = Object.assign({}, p.item, { id: res.made[p.dom + ':' + p.item.id] });
+        // (0.37.1, a fourth review: 11) made again, its settings refused: not back yet, and said (it said "Undone" with
+        // its labels gone); Undo again puts back only those
+        // (0.37.1, a fifth review: 11) also when its entry wasn't found in time to put them on (skipped), or they were
+        // held: not back until they are on. What Undo made is read now, before anyone else can change it: what an
+        // Undo again compares with, and what Redo later compares with (never what is there by then)
+        const ek = 'entity:' + p.id, ef = (res.failed || []).find((x) => x.key === ek);
+        if (ef || (res.skipped || []).includes(ek) || (res.held || []).some((h) => h.key === ek)) {
+          p.cfgBack = true;
+          p.want = Object.assign({}, p.reg || {});
+          p.made = await this._delMade(p, this._delSent(p, key, target, res));
+          p.notBack = ef ? T('del_reg_not_back', { e: ef.error }) : T('del_reg_late');
+          continue;
+        }
+        delete p.notBack;
         back.push(p);
       }
+      // (0.37.1, a third review: 01, 08) what Redo compares with is what was put back, as read now (Home Assistant's
+      // own form of it, where it is), not what was deleted. (0.37.1, a fifth review: 11) Not for one only its settings
+      // were put back on now: that was made earlier, and what is there now may be someone else's since
+      // (0.37.1, a sixth review: 11) ... and only where it is what Undo sent: a change another editor made while Undo
+      // ran (after its write, before this read) is not taken for Undo's own. Then Redo compares with what was sent, and
+      // asks (it deleted their change). Home Assistant's own forms of the same thing are no difference
+      for (const p of back) {
+        if (regOnly.has(p)) continue;
+        const key = keyOf.get(p), sent = this._delSent(p, key, target, res), want = this._delRegOf(target['entity:' + p.id]);
+        try {
+          const r = await this._delNow(p);
+          if (!r.now) continue;
+          const body = r.now.how === 'config' ? r.now.cfg : Object.assign({}, r.now.item, { id: null });
+          const asSent = sent != null && this._delAsSent(p.dom, body, sent);
+          const regSame = canon(this._delRegOf(r.now.reg)) === canon(want);
+          Object.assign(p, { id: r.now.id, name: r.now.name, cid: r.now.cid, siblings: r.now.siblings,
+            reg: regSame ? r.now.reg : Object.assign({}, r.now.reg, want),
+            cfg: p.how === 'config' ? (asSent ? r.now.cfg : sent) : p.cfg,
+            item: p.how === 'collection' ? (asSent ? r.now.item : Object.assign({}, sent, { id: r.now.item.id })) : r.now.item });
+        } catch (e) { /* compared as deleted: Redo then asks */ }
+      }
       return back;
+    }
+    // (0.37.1, a sixth review: 11) what Undo sent to make a deleted item again: a config as saved (a label made again
+    // under a new id in it), a helper's settings; null when not known
+    _delSent(p, key, target, res) {
+      if (p.how === 'config') return ((res && res.wrote) || {})[key] || (target[key] && target[key].cfg) || null;
+      if (p.how === 'collection') return (target[key] && target[key].cfg) || null;
+      return null;
+    }
+    // ... and whether what is read is that: a config field for field (its id aside), what makes an automation or
+    // script behave in Home Assistant's equivalent forms (a singular key, one step without a list); a helper's settings
+    // as sent, anything it keeps besides empty
+    _delAsSent(dom, got, sent) {
+      if (!got || typeof got !== 'object' || !sent) return false;
+      const blank = (x) => x === undefined || x === null || x === '';
+      const keys = new Set([...Object.keys(got), ...Object.keys(sent)].filter((k) => k !== 'id'));
+      if (dom !== 'automation' && dom !== 'script' && dom !== 'scene') return [...keys].every((k) => (k in sent ? canon(got[k]) === canon(sent[k]) : blank(got[k])));
+      const behave = dom === 'scene' ? null : new Set(['triggers', 'trigger', 'conditions', 'condition', 'actions', 'action', 'sequence', 'mode', 'max', 'max_exceeded', 'variables', 'trigger_variables', 'fields', 'use_blueprint']);
+      if (behave && verBehaves(got) !== verBehaves(sent)) return false;
+      return [...keys].every((k) => (behave && behave.has(k)) || (blank(got[k]) && blank(sent[k])) || canon(got[k]) === canon(sent[k]));
+    }
+    // (0.37.1, a fifth review: 11) a deleted item's registry entry now, found by who it is: null when there is none
+    // (not registered yet); throws when more than one answers, or the list couldn't be read
+    async _delEntry(p) {
+      const who = this._delIdent(p);
+      const mine = sameIdentity((await this._ws({ type: 'config/entity_registry/list' })) || [], who.dom, who.platform, who.uid);
+      if (mine.length > 1) throw new Error(T('del_ambiguous'));
+      return mine[0] || null;
+    }
+    // ... its config (or a helper's settings, without its id) now: null when Home Assistant says it isn't there; throws
+    // when it couldn't be read
+    async _delBody(p) {
+      if (p.how === 'config') {
+        try { return await this._api('GET', `config/${p.dom}/config/${encodeURIComponent(p.cid)}`, undefined, { optional: 'read to compare with what Undo made' }); } catch (e) { if (isNotFound(e)) return null; throw e; }
+      }
+      const x = ((await this._ws({ type: p.dom + '/list' })) || []).find((y) => String(y.id) === String(p.item.id));
+      return x ? Object.assign({}, x, { id: null }) : null;
+    }
+    // ... and what Undo made of it, read as soon as it was made: { body, reg }. A registry entry not there yet is a new
+    // entry's own settings (no name, icon or area, no labels or categories). Either that couldn't be read is null
+    // (0.37.1, a sixth review: 11) never what is read in place of what was sent: a config changed by someone else
+    // while Undo ran is not what Undo made, so what was sent stands for it, and Undo again asks. Its registry entry is a
+    // new one's own settings, whatever is read (the registry step didn't run): who it is, from the read
+    async _delMade(p, sent) {
+      const made = { body: null, reg: null };
+      try { const now = await this._delBody(p); made.body = now != null && sent != null && !this._delAsSent(p.dom, now, sent) ? sent : now; } catch (e) { made.body = null; }
+      try { const e = await this._delEntry(p); made.reg = Object.assign(e ? { entity_id: e.entity_id } : {}, this._delRegOf(null)); } catch (e) { made.reg = null; }
+      return made;
+    }
+    _delRegOf(r) { r = r || {}; return { name: r.name ?? null, icon: r.icon ?? null, area_id: r.area_id ?? null, labels: [...(r.labels || [])].sort(), categories: r.categories || {} }; }
+    // (0.37.1, a fourth review: 11) a deleted item made again whose settings weren't put back: they go back on it,
+    // found by who it is (one thing with its identity, or nothing is written)
+    // (0.37.1, a fifth review: 11) as Undo left it, field by field: a name, icon, area or category someone set since is
+    // kept (it was cleared to the deleted one's), and labels are only added. Its config changed since: only with Undo
+    // anyway (force), and then still never taken for what Undo made
+    async _delRegBack(p, force) {
+      const want = p.want || p.reg || {}, made = p.made || {}, base = made.reg || this._delRegOf(null);
+      if (!force && (made.body == null || made.reg == null || canon(await this._delBody(p)) !== canon(made.body))) throw Object.assign(new Error(T('del_edited')), { code: 'stale' });
+      const e = await this._delEntry(p);
+      if (!e) throw new Error(T('del_not_back'));
+      const now = this._delRegOf(e), msg = { entity_id: e.entity_id };
+      ['name', 'icon', 'area_id'].forEach((f) => { const w = want[f] ?? null; if (canon(now[f]) !== canon(w) && canon(now[f]) === canon(base[f])) msg[f] = w; });
+      const labels = [...new Set(now.labels.concat(want.labels || []))];
+      if (labels.length !== now.labels.length) msg.labels = labels;
+      const cats = {};
+      Object.entries(want.categories || {}).forEach(([sc, id]) => { if (now.categories[sc] !== id && (now.categories[sc] ?? null) === ((base.categories || {})[sc] ?? null)) cats[sc] = id; });
+      if (Object.keys(cats).length) msg.categories = Object.assign({}, now.categories, cats);
+      // its old entity id back, unless it was renamed since Undo made it
+      let id = e.entity_id;
+      if (e.entity_id !== p.id && (!base.entity_id || base.entity_id === e.entity_id)) {
+        const ok = await this._w.registry('entity', 'update', Object.assign({ new_entity_id: p.id }, msg), { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
+        if (ok !== false) id = p.id;
+        else if (Object.keys(msg).length > 1) await this._w.registry('entity', 'update', msg);
+      } else if (Object.keys(msg).length > 1) await this._w.registry('entity', 'update', msg);
+      // what Redo compares with: as Undo made it, with these settings on (never what is there now)
+      p.id = id;
+      p.reg = Object.assign({}, e, msg, { entity_id: id });
+      delete p.reg.new_entity_id;
+      if (p.how === 'config') p.cfg = made.body;
+      else if (p.how === 'collection') p.item = made.body ? Object.assign({}, made.body, { id: p.item.id }) : { id: p.item.id, unknown: true };
+    }
+    async _undoDelete(items) {
+      const todo = items.filter((p) => p.undo && !p.isBack);
+      const back = await this._restoreItems(todo, !!this._confirmStep);
+      back.forEach((p) => { p.isBack = true; });
+      const left = todo.filter((p) => !p.isBack);
+      if (left.length) throw Object.assign(new Error(T('del_undo_left', { list: left.map((p) => p.name + (p.notBack ? ': ' + p.notBack : '')).join('; ') })), { code: 'not_back' });
+    }
+    // ... and its Redo: only what Undo put back, found by who it is, and only while it is as Undo left it (force: "Redo
+    // anyway", which still deletes only that thing, wherever it is now). Anything not deleted is an error, saying why
+    async _redoDelete(items, force) {
+      const r = await this._deleteItems(items.filter((p) => p.isBack), { force });
+      if (r.failed.length) throw Object.assign(new Error(T('del_redo_left', { list: r.failed.join('; ') })), { code: 'not_deleted' });
+    }
+    // ... and the check before either: Undo, what isn't back is still gone (by who it is) and nothing has its entity
+    // id; Redo, what is back is as Undo left it
+    async _delCheck(items, dir) {
+      for (const p of items) {
+        if (dir === 'undo' && p.undo && !p.isBack) {
+          // (made again by this step already: only its settings are left to put back) (0.37.1, a fifth review: 11)
+          // while it is as Undo made it: its config, and its registry settings; changed since, it asks. What Undo
+          // made couldn't be read: it can't tell, and says so
+          if (p.cfgBack) {
+            const made = p.made || {};
+            if (made.body == null || made.reg == null) throw new Error(T('del_made_unknown'));
+            if (canon(await this._delBody(p)) !== canon(made.body)) return false;
+            const e = await this._delEntry(p);
+            if (e && (canon(this._delRegOf(e)) !== canon(this._delRegOf(made.reg)) || (made.reg.entity_id && made.reg.entity_id !== e.entity_id))) return false;
+            continue;
+          }
+          if ((await this._delNow(p)).now) return false;
+          if (this._hass.states[p.id] && (await this._ws({ type: 'config/entity_registry/get', entity_id: p.id }, { optional: 'deleted: this is the step that deleted it', fallback: null }))) return false;
+        }
+        if (dir === 'redo' && p.isBack && !(await this._delNow(p)).same) return false;
+      }
+      return true;
     }
     async _runItemDelete(d) {
       const p = d.plan[0], label = d.label;
       const { done, failed } = await this._deleteItems(d.plan);
       if (!done.length) { this._toast(T('could_not_delete', { failed: failed.join('; ') })); return; }
       if (this._model && this._model.nodes.has(p.id)) this._select(null);
+      // (0.37.1, a third review: 01, 11) Undo and Redo by who it is: Redo never deletes what has its entity id since
+      // (it deleted another automation), and an Undo that put nothing back says so and stays
       this._history(this._rec().wrap({
         label, text: T('delete', { name: p.name }),
-        // (still in the states this board was sent is not still there: the push of its removal can come after the
-        // answer, so the registry is asked)
-        check: async (dir) => dir !== 'undo' || !this._hass.states[p.id] || !(await this._ws({ type: 'config/entity_registry/get', entity_id: p.id }, { optional: 'deleted: this is the step that deleted it', fallback: null })),
-        undo: async () => { await this._restoreItems(done); },
-        redo: async () => {
-          const again = await this._howDelete(p.id);
-          if (again.can) { const r = await this._deleteItems([again]); done.splice(0, done.length, ...r.done); }
-        },
+        check: (dir) => this._delCheck(done, dir),
+        undo: () => this._undoDelete(done),
+        redo: () => this._redoDelete(done, !!this._confirmStep),
       }));
       this._store.changed('cfg:');
       this._toast(T('deleted_2', { name: p.name }), p.undo ? [{ text: T('undo'), fn: () => this._undo() }] : []);
@@ -4342,14 +4693,9 @@ export class FunctionsBoard extends HTMLElement {
         if (gone.length) {
           this._history(this._rec().wrap({
             label, text: T('fn_del_items_step', { count: P('n_items', gone.length), name }),
-            check: async () => true,
-            undo: async () => { const back = await this._restoreItems(gone); gone.splice(0, gone.length, ...back); },
-            redo: async () => {
-              const plan = [];
-              for (const p of gone) { const again = await this._howDelete(p.id); if (again.can) plan.push(again); }
-              const r = await this._deleteItems(plan);
-              gone.splice(0, gone.length, ...r.done);
-            },
+            check: (dir) => this._delCheck(gone, dir),
+            undo: () => this._undoDelete(gone),
+            redo: () => this._redoDelete(gone, !!this._confirmStep),
           }));
           this._store.changed('cfg:');
         }
@@ -4372,7 +4718,8 @@ export class FunctionsBoard extends HTMLElement {
           if (keep.description) msg.description = keep.description;
           const nl = await this._w.registry('label', 'create', msg);
           const newId = nl.label_id;
-          const back = await this._restoreItems(st.items);
+          await this._undoDelete(st.items).catch((e) => { this._toast(errText(e)); });
+          const back = st.items.filter((p) => p.isBack);
           // categories come back with the same names; whatever was filed there is filed again
           const catIds = {};
           for (const c of st.cats) {
@@ -4392,8 +4739,10 @@ export class FunctionsBoard extends HTMLElement {
             const dev = (devs || []).find((x) => x.id === did.slice(7));
             if (dev) await this._w.registry('device', 'update', { device_id: dev.id, labels: [...new Set((dev.labels || []).concat([newId]))] }, { fallback: null });
           }
+          // (0.37.1b5) read once, as the devices are, and a failed read is no area (it stopped the rest of Undo)
+          const areas = st.areas.length ? await this._ws({ type: 'config/area_registry/list' }, { fallback: [] }) : [];
           for (const aid of st.areas) {
-            const a = (await this._ws({ type: 'config/area_registry/list' })).find((x) => x.area_id === aid);
+            const a = (areas || []).find((x) => x.area_id === aid);
             if (a) await this._w.registry('area', 'update', { area_id: aid, labels: [...new Set((a.labels || []).concat([newId]))] }, { fallback: null });
           }
           if (layout) { const L = cleanLayout(layout); if (Object.keys(catIds).length) L.categories = Object.assign({}, L.categories || {}, catIds); this._data.layouts[newId] = L; }
@@ -4404,12 +4753,13 @@ export class FunctionsBoard extends HTMLElement {
           this._save();
           await this._loadRegistries();
         },
+        // (0.37.1, a third review: 01) its items by who they are, as Undo left them (Redo anyway: wherever they are)
         redo: async () => {
           await this._loadRegistries();
-          const items = st.items.length ? await Promise.all(st.items.map((p) => this._howDelete(p.id))) : [];
           const cats = st.cats.length ? await this._fnCategories(st.label, []) : [];
-          await this._runFnDeleteQuiet(st.label, items.filter((p) => p.can), cats);
+          const r = await this._runFnDeleteQuiet(st.label, st.items.filter((p) => p.isBack), cats, !!this._confirmStep);
           await this._loadRegistries();
+          if (r && r.failed.length) this._toast(T('del_redo_left', { list: r.failed.join('; ') }));
         },
       }));
       await this._loadRegistries();
@@ -4417,16 +4767,17 @@ export class FunctionsBoard extends HTMLElement {
       // (0.37.0) deleted from a page (Home's column), the page stays; with no functions left there is no Home
       if (this._page && this._data.functions.length) { if (this._model && this._model.label === st.label) { this._model = null; this._clearWorld(); } this._pageSync(); }
       else if (this._data.ui.current) this._open(this._data.ui.current); else { this._leavePage(); this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
-      this._toast(T('deleted', { name, extra: st.items.length ? T('and', { count: P('n_items', st.items.length) }) : '' }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast([T('deleted', { name, extra: st.items.length ? T('and', { count: P('n_items', st.items.length) }) : '' }), d.snapSaid || ''].filter(Boolean).join(' '), [{ text: T('undo'), fn: () => this._undo() }]);
     }
-    async _runFnDeleteQuiet(label, items, cats) {
-      if (items.length) await this._deleteItems(items);
+    async _runFnDeleteQuiet(label, items, cats, force) {
+      const r = items.length ? await this._deleteItems(items, { force }) : null;
       for (const c of cats) await this._w.registry('category', 'delete', { scope: c.scope, category_id: c.id }, { fallback: null });
       await this._w.registry('label', 'delete', { label_id: label }, { fallback: null });
       this._takeOff(label);
       delete this._data.layouts[label];
       this._setChecks(label, []);
       this._save();
+      return r;
     }
 
     /* ---------- types ---------- */

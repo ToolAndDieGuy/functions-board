@@ -1,5 +1,325 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Undo and Redo.** Turning an automation on or off from its box can now be undone. Redo after undoing "Make this a
+  setting" always said the helper had been changed somewhere else; it now makes the helper again with its value and
+  the function's label. Undoing a function's delete no longer stops part way when the list of areas can't be read
+  at that moment.
+- **Deleting several items at once** (a function with its items) refused a script that one of the automations being
+  deleted calls when the script came first in the list. What another of them uses now waits for it, whatever the
+  order.
+- **The sandbox.** An answer typed as a plain value (a word, a number) was refused unless it was written as JSON; it
+  is taken as typed. An action's data that can't be read now says why. If Home Assistant was slow to answer once, the
+  sandbox decided until the page was reloaded that its templates needed a newer Home Assistant; it now asks again.
+  Setting a date and time helper with a time like "7:05" gave a state Home Assistant never has ("7:05:00:").
+- **Template Studio.** Every kind of helper it makes (a switch, a light, a cover and the rest) reopens in the studio
+  as it was made; only sensors and binary sensors did, the others opened as Custom Jinja once the board had tidied its
+  data. "Keep another entity's value" with no entity picked yet made a time sensor rather than waiting for one. A
+  test Home Assistant doesn't allow in a limited template is now flagged, as filters and functions already were.
+- **Replace.** Pins in a function's Edit panel and test buttons that named the old device by its ID kept the old one.
+  A saved check that, once the old and new are one, would expect two different things of one automation's run (ran
+  for one, stopped for the other) is now listed to settle by hand, as clashing states already were.
+  With Node-RED's switch on, its flows are read for the scan even when no function has read them yet. Replacing in
+  part with only the old one's labels ticked took a snapshot and said "0 places"; there is nothing to do.
+- **Home health and Where used** didn't ask what a helper set up in YAML without a unique ID reads (such as a
+  template sensor), so what only it reads could be listed as used by nothing.
+- **History**, once its list was full, put a late, older run in and pushed it out again every few seconds.
+- **Lists.** A row's icon and tags were no longer laid out beside its words since 0.37.0.
+- **Edit.** A setup-flow helper's form was made again whenever the panel redrew, losing the field being typed in.
+- **Sections.** A box added to a folded section stayed selected while hidden, and a folded section deleted left its
+  boxes hidden until something redrew.
+- A page such as Labels opened before any function was replaced by the first function after a change in Home
+  Assistant's registries. The layout worker is stopped when the board is made again for another language.
+- **Put back** says why when a helper it made again didn't show up as an entity in time. A config that couldn't be
+  read at first and then differs from what was put back is said to differ, not to be unreadable.
+- Removing a reference with the arrow editor no longer leaves an empty list behind (such as `entity_id: []`), which
+  Home Assistant refuses.
+- **Two boards open.** Another board's change to the functions list that arrived while this one was saving the list
+  could be taken over this one's own and then shown as old. Several changes made at once now ask Home Assistant once
+  whether the session's snapshot is kept.
+- **The integration's own files.** A write that failed in an unusual way (not a disk error) could be counted as done,
+  so a snapshot or version said "kept" without being on the disk. A snapshot taken while the board's data was being
+  saved could hold part of each. Checks saved in the first moments after updating from a version before 0.14.0 could
+  be lost while the older ones moved to their own file. A template dismissed from "not true in a while" is timed by
+  Home Assistant's clock, as the rest of that list is. A deleted integration refuses the template watch's marks too.
+
+## 0.37.1b4 (2026-12-19)
+
+### Fixed
+
+- A slow template typed in Template Studio, looked at in Explain or worked out by the sandbox could stop all of Home
+  Assistant until it was done. Each now has 3 seconds: Home Assistant tries it in the background first and refuses
+  one that takes longer.
+- The board's page downloads about a third of what it did (0.85 MB rather than 2.9 MB the first time and after each
+  update): its files are sent compressed, as Home Assistant's own pages are.
+- Home health could take one automation for another as turned off in the registry when an automation was added or
+  removed while it was looking.
+- Taking a snapshot of a large home no longer holds up Home Assistant while it's worked out.
+- **Home health listed automations disabled in Home Assistant's settings as problems** (each "has no id", and their
+  broken references and names counted too). They are read only so that what they use counts as used; they aren't
+  looked over for problems, as before 0.37.1.
+- **Right after Home Assistant restarts, Home no longer shows functions with problems that aren't there.** It counts
+  once Home Assistant has finished starting (integrations still being set up have no entities or actions yet), and at
+  once when it has.
+- **"Something stopped part way through" could show while a change was still at work** (a new helper waited for while
+  Home Assistant registers it). The board now waits for the action to finish.
+- **A snapshot that couldn't be written could take older ones with it.** A new snapshot pushes the oldest out, and
+  did so before it was written. If the disk then refused the write, the new one wasn't kept and the old ones were
+  already gone (with "keep the last 1", the only one there was). The old ones now go only once the new one is on the
+  disk. Deleting a snapshot, or keeping fewer, also says when it couldn't be written.
+- **Saved versions are on the disk before the board says "saved".** They were written a second later. A version
+  saved over an older one could also, if Home Assistant stopped between its two files, come back with the old name
+  and fingerprint over the new contents; it is now always one or the other, whole. A save, a save over or a delete
+  that can't be written says so and changes nothing.
+- **Two people editing after a restart.** The board counts saves of the functions list and of each function's checks
+  so that a board working from an older read is told. Those counts began again at zero with every restart, so a page
+  left open across one could, rarely, write over what someone else had saved since. They are kept with what they
+  count now.
+- Two saved checks can no longer be stored under one id, and a saved version is checked more closely as it comes in.
+- **Make active could write a saved automation over a different one.** A saved item was looked for by its entity ID
+  first. If you had renamed the automation's entity ID and another automation had that ID since, the saved config was
+  written over the other one. Saved items are now found by what they are (their ID inside Home Assistant); what has
+  the old entity ID is treated as what it is, something added since. Pause's "as the version has them" follows a
+  renamed automation the same way. Putting it in the function and turning it on or off go to it too; they went to
+  whatever had its old entity ID. An automation set up in YAML with an `id` is found by that `id` too. Something added
+  since that you chose to turn off, delete or take out of the function is read again just before: it is changed only
+  while it is still the thing you reviewed, in the same functions, with the same config, used by nothing outside (a
+  read that fails leaves it, where it used to be taken for "set up in YAML" and turned off).
+- **An entity ID that's something else's now.** A helper deleted since comes back under a new entity ID when its old
+  one is taken. Automations naming the old ID were saved all the same, pointing at the other thing. They are now left
+  as they are, the review says so before you start, and the version isn't marked active. The same goes for an item
+  that has a new entity ID since the version was saved: what names the old one is left as it is, in a template's
+  `states.domain['object']` form too. Putting a snapshot back does the same for any entity renamed since, and holds
+  what names a helper Home Assistant refused to update.
+- **Make active, item by item.** Something that couldn't be put back (held, refused, changed since you reviewed it,
+  or no answer) is no longer put in the function or turned on or off, and neither is anything of the version that
+  names it. **Check again** calls a row done only once it has read it back as the version has it; a row held back
+  stays held back. An automation that is unavailable now is turned on or off as the version has it (it was taken for
+  off).
+- **Putting a snapshot back: what a change needs goes with it.** Unticking a label left an automation that names it
+  ticked, and it was saved naming a label that wasn't there. The two are now ticked together, the review says so, and
+  a change whose prerequisite isn't put back is held back however it is handed over. The board's own layouts and checks
+  follow a label that comes back under a new ID, and never drop what already has that ID. An entity's labels go back
+  only with the labels it needs (its other settings still go back). Check again no longer calls done what is listed
+  to do yourself.
+- **Putting a snapshot back, in the right order.** Helpers are made again, and given their entity IDs, before the
+  automations and scripts that name them (it was the other way round). If a label or helper can't be made again, what
+  names it is held back and listed, not saved naming something that isn't there. A label that comes back under a new
+  ID is also carried into automations that name it and are otherwise unchanged.
+- A sensor and a binary sensor of one integration that share an ID are no longer taken for each other when a snapshot
+  is put back.
+- **A version is never saved, or made active, on a read that failed.** If Home Assistant didn't answer for one
+  automation while a version was being saved, the version was saved without it. If it didn't answer while Make active
+  was being drawn up, that automation was taken for "the same already", left alone, and the version marked active.
+  Both now stop and say that Home Assistant couldn't be read.
+- **Make active does what you reviewed, or asks again.** The list was drawn up when the dialog opened and carried out
+  whenever you pressed the button. Everything is now read again at that moment: if anything changed in between, the
+  list is drawn up again for another look and nothing is written, also when the version itself was saved over (if
+  only which automations are on, or its layout). Each config is also written only over what the list was made on.
+- **A version is marked active only when what it meant to put back is there.** Something Home Assistant accepted but
+  never set up was passed over quietly. Each piece is now looked for and read back afterwards, those just written too:
+  if one is missing, not as the version has it, not in the function, or not on or off as the version has it, the
+  version isn't marked active and the result says which. An automation that does more than the version's (a
+  condition added, another mode) isn't the version either. One made again under another name and given its entity
+  ID back is switched under that ID.
+- **Make active over a moved layout.** The board's layout is put back over the one you reviewed: moved after the
+  review, the review is drawn up again; moved while it runs, it is left and said.
+- **Deleting a version offered to delete the wrong thing.** What only the version had was looked for by its saved
+  entity ID, so another automation that had that ID by now could be offered, and deleted if ticked. It is now the
+  thing the version saved, judged on everything read at that moment (dashboards too); if not everything can be read,
+  nothing is offered. What you tick is read again after a snapshot, just before it goes, and left if it is in a
+  function, used or changed by then.
+- **Whatever the board changed can be undone, also when the work stopped part way.** Undo was recorded once
+  everything had gone well. A save whose answer never came, or the second of several writes refused, could leave a
+  change made with no Undo for it (seen in Edit's save, Make this a setting, the builders, Replace, Template Studio,
+  renaming a function and turning off a quiet automation). The step is now kept for whatever was changed, the message
+  says what wasn't, and Undo is beside it.
+- **Pause, Resume and "as the version has them" say what each automation did.** If Home Assistant refused half way,
+  or one automation of a group didn't switch, the board could say Paused for automations still on, and the half that
+  was done had no Undo. It now looks at each automation afterwards, says how many switched and which didn't, and Undo
+  takes back exactly those that did.
+
+- **In the sandbox, the amber "nothing here changes your home" note no longer lies over the list's Find row.** Over
+  the list it is a strip of its own above it (seen on a phone).
+- A button whose action stopped with an error just came back on, and nothing recorded it. It is now in the
+  Diagnostics file (anonymised, as the rest) and the browser's console.
+
+- **Nothing is called unused, or deleted as unshared, on a guess.** When Home Assistant keeps a helper's inner
+  workings somewhere the integration doesn't know (an update can move them), its answer for that helper was "reads
+  nothing". It now says it couldn't look, and Home health, the delete dialogs and Make active treat that as not
+  known.
+- **Replace looks at every helper, and lists what it couldn't read.** It asked about the first 500 helpers only, and
+  an automation it couldn't read was either passed over or called "defined in YAML". Templates not true in a while
+  asked about up to 5,000 sensors in one call, which Home Assistant refuses past 500.
+- **Snapshots include automations and scripts switched off in Home Assistant's registry**, and a reply from Home
+  Assistant that isn't what was asked for counts as a failed read. A change heard while a snapshot is being read
+  makes it read once more.
+- **A check you changed while another administrator deleted it** came back without a word. Your change still wins,
+  and now you're told.
+
+- **Templates not true in a while: a logbook with nothing for an automation's run isn't evidence.** It was taken for
+  a quiet week. Such an automation is now judged only on what the integration watched.
+- **Templates not true in a while, judged on what was watched.** A sensor on for weeks that went off a week ago was
+  said to be "not true in a month" (only when it came on was kept). A template edited yesterday inherited months of
+  quiet, and so did an automation turned back on. Time when Home Assistant was off or the integration wasn't set up
+  counted as watched. A recorder that only had the last few days counted as a week. A dismissal outlived an edit or a
+  new quiet spell, and stayed behind when its entity was removed. Each of these is fixed, and a row says how much of
+  its window wasn't watched.
+
+- **A replay from history uses only what the recorder shows.** Something first recorded after the start was made
+  its starting state (an invented one), and its first change was dropped. An attribute that went away stayed. What
+  the recorder had nothing on was reported as "the same". A saved check replayed in the sandbox took today's
+  attributes where it had captured none. Each is fixed; the result says what wasn't recorded and that the replay is
+  an approximation on your automations as they are now.
+- **A saved check never passes on what it didn't hold.** A check that read a state it hadn't captured passed on your
+  home's state now; one with a step or expectation this board doesn't know, or a value too long to keep, ran as if it
+  were whole. Each is now unsure, and says why. A check saved from a run now also captures what the run read off the
+  board (the sun a sun condition looks at), so it replays that as it was. A check with no steps or no expectations
+  isn't stored. A state a condition read before the check itself set it counts as not captured too: that read was of
+  your home now.
+- **Replace and saved checks.** Replacing a with b in a check that already held both made it one, silently: b's
+  starting state won and a's expectation moved onto b. Such a check is now left as it is and listed to record again.
+- **"As saved" only when it is.** An automation added since the version and turned off was counted as the version
+  having it off. It now makes the function **Partly on**; one added since and on is said beside "as saved" ("with
+  1 new since").
+- **An unavailable automation isn't counted as off.** It is left out of the count of automations off, said apart
+  ("1 unavailable") beside the function's name and on its Home card, and left alone by Pause, Resume and the choices.
+- **History's chain takes the cause at or before what it led to.** A run logged a fraction of a second after a change
+  could be taken as its cause over the run before it. One logged after is taken only when there is no other, and the
+  step says **probably**. Runs read for a function you had just left no longer land in the next one's History.
+- **Where used says what it couldn't read.** When an automation, a dashboard, what a helper reads or Node-RED's flows
+  couldn't be read, it says which, and doesn't say nothing uses it.
+- **Explain's "Use its last run" says the values are as the run ended**: a variable a step set has its last value.
+- **Edit's pins follow a changed step when it's saved, and everywhere.** Picking another entity in a step's editor
+  moved its pins in the layout at once, before the change was saved, and only in the function open; presets naming
+  its values kept the old step, and an Undo acted on whichever function was open. The pins are now shown following it
+  and written with the save, in every function that pins it, presets included, and its Undo puts them all back. A
+  step changed again while its save is on its way keeps that second change to save, its pins with it, also when Edit
+  is closed before the save is done.
+- **Two steps alike but for their area can each be pinned.** A step's areas, floors and labels (and the devices it
+  targets) are part of what it is. A pin made before on such a step is moved to the step it still stands for alone.
+- **A step's editor only changes the step with what it means.** An answer that wasn't a list was taken for the step
+  deleted, and one from an editor already closed could reach the step now in its place. Both are ignored.
+- **Template Studio keeps an action on an entity and an area as written.** Read as the entity alone, it was saved
+  back without the area. A fraction of a second in a delay is kept too (1.5 s was saved as 1 s).
+- **A layout the worker never finishes no longer holds every one after it.** After 90 seconds it is given up and big
+  functions are laid out on the page.
+
+- **Deleting, Undo and Redo do it to what you reviewed** (a third review of this release). Redo of a delete found the
+  item by its entity ID, so after a rename it could delete another automation that had taken the old one; it now
+  finds the item by what it is, asks if it changed since Undo, and **Redo anyway** never deletes anything else. A
+  delete reads each item again just before: one edited since you opened the dialog is left (it was deleted, and Undo
+  put back the copy from the dialog). An Undo Home Assistant refused said "Undone"; it now says what wasn't put back
+  and stays to try again. Deleting part of a function looks again at what you ticked: a helper an automation you're
+  keeping uses stays, and automations go before the helpers they use. A new change made while Undo was checking the
+  step before could make Undo pop the new one; it now gives way.
+- **Undo of something the board made** (a helper, a template helper) compared only whether it was there, so one
+  renamed or edited elsewhere since was deleted without asking. It is now compared as it was made. A list Home
+  Assistant couldn't give is no longer read as "gone" (Redo then made a second one). A template helper's settings
+  saved with no answer back are read again, and kept as an Undo step when they were written.
+- **"Only in this version"** looked through the board's own functions only: a version kept under a label the board no
+  longer lists, or an automation turned off in Home Assistant's registry that would use the item, didn't stop it being
+  offered for deletion. Both count now; one whose config can't be read means nothing is offered.
+- **Putting a snapshot back**: an item renamed since whose old entity ID is another thing's was offered to delete as
+  "added since" (unticked). It is listed to look at instead. A config naming a helper renamed since could be saved
+  with the old ID when the snapshot of now held the helper's own entry; it is held either way.
+- **Putting a snapshot back** wrote over an edit someone made while it ran (it checked once, at the start): each item
+  is read again just before it is written, and one changed since is left and listed. Each one written is read back
+  too; one Home Assistant answered but didn't keep is listed as not done, not counted in "Put back".
+- **Turning some automations on and others off** (Partly on, as a version has them): a lost answer to the first half
+  skipped the second and still said done. Both halves are sent, and it says done only when each one is as asked.
+- **Replace that changed only the board's own layout** kept no Undo step, so its message's Undo undid the change
+  before it. It is a step of its own now, and a message's Undo undoes only its own change, while it is the last.
+- **Two people, or an older board, and what is saved.** A save made while another board's change to the functions list
+  or a function's checks was being merged in could take that change out again on the next save; it now keeps both.
+  An older Save over (a dialog opened before someone else saved over the same version) is refused instead of writing
+  over theirs, and a Save writes its description and "made from this" with it, on the disk before it answers (a
+  rename too). Versions saved by this release are kept where 0.37.0 looks for them, so going back to it and renaming
+  one there no longer loses its snapshot.
+- **Kept data that isn't quite right.** One damaged saved check (an ID that is a list) stopped the integration
+  starting; it is set aside now and its neighbours stay. Checks moved out of an old layout are written to their own
+  file before they leave the layout (refused or too big, they were gone), two under one ID are both kept, and a list
+  holding both old and new kinds of saved version keeps both. A snapshot being written is no longer shown before it
+  is kept, and the snapshot taken on opening the board is looked for before it stands for your first change (deleted
+  on another board, it stood for nothing).
+- **What the board tells you depends on what it saw.** A saved check whose outcome hung on something it didn't
+  capture (a light it toggles, a counter, a trigger's "from") passed or failed on how your home is now; it is run a
+  second time with that turned the other way, and says it's unsure when the outcome changes. A replay from history
+  lost an automation's run when its first recorded row came part way through, and then called an empty replay "the
+  same"; agreeing with what was recorded only part way is now said as that. What a function changes starts unknown
+  when the recorder has nothing on it. A trigger or step turned off no longer makes a conflict. Replace says when a
+  scene's config or the list of dashboards couldn't be read. A saved check with a damaged time is said for that
+  check alone (it stopped every check after it).
+- **Releasing by hand from `main`** now needs Validate to have passed on that commit, as from a branch.
+- **Template Studio** could give a new helper's label and spec to an older sensor of the same name when Home Assistant
+  registered the new one late. It now waits for the entity the new helper's own setup made, and says so.
+- **Undo anyway** acts only on the step it was offered for. If another change was made while Undo was checking, or after
+  the message came up, it now does nothing and says so. Before, it undid whatever was the last change by then,
+  without checking that one.
+- **Putting a snapshot back no longer writes over an automation, script or scene someone made again meanwhile.** One
+  that was gone when you reviewed is made again only if it is still gone. If it can't tell, nothing is written.
+- **A helper's settings changed by someone else just as you saved yours** (answered or not) no longer let Undo put the
+  old settings over theirs, including a field your save left empty that they filled in: Undo asks first.
+- **Undo of a delete that couldn't put back the labels** (or categories, name, area) no longer says "Undone". It says
+  what is missing, and Undo again puts back only those, without making the automation a second time. Undo again asks
+  if the automation was changed in between, never clears a name, icon or area someone set meanwhile, and Redo then
+  asks before deleting anything changed since Undo made it. It also covers Home Assistant registering the automation
+  too late for its labels to go back on.
+- **Redo of a delete no longer deletes an automation, script, scene or helper someone changed while Undo was still
+  bringing it back.** What Redo compares with is what Undo sent, not what it read back afterwards.
+- **Putting a snapshot back with a label made again under a new ID** no longer reports the automations that name it
+  as not put back: it reads them back against what it wrote.
+- **Save over a version**: if the disk refuses the copy an older version of Functions Board reads, the save is undone
+  and says it wasn't saved. If even that is refused, it says so and asks you to restart before going back to an older
+  board. Coming back from 0.37.0 after that, the version opens with its own contents.
+- **Checks kept in a layout from before 0.14** are no longer dropped when the function already has checks of its own
+  (a backup put back): the ones not there yet are added, once.
+- **A saved check whose trigger depends on a state it didn't capture** (a "from", a number crossing a line, a state set
+  to what it may be already) is unsure, whatever that state is now. Trying one other value missed most of them.
+- **A replay from history** no longer takes a run or a change within the first second for how things were at the
+  start: it is replayed as a change, and the start is not known.
+
+### Changed
+
+**Hardening after an outside audit of 0.37.0.** Nothing new to learn: what was there works as it says, in the cases
+where it didn't. Changes are made to the right thing, recoveries put back what they say they do, Undo is kept whenever
+something may have changed, and what the board tells you (templates not true in a while, a replay from history, a
+saved check, which automations are on, what uses something) says what it couldn't see. Two additions:
+**Replace in part** (Choose places…) and a fresh snapshot before every big change.
+- HACS offers the board from Home Assistant 2026.11.1, the oldest version it is tested on (it said 2026.11.0).
+- **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list
+  you can read, copy and check again, under Not done, Not known (no answer came), Held back, Left as they are and
+  Done. It was a message naming the first three, gone in a few seconds.
+- **A snapshot of how things are, before any big change.** Making a version active, Replace, deleting a function with
+  its items, and merging or deleting a label take one first (unless the newest is already of now), and say when.
+  Before, the snapshot from the session's first change stood for them, and putting it back undid everything since.
+- Making a version active says what "used elsewhere" was judged on (dashboards aren't looked at there).
+
+### Added
+
+- **When this integration is deleted**, in the integration's **Configure**: keep the board's own data (the default:
+  adding the integration again picks up where you left off) or delete it along with the integration (its list of
+  functions and their layouts, saved checks, versions and snapshots, and the copy of its page files). Home Assistant
+  doesn't let an integration ask as it's deleted, so it's set beforehand. Once the integration is deleted, a board page
+  left open can't change the board's data any more.
+
+- **Replace in part: Choose places…** Every place is still changed by default. **Choose places…** lists each place
+  every item uses the old entity or device (which trigger, condition or action, and what of it), to leave some naming
+  the old one, for a device that takes over part of another's work. In part, the board's layouts, saved checks and
+  the old one's labels are left as they are, since it is still in use. A choice that would make two entries one (a
+  scene's two entities, with different settings) is refused, and said. Replace changes the board's layouts and saved
+  checks as they are when it writes (a box moved or a check added on another board meanwhile is kept), and its Undo
+  takes back only what is still as it left it.
+- **A fresh snapshot in a long session.** A change made once the session's snapshot is over half an hour old, with
+  anything changed since, takes a new one first. The snapshot a big change counts on must still be kept: one deleted
+  (here or on another board) or let go to make room is taken again, also for ordinary changes, and one that was heard
+  to change while it was being looked up doesn't stand.
+- **Contrast themes.** With Windows' forced colors, what's selected (a box, a row, a lens, a choice, a tab) is marked
+  by an outline, since the theme takes away the backgrounds and shadows that marked it.
+
 ## 0.37.0 (2026-12-17)
 
 **The board, rebuilt around how it is used.** Nothing changes in what it does to your home: a function is still a

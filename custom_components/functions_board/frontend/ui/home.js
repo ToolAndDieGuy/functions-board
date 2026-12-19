@@ -30,11 +30,11 @@ export const homePart = {
         .filter((t) => isFinite(t));
       const L = this._data.layouts[lid], got = this._checksOf(lid).length ? this._hhRunOf(lid) : null;
       // its automations Home Assistant has a state for (one disabled in the registry has none, and isn't counted)
-      const autos = homeOff(mem.map((e) => e.entity_id).filter((id) => id.startsWith('automation.') && this._hass.states[id]), (id) => this._isOn(id));
+      const autos = homeOff(mem.map((e) => e.entity_id).filter((id) => id.startsWith('automation.') && this._hass.states[id]), (id) => this._onOff(id));
       return {
         label: lid, name: l.name || lid, icon: l.icon || 'mdi:puzzle-outline', color: l.color,
         what: [this._countText(mem.map((e) => e.entity_id)), devs ? P('n_devices', devs) : ''].filter(Boolean).join(' · '),
-        probs: this._probCount(lid), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: homePaused(L && L.paused, (id) => this._isOn(id)), autos: autos.n, off: autos.off,
+        probs: this._probCount(lid), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: homePaused(L && L.paused, (id) => this._onOff(id)), autos: autos.n, off: autos.off, na: autos.na,
         ran: runs.length ? Math.max(...runs) : null, checks: this._checksOf(lid).length,
       };
     },
@@ -43,7 +43,7 @@ export const homePart = {
       if (t === 'problem') return tag(esc(P('home_probs', c.probs.e)), 'red');
       if (t === 'check') return tag(esc(P('home_check_bad', c.checkBad)), 'amber');
       if (t === 'paused') return tag(T('home_paused'), 'amber');
-      if (t === 'off') return tag(esc(offWords(c.off, c.autos)), 'neutral');
+      if (t === 'off') return tag(esc(offWords(c.off, c.autos, c.na)), 'neutral');
       return '';
     },
     // Worth a look: what Home health counted in its newest look this session (it makes a light one for Home when there

@@ -27,6 +27,56 @@ async def test_template_sensor_inputs(hass: HomeAssistant, hass_ws_client) -> No
         "rule": {"kind": "template", "state": "{{ states('counter.b') }}{{ is_state('input_boolean.a', 'on') }}"}}}
 
 
+async def test_what_could_not_be_looked_into_is_named(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.37.1, N51) "Nothing found" is not "reads nothing": an entity whose internals couldn't be read is named.
+
+    A template sensor without the attribute its listeners come from (a Home Assistant release that moved it), and a
+    helper whose internals raise, are in `unread`; everything read normally is not.
+    """
+    hass.states.async_set("input_boolean.a", "off")
+    hass.states.async_set("counter.b", "3")
+    assert await async_setup_component(hass, "template", {"template": {"sensor": [
+        {"name": "T", "state": "{{ states('counter.b') }}"}, {"name": "Moved", "state": "{{ states('input_boolean.a') }}"}]}})
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "functions_board", {})
+    await hass.async_block_till_done()
+    ws = await hass_ws_client(hass)
+    ids = ["sensor.t", "sensor.moved", "input_boolean.a", "counter.b"]
+    await ws.send_json_auto_id({"type": "functions_board/sources", "entity_ids": ids})
+    res = (await ws.receive_json())["result"]
+    assert res["unread"] == [], "read normally, nothing is named as not looked into"
+    assert set(res["sources"]) == {"sensor.t", "sensor.moved"}
+
+    from homeassistant.helpers.entity_component import DATA_INSTANCES
+
+    moved = hass.data[DATA_INSTANCES]["sensor"].get_entity("sensor.moved")
+    # the attribute its listeners are read from is gone, as after a release that moved it
+    moved._template_result_info = None  # noqa: SLF001
+    await ws.send_json_auto_id({"type": "functions_board/sources", "entity_ids": ids})
+    res = (await ws.receive_json())["result"]
+    assert res["unread"] == ["sensor.moved"]
+    assert res["sources"]["sensor.t"]["entities"] == ["counter.b"]
+
+    # internals that raise when looked at
+    class Raises:
+        def __get__(self, obj, objtype=None):
+            raise RuntimeError("moved")
+
+        def __set__(self, obj, value):  # (a data descriptor: it comes before what the instance holds)
+            raise RuntimeError("moved")
+
+    t = hass.data[DATA_INSTANCES]["sensor"].get_entity("sensor.t")
+    patched = type("Patched", (type(t),), {"_template_result_info": Raises()})
+    patched.__module__ = type(t).__module__
+    t.__class__ = patched
+    await ws.send_json_auto_id({"type": "functions_board/sources", "entity_ids": ids})
+    res = (await ws.receive_json())["result"]
+    assert res["unread"] == ["sensor.moved", "sensor.t"]
+    # ... and the next call starts clean: what one call couldn't read isn't carried into another
+    await ws.send_json_auto_id({"type": "functions_board/sources", "entity_ids": ["input_boolean.a", "counter.b"]})
+    assert (await ws.receive_json())["result"]["unread"] == []
+
+
 async def test_trigger_based_template_inputs(hass: HomeAssistant, hass_ws_client) -> None:
     """A trigger-based template sensor reports what its triggers and templates name."""
     hass.states.async_set("input_boolean.a", "off")

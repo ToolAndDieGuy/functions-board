@@ -22,7 +22,8 @@ export const VALUE_SVC = { set_value: 'value', set_temperature: 'temperature', s
 
 // what an action does to an entity: { side: [pair, +1|-1] } or { value } or null (toggle, a template, anything else)
 export function intentOf(r) {
-  if (r.role !== 'action' || !r.svc) return null;
+  // (0.37.1, a third review: 28) a step turned off (or under one) does nothing: no conflict
+  if (r.role !== 'action' || !r.svc || r.off) return null;
   if (SIDE.has(r.svc)) return { side: SIDE.get(r.svc) };
   const key = VALUE_SVC[r.svc];
   if (!key) return null;
@@ -36,12 +37,12 @@ export function intentOf(r) {
 export function causesOf(refs, cfg) {
   const out = [];
   (refs || []).forEach((r) => {
-    if (r.role !== 'trigger') return;
+    if (r.role !== 'trigger' || r.off) return;
     const to = r.tf && Array.isArray(r.tf.to) && r.tf.to.length ? new Set(r.tf.to.map(String)) : null;
     out.push({ key: r.ref, to });
   });
   toList(cfg && (cfg.triggers || cfg.trigger)).forEach((t) => {
-    if (!t || (t.trigger || t.platform) !== 'time') return;
+    if (!t || t.enabled === false || (t.trigger || t.platform) !== 'time') return;
     toList(t.at).forEach((at) => { const k = timeKey(at); if (k) out.push({ key: k, to: null }); });
   });
   return out;

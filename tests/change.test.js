@@ -11,14 +11,14 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 function home() {
   const h = { cfg: { 'automation/1': { id: '1', alias: 'One', actions: [] }, 'automation/2': { id: '2', alias: 'Two' }, 'script/close': { alias: 'Close', sequence: [{ action: 'cover.close_cover' }] } }, helpers: { timer: [{ id: 't', name: 'T', duration: '00:05:00' }] }, calls: [], fail: null };
   const w = {
-    saveConfig: async (dom, id, cfg) => { h.calls.push(`save ${dom}/${id}`); if (h.fail && h.fail(dom, id)) throw { code: 'invalid_format', message: 'Message malformed' }; h.cfg[dom + '/' + id] = clone(cfg); },
+    saveConfig: async (dom, id, cfg) => { h.calls.push(`save ${dom}/${id}`); if (h.fail && h.fail(dom, id)) throw { code: 'invalid_format', message: 'Message malformed' }; h.cfg[dom + '/' + id] = clone(cfg); if (h.lost && h.lost(dom, id)) throw { code: 'timeout', message: 'no answer' }; },
     deleteConfig: async (dom, id) => { h.calls.push(`delete ${dom}/${id}`); delete h.cfg[dom + '/' + id]; },
     flowRead: async (id) => { h.calls.push(`flowRead ${id}`); h.reading = (h.reading || 0) + 1; h.most = Math.max(h.most || 0, h.reading); await null; h.reading--; return h.entries && h.entries[id] ? { values: clone(h.entries[id]) } : null; },
     flowWrite: async (id, body) => { h.calls.push(`flowWrite ${id}`); h.entries[id] = clone(body); return {}; },
     helper: async (dom, op, data) => { h.calls.push(`helper ${op}`); Object.assign(h.helpers[dom].find((x) => x.id === data[dom + '_id']), Object.fromEntries(Object.entries(data).filter(([k]) => k !== dom + '_id'))); return {}; },
   };
   const link = {
-    api: async (m, path) => { const k = path.replace(/^config\/(\w+)\/config\//, '$1/'); if (h.afterRead) { const f = h.afterRead; h.afterRead = null; const r = h.cfg[k] ? clone(h.cfg[k]) : null; f(); if (!r) throw { status_code: 404 }; return r; } if (!h.cfg[k]) throw { error: 'Response error: 404', status_code: 404 }; return clone(h.cfg[k]); },
+    api: async (m, path) => { const k = path.replace(/^config\/(\w+)\/config\//, '$1/'); if (h.readFail && h.readFail(k)) throw { code: 'timeout', message: 'no answer' }; if (h.afterRead) { const f = h.afterRead; h.afterRead = null; const r = h.cfg[k] ? clone(h.cfg[k]) : null; f(); if (!r) throw { status_code: 404 }; return r; } if (!h.cfg[k]) throw { error: 'Response error: 404', status_code: 404 }; return clone(h.cfg[k]); },
     ask: async (msg) => { const d = /^(\w+)\/list$/.exec(msg.type); return d ? clone(h.helpers[d[1]] || []) : null; },
   };
   h.rec = () => new Recorder(w, link, {});
@@ -123,5 +123,19 @@ const code = async (p) => { try { await p; return null; } catch (e) { return e.c
     h.entries.e59.v = 'moved';
     const r = await applyChanges(h.rec(), writes);
     check('3 many places are read 16 at a time, every one of them, before anything is written', h.most === 16 && r.stale.length === 1 && r.stale[0].name === 'E59' && h.calls.filter((c) => /^flowRead/.test(c)).length === 60 && !r.done.length, { most: h.most, stale: r.stale.map((w) => w.name) });
+  }
+  // (0.37.1, N29) a write whose answer never came and that can't be read back: recorded (Undo can put back what was
+  // there), named as unsure, and the rest not tried
+  {
+    const h = home(), a = clone(h.cfg['automation/1']), b = clone(h.cfg['automation/2']), c = clone(h.cfg['script/close']), rec = h.rec();
+    let wrote = false;
+    h.lost = (dom, id) => { if (id === '2') { wrote = true; return true; } return false; };
+    h.readFail = (k) => wrote && k === 'automation/2';
+    const r = await applyChanges(rec, [{ dom: 'automation', id: '1', on: a, to: Object.assign({}, a, { alias: 'A' }) }, { dom: 'automation', id: '2', on: b, to: Object.assign({}, b, { alias: 'B' }), name: 'Two' }, { dom: 'script', id: 'close', on: c, to: Object.assign({}, c, { alias: 'C' }), name: 'Close' }]);
+    check('4 an answer that never came, and no read of it after: the one before is done, this one unsure, the rest named and not tried', r.done.length === 1 && r.unsure.length === 1 && r.unsure[0].name === 'Two' && r.failed === r.unsure[0] && r.rest.length === 1 && r.rest[0].name === 'Close' && !h.calls.includes('save script/close'), { r, calls: h.calls });
+    check('4 ... and both writes are in the change set: one Undo puts back the one made and the one not known', rec.steps.length === 2);
+    h.readFail = null; h.lost = null;
+    await rec.undo();
+    check('4 ... undone, both are as they were', h.cfg['automation/1'].alias === 'One' && h.cfg['automation/2'].alias === 'Two', h.cfg);
   }
 })();

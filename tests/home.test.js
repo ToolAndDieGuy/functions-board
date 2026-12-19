@@ -49,6 +49,22 @@ check('worth a look alone is no tag (Problems says it on the function\'s page)',
   const now = (a, b, c) => ({ 'automation.a': a, 'automation.b': b, 'automation.c': c });
   const ref = snapOn({ items: { 'automation.a': { dom: 'automation', on: true }, 'automation.b': { dom: 'automation', on: false }, 'automation.c': { dom: 'automation', on: true }, 'script.s': { dom: 'script', on: true }, 'automation.old': { dom: 'automation' } } });
   check('0.37.0 a version says which automations were on (only automations, only where it says)', JSON.stringify(ref) === '{"automation.a":true,"automation.b":false,"automation.c":true}' && snapOn({ items: { 'automation.a': { dom: 'automation' } } }) === null && snapOn(null) === null, ref);
+  // (0.37.1, N35) by the entity ids they have now: one renamed since is the version's still, one gone is left out
+  const live = { 'automation.a': 'automation.a_renamed', 'automation.b': 'automation.b', 'automation.c': null };
+  const byLive = snapOn({ items: { 'automation.a': { dom: 'automation', on: true }, 'automation.b': { dom: 'automation', on: false }, 'automation.c': { dom: 'automation', on: true } } }, (k) => live[k]);
+  check('0.37.1 ... by the entity ids they have now: a renamed one under its new id, a gone one left out', JSON.stringify(byLive) === '{"automation.a_renamed":true,"automation.b":false}', byLive);
+  const off2 = { 'automation.a_renamed': false, 'automation.b': false }, old = snapOn({ items: { 'automation.a': { dom: 'automation', on: true }, 'automation.b': { dom: 'automation', on: false } } });
+  check('0.37.1 ... so one renamed since and switched off is seen to differ from the version, and can be put back as it has it',
+    onState(off2, null, byLive).state === 'partly' && onState(off2, null, byLive).toRef.on.join() === 'automation.a_renamed', [onState(off2, null, byLive), onState(off2, null, old)]);
+  // (0.37.2, N04) an automation off that the version doesn't have (added since) is in no arrangement it defined
+  const added = { 'automation.a': true, 'automation.b': false, 'automation.c': true, 'automation.new': false };
+  check('0.37.2 N04 an automation added since the version and off: partly on, not "as saved"', onState(added, null, ref).state === 'partly' && onState(Object.assign({}, added, { 'automation.new': true }), null, ref).state === 'saved' && onState(Object.assign({}, added, { 'automation.new': true }), null, ref).added === 1 && onState(off2, null, old).state === 'partly', [onState(added, null, ref), onState(off2, null, old)]);
+  // (0.37.2, N46) one neither on nor off (unavailable) is left out of on and off and counted apart
+  const na = onState({ 'automation.a': true, 'automation.b': null }, null, null);
+  check('0.37.2 N46 an unavailable automation isn\'t counted as off: all the others on is on, and it is counted as na', na.state === 'on' && na.n === 1 && na.off === 0 && na.na === 1, na);
+  check('0.37.2 N46 ... nor as still paused: a Pause is in effect while the ones known are off', onState({ 'automation.a': false, 'automation.b': null }, ['automation.a', 'automation.b'], null).state === 'paused' && homePaused(['automation.a', 'automation.b'], (k) => ({ 'automation.a': false, 'automation.b': null })[k]) && !homePaused(['automation.b'], () => null), onState({ 'automation.a': false, 'automation.b': null }, ['automation.a', 'automation.b'], null));
+  const ho = homeOff(['automation.a', 'automation.b', 'automation.c'], (k) => ({ 'automation.a': false, 'automation.b': null, 'automation.c': true })[k]);
+  check('0.37.2 N46 ... and the Home card counts it apart and says it, with a tag', ho.n === 2 && ho.off === 1 && ho.na === 1 && offWords(ho.off, ho.n, ho.na) === '1 of 2 automations off · 1 unavailable' && offWords(0, 2, 1) === '1 unavailable' && homeTag({ autos: 2, off: 0, na: 1 }) === 'off', [ho, offWords(ho.off, ho.n, ho.na)]);
   check('0.37.0 all on is on, whatever a version says', onState(now(true, true, true), null, ref).state === 'on' && onState(now(true, true, true), ['automation.a'], null).state === 'on');
   const paused = onState(now(false, false, false), ['automation.a', 'automation.c'], ref);
   check('0.37.0 paused is the board\'s own Pause still as it left things: all off, and what it turned off still off', paused.state === 'paused' && paused.back.join() === 'automation.a,automation.c', paused);

@@ -3,6 +3,7 @@ import { T } from './i18n.js';
 import { cleanCheck } from './sandbox.js';
 import { AUTO_RECIPE_KINDS, cleanAutoRecipe, cleanNotify } from './builders.js';
 import { tplCleanSpec } from './tpl/blocks.js';
+import { TPL_KINDS } from './tpl/helper.js';
 import { cleanPanel, cleanPins } from './tune.js';
 
 // drawn to numbers, short strings and safe ids, and leave keys this version doesn't know alone
@@ -75,7 +76,8 @@ export function cleanLayout(L) {
     Object.entries(src.builders && typeof src.builders === 'object' && !Array.isArray(src.builders) ? src.builders : {}).slice(0, 200).forEach(([k, b]) => {
       if (!EXACT_RE.test(k) || !b || typeof b !== 'object') return;
       if (k.startsWith('script.') && b.kind === 'notify') out.builders[k] = { kind: 'notify', spec: cleanNotify(b.spec) };
-      else if (/^(sensor|binary_sensor)\./.test(k) && b.kind === 'blocks') out.builders[k] = { kind: 'blocks', spec: tplCleanSpec(b.spec) };
+      // (0.37.1b5) every kind of helper Template Studio makes (a switch, a light, a cover …), not only sensors
+      else if (b.kind === 'blocks' && Object.hasOwn(TPL_KINDS, k.slice(0, k.indexOf('.')))) out.builders[k] = { kind: 'blocks', spec: tplCleanSpec(b.spec) };
       else if (k.startsWith('automation.') && AUTO_RECIPE_KINDS.has(b.kind)) out.builders[k] = { kind: b.kind, spec: cleanAutoRecipe(b.kind, b.spec) };
     });
   }

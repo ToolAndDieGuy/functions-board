@@ -624,7 +624,10 @@ export const toolsPart = {
       if (groupHits.length + helperHits.length) summaryParts.push(P('n_helpers', groupHits.length + helperHits.length));
       if (nrHits.length) summaryParts.push(P('imp_n_nr', nrHits.length));
       if (dashHits.length) summaryParts.push(P('imp_n_dash', dashHits.length));
-      const sumText = summaryParts.length ? T('imp_summary', { parts: summaryParts.join(' · ') }) : T('imp_safe');
+      // (0.37.2, N51) what couldn't be read is said: nothing found then isn't "nothing uses it", and more may use it
+      const unread = read.looked && !read.looked.complete ? this._lookedMissed(read.looked) || T('hh_missed_some') : '';
+      const sumText = summaryParts.length ? T('imp_summary', { parts: summaryParts.join(' · ') }) : unread ? T('imp_none_unread', { what: unread }) : T('imp_safe');
+      const unreadNote = unread && summaryParts.length ? `<div class="dwarn imp-unread" role="status"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(T('imp_more_unread', { what: unread }))}</p></div></div>` : '';
 
       const secFns = ownFns.length
         ? `<div class="imp-sec"><h4>${T('imp_sec_fns')} (${ownFns.length})</h4><div class="imp-acts">${ownFns.map((l) => `<button class="chip" data-act="impact-go" data-label="${esc(l)}" data-key="${esc(key)}"><ha-icon icon="mdi:sitemap-outline"></ha-icon>${esc(this._fnName(l))}</button>`).join('')}</div></div>` : '';
@@ -642,7 +645,7 @@ export const toolsPart = {
 
       this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${helpBtn('where-used', T('imp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + this._inspBarHtml(key, 'uses')
-        + `<div class="impact"><div class="imp-sum"><span>${esc(sumText)}</span>${this._ver ? '' : `<button class="chip" data-act="imp-replace" data-ref="${esc(key)}"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon>${T('rep_btn')}</button>`}</div>${secFns}${secLogic}${secHelpers}${secGroups}${secNr}${secDash}</div>`);
+        + `<div class="impact"><div class="imp-sum"><span>${esc(sumText)}</span>${this._ver ? '' : `<button class="chip" data-act="imp-replace" data-ref="${esc(key)}"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon>${T('rep_btn')}</button>`}</div>${unreadNote}${secFns}${secLogic}${secHelpers}${secGroups}${secNr}${secDash}</div>`);
     },
     // what an automation reaches the item through: "the Garage area", "the Downstairs floor", "the Night label", "its device"
     _impactVia(ref) {

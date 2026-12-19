@@ -87,8 +87,13 @@ it would change your real automations, and the sandbox is for trying things with
 triggers](debugging.md#watch-triggers) shows what would have fired: a dry run.
 
 When some of the function's automations are off, however they came to be, a gray count beside its name says how
-many (**3 of 10 automations off**). Click it for the list of which; picking one goes to its box. It isn't shown in a
-saved version's tab, which shows what was saved, not what is on now.
+many (**3 of 10 automations off**). Click it for the list of which; picking one goes to its box. An automation that is
+unavailable is neither on nor off: it isn't counted as off, it is said apart (**1 unavailable**), and Pause, Resume and
+the choices leave it alone. It isn't shown in a saved version's tab, which shows what was saved, not what is on now.
+
+The count says **as saved** only while every automation is on or off as the version the function was last saved as or
+made active from has it. One added since that version and turned off is in no arrangement the version defined, so the
+toolbar reads **Partly on** instead.
 
 What the toolbar opens (the lenses, Edit) appears in [the panel](#the-panel) beside the board, one thing at a time.
 A click on the board's empty space closes it, except the sandbox, History and Home Assistant's editor, which stay

@@ -37,7 +37,9 @@ sections).
 changed since (in Home Assistant's editor, on another board, by another person), Undo says so ("changed since,
 somewhere else") and offers **Undo anyway**, rather than silently writing over that change. If it can't read something
 (the connection dropped, a time limit), it refuses rather than guess, says it couldn't tell, and offers **Undo anyway**
-the same way: a read that failed is never taken to mean "not there".
+the same way: a read that failed is never taken to mean "not there". **Undo anyway** is for that step only: if another
+change was made since the message came up, it does nothing and says so; press **Undo** again to start from what is
+the last change now.
 
 **When an Undo stops partway.** A step that made several changes is taken back one change at a time. If Home Assistant
 refuses one, the board says how far it got ("stopped after 1 of 3") and keeps the step in Undo: the changes already
@@ -46,6 +48,34 @@ taken back stay so, and pressing **Undo** again carries on with the rest. Redo w
 **When Home Assistant doesn't answer.** A change whose answer never comes (a time limit, the connection lost) may have
 been made anyway. The board reads what's there: made, it's an ordinary step you can undo; not made, nothing is
 recorded; if even that can't be read, it says it doesn't know, and keeps the step so Undo can put back what was there.
+If what's read is neither what was there nor what was asked (someone else changed it at that moment), the step is kept
+too, and Undo asks before putting anything over that change. A helper's settings are read back the same way when the
+answer did come: a change someone made just after yours, or a field yours left empty that they filled in, makes Undo
+ask.
+
+**Whatever was changed can be undone.** A step is kept for everything the board changed, also when the work stopped
+part way: the second of three saves refused, an answer that never came, a browser tab left in the middle. What was
+done is in the step; the message says what wasn't, with **Undo** beside it. Should a tool lose track of its own
+changes altogether, the board makes the step itself after a few seconds ("Changes that stopped part way").
+
+**Undo and Redo of a delete** find the item by what it is, never by its entity ID. If Home Assistant refuses to make
+it again, Undo says which and stays, to try again ("Not put back: …"); nothing is said to be undone that isn't back.
+Redo deletes only what Undo put back, and only while it is as Undo left it: renamed since, edited, or with another
+automation at its old entity ID, Redo asks first, and **Redo anyway** still deletes only the item itself, wherever it
+is now. Something made by the board (a helper, a template helper) and then edited elsewhere is a change the same way:
+Undo asks before deleting it.
+
+**One step at a time.** If a new change is made while Undo is still checking the step before it, that Undo does
+nothing and says so: the new change is the last one now.
+
+**Automations turned on and off** are recorded by what each one did, not by what was asked. When some are to be
+turned on and others off, both halves are sent even if Home Assistant doesn't answer the first, and the result is
+"done" only when every automation is on or off as asked. If one of a group didn't
+switch, or Home Assistant refused half way, the message says how many switched and names the ones that didn't, and
+Undo takes back exactly those that did. **Paused** is said only for automations that are in fact off.
+
+**A message's Undo** (in the toast after a change) undoes that change only while it is the last one; after another
+change it does nothing and says so, and the toolbar's Undo says what it will take back.
 
 The last 50 steps are kept until you leave the page. For anything older, use a snapshot.
 
@@ -73,17 +103,30 @@ Each item is kept once, however many snapshots hold it, so a snapshot that chang
   old. While a change waits for a snapshot, the board says "Taking a snapshot of your home before the first change…", and the button you
   pressed stays busy until it's done. After the board has heard nothing for a while (it was off the page, the computer
   slept, the connection dropped and came back), its next change takes a new one, so a page left open for days never
-  writes on a snapshot from when it was opened.
+  writes on a snapshot from when it was opened. In a long session, a change made once the snapshot is over half an
+  hour old, with anything changed since (your own edits count), takes a new one too.
 - **When you open Home Assistant's editor** from the board on something made in the UI: in the background, if the
   session has none yet, without making the editor wait.
 - **Named**: when you take one ([below](#taking-a-named-snapshot)).
 - **Before putting one back**: a snapshot of how things are now, so a put-back can be put back too.
+- **Before a big change**: making a version active, Replace, deleting a function with its items, and merging or
+  deleting a label each take a snapshot of how things are now before they start, unless the newest one the board took
+  is already of now (nothing has changed since) and is still kept (not deleted here or on another board, nor let go
+  to make room), and nothing was heard to change while that was looked up; two at once share one new snapshot.
+  Deleting a version together with what only it had takes one too. The snapshot ordinary changes stand on is let go
+  when you delete it, and looked for again every few minutes. Their dialogs say so, and the message afterwards says when it was
+  taken ("A snapshot from 11:52 holds how things were before"), so you know which one to put back. Before, the
+  snapshot from the session's first change stood for these too, and putting it back also undid everything done in
+  between. If it can't be taken, the change doesn't start, and it says why.
 
 Taking a snapshot changes nothing in Home Assistant. A snapshot is on disk, its items first and then the index naming
 them, before the change it stands for goes ahead. If Home Assistant stopped between the two, the snapshot isn't
 offered afterwards (its items weren't all kept), rather than offered and failing to put back. Snapshots and saved
 versions are synced to the disk as they're written, so a power cut right after doesn't lose them, and a snapshot Home
 Assistant couldn't write (the disk full or read-only) isn't said to be kept: the change it was for doesn't go ahead.
+A new snapshot can push the oldest out (past "keep the last", or past the room there is). It does so only once it
+is kept itself: if it couldn't be written, the ones from before are all still there. Deleting a snapshot, or keeping
+fewer, is written at once too, and says so when it couldn't be.
 
 Snapshots are kept in the integration's shared store. A board set up to keep its data per person takes none; there,
 Undo is the way back.
@@ -135,6 +178,11 @@ its icon, its area, where it is filed. A category says what it files (of automat
 one name can be three categories. Five or more rows alike are one line ("17 pieces' settings · changed since: its
 labels") with one tick for them all; open it to tick them one by one.
 
+A change that needs another put back first (an automation that names a label made again, say) says so in its row,
+and the two are ticked together: untick the label and the automation is unticked with it; tick the automation and
+the label is ticked too. A line under the list says what else changed. However it is handed over, a change whose
+prerequisite isn't put back isn't made: it is held back.
+
 Only what's ticked is changed, through Home Assistant's own APIs, and a snapshot of how things are now is taken first,
 so a put-back can be put back too. **Put back N changes** does it, and says how many it put back and what couldn't be.
 
@@ -144,10 +192,27 @@ it, and [Problems](problems.md) says so afterwards. A version's **Make active** 
 A few things to know:
 
 - A helper set up through a form that's gone since can only be made again in Home Assistant (**Settings → Helpers**):
-  it's listed under **Make again in Home Assistant**.
+  it's listed under **Not put back here**.
 - A helper set up through a form that changed since gets its settings back through that same form, as you'd fill it
   in: only what the form asks for, and a setting that was empty is cleared.
-- A label made again gets a new ID, and everything that wore the old one, functions included, wears the new one.
+- What others name comes back first: labels, then helpers (with their entity IDs), then the automations, scripts and
+  scenes that name them. If a label or a helper can't be made again, what names it isn't saved pointing at nothing:
+  it's left as it is and listed under **Held back** in the result.
+- A label made again usually gets its old ID back. If it gets a new one (it had been renamed, so its ID isn't its
+  name's), everything that wore the old one, functions included, wears the new one. An automation that names the
+  label and is otherwise unchanged is listed too ("names a label that is made again"): only that one field gets the
+  new ID, on the automation as it is at that moment. The board's own layouts and checks kept under the old ID move
+  to the new one, as they are now; one the board already has under the new ID is left, and the result says so. The
+  same holds when the board's data is put back as the snapshot had it.
+- A helper whose old entity ID is something else's by now comes back under a new one, and says so. An automation in
+  the snapshot that names the old ID isn't put back (it would point at the other thing): it's listed under **Not put
+  back here**. The same goes for any entity that has another entity ID now than in the snapshot, or whose entity ID is
+  another thing's: what names the old ID, in a field or a template, is listed to look at, not put back.
+- A helper Home Assistant refuses to update holds back the automations and scripts that name it.
+- An entity's, device's or area's labels go back only with the labels it needs: one not put back (unticked, or it
+  couldn't be made), its labels are left as they are and its other settings still go back.
+- Two entities are the same thing only when their kind, their integration and their ID inside it all match. A
+  sensor and a binary sensor of one integration can share an ID; they are never taken for each other.
 - A helper made again gets its old entity ID back.
 - A device's or an area's labels come back, not its name or area: those are Home Assistant's own settings, and one
   renamed or moved since stays so. A device that has lost its last label since is put back to its labels, not
@@ -160,6 +225,36 @@ A few things to know:
   isn't rewritten; the result says which to fix.
 - Just before putting back, what's there now is read again. If something changed since you reviewed it, nothing is
   changed: the list is updated to how things are now, for you to look over again.
+- While it puts back, each automation, script or scene is read again just before it is written. One changed meanwhile
+  by someone else is left, and so is one that was gone when you reviewed and has been made again since (the same ID):
+  it is listed under **Not done** as made again by someone else. If it can't be read, nothing is written to it.
+- Afterwards what was written is read back. An automation given a label's new ID is compared with what was written,
+  so it isn't reported as not put back.
+
+**What was renamed since is never mistaken for something else.** An item of the snapshot that is under another
+entity ID now (renamed, while its old ID is another thing's, or moved along a chain of renames) is listed to look at,
+never offered to delete as something added since. A config that names an entity ID that is another thing's now, or
+no longer there, is listed to look at rather than saved, however the snapshot of now was taken.
+
+**While it runs.** Each automation, script, scene and helper is read again just before it is written: if someone
+changed it since the put-back began (in Home Assistant's editor, on another board), it is left as they made it, and
+listed under Not done as changed since, with whatever depends on it. Afterwards each one written is read back: one
+Home Assistant took but that isn't as the snapshot has it is listed under Not done too, not counted as put back.
+
+### When not all of it is put back
+
+If anything couldn't be put back, the result opens as a list rather than a message that's gone in a few seconds. Every
+change you ticked is under one heading:
+
+- **Not done**: Home Assistant refused it, with what it said.
+- **Not known**: no answer came (a time limit, the connection lost), so it may have been made or not.
+- **Left as they are**: settings with nothing to go on, because what they belong to wasn't put back.
+- **Done**.
+
+**Copy** copies the whole list as text. **Check again** reads what's there now and sorts the list again: a change that
+turns out to be made moves to Done, and one that was not known becomes done or not done. One that still differs, or
+is now listed to do yourself, is not done. It only reads; to try again,
+open the snapshot and put it back once more (only what still differs is listed).
 
 ## Downloading as YAML
 

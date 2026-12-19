@@ -91,4 +91,22 @@ const settle = (p) => { const s = { state: 'waiting' }; p.then((v) => { s.state 
     o.stop(); o.stop();
     check('stopping twice is no harm', made[1].dead && o.idle);
   }
+  {
+    // (0.37.3, N34) a worker that never answers: past the limit the job fails, the worker goes, the next has a new one
+    const made = [], timers = [];
+    const after = (ms, fn) => { const t = { ms, fn, off: false }; timers.push(t); return () => { t.off = true; }; };
+    const fire = () => timers.filter((t) => !t.off).forEach((t) => { t.off = true; t.fn(); });
+    const o = new Offload({ make: () => { const w = pretend(); made.push(w); return w; }, local: () => 'here', limit: 5000, after });
+    const a = settle(o.run('lay', 1)), b = settle(o.run('lay', 2));
+    check('0.37.3 N34 a job in the worker has a time limit', timers.length === 1 && timers[0].ms === 5000 && !timers[0].off);
+    fire(); await tick();
+    check('0.37.3 N34 past it, the job fails saying so, and its worker is let go', a.state === 'err' && /didn't answer within 5 s/.test(a.e.message) && made[0].dead, a.e && a.e.message);
+    check('0.37.3 N34 ... and the next job goes to a new worker, with a limit of its own (nothing is done here, nothing is broken)', made.length === 2 && made[1].sent.length === 1 && made[1].sent[0].job === 2 && timers.length === 2 && !o.broken);
+    made[1].answer(); await tick();
+    check('0.37.3 N34 an answer in time cancels its limit', b.state === 'ok' && b.v === 4 && timers[1].off && o.idle);
+    made[0].onmessage({ data: { id: made[0].sent.length ? made[0].sent[0].id : 1, ok: true, res: 'late' } }); await tick();
+    check('0.37.3 N34 ... and the late worker\'s answer is nobody\'s', a.state === 'err' && o.idle);
+    const c = settle(o.run('lay', 3)); o.stop(); await tick();
+    check('0.37.3 N34 stopping cancels the limit of the job in hand', c.state === 'ok' && c.v === undefined && timers[2].off);
+  }
 })();

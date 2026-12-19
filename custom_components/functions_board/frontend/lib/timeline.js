@@ -81,17 +81,24 @@ export function tlChain(rows, id, max = 12) {
 //  - a change or a call made by an automation or script: that one's latest run before it (within ten minutes)
 //  - a run: the change, test or call on what triggered it (its source), within a minute before
 //  - a change a person made: the test or call on it, within five seconds before
-// An entry is used once; a note is never a step; at most 12 steps back.
+// An entry is used once; a note is never a step; at most 12 steps back. (0.37.2) steps.guess: the ids of steps found
+// only a moment after what they led to (see last()), said as "probably".
 export function tlDebugChain(entries, e0) {
   const list = entries || [], steps = [e0], seen = new Set([e0.id]);
+  // (0.37.2, N33) the newest at or before what it led to; only when there is none, one logged up to 150 ms after it
+  // (two sources' times can disagree by that much), and that step is a guess: steps.guess holds its id
+  const guess = [];
   const last = (pred, before, within) => {
+    let after = null;
     for (let i = list.length - 1; i >= 0; i--) {
       const x = list[i];
-      if (x === before || seen.has(x.id) || x.kind === 'note' || x.t > before.t + 150) continue;
+      if (x === before || seen.has(x.id) || x.kind === 'note') continue;
+      if (x.t > before.t) { if (!after && x.t <= before.t + 150 && pred(x)) after = x; continue; }
       if (before.t - x.t > (within || 600000)) break;
       if (pred(x)) return x;
     }
-    return null;
+    if (after) guess.push(after.id);
+    return after;
   };
   let cur = e0;
   for (let n = 0; n < 12 && cur; n++) {
@@ -102,6 +109,7 @@ export function tlDebugChain(entries, e0) {
     if (!prev) break;
     steps.unshift(prev); seen.add(prev.id); cur = prev;
   }
+  steps.guess = guess;
   return steps;
 }
 

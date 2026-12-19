@@ -164,8 +164,23 @@ clock. Then it compares what it did with what really happened:
 - or, for what differs: "*Garage: left open* ran 2× in your home and 1× here. The first that differs: …", and states
   that ended differently.
 
-A replay needs the recorder and history integrations (Home Assistant has them by default). Up to 2,000 changes are
-replayed. A replay can be saved as a check like anything else.
+A replay is an approximation, and says so: it replays the changes Home Assistant recorded, on your automations as
+they are now (not as they were then), and some events and attributes may be missing. It uses only what the recorder
+shows:
+
+- Something the recorder has from the start is the state it starts in. Something recorded only from later on starts
+  **unknown**, and its first recorded state is replayed as a change at its time, even within the first second. A run
+  is told by its own time, so one in the first second is a run of the period. The result lists these ("Recorded only
+  from later on"). What the function changes starts unknown too when the recorder has nothing on it then: a toggle or
+  a count is never worked out from how it is today. An automation whose first row is part way through still has the
+  run that row shows counted, and agreeing with what was recorded only part way is said as that, not as "the same".
+- Each change is the whole state as it was recorded: an attribute that went away is gone here too.
+- Something the recorder has nothing on is **not known**: it isn't compared, and the result says so rather than "the
+  same".
+- If more than 2,000 changes are replayed, what it did is compared only up to where the replay stopped.
+
+A replay needs the recorder and history integrations (Home Assistant has them by default). It looks at up to 300 of
+what the function reads and changes. A replay can be saved as a check like anything else.
 
 **From a run in History**: a run picked in [History](debugging.md) has **Try again in sandbox** on its bar. It opens
 the sandbox as your home was a minute before that run and replays what really changed in the quarter of an hour after.
@@ -263,6 +278,12 @@ and what came of it: you tick which outcomes it expects (the door ends closed, "
 automation is stopped by its conditions, or doesn't run).
 
 The board replays every check on the function's current configs whenever they change and when you open the function.
+A check that reads something it didn't capture (a light it toggles, a counter it counts on, a state a trigger starts
+from) is run a second time with that turned the other way: if the outcome then differs, it depended on your home as
+it is now, and the check is **unsure**, saying so, never a pass or a fail on that alone. A check that changes something
+it didn't capture that a trigger listens to is unsure too, whatever that thing is now: whether the trigger fires
+depends on what it was before (a "from", a number crossing a line, a state set to what it is already). Setting
+something nothing listens to is the check's own, and can pass.
 A check that stops passing becomes a red **problem** saying what happened instead. It's a regression test for a part of
 your home, and like the sandbox it never touches your devices.
 
@@ -280,6 +301,9 @@ has more on using checks well.
 
 Some things the sandbox can't know by itself: an integration's own condition, or a template Home Assistant couldn't
 render. It asks in the drawer, and your answer is used for that step. A run's result is only as good as your answer.
+An answer is taken as you type it: `21.5`, `on` or `true`, or JSON for a list or a set of values. Data for a step
+(a Run's fields, an event's, a webhook's body) is JSON or `key: value` lines, and data it can't read is said, not
+sent.
 
 ## What it follows
 

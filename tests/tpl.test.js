@@ -79,16 +79,20 @@ const flat = (k) => tplSteps(ex(k).steps);
 // ---- the traps (each held to Home Assistant's core in tests/tpl/test_traps.py)
 {
   const { tplTraps, tplFix } = lib;
-  const opts = (k) => ({ limited: k === 'trap_limited', exists: (id) => id !== 'sensor.nope' });
+  const opts = (k) => ({ limited: k.startsWith('trap_limited'), exists: (id) => id !== 'sensor.nope' });
   const want = {
     trap_filter_binds: 'filter_binds', trap_no_default: 'no_default', trap_no_default_fn: 'no_default', trap_text_vs_number: 'text_vs_number',
     trap_text_eq_number: 'text_eq_number', trap_text_math: 'text_math', trap_text_math_mul: 'text_math', trap_states_dot: 'states_dot', trap_states_dot_attr: 'states_dot', trap_not_a_list: 'not_a_list',
-    trap_not_a_list_item: 'not_a_list', trap_all_states: 'all_states', trap_unknown: 'unknown', trap_immutable: 'immutable', trap_limited: 'limited', trap_no_entity: 'no_entity',
+    trap_not_a_list_item: 'not_a_list', trap_all_states: 'all_states', trap_unknown: 'unknown', trap_immutable: 'immutable', trap_limited: 'limited', trap_limited_test: 'limited', trap_no_entity: 'no_entity',
     trap_attr_math: 'attr_math', trap_attr_cmp: 'attr_math', trap_default_none: 'default_none', trap_map_default: 'map_default', trap_last_changed: 'last_changed',
   };
   const missed = Object.entries(want).filter(([k, id]) => !tplTraps(PARSED[k], opts(k)).some((t) => t.id === id));
   check('0.17.0 each trap is found in the template made to show it', missed.length === 0, missed);
   const fixed = (k, id) => { const t = tplTraps(PARSED[k], opts(k)).find((x) => x.id === id); return t && t.fix ? tplFix(PARSED[k].source, t.fix.edits) : null; };
+  // (0.37.3, N50) a template written with Windows line endings: Home Assistant's Jinja reads them as \n, the places are
+  // in that text, and a fix is made on it (so nothing lands a character off per line)
+  check('0.37.3 N50 a template with CRLF line endings: the parse gives it with \\n, and a fix lands where it should', !/\r/.test(PARSED.trap_crlf.source)
+    && fixed('trap_crlf', 'no_default') === "line one\n{{ states('sensor.u') | float(0) + 1 }}\nline three", fixed('trap_crlf', 'no_default'));
   check('0.17.0 a fix changes only its own text: the sum is put in brackets, nothing else moves',
     fixed('trap_filter_binds', 'filter_binds') === "{{ ((states('sensor.a') | float(0) + states('sensor.b') | float(0)) / 2) | round(1) }}", fixed('trap_filter_binds', 'filter_binds'));
   check('0.17.0 fixes: a default for float, | list before count, states() for states.x.y.state, set ns.c for ns.update',
@@ -691,3 +695,27 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
     { avg: stp(exAvg.steps) });
 }
 
+
+// (0.37.3, N20) an action on an entity and an area (or a device, a label) is kept as written: read as the entity alone,
+// it was written back without the area. (N21) a fraction of a second in a delay is kept, written as it was given.
+{
+  const { tplActionRead, tplDurObj, tplDurStr, tplHelper } = lib;
+  check('0.37.3 N20 an action on an entity and an area isn\'t read as the entity alone (it is kept as written); the entity alone still is',
+    tplActionRead([{ action: 'light.turn_on', target: { entity_id: 'light.a', area_id: 'kitchen' } }]) === null && tplActionRead([{ action: 'light.turn_on', target: { entity_id: 'light.a', label_id: 'x' } }]) === null
+    && JSON.stringify(tplActionRead([{ action: 'light.turn_on', target: { entity_id: 'light.a' } }])) === '{"id":"light.a","service":"turn_on"}', null);
+  check('0.37.3 N21 a fraction of a second is kept, from text or from the form\'s numbers, and written back as it came',
+    tplDurObj('00:00:01.5').seconds === 1.5 && tplDurStr('00:00:01.5') === '00:00:01.5' && tplDurStr({ seconds: 2.25 }) === '00:00:02.25' && tplDurObj('0.5').seconds === 0.5
+    && tplDurObj({ seconds: 1.5 }).seconds === 1.5 && tplDurStr('00:01:30') === '00:01:30', [tplDurObj('00:00:01.5'), tplDurStr('00:00:01.5'), tplDurStr({ seconds: 2.25 })]);
+  const h = tplHelper({ type: 'bool', state: '{{ true }}' }, { kind: 'binary_sensor', name: 'Fr', delayOn: '00:00:01.5' });
+  check('0.37.3 N21 ... and a helper made with it has it, in the form and in its YAML', h.flow && h.flow.delay_on && h.flow.delay_on.seconds === 1.5 && /delay_on: "00:00:01.5"/.test(h.yaml || ''), h && { flow: h.flow, yaml: h.yaml });
+}
+// (0.37.1b5) the guided answers of every kind of helper Template Studio makes are kept with the function's layout: a
+// switch's, a light's or a cover's too (only a sensor's and a binary sensor's were, and the others were dropped on the
+// next save)
+{
+  const { cleanLayout } = lib;
+  const spec = require('./tpl/presets.json').count_open_label.spec;
+  const L = cleanLayout({ builders: { 'switch.x': { kind: 'blocks', spec }, 'cover.y': { kind: 'blocks', spec }, 'sensor.z': { kind: 'blocks', spec }, 'automation.w': { kind: 'blocks', spec } } });
+  check('0.37.1b5 a switch\'s and a cover\'s guided answers are kept like a sensor\'s; an automation is no Template Studio helper',
+    !!(L.builders['switch.x'] && L.builders['cover.y'] && L.builders['sensor.z']) && !L.builders['automation.w'], Object.keys(L.builders));
+}

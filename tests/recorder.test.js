@@ -1,6 +1,6 @@
 // Undo made by the write gateway (0.22.0, class Recorder in lib/recorder.js): each write recorded with what was
 // there before; undo, redo, and the check that nothing was changed elsewhere since. Run: node --test tests/recorder.test.js
-const { Recorder } = require('./lib/board-lib');
+const { Recorder, flowFits } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 // a home held in hand: configs, the entity registry, labels, a helper list, states
@@ -11,7 +11,7 @@ function home() {
     labels: [{ label_id: 'garage', name: 'Garage', icon: null }],
     helpers: { input_boolean: [{ id: 'guest', name: 'Guest' }] },
     states: { 'automation.x': { state: 'on' }, 'automation.y': { state: 'off' } },
-    calls: [],
+    calls: [], later: [], waits: 0,
   };
   const w = {
     saveConfig: async (dom, id, cfg) => {
@@ -47,7 +47,21 @@ function home() {
       return {};
     },
     // (one unavailable stays so)
-    service: async (d, s, data, target) => { h.calls.push(['service', s, [].concat(target.entity_id).join()]); [].concat(target.entity_id).forEach((id) => { if ((h.states[id] || {}).state !== 'unavailable') h.states[id] = { state: s === 'turn_on' ? 'on' : 'off' }; }); },
+    // (0.37.1) h.svc(id, turn): what happens to one automation ('switch' as asked, 'stay', 'later': when the clock is
+    // next waited on); h.svcAnswer: 'ok', 'lost' (no answer comes), 'no' (Home Assistant says no)
+    service: async (d, s, data, target) => {
+      h.calls.push(['service', s, [].concat(target.entity_id).join()]);
+      const to = s === 'turn_on' ? 'on' : 'off';
+      [].concat(target.entity_id).forEach((id) => {
+        if ((h.states[id] || {}).state === 'unavailable') return;
+        const what = h.svc ? h.svc(id, s) : 'switch';
+        if (what === 'switch') h.states[id] = { state: to };
+        if (what === 'later') h.later.push(() => { h.states[id] = { state: to }; });
+      });
+      if (h.svcAnswer === 'lost') throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' });
+      if (h.svcAnswer === 'no') throw { code: 'service_validation_error', message: 'Not allowed' };
+      if (h.svcAnswer === 'mode') throw Object.assign(new Error('Organize only'), { code: 'not_allowed' });
+    },
     flowRead: async () => (h.flowFails ? null : { values: { state: '{{ 1 }}' } }),
     flowWrite: async (id, body) => { h.calls.push(['flowWrite', id]); return {}; },
   };
@@ -69,7 +83,8 @@ function home() {
       return null;
     },
   };
-  h.rec = () => new Recorder(w, link, { state: (id) => h.states[id] });
+  // (the clock waited on: what was to come later comes)
+  h.rec = () => new Recorder(w, link, { state: (id) => h.states[id], pause: async () => { h.waits++; h.later.splice(0).forEach((f) => f()); } });
   return h;
 }
 
@@ -117,6 +132,61 @@ function home() {
     let refused = null;
     try { await r.service('light', 'turn_on', {}, { entity_id: 'light.a' }); } catch (e) { refused = e.message; }
     check('what it can\'t take back it refuses, before anything is written', /can't take back light\.turn_on/.test(refused || '') && !h.calls.some((c) => c[1] === 'turn_on' && c[2] === 'light.a'), refused);
+  }
+  {
+    // (0.37.1, N30, N40) what's recorded of a group switched is what each did, whatever the answer was
+    const three = () => { const h = home(); h.states = { 'automation.x': { state: 'on' }, 'automation.y': { state: 'on' }, 'automation.z': { state: 'on' } }; return h; };
+    const ids = ['automation.x', 'automation.y', 'automation.z'];
+    const go = async (h) => { const r = h.rec(); let e = null; try { await r.service('automation', 'turn_off', {}, { entity_id: ids }); } catch (x) { e = x; } return { r, e }; };
+    {
+      const h = three(); h.svcAnswer = 'lost';
+      const { r, e } = await go(h);
+      check('0.37.1 automations switched and the answer lost: a step all the same, and said to be unsure', r.steps.length === 1 && !!e && e.code === 'unknown_outcome' && e.switched.length === 3 && r.switches[0].switched.length === 3, e && e.message);
+      h.svcAnswer = 'ok';
+      await r.undo();
+      check('0.37.1 ... its undo turns them back on', ids.every((id) => h.states[id].state === 'on'), h.states);
+    }
+    {
+      const h = three(); h.svcAnswer = 'lost'; h.svc = () => 'stay';
+      const { r, e } = await go(h);
+      check('0.37.1 the answer lost and nothing switched (yet): still a step, unsure, and the state looked at for a while', r.steps.length === 1 && e.code === 'unknown_outcome' && e.switched.length === 0 && h.waits >= 10, { waits: h.waits, e: e && e.message });
+      check('0.37.1 ... which checks as unchanged while nothing has switched, and not once one has', (await r.unchanged('undo')) && ((h.states['automation.x'] = { state: 'off' }), !(await r.unchanged('undo'))), null);
+    }
+    {
+      const h = three(); h.svcAnswer = 'no'; h.svc = () => 'stay';
+      const { r, e } = await go(h);
+      check('0.37.1 Home Assistant said no and nothing switched: the error, no step', r.steps.length === 0 && !!e && e.code === 'service_validation_error', e);
+    }
+    {
+      const h = three(); h.svcAnswer = 'mode'; h.svc = () => 'stay';
+      const { r, e } = await go(h);
+      check('0.37.1 refused before anything was sent: no step, and no waiting', r.steps.length === 0 && e.code === 'not_allowed' && h.waits === 0, { waits: h.waits });
+    }
+    {
+      const h = three(); h.svcAnswer = 'no'; h.svc = (id) => (id === 'automation.x' ? 'switch' : 'stay');
+      const { r, e } = await go(h);
+      check('0.37.1 an error with one of three switched: a step for what did, the error with which', r.steps.length === 1 && e.code === 'service_validation_error' && e.switched.join() === 'automation.x' && e.not.length === 2, e && e.message);
+      h.svcAnswer = 'ok'; h.svc = null;
+      await r.undo();
+      check('0.37.1 ... undone, that one is on again', h.states['automation.x'].state === 'on', h.states);
+    }
+    {
+      const h = three(); h.svc = (id) => (id === 'automation.z' ? 'later' : 'switch');
+      const { r, e } = await go(h);
+      check('0.37.1 a state that comes a moment after the answer is waited for', !e && r.switches[0].switched.length === 3 && r.switches[0].not.length === 0 && h.waits >= 1 && h.waits < 5, { waits: h.waits, sw: r.switches });
+    }
+    {
+      const h = three(); h.svc = (id) => (id === 'automation.z' ? 'stay' : 'switch');
+      const { r, e } = await go(h);
+      check('0.37.1 answered, and one of three never switched: said, with the step recording what is so', !e && r.switches[0].not.join() === 'automation.z' && r.steps[0].after['automation.z'] === 'on' && (await r.unchanged('undo')), r.switches);
+    }
+    {
+      const h = three(), r = h.rec();
+      const p = r.saveConfig('automation', '1', { id: '1', alias: 'After' });
+      const during = r.busy;
+      await p;
+      check('0.37.1 a recorder says while a write is in hand, and when it has been made a step', during === 1 && r.busy === 0 && r.stepped === false && (r.step({ label: 'f', text: 't' }), r.stepped === true), { during });
+    }
   }
   {
     const h = home(), r = h.rec();
@@ -211,8 +281,10 @@ function home() {
   const w = {
     flowCreate: async (handler, step, body) => { const id = 'e' + (++n); entries.push({ entry_id: id, domain: handler, body: typeof body === 'function' ? body([]) : body }); return { type: 'create_entry', result: { entry_id: id } }; },
     deleteEntry: async (id) => { entries = entries.filter((e) => e.entry_id !== id); },
+    flowRead: async (id) => { const e = entries.find((x) => x.entry_id === id); return e ? { values: Object.assign({}, e.body) } : null; },
   };
-  const link = { ask: async (m) => (m.type === 'config_entries/get' ? entries.filter((e) => e.domain === m.domain) : null) };
+  let listFails = false;
+  const link = { ask: async (m) => { if (m.type === 'config_entries/get' && listFails) throw Object.assign(new Error('time out'), { code: 'timeout' }); return m.type === 'config_entries/get' ? entries.filter((e) => e.domain === m.domain) : null; } };
   const r = new Recorder(w, link);
   await r.flowCreate('template', 'sensor', () => ({ name: 'Door open' }));
   check('flowCreate: made, and unchanged since', entries.length === 1 && await r.unchanged('undo'), entries);
@@ -220,6 +292,149 @@ function home() {
   check('... Undo deletes the entry it made', entries.length === 0 && await r.unchanged('redo'), entries);
   await r.redo();
   check('... Redo makes it again from the same answers, and checks it by its new entry', entries.length === 1 && entries[0].entry_id === 'e2' && entries[0].body.name === 'Door open' && r.steps[0].id === 'e2' && await r.unchanged('undo'), entries);
+  // (0.37.1, a third review: 13) its settings changed since: a change, Undo asks
+  entries[0].body = { name: 'Door open', state: 'edited elsewhere' };
+  check('0.37.1 a third review: a setup-flow helper made, then edited elsewhere, is a change', !(await r.unchanged('undo')), entries);
+  entries[0].body = { name: 'Door open' };
+  await r.undo();
+  listFails = true;
+  let said = null;
+  try { await r.unchanged('redo'); } catch (e) { said = e.code; }
+  check('0.37.1 a third review: a list of entries that couldn\'t be read is no answer (not "gone", so no second one is made)', said === 'unreadable', said);
+  listFails = false;
+})();
+
+// (0.37.1, a third review: 13) a helper made is compared as it was made, not only whether it is there
+(async () => {
+  let item = { id: 'x', name: 'A' };
+  const rec = new Recorder({ helper: async () => item }, { ask: async () => [item] });
+  await rec.helper('input_boolean', 'create', { name: 'A' });
+  const same = await rec.unchanged('undo');
+  item = { id: 'x', name: 'B' };
+  check('0.37.1 a third review: a helper made, renamed elsewhere since, is a change (Undo asks before deleting it)', same && !(await rec.unchanged('undo')), item);
+  let fail = false;
+  const rec2 = new Recorder({ helper: async () => ({ id: 'y', name: 'C' }) }, { ask: async () => { if (fail) throw Object.assign(new Error('lost'), { code: 'timeout' }); return []; } });
+  await rec2.helper('input_boolean', 'create', { name: 'C' });
+  fail = true;
+  let said = null;
+  try { await rec2.unchanged('undo'); } catch (e) { said = e.code; }
+  check('0.37.1 a third review: ... a list that couldn\'t be read says so (not "gone", not "as made")', said === 'unreadable', said);
+})();
+
+// (0.37.1, a third review: 14) a setup-flow helper's settings written, the answer lost
+(async () => {
+  const mk = (apply) => {
+    const h = { values: { a: 1, b: 2 }, fails: false, lost: true };
+    const w = { flowRead: async () => (h.fails ? null : { values: Object.assign({}, h.values) }), flowWrite: async (id, body) => { if (!h.lost) { Object.assign(h.values, body); return {}; } h.lost = false; if (apply) Object.assign(h.values, body); throw Object.assign(new Error('time out'), { code: 'timeout' }); } };
+    return { h, r: new Recorder(w, {}) };
+  };
+  {
+    const { h, r } = mk(true);
+    let said = 'none';
+    try { await r.flowWrite('e1', { a: 5 }); } catch (e) { said = e.code; }
+    const st = r.steps[0];
+    check('0.37.1 a third review: settings written but the answer lost: a step, and done (they read back as asked)', said === 'none' && r.steps.length === 1 && st.after && st.after.a === 5 && h.values.a === 5, { said, steps: r.steps.length });
+    await r.undo();
+    check('0.37.1 a third review: ... Undo puts back what was there', h.values.a === 1, h.values);
+  }
+  {
+    const { r } = mk(false);
+    let said = 'none';
+    try { await r.flowWrite('e1', { a: 5 }); } catch (e) { said = e.code; }
+    check('0.37.1 a third review: not written, the answer lost: the error, no step', said === 'timeout' && r.steps.length === 0, { said, steps: r.steps.length });
+  }
+  {
+    const { h, r } = mk(true);
+    const w = r.w, write = w.flowWrite;
+    w.flowWrite = async (id, body) => { try { await write(id, body); } finally { h.fails = true; } };
+    let said = 'none';
+    try { await r.flowWrite('e1', { a: 5 }); } catch (e) { said = e.code; }
+    check('0.37.1 a third review: the answer lost and the read after failing: a step, and not known (said)', said === 'unknown_outcome' && r.steps.length === 1, { said, steps: r.steps.length });
+    // (0.37.1, a fourth review: 14) read back now, the write landed: Undo's check holds, and Undo puts back what was there
+    h.fails = false;
+    const ok = await r.unchanged('undo');
+    check('0.37.1 a fourth review (14): the answer lost, the read failing, then read as asked: Undo may go ahead', ok === true, { ok, values: h.values });
+  }
+  // (0.37.1, a fourth review: 14) the answer lost while another editor saved a third value: not the request, so
+  // automatic Undo is refused (it put 1 back over the other editor's 3)
+  for (const fn of [false, true]) {
+    const h = { values: { a: 1, b: 2 } };
+    let calls = 0;
+    const w = {
+      flowRead: async () => ({ values: Object.assign({}, h.values) }),
+      flowWrite: async (id, body) => { const v = typeof body === 'function' ? body([{ name: 'a' }, { name: 'b' }]) : body; if (++calls === 1) { h.values = { a: 3, b: 2 }; throw Object.assign(new Error('time out'), { code: 'timeout' }); } Object.assign(h.values, v); return {}; },
+    };
+    const r = new Recorder(w, {});
+    let said = 'none';
+    try { await r.flowWrite('e1', fn ? () => ({ a: 2 }) : { a: 2 }); } catch (e) { said = e.code; }
+    const ok = await r.unchanged('undo');
+    const how = fn ? ' (answers built from the form)' : '';
+    check('0.37.1 a fourth review (14): the answer lost and another editor\'s value read back: not known, and Undo\'s check refuses' + how, said === 'unknown_outcome' && r.steps.length === 1 && ok === false && h.values.a === 3, { said, ok, values: h.values, after: r.steps[0] && r.steps[0].after });
+    // the request as it was: the step stands for 2
+    check('0.37.1 a fourth review (14): ... the step stands for what was asked, never for what was found' + how, !!r.steps[0] && r.steps[0].after.a === 2 && r.steps[0].after.b === 2, r.steps[0] && r.steps[0].after);
+  }
+  {
+    // answers never built (the form didn't open): nothing was sent, no step
+    let reads = 0;
+    const r = new Recorder({ flowRead: async () => { if (++reads > 1) throw new Error('no answer'); return { values: { a: 1 } }; }, flowWrite: async () => { throw Object.assign(new Error('time out'), { code: 'timeout' }); } }, {});
+    let said = 'none';
+    try { await r.flowWrite('e1', () => ({ a: 2 })); } catch (e) { said = e.code; }
+    check('0.37.1 a fourth review (14): the form never opened (no answers built), the read after failing too: the error, no step', said === 'timeout' && r.steps.length === 0, { said, steps: r.steps.length });
+  }
+})();
+
+// (0.37.1, a fifth review: 14) what is read back stands for the step only when all of it is this write's, on both
+// replies: another editor's value written before the read, or a field this write left out that they set, is theirs,
+// and Undo asks (it put the whole old form back over theirs). Unchanged, Undo goes ahead
+(async () => {
+  // how the form is written: an options form clears what it isn't given (clears: false keeps it)
+  const mk = (start, { lost = false, between = null, clears = true } = {}) => {
+    const h = { cur: JSON.parse(JSON.stringify(start)), writes: 0 };
+    const w = {
+      flowRead: async () => ({ values: JSON.parse(JSON.stringify(h.cur)) }),
+      flowWrite: async (id, body) => {
+        const v = typeof body === 'function' ? body([]) : body;
+        h.writes++;
+        h.cur = clears ? JSON.parse(JSON.stringify(v)) : Object.assign({}, h.cur, JSON.parse(JSON.stringify(v)));
+        if (h.writes === 1 && between) between(h);
+        if (h.writes === 1 && lost) throw Object.assign(new Error('time out'), { code: 'timeout' });
+        return { result: 'ok' };
+      },
+    };
+    return { h, r: new Recorder(w, {}) };
+  };
+  for (const lost of [false, true]) {
+    const how = lost ? ' (no answer came)' : ' (the answer came)';
+    // another editor's value in the field written, before the read
+    {
+      const { h, r } = mk({ a: 1 }, { lost, between: (x) => { x.cur = { a: 3 }; } });
+      try { await r.flowWrite('e', { a: 2 }); } catch (e) { /* not known */ }
+      const ok = await r.unchanged('undo');
+      if (ok) await r.undo();
+      check('0.37.1 a fifth review (14): another editor\'s value written before the read: Undo asks, and theirs stays' + how, ok === false && h.cur.a === 3, { ok, cur: h.cur, after: r.steps[0] && r.steps[0].after });
+    }
+    // a field left out of the write (an empty unit) that another editor set before the read
+    {
+      const { h, r } = mk({ state: '{{ 1 }}', unit_of_measurement: 'W' }, { lost, between: (x) => { x.cur = Object.assign({}, x.cur, { unit_of_measurement: 'kW' }); } });
+      try { await r.flowWrite('e', () => ({ state: '{{ 2 }}' })); } catch (e) { /* not known */ }
+      const ok = await r.unchanged('undo');
+      if (ok) await r.undo();
+      check('0.37.1 a fifth review (14): a field left out that another editor set before the read: Undo asks, and their kW stays' + how, ok === false && h.cur.unit_of_measurement === 'kW', { ok, cur: h.cur });
+    }
+    // the controls: nothing between, the field cleared by leaving it out, or kept by a form that keeps it
+    for (const clears of [true, false]) {
+      const { h, r } = mk({ state: '{{ 1 }}', unit_of_measurement: 'W' }, { lost, clears });
+      let said = 'none';
+      try { await r.flowWrite('e', () => ({ state: '{{ 2 }}' })); } catch (e) { said = e.code; }
+      const ok = await r.unchanged('undo');
+      if (ok) await r.undo();
+      check('0.37.1 a fifth review (14): ... nothing between' + (clears ? ', the field left out cleared' : ', the field left out kept') + ': done, and Undo puts the old settings back' + how, said === 'none' && ok === true && h.cur.state === '{{ 1 }}' && h.cur.unit_of_measurement === 'W', { said, ok, cur: h.cur });
+    }
+  }
+  // a folded section, looked into the same way
+  const fits = flowFits;
+  check('0.37.1 a fifth review (14): a folded section: a field left out of it cleared is this write\'s; one someone set is not',
+    fits({ s: 'b', adv: { x: 1 } }, { s: 'b', adv: { x: 1 } }, { s: 'a', adv: { x: 0, y: 2 } }) && fits({ s: 'b', adv: { x: 1, y: 2 } }, { s: 'b', adv: { x: 1 } }, { s: 'a', adv: { x: 0, y: 2 } }) && !fits({ s: 'b', adv: { x: 1, y: 5 } }, { s: 'b', adv: { x: 1 } }, { s: 'a', adv: { x: 0, y: 2 } }) && fits({ s: 'b', u: '' }, { s: 'b', u: '' }, { s: 'a', u: 'W' }) && fits({ s: 'b' }, { s: 'b', u: '' }, { s: 'a', u: 'W' }));
 })();
 
 // 0.22.2 edge cases
@@ -238,7 +453,9 @@ function home() {
     await r.service('automation', 'turn_off', {}, { entity_id: ['automation.x', 'automation.z'] });
     const ok = await r.unchanged('undo');
     await r.undo();
-    check('automations turned off: one unavailable isn\'t a change somewhere else, and only the others go back', ok && h.states['automation.x'].state === 'on' && !h.calls.some((c) => c[1] === 'turn_on' && c[2].includes('automation.z')), { ok, calls: h.calls });
+    // (0.37.3) nor one that didn't switch: it was neither on nor off, so it was never asked to be (Pause said it partly)
+    const sw = r.switches[0] || { not: ['?'] };
+    check('automations turned off: one unavailable isn\'t a change somewhere else, and only the others go back', ok && h.states['automation.x'].state === 'on' && !h.calls.some((c) => c[1] === 'turn_on' && c[2].includes('automation.z')) && sw.not.length === 0, { ok, calls: h.calls, sw });
   }
   {
     const h = home(), r = h.rec();

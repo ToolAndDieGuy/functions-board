@@ -36,3 +36,36 @@ async def test_revisions_saved_inside_the_data(hass: HomeAssistant, hass_storage
     assert stored["version"] == 1 and stored["minor_version"] == 2
     assert stored["data"]["revs"] == {"garage": 1}
     assert stored["data"]["layouts"] == {"garage": {"nodes": {}}}
+
+
+async def test_a_write_that_fails_any_way_is_write_failed(hass: HomeAssistant, monkeypatch) -> None:
+    """(0.37.1b5) Home Assistant's store logs a disk error and carries on, but lets anything else through: either way
+    save_now says WriteFailed, so a caller's rollback (which catches that) runs, and nothing is noted as failed after."""
+    import pytest  # noqa: PLC0415
+
+    from homeassistant.helpers.storage import Store  # noqa: PLC0415
+
+    from custom_components.functions_board.storage import Kept, WriteFailed  # noqa: PLC0415
+
+    kept = Kept(hass, "probe_write")
+
+    async def boom(self, data):
+        raise RuntimeError("the disk went away")
+
+    monkeypatch.setattr(Store, "_async_write_data", boom)
+    with pytest.raises(WriteFailed, match="the disk went away"):
+        await kept.save_now({"a": 1})
+    assert kept.store.failed is None
+
+
+async def test_revisions_read_are_whole_numbers(hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client) -> None:
+    """(0.37.1b5) a layout's revision that isn't a whole number of none or more (true, -3) is read as none, as the
+    functions list's is: a board writing at revision 0 isn't refused over it."""
+    hass_storage["functions_board"] = {"version": 1, "minor_version": 2, "key": "functions_board",
+        "data": {"functions": ["a", "b", "c"], "layouts": {}, "revs": {"a": True, "b": -3, "c": 4}, "fn_rev": 2}}
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "functions_board", {})
+    await hass.async_block_till_done()
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/get"})
+    assert (await ws.receive_json())["result"]["revs"] == {"c": 4}

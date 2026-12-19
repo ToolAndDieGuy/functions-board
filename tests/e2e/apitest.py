@@ -146,7 +146,9 @@ async def main():
         if entry_id:
             async with s.post(BASE + "/api/config/config_entries/options/flow", json={"handler": entry_id}, headers=H) as r:
                 of = await r.json()
-            check("options flow shows the form", of.get("type") == "form" and {x["name"] for x in of.get("data_schema", [])} == {"mode", "card"}, of)
+            check("options flow shows the form", of.get("type") == "form" and {x["name"] for x in of.get("data_schema", [])} == {"mode", "card", "on_delete"}, of)
+            od = next((x for x in of.get("data_schema", []) if x.get("name") == "on_delete"), {})
+            check("0.37.1b4 options: on deleting, Keep the board's data is the default", od.get("default") == "keep" and (od.get("selector") or {}).get("select", {}).get("options") == ["keep", "delete"], od)
             async with s.post(BASE + f"/api/config/config_entries/options/flow/{of.get('flow_id')}", json={"mode": "full", "card": True}, headers=H) as r:
                 of2 = await r.json()
             await asyncio.sleep(2)
@@ -269,8 +271,9 @@ async def main():
         await asyncio.sleep(3.5)
         sp = os.path.join(HA_CONFIG, ".storage", "functions_board")
         stored = json.load(open(sp)) if os.path.exists(sp) else {}
-        body = {k: v for k, v in (stored.get("data") or {}).items() if k != "revs"}
-        ok = body == data and stored.get("minor_version") == 2 and "revs" in (stored.get("data") or {})
+        # (0.37.1: the functions list's revision is kept there too, with the list it counts)
+        body = {k: v for k, v in (stored.get("data") or {}).items() if k not in ("revs", "fn_rev")}
+        ok = body == data and stored.get("minor_version") == 2 and "revs" in (stored.get("data") or {}) and isinstance((stored.get("data") or {}).get("fn_rev"), int)
         check("store persisted to .storage/functions_board (version 1.2, with revisions)", ok, json.dumps(stored)[:300])
 
         # ---- non-admin user ----
@@ -308,6 +311,8 @@ async def main():
             check("delete entry removes panel", "functions" not in p, d)
             g2 = await ws.call(type="functions_board/get")
             check("data survives entry removal (store kept)", g2.get("success") and g2["result"]["data"] == data, g2)
+            w2 = await ws.call(type="functions_board/set_functions", functions=["after_delete"])
+            check("0.37.1b4 once deleted, a page left open can't change the board's data", not w2.get("success") and w2.get("error", {}).get("code") == "not_set_up", w2)
             async with s.post(BASE + "/api/config/config_entries/flow", json={"handler": "functions_board"}, headers=H) as r:
                 f = await r.json()
             async with s.post(BASE + f"/api/config/config_entries/flow/{f['flow_id']}", json={}, headers=H) as r:
@@ -315,6 +320,41 @@ async def main():
             await asyncio.sleep(1)
             p = (await ws.call(type="get_panels"))["result"]
             check("re-add restores panel", "functions" in p and f2.get("type") == "create_entry", f2)
+            # (0.37.1b4) deleted with "Delete the board's data": every store under its name goes, and added back it starts afresh
+            eid2 = (f2.get("result") or {}).get("entry_id")
+            async with s.post(BASE + "/api/config/config_entries/options/flow", json={"handler": eid2}, headers=H) as r:
+                of = await r.json()
+            async with s.post(BASE + f"/api/config/config_entries/options/flow/{of.get('flow_id')}", json={"mode": "organise", "card": False, "on_delete": "delete"}, headers=H) as r:
+                of3 = await r.json()
+            w3 = await ws.call(type="functions_board/set_functions", functions=["kept_till_deleted"])
+            before = sorted(n for n in os.listdir(os.path.join(HA_CONFIG, ".storage")) if n == "functions_board" or n.startswith("functions_board."))
+            async with s.delete(BASE + f"/api/config/config_entries/entry/{eid2}", headers=H) as r:
+                d = await r.json()
+            await asyncio.sleep(1.5)
+            after = sorted(n for n in os.listdir(os.path.join(HA_CONFIG, ".storage")) if n == "functions_board" or n.startswith("functions_board."))
+            g3 = await ws.call(type="functions_board/get")
+            check("0.37.1b4 deleted with its data: no functions_board store is left, and what the board holds is empty",
+                  of3.get("type") == "create_entry" and w3.get("success") and "functions_board" in before and after == [] and g3.get("success") and not g3["result"]["data"].get("functions")
+                  and not os.path.isdir(os.path.join(HA_CONFIG, ".cache", "functions_board")), {"before": before, "after": after, "get": g3.get("result"), "d": d})
+            async with s.post(BASE + "/api/config/config_entries/flow", json={"handler": "functions_board"}, headers=H) as r:
+                f = await r.json()
+            async with s.post(BASE + f"/api/config/config_entries/flow/{f['flow_id']}", json={}, headers=H) as r:
+                f2 = await r.json()
+            await asyncio.sleep(1)
+            p = (await ws.call(type="get_panels"))["result"]
+            murl3 = ((p.get("functions") or {}).get("config", {}).get("_panel_custom") or {}).get("module_url")
+            async with s.get(BASE + (murl3 or "/missing")) as r:
+                served = r.status
+            check("0.37.1b4 added back after that: the page is there and served", "functions" in p and f2.get("type") == "create_entry" and served == 200, [f2.get("type"), murl3, served])
+            # the template watch made afresh listens again: it notes the automations there are (10 s after it starts), as
+            # one started with Home Assistant has by now (the suites after this one read it)
+            tw = {}
+            for _ in range(40):
+                tw = (await ws.call(type="functions_board/template_watch")).get("result") or {}
+                if tw.get("autos"):
+                    break
+                await asyncio.sleep(0.5)
+            check("0.37.1b4 added back after that: the template watch starts again and notes the automations", bool(tw.get("autos")), list(tw.get("autos") or {})[:3])
             # reset store for the UI test
             await ws.call(type="functions_board/set", data={"v": 1, "functions": [], "layouts": {}})
         await ws.ws.close()
