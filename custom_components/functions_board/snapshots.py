@@ -65,6 +65,13 @@ def _hash(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()[:24]
 
 
+def _digest(items: dict[str, Any]) -> tuple[dict[str, bytes], dict[str, str], str]:
+    """Each item written one way, its hash, and the snapshot's print (the hashes of everything in it)."""
+    canon = {k: _canon(v) for k, v in items.items()}
+    hmap = {k: _hash(c) for k, c in canon.items()}
+    return canon, hmap, _hash("\n".join(f"{k}={h}" for k, h in sorted(hmap.items())).encode("utf-8"))
+
+
 def _clean_keep(val: Any, default: int) -> int:
     if isinstance(val, bool) or not isinstance(val, int) or not (MIN_SNAP_KEEP <= val <= MAX_SNAP_KEEP):
         return default
@@ -333,11 +340,11 @@ class Snapshots:
                 return None, False, "unknown_token"
             items.update(self._pending.pop(token)["items"])
         items.update(own)
-        canon = {k: _canon(v) for k, v in items.items()}
+        # (0.37.1b3) written out and hashed in a worker: a whole home's configuration (up to 40 MB) held Home
+        # Assistant's event loop for as long as it took
+        canon, hmap, print_ = await self.hass.async_add_executor_job(_digest, items)
         if sum(len(c) for c in canon.values()) > MAX_SNAP_BYTES:
             return None, False, "too_large"
-        hmap = {k: _hash(c) for k, c in canon.items()}
-        print_ = _hash("\n".join(f"{k}={h}" for k, h in sorted(hmap.items())).encode("utf-8"))
         kinds: dict[str, int] = {}
         for k in hmap:
             kind = k.split(":", 1)[0]

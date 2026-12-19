@@ -1,4 +1,4 @@
-import { namesId, identify, isNotFound, sameIdentity, verBehaves, platformOf, OFF_LIMIT, VERSION, HEALTH_ADDR, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
+import { RENDER_SECS, namesId, identify, isNotFound, sameIdentity, verBehaves, platformOf, OFF_LIMIT, VERSION, HEALTH_ADDR, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -3765,6 +3765,9 @@ export class FunctionsBoard extends HTMLElement {
       const s = this._sbx.eng.get(k);
       return s ? { entity_id: k, state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated, context: {} } : undefined;
     }
+    // (0.37.1b3) with a time limit: Home Assistant tries the template in a worker first and refuses one slower than
+    // that. Without one it renders on its own event loop, and a slow template (one typed in Template Studio, say)
+    // stopped all of Home Assistant until it was done
     _renderRaw(template, variables) {
       if (!this._clock.running || !this.isConnected) return Promise.reject(new Error('stopped'));
       return new Promise((res, rej) => {
@@ -3776,7 +3779,7 @@ export class FunctionsBoard extends HTMLElement {
           if (!this._clock.running || !this.isConnected) { fin(rej, new Error('stopped')); return; }
           if (m && m.error) { if (m.level !== 'WARNING') fin(rej, new Error(String(m.error))); return; }
           fin(res, m ? m.result : null);
-        }, { type: 'render_template', template, variables, strict: false, report_errors: true }).then((u) => { if (done || !this._clock.running || !this.isConnected) dropOnce(u); return u; }).catch((e) => { fin(rej, new Error((e && (e.message || e.code)) || 'error')); return null; });
+        }, { type: 'render_template', template, variables, strict: false, report_errors: true, timeout: RENDER_SECS }).then((u) => { if (done || !this._clock.running || !this.isConnected) dropOnce(u); return u; }).catch((e) => { fin(rej, new Error((e && (e.message || e.code)) || 'error')); return null; });
       });
     }
     _fitK(R) { const a = this._flowArea(); return Math.min((a.W - 2 * a.pad) / Math.max(1, R.x1 - R.x0), (a.H - 2 * a.pad) / Math.max(1, R.y1 - R.y0)); }
@@ -4304,12 +4307,14 @@ export class FunctionsBoard extends HTMLElement {
       // config still names what it would use once it is turned back on: read too, and one that can't be is counted
       // as not read (so nothing is said to be unused on a look that missed it)
       const dormant = o.cfg ? [] : (this._ents || []).filter((e) => /^(automation|script)\./.test(e.entity_id) && e.disabled_by && !this._hass.states[e.entity_id]);
-      const ids = this._logicIds().concat(dormant.map((e) => e.entity_id));
-      const cfgs = await Promise.all(this._logicIds().map((e) => (o.cfg ? o.cfg(e) : this._liveConfig(e))).concat(dormant.map((e) => this._dormantConfig(e))));
+      // (0.37.1b3) the live ones counted once, before the wait: counted again after it, one added or removed
+      // meanwhile moved the line between live and dormant by one
+      const liveIds = this._logicIds(), nLive = liveIds.length;
+      const ids = liveIds.concat(dormant.map((e) => e.entity_id));
+      const cfgs = await Promise.all(liveIds.map((e) => (o.cfg ? o.cfg(e) : this._liveConfig(e))).concat(dormant.map((e) => this._dormantConfig(e))));
       if (!live()) return null;
       const known = (x) => this._known(x);
       // (0.37.1b2) dormant: turned off in the registry; what it uses counts as used, but it is no source of problems
-      const nLive = this._logicIds().length;
       const logic = ids.map((e, i) => ({ id: e, cfg: cfgs[i] || null, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], dormant: i >= nLive }));
       await this._reachPrep(logic.flatMap((x) => x.refs));
       if (!live()) return null;

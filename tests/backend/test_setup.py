@@ -98,6 +98,35 @@ async def test_static_file_served(hass: HomeAssistant, hass_client) -> None:
     assert len(loader_text.encode("utf-8")) < 4096 and "is_admin" in loader_text
 
 
+async def test_static_files_sent_gzipped(hass: HomeAssistant, hass_client) -> None:
+    """0.37.1b3: the page's modules go out gzipped to a browser that accepts it (2.9 MB as they are), and as they are
+    to one that doesn't."""
+    import gzip  # noqa: PLC0415
+
+    import shutil  # noqa: PLC0415
+
+    import custom_components.functions_board as fb  # noqa: PLC0415
+
+    # (a copy left by an earlier run would already have them)
+    shutil.rmtree(hass.config.cache_path(fb.DOMAIN), ignore_errors=True)
+    await _setup(hass)
+    client = await hass_client()
+    base = hass.data[fb.DATA_KEY].module_url.rsplit("/", 1)[0]
+    plain = (fb.FRONTEND_DIR / "lib" / "i18n.js").read_bytes()
+    zipped = await client.get(base + "/lib/i18n.js", headers={"Accept-Encoding": "gzip"}, auto_decompress=False)
+    assert zipped.status == 200 and zipped.headers.get("Content-Encoding") == "gzip"
+    body = await zipped.read()
+    assert len(body) < len(plain) / 2 and gzip.decompress(body) == plain
+    assert "javascript" in zipped.headers["Content-Type"]
+    as_is = await client.get(base + "/lib/i18n.js", headers={"Accept-Encoding": "identity"})
+    assert as_is.status == 200 and "Content-Encoding" not in as_is.headers and await as_is.read() == plain
+    # every module has its copy, and nothing else gets one
+    copy = Path(hass.config.cache_path(fb.DOMAIN)) / base.rsplit("/", 1)[1]
+    mods = [p for p in copy.rglob("*.js")]
+    assert mods and all(p.with_name(p.name + ".gz").is_file() for p in mods)
+    assert not list(copy.rglob("*.gz.gz"))
+
+
 async def test_static_served_from_its_snapshot_until_restart(hass: HomeAssistant, hass_client, tmp_path, monkeypatch) -> None:
     """0.16.2: files replaced on disk (a HACS update before the restart) don't change what the old address serves.
 

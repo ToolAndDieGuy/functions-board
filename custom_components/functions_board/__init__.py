@@ -15,6 +15,7 @@ always through Home Assistant's own APIs and always after showing what changes.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import gzip
 import hashlib
 from pathlib import Path
 import shutil
@@ -59,6 +60,8 @@ from .const import (
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
+# the files given a gzipped copy in the cache folder (0.37.1b3)
+COMPRESS = (".js", ".css", ".json", ".svg")
 
 
 async def _migrate_board(old_major_version: int, old_minor_version: int, old_data: Any) -> dict[str, Any]:
@@ -186,6 +189,15 @@ def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
             (part / rel).parent.mkdir(parents=True, exist_ok=True)
             (part / rel).write_bytes(body)
         part.replace(dest)
+    # (0.37.1b3) a gzipped copy beside each, which Home Assistant's server sends a browser that accepts it: the page's
+    # modules are a third the size to download (2.9 MB as they are). Made where missing, so a copy from before has them
+    # too; each written beside and moved into place, so one is never served half written
+    for rel, body in files.items():
+        gz = dest / f"{rel}.gz"
+        if rel.endswith(COMPRESS) and not gz.is_file():
+            tmp = dest / f"{rel}.gz.part"
+            tmp.write_bytes(gzip.compress(body, 9, mtime=0))
+            tmp.replace(gz)
     for old in cache.iterdir():
         if old.name not in keep | {digest}:
             shutil.rmtree(old, ignore_errors=True)

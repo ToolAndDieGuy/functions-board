@@ -197,7 +197,7 @@ Assistant.
 
 ## Install
 
-You need Home Assistant **2026.11** or newer and an administrator account (the page only appears for
+You need Home Assistant **2026.11.1** or newer and an administrator account (the page only appears for
 administrators, because reading automation configs and changing labels needs admin rights).
 
 ### With the Marketplace

@@ -534,3 +534,24 @@ async def test_no_one_reads_a_snapshot_before_it_is_kept(hass: HomeAssistant, ha
         assert res["success"] and after == [res["result"]["snapshot"]["id"]], (res, after)
     else:
         assert not res["success"] and after == [first], (res, after)
+
+
+async def test_a_snapshot_is_hashed_off_the_event_loop(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """0.37.1b3: a whole home's configuration is written out and hashed in a worker, never on Home Assistant's event
+    loop (a large one held it for as long as that took)."""
+    import threading  # noqa: PLC0415
+
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    loop_thread = threading.get_ident()
+    where: list[bool] = []
+    real = snapmod._digest  # noqa: SLF001
+
+    def digest(items):
+        where.append(threading.get_ident() == loop_thread)
+        return real(items)
+
+    monkeypatch.setattr(snapmod, "_digest", digest)
+    res = await _take(ws, {**AUTO, **HELPER}, reason="named", name="Off the loop")
+    assert res["success"], res
+    assert where == [False]

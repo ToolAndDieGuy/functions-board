@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A slow template typed in Template Studio, looked at in Explain or worked out by the sandbox could stop all of Home
+  Assistant until it was done. Each now has 3 seconds: Home Assistant tries it in the background first and refuses
+  one that takes longer.
+- The board's page downloads about a third of what it did (0.85 MB rather than 2.9 MB the first time and after each
+  update): its files are sent compressed, as Home Assistant's own pages are.
+- Home health could take one automation for another as turned off in the registry when an automation was added or
+  removed while it was looking.
+- Taking a snapshot of a large home no longer holds up Home Assistant while it's worked out.
+
+### Changed
+
+- HACS offers the board from Home Assistant 2026.11.1, the oldest version it is tested on (it said 2026.11.0).
+
 ## 0.37.1b2 (2026-12-18)
 
 **Hardening after an outside audit of 0.37.0.** Nothing new to learn: what was there works as it says, in the cases

@@ -13841,5 +13841,47 @@
   "suite": "board-regress",
   "only": "0.37.1b2 Home counts problems",
   "expect": "0.37.1b2 \\.\\.\\. and once it has started, counted at once"
+ },
+ {
+  "name": "board: a template the board renders has no time limit again (0.37.1b3)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": ", strict: false, report_errors: true, timeout: RENDER_SECS })",
+  "replace": ", strict: false, report_errors: true })",
+  "suite": "board-regress",
+  "only": "0.37.1b3 every template",
+  "expect": "a template rendered for the board has a time limit"
+ },
+ {
+  "name": "board: Home health counts the live automations again after reading their configs (0.37.1b3)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "dormant: i >= nLive }));",
+  "replace": "dormant: i >= this._logicIds().length }));",
+  "suite": "board-regress",
+  "only": "0.37.1b3 Home health tells",
+  "expect": "only the one turned off in the registry is dormant"
+ },
+ {
+  "name": "backend: the page's modules have no gzipped copies (0.37.1b3)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "        if rel.endswith(COMPRESS) and not gz.is_file():",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_static_files_sent_gzipped"
+ },
+ {
+  "name": "backend: a snapshot is hashed on the event loop again (0.37.1b3)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "canon, hmap, print_ = await self.hass.async_add_executor_job(_digest, items)",
+  "replace": "canon, hmap, print_ = _digest(items)",
+  "suite": "backend",
+  "expect": "test_a_snapshot_is_hashed_off_the_event_loop"
+ },
+ {
+  "name": "static: HACS offers a Home Assistant the weekly run doesn't test (0.37.1b3)",
+  "file": "hacs.json",
+  "find": "\"homeassistant\": \"2026.11.1\"",
+  "replace": "\"homeassistant\": \"2026.11.0\"",
+  "suite": "static",
+  "expect": "minimum Home Assistant is the one the weekly run tests"
  }
 ]

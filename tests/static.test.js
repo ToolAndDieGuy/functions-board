@@ -769,3 +769,12 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const block = (rel.match(/\n(\s+)if \[ "\$\{\{ github\.event_name \}\}" = "workflow_dispatch" \]; then\n([\s\S]*?)\n\1fi\n/g) || []).find((b) => !/refs\/heads\/main" \]; then/.test(b.split('\n')[1] || '')) || '';
   check('release.yml: by hand, from main or a branch, only a commit Validate passed on, and from main only its tip', /gh run list --workflow validate\.yml --commit "\$\(git rev-parse HEAD\)"/.test(block) && /select\(\.conclusion == "success"\)/.test(block) && /refs\/heads\/main" \] && \[ "\$\(git rev-parse origin\/main\)" != "\$\(git rev-parse HEAD\)" \]/.test(block), block);
 }
+
+// (0.37.1b3) the oldest Home Assistant HACS offers the board to is the oldest the weekly run tests (FB_HA_MIN), and the
+// docs say the same: HACS said 2026.11.0, which no run had ever tried
+{
+  const hacs = JSON.parse(fs.readFileSync(path.join(ROOT, 'hacs.json'), 'utf8')).homeassistant;
+  const min = (fs.readFileSync(path.join(ROOT, 'tests', 'setup.sh'), 'utf8').match(/^FB_HA_MIN=(\S+)$/m) || [])[1];
+  const said = ['README.md', 'docs/getting-started.md'].filter((f) => !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`Home Assistant **${min}** or newer`) && !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`Home Assistant ${min} or newer`));
+  check('hacs.json\'s minimum Home Assistant is the one the weekly run tests (FB_HA_MIN), and the README and Getting started say it', !!min && hacs === min && said.length === 0, { hacs, min, said });
+}
