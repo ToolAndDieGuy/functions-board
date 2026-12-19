@@ -1,14 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-
-- **One way to undo.** Every change the board makes to Home Assistant now goes through the same undo machinery, which
-  reads before it writes, checks before each Undo or Redo, carries on from where an Undo stopped, and follows a label or
-  category made again under a new ID. Before, making, importing and deleting functions, adding and removing pieces, a
-  setting's value, and the labels of things made by Make this a setting, Template Studio and the builders each wrote
-  their own Undo. About half of the Undo bugs found in this release were in those copies.
+## 0.37.1b6 (2026-12-19)
 
 ### Fixed
 
@@ -18,11 +10,6 @@
 - **Redo of deleting a function** took the label off anything given it since Undo. It now asks first.
 - **Redo of an import** ran the import again, so it could label other pieces than the first time. It now does exactly
   what was undone.
-
-## 0.37.1b5 (2026-12-19)
-
-### Fixed
-
 - **Undo and Redo.** Turning an automation on or off from its box can now be undone. Redo after undoing "Make this a
   setting" always said the helper had been changed somewhere else; it now makes the helper again with its value and
   the function's label. Undoing a function's delete when the list of areas couldn't be read stopped part way, and Undo
@@ -303,6 +290,11 @@ where it didn't. Changes are made to the right thing, recoveries put back what t
 something may have changed, and what the board tells you (templates not true in a while, a replay from history, a
 saved check, which automations are on, what uses something) says what it couldn't see. Two additions:
 **Replace in part** (Choose places…) and a fresh snapshot before every big change.
+- **One way to undo.** Every change the board makes to Home Assistant now goes through the same undo machinery, which
+  reads before it writes, checks before each Undo or Redo, carries on from where an Undo stopped, and follows a label or
+  category made again under a new ID. Before, making, importing and deleting functions, adding and removing pieces, a
+  setting's value, and the labels of things made by Make this a setting, Template Studio and the builders each wrote
+  their own Undo. About half of the Undo bugs found in this release were in those copies.
 - HACS offers the board from Home Assistant 2026.11.1, the oldest version it is tested on (it said 2026.11.0).
 - **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list
   you can read, copy and check again, under Not done, Not known (no answer came), Held back, Left as they are and
