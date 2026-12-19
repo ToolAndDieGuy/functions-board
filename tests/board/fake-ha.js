@@ -245,6 +245,26 @@ class FakeHA {
     }
     if (kind === 'view') return this.view(this.dark.get(page) !== false);
     if (kind === 'unsub') { this.subs.delete(`${this.pageIds.get(page)}:${m.sid}`); return null; }
+    // (0.37.1) a test can make calls go wrong: faults = [{ on(kind, m): is this the call, how, times }]
+    //   'refuse': Home Assistant says no (nothing is done; `code`, `message`)
+    //   'lost': it is done, and no answer comes (the board hears its time limit)
+    //   'dropped': it never arrives: not done, no answer
+    //   'ignored': it answers as done, and nothing is done (a Home Assistant that took it and didn't keep it)
+    // times: how many calls it applies to (all, when not given); faulted: what was hit, in order
+    if (kind === 'ws' || kind === 'api' || kind === 'svc') {
+      const f = (this.faults || []).find((x) => (x.times == null || x.times > 0) && x.on(kind, m));
+      if (f) {
+        if (f.times != null) f.times--;
+        (this.faulted || (this.faulted = [])).push({ kind, how: f.how, what: kind === 'ws' ? m.type : kind === 'api' ? `${m.method} ${m.path}` : `${m.domain}.${m.service}` });
+        if (f.how === 'refuse') throw new HAError(f.code || 'invalid_format', f.message || 'Home Assistant said no');
+        if (f.how === 'ignored') { this.calls.push(kind === 'ws' ? { kind, type: m.type, msg: m } : kind === 'api' ? { kind, method: m.method, path: m.path, body: m.body } : { kind, domain: m.domain, service: m.service, data: m.data, target: m.target }); return kind === 'api' ? { result: 'ok' } : null; }
+        if (f.how === 'lost') {
+          this.calls.push(kind === 'ws' ? { kind, type: m.type, msg: m } : kind === 'api' ? { kind, method: m.method, path: m.path, body: m.body } : { kind, domain: m.domain, service: m.service, data: m.data, target: m.target });
+          try { await (kind === 'ws' ? this.ws(m) : kind === 'api' ? this.api(m.method, m.path, m.body) : this.service(m.domain, m.service, m.data, m.target)); } catch (e) { /* what it answered is what's lost */ }
+        }
+        throw new HAError('timeout', 'no answer came');
+      }
+    }
     // (a test can hold the answer to one kind of call: gates = { '<type>': a promise }, as a slow Home Assistant would)
     if (kind === 'ws') { this.calls.push({ kind: 'ws', type: m.type, msg: m }); const g = this.gates && this.gates[m.type]; return g ? Promise.resolve(g).then(() => this.ws(m)) : this.ws(m); }
     if (kind === 'api') { this.calls.push({ kind: 'api', method: m.method, path: m.path, body: m.body }); return this.api(m.method, m.path, m.body); }
@@ -323,9 +343,23 @@ class FakeHA {
       case 'config/entity_registry/update': {
         const e = ent(m.entity_id); if (!e) throw new HAError('not_found', 'Entity not found');
         const changes = {};
+        // (0.37.1b6) categories as Home Assistant takes them: merged into what it has, a scope given null taken off
+        const had = e.categories || {};
         for (const k of ['labels', 'categories', 'name', 'icon', 'area_id', 'disabled_by', 'hidden_by', 'aliases']) if (k in m) { e[k] = clone(m[k]); changes[k] = true; }
-        if (m.categories) e.categories = Object.assign({}, e.categories || {}, m.categories);
+        if (m.categories) e.categories = Object.fromEntries(Object.entries(Object.assign({}, had, m.categories)).filter(([, v]) => v != null));
         e.modified_at = this._now() / 1000;
+        // (0.37.1) a new entity id, as Home Assistant renames one: refused when something has it
+        if (m.new_entity_id && m.new_entity_id !== e.entity_id) {
+          const old = e.entity_id, nu = m.new_entity_id;
+          if (this.entities.has(nu) || this.states.has(nu)) throw new HAError('invalid_info', 'Entity with this ID is already registered');
+          this.entities.delete(old); e.entity_id = nu; this.entities.set(nu, e);
+          const st = this.states.get(old);
+          if (st) { this.states.delete(old); this.states.set(nu, Object.assign(st, { entity_id: nu })); }
+          if (this.autoByEntity[old]) { this.autoByEntity[nu] = this.autoByEntity[old]; delete this.autoByEntity[old]; }
+          await this.push();
+          await this.emit('entity_registry_updated', { action: 'update', entity_id: nu, old_entity_id: old, changes: Object.assign(changes, { entity_id: old }) });
+          return { entity_entry: e };
+        }
         await this.emit('entity_registry_updated', { action: 'update', entity_id: e.entity_id, changes });
         return { entity_entry: e };
       }
@@ -351,7 +385,8 @@ class FakeHA {
       }
       case 'config/category_registry/list': return this.categories[m.scope] || [];
       case 'config/category_registry/create': { const c = { category_id: crypto.randomBytes(13).toString('hex').toUpperCase(), name: m.name, icon: m.icon || null, created_at: this._now() / 1000, modified_at: this._now() / 1000 }; (this.categories[m.scope] = this.categories[m.scope] || []).push(c); return c; }
-      case 'config/category_registry/delete': this.categories[m.scope] = (this.categories[m.scope] || []).filter((c) => c.category_id !== m.category_id); return null;
+      // (0.37.1b6) as Home Assistant does, what is filed under it is filed nowhere in that scope then
+      case 'config/category_registry/delete': this.categories[m.scope] = (this.categories[m.scope] || []).filter((c) => c.category_id !== m.category_id); for (const e of this.entities.values()) if ((e.categories || {})[m.scope] === m.category_id) { e.categories = Object.assign({}, e.categories); delete e.categories[m.scope]; } return null;
       case 'config/auth/list': return this.users;
       // dashboards (0.20.1: Replace lists cards that use what it replaces): the test config has only the one Home
       // Assistant makes by itself, which has no stored config
@@ -443,7 +478,21 @@ class FakeHA {
         // (an integration from before 0.37.0, updated and not yet restarted, has no such command)
         if (this.tplWatchOff) throw new HAError('unknown_command', 'Unknown command.');
         const w = this.tplWatch || {};
-        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, sensors: w.sensors || {}, autos: w.autos || {}, dismissed: w.dismissed || {} });
+        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, beat: w.beat || Date.now() / 1000, gaps: w.gaps || [], sensors: w.sensors || {}, autos: w.autos || {}, dismissed: w.dismissed || {} });
+      }
+      // (0.37.2) the template marks the board sees: one different from the kept mark starts the item's clock again
+      case 'functions_board/template_watch_marks': {
+        this._admin();
+        if (this.tplWatchOff) throw new HAError('unknown_command', 'Unknown command.');
+        const w = this.tplWatch || (this.tplWatch = {}), now = Date.now() / 1000, reset = {};
+        Object.entries(m.marks || {}).forEach(([key, sig]) => {
+          const [kind, eid] = key.split('|'), rec = ((kind === 'sensor' ? w.sensors : w.autos) || {})[eid];
+          if (!rec || rec.sig === sig) return;
+          if (rec.sig) { rec.reset = now; reset[key] = now; }
+          rec.sig = sig;
+        });
+        (this.marksSent = this.marksSent || []).push(clone(m.marks || {}));
+        return { reset };
       }
       case 'functions_board/template_watch_dismiss': {
         this._admin();
@@ -454,13 +503,20 @@ class FakeHA {
         await this.notifyStore({ what: 'tplwatch', client: m.client || '' });
         return { dismissed: clone(w.dismissed) };
       }
-      case 'functions_board/sources': this._admin(); return { sources: Object.fromEntries((m.entity_ids || []).filter((k) => this.sources[k]).map((k) => [k, clone(this.sources[k])])) };
+      case 'functions_board/sources': {
+        this._admin();
+        // (0.37.1) as the integration's schema: at most 500 entities a call (MAX_SOURCES); and those it couldn't look
+        // into (a test's sourcesUnread)
+        if ((m.entity_ids || []).length > 500) throw new HAError('invalid_format', 'length of value must be at most 500 for dictionary value @ data[\'entity_ids\']');
+        return { sources: Object.fromEntries((m.entity_ids || []).filter((k) => this.sources[k]).map((k) => [k, clone(this.sources[k])])), unread: (m.entity_ids || []).filter((k) => (this.sourcesUnread || []).includes(k)) };
+      }
       case 'functions_board/zwave_values': this._admin(); return clone(this.zwave[m.device_id] || null);
       // Template Studio (0.17.0): Home Assistant's own parse of a template, as tests/tpl/make_parsed.py recorded it for
       // the corpus (tests/tpl/corpus.json); what this Home Assistant's templates have, from the catalogue made from it
       case 'functions_board/template_parse': {
         this._admin();
-        const got = TPL_PARSED.get(m.template);
+        // (Home Assistant's Jinja reads \r\n and \r as \n before parsing: so does this)
+        const got = TPL_PARSED.get(m.template) || TPL_PARSED.get(String(m.template).replace(/\r\n?/g, '\n'));
         return got ? clone(got) : this._unknown('functions_board/template_parse of a template not in tests/tpl/corpus.json: ' + String(m.template).slice(0, 60));
       }
       case 'functions_board/template_env': {
@@ -544,7 +600,7 @@ class FakeHA {
         this._snapPrune();
         return { snapshot: clone(meta), stored: true };
       }
-      case 'functions_board/versions': this._admin(); return { versions: (this.versions[m.label] || []).map(meta), active: (this.vactive || {})[m.label] || null };
+      case 'functions_board/versions': this._admin(); if (!('label' in m)) return { labels: Object.keys(this.versions || {}).filter((l) => (this.versions[l] || []).length).sort() }; return { versions: (this.versions[m.label] || []).map(meta), active: (this.vactive || {})[m.label] || null };
       case 'functions_board/version_get': { this._admin(); const v = (this.versions[m.label] || []).find((x) => x.id === m.version_id); if (!v) throw new HAError('not_found', 'No such version'); return clone(v); }
       case 'functions_board/version_save': {
         this._admin();
@@ -580,7 +636,9 @@ class FakeHA {
         }
         const v = (this.versions[m.label] || []).find((x) => x.id === m.version_id);
         if (!v) throw new HAError('not_found', 'No such version');
-        Object.assign(v, { snapshot: clone(m.snapshot), print: m.print, size: Buffer.byteLength(JSON.stringify(m.snapshot)), at: this._now(), by: this.owner().name, auto: false });
+        // (0.37.1, a third review: 23) at the version as it was seen; (24) its description with it
+        if (m.expect_at != null && v.at !== m.expect_at) throw new HAError('stale', 'Someone saved over this version since you opened it: nothing was written over theirs');
+        Object.assign(v, { snapshot: clone(m.snapshot), print: m.print, size: Buffer.byteLength(JSON.stringify(m.snapshot)), at: Math.max(this._now(), (v.at || 0) + 1), by: this.owner().name, auto: false }, m.desc != null ? { desc: m.desc } : {});
         (this.vactive = this.vactive || {})[m.label] = { id: v.id, print: m.print };
         await this.notifyStore({ what: 'versions', label: m.label, client: m.client || '' });
         return meta(v);

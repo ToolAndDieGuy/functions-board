@@ -36,6 +36,10 @@ sensor") and an optional description of what's different about it.
 
 Save one before you change things. A saved version changes only when you save over it on purpose.
 
+A version is on the disk when the board says it is saved. If Home Assistant couldn't write it (the disk full or
+read-only), the board says so and nothing is kept; a version you were saving over is then still as it was, name,
+contents and all.
+
 ## The active version and unsaved changes
 
 The **active** version is the one the function is right now: its automations, scripts, helpers and layout all the same.
@@ -54,7 +58,17 @@ Once you change something (boxes moved included), the top row says **Unsaved cha
 - or "Not the same as any version".
 
 **Save** writes over that version, after asking ("*Winter timings* is replaced with the function as it is now…"), and
-**Save as copy** keeps it and saves a new one.
+**Save as copy** keeps it and saves a new one. If someone saved over the same version after you opened that dialog,
+your Save is refused and says so, rather than writing over theirs: close it to see the version as it is now, or save
+yours as a copy. A Save writes the version, its description and "the function is made from this" in one go, all on the
+disk before it says saved; a rename or a new description is on the disk before it is shown too.
+
+**Going back to an older board.** Versions saved by this release are kept where 0.37.0 also looks for them, so going
+back to it, renaming a version there and coming back loses nothing. A Save writes the new version in two steps; if the
+disk refuses the second, the Save is undone and says it wasn't saved. Only if the disk then refuses that too does it
+say "Saved, but the disk refused part of the write": the version is kept, and is put in the place 0.37.0 reads when
+Home Assistant next starts. Until that restart, 0.37.0 would open that version with its earlier contents, so restart
+before going back to an older board.
 
 ## Opening a version
 
@@ -119,17 +133,73 @@ Before anything is written:
 - **What's shared**: if what it writes back is also in another function or used elsewhere, the dialog warns that it
   changes there too.
 
-Then it writes, through Home Assistant's own config APIs, as its editors do. If anything fails, it says what, and the
+- **Who is who.** A saved automation, script or helper is found by what it is (its ID inside Home Assistant), not by
+  its entity ID. So one whose entity ID you changed since gets its config back where it is now, and is put in the
+  function and turned on or off there. And if its old entity ID belongs to something else by now, that other thing is
+  never written over, labelled or switched: it is listed as added since, like anything else new. An automation set up
+  in YAML is found by its `id` the same way (its config isn't written back, but it is put in the function and turned
+  on or off where it is); one with no `id` has only its entity ID to go by.
+- **What was added since is read again just before.** Something you chose to turn off or delete, or that is only
+  taken out of this function, is changed only while it is still the thing you reviewed: the same entity, in the same
+  functions, its config as it was, and (to turn off or delete) used by nothing outside the function. One that changed
+  in between, or that couldn't be read just then, is left, and the result says why.
+- **An entity ID that's taken.** If something was deleted since and another thing has its entity ID now, it comes back
+  under a new entity ID. Anything in the version that names the old ID is left as it is now, rather than saved
+  pointing at the other thing. The same goes for an item that has another entity ID now than in the version: what
+  names its old one would point at nothing, or at whatever has it. The dialog says so before you start, and the
+  version isn't marked active: sort out the entity IDs in Home Assistant, then make it active again.
+- **What couldn't be put back holds what needs it.** Something that is held, refused, changed since you reviewed it or
+  got no answer isn't put in the function or turned on or off, and neither is anything of the version that names it.
+  A helper Home Assistant refuses to update holds the configs that name it before they are saved. A name counts
+  wherever it is written: a field, a template, `states.input_boolean['guest']` too.
+- **The layout.** The board's layout is put back as the version has it, over the one you reviewed. If a box was moved
+  or a frame or note changed after the review, the review is drawn up again; if it changes while Make active runs, the
+  layout is left as it is and the result says so. Zooming and panning don't count.
+
+Then it writes, through Home Assistant's own config APIs, as its editors do. Helpers come back first, with their entity
+IDs, then the automations and scripts that name them. If anything fails, it says what, and the
 function isn't marked as made from that version (it was put back only in part). Undo takes it back, and the version
 saved first is always there.
+
+### Checked twice
+
+Two things are checked around the writes, so that what you reviewed is what happens:
+
+- **When you press Make active**, everything is read again. If anything has changed since the list was drawn up (a
+  config edited, something added to or taken out of the function, an entity ID taken, the version itself saved over,
+  even if only which automations are on),
+  nothing is written: the list is drawn up again, with a line saying so, for you to look over once more. Each config
+  is also written only if what it replaces is still what the list was made on.
+- **Afterwards**, every piece the version meant to put back is looked for and read again, the ones just written too.
+  The function is marked as made from the version only if each one came back, has every setting the version has, is
+  in the function, and (an automation) is on or off as the version has it. An automation or script must also do what
+  the version's does: a trigger, condition or step it has and the version hasn't, or another run mode, is a
+  difference (a description Home Assistant keeps besides isn't). What isn't so yet is read again a few
+  times, a second apart.
+
+If Home Assistant can't be read at any of these points (a time limit, the connection lost), it stops and says so
+rather than guess. Saving a version refuses the same way: a version is never saved with a piece missing because a read
+failed.
+
+### When not all of it is made active
+
+If something couldn't be done, the result opens as a list: **Not done** (with what Home Assistant said, or "changed
+since it was reviewed", or "didn't come back"), **Not known** (no answer came), **Held back** (it names something that
+didn't come back under its entity ID) and **Done**. **Copy** copies it as text; **Check again** reads what's there now
+and sorts the list again: a row is called done only once what it is about was read back as the version has it, and a
+row held back stays held back. The function isn't marked as made from the version. To go back, make the version saved first
+active, or use Undo.
 
 ## Renaming and deleting
 
 - **Rename or describe** (under a row's **⋮**): only the saved version's name and description change.
 - **Delete** (under **⋮**): only the saved version is deleted, and nothing in Home Assistant changes, unless you tick
   something below. The dialog lists what **only this version has**: items still in Home Assistant but in no function,
-  no other version and used by nothing else. Tick any to delete it from Home Assistant too (Full manager); unticked to
-  start.
+  no other version (of any function: every label with a saved version is looked through, including ones the board no
+longer lists) and used by nothing else, an automation or script turned off in Home Assistant's registry included. Tick any to delete it from Home Assistant too (Full manager); unticked to
+  start. Each is the thing the version saved, found by its ID; what uses it is read at that moment, dashboards
+  included, and if not everything can be read nothing is offered. What you tick is read again after a snapshot of how
+  things are, just before it goes: if it is in a function, used or changed by then, it is left, and the toast says so.
 - **Download** (each version's download button): the version as a [diagnostics file](troubleshooting.md#the-diagnostics-file),
   anonymized or with real names, for a bug report.
 

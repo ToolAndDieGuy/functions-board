@@ -362,3 +362,27 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   const hi = lib.tuneHelperFields('input_number', { id: 'n', name: 'N', min: 0, max: 5, icon: 'mdi:knob' }).find((f) => f.key === 'icon');
   check('a helper has its icon to set, with what it has', !!hi && hi.value === 'mdi:knob' && !!hi.selector.icon && hi.sig === 'h#icon', hi);
 }
+
+// (0.37.3, N36) two steps alike but for the area, floor or label they act on are two steps, each its own to pin; a pin
+// made before, when they weren't told apart, is carried over to the one it still stands for alone
+{
+  const cfg = { alias: 'A', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.m', to: 'on' }], conditions: [],
+    actions: [{ action: 'light.turn_on', target: { area_id: 'kitchen' }, data: { brightness_pct: 40 } }, { action: 'light.turn_on', target: { area_id: 'hall' }, data: { brightness_pct: 60 } },
+      { action: 'light.turn_off', target: { floor_id: 'up', label_id: 'night' } }, { delay: 5 }] };
+  const rows = (c, o) => lib.tuneSteps(c, 'automation', o).groups.find((g) => g.sec === 'actions').rows;
+  const now = rows(cfg), was = rows(cfg, { legacy: true });
+  check('0.37.3 N36 two steps alike but for their area have their own identity, each with a value to pin', now[0].sig !== now[1].sig && now[0].fields[0].sig && now[1].fields[0].sig && now[0].sig.includes('area:kitchen'), now.map((r) => r.sig));
+  check('0.37.3 N36 ... as they were known before, they were one (neither could be pinned)', was[0].sig === was[1].sig && was[0].fields[0].sig === null, was.map((r) => r.sig));
+  check('0.37.3 N36 a floor and a label are part of it too', now[2].sig.includes('floor:up') && now[2].sig.includes('label:night'), now[2].sig);
+  // a pin made before: the light.turn_off step (alone in its identity then too) and a value of it
+  const off0 = was[2].sig, off1 = now[2].sig, dly = was[3].sig;
+  const carry = lib.tuneCarry(cfg, 'automation', [off0, off0 + '#x', dly, was[0].sig]);
+  check('0.37.3 N36 an old pin is carried over to the step it stands for alone; one that is still what a step is stays; one that was two steps stays as it is',
+    carry.length === 1 && carry[0][0] === off0 && carry[0][1] === off1, carry);
+  check('0.37.3 N36 nothing to carry for pins that are all still there', lib.tuneCarry(cfg, 'automation', [off1, dly]).length === 0 && lib.tuneCarry(null, 'automation', [off0]).length === 0, null);
+  // (N19, N39) what moves with a step: its own pin, its values' and its inner steps', in order; and back
+  const pairs = [['a', 'b'], ['b', 'c']];
+  check('0.37.3 N39 a step\'s pin, its value\'s and its inner step\'s follow it through each change, and back',
+    lib.sigMoved('a', pairs) === 'c' && lib.sigMoved('a#for', pairs) === 'c#for' && lib.sigMoved('a>x', pairs) === 'c>x' && lib.sigMoved('ab', pairs) === 'ab' && lib.sigMoved('c#for', pairs, { back: true }) === 'a#for' && lib.sigMoved(null, pairs) === null, null);
+  check('0.37.3 N36 a carried pin moves only as itself (its inner ones are carried on their own)', lib.sigMoved('a>x', [['a', 'b']], { exact: true }) === 'a>x' && lib.sigMoved('a', [['a', 'b']], { exact: true }) === 'b', null);
+}

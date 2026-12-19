@@ -1,4 +1,4 @@
-import { EXACT_RE, P, REGID_RE, T, analyze, applyChanges, btn, canon, page, dialogFoot, errText, esc, field, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
+import { isNotFound, mergeOnto, EXACT_RE, P, REGID_RE, T, actSummary, analyze, applyChanges, btn, canon, condSummary, dialog, page, dialogFoot, errText, esc, field, html, trigSummary, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
 
 // 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
 const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
@@ -26,6 +26,11 @@ export const replacePart = {
           'rep-sugg': (el) => { this._repAct('sugg', el); },
           'rep-manual': (el) => { this._repAct('manual', el); },
           'rep-apply': () => this._repApply(),
+          // (0.37.3) Choose places: every place it is used, to leave some naming the old one
+          'rep-places': () => { this._repPlacesOpen(); },
+          'rep-pl-all': () => { this._repPlacesAll(true); },
+          'rep-pl-none': () => { this._repPlacesAll(false); },
+          'rep-pl-done': () => { this._repPlacesDone(); },
           'prob-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
           'imp-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
         },
@@ -352,8 +357,15 @@ export const replacePart = {
       }
       if (t.name === 'rep_item_chk') {
         const key = t.value;
-        if (t.checked) r.skip.delete(key); else r.skip.add(key);
+        // (0.37.3) ticked again: every place, as at first
+        if (t.checked) { r.skip.delete(key); if (r.plan) r.plan.only.delete(key); } else r.skip.add(key);
         this._repDraw();
+        return true;
+      }
+      if (t.name === 'rep_place' && r.pick) {
+        const got = r.pick.get(t.dataset.id);
+        if (got) { if (t.checked) got.add(t.dataset.at); else got.delete(t.dataset.at); }
+        this._repPlacesDraw();
         return true;
       }
       return this._repInput(t);
@@ -460,10 +472,34 @@ export const replacePart = {
     _repSelectedCount() {
       const r = this._rep, p = r && r.plan;
       if (!p) return 0;
-      const items = p.items.filter((x) => !r.skip.has(x.id)).length;
-      const labelN = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && x.delOld)).length : 0;
-      const extra = p.layouts.length + p.checks.length + labelN;
+      const items = p.items.filter((x) => !r.skip.has(x.id)).length, part = this._repInPart();
+      const labelN = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && !part && x.delOld)).length : 0;
+      const extra = (part ? 0 : p.layouts.length + p.checks.length) + labelN;
       return items + extra;
+    },
+    // (0.37.3) replaced in part: an item left out, or a place in one. The old one is still used then, so the board's
+    // layouts and checks keep it, and its label stays on the functions
+    _repInPart() {
+      const r = this._rep, p = r && r.plan;
+      return !!p && (p.items.some((x) => r.skip.has(x.id)) || p.only.size > 0);
+    },
+    // an item's new config for the places chosen (all of them: the one the scan made)
+    _repAfter(it) { return this._repAfterRes(it).config; },
+    // (0.37.1, a review: R9) ... with what the choice makes of it: some places only can make two keys one (a scene's
+    // two entities, one renamed to the other, their values no longer alike), which every place didn't. → { config,
+    // conflicts: [key] }
+    _repAfterRes(it) {
+      const p = this._rep.plan, only = p.only.get(it.id);
+      if (!only) return { config: it.after, conflicts: [] };
+      const res = replaceInConfig(it.before, p.maps.em, p.maps.dm, Object.assign({}, p.maps.opts, { only }));
+      return { config: res.config, conflicts: [...new Set((res.conflicts || []).map((c) => c.key))] };
+    },
+    // the items whose places chosen make two keys one: their names and the keys, in words; '' when there are none
+    _repClashSaid() {
+      const r = this._rep, p = r && r.plan;
+      if (!p) return '';
+      const bad = p.items.filter((it) => !r.skip.has(it.id)).map((it) => [it, this._repAfterRes(it).conflicts]).filter(([, c]) => c.length);
+      return bad.length ? T('rep_pl_clash', { list: bad.map(([it, c]) => `${it.name} (${c.join(', ')})`).join('; ') }) : '';
     },
 
     _repPlanHtml() {
@@ -474,33 +510,110 @@ export const replacePart = {
       const labelN = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && x.delOld)).length : 0;
       const autoN = p.items.length, boardN = p.layouts.length + p.checks.length + labelN;
       if (!autoN && !boardN && !p.manual.length && !p.labels.length) return `<p class="muted">${T('rep_none_found')}</p>`;
-      const kindLbl = (k) => ({ automation: T('automation'), script: T('script'), scene: T('rep_k_scene'), template_helper: T('rep_k_tpl'), helper: T('rep_k_helper'), dashboard: T('rep_k_dash'), nodered: T('node_red') }[k] || k);
+      const kindLbl = (k) => ({ automation: T('automation'), script: T('script'), scene: T('rep_k_scene'), template_helper: T('rep_k_tpl'), helper: T('rep_k_helper'), dashboard: T('rep_k_dash'), nodered: T('node_red'), check: T('rep_k_check') }[k] || k);
       const pair = r.mode === 'entity' ? `<p class="reppair"><code>${esc(r.fromEnt)}</code> <ha-icon icon="mdi:arrow-right"></ha-icon> <code>${esc(r.toEnt)}</code></p>` : '';
-      const items = p.items.map((it) => row({
-        key: 'ri-' + it.id, label: true,
-        lead: `<input type="checkbox" name="rep_item_chk" value="${esc(it.id)}"${r.skip.has(it.id) ? '' : ' checked'}>`,
-        title: esc(it.name),
-        sub: esc(`${it.id} · ${P('rep_hits_n', it.entityHits + it.deviceHits)}${it.places.length ? ' (' + it.places.join(', ') + ')' : ''} · ${it.fns.length ? it.fns.map((l) => this._fnName(l)).join(', ') : T('rep_unlabeled')}`),
-        meta: tag(esc(kindLbl(it.kind))),
-      })).join('');
+      const part = this._repInPart();
+      const items = p.items.map((it) => {
+        const only = p.only.get(it.id), n = (it.hits || []).length;
+        return row({
+          key: 'ri-' + it.id, label: true,
+          lead: `<input type="checkbox" name="rep_item_chk" value="${esc(it.id)}"${r.skip.has(it.id) ? '' : ' checked'}>`,
+          title: esc(it.name),
+          sub: esc(`${it.id} · ${only ? T('rep_places_of', { k: only.size, n }) : P('rep_hits_n', it.entityHits + it.deviceHits)}${it.places.length ? ' (' + it.places.join(', ') + ')' : ''} · ${it.fns.length ? it.fns.map((l) => this._fnName(l)).join(', ') : T('rep_unlabeled')}`),
+          meta: tag(esc(kindLbl(it.kind))),
+        });
+      }).join('');
       const boardNotes = [];
       if (labelN) boardNotes.push(P('rep_board_labels', labelN));
-      if (p.layouts.length) boardNotes.push(P('rep_board_layouts', p.layouts.length));
-      if (p.checks.length) boardNotes.push(P('rep_board_checks', p.checks.length));
+      if (p.layouts.length && !part) boardNotes.push(P('rep_board_layouts', p.layouts.length));
+      if (p.checks.length && !part) boardNotes.push(P('rep_board_checks', p.checks.length));
+      if (part && (p.layouts.length || p.checks.length)) boardNotes.push(T('rep_board_kept_part'));
       const labelOpts = p.labels.length ? `<label class="chk"><input type="checkbox" name="rep_inc_labels"${r.includeLabels ? ' checked' : ''}><span>${T('rep_opt_label')}</span></label>`
-        + `<label class="chk"><input type="checkbox" name="rep_unlabel_old"${r.unlabelOld ? ' checked' : ''}${r.includeLabels ? '' : ' disabled'}><span>${T('rep_opt_unlabel')}</span></label>` : '';
+        + `<label class="chk"><input type="checkbox" name="rep_unlabel_old"${r.unlabelOld && !part ? ' checked' : ''}${r.includeLabels && !part ? '' : ' disabled'}><span>${T('rep_opt_unlabel')}</span></label>`
+        + (part ? `<p class="hint">${T('rep_unlabel_part')}</p>` : '') : '';
+      // (0.37.3) every place is changed (the default); Choose places opens the list of them, to leave some naming the old one
+      const placesBtn = items ? `<div class="repplacesb">${btn({ kind: 'text', act: 'rep-places', icon: 'mdi:format-list-checks', text: T('rep_places_b') })}<span class="hint">${part ? esc(T('rep_inpart_note')) : esc(T('rep_places_all'))}</span></div>` : '';
       const manual = p.manual.map((it) => row({
         key: 'rm-' + it.id, cls: 'repman', title: esc(it.name),
-        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), setting: T('rep_man_setting'), conflict: T('rep_man_conflict', { key: (it.conflicts || []).join(', ') }) }[it.reason] || T('rep_man_yaml')}`),
+        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), unread: T('rep_man_unread'), check_clash: T('rep_man_check', { key: (it.conflicts || []).join(', ') }), setting: T('rep_man_setting'), conflict: T('rep_man_conflict', { key: (it.conflicts || []).join(', ') }) }[it.reason] || T('rep_man_yaml')}`),
         meta: tag(esc(kindLbl(it.kind))),
       })).join('');
       const out = p.outside || [];
       const outNote = out.length ? `<div class="dwarn repout" role="note"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('rep_outside', out.length, { fn: this._fnName(r.fn), list: out.slice(0, 4).map((id) => this._nameOf(id)).join(', ') + (out.length > 4 ? ', …' : '') }))}</p>${btn({ kind: 'text', act: 'rep-scope-home', text: T('rep_outside_go') })}</div></div>` : '';
       return `<div class="repprev">${pair}<p class="repsum">${esc(P('rep_sum_auto', autoN + boardN))}${p.manual.length ? ' · ' + esc(P('rep_sum_manual', p.manual.length)) : ''}</p>${outNote}`
-        + (items ? `<div class="repsec"><div class="replab">${T('rep_sec_auto')}</div><p class="vnote">${T('rep_text_note')}</p>${items}</div>` : '')
+        + this._snapFreshNote()
+        + (items ? `<div class="repsec"><div class="replab">${T('rep_sec_auto')}</div><p class="vnote">${T('rep_text_note')}</p>${placesBtn}${items}</div>` : '')
         + (boardNotes.length || labelOpts ? `<div class="repsec"><div class="replab">${T('rep_sec_board')}</div>${boardNotes.length ? `<p class="hint">${esc(boardNotes.join(' · '))}</p>` : ''}${labelOpts}</div>` : '')
         + (manual ? `<div class="repsec"><div class="replab">${T('rep_sec_manual')}</div><p class="hint">${T('rep_manual_note')}</p>${manual}</div>` : '')
         + '</div>';
+    },
+
+    // ---- (0.37.3) Choose places: every place each item uses what's being replaced, ticked (the default); one left
+    // unticked keeps naming the old one. A dialog over the page; Done takes the choice into the review, Cancel leaves it
+    _repPlacesOpen() {
+      const r = this._rep, p = r && r.plan;
+      if (!p || !p.items.length) return;
+      r.pick = new Map(p.items.map((it) => [it.id, new Set(r.skip.has(it.id) ? [] : p.only.get(it.id) || (it.hits || []).map((h) => h.at))]));
+      this._$.modal.hidden = false;
+      this._repPlacesDraw(true);
+    },
+    _repPlacesDraw(first) {
+      const r = this._rep, p = r && r.plan, m = this._$.modal;
+      if (!p || !r.pick) return;
+      const dv = r.mode === 'device' && this._devMap.get(r.fromDev), from = r.mode === 'device' ? (dv && (dv.name_by_user || dv.name)) || r.fromDev : r.fromEnt;
+      const n = [...r.pick.values()].reduce((t, x) => t + x.size, 0), all = p.items.reduce((t, it) => t + (it.hits || []).length, 0);
+      const body = p.items.map((it) => section({ key: 'rp-' + it.id, title: html`${it.name}`,
+        body: (it.hits || []).map((h, i) => { const w = this._repPlaceWords(it, h); return row({ key: 'rp-' + it.id + '-' + i, label: true, cls: 'repplace',
+          lead: `<input type="checkbox" name="rep_place" data-id="${esc(it.id)}" data-at="${esc(h.at)}"${r.pick.get(it.id).has(h.at) ? ' checked' : ''}>`, title: html`${w.what}`, sub: html`${w.where}` }); }).join('') })).join('');
+      const html0 = dialog({ cls: 'repplaces', wide: true, icon: 'mdi:format-list-checks', help: 'replace#choosing-places', title: esc(T('rep_pl_title')), lead: esc(T('rep_pl_lead', { from })),
+        body: body + `<p class="dval" role="status">${esc(T('rep_pl_count', { k: n, n: all }))}</p>`,
+        foot: dialogFoot({ left: [btn({ kind: 'text', act: 'rep-pl-all', text: T('rep_pl_all') }), btn({ kind: 'text', act: 'rep-pl-none', text: T('rep_pl_none') })], primary: { act: 'rep-pl-done', text: T('rep_pl_done') } }) });
+      if (first) m.innerHTML = html0; else this._put(m, html0);
+    },
+    // a place in words: the step it is in (a trigger, a condition or an action, as Versions says it) and what of it
+    _repPlaceWords(it, h) {
+      const tr = [(n) => T('rep_pl_trigger', { n }), trigSummary], co = [(n) => T('rep_pl_condition', { n }), condSummary], ac = [(n) => T('rep_pl_action', { n }), actSummary];
+      const SEC = { triggers: tr, trigger: tr, conditions: co, condition: co, actions: ac, action: ac, sequence: ac };
+      const path = h.path || [], c = it.before || {}, sec = (it.kind === 'automation' || it.kind === 'script') && SEC[path[0]];
+      let where = '';
+      if (sec) {
+        const list = c[path[0]], i = typeof path[1] === 'number' ? path[1] : 0, step = Array.isArray(list) ? list[i] : list;
+        let say = '';
+        try { say = step && typeof step === 'object' ? sec[1](step, (x) => this._nameOf(x)) : ''; } catch (e) { say = ''; }
+        where = sec[0](i + 1) + (say ? ': ' + say : '');
+      } else where = path.filter((x) => typeof x === 'string').join(' › ');
+      const key = path.slice().reverse().find((x) => typeof x === 'string') || '';
+      const what = h.kind === 'device' ? T('rep_pl_k_device') : h.kind === 'key' ? T('rep_pl_k_key') : key === 'entity_id' ? T('rep_pl_k_entity') : T('rep_pl_k_field', { key });
+      return { what, where };
+    },
+    _repPlacesAll(on) {
+      const r = this._rep, p = r && r.plan;
+      if (!p || !r.pick) return;
+      p.items.forEach((it) => r.pick.set(it.id, new Set(on ? (it.hits || []).map((h) => h.at) : [])));
+      this._repPlacesDraw();
+    },
+    _repPlacesDone() {
+      const r = this._rep, p = r && r.plan;
+      if (!p || !r.pick) return;
+      const was = { skip: new Set(r.skip), only: new Map(p.only) };
+      p.items.forEach((it) => {
+        const got = r.pick.get(it.id) || new Set(), n = (it.hits || []).length;
+        // none: the item is left out; all: the default (every place); some: in part
+        if (!got.size) { r.skip.add(it.id); p.only.delete(it.id); } else { r.skip.delete(it.id); if (got.size >= n) p.only.delete(it.id); else p.only.set(it.id, got); }
+      });
+      // (0.37.1, a review: R9) a choice that makes two keys one isn't taken: the dialog stays, and says which
+      const clash = this._repClashSaid();
+      if (clash) {
+        r.skip = was.skip; p.only = was.only;
+        const v = this._$.modal.querySelector('.repplaces .dval');
+        if (v) v.textContent = clash;
+        return;
+      }
+      r.pick = null;
+      this._closeModal();
+      this._repDraw();
+      const b = this._$.page.querySelector('[data-act="rep-places"]');
+      if (b) b.focus();
     },
 
     // (0.22.0: through the write gateway's flow driver, as Template Studio's)
@@ -537,25 +650,30 @@ export const replacePart = {
         if (!live()) return;
 
         const items = [], manual = [];
+        // (0.37.1) a read that failed is said as that, never taken for "doesn't use it" or "set up in YAML": what
+        // couldn't be looked at may use what is being replaced, and is listed to look at by hand
+        const strict = (run) => run({ optional: 'told apart here: not there, or not read' }).then((v) => ({ v }), (e) => (isNotFound(e) || (e && e.code === 'config_not_found') ? { v: null } : { failed: true }));
+        const unread = (kind, id, name) => manual.push({ kind, id, name: name || this._nameOf(id), hits: 0, places: [], reason: 'unread' });
         for (let i = 0; i < logicIds.length; i++) {
           const id = logicIds[i], cfg = cfgs[i];
-          if (!cfg) continue;
+          // (one that is loaded always has a config to read: none means the read failed)
+          if (!cfg) { if (this._hass.states[id]) unread(id.startsWith('script.') ? 'script' : 'automation', id); continue; }
           const res = replaceInConfig(cfg, cfgEntityMap, deviceMap, cfgOpts);
           if (!res.changed) continue;
           const dom = id.startsWith('script.') ? 'script' : 'automation';
           const ent = this._entMap.get(id);
           const cfgId = dom === 'script' ? ((ent && ent.unique_id) || id.slice(7)) : cfg.id;
-          const probe = cfgId
-            ? await this._api('GET', `config/${dom}/config/${encodeURIComponent(cfgId)}`, undefined, { optional: 'checking whether this item is stored in the UI or in YAML', fallback: null })
-            : null;
+          const got = cfgId ? await strict((o) => this._api('GET', `config/${dom}/config/${encodeURIComponent(cfgId)}`, undefined, o)) : { v: null };
           if (!live()) return;
+          if (got.failed) { unread(dom, id); continue; }
+          const probe = got.v;
           if (probe && typeof probe === 'object') {
             const pRes = replaceInConfig(probe, cfgEntityMap, deviceMap, cfgOpts);
             // (0.36.3, D06) two keys made one with different values: not written, listed to change by hand
             if (pRes.conflicts && pRes.conflicts.length) {
               manual.push({ kind: dom, id, name: this._nameOf(id), hits: pRes.entityHits + pRes.deviceHits, places: pRes.places, reason: 'conflict', conflicts: [...new Set(pRes.conflicts.map((c) => c.key))] });
             } else if (pRes.changed) {
-              items.push({ kind: dom, id, cfgId, name: this._nameOf(id), before: probe, after: pRes.config, entityHits: pRes.entityHits, deviceHits: pRes.deviceHits, places: pRes.places, fns: fnsOf(id) });
+              items.push({ kind: dom, id, cfgId, name: this._nameOf(id), before: probe, after: pRes.config, entityHits: pRes.entityHits, deviceHits: pRes.deviceHits, places: pRes.places, hits: pRes.hits, fns: fnsOf(id) });
             } else {
               manual.push({ kind: dom, id, name: this._nameOf(id), hits: res.entityHits + res.deviceHits, places: res.places, reason: 'yaml' });
             }
@@ -568,12 +686,16 @@ export const replacePart = {
         const sceneIds = Object.keys(this._hass.states).filter((k) => k.startsWith('scene.') && (r.scope === 'home' || (r.fn && ((this._entMap.get(k) || {}).labels || []).includes(r.fn))));
         for (const id of sceneIds) {
           const st = this._hass.states[id], sid = st && st.attributes && st.attributes.id;
-          const probe = sid != null ? await this._api('GET', `config/scene/config/${encodeURIComponent(sid)}`, undefined, { optional: 'a scene set up in YAML has no stored config to read', fallback: null }) : null;
+          // (0.37.1, a third review: 29) not there (set up in YAML) is told apart from a read that failed: that one is
+          // listed as not read, never taken for YAML or passed over
+          const sg = sid != null ? await strict((o) => this._api('GET', `config/scene/config/${encodeURIComponent(sid)}`, undefined, o)) : { v: null };
           if (!live()) return;
+          if (sg.failed) { unread('scene', id); continue; }
+          const probe = sg.v;
           if (probe && typeof probe === 'object') {
             const res = replaceInConfig(probe, cfgEntityMap, deviceMap, cfgOpts);
             if (res.conflicts && res.conflicts.length) manual.push({ kind: 'scene', id, name: this._nameOf(id), hits: res.entityHits + res.deviceHits, places: res.places, reason: 'conflict', conflicts: [...new Set(res.conflicts.map((c) => c.key))] });
-            else if (res.changed) items.push({ kind: 'scene', id, cfgId: String(sid), name: this._nameOf(id), before: probe, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
+            else if (res.changed) items.push({ kind: 'scene', id, cfgId: String(sid), name: this._nameOf(id), before: probe, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, hits: res.hits, fns: fnsOf(id) });
           } else {
             const hits = ((st && st.attributes && st.attributes.entity_id) || []).filter((x) => entityMap[x]).length;
             if (hits) manual.push({ kind: 'scene', id, name: this._nameOf(id), hits, places: [], reason: 'yaml' });
@@ -584,11 +706,21 @@ export const replacePart = {
         // their options flow, 0.20.1 for all but template), YAML ones flagged by what they read
         const hlpEnts = this._ents.filter((e) => REP_HELPERS.has(e.platform) && (r.scope === 'home' || (r.fn && (e.labels || []).includes(r.fn))));
         if (hlpEnts.length && (Object.keys(cfgEntityMap).length || Object.keys(deviceMap).length)) {
-          const srcRes = this._storeMode === 'shared'
-            ? await this._ws({ type: 'functions_board/sources', entity_ids: hlpEnts.map((e) => e.entity_id).slice(0, 500), include_templates: true }, { optional: 'reading helper sources for replacement preview', fallback: null })
-            : null;
-          if (!live()) return;
-          const sources = (srcRes && srcRes.sources) || {}, seenEntry = new Set();
+          // (0.37.1) every helper's sources, 500 at a time (the command's limit): only the first 500 were asked, so
+          // a helper past them that read the old entity was missed. One the integration couldn't look into, or in a
+          // part that couldn't be read, is listed to look at by hand
+          const sources = {}, notRead = new Set(), seenEntry = new Set();
+          if (this._storeMode === 'shared') {
+            const all = hlpEnts.map((e) => e.entity_id);
+            for (let i = 0; i < all.length; i += 500) {
+              const part = all.slice(i, i + 500);
+              const res = await this._ws({ type: 'functions_board/sources', entity_ids: part, include_templates: true }, { optional: 'a part that can\'t be read is listed by hand', fallback: null });
+              if (!live()) return;
+              if (!res || !res.sources || typeof res.sources !== 'object') { part.forEach((x) => notRead.add(x)); continue; }
+              Object.assign(sources, res.sources);
+              (Array.isArray(res.unread) ? res.unread : []).forEach((x) => notRead.add(x));
+            }
+          }
           for (const ent of hlpEnts) {
             const id = ent.entity_id, info = sources[id], tpls = info && info.templates, isTpl = ent.platform === 'template';
             const probe = tpls ? replaceInConfig(tpls, cfgEntityMap, deviceMap, cfgOpts) : null;
@@ -605,19 +737,21 @@ export const replacePart = {
               if (res && res.conflicts && res.conflicts.length) {
                 manual.push({ kind, id, name: this._nameOf(id), hits: res.entityHits + res.deviceHits, places: res.places, reason: 'conflict', conflicts: [...new Set(res.conflicts.map((c) => c.key))] });
               } else if (res && res.changed) {
-                items.push({ kind, id, entryId: ent.config_entry_id, name: this._nameOf(id), before: opts.values, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
+                items.push({ kind, id, entryId: ent.config_entry_id, name: this._nameOf(id), before: opts.values, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, hits: res.hits, fns: fnsOf(id) });
               } else if ((probe && probe.changed) || reads.length) {
                 // read from a setting its options don't offer (Home Assistant only lets it be set up anew)
                 manual.push({ kind, id, name: this._nameOf(id), hits: probe && probe.changed ? probe.entityHits + probe.deviceHits : reads.length, places: probe && probe.changed ? probe.places : [], reason: opts ? 'setting' : 'yaml' });
-              }
+              } else if (!opts) unread(kind, id);  // (its settings couldn't be read: whether it uses this isn't known)
             } else if ((probe && probe.changed) || reads.length) {
               manual.push({ kind, id, name: this._nameOf(id), hits: probe && probe.changed ? probe.entityHits + probe.deviceHits : reads.length, places: probe && probe.changed ? probe.places : [], reason: 'yaml' });
-            }
+            } else if (notRead.has(id)) unread(kind, id);
           }
         }
 
-        // 3. Node-RED flows (read-only notice when loaded)
-        const nr = this._nrState();
+        // 3. Node-RED flows (read-only notice when loaded). (0.37.1b5) Read now with the board's switch on, as Home health
+        // reads them: opened from Home, with no function opened yet, there were none to look through
+        const nr = this._data.ui.nodered === true ? await this._nodered() : this._nrState();
+        if (!live()) return;
         const oldSet = new Set(Object.keys(entityMap));
         const fnMembers = r.scope === 'fn' && r.fn
           ? new Set((this._ents || []).filter((e) => (e.labels || []).includes(r.fn) || (e.device_id && ((this._devMap.get(e.device_id) || {}).labels || []).includes(r.fn))).map((e) => e.entity_id))
@@ -630,12 +764,18 @@ export const replacePart = {
         });
 
         // 3b. 0.20.1: dashboards, read only: cards that name it are listed to change by hand (the board never writes them)
-        const dashes = await this._ws({ type: 'lovelace/dashboards/list' }, { optional: 'dashboards are only listed, never needed', fallback: [] });
+        // (0.37.1, a third review: 29) a list of dashboards that couldn't be read is said (the others couldn't be looked
+        // through); the default one still is
+        const dl = await strict((o) => this._ws({ type: 'lovelace/dashboards/list' }, o));
         if (!live()) return;
+        if (dl.failed) unread('dashboard', 'dash:list', T('rep_dash_list'));
+        const dashes = dl.v;
         const devIds = Object.keys(deviceMap);
         for (const d of [{ url_path: null, title: T('rep_dash_default') }].concat(Array.isArray(dashes) ? dashes : [])) {
-          const cfg = await this._ws({ type: 'lovelace/config', url_path: d.url_path }, { optional: 'a dashboard Home Assistant makes by itself has no config to read', fallback: null });
+          const dg = await strict((o) => this._ws({ type: 'lovelace/config', url_path: d.url_path }, o));
           if (!live()) return;
+          if (dg.failed) { unread('dashboard', 'dash:' + (d.url_path || 'default'), d.title || d.url_path || T('rep_dash_default')); continue; }
+          const cfg = dg.v;
           if (!cfg || typeof cfg !== 'object') continue;
           const txt = JSON.stringify(cfg), n = replaceInText(txt, entityMap).count + devIds.reduce((t, x) => t + txt.split(x).length - 1, 0);
           if (n) manual.push({ kind: 'dashboard', id: 'dash:' + (d.url_path || 'default'), name: d.title || d.url_path || T('rep_dash_default'), hits: n, places: [], reason: 'dashboard' });
@@ -652,6 +792,8 @@ export const replacePart = {
           const chkBefore = this._checksOf(lid);
           const chkRes = replaceInChecks(chkBefore, entityMap, deviceMap);
           if (chkRes.changed) checks.push({ label: lid, before: JSON.parse(JSON.stringify(chkBefore)), after: chkRes.checks });
+          // (0.37.2, N17) a check that holds both: left as it is, to record again (listed by hand)
+          (chkRes.conflicts || []).forEach((x) => manual.push({ kind: 'check', id: 'chk:' + lid + ':' + x.id, name: x.name || x.id, hits: 0, places: [], reason: 'check_clash', conflicts: x.keys }));
 
           pairKeys.forEach(([oldKey, newKey]) => {
             const hasOld = oldKey.startsWith('device:')
@@ -677,7 +819,9 @@ export const replacePart = {
           if (!live()) return;
           outside = rest.filter((id, i) => rc[i] && replaceInConfig(rc[i], cfgEntityMap, deviceMap, cfgOpts).changed);
         }
-        r.plan = { items, manual, layouts, checks, labels, outside };
+        // (0.37.3) maps: how each item is changed again for the places chosen; only: id → the places chosen, for an item
+        // replaced in part (none there: every place, the default)
+        r.plan = { items, manual, layouts, checks, labels, outside, maps: { em: cfgEntityMap, dm: deviceMap, opts: cfgOpts }, only: new Map(), board: { fns: fnLabels.slice(), em: entityMap, dm: deviceMap } };
       } catch (e) {
         if (live()) r.err = T('rep_scan_err', { e: errText(e) });
       } finally {
@@ -690,14 +834,22 @@ export const replacePart = {
       if (!r || !r.plan || !this._full() || r.busy) return;
       const p = r.plan;
       const chosen = p.items.filter((x) => !r.skip.has(x.id));
-      const doLabels = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && x.delOld)) : [];
+      // (0.37.1b5) in part, the old one keeps its labels (as the count and the switch say): those aren't work to do
+      const doLabels = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && !this._repInPart() && x.delOld)) : [];
       if (!chosen.length && !p.layouts.length && !p.checks.length && !doLabels.length) return;
+      // (0.37.1, a review: R9) worked out again for the places chosen: one that makes two keys one stops it all, before
+      // anything is done
+      const clash = this._repClashSaid();
+      if (clash) { r.err = clash; this._repDraw(); return; }
 
       r.busy = true;
       r.err = '';
       this._repDraw();
       // (0.22.2) a batch that can't start changes nothing: no layouts or checks rewritten after every write failed
       try { await this._w.ready('replace'); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }
+      // (0.37.1, N09) a snapshot of now, before anything is written
+      let snapSaid = '';
+      try { snapSaid = await this._snapFresh('replace'); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }
 
       // every write recorded for one undo step (0.22.0): Undo checks nothing was changed elsewhere since
       const rec = this._rec();
@@ -706,8 +858,9 @@ export const replacePart = {
       // the one that had changed and wrote the rest, which left a home half replaced.
       const isCfg = (it) => it.kind === 'automation' || it.kind === 'script' || it.kind === 'scene';
       const writes = chosen.map((it) => (isCfg(it)
-        ? { dom: it.kind, id: it.cfgId, to: it.after, on: it.before, name: it.name, it }
-        : { entry: it.entryId, id: it.id, to: it.after, on: it.before, name: it.name, it }));
+        ? { dom: it.kind, id: it.cfgId, to: this._repAfter(it), on: it.before, name: it.name, it }
+        : { entry: it.entryId, id: it.id, to: this._repAfter(it), on: it.before, name: it.name, it }));
+      const part = this._repInPart();
       let res;
       try { res = await applyChanges(rec, writes); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }
       if (!res.done.length && res.stale.length) {
@@ -724,7 +877,7 @@ export const replacePart = {
         if (left > 0) errs.push(P('rep_left', left));
       }
 
-      const unlabelOld = r.includeLabels && r.unlabelOld && !(chosen.length > 0 && errs.length > 0);
+      const unlabelOld = r.includeLabels && r.unlabelOld && !part && !(chosen.length > 0 && errs.length > 0);
       for (const lb of doLabels) {
         const entry = { lb, recAdd: null, recDel: null };
         if (lb.addNew) {
@@ -751,16 +904,29 @@ export const replacePart = {
       // (0.36.3, D07) the board's own layouts and checks follow only when every config chosen was changed: with one
       // left naming the old entity, its boxes and checks would name the new one (0.22.2 kept them back only when all
       // failed)
-      const skipBoard = errs.length > 0 && chosen.length > 0;
-      if (skipBoard && (p.layouts.length || p.checks.length)) errs.push(T('rep_board_kept'));
-      const doneLayouts = skipBoard ? [] : p.layouts.slice();
-      doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.after; });
-      const doneChecks = skipBoard ? [] : p.checks.slice();
-      doneChecks.forEach((x) => { this._setChecks(x.label, x.after); });
+      // (0.37.3) and not when it was replaced in part: the old one is still used where it was left
+      const skipBoard = part || (errs.length > 0 && chosen.length > 0);
+      if (skipBoard && !part && (p.layouts.length || p.checks.length)) errs.push(T('rep_board_kept'));
+      // (0.37.1, a second review: B4) worked out again on the board's data as it is now, not the scan's: a box moved
+      // or a check added by another board since the scan is kept, with the new one in it. A function whose checks
+      // now hold both the old and the new one is left as it is, and said
+      const doneLayouts = [], doneChecks = [];
+      if (!skipBoard && p.board) {
+        p.board.fns.forEach((lid) => {
+          const lb = this._liveLayout(lid) ? JSON.parse(JSON.stringify(this._liveLayout(lid))) : null, lr = lb ? replaceInLayout(lb, p.board.em, p.board.dm) : null;
+          // (what was written, kept apart from the layout itself: the board goes on changing that)
+          if (lr && lr.changed) { this._data.layouts[lid] = lr.layout; doneLayouts.push({ label: lid, before: lb, after: JSON.parse(JSON.stringify(lr.layout)) }); }
+          const cb = JSON.parse(JSON.stringify(this._checksOf(lid) || [])), cr = replaceInChecks(cb, p.board.em, p.board.dm);
+          if ((cr.conflicts || []).length) { errs.push(T('rep_checks_clash_now')); return; }
+          if (cr.changed) { this._setChecks(lid, cr.checks); doneChecks.push({ label: lid, before: cb, after: JSON.parse(JSON.stringify(cr.checks)) }); }
+        });
+      }
       if (doneLayouts.length || doneChecks.length) this._save();
 
       const total = doneItems.length + doneLabels.length + doneLayouts.length + doneChecks.length;
-      if (total) {
+      let step = null;
+      // (0.37.1, N29) or whenever the recorder holds a write that isn't known to be done (its answer never came)
+      if (total || rec.steps.length) {
         const curLabel = r.fn || (this._data.ui && this._data.ui.current) || null;
         const desc = r.mode === 'device' ? T('rep_step_dev') : T('rep_step_ent', { from: r.fromEnt, to: r.toEnt });
         const refresh = async () => {
@@ -773,22 +939,27 @@ export const replacePart = {
           if (this._data.ui.current) await this._open(this._data.ui.current, true);
           this._clock.once('probscan', 200, () => this._scanProblems());
         };
-        this._history(rec.step({
+        // (0.37.1, a third review: 02) only the board's own layouts or checks changed: still a step of its own (none was
+        // kept, and the message's Undo undid the change before it)
+        if (!rec.steps.length) rec.note({ undo: async () => {}, redo: async () => {}, check: async () => true });
+        step = this._keep(rec, {
           label: curLabel,
           text: desc,
+          // (0.37.1, a second review: B4) taken back (and made again) only where it is still as this left it: what another
+          // board changed since is kept
           onUndo: async () => {
-            doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.before; });
-            doneChecks.forEach((x) => { this._setChecks(x.label, x.before); });
+            doneLayouts.forEach((x) => { this._data.layouts[x.label] = mergeOnto(this._data.layouts[x.label] || null, x.after, x.before).value; });
+            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksOf(x.label) || [], x.after, x.before).value || []); });
             if (doneLayouts.length || doneChecks.length) this._save();
             await refresh();
           },
           onRedo: async () => {
-            doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.after; });
-            doneChecks.forEach((x) => { this._setChecks(x.label, x.after); });
+            doneLayouts.forEach((x) => { this._data.layouts[x.label] = mergeOnto(this._data.layouts[x.label] || null, x.before, x.after).value; });
+            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksOf(x.label) || [], x.before, x.after).value || []); });
             if (doneLayouts.length || doneChecks.length) this._save();
             await refresh();
           },
-        }));
+        });
       }
 
       // (0.37.0) done: to the function's board it was opened over (where the replaced pieces show), else Home
@@ -802,8 +973,9 @@ export const replacePart = {
       if (this._data.ui.current) await this._open(this._data.ui.current, true);
       this._clock.once('probscan', 200, () => this._scanProblems());
 
-      const undoBtn = total ? [{ text: T('undo'), fn: () => this._undo() }] : [];
-      if (errs.length) this._toast(P('rep_done_errs', errs.length, { total, list: errs.slice(0, 2).join('; ') }), undoBtn);
-      else this._toast(P('rep_done_ok', total), undoBtn);
+      // (0.37.1) Undo also when the only write's answer never came: it is a step all the same
+      const undoBtn = step ? [{ text: T('undo'), fn: () => this._undoThis(step) }] : [];
+      if (errs.length) this._toast([P('rep_done_errs', errs.length, { total, list: errs.slice(0, 2).join('; ') }), snapSaid].filter(Boolean).join(' '), undoBtn);
+      else this._toast([P('rep_done_ok', total), snapSaid].filter(Boolean).join(' '), undoBtn);
     },
 };

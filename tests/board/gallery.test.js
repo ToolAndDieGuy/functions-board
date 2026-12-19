@@ -104,6 +104,7 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'Motion light recipe': ['_arNew', 'auto_motion_light'],
     'About': ['_aboutModal'],
     'Diagnostics': ['_diagModal', null],
+    'a result in part': ['_resultOpen', { title: 'Put back, in part', lead: 'From the snapshot of today.', help: 'snapshots#when-not-all-of-it-is-put-back', check: null, rows: [{ key: 'a', name: 'Garage: left open', state: 'not', why: 'Message malformed' }, { key: 'b', name: 'Garage: close at night', state: 'unknown', why: 'no answer came' }, { key: 'c', name: 'Close garage', state: 'done', why: '' }] }],
   };
   for (const w of [1400, 412]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 860 : 844 });
@@ -116,6 +117,19 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
       const bad = await checkDialog(page);
       check(`0.21.0 dialog checker (${w} px): ${name}`, bad.length === 0, bad);
     }
+    // (0.37.3) Replace's Choose places, over its page: as a scan leaves the plan
+    await el(page, (b) => b._closeModal());
+    await el(page, (b) => {
+      const hit = (p, kind) => ({ at: JSON.stringify(p), path: p, kind });
+      b._rep = Object.assign(b._repState({}), { fromEnt: 'cover.garage_door', toEnt: 'cover.garage_door_new', plan: { items: [{ kind: 'automation', id: 'automation.garage_left_open', name: 'Garage left open',
+        before: { triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], actions: [{ action: 'notify.notify', data: { message: 'cover.garage_door is open' } }] },
+        hits: [hit(['triggers', 0, 'entity_id'], 'entity'), hit(['actions', 0, 'data', 'message'], 'entity')], fns: [] }], manual: [], layouts: [], checks: [], labels: [], outside: [], maps: { em: {}, dm: {}, opts: {} }, only: new Map() } });
+      b._repPlacesOpen();
+    });
+    await page.waitForTimeout(600);
+    const badPl = await checkDialog(page);
+    check(`0.37.3 dialog checker (${w} px): Choose places`, badPl.length === 0, badPl);
+    await el(page, (b) => { b._closeModal(); b._rep = null; });
     // the ✕ closes it
     await el(page, (b) => b._closeModal());
     await el(page, (b) => b._verNewDlg());

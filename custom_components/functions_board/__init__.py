@@ -15,9 +15,11 @@ always through Home Assistant's own APIs and always after showing what changes.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import gzip
 import hashlib
 from pathlib import Path
 import shutil
+import logging
 from typing import Any
 
 from homeassistant.components import frontend, panel_custom
@@ -35,7 +37,7 @@ from .checks import Checks
 from .missing import MissingRefs
 from .nodered import NodeRedKept
 from .snapshots import Snapshots
-from .storage import Kept
+from .storage import Kept, remove_all
 from .tplwatch import TemplateWatch
 from .versions import Versions
 from .const import (
@@ -43,8 +45,11 @@ from .const import (
     CARD_LOADER_FILE,
     CONF_CARD,
     CONF_MODE,
+    CONF_ON_DELETE,
     DOMAIN,
     MODE_ORGANISE,
+    ON_DELETE_DELETE,
+    ON_DELETE_KEEP,
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL,
@@ -59,6 +64,8 @@ from .const import (
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
+# the files given a gzipped copy in the cache folder (0.37.1b3)
+COMPRESS = (".js", ".css", ".json", ".svg")
 
 
 async def _migrate_board(old_major_version: int, old_minor_version: int, old_data: Any) -> dict[str, Any]:
@@ -99,16 +106,20 @@ class BoardData:
     checks: Checks | None = None
     # (0.37.0) when templates were last true: template binary sensors turning on, automations started by a template trigger
     tplwatch: TemplateWatch | None = None
-    # (0.36.5) saves of the functions list and of each function's checks, so a board writing from an older read is told
-    # and puts its changes on what's stored (kept in memory: after a restart a board's older count only means it merges)
+    # (0.37.1b4) the integration was deleted (and not added again since): the commands that change its data refuse
+    removed: bool = False
+    # (0.36.5) saves of the functions list, so a board writing from an older read is told and puts its changes on
+    # what's stored. (0.37.1, N42) kept in the store with the list it counts ("fn_rev"), as each layout's is with its
+    # layout: in memory only, it started again at 0 with every restart, and a board from before the restart whose old
+    # count happened to equal the new one wrote over what another had saved since. A function's checks keep theirs
+    # with the checks (checks.py).
     fn_rev: int = 0
-    check_revs: dict[str, int] = field(default_factory=dict)
     # (0.36.9, S1) the integration's version this run serves, so a page left open from before an update can tell
     version: str | None = None
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""
-        return {**self.data, "revs": self.revs}
+        return {**self.data, "revs": self.revs, "fn_rev": self.fn_rev}
 
     def save(self) -> None:
         """Write to disk shortly, batching quick changes."""
@@ -119,38 +130,48 @@ class BoardData:
         async_dispatcher_send(hass, SIGNAL_UPDATED, change)
 
 
+_LOGGER = logging.getLogger(__name__)
+
 DATA_KEY: HassKey[BoardData] = HassKey(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Load the shared board data and register the websocket commands."""
-    store = Kept(hass, "", STORAGE_VERSION, minor_version=STORAGE_MINOR_VERSION, migrate=_migrate_board)
-    raw = await store.read() or {}
-    if not isinstance(raw, dict):
-        raw = {}
-    revs = raw.pop("revs", None)
-    hass.data[DATA_KEY] = BoardData(
-        store=store,
-        data=raw,
-        revs={
-            k: v
-            for k, v in (revs if isinstance(revs, dict) else {}).items()
-            if isinstance(k, str) and isinstance(v, int)
-        },
+    hass.data[DATA_KEY] = board = BoardData(
+        store=Kept(hass, "", STORAGE_VERSION, minor_version=STORAGE_MINOR_VERSION, migrate=_migrate_board)
     )
-    hass.data[DATA_KEY].nodered = kept = NodeRedKept(hass)
-    await kept.async_load()
-    hass.data[DATA_KEY].versions = versions = Versions(hass)
-    await versions.async_load()
-    hass.data[DATA_KEY].checks = checks = Checks(hass)
-    await checks.async_load()
-    if checks.migrate_from_layouts(hass.data[DATA_KEY].data.get("layouts")):
-        hass.data[DATA_KEY].save()
-    hass.data[DATA_KEY].tplwatch = watch = TemplateWatch(hass)
-    await watch.async_load()
+    await _load(hass, board)
     _clear_old_repairs(hass)
     websocket.async_register(hass)
     return True
+
+
+async def _load(hass: HomeAssistant, board: BoardData) -> None:
+    """Everything the integration keeps, read from its stores: when it starts, and again (empty) once deleted with
+    its data (0.37.1b4), so the integration added back before a restart starts afresh."""
+    raw = await board.store.read() or {}
+    if not isinstance(raw, dict):
+        raw = {}
+    revs = raw.pop("revs", None)
+    fn_rev = raw.pop("fn_rev", 0)
+    board.data = raw
+    board.fn_rev = fn_rev if isinstance(fn_rev, int) and not isinstance(fn_rev, bool) and fn_rev >= 0 else 0
+    board.revs = {
+        k: v
+        for k, v in (revs if isinstance(revs, dict) else {}).items()
+        if isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and v >= 0
+    }
+    board.nodered = kept = NodeRedKept(hass)
+    await kept.async_load()
+    board.versions = versions = Versions(hass)
+    await versions.async_load()
+    board.checks = checks = Checks(hass)
+    await checks.async_load()
+    if await checks.async_migrate_from_layouts(board.data.get("layouts")):
+        board.save()
+    board.tplwatch = watch = TemplateWatch(hass)
+    await watch.async_load()
+    board.snapshots = None
 
 
 def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
@@ -182,6 +203,15 @@ def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
             (part / rel).parent.mkdir(parents=True, exist_ok=True)
             (part / rel).write_bytes(body)
         part.replace(dest)
+    # (0.37.1b3) a gzipped copy beside each, which Home Assistant's server sends a browser that accepts it: the page's
+    # modules are a third the size to download (2.9 MB as they are). Made where missing, so a copy from before has them
+    # too; each written beside and moved into place, so one is never served half written
+    for rel, body in files.items():
+        gz = dest / f"{rel}.gz"
+        if rel.endswith(COMPRESS) and not gz.is_file():
+            tmp = dest / f"{rel}.gz.part"
+            tmp.write_bytes(gzip.compress(body, 9, mtime=0))
+            tmp.replace(gz)
     for old in cache.iterdir():
         if old.name not in keep | {digest}:
             shutil.rmtree(old, ignore_errors=True)
@@ -191,6 +221,7 @@ def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Serve the page and add it to the sidebar."""
     board = hass.data[DATA_KEY]
+    board.removed = False
     board.mode = entry.options.get(CONF_MODE, MODE_ORGANISE)
     version = str((await async_get_integration(hass, DOMAIN)).version)
     board.version = version
@@ -278,3 +309,19 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if board.tplwatch:
         board.tplwatch.stop()
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """(0.37.1b4) The integration deleted: its own data goes too when its options say so ("Delete it"; kept by
+    default). The board's commands that change its data refuse from now on (until it's added again), so a page left
+    open writes nothing back; the copy of the page's files goes, and what's held in memory starts afresh."""
+    board = hass.data[DATA_KEY]
+    board.removed = True
+    if entry.options.get(CONF_ON_DELETE, ON_DELETE_KEEP) != ON_DELETE_DELETE or hass.config_entries.async_entries(DOMAIN):
+        return
+    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch"]
+    names += board.versions.store_names() if board.versions else ["versions"]
+    gone = await remove_all(hass, names)
+    await hass.async_add_executor_job(shutil.rmtree, hass.config.cache_path(DOMAIN), True)
+    await _load(hass, board)
+    _LOGGER.info("Functions Board deleted, with its data: %s", ", ".join(gone))

@@ -48,7 +48,8 @@ was.
   came in (`value`, `value_json`), or a script's fields. Those have no value until it runs, so Explain says so (it
   isn't an error) and offers two ways to give them one: **Use its last run** takes them from the newest run Home
   Assistant kept for that automation or script, and **Type them** takes values you write as JSON, started for you
-  with the shape of each. The template and every step are then worked out with them.
+  with the shape of each. The template and every step are then worked out with them. A run's values are as the run
+  ended: a variable a step set has its last value there, not the one it had when that step ran.
 - **What if…**: how it comes out when something it reads has no value. **Try each one as unavailable** renders the
   template once for each entity it reads, as though that one were unavailable: the quickest way to find the one that
   stops it or makes it give a wrong answer. Below it, pick one entity and type a state to try. Home Assistant works
@@ -157,6 +158,9 @@ with their fixes, which change the template you're writing. The availability tem
 
 The result type (text, a number, on or off, a date and time) follows what the template gives until you pick one.
 
+A template that takes Home Assistant more than 3 seconds to work out isn't shown: the live value gives Home Assistant's reason (it exceeded the time).
+Home Assistant tries it in the background first, so a slow one never holds up the rest of your home.
+
 **Guided builder** from here reads your template into answers when it's one the questions make (a template the studio
 wrote, with or without your changes to its numbers and names; a set read by an attribute, an attribute among several
 things and a path into a value included); one they can't make is kept under Custom Jinja, and the studio says so.
@@ -195,6 +199,11 @@ you open Template Studio again, with **Start over** to clear it. Saving, or open
 lets it go.
 
 Undo takes back what Template Studio made.
+
+**A helper Home Assistant registers late.** The new helper is the entity its own setup made, never one found by its
+name: an older sensor called the same never gets the function's label or the studio's spec. If Home Assistant hasn't
+registered the new one by the time the studio looks, the message says so, and it gets them once it shows (within a
+minute; after that, add it to the function by hand).
 
 ## Opening it again
 

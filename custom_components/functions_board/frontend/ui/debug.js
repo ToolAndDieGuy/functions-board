@@ -186,6 +186,9 @@ export const debugPart = {
       if (g.cleared && e.t && e.t < g.cleared) return null;
       if (!e.id) e.id = e.kind + ':' + (++this._dbgSeq);
       if (g.byId.has(e.id)) return g.byId.get(e.id);
+      // (0.37.1b5) the list full, one older than all it holds isn't added: it went out to make room, and was read
+      // again every 4 seconds, put in and pushed out again (with the list drawn each time)
+      if (g.entries.length >= DBG_MAX && e.t != null && g.entries.length && e.t <= g.entries[0].t) return null;
       g.byId.set(e.id, e);
       // in time order: most arrive last, the 15 minutes read at the start can come in between
       let i = g.entries.length;
@@ -292,6 +295,8 @@ export const debugPart = {
       try {
         const doms = ['automation', 'script'].filter((d) => [...ids.keys()].some((x) => x.startsWith(d + ':')));
         const lists = await Promise.all(doms.map((dom) => this._ws({ type: 'trace/list', domain: dom }).then((l) => (l || []).map((r) => Object.assign({}, r, { domain: dom })), () => [])));
+        // (0.37.2) History moved on to another function (or stopped) while they were read: they aren't its runs
+        if (this._dbg !== g || !g.rec) return;
         const from = g.since - g.back;
         lists.flat().forEach((r) => {
           const key = ids.get(r.domain + ':' + r.item_id), t = Date.parse((r.timestamp && r.timestamp.start) || '') || 0;
@@ -381,7 +386,9 @@ export const debugPart = {
       bar.hidden = !chain;
       if (!chain) { this._put(bar, ''); return; }
       const why = (e.kind === 'state' || e.kind === 'run') && e.key && this._hass.states[e.key] && this._model && this._model.nodes.has(e.key);
-      this._put(bar, this._tlBarHtml('dbg', tlStep(chain, e.id), this._dbgWords(e).main) + (why ? btn({ kind: 'text', act: 'dbg-why', icon: 'mdi:help-circle-outline', text: T('hist_why') }) : ''));
+      // (0.37.2, N33) a step found only a moment after what it led to is said as probably that
+      const main = this._dbgWords(e).main, guess = (g.guess || []).includes(e.id);
+      this._put(bar, this._tlBarHtml('dbg', tlStep(chain, e.id), guess ? T('hist_probably', { what: main }) : main) + (why ? btn({ kind: 'text', act: 'dbg-why', icon: 'mdi:help-circle-outline', text: T('hist_why') }) : ''));
     },
     // a step of the bar: the chain in time order, so back is to what led to the row picked
     _dbgStep(dir) {
@@ -429,6 +436,7 @@ export const debugPart = {
       this._dbgSel = id;
       const steps = this._dbgChain(e);
       g.chain = steps.map((x) => x.id);
+      g.guess = steps.guess || [];
       this._renderDbg();
       if (e.kind === 'run') await this._showRun(e, steps);
       else this._lightSteps(steps);
@@ -448,7 +456,9 @@ export const debugPart = {
       // an event trigger carries what fired it (a timer, say): follow the chain from that change
       const tv = tr && trigVar(tr), from = tv && ((tv.event && tv.event.data && tv.event.data.entity_id) || tv.entity_id);
       if (this._dbg && chain.length === 1 && typeof from === 'string') {
-        const before = this._dbg.entries.slice().reverse().find((x) => x.kind === 'state' && x.key === from && x.t <= e.t + 150 && e.t - x.t < 60000);
+        // (0.37.2, N33) the newest at or before the run; one a moment after only when there is none
+        const was = this._dbg.entries.slice().reverse().filter((x) => x.kind === 'state' && x.key === from && x.t <= e.t + 150 && e.t - x.t < 60000);
+        const before = was.find((x) => x.t <= e.t) || was[was.length - 1];
         if (before) chain = this._dbgChain(before).concat([e]);
       }
       this._lightSteps(chain, { keys: path.keys, edges: path.edges, e, tr }, o);

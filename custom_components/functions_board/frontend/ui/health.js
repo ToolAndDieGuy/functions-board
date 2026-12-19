@@ -112,23 +112,28 @@ export const healthPart = {
       const read = await this._usesRead({ dash: true, live });
       if (!read || !live()) return;
       const states = this._hass.states;
-      const conflicts = findConflicts(read.logic, (x) => this._reached(x));
+      // (0.37.1b2) what is looked over for problems is what can run: an automation or script turned off in the
+      // registry is read only so that what it uses counts as used (a helper only it names isn't "nothing uses"; a
+      // blueprint only it uses isn't unused). Looked over too, each one was "has no id", and its conflicts, broken
+      // references and template traps were listed
+      const runs0 = read.logic.filter((x) => !x.dormant);
+      const conflicts = findConflicts(runs0, (x) => this._reached(x));
       const helpers = Object.keys(states).filter((k) => ORPHAN_DOMAINS.has(k.split('.')[0]) && !(states[k].attributes && states[k].attributes.restored));
       // (0.36.4, B08) a helper is called unused only when everything that could use it was read
       const orphans = read.looked.complete ? findOrphans(helpers, read.uses) : [];
-      const config = findConfigIssues(read.logic.map((x) => {
+      const config = findConfigIssues(runs0.map((x) => {
         const st = states[x.id] || {};
         return { id: x.id, name: this._nameOf(x.id), state: st.state, hasId: x.id.startsWith('script.') || !!(st.attributes && st.attributes.id) };
       }));
       // broken references in automations and scripts that aren't in any function (those in one are its Problems)
-      const loose = read.logic.filter((x) => !this._hhFns(x.id).length && x.cfg && (states[x.id] || {}).state !== 'unavailable');
+      const loose = runs0.filter((x) => !this._hhFns(x.id).length && x.cfg && (states[x.id] || {}).state !== 'unavailable');
       const broken = findProblems(loose.map((x) => ({ key: x.id, refs: x.refs })), [], this._probCtx(null)).filter((p) => p.sev === 'error');
       const traces = await this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'traces that can\'t be read are said, not taken as no errors', fallback: null });
       if (!live()) return;
       const byItem = new Map(Object.keys(states).filter((k) => k.startsWith('automation.') && states[k].attributes && states[k].attributes.id).map((k) => [String(states[k].attributes.id), k]));
       const runs = findRunIssues(Array.isArray(traces) ? traces : [], (i) => byItem.get(String(i)) || null);
       // (0.34.0) what can't work as written, what reads something that's gone, blueprints nothing uses
-      const logicIssues = findLogicIssues(read.logic.filter((x) => x.cfg), { state: (id) => states[id] || null });
+      const logicIssues = findLogicIssues(runs0.filter((x) => x.cfg), { state: (id) => states[id] || null });
       const exists = (id) => !!states[id] || this._entMap.has(id);
       const gone = findGoneReads({ states, sources: read.sources, dashboards: read.dashboards, isGroup: (id) => { const e = this._entMap.get(id); return !!(e && e.platform === 'group'); },
         dashIds: (cfg) => [...new Set(JSON.stringify(cfg || {}).match(ENTITY_RE) || [])] }, exists);
@@ -137,17 +142,17 @@ export const healthPart = {
       if (!live()) return;
       const blueprints = findUnusedBlueprints(bps, read.logic);
       r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
-      r.logic = read.logic;
+      r.logic = runs0;
       // Home's light look counts the templates not true in a while too (the listener's times and a week of the sensors'
       // history: a few calls); the traps and the attributes wait for the page
-      if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); return; }
+      if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); return; }
       if (live()) { r.busy = false; this._hhDraw(); }
       // every template's traps (each read by Home Assistant's own Jinja, a few at a time), and (0.35.0) the attributes
       // read held to the recorder's history: each drawn when it's ready
       await Promise.all([
-        this._hhTemplates(read.logic, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),
-        this._hhAttrs(read.logic, live).then((a) => { if (live()) { r.res.attr = a; this._hhDraw(); } }),
-        this._hhTrueRead(read.logic, live).then((t) => { if (live()) { r.res.truth = t; this._hhDraw(); } }),
+        this._hhTemplates(runs0, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),
+        this._hhAttrs(runs0, live).then((a) => { if (live()) { r.res.attr = a; this._hhDraw(); } }),
+        this._hhTrueRead(runs0, live).then((t) => { if (live()) { r.res.truth = t; this._hhDraw(); } }),
       ]);
     },
     // the functions an item is in
@@ -361,7 +366,14 @@ export const healthPart = {
       let missed = 0;
       // the sensors: when each was last on, from the listener, the recorder's week, and now
       const sens = Object.keys(watch.sensors).filter((id) => states[id]).sort();
-      const src = sens.length ? await this._ws({ type: 'functions_board/sources', entity_ids: sens.slice(0, 5000) }, { optional: 'without its template a sensor is still listed, and a dismissal stands for whatever it says', fallback: null }) : null;
+      // (0.37.1) 500 at a time, the command's limit: asked for up to 5,000 at once, a home with more than 500 template
+      // sensors had the whole read refused, and every sensor's template went unread
+      const src = { sources: {} };
+      for (let i = 0; i < sens.length; i += 500) {
+        const r = await this._ws({ type: 'functions_board/sources', entity_ids: sens.slice(i, i + 500) }, { optional: 'without its template a sensor is still listed, and a dismissal stands for whatever it says', fallback: null });
+        if (!live()) return null;
+        Object.assign(src.sources, (r && r.sources) || {});
+      }
       for (let i = 0; i < sens.length; i += TRUE_AT_ONCE) {
         const part = sens.slice(i, i + TRUE_AT_ONCE);
         const got = await this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(),
@@ -371,8 +383,11 @@ export const healthPart = {
         if (!got) missed += part.length;
         part.forEach((id) => {
           const rows = (got && got[id]) || [], w = watch.sensors[id], rule = src && src.sources && src.sources[id] && src.sources[id].rule, tpl = rule && typeof rule.state === 'string' ? rule.state : '';
-          const last = Math.max(ms(w.on) || 0, lastOnFrom(rows, now) || 0, states[id].state === 'on' ? now : 0) || null;
-          items.push({ key: 'sensor|' + id, kind: 'sensor', id, created: made(id), first: ms(w.first), last, recorded: rows.length > 0, sig: tplSig(tpl), template: tpl });
+          // (0.37.2, N31) when it went off, not only when it came on; (N45) the recorder's week counts only when its
+          // rows go back to the week's start (include_start_time_state gives a row there when it had the state then)
+          const last = Math.max(ms(w.on) || 0, ms(w.off) || 0, lastOnFrom(rows, now) || 0, states[id].state === 'on' ? now : 0) || null;
+          const covered = rows.length > 0 && (rows[0].lu != null ? rows[0].lu : rows[0].lc) * 1000 <= from + 1000;
+          items.push({ key: 'sensor|' + id, kind: 'sensor', id, created: made(id), first: ms(w.first), reset: ms(w.reset), last, recorded: covered, sig: tpl ? tplSig(tpl) : null, template: tpl, mark: w.sig || null });
         });
       }
       // the automations with a template trigger (one turned off is off on purpose): the listener's time; last_triggered
@@ -384,7 +399,7 @@ export const healthPart = {
         const tt = templateTriggers(x.cfg);
         if (!tt.templates.length) return;
         const w = (watch.autos || {})[x.id] || {}, ran = Date.parse((st.attributes && st.attributes.last_triggered) || '') || null;
-        const it = { key: 'trigger|' + x.id, kind: 'trigger', id: x.id, created: made(x.id), first: ms(w.first), last: Math.max(ms(w.fired) || 0, tt.only && ran ? ran : 0) || null, recorded: true, sig: tplSig(tt.templates), template: tt.templates[0], more: tt.templates.length - 1 };
+        const it = { key: 'trigger|' + x.id, kind: 'trigger', id: x.id, created: made(x.id), first: ms(w.first), reset: ms(w.reset), last: Math.max(ms(w.fired) || 0, tt.only && ran ? ran : 0) || null, recorded: true, sig: tplSig(tt.templates), template: tt.templates[0], more: tt.templates.length - 1, mark: w.sig || null };
         if (!tt.only && ran && ran >= from && !(it.last && it.last >= from)) need.push(it);
         items.push(it);
       });
@@ -395,11 +410,26 @@ export const healthPart = {
         if (!live()) return null;
         part.forEach((it) => {
           if (!rows) { it.recorded = false; it.first = null; it.created = null; missed++; return; }
-          const t = rows.filter((r) => r.entity_id === it.id && typeof r.source === 'string' && r.source.endsWith(VIA_TEMPLATE)).reduce((m, r) => Math.max(m, r.when * 1000), 0);
+          // (0.37.1, a second review: M1) it ran this week, and the logbook has nothing for it: the logbook doesn't cover
+          // it (kept for less, or left out), so its week isn't known from there (only from what the integration watched)
+          const mine = rows.filter((r) => r.entity_id === it.id);
+          if (!mine.length) { it.recorded = false; return; }
+          const t = mine.filter((r) => typeof r.source === 'string' && r.source.endsWith(VIA_TEMPLATE)).reduce((m, r) => Math.max(m, r.when * 1000), 0);
           if (t) it.last = Math.max(it.last || 0, t);
         });
       }
-      return this._hhTrueKeep(Object.assign(notTrue(items, watch.dismissed || {}, now), { n: items.length, missed, since: ms(watch.since) }));
+      // (0.37.2, N32) the template marks seen now, to the integration: one edited since it last saw it starts its
+      // clock again (answered now, so it counts at once). A sensor whose template couldn't be read sends none
+      const marks = Object.fromEntries(items.filter((x) => x.sig && x.sig !== x.mark).map((x) => [x.key, x.sig]));
+      if (Object.keys(marks).length) {
+        const r = await this._ws({ type: 'functions_board/template_watch_marks', marks }, { optional: 'an integration from before 0.37.2 keeps no marks: an edited template is judged as before', fallback: null });
+        if (!live()) return null;
+        Object.entries((r && r.reset) || {}).forEach(([k, t]) => { const x = items.find((y) => y.key === k); if (x) x.reset = ms(t); });
+      }
+      // (0.37.2, N15) the stretches nobody was listening; (N16) a dismissal's time on this clock
+      const gaps = (watch.gaps || []).map((g) => [ms(g[0]), ms(g[1])]);
+      const dismissed = Object.fromEntries(Object.entries(watch.dismissed || {}).map(([k, d]) => [k, Object.assign({}, d, { at: ms(d.at) })]));
+      return this._hhTrueKeep(Object.assign(notTrue(items.map((x) => Object.assign(x, { sig: x.sig || '' })), dismissed, now, gaps), { n: items.length, missed, since: ms(watch.since), gaps }));
     },
     _hhTrueKeep(res) { this._hhTrueKept = Object.assign(res, { at: Date.now() }); return res; },
     // for Problems: a function's own, read in the background when nothing recent is kept (every automation's config
@@ -431,7 +461,9 @@ export const healthPart = {
       const acts = [btn({ kind: 'text', act: 'tt-explain', icon: 'mdi:code-braces', text: T('hh_tpl_explain'), data: { k: x.key }, disabled: !x.template })];
       acts.push(dismissed ? btn({ kind: 'text', act: 'tt-back', icon: 'mdi:eye-outline', text: T('tt_bring_back'), data: { k: x.key }, label: T('tt_bring_back_a', { name: nm }) })
         : btn({ kind: 'text', act: 'tt-dismiss', icon: 'mdi:eye-off-outline', text: x.level === 'month' ? T('tt_dis_month') : T('tt_dis_week'), title: x.level === 'month' ? T('tt_dis_month_t') : T('tt_dis_week_t'), data: { k: x.key }, label: T('tt_dis_a', { what: x.level === 'month' ? T('tt_dis_month') : T('tt_dis_week'), name: nm }) }));
-      const sub = [when, dismissed ? (x.until === 'edited' ? T('tt_until_edited') : T('tt_until_month')) : '', where === 'health' ? this._hhWhere(x.id) : ''].filter(Boolean).join(' · ');
+      // (0.37.2, N15) and how much of it nobody was listening (under a tenth, or it wouldn't be listed)
+      const gap = x.unwatched >= 3600000 ? (x.unwatched >= 86400000 ? P('tt_gap_d', Math.round(x.unwatched / 86400000)) : P('tt_gap_h', Math.round(x.unwatched / 3600000))) : '';
+      const sub = [when, gap, dismissed ? (x.until === 'edited' ? T('tt_until_edited') : T('tt_until_month')) : '', where === 'health' ? this._hhWhere(x.id) : ''].filter(Boolean).join(' · ');
       return row({ key: 'tt-' + x.key, cls: where === 'health' ? 'hhrow' : 'pqrow', lead: `<ha-icon icon="${x.kind === 'sensor' ? 'mdi:toggle-switch-off-outline' : 'mdi:sleep'}"></ha-icon>`, title, sub: esc(sub), actions: acts });
     },
     // in Home health's Templates tab, under the traps
@@ -469,9 +501,13 @@ export const healthPart = {
       let got;
       try { got = await this._ws(msg); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
       const all = [this._hh && this._hh.res && this._hh.res.truth, this._hhTrueKept].filter((r) => r && !r.off);
+      // (0.37.2) the integration's times are seconds, on its clock: in the browser's milliseconds, as the read does them
+      // (compared with when each was last true, a dismissal in seconds was always before it: none stood)
+      const skew = got && typeof got.now === 'number' ? Date.now() - got.now * 1000 : 0;
+      const dismissed = Object.fromEntries(Object.entries((got && got.dismissed) || {}).map(([k, d]) => [k, Object.assign({}, d, { at: d && d.at ? d.at * 1000 + skew : d && d.at })]));
       [...new Set(all)].forEach((r) => {
         const every = r.list.concat(r.dismissed).map((y) => Object.assign({}, y));
-        Object.assign(r, notTrue(every, (got && got.dismissed) || {}, Date.now()));
+        Object.assign(r, notTrue(every, dismissed, Date.now(), r.gaps));
       });
       this._hhTrueDrawn();
       this._toast(back ? T('tt_back_done', { name: this._nameOf(x.id) }) : x.level === 'month' ? T('tt_dis_month_done', { name: this._nameOf(x.id) }) : T('tt_dis_week_done', { name: this._nameOf(x.id) }),
@@ -541,8 +577,7 @@ export const healthPart = {
       const { orphans, looked } = this._hh.res;
       const what = [P('hh_looked_logic', looked.read), looked.helpers ? T('hh_looked_helpers') : '', T('hh_looked_groups'), looked.nodered ? T('hh_looked_nr') : '', looked.dashboards ? P('hh_looked_dash', looked.dashboards) : T('hh_looked_dash_none')].filter(Boolean).join(', ');
       // (0.36.4, B08) what couldn't be read: no helper is called unused then
-      const missed = [looked.read < looked.logic ? P('hh_missed_logic', looked.logic - looked.read) : '', this._storeMode === 'shared' && !looked.helpers ? T('hh_missed_helpers') : '',
-        looked.dashMissed ? P('hh_missed_dash', looked.dashMissed) : '', looked.nrMissed ? (looked.nrWhy === 'read' ? T('hh_missed_nr_read') : T('hh_missed_nr')) : ''].filter(Boolean).join(', ');
+      const missed = this._lookedMissed(looked);
       const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? orphans.map((id) => row({
         key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(this._hhWhere(id)),
         actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'hh-go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : []),

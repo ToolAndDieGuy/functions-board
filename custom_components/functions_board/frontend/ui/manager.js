@@ -458,7 +458,7 @@ export const managerPart = {
       if (!ids.length) return;
       const rec = this._rec();
       rec.note({ now: async () => ids.every((l) => this._data.functions.includes(l)), before: false, after: true, undo: async () => ids.forEach((l) => this._takeOff(l)), redo: async () => { ids.forEach((l) => { if (!this._data.functions.includes(l)) this._data.functions.push(l); }); this._save(); } });
-      this._history(rec.step({ label: null, text: T('add_as_functions', { count: P('n_labels', ids.length) }) }));
+      this._keep(rec, { label: null, text: T('add_as_functions', { count: P('n_labels', ids.length) }) });
       this._toast(T('added', { count: P('n_functions', ids.length) }), [{ text: T('undo'), fn: () => this._undo() }]);
       if (!this._model) this._open(ids[0]);
     },

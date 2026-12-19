@@ -204,7 +204,7 @@ async def test_anonymised_redacts_numeric_pii_and_codes(hass: HomeAssistant, has
         "checks": [{
             "id": "k_gps", "name": "Location check", "at": 0,
             "start": {"person.bramblewood_sam": {"state": "home", "attributes": {"latitude": 42.9634, "longitude": -85.6681, "gps_accuracy": 15, "battery_level": 88}}},
-            "items": [], "steps": [], "answers": [], "expect": [],
+            "items": [], "steps": [{"op": "next"}], "answers": [], "expect": [{"k": "state", "id": "person.bramblewood_sam", "state": "home"}],
         }],
     })
     assert (await ws.receive_json())["success"]
@@ -216,8 +216,12 @@ async def test_anonymised_redacts_numeric_pii_and_codes(hass: HomeAssistant, has
     res = await ws.receive_json()
     assert res["success"], res
     dump = json.dumps(res["result"])
+    # (0.37.1) looked for where they were put: the file's own times (when it was made, since when templates were
+    # watched) are numbers too, and a four-digit canary can turn up in one of them by chance
+    put = json.dumps({"checks": res["result"].get("checks"), "snapshot": res["result"].get("snapshot_now")})
+    assert "[redacted]" in put, put[:600]
     for leaked in ("42.9634", "-85.6681", "9876", "5432"):
-        assert leaked not in dump, (leaked, dump[:600])
+        assert leaked not in put, (leaked, put[:600])
     # non-sensitive numbers stay intact
     assert "180" in dump and "88" in dump
 
@@ -254,7 +258,7 @@ async def test_anonymiser_case_insensitive_and_structural_label_safe(hass: HomeA
     await ws.send_json_auto_id({
         "type": "functions_board/set_checks",
         "label": "mode",
-        "checks": [{"id": "c1", "name": "Heater check", "at": 0, "steps": [{"op": "mqtt", "topic": "home/bramblewood/heater"}], "expect": []}],
+        "checks": [{"id": "c1", "name": "Heater check", "at": 0, "steps": [{"op": "mqtt", "topic": "home/bramblewood/heater"}], "expect": [{"k": "ran", "id": "automation.bramblewood_heater"}]}],
     })
     assert (await ws.receive_json())["success"]
     snap = _snapshot(home)
@@ -448,3 +452,24 @@ def test_manifest_keeps_it_local() -> None:
     assert m.get("after_dependencies", []) == []
     assert m["iot_class"] == "calculated"
     assert not {"zeroconf", "ssdp", "dhcp", "usb", "bluetooth", "mqtt", "homekit", "cloud"} & set(m)
+
+
+async def test_anonymiser_covers_credentials_in_urls_and_free_text(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.37.3: a user name and password inside a URL, and a person's words in a message, never leave anonymised."""
+    home = await _home(hass)
+    ws = await hass_ws_client(hass)
+    snap = {"members": [], "items": {"automation.a": {"dom": "automation", "id": "1", "name": "A", "cfg": {
+        "alias": "Camera",
+        "triggers": [{"trigger": "state", "entity_id": "binary_sensor.door", "to": "on"}],
+        "actions": [
+            {"action": "rest_command.ping", "data": {"url": "http://canaryuser:canarypass@cam-canary.example.org:8080/snap.jpg"}},
+            {"action": "notify.notify", "data": {"title": "Door", "message": "Call Wilhelmina on 555-0142, the code is 4417"}},
+            {"action": "shell_command.x", "data": {"cmd": "curl https://tok:canarytoken9@api.canary-host.net/v1"}},
+        ],
+    }}}}
+    await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": True, "label": home["label"], "snapshot": snap})
+    res = await ws.receive_json()
+    assert res["success"], res
+    dump = json.dumps(res["result"])
+    for canary in ("canaryuser", "canarypass", "cam-canary", "canarytoken9", "canary-host", "wilhelmina", "555-0142", "4417"):
+        assert canary not in dump.lower(), (canary, dump)

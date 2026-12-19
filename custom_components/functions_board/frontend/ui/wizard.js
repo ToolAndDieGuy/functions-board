@@ -581,6 +581,9 @@ export const wizardPart = {
       if (src.by === 'entities' && !src.ids.length) return null;
       if (['label', 'area', 'floor', 'device', 'integration'].includes(src.by) && !src.id && !(src.ids && src.ids.length)) return null;
       if (badWindow(s)) return null;
+      // (0.37.1b5) "Keep another entity's value" picked with no entity yet: nothing made (the answers read as "keep
+      // the time", and Save made a timestamp sensor)
+      if (s.combine === 'remember' && tw.remKeep === 'value' && !(s.keep === 'value' && s.of)) return null;
       return tplCompile(s);
     },
 
@@ -1932,6 +1935,19 @@ export const wizardPart = {
     },
 
     // Home Assistant's own template helper flow: a new helper, or the one it reopened (its options flow)
+    // (0.37.1, a third review: 18) a helper Home Assistant hadn't registered when the studio looked: once its entity
+    // is there (owned by its entry), it gets its label and its spec, once; not there within a minute, it is said
+    // (0.37.1b6) its label in the change set that made it (rec, kept already: its Undo takes this too), on the target t
+    _twLate(entryId, mine, label, spec, name, rec, t) {
+      this._ha.soft((async () => {
+        const e = await this._w.find(mine, 60000);
+        if (!e) { this._toast(T('tw_late_never', { name })); return; }
+        await this._regNow();
+        if (label) await this._bldLabel(t, label, rec);
+        if (label && spec) { const LL = this._layout(label); if (!(LL.builders || {})[e.entity_id]) { LL.builders = Object.assign({}, LL.builders || {}, { [e.entity_id]: { kind: 'blocks', spec } }); this._save(); } }
+        this._store.changed('reg');
+      })(), 'a helper registered late gets its label and spec', null);
+    },
     async _twSave() {
       const tw = this._tsw, made = this._twMade(), m = this._$.page;
       if (!tw || !made || !this._full() || tw.busy) return;
@@ -1944,11 +1960,14 @@ export const wizardPart = {
       const helper = this._twHelper();
       const name = helper.flow.name, domain = helper.domain, wanted = helper.flow;
       const label = tw.fn || null;
+      // (0.37.1, N29) made before the work, so whatever it wrote before something stopped it is still an undo step
+      const rec = this._rec();
+      let late = false, madeT = null;
       try {
         let entityId = tw.key, entryId = tw.entryId;
         // (0.22.0: through the write gateway's flow driver, which gives the form up when it isn't saved)
         // an edit is recorded for Undo (0.22.0), with the spec the layout kept for it before
-        const rec = this._rec(), prevSpec = entryId && label && entityId ? ((this._layout(label).builders || {})[entityId] || null) : null;
+        const prevSpec = entryId && label && entityId ? ((this._layout(label).builders || {})[entityId] || null) : null;
         if (entryId) {
           // (0.36.12) over the settings it opened on: changed since (Home Assistant's own dialog, another board),
           // nothing is saved over them
@@ -1959,11 +1978,17 @@ export const wizardPart = {
         } else {
           const fin = await rec.flowCreate('template', domain, (schema) => this._twBody(schema, wanted, helper.availability));
           entryId = (fin.result && fin.result.entry_id) || null;
-          const found = entryId ? await this._w.find((e) => e.config_entry_id === entryId, 6000) : null;
+          // (0.37.1, a third review: 18) the helper made is the entity its new entry owns, of the domain asked: never
+          // one found by its name (an older sensor of that name got the label and the spec). Registered late, it gets
+          // them once it is there (_twLate), and is said so
+          const mine = (e) => e.config_entry_id === entryId && e.platform === 'template' && e.entity_id.startsWith(domain + '.');
+          const found = entryId ? await this._w.find(mine, 6000) : null;
           if (found) entityId = found.entity_id;
           await this._regNow();
-          if (!entityId && this._entMap.has(`${domain}.${slugify(name)}`)) entityId = `${domain}.${slugify(name)}`;
-          if (entityId && label) await this._bldLabel(entityId, label);
+          // (0.37.1b6) the entity of the entry this change set made, whatever entry Redo makes: labelled in the same set
+          madeT = rec.made((x) => x.platform === 'template' && x.entity_id.startsWith(domain + '.'), name);
+          if (entityId && label) await this._bldLabel(madeT, label, rec);
+          if (!entityId && entryId) { late = true; this._twLate(entryId, mine, label, made.spec, name, rec, madeT); }
         }
         if (entityId && label && made.spec) {
           const LL = this._layout(label);
@@ -1978,24 +2003,24 @@ export const wizardPart = {
           // (0.22.0: recorded; Redo makes it again from the same answers, labels it and keeps its spec again)
           let madeId = entityId;
           const setSpec = (eid, sp) => { if (!label || !eid) return; const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); if (sp) LL.builders[eid] = sp; else delete LL.builders[eid]; this._save(); };
-          this._history(rec.step({
+          // (0.37.1b6) Redo makes the entry again and the Recorder labels its entity; here only the spec follows it
+          this._keep(rec, {
             label, text: T('ts_step_new', { name }),
             onUndo: () => { setSpec(madeId, null); this._store.changed('reg'); },
             onRedo: async () => {
-              const e = await this._w.find((x) => x.config_entry_id === rec.steps[0].id, 6000);
-              madeId = e ? e.entity_id : null;
-              if (madeId && label) await this._bldLabel(madeId, label);
+              madeId = madeT ? await rec.idNow(madeT) : null;
               if (made.spec) setSpec(madeId, { kind: 'blocks', spec: made.spec });
               this._store.changed('reg');
             },
-          }));
+          });
         } else {
           const setSpec = (sp) => { if (!label || !entityId) return; const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); if (sp) LL.builders[entityId] = sp; else delete LL.builders[entityId]; this._save(); };
           const nowSpec = made.spec ? { kind: 'blocks', spec: made.spec } : prevSpec;
-          this._history(rec.step({ label, text: T('ts_step_edit', { name }), onUndo: () => { setSpec(prevSpec); this._store.changed('reg'); }, onRedo: () => { setSpec(nowSpec); this._store.changed('reg'); } }));
+          this._keep(rec, { label, text: T('ts_step_edit', { name }), onUndo: () => { setSpec(prevSpec); this._store.changed('reg'); }, onRedo: () => { setSpec(nowSpec); this._store.changed('reg'); } });
         }
-        this._toast(madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(late ? T('tw_late', { name }) : madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {
+        this._keep(rec, { label, text: tw.entryId ? T('ts_step_edit', { name }) : T('ts_step_new', { name }), onUndo: () => { this._store.changed('reg'); }, onRedo: () => { this._store.changed('reg'); } });
         tw.busy = false;
         tw.err = e && e.code === 'stale' ? T('chg_stale', { name: this._twHelper().flow.name }) : T('ts_not_saved', { e: errText(e) });
         if (m.querySelector('.twdlg')) this._twDraw();
@@ -2015,7 +2040,11 @@ export const wizardPart = {
         await this._regNow();
         tw.busy = false;
         if (!found) { tw.err = T('tw_not_found'); if (m.querySelector('.twdlg')) this._twDraw(); return; }
-        if (label && !tw.yamlEdit) await this._bldLabel(found.entity_id, label);
+        // (0.37.1b6) its label an undo step of its own
+        if (label && !tw.yamlEdit) {
+          const rec = this._rec();
+          try { await this._bldLabel(found.entity_id, label, rec); } finally { this._keep(rec, { label, text: T('add_to_6', { id: found.entity_id, fnName: this._fnName(label) }) }); }
+        }
         tw.saved = true;
         this._pageDone(label);
         this._toast(tw.yamlEdit ? T('tw_reloaded_ok', { id: found.entity_id }) : T('tw_found', { id: found.entity_id }));
@@ -2047,11 +2076,10 @@ export const wizardPart = {
           where.was = found.template;
         }
         const cfg = tplPut(before, where, made.state, as === 'variable' || as === 'replace' ? null : name, isScript);
-        const rec = this._rec();
-        await rec.saveConfig(dom, cfgId, cfg, { on: before });
+        const rec = this._rec(), autoName = this._nameOf(key);
+        // (0.37.1, N29) a step also when the save's answer never came
+        try { await rec.saveConfig(dom, cfgId, cfg, { on: before }); } finally { this._keep(rec, { label, text: T('tw_step_auto', { name: autoName }), onUndo: () => { this._store.changed('cfg:'); }, onRedo: () => { this._store.changed('cfg:'); } }); }
         this._store.changed('cfg:');
-        const autoName = this._nameOf(key);
-        this._history(rec.step({ label, text: T('tw_step_auto', { name: autoName }), onUndo: () => { this._store.changed('cfg:'); }, onRedo: () => { this._store.changed('cfg:'); } }));
         tw.saved = true;
         this._pageDone(label);
         const said = { condition: T('tw_added_condition', { name: autoName }), trigger: T('tw_added_trigger', { name: autoName }), wait: T('tw_added_wait', { name: autoName }), variable: T('tw_added_variable', { name: autoName, v: where.name }), replace: T('tw_added_replace', { name: autoName }) }[as];

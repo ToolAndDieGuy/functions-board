@@ -48,7 +48,11 @@ export function analyze(cfg, isScript, known) {
   let cond = null, cidx = -1, tpl = null, trig = null, tidx = -1, act = null;
   // 0.30.0: inside a variables block (a lookup table, as a script's per-device map): each ref says so (via: 'vars')
   let inVars = false;
-  const add = (ref, role, svc, ex) => refs.push({ ref, role, svc: svc || '', via: inVars ? 'vars' : null, tf: role === 'trigger' ? tf : null, kind: role === 'trigger' || role === 'condition' ? kind : null, sdom: role === 'action' || role === 'call' ? sdom : null,
+  // (0.37.1, a third review: 28) inside a trigger, condition or step turned off (enabled: false), or a branch or
+  // sequence under one: each ref says so (off). It is still what the automation names (deleting what it names
+  // matters), but nothing it does runs
+  let offN = 0;
+  const add = (ref, role, svc, ex) => refs.push({ ref, role, svc: svc || '', off: offN > 0, via: inVars ? 'vars' : null, tf: role === 'trigger' ? tf : null, kind: role === 'trigger' || role === 'condition' ? kind : null, sdom: role === 'action' || role === 'call' ? sdom : null,
     ex: ex || null, cond: role === 'condition' ? cond : null, cidx: role === 'condition' && cond != null ? cidx : -1, tpl, trig: role === 'trigger' ? trig : null, tidx: role === 'trigger' ? tidx : -1, act: role === 'action' || role === 'call' ? act : null });
   const targets = (obj, role, svc, ex) => Object.entries(TARGET_KEYS).forEach(([k, pre]) => toList(obj && obj[k]).forEach((x) => {
     if (typeof x === 'string' && x && !TPL_RE.test(x)) add(pre + ':' + x, role, svc, ex);
@@ -65,6 +69,11 @@ export function analyze(cfg, isScript, known) {
   });
   // inList: the node is one entry of a list of conditions, where a bare template is a condition of its own
   const walk = (node, mode, inList) => {
+    const off = !!node && typeof node === 'object' && !Array.isArray(node) && node.enabled === false;
+    if (off) offN++;
+    try { walk0(node, mode, inList); } finally { if (off) offN--; }
+  };
+  const walk0 = (node, mode, inList) => {
     if (node == null) return;
     if (typeof node === 'string') {
       const c0 = cond;
@@ -141,7 +150,7 @@ export function analyze(cfg, isScript, known) {
         const acts = d === 'notify' && data.data && Array.isArray(data.data.actions) ? data.data.actions : [];
         acts.forEach((a) => {
           if (!a || typeof a.action !== 'string' || TPL_RE.test(a.action) || a.action === 'URI') return;
-          refs.push({ ref: 'nact:' + a.action, role: 'action', svc: 'button', tf: null, kind: null, sdom: null, from: hit ? null : 'svc:' + svc, title: typeof a.title === 'string' ? a.title : null });
+          refs.push({ ref: 'nact:' + a.action, role: 'action', svc: 'button', off: offN > 0, tf: null, kind: null, sdom: null, from: hit ? null : 'svc:' + svc, title: typeof a.title === 'string' ? a.title : null });
         });
         Object.entries(data).forEach(([k, v]) => {
           if (!['entity_id', 'device_id', 'media_player_entity_id', 'area_id', 'floor_id', 'label_id'].includes(k)) walk(v, 'condition');
@@ -997,7 +1006,9 @@ export function dropRefs(cfg, refs) {
     const node = getPath(c, r.path), parent = node && getPath(node, r.field.slice(0, -1)), f = r.field[r.field.length - 1];
     if (!parent || parent[f] == null) return;
     const left = toList(parent[f]).filter((x) => x !== r.item);
-    if (Array.isArray(parent[f])) parent[f] = left.length === 1 ? left[0] : left; else delete parent[f];
+    // (0.37.1b5) none left: the field goes, as Home Assistant's own editor leaves it (not an empty list beside the
+    // node's other targets)
+    if (Array.isArray(parent[f]) && left.length) parent[f] = left.length === 1 ? left[0] : left; else delete parent[f];
   });
   refs.filter((r) => r.mode === 'node').slice().sort((a, b) => b.path.length - a.path.length || String(b.path[b.path.length - 1]).localeCompare(String(a.path[a.path.length - 1]), undefined, { numeric: true }))
     .forEach((r) => {

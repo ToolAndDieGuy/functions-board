@@ -19,6 +19,7 @@ function pretend(o = {}) {
         case 'frontend/set_user_data': st.user[m.key] = m.value; return null;
         case 'functions_board/set': st.data = m.data; return null;
         case 'functions_board/set_functions': {
+          if (st.fnGate) await st.fnGate;
           st.sent = m; st.fnRev = st.fnRev || 0;
           if (m.rev != null && m.rev !== st.fnRev) return { conflict: true, rev: st.fnRev, functions: st.data.functions.slice() };
           st.data.functions = m.functions; st.fnRev++;
@@ -153,6 +154,37 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     await sync.write(d);
     check('B06 ... and what it took in isn\'t written again', st.calls.length === n, st.calls.slice(n));
   }
+  // 0.37.1 (N05) an edit against a delete, each way round. Edited here and deleted there: the edit wins, the check
+  // is back, and it is named so the person who edited is told. Deleted here and edited there: theirs stays (as before).
+  {
+    const { mergeChecks } = require('./lib/board-lib');
+    const c = (id, name) => ({ id, name });
+    const a = mergeChecks([c('x', 'A'), c('y', 'Y')], [c('x', 'B'), c('y', 'Y')], [c('y', 'Y')]);
+    check('N05 changed here, deleted on another board: the change is kept (the check is back), and named', a.list.map((k) => k.id + ':' + k.name).sort().join() === 'x:B,y:Y' && a.back.join() === 'x' && a.ids.length === 0, a);
+    const b = mergeChecks([c('x', 'A')], [], [c('x', 'B')]);
+    check('N05 deleted here, changed on another board: theirs stays, and is named as theirs', b.list.length === 1 && b.list[0].name === 'B' && b.ids.join() === 'x' && b.back.length === 0, b);
+    const dd = mergeChecks([c('x', 'A')], [], []);
+    check('N05 deleted on both: gone, nothing to say', dd.list.length === 0 && dd.ids.length === 0 && dd.back.length === 0, dd);
+    const un = mergeChecks([c('x', 'A')], [c('x', 'A')], []);
+    check('N05 not changed here, deleted there: it stays deleted', un.list.length === 0 && un.back.length === 0, un);
+    // through the sync: the conflict carries it, also when what is stored in the end is this board's own list
+    const { st, sync } = pretend();
+    const loaded = await sync.load(), d = loaded.data;
+    sync.markSaved(d);
+    const chk = (id, name) => ({ id, name: name || 'C ' + id, at: 1, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: [{ k: 'ran', id: 'automation.x' }] });
+    d.checks = { garage: [chk('k1'), chk('k2')] };
+    await sync.write(d);
+    st.checks.garage = [chk('k2')]; st.checkRevs.garage++;  // another board deleted k1
+    d.checks.garage = [chk('k1', 'Edited here'), chk('k2')];
+    const out = await sync.write(d);
+    const told = out.find((x) => x.kind === 'checks');
+    check('N05 through the sync: the edit is stored, and the board is told which check came back', st.checks.garage.some((k) => k.id === 'k1' && k.name === 'Edited here') && !!told && told.back.join() === 'k1' && told.ids.length === 0, { stored: st.checks.garage.map((k) => k.id + ':' + k.name), out });
+    // ... also when what ends up stored is exactly this board's own list (nothing to take in, only the word)
+    st.checks.garage = [chk('k2')]; st.checkRevs.garage++;  // deleted there again
+    d.checks.garage = [chk('k2'), chk('k1', 'Edited again')];
+    const out2 = await sync.write(d), told2 = out2.find((x) => x.kind === 'checks');
+    check('N05 ... also when what is stored in the end is this board\'s own list', st.checks.garage.map((k) => k.id).join() === 'k2,k1' && !!told2 && told2.back.join() === 'k1', { stored: st.checks.garage.map((k) => k.id), out2 });
+  }
 
   // ---- 0.36.7 (C02, C03): a save that fails, and a conflict whose merged write fails
   {
@@ -220,5 +252,72 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
       const ids = st.checks.f1.map((c) => c.id);
       check('0.36.7 (C03) the same for saved checks: the other board\'s check stays', ids.includes('theirs') && ids.includes('mine'), ids);
     }
+  }
+})();
+
+// (0.37.1, a third review: 09) a list changed again while a merged write was on its way: the next save keeps what the
+// other board added, and this board's later change; for checks the same, and a removal is still a removal
+(async () => {
+  {
+    const { st, sync } = pretend({ data: { functions: [], layouts: {} } });
+    const r = await sync.load();
+    const d = r.data;
+    sync.markSaved(d);
+    // another board adds B first; this board adds A, and C while A is on its way
+    st.data.functions = ['B']; st.fnRev = 1;
+    const ask = sync.link.ask;
+    let once = true;
+    sync.link.ask = async (m) => { const x = await ask(m); if (once && m.type === 'functions_board/set_functions') { once = false; d.functions.push('C'); } return x; };
+    d.functions.push('A');
+    await sync.write(d);
+    sync.link.ask = ask;
+    await sync.write(d);
+    const stored1 = st.data.functions.slice().sort().join();
+    // a reload, and C taken out on purpose: B and A stay
+    const again = pretend({ data: { functions: st.data.functions.slice(), layouts: {} } });
+    again.st.fnRev = st.fnRev;
+    const r2 = await again.sync.load();
+    again.sync.markSaved(r2.data);
+    r2.data.functions = r2.data.functions.filter((x) => x !== 'C');
+    await again.sync.write(r2.data);
+    check('0.37.1 a third review (09): a merged write with the list changed again meanwhile: the next save keeps the other board\'s B and this board\'s later C (it took B out), and a removal after a reload is still one', stored1 === 'A,B,C' && again.st.data.functions.slice().sort().join() === 'A,B', { stored1, after: again.st.data.functions });
+  }
+  {
+    const chk = (id) => ({ id, name: id, at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] });
+    const { st, sync } = pretend({ data: { functions: ['g'], layouts: {} } });
+    const r = await sync.load();
+    const d = r.data;
+    d.checks = d.checks || {};
+    sync.markSaved(d);
+    st.checks.g = [chk('b')]; st.checkRevs = { g: 1 };
+    const ask = sync.link.ask;
+    let once = true;
+    sync.link.ask = async (m) => { const x = await ask(m); if (once && m.type === 'functions_board/set_checks') { once = false; d.checks.g = d.checks.g.concat([chk('c')]); } return x; };
+    d.checks.g = [chk('a')];
+    await sync.write(d);
+    sync.link.ask = ask;
+    await sync.write(d);
+    const ids = (st.checks.g || []).map((c) => c.id).sort().join();
+    check('0.37.1 a third review (09): ... and a function\'s checks: the other board\'s check and this board\'s later one both kept', ids === 'a,b,c', { ids, local: d.checks.g.map((c) => c.id) });
+  }
+  {
+    // (0.37.1b5) another board's list read while this board's own is being written (the read asked before the write
+    // went): this board's list isn't swapped for the older one, here or on the next save
+    const { st, sync } = pretend({ data: { functions: ['garage'], layouts: {} } });
+    const r = await sync.load();
+    const d = r.data;
+    sync.markSaved(d);
+    let go;
+    st.fnGate = new Promise((res) => { go = res; });
+    d.functions = ['garage', 'porch'];
+    const w = sync.write(d);
+    await new Promise((res) => setTimeout(res, 0));
+    await sync.takeRemote(d);
+    go(); st.fnGate = null;
+    await w;
+    const shown = d.functions.join();
+    await sync.write(d);
+    check('0.37.1b5 the functions list being written isn\'t replaced by an older one read meanwhile (as a layout and a function\'s checks aren\'t)',
+      shown === 'garage,porch' && st.data.functions.join() === 'garage,porch' && !sync.flying.has('fns'), { shown, stored: st.data.functions });
   }
 })();

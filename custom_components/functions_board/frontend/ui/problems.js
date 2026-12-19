@@ -75,10 +75,11 @@ export const problemsPart = {
     /* ---------- saved checks (0.9.0): keep a sandbox run with what should come of it; replayed on the current
        configs after every change, a failing one is a problem ---------- */
     // the states a check starts from: the function's own entities and what they point at (big attributes left out)
-    _checkStart(states) {
+    // (0.37.2, N23) ids: these too (what the run read that isn't on the board: the sun a sun condition reads)
+    _checkStart(states, ids) {
       const out = {}, m = this._model;
       if (!m) return out;
-      [...m.nodes.keys()].filter((k) => EXACT_RE.test(k) && states[k]).forEach((k) => {
+      [...m.nodes.keys(), ...(ids || [])].filter((k) => EXACT_RE.test(k) && states[k] && !out[k]).forEach((k) => {
         const a = {};
         Object.entries(states[k].attributes || {}).forEach(([n, v]) => { try { if (JSON.stringify(v).length <= 400) a[n] = v; } catch (e) { /* not kept */ } });
         out[k] = { state: String(states[k].state), attributes: a };
@@ -156,7 +157,7 @@ export const problemsPart = {
       if (!g || !d) return;
       const expect = [...m.querySelectorAll('input[name="ckx"]:checked')].map((x) => d.sug[+x.value].x);
       if (!expect.length) { m.querySelector('.dval').textContent = T('chk_pick_one'); return; }
-      const c = cleanCheck({ id: uid(), name: m.querySelector('input[name="ckname"]').value.trim() || T('chk_default'), at: g.rec.at, start: g.rec.start, items: g.rec.items, steps: g.rec.steps, answers: g.rec.answers, expect });
+      const c = cleanCheck({ id: uid(), name: m.querySelector('input[name="ckname"]').value.trim() || T('chk_default'), at: g.rec.at, start: Object.assign(this._checkStart(g.eng.real, [...g.eng.reads].filter((k) => !g.rec.items.includes(k))), g.rec.start), items: g.rec.items, steps: g.rec.steps, answers: g.rec.answers, expect });
       if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
       // (0.36.4, D23) over what a check may hold: not saved cut short, said
       if (c.cut) { m.querySelector('.dval').textContent = T('chk_too_big', { what: c.cut.join(', ') }); return; }
@@ -489,7 +490,7 @@ export const problemsPart = {
     },
     // every function on the board, in the background: the counts on the list (configs come from the cache)
     async _scanProblems() {
-      if (!this._data || !this._hass || this._probScanning || !this._ents) return;
+      if (!this._data || !this._hass || this._probScanning || !this._ents || !this._haRunning()) return;
       this._probScanning = true;
       try {
         const known = (x) => this._known(x);
@@ -534,21 +535,21 @@ export const problemsPart = {
       if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
     },
     async _quietTurnOff(key) {
-      const nm = this._nameOf(key);
-      try {
-        const rec = this._rec();
-        await rec.service('automation', 'turn_off', {}, { entity_id: key });
-        // Undo puts it back as it was (0.16.1; 0.22.0: recorded by the gateway; 0.22.2: an undo step, checked first)
-        const refresh = () => this._clock.after('quiet-refresh', 400, () => {
-          this._renderHeader();
-          if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
-        });
-        this._history(rec.step({ label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh }));
-        this._toast(T('pq_off_done', { name: nm }), [{ text: T('undo'), fn: () => this._undo() }]);
-        refresh();
-      } catch (e) {
-        this._toast(T('pq_off_err', { name: nm, e: errText(e) }));
-      }
+      const nm = this._nameOf(key), rec = this._rec();
+      // Undo puts it back as it was (0.16.1; 0.22.0: recorded by the gateway; 0.22.2: an undo step, checked first)
+      const refresh = () => this._clock.after('quiet-refresh', 400, () => {
+        this._renderHeader();
+        if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
+      });
+      let err = null;
+      try { await rec.service('automation', 'turn_off', {}, { entity_id: key }); } catch (e) { err = e; }
+      // (0.37.1, N29, N30) a step whenever it was, or may have been, turned off: also when no answer came
+      const kept = this._keep(rec, { label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh });
+      const undo = kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined;
+      if (err) this._toast(T('pq_off_err', { name: nm, e: errText(err) }), undo);
+      else if (this._isOn(key)) this._toast(T('pq_off_not', { name: nm }), undo);
+      else this._toast(T('pq_off_done', { name: nm }), undo);
+      refresh();
     },
     _probChip() {
       const label = this._data && this._data.ui.current;

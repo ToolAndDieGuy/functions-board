@@ -125,6 +125,8 @@ test('versions', async ({ browser }) => {
   const off = await until(() => page.evaluate(() => (document.querySelector('home-assistant').hass.states['automation.garage_added_later'] || {}).state === 'off' || null), 10000);
   check('... what was added since is turned off, not deleted', !!off);
   await until(async () => (await vlist(page)).length === 2 || null, 10000);
+  // (Original is marked active once what was put back reads back so, a few seconds after the dialog closes)
+  await until(async () => ((await vlist(page)).find((x) => x.id === vid) || {}).on || null, 10000).catch(() => null);
   L = await vlist(page);
   check('... with the box ticked, what was there before is saved first', L.some((x) => /Before making "Original" active/.test(x.name)), L);
   check('0.11.3 ... and Original is the active one, though what was added since is only turned off', L.find((x) => x.id === vid).on, L);

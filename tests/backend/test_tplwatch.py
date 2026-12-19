@@ -7,6 +7,8 @@ says how many it watches, never which.
 
 from __future__ import annotations
 
+import time
+
 from datetime import timedelta
 import json
 
@@ -89,7 +91,7 @@ async def test_watches_template_binary_sensors_and_template_triggers(hass: HomeA
     ws = await hass_ws_client(hass)
     await ws.send_json_auto_id({"type": "functions_board/template_watch"})
     res = (await ws.receive_json())["result"]
-    assert set(res) == {"now", "since", "sensors", "autos", "dismissed"} and res["autos"]["automation.when_hot"]["fired"] is not None
+    assert set(res) == {"now", "since", "beat", "gaps", "sensors", "autos", "dismissed"} and res["autos"]["automation.when_hot"]["fired"] is not None
 
 
 async def test_a_sensor_on_when_first_seen_counts_as_true_and_gone_ones_are_let_go(hass: HomeAssistant) -> None:
@@ -157,6 +159,8 @@ async def test_dismissals_are_kept_shared_and_validated(hass: HomeAssistant, has
             heard.append(msg["event"])
         else:
             assert msg["success"] and msg["result"]["dismissed"]["sensor|binary_sensor.door_open"]["level"] == "week"
+            # (0.37.1b5) with Home Assistant's clock, as template_watch answers, so the board puts the time on its own
+            assert isinstance(msg["result"].get("now"), float) and abs(msg["result"]["now"] - time.time()) < 60
     # every board is told (with who did it), so another board shows it dismissed too
     assert heard == [{"what": "tplwatch", "client": "c1"}]
     kept = _watch(hass).seen()["dismissed"]["sensor|binary_sensor.door_open"]
@@ -265,3 +269,99 @@ async def test_stops_listening_when_unloaded(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     assert json.dumps(_watch(hass).seen()["sensors"], sort_keys=True) == before
     assert _watch(hass).seen()["autos"]["automation.when_hot"]["fired"] is None
+
+
+async def test_when_a_sensor_stopped_being_true_is_kept(hass: HomeAssistant) -> None:
+    """(0.37.2, N31) "Last true" is when it went off, not when it came on: on for weeks and off a week ago is a week."""
+    import time as _t
+
+    await _home(hass)
+    hass.states.async_set("input_boolean.door", "on")
+    await hass.async_block_till_done()
+    rec = _watch(hass).seen()["sensors"]["binary_sensor.door_open"]
+    assert rec["on"] is not None and rec.get("off") is None
+    went_on = rec["on"]
+    hass.states.async_set("input_boolean.door", "off")
+    await hass.async_block_till_done()
+    rec = _watch(hass).seen()["sensors"]["binary_sensor.door_open"]
+    assert rec["on"] == went_on and rec["off"] is not None and rec["off"] >= went_on
+    # on when listening stopped, off when it started again: it went off in between (at the latest, then)
+    w = _watch(hass)
+    w.data["sensors"]["binary_sensor.door_open"].update({"on": _t.time() - 100, "off": _t.time() - 200})
+    w._scan()  # noqa: SLF001
+    assert w.data["sensors"]["binary_sensor.door_open"]["off"] >= _t.time() - 5
+
+
+async def test_what_was_not_listened_to_is_a_gap(hass: HomeAssistant, hass_storage) -> None:
+    """(0.37.2, N15) A heartbeat while it listens; a silence longer than two beats (Home Assistant down, the
+    integration not set up) is a stretch nobody was listening, kept as a gap, and a short restart isn't one."""
+    import time as _t
+
+    from custom_components.functions_board.tplwatch import BEAT, TemplateWatch, _clean  # noqa: PLC0415
+
+    await _home(hass)
+    w = _watch(hass)
+    assert w.data["beat"] is not None and w.data["gaps"] == []
+    # stopped (unloaded) and started again at once: no gap; then a long silence before starting: one gap
+    w.stop()
+    w.start()
+    assert w.data["gaps"] == []
+    w.stop()
+    w.data["beat"] = _t.time() - 5 * BEAT
+    w.start()
+    assert len(w.data["gaps"]) == 1 and w.data["gaps"][0][1] - w.data["gaps"][0][0] > 4 * BEAT
+    # the heartbeat goes on by itself
+    w.data["beat"] = 1.0
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=BEAT + 1))
+    await hass.async_block_till_done()
+    assert w.data["beat"] > _t.time() - 60
+    # read back as a restart reads it, gaps too (bad ones left out); one after a long downtime
+    cleaned = _clean({"since": 5, "beat": 50, "gaps": [[10, 20], [30, 25], "x", [1, "y"]]}, 100.0)
+    assert cleaned["beat"] == 50.0 and cleaned["gaps"] == [[10.0, 20.0]]
+    await _settle(hass, 31)
+    hass_storage["functions_board.tplwatch"]["data"]["beat"] = _t.time() - 10 * BEAT
+    again = TemplateWatch(hass)
+    await again.async_load()
+    again.start()
+    assert len(again.data["gaps"]) >= 1 and again.data["gaps"][-1][0] < _t.time() - 9 * BEAT
+    again.stop()
+
+
+async def test_an_edited_template_or_an_automation_on_again_starts_its_clock_again(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.37.2, N32) The board hands the template marks it sees; one that differs from the mark kept starts the item's
+    clock again (the first mark starts nothing). An automation turned on again after being off starts again too."""
+    await _home(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/template_watch_marks", "marks": {"sensor|binary_sensor.door_open": "abc:1", "trigger|automation.when_hot": "def:2", "bad": "x:1", "sensor|binary_sensor.nope": "a:1"}})
+    res = (await ws.receive_json())["result"]
+    seen = _watch(hass).seen()
+    assert res["reset"] == {} and seen["sensors"]["binary_sensor.door_open"]["sig"] == "abc:1" and "reset" not in seen["sensors"]["binary_sensor.door_open"]
+    await ws.send_json_auto_id({"type": "functions_board/template_watch_marks", "marks": {"sensor|binary_sensor.door_open": "abc:1", "trigger|automation.when_hot": "zzz:9"}})
+    res = (await ws.receive_json())["result"]
+    seen = _watch(hass).seen()
+    assert list(res["reset"]) == ["trigger|automation.when_hot"] and seen["autos"]["automation.when_hot"]["reset"] is not None
+    assert "reset" not in seen["sensors"]["binary_sensor.door_open"]
+    # turned off, then on again
+    hass.states.async_set("automation.on_the_door", "off")
+    await hass.async_block_till_done()
+    assert "reset" not in _watch(hass).seen()["autos"]["automation.on_the_door"]
+    hass.states.async_set("automation.on_the_door", "on")
+    await hass.async_block_till_done()
+    assert _watch(hass).seen()["autos"]["automation.on_the_door"]["reset"] is not None
+
+
+async def test_a_dismissal_goes_with_its_entity(hass: HomeAssistant) -> None:
+    """(0.37.2, N28) Removed, its dismissal goes (another made under the id later starts fresh); renamed, it moves."""
+    from homeassistant.helpers import entity_registry as er
+
+    await _home(hass)
+    w = _watch(hass)
+    assert w.dismiss("sensor|binary_sensor.door_open", "month", "s1") is None
+    assert w.dismiss("trigger|automation.when_hot", "week", "s2") is None
+    reg = er.async_get(hass)
+    reg.async_update_entity("binary_sensor.door_open", new_entity_id="binary_sensor.door_ajar")
+    await hass.async_block_till_done()
+    assert "sensor|binary_sensor.door_open" not in w.data["dismissed"] and w.data["dismissed"]["sensor|binary_sensor.door_ajar"]["sig"] == "s1"
+    reg.async_remove("automation.when_hot")
+    await hass.async_block_till_done()
+    assert "trigger|automation.when_hot" not in w.data["dismissed"]

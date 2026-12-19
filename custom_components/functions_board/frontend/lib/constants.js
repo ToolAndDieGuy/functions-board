@@ -143,6 +143,8 @@ export const getPath = (o, path) => path.reduce((x, k) => (x == null ? x : x[k])
 // JSON with its keys sorted: two configs compare equal whatever order Home Assistant stored their keys in
 // the UI helpers whose settings a version keeps (their <domain>/list, update, create and delete commands)
 // a path on this Home Assistant ("/config/…"), not an address elsewhere ("//host", "https://…")
+// (0.37.1b3) how long Home Assistant may take to render a template the board asks for, in seconds
+export const RENDER_SECS = 3;
 export const SAME_ORIGIN = /^\/(?![\/\\])/;
 // the person asked their system for less motion: flows show their last step, views jump instead of gliding
 export const lessMotion = () => !!(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -156,6 +158,24 @@ export const VER_DOMAINS = new Set(['automation', 'script', ...VER_HELPERS]);
 // what may be clicked on a saved version's board: looking, the sandbox, and the versions themselves
 export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|mode-info|legend|layout-menu|hl|hl-.+|sandbox|sbx-.+|flow-.+|lit-.+|edge|close|back|newtab|modal-.+|ver-.+|vtab.*|versions|about|diag|diag-.+|problems|prob-.+|pquiet-.+|impact|impact-.+|chk-run|chk-replay|hint-x|find-x|find-go|find-in|toast-act|tx-src|tx-copy|tx-fix|tx-hi|tx-back|ts-inspect|nr-open)$/;
 // a short fingerprint of a snapshot's items and members: equal when the function is the same as that version
+// (0.37.1, a second review: H1) what makes an automation or script behave, in one form: its triggers, conditions and
+// steps (a singular key as the plural, one without a list as a list of one, none as an empty list), its mode (none:
+// single), how many runs at once (none: 10), its variables, fields and blueprint. Two configs alike here do the same
+// thing; an alias, a description or an id are not in it
+const BEHAVE = { triggers: ['triggers', 'trigger'], conditions: ['conditions', 'condition'], actions: ['actions', 'action'], sequence: ['sequence'],
+  mode: ['mode'], max: ['max'], max_exceeded: ['max_exceeded'], variables: ['variables'], trigger_variables: ['trigger_variables'], fields: ['fields'], use_blueprint: ['use_blueprint'] };
+const LISTS = new Set(['triggers', 'conditions', 'actions', 'sequence']);
+export const verBehaves = (cfg) => {
+  const c = cfg && typeof cfg === 'object' ? cfg : {}, o = {};
+  Object.entries(BEHAVE).forEach(([k, ks]) => {
+    const v = ks.map((x) => c[x]).find((x) => x != null);
+    if (LISTS.has(k)) o[k] = v == null ? [] : Array.isArray(v) ? v : [v];
+    else if (k === 'mode') o.mode = v || 'single';
+    else if (k === 'max') o.max = v == null ? 10 : v;
+    else if (v != null && !(typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)) o[k] = v;
+  });
+  return canon(o);
+};
 export const verPrint = (snap) => {
   const body = JSON.stringify([[...(snap.members || [])].sort(), Object.keys(snap.items || {}).sort().map((k) => [k, (snap.items[k] || {}).cfg || null])]);
   const str = canon(JSON.parse(body));

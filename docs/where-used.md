@@ -25,7 +25,9 @@ script, scene or device, in the drawer:
 Each line jumps to that function, opens the automation in Home Assistant, or opens the dashboard.
 
 It only reads, and **it never says something is safe to remove**, because it can't see everything: another integration
-may use it, or you may use it by hand. It says what it looked through.
+may use it, or you may use it by hand. It says what it looked through. When something couldn't be read (an automation,
+a dashboard, what a helper reads, Node-RED's flows), it says which: more may use it there, and nothing found then
+doesn't mean nothing uses it.
 
 ## What it looks through
 
@@ -51,8 +53,19 @@ the board, and the dialog says what will refer to something that's gone once you
 
 **Deleting a function** (**⋮ → Delete function…**) deletes only the label and the layout; every item stays.
 
+**What you tick is what goes, as you saw it.** When you press Delete, what uses each piece is looked at again against
+what you ticked: a piece that something you left unticked uses (an automation of the function you're keeping, say)
+stays, and the list is shown again saying so. Each item is then read again just before it is deleted, and found by
+what it is, not by its entity ID: one edited, moved or given other settings since you opened the dialog is left, and
+the message says to open Delete again to see it as it is now. Automations and scripts go before the helpers they use,
+and a helper whose user couldn't be deleted stays.
+
 Every delete is an Undo step, and before the session's first change the board keeps a [snapshot](snapshots.md) that has
-everything it removes. Devices are never deleted.
+everything it removes. Devices are never deleted. If Undo makes an item again but Home Assistant refuses its labels,
+categories, name or area, Undo says what is missing and stays; **Undo** again puts back only those. If the automation
+was changed in between, **Undo** asks first, a name, icon or area someone set meanwhile is kept, and a later **Redo**
+asks before deleting what was changed. **Redo** of a delete compares with what Undo sent to bring the item back, so a
+change someone made while Undo was still running is not deleted without asking either.
 
 ## When Edit and Versions ask
 

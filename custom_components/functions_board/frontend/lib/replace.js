@@ -58,19 +58,27 @@ export function replaceInText(text, entityMap) {
 }
 
 // Deep-clone and rewrite an automation, script, or helper config object, counting entity and device hits and noting top-level sections.
+// (0.37.3) hits: every place it is found, { at: the place's key, path, kind: 'entity' | 'device' | 'key' } (a key: a
+// scene's entity written as a key); opts.only (a Set of those keys): only these places are changed, the rest are left
+// naming the old one (Replace's Choose places). Counts and sections are of the places changed.
+export const placeKey = (path) => JSON.stringify(path);
 export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
   const mergedEm = opts && opts.regMap ? Object.assign({}, entityMap, opts.regMap) : entityMap;
   const em = cleanEntityMap(mergedEm), dm = cleanDeviceMap(deviceMap);
   const unmapped = opts && opts.unmappedEntities ? new Set(opts.unmappedEntities) : null;
   let entityHits = 0, deviceHits = 0;
-  const places = new Set(), conflicts = [];
+  const places = new Set(), conflicts = [], hits = [];
+  const only = opts && opts.only instanceof Set ? opts.only : null;
   const hasEm = Object.keys(em).length > 0, hasDm = Object.keys(dm).length > 0;
   if (!cfg || typeof cfg !== 'object' || (!hasEm && !hasDm)) {
-    return { config: cfg, changed: false, entityHits: 0, deviceHits: 0, places: [], conflicts: [] };
+    return { config: cfg, changed: false, entityHits: 0, deviceHits: 0, places: [], conflicts: [], hits: [] };
   }
-  const walk = (v, depth, topKey, propKey) => {
+  // a place found: noted, and changed unless it is one left out
+  const take = (path, kind) => { const at = placeKey(path); hits.push({ at, path, kind }); return !only || only.has(at); };
+  const walk = (v, depth, topKey, propKey, path) => {
     if (typeof v === 'string') {
       if (hasDm && propKey === 'device_id' && dm[v]) {
+        if (!take(path, 'device')) return v;
         deviceHits += 1;
         if (topKey) places.add(topKey);
         return dm[v];
@@ -78,6 +86,7 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
       if (hasEm) {
         const r = replaceInText(v, em);
         if (r.count) {
+          if (!take(path, 'entity')) return v;
           entityHits += r.count;
           if (topKey) places.add(topKey);
           return r.value;
@@ -85,7 +94,7 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
       }
       return v;
     }
-    if (Array.isArray(v)) return v.map((x) => walk(x, depth + 1, topKey, propKey === 'device_id' ? 'device_id' : null));
+    if (Array.isArray(v)) return v.map((x, i) => walk(x, depth + 1, topKey, propKey === 'device_id' ? 'device_id' : null, path.concat(i)));
     if (v && typeof v === 'object') {
       const out = {};
       const skipDev = !!(unmapped && unmapped.size && v.device_id && dm[v.device_id] && typeof v.entity_id === 'string' && unmapped.has(v.entity_id.trim()));
@@ -94,12 +103,12 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
         if (propKey === 'use_blueprint' && k === 'path') { out[k] = val; return; }
         if (k === 'device_id' && skipDev) { out[k] = val; return; }
         const tk = depth === 0 ? k : topKey;
-        const nk = depth > 0 && hasEm && ENT_ID_RE.test(k) && em[k] ? em[k] : k;
+        const nk = depth > 0 && hasEm && ENT_ID_RE.test(k) && em[k] && take(path.concat(k), 'key') ? em[k] : k;
         if (nk !== k) {
           entityHits += 1;
           if (tk) places.add(tk);
         }
-        const nextVal = walk(val, depth + 1, tk, k);
+        const nextVal = walk(val, depth + 1, tk, k, path.concat(k));
         // (0.36.3, D06) two keys become one (a scene's light.a and light.b, replacing a with b): with different
         // values one would be lost, so it's a conflict the review shows and the write refuses; alike, they're one
         if (nk in out && canon(out[nk]) !== canon(nextVal)) conflicts.push({ key: nk, place: tk || nk });
@@ -109,8 +118,35 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
     }
     return v;
   };
-  const config = walk(cfg, 0, null, null);
-  return { config, changed: entityHits > 0 || deviceHits > 0, entityHits, deviceHits, places: [...places], conflicts };
+  const config = walk(cfg, 0, null, null, []);
+  return { config, changed: entityHits > 0 || deviceHits > 0, entityHits, deviceHits, places: [...places], conflicts, hits };
+}
+
+// (0.37.1, a second review: B4) the change from `from` to `to`, made on `now` (what is there now) only where `now` is
+// still as `from` had it: a box moved, a check added or edited by another board since is kept. Things with an id in a
+// list are matched by it; other lists go whole. → { value, kept: how many places were left as they are now }
+export function mergeOnto(now, from, to) {
+  let kept = 0;
+  const same = (a, b) => canon(a) === canon(b), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const byId = (a) => Array.isArray(a) && a.every((x) => obj(x) && x.id != null);
+  const go = (n, f, t) => {
+    if (same(f, t) || same(n, t)) return n;
+    if (same(n, f)) return t;
+    if (byId(n) && byId(f) && byId(t)) {
+      const fm = new Map(f.map((x) => [x.id, x])), tm = new Map(t.map((x) => [x.id, x])), out = [];
+      n.forEach((x) => { const v = go(x, fm.get(x.id), tm.get(x.id)); if (v !== undefined) out.push(v); });
+      t.forEach((x) => { if (!fm.has(x.id) && !n.some((y) => y.id === x.id)) out.push(x); });
+      return out;
+    }
+    if (obj(n) && obj(f) && obj(t)) {
+      const out = Object.assign({}, n);
+      new Set([...Object.keys(f), ...Object.keys(t)]).forEach((k) => { const v = go(n[k], f[k], t[k]); if (v === undefined) delete out[k]; else out[k] = v; });
+      return out;
+    }
+    kept += 1;
+    return n;
+  };
+  return { value: go(now, from, to), kept };
 }
 
 // Remap a function's layout (node positions, keep/paused lists, builder specs, saved test tools, and stale problem dismissals).
@@ -168,17 +204,26 @@ export function replaceInLayout(layout, entityMap, deviceMap) {
     out.builders = nextBuilders;
   }
 
+  // (0.37.1b5) a device's id where it's in a text of the layout's own: a pin's identity (`device:<id>`, `device_id|<id>`)
+  // and a test button's or a monitor's target (a device box's key)
+  const devIds = Object.keys(dm).sort((a, b) => b.length - a.length);
+  const devRe = devIds.length ? new RegExp(`(^|[^a-zA-Z0-9_])(${devIds.map(escRe).join('|')})(?![a-zA-Z0-9_])`, 'g') : null;
+  const devText = (x) => (typeof x === 'string' && devRe ? x.replace(devRe, (m, pfx, id) => pfx + dm[id]) : x);
   if (Array.isArray(out.tools)) {
     out.tools = out.tools.map((t) => {
-      const r = replaceInConfig(t, em, dm);
+      const r = replaceInConfig(t, em, dm), c = r.config;
       if (r.changed) changed = true;
-      return r.config;
+      if (!c || typeof c !== 'object') return c;
+      const tgt = c.target, ttgt = c.test && c.test.target;
+      if (typeof tgt === 'string' && devText(tgt) !== tgt) { c.target = devText(tgt); changed = true; }
+      if (typeof ttgt === 'string' && devText(ttgt) !== ttgt) { c.test = Object.assign({}, c.test, { target: devText(ttgt) }); changed = true; }
+      return c;
     });
   }
 
   // (0.36.3, D05) the newer places a layout names a piece: Tune's pins (and their identity, which names what a step acts
   // on), the function editor's presets, and sections (their members and their own places)
-  const sig = (x) => (typeof x === 'string' ? replaceInText(x, em).value : x);
+  const sig = (x) => (typeof x === 'string' ? devText(replaceInText(x, em).value) : x);
   const pinK = (p) => {
     if (!p || typeof p !== 'object') return p;
     const nk = keyMap[p.k] || p.k, ns = sig(p.sig);
@@ -236,8 +281,28 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
   const em = cleanEntityMap(entityMap), dm = cleanDeviceMap(deviceMap);
   if (!Object.keys(em).length && !Object.keys(dm).length) return { checks, changed: false };
   let changed = false;
+  // (0.37.2, N17) a check that holds both the old and the new one would be made one with two different starting
+  // states, or two expectations of one entity that differ: it isn't rewritten (the new one's start silently won and
+  // the old one's expectation was moved onto it), and it's said: { id, name, keys }
+  const conflicts = [];
+  const clash = (c) => {
+    const keys = new Set(), start = c.start && typeof c.start === 'object' ? c.start : {};
+    Object.keys(start).forEach((k) => { const nk = em[k]; if (nk && nk !== k && nk in start && JSON.stringify(start[nk]) !== JSON.stringify(start[k])) keys.add(nk); });
+    const exp = new Map();
+    (Array.isArray(c.expect) ? c.expect : []).forEach((x) => {
+      if (!x || typeof x !== 'object' || !x.id) return;
+      // (0.37.1b5) ran, didn't run and stopped are one question of a run, asked two ways: one of them each
+      const kind = x.k === 'state' ? 'state' : 'run';
+      const k = (em[x.id] || x.id) + '|' + kind, was = exp.get(k);
+      if (was && (was.state !== x.state || was.k !== x.k)) keys.add(em[x.id] || x.id);
+      if (!was) exp.set(k, x);
+    });
+    return [...keys];
+  };
   const next = checks.map((c) => {
     if (!c || typeof c !== 'object') return c;
+    const keys = clash(c);
+    if (keys.length) { conflicts.push({ id: c.id, name: c.name, keys }); return c; }
     const copy = JSON.parse(JSON.stringify(c));
     if (copy.start && typeof copy.start === 'object') {
       const ns = {};
@@ -300,7 +365,7 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
     }
     return copy;
   });
-  return { checks: next, changed };
+  return { checks: next, changed, conflicts };
 }
 
 function normTokens(e) {

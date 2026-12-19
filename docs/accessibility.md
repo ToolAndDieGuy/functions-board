@@ -6,6 +6,7 @@ The board works with the keyboard alone and with screen readers, in dark and lig
 - [Keys](#keys)
 - [Screen readers](#screen-readers)
 - [Color and contrast](#color-and-contrast)
+- [Contrast themes](#contrast-themes)
 - [Less motion](#less-motion)
 - [How it's held to this](#how-its-held-to-this)
 
@@ -64,6 +65,12 @@ The board works with the keyboard alone and with screen readers, in dark and lig
   icons and words; state edges come with spoken words.
 - Text in a status color uses a darker shade in light mode, so it stays readable.
 
+## Contrast themes
+
+With a contrast theme (Windows' forced colors), backgrounds and shadows are taken away by the system. What they marked
+is marked by an outline in the theme's highlight color instead: the box that's selected or lit, the row picked in the
+list and in History, the lens that's on, the choice made in a switch and the tab that's open. Tags keep a border.
+
 ## Less motion
 
 If your system asks for less motion, the board's animations stop: running boxes don't pulse, steps in the sandbox and
@@ -73,5 +80,5 @@ History don't animate along their arrows, and views don't glide.
 
 A test suite runs on every change: axe-core (WCAG 2.2 AA) on every view in dark and light mode, with a problem on the
 board; the keyboard (moving between boxes, Space, Enter, Escape, focus into and back out of dialogs and the drawer);
-spoken names; and less motion. If something doesn't work with your screen reader or setup, please [open an
+spoken names; less motion; and a contrast theme (what's selected is still marked). If something doesn't work with your screen reader or setup, please [open an
 issue](troubleshooting.md#reporting-a-problem).

@@ -1,0 +1,287 @@
+{
+ "functions_board": {
+  "version": 1,
+  "minor_version": 2,
+  "data": {
+   "functions": [
+    "garage",
+    "porch"
+   ],
+   "layouts": {
+    "garage": {
+     "nodes": {
+      "automation.garage_left_open": {
+       "x": 40,
+       "y": 60
+      }
+     },
+     "pins": [],
+     "dir": "right"
+    },
+    "porch": {
+     "nodes": {}
+    }
+   },
+   "revs": {
+    "garage": 7,
+    "porch": 1
+   }
+  },
+  "key": "functions_board"
+ },
+ "functions_board.checks": {
+  "version": 1,
+  "minor_version": 1,
+  "data": {
+   "functions": {
+    "garage": [
+     {
+      "id": "k1",
+      "name": "Left open tells me",
+      "at": 1765000000000,
+      "start": {
+       "cover.garage_door": {
+        "state": "closed",
+        "attributes": {}
+       }
+      },
+      "items": [
+       "automation.garage_left_open"
+      ],
+      "steps": [
+       {
+        "op": "set",
+        "id": "cover.garage_door",
+        "state": "open"
+       },
+       {
+        "op": "advance",
+        "ms": 600000
+       }
+      ],
+      "answers": [],
+      "expect": [
+       {
+        "k": "ran",
+        "id": "automation.garage_left_open"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "key": "functions_board.checks"
+ },
+ "functions_board.versions": {
+  "version": 1,
+  "minor_version": 1,
+  "data": {
+   "functions": {
+    "garage": [
+     {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "name": "Winter",
+      "desc": "longer timer",
+      "at": 1765000000000,
+      "by": "Test Admin",
+      "size": 400,
+      "auto": false,
+      "print": "pA"
+     },
+     {
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "name": "Before restoring",
+      "desc": "",
+      "at": 1765000100000,
+      "by": "Test Admin",
+      "size": 400,
+      "auto": true,
+      "print": "pB"
+     }
+    ]
+   },
+   "active": {
+    "garage": {
+     "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "print": "pA"
+    }
+   }
+  },
+  "key": "functions_board.versions"
+ },
+ "functions_board.versions.21b747de22dbb757": {
+  "version": 1,
+  "minor_version": 1,
+  "data": {
+   "snapshots": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+     "fmt": 1,
+     "members": [
+      "automation.garage_left_open",
+      "input_boolean.guest_mode"
+     ],
+     "items": {
+      "automation.garage_left_open": {
+       "dom": "automation",
+       "id": "1001",
+       "cfg": {
+        "id": "1001",
+        "alias": "Garage left open",
+        "triggers": [
+         {
+          "trigger": "state",
+          "entity_id": "cover.garage_door",
+          "to": "open",
+          "for": {
+           "seconds": 600
+          }
+         }
+        ],
+        "actions": []
+       }
+      },
+      "input_boolean.guest_mode": {
+       "dom": "input_boolean",
+       "id": "guest_mode",
+       "cfg": {
+        "name": "Guest mode"
+       }
+      }
+     },
+     "layout": {
+      "nodes": {}
+     },
+     "devices": {}
+    },
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+     "fmt": 1,
+     "members": [
+      "automation.garage_left_open",
+      "input_boolean.guest_mode"
+     ],
+     "items": {
+      "automation.garage_left_open": {
+       "dom": "automation",
+       "id": "1001",
+       "cfg": {
+        "id": "1001",
+        "alias": "Garage left open",
+        "triggers": [
+         {
+          "trigger": "state",
+          "entity_id": "cover.garage_door",
+          "to": "open",
+          "for": {
+           "seconds": 300
+          }
+         }
+        ],
+        "actions": []
+       }
+      },
+      "input_boolean.guest_mode": {
+       "dom": "input_boolean",
+       "id": "guest_mode",
+       "cfg": {
+        "name": "Guest mode"
+       }
+      }
+     },
+     "layout": {
+      "nodes": {}
+     },
+     "devices": {}
+    }
+   }
+  },
+  "key": "functions_board.versions.21b747de22dbb757"
+ },
+ "functions_board.snapshots": {
+  "version": 1,
+  "minor_version": 1,
+  "data": {
+   "snapshots": [
+    {
+     "id": "aaaaaaaaaaa1",
+     "at": 1765000000.0,
+     "reason": "open",
+     "name": "",
+     "desc": "",
+     "by": "Test Admin",
+     "print": "p1",
+     "count": 2,
+     "kinds": {
+      "automation": 1,
+      "label": 1
+     },
+     "cause": ""
+    },
+    {
+     "id": "aaaaaaaaaaa2",
+     "at": 1765000200.0,
+     "reason": "named",
+     "name": "Before the holidays",
+     "desc": "",
+     "by": "Test Admin",
+     "print": "p2",
+     "count": 2,
+     "kinds": {
+      "automation": 1,
+      "label": 1
+     },
+     "cause": ""
+    }
+   ],
+   "policy": {
+    "keep_open": 5,
+    "keep_write": 20
+   }
+  },
+  "key": "functions_board.snapshots"
+ },
+ "functions_board.snapshots.items": {
+  "version": 1,
+  "minor_version": 1,
+  "data": {
+   "items": {
+    "h1": {
+     "dom": "automation",
+     "entity_id": "automation.garage_left_open",
+     "id": "1001",
+     "cfg": {
+      "id": "1001",
+      "alias": "Garage left open",
+      "triggers": []
+     }
+    },
+    "h2": {
+     "name": "Garage",
+     "icon": null,
+     "color": null,
+     "description": null
+    },
+    "h3": {
+     "dom": "automation",
+     "entity_id": "automation.garage_left_open",
+     "id": "1001",
+     "cfg": {
+      "id": "1001",
+      "alias": "Garage left open (holidays)",
+      "triggers": []
+     }
+    }
+   },
+   "maps": {
+    "aaaaaaaaaaa1": {
+     "automation:automation.garage_left_open": "h1",
+     "label:garage": "h2"
+    },
+    "aaaaaaaaaaa2": {
+     "automation:automation.garage_left_open": "h3",
+     "label:garage": "h2"
+    }
+   }
+  },
+  "key": "functions_board.snapshots.items"
+ }
+}

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import functools
 import math
 import re
+import time
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
@@ -77,8 +79,23 @@ def async_register(hass: HomeAssistant) -> None:
         ws_template_env,
         ws_template_watch,
         ws_template_watch_dismiss,
+        ws_template_watch_marks,
     ):
-        websocket_api.async_register_command(hass, handler)
+        websocket_api.async_register_command(hass, _while_set_up(handler) if handler in _CHANGES else handler)
+
+
+def _while_set_up(handler: Any) -> Any:
+    """(0.37.1b4) A command that changes what the integration keeps, refused once the integration is deleted (until
+    it's added again): a page left open can't write its data back (or, deleted with its data, make it again)."""
+
+    @functools.wraps(handler)
+    def wrapped(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+        if _board(hass).removed:
+            connection.send_error(msg["id"], "not_set_up", "Functions Board isn't set up")
+            return None
+        return handler(hass, connection, msg)
+
+    return wrapped
 
 
 def _board(hass: HomeAssistant) -> BoardData:
@@ -148,8 +165,8 @@ def ws_get(
     }
 )
 @websocket_api.require_admin
-@callback
-def ws_set(
+@websocket_api.async_response
+async def ws_set(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
@@ -157,6 +174,7 @@ def ws_set(
     """Replace the whole store. Used once, to move per-user data from the dashboard-card version."""
     data = dict(msg["data"])
     data.pop("revs", None)
+    data.pop("fn_rev", None)
     size = _json_len(data)
     if size is None:
         connection.send_error(msg["id"], "invalid_format", "Board data is not valid JSON")
@@ -179,10 +197,15 @@ def ws_set(
                 return
     board = _board(hass)
     if board.checks is not None and isinstance(raw_layouts, dict):
-        board.checks.migrate_from_layouts(raw_layouts)
+        # (0.37.1, a third review: 10) written to the checks' own file before they leave the layouts
+        await board.checks.async_migrate_from_layouts(raw_layouts)
     board.data = data
     layouts = raw_layouts if isinstance(raw_layouts, dict) else {}
-    board.revs = {label: board.revs.get(label, 0) + 1 for label in layouts}
+    # (0.37.1, N42) everything this replaces counts as saved again: every layout there was or is (one that's gone
+    # keeps its count: dropped, a layout made again under that label would start at 0 and an old board's count would
+    # pass for current), and the functions list
+    board.revs = {label: board.revs.get(label, 0) + 1 for label in {*board.revs, *layouts}}
+    board.fn_rev += 1
     board.save()
     board.notify(hass, {"what": "all", "client": msg.get("client", "")})
     connection.send_result(msg["id"])
@@ -219,8 +242,8 @@ def ws_set_functions(
         connection.send_error(msg["id"], "too_large" if tsize is not None else "invalid_format", "Board data is larger than 2 MB")
         return
     board.data = trial
-    board.save()
     board.fn_rev += 1
+    board.save()
     board.notify(hass, {"what": "functions", "client": msg.get("client", "")})
     connection.send_result(msg["id"], {"rev": board.fn_rev})
 
@@ -318,14 +341,12 @@ async def ws_sources(
     msg: dict[str, Any],
 ) -> None:
     """What each derived helper reads: template entities and helpers set up in the UI."""
-    connection.send_result(
-        msg["id"],
-        {
-            "sources": await async_sources(
-                hass, msg["entity_ids"], include_templates=bool(msg.get("include_templates"))
-            )
-        },
+    # (0.37.1, N51) with the entities that couldn't be looked into, so "nothing found" isn't taken for "reads nothing"
+    unread: set[str] = set()
+    sources = await async_sources(
+        hass, msg["entity_ids"], include_templates=bool(msg.get("include_templates")), unread=unread
     )
+    connection.send_result(msg["id"], {"sources": sources, "unread": sorted(unread)})
 
 
 @websocket_api.websocket_command(
@@ -404,9 +425,9 @@ def ws_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
     if (ch := _checks_or_error(hass, connection, msg["id"])) is None:
         return
     if "label" in msg:
-        connection.send_result(msg["id"], {"checks": ch.get(msg["label"]), "rev": _board(hass).check_revs.get(msg["label"], 0)})
+        connection.send_result(msg["id"], {"checks": ch.get(msg["label"]), "rev": ch.rev(msg["label"])})
     else:
-        connection.send_result(msg["id"], {"checks": dict(ch.by_label), "revs": dict(_board(hass).check_revs)})
+        connection.send_result(msg["id"], {"checks": dict(ch.by_label), "revs": dict(ch.revs)})
 
 
 @websocket_api.websocket_command(
@@ -431,7 +452,7 @@ def ws_set_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         return
     board = _board(hass)
     label = msg["label"]
-    current = board.check_revs.get(label, 0)
+    current = ch.rev(label)
     if msg.get("rev") is not None and msg["rev"] != current:
         connection.send_result(msg["id"], {"conflict": True, "rev": current, "checks": ch.get(label)})
         return
@@ -443,9 +464,8 @@ def ws_set_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         }
         connection.send_error(msg["id"], problem, text.get(problem, "Checks not stored"))
         return
-    board.check_revs = {**board.check_revs, label: current + 1}
     board.notify(hass, {"what": "checks", "label": label, "client": msg.get("client", "")})
-    connection.send_result(msg["id"], {"rev": current + 1})
+    connection.send_result(msg["id"], {"rev": ch.rev(label)})
 
 
 # ---- saved versions of a function (versions.py). The board makes the snapshot from Home Assistant's own APIs and
@@ -466,12 +486,19 @@ def _user_name(connection: websocket_api.ActiveConnection) -> str:
     return user.name if user and user.name else ""
 
 
-@websocket_api.websocket_command({vol.Required("type"): "functions_board/versions", vol.Required("label"): LABEL})
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/versions", vol.Optional("label"): LABEL})
 @websocket_api.require_admin
 @callback
 def ws_versions(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """A function's saved versions, oldest first, without their snapshots, and the one it was last made from."""
+    """A function's saved versions, oldest first, without their snapshots, and the one it was last made from.
+
+    With no label (0.37.1, a third review: 15): every label that has a saved version, so "only in this version" can
+    look through all of them, not only the functions the board lists.
+    """
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
+        return
+    if "label" not in msg:
+        connection.send_result(msg["id"], {"labels": vs.labels()})
         return
     connection.send_result(msg["id"], {"versions": vs.list(msg["label"]), "active": vs.active.get(msg["label"])})
 
@@ -507,20 +534,19 @@ async def ws_version_save(hass: HomeAssistant, connection: websocket_api.ActiveC
     """Keep a snapshot the board made as a new version."""
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
         return
-    await vs.async_ensure_blobs(msg["label"])
-    version, problem = vs.add(msg["label"], msg["name"], msg["desc"], _user_name(connection), msg["snapshot"], msg["auto"], msg["print"])
+    # a version saved from what's there now is what the function is made from now (not a backup taken on the way):
+    # (0.37.1, a third review: 24) said in the same write as the version itself
+    version, problem = await vs.add(msg["label"], msg["name"], msg["desc"], _user_name(connection), msg["snapshot"], msg["auto"], msg["print"], make_active=not msg["auto"])
     if problem or version is None:
         text = {
-            "invalid_format": "Unsupported item domain in snapshot",
+            "invalid_format": "The snapshot isn't in a form versions keep",
             "too_large": "A snapshot can be at most 1 MB",
             "too_many": "A function can keep at most 50 versions",
             "full": "Versions can take at most 20 MB in all",
+            "write_failed": "The version couldn't be written to the disk, so it isn't kept",
         }
         connection.send_error(msg["id"], problem or "failed", text.get(problem or "", "Not saved"))
         return
-    # a version saved from what's there now is what the function is made from now (not a backup taken on the way)
-    if not msg["auto"]:
-        vs.set_active(msg["label"], version["id"], msg["print"])
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
     connection.send_result(msg["id"], version_meta(version))
 
@@ -536,13 +562,16 @@ async def ws_version_save(hass: HomeAssistant, connection: websocket_api.ActiveC
     }
 )
 @websocket_api.require_admin
-@callback
-def ws_version_edit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@websocket_api.async_response
+async def ws_version_edit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Rename a version or change its description."""
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
         return
-    if (v := vs.edit(msg["label"], msg["version_id"], msg.get("name"), msg.get("desc"))) is None:
+    if (v := await vs.edit(msg["label"], msg["version_id"], msg.get("name"), msg.get("desc"))) is None:
         connection.send_error(msg["id"], "not_found", "No such version")
+        return
+    if v == "write_failed":
+        connection.send_error(msg["id"], "write_failed", "The change couldn't be written to the disk: the version is as it was")
         return
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
     connection.send_result(msg["id"], version_meta(v))
@@ -558,6 +587,8 @@ PRINT = vol.All(str, vol.Length(max=64))
         vol.Required("version_id"): VID,
         vol.Required("snapshot"): dict,
         vol.Required("print"): PRINT,
+        vol.Optional("desc"): VTEXT,
+        vol.Optional("expect_at"): vol.All(int, vol.Range(min=0)),
         vol.Optional("client"): CLIENT,
     }
 )
@@ -567,20 +598,23 @@ async def ws_version_overwrite(hass: HomeAssistant, connection: websocket_api.Ac
     """Save over a version on purpose (Save, 0.11.3): its snapshot replaced, its name kept; it's then the active one."""
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
         return
-    await vs.async_ensure_blobs(msg["label"])
-    v, problem = vs.overwrite(msg["label"], msg["version_id"], _user_name(connection), msg["snapshot"], msg["print"])
+    # (0.37.1, a third review: 23, 24) at the version as it was seen (expect_at), with its description and as the one
+    # the function is made from, in one write
+    v, problem = await vs.overwrite(msg["label"], msg["version_id"], _user_name(connection), msg["snapshot"], msg["print"], desc=msg.get("desc"), expect_at=msg.get("expect_at"), active=True)
     if problem or v is None:
         text = {
-            "invalid_format": "Unsupported item domain in snapshot",
+            "invalid_format": "The snapshot isn't in a form versions keep",
             "not_found": "No such version",
+            "stale": "Someone saved over this version since you opened it: nothing was written over theirs",
             "too_large": "A snapshot can be at most 1 MB",
             "full": "Versions can take at most 20 MB in all",
+            "write_failed": "The version couldn't be written to the disk: it is still as it was",
         }
         connection.send_error(msg["id"], problem or "failed", text.get(problem or "", "Not saved"))
         return
-    vs.set_active(msg["label"], msg["version_id"], msg["print"])
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
-    connection.send_result(msg["id"], version_meta(v))
+    # (0.37.1, a fourth review: 05) saved, but not yet where an older version of the integration reads it
+    connection.send_result(msg["id"], {**version_meta(v), **({"pending": True} if v.get("pending") else {})})
 
 
 @websocket_api.websocket_command(
@@ -593,12 +627,16 @@ async def ws_version_overwrite(hass: HomeAssistant, connection: websocket_api.Ac
     }
 )
 @websocket_api.require_admin
-@callback
-def ws_version_active(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@websocket_api.async_response
+async def ws_version_active(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Note which version the function was just made from, with its fingerprint then (0.11.3)."""
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
         return
-    if not vs.set_active(msg["label"], msg["version_id"], msg["print"]):
+    ok = await vs.set_active(msg["label"], msg["version_id"], msg["print"])
+    if ok is None:
+        connection.send_error(msg["id"], "write_failed", "The change couldn't be written to the disk")
+        return
+    if not ok:
         connection.send_error(msg["id"], "not_found", "No such version")
         return
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
@@ -619,8 +657,11 @@ async def ws_version_delete(hass: HomeAssistant, connection: websocket_api.Activ
     """Delete one saved version, or (no version_id) every version of a function."""
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
         return
-    await vs.async_ensure_blobs(msg["label"])
-    if not vs.remove(msg["label"], msg.get("version_id")) and msg.get("version_id"):
+    gone = await vs.remove(msg["label"], msg.get("version_id"))
+    if gone is None:
+        connection.send_error(msg["id"], "write_failed", "The change couldn't be written to the disk: nothing was deleted")
+        return
+    if not gone and msg.get("version_id"):
         connection.send_error(msg["id"], "not_found", "No such version")
         return
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
@@ -702,6 +743,7 @@ SNAP_WHY = {
     "bad_reason": "Unknown reason",
     "bad_policy": "Keep count must be a whole number from 1 to 100",
     "write_failed": "The snapshot couldn't be written to Home Assistant's storage (is the disk full?), so it isn't kept",
+    "not_written": "That couldn't be written to Home Assistant's storage (is the disk full?): nothing was deleted or changed",
 }
 
 
@@ -803,7 +845,11 @@ async def ws_snapshot_get(hass: HomeAssistant, connection: websocket_api.ActiveC
 @websocket_api.async_response
 async def ws_snapshot_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Delete one snapshot (named or automatic) and any items nothing holds anymore."""
-    if not await _snaps(hass).delete(msg["snapshot_id"]):
+    gone = await _snaps(hass).delete(msg["snapshot_id"])
+    if gone is None:
+        connection.send_error(msg["id"], "not_written", SNAP_WHY["not_written"])
+        return
+    if not gone:
         connection.send_error(msg["id"], "not_found", "No such snapshot")
         return
     connection.send_result(msg["id"], {"deleted": msg["snapshot_id"]})
@@ -858,6 +904,23 @@ def ws_template_watch(hass: HomeAssistant, connection: websocket_api.ActiveConne
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): "functions_board/template_watch_marks",
+        vol.Required("marks"): vol.All({str: vol.All(str, vol.Length(max=32))}, vol.Length(max=10000)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_template_watch_marks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """(0.37.2, N32) The template marks the board sees now: an edited one starts its clock again."""
+    watch = _board(hass).tplwatch
+    if not watch:
+        connection.send_error(msg["id"], "not_ready", "Not set up")
+        return
+    connection.send_result(msg["id"], {"reset": watch.marks(msg["marks"])})
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): "functions_board/template_watch_dismiss",
         vol.Required("key"): vol.All(str, vol.Length(min=1, max=300)),
         # "week": ask again at a month; "month": until the template is edited; left out: bring it back
@@ -878,4 +941,28 @@ def ws_template_watch_dismiss(hass: HomeAssistant, connection: websocket_api.Act
         connection.send_error(msg["id"], why, "That can't be dismissed")
         return
     board.notify(hass, {"what": "tplwatch", "client": msg["client"]})
-    connection.send_result(msg["id"], {"dismissed": board.tplwatch.data["dismissed"]})
+    # (0.37.1b5) with Home Assistant's clock, as template_watch answers: the board puts the dismissals on its own
+    connection.send_result(msg["id"], {"now": time.time(), "dismissed": board.tplwatch.data["dismissed"]})
+
+
+# (0.37.1b4) the commands that change what the integration keeps (see _while_set_up)
+_CHANGES = frozenset(
+    (
+        ws_set,
+        ws_set_functions,
+        ws_set_layout,
+        ws_nodered_keep,
+        ws_set_checks,
+        ws_version_save,
+        ws_version_edit,
+        ws_version_overwrite,
+        ws_version_active,
+        ws_version_delete,
+        ws_snapshot_part,
+        ws_snapshot_take,
+        ws_snapshot_delete,
+        ws_snapshot_settings,
+        ws_template_watch_dismiss,
+        ws_template_watch_marks,
+    )
+)

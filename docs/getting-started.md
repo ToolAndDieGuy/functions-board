@@ -13,7 +13,7 @@ From nothing to your first function on a board, in about ten minutes. [All the d
 
 ## What you need
 
-- **Home Assistant 2026.11 or newer.**
+- **Home Assistant 2026.11.1 or newer.**
 - **An administrator account.** The Functions page only appears for administrators, because reading automation
   configs and changing labels needs admin rights. People who aren't administrators don't see it, and the board's
   data can't be read without an administrator's login.
@@ -78,6 +78,9 @@ The full list, mode by mode: [What it changes, and privacy](what-it-changes.md).
 
 The same options screen has **Make the Functions card available on dashboards**, for using the board as a card
 ([the dashboard card](board.md#as-a-dashboard-card)).
+
+It also has **When this integration is deleted**: keep the board's own data (the default) or delete it along with the
+integration ([Removing the integration](what-it-changes.md#removing-the-integration)).
 
 ## First run: import what you already have
 

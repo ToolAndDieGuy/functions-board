@@ -9,6 +9,7 @@ const test = (name, fn) => (only && !only.test(name) ? pwTest.skip(name, () => {
 const { check, done } = suite('board-regress');
 const { routeCheck } = require('../e2e/routecheck');
 const { hopCheck } = require('../e2e/hopcheck');
+const { checkDialog } = require('./dialogcheck');
 const GARAGE = ['automation.garage_start_open_timer', 'automation.garage_left_open', 'automation.garage_closed_stop_timer'];
 
 async function imported(browser, opts) {
@@ -1790,7 +1791,8 @@ test('0.11.2 a saved check replays a helper that follows what it reads', async (
   const res = await el(page, async (b, a) => {
     b._src = new Map();  // as after a config change: the replay asks for the rules itself
     const L = b._layout(a.garage);
-    L.checks = [{ id: 'fbhot1', name: 'Hot when warm', at: Date.now(), start: {}, items: [], steps: [{ op: 'set', id: a.T, state: '26.5' }], answers: [], expect: [{ k: 'state', id: a.HOT, state: 'on' }] }];
+    // (as a check saved from a run has it since 0.37.2: what it starts from captured, the function's pieces and the sun)
+    L.checks = [{ id: 'fbhot1', name: 'Hot when warm', at: Date.now(), start: b._checkStart(b._hass.states, ['sun.sun']), items: [], steps: [{ op: 'set', id: a.T, state: '26.5' }], answers: [], expect: [{ k: 'state', id: a.HOT, state: 'on' }] }];
     await b._runChecks(a.garage, null, true);
     const r = b._checkRes.get(a.garage).res.get('fbhot1');
     return { ok: r.ok, got: r.res.map((x) => x.got) };
@@ -1846,7 +1848,7 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   const garage = await openFn(page, /garage/i);
   const D = (fn, arg) => el(page, fn, arg);
   await D((b, label) => {
-    b._layout(label).checks = [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: {}, items: [], answers: [],
+    b._layout(label).checks = [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [],
       steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }],
       expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }, { k: 'ran', id: 'automation.garage_start_open_timer' }] }];
   }, garage);
@@ -2135,6 +2137,10 @@ test('0.11.3 versions: deleting one offers to delete what only it has from Home 
   await fbq(page, '.modal [data-act="ver-del-go"]').click();
   await until(() => (!fake.scripts[OID]) || null, 10000);
   check('0.11.3 ... ticked, it\'s deleted from Home Assistant with the version', !fake.scripts[OID] && !(await rows()).some((r) => r.name === 'With it again'));
+  // (0.37.1b6) an undo step, as deleting an item is anywhere else
+  await el(page, (b) => b._undo());
+  await until(() => (!!fake.scripts[OID]) || null, 10000).catch(() => null);
+  check('0.37.1b6 what only a deleted version had, deleted with it, is an undo step: Undo puts it back', !!fake.scripts[OID], null);
   // something a function has, or another version, isn't offered
   await saveAs('Plain');
   txt = await delDialog('Plain');
@@ -2455,19 +2461,25 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     b._ws = async (msg, o) => {
       if (msg && /^(cloud|config\/auth)\//.test(msg.type || '')) { sent.push(msg.type); return null; }
       if (msg && msg.type === 'functions_board/version_active' && msg.version_id === '0'.repeat(32)) return null;
+      // (0.37.1: Go reads the version again and plans again; the rogue one is "stored", so that is got past)
+      if (msg && msg.type === 'functions_board/version_get' && msg.version_id === '0'.repeat(32)) return { id: '0'.repeat(32), name: 'Rogue', snapshot: rogueSnap };
       return origWs(msg, o);
     };
     try {
       const diff = await b._verDiff(label, rogueSnap);
       const plan = await b._verPlan(label, rogueSnap);
       // Even if a caller bypasses _verPlan and passes a rogue item directly to _verRestoreGo, it must never send WS
-      b._verPending = { label, v: { id: '0'.repeat(32), name: 'Rogue', snapshot: rogueSnap }, plan: { write: ['cloud.evil'], recreate: ['config/auth.evil'], rejoin: [], shared: [], added: [] }, devmap: {}, savedAs: null };
+      // (0.37.1: the plan as made, so that planning again at Go finds nothing changed, with the rogue items put in its lists)
+      const rogue = Object.assign(await b._verPlan(label, rogueSnap), { write: ['cloud.evil'], recreate: ['config/auth.evil'] });
+      b._verPending = { label, v: { id: '0'.repeat(32), name: 'Rogue', snapshot: rogueSnap }, plan: rogue, devmap: {}, savedAs: (await b._verResolve(label)).active };
       b._$.modal.innerHTML = '<div class="dlg"><div class="aval"></div><button data-act="ver-restore-go">Go</button></div>';
       await b._verRestoreGo();
       return { sent, planWrite: plan.write.length, planRecreate: plan.recreate.length, diffChanged: diff.changed.size, went: !b._verPending };
     } finally {
       b._ws = origWs; b._fbMode = mode0;
       b._verPending = null;
+      // (0.37.1: what it couldn't do is listed in a dialog now)
+      b._closeModal();
     }
   });
   check('0.13.3 version restore domain allowlist blocks non-allowlisted WS commands in diff, plan, and restore',
@@ -4441,7 +4453,7 @@ test('0.22.1 the snapshot on opening stands for the first write', async ({ brows
 // step takes them back out
 test('0.22.1 Import: a detected group added to the open function', async ({ browser, fake }) => {
   const { ctx, page } = await session(browser);
-  const lid = await el(page, async (b) => { const st = await b._createFn({ name: 'Target', icon: 'mdi:target' }); await b._loadRegistries(); await b._open(st.lid); return st.lid; });
+  const lid = await el(page, async (b) => { const rec = b._rec(), st = await b._createFn({ name: 'Target', icon: 'mdi:target' }, rec); b._keep(rec, { label: st.lid, text: 'make Target' }); await b._loadRegistries(); await b._open(st.lid); return st.lid; });
   await el(page, (b) => b._openManager('detect'));
   await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const title = await el(page, (b) => { const x = b._$.page.querySelector('[data-act="mgr-to-open"]'); return x && x.getAttribute('title'); });
@@ -4474,8 +4486,20 @@ test('0.22.2 two Undos at once take back two steps, each once', async ({ browser
     await Promise.all([b._undo(), b._undo()]);
     const afterBoth = { undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) };
     await b._undo();
-    return { log, afterBoth, undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) };
+    const afterA = { undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) };
+    // (0.37.1) the second Undo after the first's check, while its write runs: the step on top is then another one,
+    // so only Undo being busy keeps it from starting
+    const wlog = [];
+    const slow = (name) => ({ text: name, label: b._data.ui.current, undo: async () => { wlog.push('undo ' + name); await new Promise((ok) => setTimeout(ok, 200)); }, redo: async () => {} });
+    b._undoStack = [slow('C'), slow('D')]; b._redoStack = [];
+    const first = b._undo();
+    await new Promise((ok) => setTimeout(ok, 50));
+    await Promise.all([first, b._undo()]);
+    const writing = { log: wlog, undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) };
+    b._undoStack = []; b._redoStack = [];
+    return { log, afterBoth, writing, ...afterA };
   });
+  check('0.22.2 a second Undo while the first is writing does nothing: D undone, C still there', r.writing && r.writing.log.join() === 'undo D' && r.writing.undo.join() === 'C' && r.writing.redo.join() === 'D', r);
   check('0.22.2 a second Undo while one runs does nothing: B undone once, A still there', r.afterBoth.undo.join() === 'A' && r.afterBoth.redo.join() === 'B', r);
   check('0.22.2 ... and the next Undo takes A back', r.log.join() === 'undo B,undo A' && r.undo.length === 0 && r.redo.join() === 'B,A', r);
   check('0.22.2 two Undos: no errors', page.logs.length === 0, page.logs);
@@ -5435,10 +5459,11 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   fake.autoByEntity['automation.hh_yaml'] = { alias: 'HH from YAML', triggers: [], actions: [] };
   const t = (start, exec, error) => ({ domain: 'automation', item_id: 'hh_off', run_id: start, state: 'stopped', script_execution: exec, timestamp: { start, finish: start }, ...(error ? { error } : {}) });
   fake.traces = [t('2026-12-12T10:00:00Z', 'finished'), t('2026-12-12T11:00:00Z', 'error', 'Light not reachable')];
-  // the garage has two saved checks: one passes, one doesn't
+  // the garage has two saved checks: one passes, one doesn't (each with the sun it reads captured, as a check saved
+  // from a run has since 0.37.2: what it didn't capture makes it unsure)
   await el(page, (b, label) => b._setChecks(label, [
-    { id: 'hhok', name: 'Door left open starts the timer', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
-    { id: 'hhbad', name: 'Expects the wrong thing', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
+    { id: 'hhok', name: 'Door left open starts the timer', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'hhbad', name: 'Expects the wrong thing', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
   ]), garage);
   await el(page, (b) => b._renderList());
   // (answers and events can come late: the board has heard of everything above before Home health reads it)
@@ -7005,7 +7030,7 @@ test('0.37.0 the board opens on Home: a card per function, what needs you first;
   check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSum.full === false && b._hhSum.n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
   // what needs you first: a paused function goes ahead of the quiet ones, wearing its tag
   const last = home.cards[home.cards.length - 1];
-  await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); const auto = b._ents.find((e) => (e.labels || []).includes(lid) && e.entity_id.startsWith('automation.')).entity_id, isOn = b._isOn.bind(b); b._isOn = (id) => id !== auto && isOn(id); b._data.layouts[lid] = Object.assign({}, b._data.layouts[lid], { paused: [auto] }); b._renderList(); }, last);
+  await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); const auto = b._ents.find((e) => (e.labels || []).includes(lid) && e.entity_id.startsWith('automation.')).entity_id, isOn = b._isOn.bind(b), onOff = b._onOff.bind(b); b._isOn = (id) => id !== auto && isOn(id); b._onOff = (id) => (id === auto ? false : onOff(id)); b._data.layouts[lid] = Object.assign({}, b._data.layouts[lid], { paused: [auto] }); b._renderList(); }, last);
   const first = await el(page, (b) => { const c = b._$.page.querySelector('.hcard'); return { name: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent }; });
   check('0.37.0 a paused function\'s card (the board\'s Pause turned its automation off, and it still is) comes first, tagged Paused', first.name === last && first.tag === 'Paused', { first, last });
   // a card opens its function, at its address; Back is Home again, Forward the function
@@ -7452,8 +7477,9 @@ test('0.37.0 Templates not true in a while: a week from the recorder, a month fr
   // its template edited: the month's dismissal no longer stands
   fake.sources['binary_sensor.fb37_never'].rule.state = C.trap_text_vs_number;
   await fbq(page, '.lnav [data-act="hh-open"]').click();
-  const again = (await until(async () => { const x = await sec(); return x && x.rows.some((r) => /fb37_never/.test(r.key)) ? x : null; }, 25000).catch(() => null)) || await sec();
-  check('0.37.0 its template edited, one dismissed at a month is listed again', again.rows.some((r) => /fb37_never/.test(r.key)) && !again.dis.some((k) => /fb37_never/.test(k)), again);
+  // (0.37.2, N32: an edited template's clock starts again, so it isn't listed until it has been quiet a while anew)
+  const again = (await until(async () => { const x = await sec(); return x && !x.dis.some((k) => /fb37_never/.test(k)) ? x : null; }, 25000).catch(() => null)) || await sec();
+  check('0.37.0 its template edited, the month\'s dismissal no longer stands; and its clock starts again, so it isn\'t listed yet (0.37.2)', !again.dis.some((k) => /fb37_never/.test(k)) && !again.rows.some((r) => /fb37_never/.test(r.key)), again);
   // Explain on a row: its template, in Explain
   await fbq(page, '.page .hhtabs [data-v="tpl"]').click();
   await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-trigger|automation.fb37_warm"] [data-act="tt-explain"]').click();
@@ -7490,6 +7516,19 @@ test('0.37.0 Templates not true in a while: a week from the recorder, a month fr
   await el(page, (b) => { b._hhTrueKept = null; b._hhTruePrime(); });
   const fired = await until(() => el(page, (b, k) => (b._hhTrueKept && !b._hhTrueBusy && !b._hhTrueKept.list.some((x) => x.id === k)) || null, gAuto), 15000).catch(() => false);
   check('0.37.0 ... and one the logbook shows a template started this week isn\'t', fired === true);
+  // (0.37.1, a second review: M1) watched for a day only: the logbook having nothing at all for its run this week (kept
+  // for less, or left out) isn't a week of evidence, so it isn't listed; with its run there (from another trigger), it is
+  const was = fake.tplWatch.autos && fake.tplWatch.autos[gAuto];
+  fake.tplWatch.autos = Object.assign({}, fake.tplWatch.autos, { [gAuto]: Object.assign({}, was || {}, { first: now - DAY, fired: null }) });
+  const listedNow = async (log) => {
+    fake.logbook = log;
+    await el(page, (b) => { b._hhTrueKept = null; b._hhTruePrime(); });
+    return until(() => el(page, (b, k) => (b._hhTrueKept && !b._hhTrueBusy ? { on: b._hhTrueKept.list.some((x) => x.id === k) } : null), gAuto), 15000).catch(() => null);
+  };
+  const empty = await listedNow([]), seen = await listedNow([{ when: now - DAY, entity_id: gAuto, domain: 'automation', name: 'x', source: 'state of cover.garage_door' }]);
+  check('0.37.1 watched a day, the logbook empty for its run this week: not known, not listed (an empty answer was a week of evidence)', !!empty && empty.on === false, empty);
+  check('0.37.1 ... the logbook with its run from another trigger: a week of evidence, listed', !!seen && seen.on === true, seen);
+  fake.tplWatch.autos = Object.assign({}, fake.tplWatch.autos, { [gAuto]: was });
   // an integration not yet restarted after the update has no such command: the part says so, nothing fails
   fake.tplWatchOff = true;
   await fbq(page, '.lnav [data-act="hh-open"]').click();
@@ -8370,8 +8409,8 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   const garage = await openFn(page, /garage/i);
   const K = 'automation.garage_left_open';
   await el(page, (b, label) => b._setChecks(label, [
-    { id: 'fpok', name: 'Door left open starts the timer', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
-    { id: 'fpbad', name: 'Expects the wrong thing', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
+    { id: 'fpok', name: 'Door left open starts the timer', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'fpbad', name: 'Expects the wrong thing', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
   ]), garage);
   const at = () => el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.ibar.ifn .itabs'); return { mode: b._dw.state ? b._dw.state.mode : null, title: (d.querySelector('.dtitle') || {}).textContent,
     tabs: t ? [...t.querySelectorAll('[role="tab"]')].map((x) => x.dataset.v + (x.getAttribute('aria-selected') === 'true' ? '*' : '') + (x.querySelector('.fbn') ? '(' + x.querySelector('.fbn').textContent + ')' : '')).join() : null,
@@ -8513,7 +8552,7 @@ test('0.37.0 The phone\'s sheet: a row tapped opens the panel two thirds high wi
 // (0.37.0, the rebuild's fifth phase) a big function's layout and routes are worked out off the page, and every
 // layout and set of routes is kept by what it was worked out from. The test home's functions are small, so the worker
 // is forced on for them here (_offMode 'always'); a usual function never makes one
-test('0.37.0 Off the page: a big function\'s layout and routes come from the worker and are the page\'s own, the board says it is laying out, results are kept, the newest ask wins, and a worker that can\'t start changes nothing', async ({ browser }) => {
+test('0.37.0 Off the page: a big function\'s layout and routes come from the worker and are the page\'s own, the board says it is laying out, results are kept, the newest ask wins, and a worker that can\'t start changes nothing', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   await onBoard(page);
@@ -8573,6 +8612,9 @@ test('0.37.0 Off the page: a big function\'s layout and routes come from the wor
   const und = await el(page, (b, label) => Object.keys(b._layout(label).nodes || {}).length, garage);
   check('0.37.0 ... as one step: Undo puts the moved box back', und === 1, und);
   await el(page, (b) => b._redo());
+  await quiet();
+  // (and what Redo set going in Home Assistant answered: under jitter a late event drew the arrows again inside the count)
+  await fake.idle(300);
   await quiet();
 
   // the newest ask wins: boxes moved twice before any routes are in are drawn once, where they are now
@@ -8668,7 +8710,7 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   const nav = await el(page, (b) => [...b._$.list.querySelectorAll('.lnav [data-act]')].map((x) => x.dataset.act));
   check('0.37.0 Sort into functions (the import) is in the left column, after Home', nav.indexOf('import') === nav.indexOf('go-home') + 1 && nav.includes('hh-open'), nav);
   // the sandbox: saved checks are a tab; Save as a check is beside Undo once something was done
-  await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
+  await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
   await el(page, (b) => b._lensGo('sandbox'));
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
@@ -8692,16 +8734,17 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   await el(page, (b) => b._closeDrawer());
   // paused: only the board's own Pause, still in effect
   const pz = await el(page, (b, l) => {
-    const autos = [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key), L = b._layout(l), was = L.paused, isOn = b._isOn.bind(b);
+    const autos = [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key), L = b._layout(l), was = L.paused, isOn = b._isOn.bind(b), onOff = b._onOff.bind(b);
     const tagOf = () => b._homeTagHtml(b._homeCard(l)).replace(/<[^>]+>/g, '');
-    const off = new Set(); b._isOn = (id) => !off.has(id) && isOn(id);
+    // (0.37.2: on, off or neither, _onOff, is what Home and the count go by)
+    const off = new Set(); b._isOn = (id) => !off.has(id) && isOn(id); b._onOff = (id) => (off.has(id) ? false : onOff(id));
     const r = {};
     r.n = autos.filter((id) => b._hass.states[id]).length; r.none = tagOf();
     off.add(autos[0]); delete L.paused; r.someOff = tagOf();
     L.paused = autos.slice(0, 2); off.add(autos[1]); r.paused = tagOf();
     off.delete(autos[1]); r.oneBack = tagOf();
     delete L.paused; autos.forEach((id) => off.add(id)); r.all = tagOf();
-    b._isOn = isOn; if (was === undefined) delete L.paused; else L.paused = was;
+    b._isOn = isOn; delete b._onOff; if (was === undefined) delete L.paused; else L.paused = was;
     return r;
   }, garage);
   check('0.37.0 a function with an automation off is not called paused: its card says how many are off; one the board\'s Pause turned off is Paused; one of those on again, it is a count again',
@@ -8720,10 +8763,10 @@ test('0.37.0 How many automations are off: a count beside the function\'s name, 
   await fake.setState(autos[0], 'off');
   const one = await until(async () => (await chip()) || null, 10000).catch(() => null);
   check('0.37.0 one turned off (in Home Assistant, not by the board): the count shows beside the name, as it happens', one === `1 of ${autos.length} automations off`, one);
-  const step = await el(page, (b, id) => { const isOn = b._isOn.bind(b), rh = b._renderHeader; let drawn = 0; b._renderHeader = function () { drawn++; return rh.call(this); };
+  const step = await el(page, (b, id) => { const isOn = b._isOn.bind(b), onOff = b._onOff.bind(b), rh = b._renderHeader; let drawn = 0; b._renderHeader = function () { drawn++; return rh.call(this); };
     const read = () => (b._$.title.querySelector('.offchip') || {}).textContent;
-    b._isOn = (x) => x !== id && isOn(x); b._renderPause(); const two = read();
-    b._isOn = isOn; b._renderPause(); const back = read(); delete b._renderHeader;
+    b._isOn = (x) => x !== id && isOn(x); b._onOff = (x) => (x === id ? false : onOff(x)); b._renderPause(); const two = read();
+    b._isOn = isOn; delete b._onOff; b._renderPause(); const back = read(); delete b._renderHeader;
     return { two, back, drawn }; }, autos[1]);
   check('0.37.0 ... kept in step with the Pause button as states change, without the header being drawn again', step.two === `2 of ${autos.length} automations off` && step.back === one && step.drawn === 0, step);
   const inVer = await el(page, (b) => { const v = b._ver; b._ver = { label: '-' }; const r = b._offState(); b._ver = v; return r; });
@@ -8882,7 +8925,8 @@ test('0.37.0 Edit: a step opens as Home Assistant\'s own editor in place; steps 
   // picking another entity there changes what the step is: its pin follows it, and comes back when the changes are discarded
   await answer(boxOf(['triggers', 0]), [{ trigger: 'state', entity_id: ['cover.garage_door'], to: 'on' }]);
   const SIG2 = 'trigger|state|cover.garage_door||||';
-  const rk = await el(page, (bb, l) => (bb._layout(l).pins || []).map((p) => p.sig), lid);
+  // (0.37.3, N39: as shown; the layout itself is written only with the save)
+  const rk = await el(page, (bb, l) => bb._tunePins(l).map((p) => p.sig), lid);
   check('0.37.0 a pinned step changed into something else in the function\'s Edit (another entity picked) keeps its pin: the pin follows it', rk.join() === SIG2 && /\d changes?/.test(await foot()), { rk, foot: await foot() });
   await el(page, (bb, s) => bb._$.drawer.querySelector(s).closest('.tstep').querySelector('[data-act="tune-st-open"]').click(), boxOf(['triggers', 0]));
   const still = await el(page, (bb) => { const m = bb._$.drawer.querySelector('.tune .tmod'); return m ? m.querySelector('.tlt').textContent : null; });
@@ -9313,7 +9357,9 @@ test('0.37.0 Pause and Resume stand on something defined: all on, the board\'s o
   const m2 = await menuNow();
   check('0.37.0 one of those on again: partly on, with the way back to the version and to what Pause turned off', m2.acts.join() === 'on-all,on-ref,on-back,on-pause,on-save' && m2.words[1] === 'As saved in "Winter": turn on 1' && m2.words[2] === 'Turn back on the one Pause turned off', m2);
   await fbq(page, '.menu [data-act="on-ref"]').click();
-  const asRef = await says(/^Pause$/);
+  await says(/^Pause$/);
+  // (the button follows the states at once; what Pause turned off is let go once each switch is seen: under jitter later)
+  const asRef = (await until(async () => { const x = await btnNow(); return x.text === 'Pause' && !x.paused ? x : null; }, 10000).catch(() => null)) || await btnNow();
   check('0.37.0 ... as saved in the version: only what differs is switched, and the Pause is over', (await onOff()) === '011' && !asRef.paused && asRef.text === 'Pause', { asRef, st: await onOff() });
   await fbq(page, '[data-act="undo"]').click();
   const undone = await says(/Partly on/);
@@ -9347,21 +9393,25 @@ test('0.37.0 Versions say how each differs from now, one menu a row; a version\'
   const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
   await fake.setState(autos[0], 'off');
   await el(page, (b) => b._openVersions());
+  // (under jitter on a loaded runner the drawer and the saved version come late: 15 s, and a late page fails a check
+  // by name rather than stopping the test)
+  await fbq(page, '.drawer [data-act="ver-new"]').first().waitFor({ timeout: 15000 });
   await fbq(page, '.drawer [data-act="ver-new"]').first().click();
   await fbq(page, '.modal input[name="vname"]').fill('Winter');
   await fbq(page, '.modal [data-act="ver-save"]').click();
-  await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 15000 });
+  await until(() => ((fake.versions[garage] || [])[0] ? true : null), 15000);
   const vid = fake.versions[garage][0].id;
   const rowNow = () => el(page, (b, id) => {
     const d = b._$.drawer, acts = [...d.querySelectorAll(`.vers [data-id="${id}"][data-act]`)].map((x) => x.dataset.act);
     const over = d.querySelector('[data-act="ver-over"]'), dn = d.querySelector(`.vdn[data-id="${id}"]`), oo = d.querySelector('.vonoff');
     return { acts, over: over ? { off: over.disabled, title: over.title } : null, dn: dn ? dn.textContent.trim() : null, onoff: oo ? oo.textContent.replace(/\s+/g, ' ').trim() : null };
   }, vid);
-  const r0 = await until(async () => { const r = await rowNow(); return r.over ? r : null; }, 8000);
-  check('0.37.0 a version\'s row: Show on the board, Compare, Try in sandbox, Make active and one menu (no pencil, download and bin in a row)', !r0.acts.includes('ver-edit') && !r0.acts.includes('ver-del') && r0.acts.includes('ver-more') && r0.acts.includes('ver-open'), r0.acts);
-  check('0.37.0 with nothing changed since it was saved, Save on the active version is off, and says why', r0.over.off && /nothing has changed/i.test(r0.over.title) && !r0.onoff, r0);
+  const r0 = (await until(async () => { const r = await rowNow(); return r.over ? r : null; }, 15000)) || { acts: [], over: null };
+  check('0.37.0 a version\'s row: Show on the board, Compare, Try in sandbox, Make active and one menu (no pencil, download and bin in a row)', r0.acts.includes('ver-more') && r0.acts.includes('ver-open') && !r0.acts.includes('ver-edit') && !r0.acts.includes('ver-del'), r0.acts);
+  check('0.37.0 with nothing changed since it was saved, Save on the active version is off, and says why', !!r0.over && r0.over.off && /nothing has changed/i.test(r0.over.title) && !r0.onoff, r0);
   await fbq(page, `.drawer [data-act="ver-more"][data-id="${vid}"]`).click();
-  const menu = await until(() => el(page, (b) => (b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : null)), 4000);
+  const menu = (await until(() => el(page, (b) => (b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : null)), 8000)) || [];
   check('0.37.0 ... the menu holds Rename or describe, Download for debugging and Delete', menu.join() === 'ver-edit,diag,ver-del', menu);
   await el(page, (b) => b._closeMenu());
   // only which automations are on differs from the active version: the row says so, with the way back, and Save is on
@@ -9379,11 +9429,11 @@ test('0.37.0 Versions say how each differs from now, one menu a row; a version\'
   // the version's tab: on and off as saved, whatever they are now; its sandbox starts so
   await fake.setState(autos[0], 'on');
   await fbq(page, `.drawer [data-act="ver-open"][data-id="${vid}"]`).click();
-  await fbq(page, '.vtabs .vban').waitFor({ timeout: 8000 });
+  await fbq(page, '.vtabs .vban').waitFor({ timeout: 15000 });
   const tab = await el(page, (b, k) => ({ st: (b._stOf(k) || {}).state, now: b._hass.states[k].state }), autos[0]);
   check('0.37.0 a version\'s tab shows an automation off as the version has it, though it is on now', tab.st === 'off' && tab.now === 'on', tab);
   await el(page, (b) => { b._data.ui.sbxIntro = false; b._openSandbox(); });
-  const sb = await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng ? { st: b._sbx.eng.get(k).state, notes: (b._sbx.opts.notes || []).join(' | ') } : null), autos[0]), 10000);
+  const sb = (await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng ? { st: b._sbx.eng.get(k).state, notes: (b._sbx.opts.notes || []).join(' | ') } : null), autos[0]), 15000)) || {};
   check('0.37.0 ... and its sandbox starts with that automation off, and says which', sb.st === 'off' && /This version has 1 automation off/.test(sb.notes), sb);
   await el(page, (b) => b._closeDrawer());
   // a page over the board: the version's tabs are the board's, not the page's
@@ -9683,5 +9733,2748 @@ test('0.37.0 a piece the registry shows before it has a state: its config is ask
   check('0.37.0 ... and the board draws what it is wired to, by itself', drawn === true, drawn);
   check('0.37.0 nothing unknown asked (a late state)', fake.unknown.length === 0, fake.unknown);
   check('0.37.0 no errors (a late state)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.1: nothing the board changed is without Undo (an audit, N29, N30, N40). Each case makes one call go wrong
+// in one way (fake.faults) and looks at three things apart: what Home Assistant holds, what Undo holds, what was said.
+const tuneRace = async (browser, fake) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config\//, /automation/];
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_fault';
+  await addPiece(page, fake, K, { alias: 'Fault', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [], actions: [{ delay: { seconds: 30 } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (b, k) => { b._select(k); b._openTune(b._model.nodes.get(k)); }, K);
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const sel = `.tune [data-p='${JSON.stringify(['actions', 0, 'delay'])}']`;
+  await el(page, (bb, q) => { const i = bb._$.drawer.querySelector(q); i.focus(); i.value = '45'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, sel);
+  const stored = () => { const a = Object.values(fake.autos).find((x) => x.alias === 'Fault'); return a && a.actions[0].delay.seconds; };
+  const steps = () => el(page, (b) => b._undoStack.map((x) => x.text));
+  const toast = () => el(page, (b) => { const t = b.shadowRoot.querySelector('.toast:not([hidden])'); return t ? { text: t.textContent, undo: !!t.querySelector('[data-act="toast-act"]') } : null; });
+  return { ctx, page, K, stored, steps, toast };
+};
+// the save: is it the config's POST; and, once that was hit, the read of it that follows
+const saveFaults = (how) => {
+  let hit = false;
+  return [
+    { how, times: 1, on: (kind, m) => { const is = kind === 'api' && m.method === 'POST' && /config\/automation\/config\//.test(m.path); if (is) hit = true; return is; } },
+    { how: 'dropped', times: 1, on: (kind, m) => hit && kind === 'api' && m.method === 'GET' && /config\/automation\/config\//.test(m.path) },
+  ];
+};
+
+test('0.37.1 Edit: a save whose answer never came, and that can\'t be read back, is an undo step all the same (made or not)', async ({ browser, fake }) => {
+  {
+    const { ctx, page, stored, steps, toast } = await tuneRace(browser, fake);
+    const before = await steps();
+    fake.faults = saveFaults('lost');
+    await fbq(page, '.drawer [data-act="tune-save"]').click();
+    const said = await until(async () => { const t = await toast(); return t && /isn.t known/.test(t.text) ? t : null; }, 10000).catch(() => null);
+    const after = await steps();
+    check('0.37.1 the save was made, its answer lost and its read-back failed: it is said that it isn\'t known, with Undo', !!said && said.undo && stored() === 45, { said, stored: stored() });
+    check('0.37.1 ... and it is an undo step (it had none: the step was kept only for a save known to be done)', after.length === before.length + 1 && /Fault/.test(after[after.length - 1]), { before, after });
+    fake.faults = [];
+    await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click({ timeout: 5000 }).catch(() => {});
+    const back = await until(() => (stored() === 30 ? true : null), 8000).catch(() => false);
+    check('0.37.1 ... whose Undo puts back what was there', back === true, stored());
+    check('0.37.1 nothing unknown asked (a save lost)', fake.unknown.length === 0, fake.unknown);
+    await ctx.close();
+  }
+});
+
+test('0.37.1 Edit: a save that never arrived is a step too, and its Undo changes nothing (there is nothing to take back)', async ({ browser, fake }) => {
+  const { ctx, page, stored, steps, toast } = await tuneRace(browser, fake);
+  const before = await steps();
+  fake.faults = saveFaults('dropped');
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const said = await until(async () => { const t = await toast(); return t && /isn.t known/.test(t.text) ? t : null; }, 10000).catch(() => null);
+  const after = await steps();
+  check('0.37.1 the save never arrived and couldn\'t be read back: not known, said so, and a step', !!said && said.undo && stored() === 30 && after.length === before.length + 1, { said, stored: stored(), after });
+  fake.faults = [];
+  const posts = () => fake.calls.filter((c) => c.kind === 'api' && c.method === 'POST' && /config\/automation\/config\//.test(c.path)).length;
+  const n = posts();
+  await el(page, (b) => b._undo());
+  const told = await until(async () => { const t = await toast(); return t && /changed|somewhere else/i.test(t.text) ? t : null; }, 8000).catch(() => null);
+  check('0.37.1 ... Undo finds it as it was before, says so and writes nothing', !!told && posts() === n && stored() === 30 && (await steps()).length === after.length, { told, posts: posts() - n });
+  await ctx.close();
+});
+
+test('0.37.1 automations switched: the first half done and the second refused is a step for what was done, said by name', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/automation/];
+  const lid = await openFn(page, /garage/i);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  const [a, bb] = autos;
+  await fake.setState(a, 'off', await el(page, (b, k) => b._hass.states[k].attributes, a));
+  await holds(page, a, 'off');
+  const before = await el(page, (b) => b._undoStack.length);
+  fake.faults = [{ how: 'refuse', code: 'service_validation_error', message: 'Not now', on: (kind, m) => kind === 'svc' && m.service === 'turn_off' }];
+  await el(page, (b, [on, off]) => b._onDo('ver', { on: [on], off: [off], name: 'Winter' }), [a, bb]);
+  const toast = await el(page, (b) => { const t = b.shadowRoot.querySelector('.toast:not([hidden])'); return t ? { text: t.textContent, undo: !!t.querySelector('[data-act="toast-act"]') } : null; });
+  const st = (k) => el(page, (b, id) => b._hass.states[id].state, k);
+  check('0.37.1 turned on, then the turning off refused: what was turned on is on, the other as it was', (await st(a)) === 'on' && (await st(bb)) === 'on', [await st(a), await st(bb)]);
+  check('0.37.1 ... it is an undo step (it had none: the step was recorded only when both had answered)', (await el(page, (b) => b._undoStack.length)) === before + 1);
+  check('0.37.1 ... and said: how many switched, which didn\'t, with Undo', !!toast && /1 of 2 automations switched/.test(toast.text) && /Not switched: /.test(toast.text) && /Not now/.test(toast.text) && toast.undo, toast);
+  fake.faults = [];
+  await el(page, (b) => b._undo());
+  check('0.37.1 ... Undo turns the first back off', (await until(async () => ((await st(a)) === 'off' ? true : null), 8000).catch(() => false)) === true && (await st(bb)) === 'on', [await st(a), await st(bb)]);
+  // Pause whose answer never comes, the automations switched all the same: paused, with its Undo, and nothing said to be in doubt
+  const n1 = await el(page, (b) => b._undoStack.length);
+  fake.faults = [{ how: 'lost', on: (kind, m) => kind === 'svc' && m.service === 'turn_off', times: 1 }];
+  await el(page, (b) => b._onDo('pause'));
+  const paused = await el(page, (b, l) => ({ list: (b._layout(l).paused || []).length, state: b._onNow().state, steps: b._undoStack.length, toast: (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '' }), lid);
+  check('0.37.1 Pause with its answer lost and every automation off: paused, a step, said as done', paused.state === 'paused' && paused.list >= 1 && paused.steps === n1 + 1 && !/may still switch/.test(paused.toast), paused);
+  check('0.37.1 nothing unknown asked (automations switched)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// (0.37.1b2) the net waits while the action that holds a change set is still at work (between two of its writes,
+// waiting on Home Assistant): it made a step of it and said "stopped part way" while it was still going
+// (0.37.1b2) Home's count of a function's problems waits for Home Assistant to finish starting, and counts as soon
+// as it has: while it starts, what integrations still being set up have (entities, actions) isn't there yet, and a
+// function using them counted errors that were gone when it was opened
+test('0.37.1b2 Home counts problems once Home Assistant has finished starting, at once when it has', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const morning = await openFn(page, /morning/i);
+  const K = 'automation.fb_late_service';
+  await addPiece(page, fake, K, { alias: 'Late service', mode: 'single', triggers: [], conditions: [], actions: [{ action: 'fbnotyet.do_it', data: {} }] }, [morning]);
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._loadRegistries(); });
+  const was = fake.config.state;
+  fake.config.state = 'STARTING';
+  await fake.push();
+  await el(page, async (b) => { b._probs.clear(); await b._scanProblems(); });
+  const starting = await el(page, (b, l) => b._probs.get(l) || null, morning);
+  check('0.37.1b2 while Home Assistant starts, no count is made (it counted what wasn\'t set up yet as errors)', starting === null, starting);
+  fake.config.state = 'RUNNING';
+  await fake.push();
+  const running = await until(() => el(page, (b, l) => { const c = b._probs.get(l); return c && c.e ? c : null; }, morning), 10000).catch(() => null);
+  check('0.37.1b2 ... and once it has started, counted at once', !!running && running.e >= 1, running);
+  fake.config.state = was;
+  await ctx.close();
+});
+test('0.37.1b2 the net leaves a change set alone while its action is still at work', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_net2';
+  await addPiece(page, fake, K, { alias: 'Net two', mode: 'single', triggers: [], conditions: [], actions: [{ delay: { seconds: 30 } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  const before = await el(page, (b) => b._undoStack.length);
+  // an action at work: it has written, and waits (longer than the net's idle time) before it records its step
+  await el(page, async (b) => {
+    const btn = document.createElement('button'); b.shadowRoot.appendChild(btn);
+    let done; window.__going = new Promise((r) => { done = r; }); window.__done = done;
+    b._busy(btn, window.__going, 'fb-test');
+    const rec = b._rec(); window.__rec2 = rec;
+    const cur = await b._readStoredConfig('automation', 'fbfb_net2');
+    await rec.saveConfig('automation', 'fbfb_net2', Object.assign({}, cur, { alias: 'Net two, changed' }));
+  });
+  await new Promise((r) => setTimeout(r, 11000));
+  const mid = await el(page, (b, n) => ({ steps: b._undoStack.slice(n).map((x) => x.text), toast: (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '' }), before);
+  check('0.37.1b2 the net leaves a change set alone while its action is at work (it made it a step, "stopped part way")', mid.steps.length === 0 && !/stopped part way/.test(mid.toast), mid);
+  const end = await el(page, async (b, n) => { const kept = b._keep(window.__rec2, { label: null, text: 'Mine, done' }); window.__done(); await window.__going; return { kept: !!kept, steps: b._undoStack.slice(n).map((x) => x.text), acting: b._acting }; }, before);
+  check('0.37.1b2 ... and the action records its own step, once', end.kept && end.steps.join() === 'Mine, done' && end.acting === 0, end);
+  await ctx.close();
+});
+test('0.37.1 the net: a change set that holds a write and is never made a step becomes one by itself', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_net';
+  await addPiece(page, fake, K, { alias: 'Net', mode: 'single', triggers: [], conditions: [], actions: [{ delay: { seconds: 30 } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  const before = await el(page, (b) => b._undoStack.length);
+  // a caller that writes and forgets (or throws on its way to recording)
+  await el(page, async (b) => { const rec = b._rec(); window.__rec = rec; const cur = await b._readStoredConfig('automation', 'fbfb_net'); await rec.saveConfig('automation', 'fbfb_net', Object.assign({}, cur, { alias: 'Net, changed' })); });
+  const stored = () => Object.values(fake.autos).some((x) => x.alias === 'Net, changed');
+  check('0.37.1 (the write was made)', stored());
+  const got = await until(() => el(page, (b, n) => (b._undoStack.length === n + 1 ? b._undoStack[n].text : null), before), 15000).catch(() => null);
+  const toast = await el(page, (b) => { const t = b.shadowRoot.querySelector('.toast:not([hidden])'); return t ? { text: t.textContent, undo: !!t.querySelector('[data-act="toast-act"]') } : null; });
+  check('0.37.1 left alone, it is made an undo step, and said', got === 'Changes that stopped part way' && !!toast && /stopped part way/.test(toast.text) && toast.undo, { got, toast });
+  // its caller, after all, records it: its own step takes that place (not a second one)
+  const named = await el(page, (b, n) => { const kept = b._keep(window.__rec, { label: null, text: 'Mine' }); return { kept, n: b._undoStack.length - n, text: b._undoStack[n].text }; }, before);
+  check('0.37.1 ... and recorded by its caller after all, the caller\'s step takes its place', !!named.kept && named.n === 1 && named.text === 'Mine', named);
+  await el(page, (b) => b._undo());
+  check('0.37.1 ... its Undo puts back what was there', (await until(() => (!stored() ? true : null), 8000).catch(() => false)) === true);
+  check('0.37.1 no errors (the net)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.1: a put-back that isn't all done ends in a list (not done, not known, done) to read, copy and check again,
+// where a toast named the first three and was gone.
+test('0.37.1 Put back in part: the result is a list, with what is not known said apart, and Check again reads', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config\//, /config\/script\/config\//];
+  await openFn(page, /garage/i);
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const autos = Object.keys(fake.autos).slice(0, 2), sid = Object.keys(fake.scripts)[0];
+  const was = { a: fake.autos[autos[0]].alias, b: fake.autos[autos[1]].alias, s: fake.scripts[sid].alias };
+  await el(page, async (b, [a1, a2, s1]) => {
+    for (const [dom, i] of [['automation', a1], ['automation', a2], ['script', s1]]) await b._w.saveConfig(dom, i, Object.assign({}, await b._api('GET', `config/${dom}/config/${i}`), { alias: 'Changed ' + i }));
+  }, [autos[0], autos[1], sid]);
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+  // the first automation's save is refused; the second is made and its answer lost; the script is put back
+  const post = (i) => (kind, m) => kind === 'api' && m.method === 'POST' && m.path === `config/automation/config/${i}`;
+  fake.faults = [{ how: 'refuse', message: 'Message malformed', on: post(autos[0]) }, { how: 'lost', on: post(autos[1]) }];
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const read = () => el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((s) => [s.dataset.key, [...s.querySelectorAll('.fbrow')].map((r) => r.querySelector('.fbrt').textContent + ' | ' + ((r.querySelector('.fbrs') || {}).textContent || ''))])));
+  const got = await read();
+  check('0.37.1 not all put back: a list, with what was refused under Not done (and why), what got no answer under Not known, the rest Done',
+    (got['res-not'] || []).length === 1 && /malformed/i.test(got['res-not'][0]) && (got['res-unknown'] || []).length === 1 && (got['res-done'] || []).length === 1, got);
+  check('0.37.1 (what Home Assistant holds: the first as changed, the second and the script put back)', fake.autos[autos[0]].alias !== was.a && fake.autos[autos[1]].alias === was.b && fake.scripts[sid].alias === was.s, [fake.autos[autos[0]].alias, fake.autos[autos[1]].alias]);
+  const dlg = await checkDialog(page);
+  check('0.37.1 the result dialog is on the shared pattern (named, described, its foot on one row)', dlg.length === 0, dlg);
+  // Check again: a read, nothing written; the one not known is found made
+  fake.faults = [];
+  const writes = () => fake.calls.filter((c) => c.kind === 'api' && c.method !== 'GET').length;
+  const n = writes();
+  await fbq(page, '.modal [data-act="res-check"]').click({ timeout: 3000 }).catch(() => {});
+  const after = await until(async () => { const x = await read(); return !(x['res-unknown'] || []).length ? x : null; }, 10000).catch(() => null);
+  check('0.37.1 Check again reads what is there now: the one not known was made (Done), the refused one is still Not done, nothing written',
+    !!after && (after['res-done'] || []).length === 2 && (after['res-not'] || []).length === 1 && after['res-done'].some((t) => /read again/i.test(t)) && writes() === n, { after, wrote: writes() - n });
+  const said = await el(page, (b) => { const v = b._$.modal.querySelector('.resdlg .dval'); return v ? v.textContent : ''; });
+  check('0.37.1 ... and says so', /1 is still not as it should be/.test(said) && /1 more is done/.test(said), said);
+  // Copy: the whole list as text
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+  const text = await el(page, (b) => (b._snres ? b._resultText() : ''));
+  check('0.37.1 Copy is the whole list as text, under its headings', /Not done \(1\)/.test(text) && /Done \(2\)/.test(text) && /malformed/i.test(text) && text.split('\n').filter((l) => /^- /.test(l)).length === 3, text);
+  check('0.37.1 nothing unknown asked (the result)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// 0.37.1 (seen on a phone): in the sandbox the amber note lay over the list's head (Find and Sort). Over the list it
+// is a strip above it, and the list starts under it.
+test('0.37.1 the sandbox\'s note over the list is a strip above it, not on its Find row', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser, { mobile: true });
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._openSandbox(); });
+  await until(() => el(page, (b) => (b._sbxOn() && !b._$.sbxpill.hidden) || null), 10000);
+  await page.waitForTimeout(400);
+  if (process.env.FB_SHOTS) await page.screenshot({ path: '/tmp/sbx-phone.png' });
+  const geo = () => el(page, (b) => {
+    const r = (q) => { const x = b.shadowRoot.querySelector(q); if (!x) return null; const c = x.getBoundingClientRect(); return { top: Math.round(c.top), bottom: Math.round(c.bottom), left: Math.round(c.left), right: Math.round(c.right), w: Math.round(c.width) }; };
+    return { list: b._$.vp.classList.contains('ol'), pill: r('.sbxpill'), head: r('.outline .olhead'), find: r('.outline .olfind'), vp: r('.vp') };
+  });
+  const g = await geo();
+  check('0.37.1 (a phone opens on the list, the sandbox on)', g.list && !!g.pill && !!g.head, g);
+  check('0.37.1 in the sandbox, the list starts under the note (it lay over Find)', !!g.pill && !!g.find && g.pill.bottom <= g.head.top && g.pill.bottom <= g.find.top, g);
+  check('0.37.1 ... which is a strip the width of the list, inside the screen', !!g.pill && g.pill.left === g.vp.left && g.pill.right === g.vp.right && g.pill.right <= 412, g);
+  // on the board it is where it was: a pill at the top left, over the canvas
+  await el(page, (b) => b._olSet && b._olSet('board'));
+  check('0.37.1 nothing unknown asked (the note over the list)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// 0.37.1: an action that throws is reported, not swallowed (its button just came back on, and nothing said so)
+test('0.37.1 an action that throws is reported, and its button comes back on', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const got = await el(page, async (b) => {
+    const acts = b._acts(), was = acts.get('fit');
+    acts.set('fit', () => Promise.reject(Object.assign(new Error('it broke half way'), { code: 'boom' })));
+    const n = b._ha.errors.length, btn = b.shadowRoot.querySelector('[data-act="fit"]');
+    btn.click();
+    await new Promise((r) => setTimeout(r, 50));
+    acts.set('fit', was);
+    const e = b._ha.errors.slice(n);
+    return { e: e.map((x) => [x.kind, x.what, x.code, x.message]), busy: btn.getAttribute('aria-busy'), off: btn.disabled };
+  });
+  check('0.37.1 an action that throws is reported (the console, the Diagnostics file), by its name', got.e.length === 1 && got.e[0].join() === 'action,fit,boom,it broke half way', got);
+  check('0.37.1 ... and its button is on again', got.busy === null && got.off === false, got);
+  check('0.37.1 ... which a test sees as an error', page.logs.some((l) => /action fit failed/.test(l)), page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.1 (N01): who a saved item is now goes by its unique id, never by what has its old entity id.
+test('0.37.1 Make active: an automation renamed since, its old entity id another\'s now, is written back where it is; the other one is not written over', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const snap = await el(page, (b, l) => b._verSnapshot(l), garage);
+  const v = await ws(page, { type: 'functions_board/version_save', label: garage, name: 'Before', desc: '', snapshot: snap });
+  const LEFT = 'automation.garage_left_open', MOVED = 'automation.garage_left_open_was', aid = fake.states.get(LEFT).attributes.id, was = fake.autos[aid].alias;
+  // since: it got a new entity id and was edited; another automation was made under its old entity id
+  await ws(page, { type: 'config/entity_registry/update', entity_id: LEFT, new_entity_id: MOVED });
+  fake.autos[aid] = Object.assign({}, fake.autos[aid], { alias: 'Edited since' });
+  if (fake.autoByEntity[MOVED]) fake.autoByEntity[MOVED] = Object.assign({}, fake.autoByEntity[MOVED], { alias: 'Edited since' });
+  await addPiece(page, fake, LEFT, { alias: 'Another one', triggers: [{ trigger: 'time', at: '03:00:00' }], conditions: [], actions: [{ delay: 1 }] }, [garage]);
+  const other = 'fb' + LEFT.split('.')[1];
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(400);
+  const who = await el(page, (b, [k, it]) => b._identOf(k, it), [LEFT, snap.items[LEFT]]);
+  check('0.37.1 the saved automation is the one with its unique id, under the entity id it has now', who.state === 'renamed' && who.id === MOVED && who.holder === LEFT, who);
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const sel = fbq(page, `.modal select.vextra[data-k="${LEFT}"]`);
+  check('0.37.1 the one that has its old entity id now is what it is: something added since, with its own choice', (await sel.count()) === 1);
+  await sel.selectOption('leave').catch(() => {});
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000).catch(() => {});
+  await fake.idle(500);
+  check('0.37.1 the other automation is not written over (it was: the saved config went to whatever had the old entity id)', !!fake.autos[other] && fake.autos[other].alias === 'Another one' && fake.autos[other].triggers[0].at === '03:00:00', fake.autos[other]);
+  check('0.37.1 ... and the saved one is put back where it is, under its own id', fake.autos[aid].alias === was && fake.states.has(MOVED) && fake.states.get(MOVED).attributes.id === aid, { alias: fake.autos[aid].alias });
+  check('0.37.1 nothing unknown asked (an old entity id that is another\'s)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.1 no errors (an old entity id that is another\'s)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.1 (N49): a helper made again whose old entity id is something else's now comes back under a new one, and
+// what names the old id is left as it is rather than saved pointing at the other thing. The version isn't active.
+test('0.37.1 Make active: a helper whose entity id is something else\'s now comes back under a new one; what names it is held, and said', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/entity_registry\/update/];
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  // a toggle made in the UI, and an automation of the function that checks it
+  const made0 = await ws(page, { type: 'input_boolean/create', name: 'Fb guests' }), H = 'input_boolean.' + made0.id;
+  await ws(page, { type: 'config/entity_registry/update', entity_id: H, labels: [garage] });
+  await addPiece(page, fake, 'automation.fb_when_guests', { alias: 'When guests', triggers: [{ trigger: 'time', at: '08:00:00' }], conditions: [{ condition: 'state', entity_id: H, state: 'on' }], actions: [] }, [garage]);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const snap = await el(page, (b, l) => b._verSnapshot(l), garage);
+  const users = Object.keys(snap.items).filter((k) => /^(automation|script)\./.test(k) && JSON.stringify(snap.items[k].cfg).includes(H));
+  check('0.37.1 (a toggle made in the UI, in the version with an automation that names it)', !!(snap.items[H] && snap.items[H].id) && users.join() === 'automation.fb_when_guests', { H, it: snap.items[H], users });
+  const v = await ws(page, { type: 'functions_board/version_save', label: garage, name: 'Before', desc: '', snapshot: snap });
+  // since: the helper was deleted, and something else (set up in YAML: no registry entry) has its entity id; the
+  // automations naming it were edited, so the version would write them back
+  await ws(page, { type: 'input_boolean/delete', input_boolean_id: snap.items[H].id });
+  await fake.setState(H, 'off', { friendly_name: 'Another toggle, from YAML' });
+  const ids = users.filter((k) => k.startsWith('automation.')).map((k) => fake.states.get(k).attributes.id);
+  ids.forEach((id) => { fake.autos[id] = Object.assign({}, fake.autos[id], { description: 'edited since' }); });
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(400);
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const warn = (await fbq(page, '.modal .vtaken').count()) ? await fbq(page, '.modal .vtaken').innerText() : '';
+  check('0.37.1 the review says it up front: it comes back under a new entity id, what names it is left, the version won\'t be marked active', /comes? back under (a )?new/.test(warn) && warn.includes(H) && /left as (it is|they are) now/.test(warn) && /won.t be marked active/.test(warn), warn);
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 25000 }).catch(() => {});
+  await fake.idle(500);
+  const made = [...fake.entities.values()].filter((e) => e.platform === 'input_boolean' && e.entity_id.startsWith(H) && e.entity_id !== H).map((e) => e.entity_id);
+  check('0.37.1 the helper is made again, under a new entity id; what has its old id is untouched', made.length === 1 && fake.states.get(H).attributes.friendly_name === 'Another toggle, from YAML' && !fake.entities.has(H), made);
+  check('0.37.1 what names the old id is left as it is now (not saved pointing at the other thing)', ids.length >= 1 && ids.every((id) => fake.autos[id].description === 'edited since'), ids.map((id) => fake.autos[id].description));
+  check('0.37.1 ... and the version is not marked active', !fake.calls.some((c) => c.kind === 'ws' && c.type === 'functions_board/version_active'), fake.calls.filter((c) => c.type === 'functions_board/version_active'));
+  const toast = await el(page, (b) => (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '');
+  check('0.37.1 ... which is said: what came back under a new entity id, and what was left for it', /came back under a new entity ID/.test(toast) && /left as it is/.test(toast), toast);
+  const res = await el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((x) => [x.dataset.key, [...x.querySelectorAll('.fbrow .fbrt')].map((r) => r.textContent)])));
+  check('0.37.1 ... and listed in the result: held back, with what came back done', (res['res-held'] || []).some((t) => /When guests was left as it is/.test(t)) && (res['res-held'] || []).some((t) => /came back under a new entity ID/.test(t)) && (res['res-done'] || []).length >= 1, res);
+  check('0.37.1 nothing unknown asked (a helper\'s id taken)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// ---- 0.37.1 (N07): a label made again under a new id (it had been renamed, so its id isn't its name's) is carried
+// into a config that names it and is otherwise unchanged; the review lists that config up front.
+test('0.37.1 Put back: a label back under a new id goes into the unchanged automation that names it, which the review lists', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const lab = await ws(page, { type: 'config/label_registry/create', name: 'Fb zone' });
+  await ws(page, { type: 'config/label_registry/update', label_id: lab.label_id, name: 'Workshop' });
+  await addPiece(page, fake, 'automation.fb_zone_off', { alias: 'Zone off', description: 'as it was', triggers: [{ trigger: 'time', at: '23:00:00' }], conditions: [], actions: [{ action: 'light.turn_off', target: { label_id: lab.label_id } }] }, [garage]);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  await el(page, (b) => b._snaps.take('named', { name: 'With the label' }));
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  await ws(page, { type: 'config/label_registry/delete', label_id: lab.label_id });
+  await el(page, (b) => { b._store.changed('reg'); });
+  await fake.idle(300);
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 }).catch(() => {});
+  const rows = await el(page, (b) => [...b._$.page.querySelectorAll('.snapdlg .fbrow')].map((r) => ({ t: r.querySelector('.fbrt').textContent, s: (r.querySelector('.fbrs') || {}).textContent || '', on: !!(r.querySelector('.snaptick') || {}).checked })));
+  const zone = rows.find((r) => /Zone off/.test(r.t)), label = rows.find((r) => /Workshop/.test(r.t));
+  check('0.37.1 the review lists the label to make again, and the automation that names it (not otherwise changed), ticked', !!label && /gone since/.test(label.s) && !!zone && zone.on && /names a label that is made again/.test(zone.s), rows);
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click({ timeout: 5000 }).catch(() => {});
+  const nu = await until(() => (fake.labels.find((l) => l.name === 'Workshop') || null), 10000).catch(() => null);
+  await fake.idle(500);
+  const cfg = fake.autos.fbfb_zone_off;
+  check('0.37.1 (the label is made again, under a new id: its id came from its first name)', !!nu && nu.label_id !== lab.label_id, nu);
+  check('0.37.1 the automation names the label\'s new id (it was left naming one that no longer exists), and nothing else of it changed', !!nu && cfg.actions[0].target.label_id === nu.label_id && cfg.description === 'as it was' && cfg.triggers[0].at === '23:00:00', cfg);
+  check('0.37.1 nothing unknown asked (a label\'s new id)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.1 no errors (a label\'s new id)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.1 Versions: a read that failed is never "not there" (N02, N03); the plan is made again when Go is pressed
+// and each write goes only over what was reviewed (N38); a version is active only when what it meant to put back
+// is there (N41).
+const verSetup = async (browser, fake) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const LEFT = 'automation.garage_left_open', STOP = 'automation.garage_closed_stop_timer', aid = (k) => fake.states.get(k).attributes.id;
+  const edit = (k, more) => { fake.autos[aid(k)] = Object.assign({}, fake.autos[aid(k)], more); if (fake.autoByEntity[k]) fake.autoByEntity[k] = Object.assign({}, fake.autoByEntity[k], more); };
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); });
+  const saveVer = async (name) => { const snap = await el(page, (b, l) => b._verSnapshot(l), garage); return ws(page, { type: 'functions_board/version_save', label: garage, name, desc: '', snapshot: snap }); };
+  const resRows = () => el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((x) => [x.dataset.key, [...x.querySelectorAll('.fbrow')].map((r) => r.querySelector('.fbrt').textContent + ' | ' + ((r.querySelector('.fbrs') || {}).textContent || ''))])));
+  // (was it marked as what the function is made from: the call Make active ends with, when all of it was done)
+  const active = async () => { const c = fake.calls.filter((x) => x.kind === 'ws' && x.type === 'functions_board/version_active').pop(); return c ? { id: c.msg.version_id } : null; };
+  return { ctx, page, garage, LEFT, STOP, aid, edit, fresh, saveVer, resRows, active };
+};
+
+test('0.37.1 Versions: a config that couldn\'t be read is not "no config": the version isn\'t saved, and a plan isn\'t made on it', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT, edit, fresh, saveVer } = await verSetup(browser, fake);
+  page.allowFail = [/automation\/config/];
+  const v = await saveVer('Good');
+  const saves = () => fake.calls.filter((c) => c.kind === 'ws' && c.type === 'functions_board/version_save').length;
+  // (N02) saving while one member's config can't be read
+  fake.faults = [{ how: 'dropped', on: (kind, m) => kind === 'ws' && m.type === 'automation/config' && m.entity_id === LEFT }];
+  await el(page, (b) => b._verNewDlg());
+  await fbq(page, '.modal input[name="vname"]').fill('While a read fails');
+  const n = saves();
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  const said = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.aval'); return (x && x.textContent) || null; }), 10000).catch(() => '');
+  check('0.37.1 a version isn\'t saved while a member\'s config can\'t be read (it was saved without that member), and it says why', saves() === n && /couldn.t be read/.test(said) && /Nothing was changed/.test(said), { said, saved: saves() - n });
+  await el(page, (b) => b._closeModal());
+  // (N03) making one active while a live config can't be read: no plan, nothing to press
+  edit(LEFT, { alias: 'Edited since' });
+  await fresh();
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  const text = await until(() => el(page, (b) => { const t = b._$.modal.innerText; return /couldn.t be read|What will change|Make active/.test(t) ? t : null; }), 15000).catch(() => '');
+  check('0.37.1 Make active with a live config unread: no plan is shown (it was planned as "the same already" and marked active), and nothing can be pressed', /couldn.t be read/.test(text) && (await fbq(page, '.modal [data-act="ver-restore-go"]').count()) === 0, text.slice(0, 300));
+  fake.faults = [];
+  check('0.37.1 nothing unknown asked (a read that failed)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: planned again when Go is pressed; a change since the review means it is shown again, and nothing is written', async ({ browser, fake }) => {
+  const { ctx, page, LEFT, STOP, aid, edit, fresh, saveVer, resRows, active } = await verSetup(browser, fake);
+  const v = await saveVer('Good');
+  const was = fake.autos[aid(LEFT)].alias, wasStop = fake.autos[aid(STOP)].alias;
+  edit(LEFT, { alias: 'Edited once' });
+  await fresh();
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const posts = () => fake.calls.filter((c) => c.kind === 'api' && c.method === 'POST' && /config\/automation\/config\//.test(c.path)).length;
+  const n = posts(), vs = (await ws(page, { type: 'functions_board/versions', label: (await el(page, (b) => b._data.ui.current)) })).versions.length;
+  const shownAgain = async () => (await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.vrdlg .vmoved'); return x ? b._$.modal.innerText : null; }), 12000).catch(() => '')) || '';
+  // since the review: the one it would write back anyway was edited again (the plan's lists are as they were)
+  edit(LEFT, { alias: 'Edited twice' });
+  await fresh();
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  const first = await shownAgain();
+  check('0.37.1 an edit since the review to one it would write back anyway: shown again too, nothing written (the same kind of change is still a change)', posts() === n && /drawn up again/.test(first), { posts: posts() - n, first: first.slice(0, 160) });
+  // ... and then another one edited, which was "the same already"
+  await el(page, (b) => { const x = b._$.modal.querySelector('.vrdlg .vmoved'); if (x) x.remove(); });
+  edit(STOP, { alias: 'Also edited, meanwhile' });
+  await fresh();
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  const moved = await shownAgain();
+  const vs2 = (await ws(page, { type: 'functions_board/versions', label: (await el(page, (b) => b._data.ui.current)) })).versions.length;
+  check('0.37.1 changed since the review: nothing is written (and no copy saved), the review is shown again and says so', posts() === n && vs2 === vs && /drawn up again/.test(moved) && fake.autos[aid(LEFT)].alias === 'Edited twice', { posts: posts() - n, moved: moved.slice(0, 200) });
+  check('0.37.1 ... with what changed meanwhile in it (the other automation is no longer "the same already")', new RegExp(wasStop.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(moved.split('same already')[0] || ''), moved.slice(0, 500));
+  // pressed again, with nothing changed since: it is carried out
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.autos[aid(LEFT)].alias === was && fake.autos[aid(STOP)].alias === wasStop ? true : null), 20000).catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000).catch(() => {});
+  await until(() => el(page, (b) => (/is active|in part/.test((b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '') ? true : null)), 15000).catch(() => {});
+  check('0.37.1 ... pressed again: both are as the version has them, and it is active', fake.autos[aid(LEFT)].alias === was && fake.autos[aid(STOP)].alias === wasStop && (await active()) && (await active()).id === v.id, { left: fake.autos[aid(LEFT)].alias, active: await active() });
+  check('0.37.1 nothing unknown asked (planned again)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.1 no errors (planned again)', page.logs.length === 0, page.logs);
+  void resRows;
+  await ctx.close();
+});
+
+test('0.37.1 Make active: a config edited in the moment before it is written is left, said, and the version isn\'t active; one that never comes back the same', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT, STOP, aid, edit, fresh, saveVer, resRows, active } = await verSetup(browser, fake);
+  await addPiece(page, fake, 'automation.fb_comes_back', { alias: 'Comes back', triggers: [{ trigger: 'time', at: '05:00:00' }], conditions: [], actions: [] }, [garage]);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const v = await saveVer('Good');
+  const was = fake.autos[aid(STOP)].alias;
+  edit(LEFT, { alias: 'Edited once' }); edit(STOP, { alias: 'Edited too' });
+  // one deleted since: the version makes it again. This time Home Assistant takes the config and never sets it up
+  delete fake.autos.fbfb_comes_back; fake.states.delete('automation.fb_comes_back'); fake.entities.delete('automation.fb_comes_back');
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const setUp = fake._automationSaved.bind(fake);
+  fake._automationSaved = async (id) => (id === 'fbfb_comes_back' ? null : setUp(id));
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  // the copy of what's there now is held on its way: the review is done by then, the writes aren't begun
+  let open;
+  fake.gates = { 'functions_board/version_save': new Promise((r) => { open = r; }) };
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.calls.some((c) => c.kind === 'ws' && c.type === 'functions_board/version_save' && c.msg.auto) ? true : null), 15000).catch(() => {});
+  edit(LEFT, { alias: 'Edited at the last moment' });
+  open(); fake.gates = null;
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 40000 }).catch(() => {});
+  const rows = await resRows();
+  check('0.37.1 edited after the review and before its write: left as it is, not written over', fake.autos[aid(LEFT)].alias === 'Edited at the last moment', fake.autos[aid(LEFT)].alias);
+  check('0.37.1 ... the rest is done', fake.autos[aid(STOP)].alias === was, fake.autos[aid(STOP)].alias);
+  check('0.37.1 ... and the result lists it: not done, changed since it was reviewed', (rows['res-not'] || []).some((t) => /left open/i.test(t) && /changed since it was reviewed/.test(t)), rows);
+  check('0.37.1 one the version made again that never came back is listed too (it was passed over, and the version marked active)', (rows['res-not'] || []).some((t) => /Comes back/.test(t) && /didn.t come back/.test(t)), rows);
+  const act = await active();
+  check('0.37.1 ... and the version is not active', !act || act.id !== v.id, act);
+  const dlg = await checkDialog(page);
+  check('0.37.1 the result of Make active is on the shared dialog', dlg.length === 0, dlg);
+  // Check again, once Home Assistant has set it up after all
+  check('0.37.1 ... each thing once (the write Home Assistant took isn\'t also listed as done)', !(rows['res-done'] || []).some((t) => /Comes back/.test(t)), rows);
+  fake._automationSaved = setUp;
+  await setUp('fbfb_comes_back');
+  await fbq(page, '.modal [data-act="res-check"]').click({ timeout: 3000 }).catch(() => {});
+  const there = await until(async () => { const x = await resRows(); return (x['res-not'] || []).some((t) => /Comes back/.test(t) && /isn.t in the function/.test(t)) ? x : null; }, 10000).catch(() => null);
+  check('0.37.1 Check again, once Home Assistant has set it up after all: it is there, and said to be not in the function yet', !!there, there || await resRows());
+  const eid = [...fake.entities.values()].find((e) => e.unique_id === 'fbfb_comes_back').entity_id;
+  await ws(page, { type: 'config/entity_registry/update', entity_id: eid, labels: [garage] });
+  await fbq(page, '.modal [data-act="res-check"]').click({ timeout: 3000 }).catch(() => {});
+  const again = await until(async () => { const x = await resRows(); return (x['res-done'] || []).some((t) => /Comes back/.test(t)) ? x : null; }, 10000).catch(() => null);
+  check('0.37.1 ... and in the function: Done; the one left because it had changed is still Not done', !!again && (again['res-not'] || []).some((t) => /left open/i.test(t)) && !(again['res-not'] || []).some((t) => /Comes back/.test(t)), again || await resRows());
+  check('0.37.1 nothing unknown asked (the moment before a write)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// ---- 0.37.1, a review of the release (R1, R3, R4, R6, R7): every effect of Make active goes to the thing the version
+// saved, found by who it is; what can't be put back holds whatever names it; the version is planned again from what
+// it is when Go is pressed; and it is active only when what it put back is read back so.
+// (what was asked of Home Assistant that changes something and names this entity id, as a whole id, since call n)
+const writesNaming = (fake, id, n = 0) => fake.calls.slice(n).filter((c) => (c.kind === 'svc' || (c.kind === 'ws' && /entity_registry\/update|call_service|\/(create|update|delete)$/.test(c.type)) || (c.kind === 'api' && c.method !== 'GET'))
+  && new RegExp(`"${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(JSON.stringify(c)));
+const writesSince = (fake, n) => fake.calls.slice(n).filter((c) => c.kind === 'svc' || (c.kind === 'ws' && /entity_registry\/update|call_service|\/(create|update|delete)$|version_(save|active|overwrite)/.test(c.type)) || (c.kind === 'api' && c.method !== 'GET'));
+const goMakeActive = async (page, id, until2 = '.resdlg') => {
+  await el(page, (b, x) => b._verRestore(x), id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  if (until2) await fbq(page, `.modal ${until2}`).waitFor({ timeout: 30000 }).catch(() => {});
+};
+test('0.37.1 Make active: an automation renamed since is labelled and turned on where it is; another one that has its old entity id is asked nothing', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT, aid, saveVer, active } = await verSetup(browser, fake);
+  const MOVED = 'automation.garage_left_open_was', id1 = aid(LEFT), was = fake.autos[id1].alias;
+  await fake.setState(LEFT, 'on', fake.states.get(LEFT).attributes);
+  const v = await saveVer('On');
+  // since: renamed, edited and turned off; another automation, in no function and off, has its old entity id now
+  await ws(page, { type: 'config/entity_registry/update', entity_id: LEFT, new_entity_id: MOVED });
+  fake.autos[id1] = Object.assign({}, fake.autos[id1], { alias: 'Edited since' });
+  if (fake.autoByEntity[MOVED]) fake.autoByEntity[MOVED] = Object.assign({}, fake.autoByEntity[MOVED], { alias: 'Edited since' });
+  await fake.setState(MOVED, 'off', fake.states.get(MOVED).attributes);
+  await addPiece(page, fake, LEFT, { alias: 'Another one', triggers: [{ trigger: 'time', at: '03:00:00' }], conditions: [], actions: [] }, []);
+  await fake.setState(LEFT, 'off', fake.states.get(LEFT).attributes);
+  const other = 'fb' + LEFT.split('.')[1];
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(400);
+  const n = fake.calls.length;
+  await goMakeActive(page, v.id, null);
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000).catch(() => {});
+  await until(async () => ((await active()) ? true : null), 10000).catch(() => {});
+  const theirs = writesNaming(fake, LEFT, n), occ = fake.entities.get(LEFT);
+  check('0.37.1 the automation that has the old entity id now is asked nothing that changes it: no label, no turn on, no config (it was labelled and turned on)', theirs.length === 0 && fake.states.get(LEFT).state === 'off' && (occ.labels || []).length === 0 && fake.autos[other].alias === 'Another one', theirs.map((c) => [c.type || c.service || c.path, c.msg || c.data]));
+  check('0.37.1 ... the saved one is put back, turned on and in the function, under the entity id it has now', fake.autos[id1].alias === was && fake.states.get(MOVED).state === 'on' && (fake.entities.get(MOVED).labels || []).includes(garage), { alias: fake.autos[id1].alias, st: fake.states.get(MOVED).state });
+  check('0.37.1 ... and the version is active (each thing read back as it has it)', ((await active()) || {}).id === v.id, await active());
+  check('0.37.1 nothing unknown asked (another has its old entity id)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.1 no errors (another has its old entity id)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+for (const holder of [true, false]) {
+  test(`0.37.1 Make active: a helper with another entity id now${holder ? ', its old one something else\'s' : ''}: what names its old one is held, not written, labelled or turned on`, async ({ browser, fake }) => {
+    const { ctx, page, garage, saveVer, active, resRows } = await verSetup(browser, fake);
+    const made = await ws(page, { type: 'input_boolean/create', name: 'Fb permission' }), H = 'input_boolean.' + made.id, H2 = H + '_moved';
+    await ws(page, { type: 'config/entity_registry/update', entity_id: H, labels: [garage] });
+    const A = 'automation.fb_when_permitted', aidA = 'fbfb_when_permitted';
+    await addPiece(page, fake, A, { alias: 'When permitted', triggers: [{ trigger: 'time', at: '08:00:00' }], conditions: [{ condition: 'state', entity_id: H, state: 'on' }], actions: [] }, [garage]);
+    await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+    await fake.idle(300);
+    const v = await saveVer('Permitted');
+    // since: the helper has a new entity id; the automation was edited to name it there, and turned off
+    await ws(page, { type: 'config/entity_registry/update', entity_id: H, new_entity_id: H2 });
+    fake.autos[aidA] = Object.assign({}, fake.autos[aidA], { description: 'edited since', conditions: [{ condition: 'state', entity_id: H2, state: 'on' }] });
+    await fake.setState(A, 'off', fake.states.get(A).attributes);
+    if (holder) await fake.setState(H, 'on', { friendly_name: 'Another toggle, from YAML' });
+    await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+    await fake.idle(400);
+    const n = fake.calls.length;
+    await el(page, (b, id) => b._verRestore(id), v.id);
+    await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+    const warn = (await fbq(page, '.modal .vtaken').count()) ? await fbq(page, '.modal .vtaken').innerText() : '';
+    check(`0.37.1 (${holder ? 'held' : 'free'}) the review says it: the helper has another entity id now, what names the old one is left, the version won't be active`, warn.includes(H) && warn.includes(H2) && /When permitted/.test(warn) && /left as it is now/.test(warn) && /won.t be marked active/.test(warn), warn);
+    await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+    await fbq(page, '.modal .resdlg').waitFor({ timeout: 30000 }).catch(() => {});
+    const cfg = fake.autos[aidA];
+    check(`0.37.1 (${holder ? 'held' : 'free'}) what names the helper's old entity id isn't written back naming it (it was, pointing at ${holder ? 'the other thing' : 'nothing'})`, cfg.description === 'edited since' && cfg.conditions[0].entity_id === H2 && !fake.calls.slice(n).some((c) => c.kind === 'api' && c.method === 'POST' && c.path.includes(aidA)), cfg);
+    check(`0.37.1 (${holder ? 'held' : 'free'}) ... nor labelled, nor turned on (it was turned on)`, writesNaming(fake, A, n).length === 0 && fake.states.get(A).state === 'off', writesNaming(fake, A, n).map((c) => c.type || c.service));
+    check(`0.37.1 (${holder ? 'held' : 'free'}) ... what has the old entity id is asked nothing`, writesNaming(fake, H, n).length === 0, writesNaming(fake, H, n).map((c) => c.type || c.service));
+    check(`0.37.1 (${holder ? 'held' : 'free'}) ... the version isn't active, and the result says what was held and why`, !(await active()) && ((await resRows())['res-held'] || []).some((t) => /When permitted was left as it is/.test(t) && /another entity ID now/.test(t)), await resRows());
+    check(`0.37.1 nothing unknown asked (a helper with another entity id, ${holder})`, fake.unknown.length === 0, fake.unknown);
+    await ctx.close();
+  });
+}
+
+test('0.37.1 Make active: a helper that can\'t be made again holds what names it; nothing is written, labelled or turned on for it, and Check again never calls it done', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, active, resRows } = await verSetup(browser, fake);
+  page.allowFail = [/input_boolean\/create/];
+  const made = await ws(page, { type: 'input_boolean/create', name: 'Fb permission' }), H = 'input_boolean.' + made.id;
+  await ws(page, { type: 'config/entity_registry/update', entity_id: H, labels: [garage] });
+  const A = 'automation.fb_when_permitted', aidA = 'fbfb_when_permitted';
+  await addPiece(page, fake, A, { alias: 'When permitted', triggers: [{ trigger: 'time', at: '08:00:00' }], conditions: [{ condition: 'state', entity_id: H, state: 'on' }], actions: [] }, [garage]);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const v = await saveVer('Permitted');
+  // since: the helper deleted; the automation edited and turned off. Home Assistant then refuses to make the helper
+  await ws(page, { type: 'input_boolean/delete', input_boolean_id: made.id });
+  fake.autos[aidA] = Object.assign({}, fake.autos[aidA], { description: 'edited since' });
+  await fake.setState(A, 'off', fake.states.get(A).attributes);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(400);
+  fake.faults = [{ how: 'refuse', on: (kind, m) => kind === 'ws' && m.type === 'input_boolean/create' }];
+  const n = fake.calls.length;
+  await goMakeActive(page, v.id);
+  const rows = await resRows();
+  check('0.37.1 an automation naming a helper that couldn\'t be made again isn\'t written, labelled or turned on (it was turned on)', fake.autos[aidA].description === 'edited since' && writesNaming(fake, A, n).length === 0 && fake.states.get(A).state === 'off' && !fake.calls.slice(n).some((c) => c.kind === 'api' && c.method === 'POST' && c.path.includes(aidA)), writesNaming(fake, A, n).map((c) => c.type || c.service));
+  check('0.37.1 ... it is listed as held, and the version isn\'t active', (rows['res-held'] || []).some((t) => /When permitted/.test(t)) && !(await active()), rows);
+  // Check again, twice, with nothing put right: nothing is written, and it is never called done
+  fake.faults = [];
+  const m = fake.calls.length;
+  for (let i = 0; i < 2; i++) {
+    await fbq(page, '.modal [data-act="res-check"]').click({ timeout: 3000 }).catch(() => {});
+    await until(() => el(page, (b) => (b._$.modal.querySelector('.resdlg [data-act="res-check"][aria-busy="true"]') ? null : true)), 10000).catch(() => {});
+    await fake.idle(300);
+  }
+  const again = await resRows();
+  check('0.37.1 Check again twice: nothing written, and what was held is still held (it was called done)', writesSince(fake, m).length === 0 && (again['res-held'] || []).some((t) => /When permitted/.test(t)) && !(again['res-done'] || []).some((t) => /When permitted/.test(t)), { again, w: writesSince(fake, m).map((c) => c.type || c.service || c.path) });
+  check('0.37.1 nothing unknown asked (a helper that can\'t be made again)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: the version saved over since the review (only which automations are on) is drawn up again from what it is, and nothing is written', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT, aid, edit, fresh, saveVer, active } = await verSetup(browser, fake);
+  await fake.setState(LEFT, 'on', fake.states.get(LEFT).attributes);
+  const v = await saveVer('On'), was = fake.autos[aid(LEFT)].alias;
+  edit(LEFT, { alias: 'Edited since' });
+  await fake.setState(LEFT, 'off', fake.states.get(LEFT).attributes);
+  await fresh();
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const on0 = await el(page, (b) => b._verPending.plan.on);
+  // meanwhile the version is saved over (from another board): the same, but with it off
+  const snap2 = (await ws(page, { type: 'functions_board/version_get', label: garage, version_id: v.id })).snapshot;
+  snap2.items[LEFT].on = false;
+  await ws(page, { type: 'functions_board/version_overwrite', label: garage, version_id: v.id, snapshot: snap2, print: '' });
+  const n = fake.calls.length;
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  const moved = await until(() => el(page, (b) => (b._$.modal.querySelector('.vrdlg .vmoved') ? b._verPending.plan : null)), 12000).catch(() => null);
+  check('0.37.1 (the review had it to turn on)', on0.includes(LEFT), on0);
+  check('0.37.1 saved over with only its on and off changed: drawn up again, nothing written (the old one was carried out: turned on)', !!moved && writesSince(fake, n).length === 0 && !moved.on.includes(LEFT) && !moved.off.includes(LEFT), { moved: moved && [moved.on, moved.off], w: writesSince(fake, n).map((c) => c.type || c.service || c.path) });
+  // Go on the new review: as the version is now (written back, left off)
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000).catch(() => {});
+  await until(async () => ((await active()) ? true : null), 10000).catch(() => {});
+  check('0.37.1 ... pressed again: as the version is now (its config back, left off), and active', fake.autos[aid(LEFT)].alias === was && fake.states.get(LEFT).state === 'off' && writesNaming(fake, LEFT, n).every((c) => c.service !== 'turn_on') && ((await active()) || {}).id === v.id, { st: fake.states.get(LEFT).state, act: await active() });
+  check('0.37.1 nothing unknown asked (saved over)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: a config Home Assistant answers for and doesn\'t keep, or an automation it doesn\'t turn on, means the version isn\'t active; one turned on a moment later is', async ({ browser, fake }) => {
+  const { ctx, page, LEFT, aid, edit, fresh, saveVer, active, resRows } = await verSetup(browser, fake);
+  await fake.setState(LEFT, 'on', fake.states.get(LEFT).attributes);
+  const v = await saveVer('On');
+  const reset = async () => { edit(LEFT, { alias: 'Edited since' }); await fake.setState(LEFT, 'off', fake.states.get(LEFT).attributes); await fresh(); fake.calls.length = 0; };
+  // 1. the config: answered as saved, not kept
+  await reset();
+  fake.faults = [{ how: 'ignored', on: (kind, m) => kind === 'api' && m.method === 'POST' && m.path.includes(aid(LEFT)) }];
+  await goMakeActive(page, v.id);
+  const r1 = await resRows();
+  check('0.37.1 a config answered for and not kept: not done, isn\'t as the version has it, and the version isn\'t active (it was marked active)', (r1['res-not'] || []).some((t) => /left open/i.test(t) && /isn.t as the version has it/.test(t)) && !(await active()), r1);
+  await el(page, (b) => b._closeModal());
+  // 2. kept, but the turn on answered for and not done
+  await reset();
+  fake.faults = [{ how: 'ignored', on: (kind, m) => kind === 'svc' && m.domain === 'automation' && m.service === 'turn_on' }];
+  await goMakeActive(page, v.id);
+  const r2 = await resRows();
+  check('0.37.1 ... a turn on answered for and not done: not done, isn\'t on or off as the version has it, not active', (r2['res-not'] || []).some((t) => /left open/i.test(t) && /isn.t on or off as the version has it/.test(t)) && !(await active()), r2);
+  await el(page, (b) => b._closeModal());
+  // 3. turned on, a moment later than asked (the state follows the call): read again, and it is active
+  await reset();
+  fake.faults = [{ how: 'ignored', on: (kind, m) => kind === 'svc' && m.domain === 'automation' && m.service === 'turn_on' }];
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.calls.some((c) => c.kind === 'svc' && c.service === 'turn_on') ? true : null), 15000).catch(() => {});
+  await new Promise((r) => setTimeout(r, 1200));
+  await fake.setState(LEFT, 'on', fake.states.get(LEFT).attributes);
+  await until(async () => ((await active()) ? true : null), 15000).catch(() => {});
+  check('0.37.1 ... turned on a moment later: read again, and active', ((await active()) || {}).id === v.id, await active());
+  fake.faults = [];
+  check('0.37.1 nothing unknown asked (read back)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+test('0.37.1 Make active: an automation neither on nor off now (unavailable) is asked to be as the version has it', async ({ browser, fake }) => {
+  const { ctx, page, LEFT, fresh, saveVer } = await verSetup(browser, fake);
+  await fake.setState(LEFT, 'off', fake.states.get(LEFT).attributes);
+  const v = await saveVer('Off');
+  await fake.setState(LEFT, 'unavailable', fake.states.get(LEFT).attributes);
+  await fresh();
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const plan = await el(page, (b) => ({ on: b._verPending.plan.on, off: b._verPending.plan.off }));
+  check('0.37.1 unavailable now, off in the version: it is to be turned off (it was taken for off already)', plan.off.includes(LEFT) && !plan.on.includes(LEFT), plan);
+  await ctx.close();
+});
+// (an automation of the test's own at an entity id, with an id of its own: what Home Assistant names after an alias)
+const autoAt = async (fake, id, uid, alias, labels = []) => {
+  fake.entities.set(id, { entity_id: id, id: 'fbid' + uid, platform: 'automation', unique_id: uid, labels: labels.slice(), area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: alias, icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autos[uid] = { id: uid, alias, triggers: [{ trigger: 'time', at: '04:00:00' }], conditions: [], actions: [] };
+  await fake.setState(id, 'on', { friendly_name: alias, id: uid, last_triggered: null, mode: 'single', current: 0 });
+};
+test('0.37.1 Delete version: what it offers to delete is what the version saved, by its id; ticked, it is read again after a snapshot and left if it is used now', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer } = await verSetup(browser, fake);
+  page.allowFail = [/automation\/config/];
+  const K = 'automation.fb_only_here', K2 = K + '_moved', MINE = 'fbmine', THEIRS = 'fbunrelated';
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await autoAt(fake, K, MINE, 'Only here', [garage]);
+  await fresh(); await fake.idle(300);
+  const v1 = await saveVer('With it');
+  // since: out of the function and given a new entity id; another automation, in no function or version, has the old one
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, labels: [] });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, new_entity_id: K2 });
+  await autoAt(fake, K, THEIRS, 'Unrelated');
+  await fresh(); await fake.idle(400);
+  const offered = async (id) => {
+    if (!(await el(page, (b) => !!(b._dw.state && b._dw.state.mode === 'versions')))) await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+    await until(() => el(page, async (b, x) => { await b._renderVersions(); return b._verFind(x) ? true : null; }, id), 10000).catch(() => {});
+    await el(page, (b, x) => b._verDelDlg(x), id);
+    await fbq(page, '.modal [data-act="ver-del-go"]').waitFor({ timeout: 10000 }).catch(() => {});
+    await until(() => el(page, (b) => (/Checking/.test(b._$.modal.innerText) ? null : true)), 15000).catch(() => {});
+    return el(page, (b) => ({ ids: (b._verDelPlan || []).map((p) => p.id), text: b._$.modal.innerText }));
+  };
+  const o1 = await offered(v1.id);
+  check('0.37.1 offered to delete with the version: the automation it saved, where it is now; never the one that has its old entity id (that was offered, and deleted)', o1.ids.join() === K2 && /Only here/.test(o1.text) && !/Unrelated/.test(o1.text), o1);
+  // ticked; then, before Delete is pressed, it is put in a function again
+  await fbq(page, '.modal [data-vdel]').check();
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K2, labels: [garage] });
+  await fresh(); await fake.idle(300);
+  const n = fake.calls.length;
+  await fbq(page, '.modal [data-act="ver-del-go"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000).catch(() => {});
+  const toast = await toastSaid(page, /Left in Home Assistant/).catch(() => '');
+  const calls = fake.calls.slice(n).map((c) => c.type || (c.method + ' ' + c.path));
+  check('0.37.1 ... in a function by the time Delete is pressed: left, and said; the version is deleted (it was deleted with the version)', !!fake.autos[MINE] && !!fake.autos[THEIRS] && /Only here/.test(toast || '') && calls.includes('functions_board/version_delete') && !calls.some((c) => /^DELETE /.test(c)), { calls, toast });
+  check('0.37.1 ... and a snapshot of now was taken before the version went', calls.indexOf('functions_board/snapshot_take') >= 0 && calls.indexOf('functions_board/snapshot_take') < calls.indexOf('functions_board/version_delete'), calls);
+  // again, out of the function: it is deleted, and only it
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K2, labels: [garage] });
+  await fresh(); await fake.idle(300);
+  const v2 = await saveVer('With it again');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K2, labels: [] });
+  await fresh(); await fake.idle(300);
+  const o2 = await offered(v2.id);
+  await fbq(page, '.modal [data-vdel]').check().catch(() => {});
+  const m = fake.calls.length;
+  await fbq(page, '.modal [data-act="ver-del-go"]').click();
+  await until(() => (!fake.autos[MINE] ? true : null), 10000).catch(() => {});
+  const dels = fake.calls.slice(m).filter((c) => c.kind === 'api' && c.method === 'DELETE').map((c) => c.path);
+  check('0.37.1 ... ticked and still only the version\'s: it is deleted, and nothing else', o2.ids.join() === K2 && !fake.autos[MINE] && !!fake.autos[THEIRS] && dels.join() === `config/automation/config/${MINE}`, { o2, dels });
+  // a version whose items can't all be looked into: nothing is offered
+  await autoAt(fake, K2, MINE, 'Only here', [garage]);
+  await fresh(); await fake.idle(300);
+  const v3 = await saveVer('Third');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K2, labels: [] });
+  await fresh(); await fake.idle(300);
+  fake.faults = [{ how: 'refuse', on: (kind, x) => kind === 'ws' && x.type === 'automation/config' && x.entity_id === 'automation.garage_start_open_timer' }];
+  const o3 = await offered(v3.id);
+  fake.faults = [];
+  check('0.37.1 ... what uses it can\'t all be read: nothing is offered, and it says why (it was offered on what could be read)', o3.ids.length === 0 && /Not everything that could use/.test(o3.text), o3);
+  await el(page, (b) => b._closeModal());
+  check('0.37.1 nothing unknown asked (deleting a version)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: something added since is deleted only while it is still what the review listed', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, resRows } = await verSetup(browser, fake);
+  const X = 'automation.fb_added_since', X2 = X + '_moved', Y = 'automation.fb_added_too';
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  const v = await saveVer('Before');
+  await autoAt(fake, X, 'fbadded', 'Added since', [garage]);
+  await autoAt(fake, Y, 'fbaddedtoo', 'Added too', [garage]);
+  await fresh(); await fake.idle(300);
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  await fbq(page, `.modal select.vextra[data-k="${X}"]`).selectOption('delete').catch(() => {});
+  // the copy of what's there now is held on its way (the review checked by then); meanwhile the one listed gets a new
+  // entity id, and another automation is made under its old one
+  let open;
+  fake.gates = { 'functions_board/version_save': new Promise((r) => { open = r; }) };
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.calls.some((c) => c.kind === 'ws' && c.type === 'functions_board/version_save' && c.msg.auto) ? true : null), 15000).catch(() => {});
+  await ws(page, { type: 'config/entity_registry/update', entity_id: X, new_entity_id: X2 });
+  await autoAt(fake, X, 'fbsomeoneelse', 'Someone else\'s');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: Y, new_entity_id: Y + '_moved' });
+  await autoAt(fake, Y, 'fbsomeoneelse2', 'Someone else\'s too');
+  const n = fake.calls.length;
+  open(); fake.gates = null;
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 30000 }).catch(() => {});
+  const rows = await resRows();
+  check('0.37.1 what has its entity id by then isn\'t deleted or turned off (it was, by its entity id)', !!fake.autos.fbsomeoneelse && writesNaming(fake, X, n).length === 0 && writesNaming(fake, Y, n).length === 0 && fake.states.get(Y).state === 'on' && !fake.calls.slice(n).some((c) => c.kind === 'api' && c.method === 'DELETE' && c.path.includes('fbsomeoneelse')), writesNaming(fake, X, n).concat(writesNaming(fake, Y, n)).map((c) => c.type || c.service));
+  check('0.37.1 ... and it is said: left, as it isn\'t what was reviewed', (rows['res-not'] || []).some((t) => /Added since/.test(t) && /isn.t what was reviewed/.test(t)), rows);
+  check('0.37.1 nothing unknown asked (added since, moved)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+test('0.37.1 Put back: a step and what it needs are ticked together (one left out would be held)', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const lab = await ws(page, { type: 'config/label_registry/create', name: 'Fb zone' });
+  await ws(page, { type: 'config/label_registry/update', label_id: lab.label_id, name: 'Workshop' });
+  await addPiece(page, fake, 'automation.fb_zone_off', { alias: 'Zone off', description: 'as it was', triggers: [{ trigger: 'time', at: '23:00:00' }], conditions: [], actions: [{ action: 'light.turn_off', target: { label_id: lab.label_id } }] }, [garage]);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  await el(page, (b) => b._snaps.take('named', { name: 'With the label' }));
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  await ws(page, { type: 'config/label_registry/delete', label_id: lab.label_id });
+  await el(page, (b) => { b._store.changed('reg'); });
+  await fake.idle(300);
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 }).catch(() => {});
+  const idx = await el(page, (b) => { const p = b._snr.plan; return { label: p.findIndex((s) => s.kind === 'label'), zone: p.findIndex((s) => /zone_off/.test(s.key)) }; });
+  const state = () => el(page, (b, i) => ({ label: b._snr.plan[i.label].tick, zone: b._snr.plan[i.zone].tick, note: (b._$.page.querySelector('.snapdlg .snapdep') || {}).textContent || '', sub: ([...b._$.page.querySelectorAll('.snapdlg .fbrow')].find((r) => /Zone off/.test(r.textContent)) || {}).textContent || '' }), idx);
+  const s0 = await state();
+  check('0.37.1 the review says what a step needs put back with it', /needs .*Workshop.* put back with it/.test(s0.sub), s0);
+  await fbq(page, `.snapdlg .snaptick[data-i="${idx.label}"]`).uncheck();
+  const s1 = await state();
+  check('0.37.1 the label unticked: the automation that needs it is unticked with it, and it says so (it stayed ticked, and was saved naming a label that isn\'t there)', !s1.label && !s1.zone && /Unticked with it/.test(s1.note) && /Zone off/.test(s1.note), s1);
+  await fbq(page, `.snapdlg .snaptick[data-i="${idx.zone}"]`).check();
+  const s2 = await state();
+  check('0.37.1 ... the automation ticked again: the label it needs is ticked with it', s2.label && s2.zone && /Ticked with it/.test(s2.note), s2);
+  check('0.37.1 nothing unknown asked (ticked together)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+// ---- 0.37.1, a second review of the release (B1, B2, H1, H2): Make active on YAML automations with an id, on one
+// made again under another name, on what was added since as it is just before it is done, on a config that does
+// more than the version's, and over a layout moved since the review.
+// (an automation set up in YAML with an id: Home Assistant has it in the registry under that id, and no stored config)
+const yamlAt = async (fake, id, uid, alias, labels = [], state = 'on') => {
+  fake.entities.set(id, { entity_id: id, id: 'fbid' + uid, platform: 'automation', unique_id: uid, labels: labels.slice(), area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: alias, icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autoByEntity[id] = { id: uid, alias, triggers: [{ trigger: 'time', at: '05:00:00' }], conditions: [], actions: [] };
+  await fake.setState(id, state, { friendly_name: alias, id: uid, last_triggered: null, mode: 'single', current: 0 });
+};
+test('0.37.1 Make active: an automation set up in YAML with an id is found by it; another one under its old entity id is asked nothing', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, active, resRows } = await verSetup(browser, fake);
+  const A = 'automation.fb_yaml_a', A2 = A + '_moved', B = 'automation.fb_yaml_b';
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await yamlAt(fake, A, 'yml_a', 'Yaml A', [garage]); await yamlAt(fake, B, 'yml_b', 'Yaml B', [garage]);
+  await fresh(); await fake.idle(300);
+  const v = await saveVer('Both on');
+  const items = (await ws(page, { type: 'functions_board/version_get', label: garage, version_id: v.id })).snapshot.items;
+  check('0.37.1 (both saved as set up in YAML, each with its id, on)', items[A] && items[A].yaml && items[A].id === 'yml_a' && items[A].on === true && items[B] && items[B].yaml && items[B].id === 'yml_b', [items[A], items[B]]);
+  // since: A has another entity id and is off; B is gone, and another automation (in no function, off) has its entity id
+  await ws(page, { type: 'config/entity_registry/update', entity_id: A, new_entity_id: A2 });
+  await fake.setState(A2, 'off', fake.states.get(A2).attributes);
+  fake.entities.delete(B); delete fake.autoByEntity[B]; fake.states.delete(B);
+  await autoAt(fake, B, 'fbunrelated', 'Unrelated');
+  await fake.setState(B, 'off', fake.states.get(B).attributes);
+  await fresh(); await fake.idle(400);
+  const n = fake.calls.length;
+  await goMakeActive(page, v.id);
+  const rows = await resRows();
+  check('0.37.1 what has the old entity id of one set up in YAML is asked nothing: not labelled, not turned on (it was both, and the version marked active)', writesNaming(fake, B, n).length === 0 && fake.states.get(B).state === 'off' && (fake.entities.get(B).labels || []).length === 0, writesNaming(fake, B, n).map((c) => [c.type || c.service, c.msg || c.data]));
+  check('0.37.1 ... the one renamed is turned on where it is', fake.states.get(A2).state === 'on' && writesNaming(fake, A2, n).some((c) => c.service === 'turn_on'), writesNaming(fake, A2, n).map((c) => c.type || c.service));
+  check('0.37.1 ... and the result holds the one that isn\'t there under its id; the version isn\'t active', (rows['res-held'] || []).some((t) => /Yaml B/.test(t) && /set up in YAML/.test(t)) && !(await active()), rows);
+  check('0.37.1 nothing unknown asked (YAML with an id)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: one made again under another name and given its entity id back is switched there, once', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, active } = await verSetup(browser, fake);
+  const K = 'automation.fb_old', GEN = 'automation.generated';
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await autoAt(fake, K, 'fbold', 'Generated', [garage]);
+  await fake.setState(K, 'off', fake.states.get(K).attributes);
+  await fresh(); await fake.idle(300);
+  const v = await saveVer('Off');
+  // since: deleted. Made again, Home Assistant names it after its alias (on), and the board gives it its entity id back
+  delete fake.autos.fbold; fake.states.delete(K); fake.entities.delete(K);
+  await fake.push();
+  await fresh(); await fake.idle(400);
+  const n = fake.calls.length;
+  await goMakeActive(page, v.id, null);
+  await until(async () => ((await active()) ? true : null), 20000).catch(() => {});
+  const offs = fake.calls.slice(n).filter((c) => c.kind === 'svc' && c.domain === 'automation');
+  check('0.37.1 made again under another name and given its entity id back: turned off there, once (it was asked of the name it was made under)', offs.length === 1 && offs[0].service === 'turn_off' && JSON.stringify(offs[0].data) === JSON.stringify({ entity_id: [K] }) && fake.states.get(K).state === 'off' && !fake.states.has(GEN), offs.map((c) => [c.service, c.data]));
+  check('0.37.1 ... and it is active', ((await active()) || {}).id === v.id, await active());
+  check('0.37.1 nothing unknown asked (made again, renamed)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: what was added since is deleted, turned off or taken out only while it is still what was reviewed, read just before', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, active, resRows } = await verSetup(browser, fake);
+  page.allowFail = [/config\/automation\/config/];
+  const other = await el(page, (b, l) => b._data.functions.find((x) => x !== l), garage);
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  const v = await saveVer('Before');
+  const X = (i) => 'automation.fb_extra_' + i, U = (i) => 'fbextra' + i;
+  for (const i of [1, 2, 4, 5]) await autoAt(fake, X(i), U(i), 'Extra ' + i, [garage]);
+  await autoAt(fake, X(3), U(3), 'Extra 3', [garage, other]);
+  await fresh(); await fake.idle(300);
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  for (const i of [1, 2, 4, 5]) await fbq(page, `.modal select.vextra[data-k="${X(i)}"]`).selectOption('delete').catch(() => {});
+  const plan = await el(page, (b) => ({ added: b._verPending.plan.added, shared: b._verPending.plan.shared.map((x) => x.k) }));
+  check('0.37.1 (four added since to delete, one shared to take out)', [1, 2, 4, 5].every((i) => plan.added.includes(X(i))) && plan.shared.includes(X(3)), plan);
+  // the copy of what's there now held on its way; meanwhile: 1 is put in another function too, 2 is edited, 3 is
+  // replaced by another automation under its entity id (in this function), and a read of 4 will fail
+  let open;
+  fake.gates = { 'functions_board/version_save': new Promise((r) => { open = r; }) };
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.calls.some((c) => c.kind === 'ws' && c.type === 'functions_board/version_save' && c.msg.auto) ? true : null), 15000).catch(() => {});
+  await ws(page, { type: 'config/entity_registry/update', entity_id: X(1), labels: [garage, other] });
+  fake.autos[U(2)] = Object.assign({}, fake.autos[U(2)], { alias: 'Extra 2, edited' });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: X(3), new_entity_id: X(3) + '_moved' });
+  await autoAt(fake, X(3), 'fbreplacement', 'Replacement', [garage]);
+  fake.faults = [{ how: 'refuse', code: 'timeout', message: 'no answer', times: 1, on: (kind, m) => kind === 'api' && m.method === 'GET' && m.path === `config/automation/config/${U(4)}` }];
+  const n = fake.calls.length;
+  open(); fake.gates = null;
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 30000 }).catch(() => {});
+  fake.faults = [];
+  const rows = await resRows(), notDone = (rows['res-not'] || []).join('\n');
+  check('0.37.1 put in another function meanwhile: not deleted (it was, with both labels)', !!fake.autos[U(1)] && /Extra 1.*another function/.test(notDone), notDone);
+  check('0.37.1 edited meanwhile: not deleted (the edit was deleted)', !!fake.autos[U(2)] && fake.autos[U(2)].alias === 'Extra 2, edited' && /Extra 2.*edited since/.test(notDone), notDone);
+  check('0.37.1 replaced under its entity id meanwhile: the replacement keeps its label (it lost it)', (fake.entities.get(X(3)).labels || []).includes(garage) && writesNaming(fake, X(3), n).length === 0, writesNaming(fake, X(3), n).map((c) => [c.type, c.msg && c.msg.labels]));
+  check('0.37.1 a read that failed: not deleted and not turned off (it was taken for YAML and turned off)', !!fake.autos[U(4)] && fake.states.get(X(4)).state === 'on' && writesNaming(fake, X(4), n).length === 0, writesNaming(fake, X(4), n).map((c) => c.service || c.type));
+  check('0.37.1 ... the one unchanged is deleted, and the version isn\'t active', !fake.autos[U(5)] && !(await active()), { left: !!fake.autos[U(5)], act: await active() });
+  check('0.37.1 nothing unknown asked (added since, read just before)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: a config that does more than the version\'s isn\'t the version (a condition added); one with a field Home Assistant keeps besides is', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, active, resRows } = await verSetup(browser, fake);
+  const K = 'automation.fb_plain', U = 'fbplain';
+  await autoAt(fake, K, U, 'Plain', [garage]);
+  fake.autos[U] = { id: U, alias: 'Plain', triggers: [{ trigger: 'time', at: '04:00:00' }], actions: [] };
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const v = await saveVer('Plain');
+  fake.autos[U] = Object.assign({}, fake.autos[U], { alias: 'Edited' });
+  await el(page, (b) => { b._store.changed('cfg:'); });
+  // Home Assistant keeps the config with a condition the version doesn't have
+  const saved = fake._automationSaved.bind(fake);
+  fake._automationSaved = async (id) => { if (id === U) fake.autos[id] = Object.assign({}, fake.autos[id], { conditions: [{ condition: 'template', value_template: '{{ false }}' }] }); return saved(id); };
+  await goMakeActive(page, v.id);
+  const rows = await resRows();
+  check('0.37.1 read back with a condition the version doesn\'t have: not as the version has it, not active (it was marked active)', (rows['res-not'] || []).some((t) => /Plain/.test(t) && /isn.t as the version has it/.test(t)) && !(await active()), rows);
+  fake._automationSaved = saved;
+  check('0.37.1 nothing unknown asked (more than the version)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: the board\'s layout moved since the review is drawn up again; moved while it runs, it is left', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT, edit, fresh, saveVer, active, resRows } = await verSetup(browser, fake);
+  const pos = () => el(page, (b, [l, k]) => JSON.stringify((b._data.layouts[l].nodes || {})[k] || null), [garage, LEFT]);
+  await el(page, (b, [l, k]) => { b._data.layouts[l].nodes[k] = { x: 2, y: 2 }; b._save(); }, [garage, LEFT]);
+  const v = await saveVer('At 2');
+  await el(page, (b, [l, k]) => { b._data.layouts[l].nodes[k] = { x: 1, y: 1 }; b._save(); }, [garage, LEFT]);
+  edit(LEFT, { alias: 'Edited since' });
+  await fresh();
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  // the box moved after the review: drawn up again, nothing written; the zoom changed: no matter
+  await el(page, (b, [l, k]) => { b._data.layouts[l].nodes[k] = { x: 99, y: 99 }; b._data.layouts[l].view = { k: 2, x: 5, y: 5 }; b._save(); }, [garage, LEFT]);
+  const n = fake.calls.length;
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  const moved = await until(() => el(page, (b) => (b._$.modal.querySelector('.vrdlg .vmoved') ? true : null)), 12000).catch(() => null);
+  check('0.37.1 a box moved after the review: drawn up again, nothing written (the layout was written over)', !!moved && writesSince(fake, n).length === 0 && (await pos()) === JSON.stringify({ x: 99, y: 99 }), { moved, pos: await pos() });
+  // moved while it runs (the copy of now held on its way): the layout is left, and said
+  let open;
+  fake.gates = { 'functions_board/version_save': new Promise((r) => { open = r; }) };
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.calls.some((c) => c.kind === 'ws' && c.type === 'functions_board/version_save' && c.msg.auto) ? true : null), 15000).catch(() => {});
+  await el(page, (b, [l, k]) => { b._data.layouts[l].nodes[k] = { x: 50, y: 50 }; b._save(); }, [garage, LEFT]);
+  open(); fake.gates = null;
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 30000 }).catch(() => {});
+  const rows = await resRows();
+  check('0.37.1 moved while it runs: the layout is left as it is now, said, and the version isn\'t active', (await pos()) === JSON.stringify({ x: 50, y: 50 }) && (rows['res-not'] || []).some((t) => /layout was changed/.test(t)) && !(await active()), { pos: await pos(), rows });
+  check('0.37.1 nothing unknown asked (layout moved)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// 0.37.1, a second review (B3): Make active holds what names a helper with another entity id now in a template's
+// subscript form too, and what names a helper Home Assistant refused to update
+test('0.37.1 Make active: a template naming a moved helper as states.domain[\'object\'] is held; one naming a helper whose update was refused is not saved', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, active, resRows } = await verSetup(browser, fake);
+  page.allowFail = [/input_boolean\/update/];
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  const made = await ws(page, { type: 'input_boolean/create', name: 'Fb permission' }), H = 'input_boolean.' + made.id, obj = made.id;
+  const made2 = await ws(page, { type: 'input_boolean/create', name: 'Fb guests' }), G = 'input_boolean.' + made2.id;
+  for (const x of [H, G]) await ws(page, { type: 'config/entity_registry/update', entity_id: x, labels: [garage] });
+  const T1 = 'automation.fb_tpl_uses', T2 = 'automation.fb_guest_uses';
+  await addPiece(page, fake, T1, { alias: 'Template uses', triggers: [{ trigger: 'time', at: '08:00:00' }], conditions: [{ condition: 'template', value_template: `{{ states.input_boolean['${obj}'].state == 'on' }}` }], actions: [] }, [garage]);
+  await addPiece(page, fake, T2, { alias: 'Guests uses', triggers: [{ trigger: 'time', at: '09:00:00' }], conditions: [{ condition: 'state', entity_id: G, state: 'on' }], actions: [] }, [garage]);
+  await fresh(); await fake.idle(300);
+  const v = await saveVer('Before');
+  // since: H has another entity id, another thing has the old one; T1 edited and off. G renamed (its name), T2 edited
+  await ws(page, { type: 'config/entity_registry/update', entity_id: H, new_entity_id: H + '_moved' });
+  await fake.setState(H, 'on', { friendly_name: 'Another toggle, from YAML' });
+  fake.autos.fbfb_tpl_uses = Object.assign({}, fake.autos.fbfb_tpl_uses, { description: 'edited since' });
+  await fake.setState(T1, 'off', fake.states.get(T1).attributes);
+  await ws(page, { type: 'input_boolean/update', input_boolean_id: made2.id, name: 'Fb guests, renamed' });
+  fake.autos.fbfb_guest_uses = Object.assign({}, fake.autos.fbfb_guest_uses, { description: 'edited since' });
+  await fresh(); await fake.idle(400);
+  fake.faults = [{ how: 'refuse', on: (kind, m) => kind === 'ws' && m.type === 'input_boolean/update' }];
+  const n = fake.calls.length;
+  await goMakeActive(page, v.id);
+  fake.faults = [];
+  const rows = await resRows();
+  check('0.37.1 a template naming the moved helper as states.input_boolean[\'…\']: held, not written or turned on (it was both)', fake.autos.fbfb_tpl_uses.description === 'edited since' && fake.states.get(T1).state === 'off' && writesNaming(fake, T1, n).length === 0 && (rows['res-held'] || []).some((t) => /Template uses/.test(t)), { rows, w: writesNaming(fake, T1, n).map((c) => c.type || c.service) });
+  check('0.37.1 the helper\'s update refused: what names it isn\'t saved (it was, though on), and the version isn\'t active', fake.autos.fbfb_guest_uses.description === 'edited since' && !fake.calls.slice(n).some((c) => c.kind === 'api' && c.method === 'POST' && c.path.includes('fbfb_guest_uses')) && !(await active()), { desc: fake.autos.fbfb_guest_uses.description, rows });
+  check('0.37.1 nothing unknown asked (templates and refused updates)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+
+// ---- 0.37.1: Replace, when not everything can be read; and a snapshot of now before it writes (N09)
+const repNew = async (fake) => {
+  await fake.setState('cover.garage_door_new', 'closed', { friendly_name: 'Garage Door New' });
+  fake.entities.set('cover.garage_door_new', { entity_id: 'cover.garage_door_new', unique_id: 'garage_door_new', platform: 'demo', name: null, original_name: 'Garage Door New', labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'ent_garage_new', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
+};
+test('0.37.1 Replace: what couldn\'t be read is listed by hand as that, never passed over or called YAML; every helper is asked about, past 500', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config/, /automation\/config/, /functions_board\/sources/];
+  await setMode(page, 'full');
+  await repNew(fake);
+  // 600 YAML template helpers, the last of which reads the garage door; and one the integration couldn't look into
+  for (let i = 0; i < 600; i++) {
+    const id = 'sensor.fb_tpl_' + i;
+    fake.entities.set(id, { entity_id: id, unique_id: 'tpl' + i, platform: 'template', name: null, original_name: 'Tpl ' + i, labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'fbtpl' + i, has_entity_name: false, options: {}, config_entry_id: null, translation_key: null });
+    fake.states.set(id, { entity_id: id, state: '1', attributes: { friendly_name: 'Tpl ' + i }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString(), context: { id: 'c' + i } });
+  }
+  fake.sources['sensor.fb_tpl_599'] = { entities: ['cover.garage_door'], domains: [], all: false, how: 'template' };
+  fake.sourcesUnread = ['sensor.fb_tpl_7'];
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  // one automation that names the door can't be read (its stored config, after the scan has its live one)
+  const LEFT = 'automation.garage_left_open', aid = fake.states.get(LEFT).attributes.id;
+  fake.faults = [{ how: 'dropped', on: (kind, m) => kind === 'api' && m.method === 'GET' && m.path === `config/automation/config/${aid}` }];
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'home' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const plan = await el(page, (b) => ({ items: b._rep.plan.items.map((x) => x.id), manual: b._rep.plan.manual.map((x) => [x.id, x.reason]) }));
+  const why = (id) => (plan.manual.find((x) => x[0] === id) || [])[1];
+  check('0.37.1 an automation whose stored config couldn\'t be read: listed by hand as not read (it was "defined in YAML")', why(LEFT) === 'unread' && !plan.items.includes(LEFT), plan);
+  check('0.37.1 a helper past the first 500 that reads it is found (only the first 500 were asked)', why('sensor.fb_tpl_599') === 'yaml', plan.manual.filter((x) => /fb_tpl/.test(x[0])));
+  check('0.37.1 a helper the integration couldn\'t look into is listed as not read', why('sensor.fb_tpl_7') === 'unread', plan.manual.filter((x) => /fb_tpl/.test(x[0])));
+  const text = await el(page, (b) => b._$.page.querySelector('.repdlg').innerText);
+  check('0.37.1 ... said in words', /couldn.t be read just now/.test(text), text.slice(0, 400));
+  fake.faults = [];
+  check('0.37.1 nothing unknown asked (Replace, not all read)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 a snapshot of now before Replace, Make active and deleting a function with its items, said with its time', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  await repNew(fake);
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  const takes = () => fake.calls.filter((c) => c.kind === 'ws' && c.type === 'functions_board/snapshot_take').map((c) => c.msg.what || c.msg.reason);
+  const toast = () => el(page, (b) => (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '');
+  // an edit first: the session's first snapshot is taken for it
+  await el(page, async (b) => { const r = b._rec(); const id = b._hass.states['automation.garage_left_open'].attributes.id; const c = await b._api('GET', `config/automation/config/${id}`); await r.saveConfig('automation', id, Object.assign({}, c, { description: 'first edit' }), { on: c }); b._keep(r, { label: null, text: 'first edit' }); });
+  await fake.idle(300);
+  const n0 = takes().length;
+  // Replace: its review says one is taken; Replace takes one of now (the edit since is in it), and says when
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'fn' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const note = await el(page, (b) => !!b._$.page.querySelector('.repdlg .snapfirst'));
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000).catch(() => {});
+  // (the message comes once what Replace wrote has been read again: under jitter after the page has gone)
+  const t1 = (await toastSaid(page, /A snapshot from .+ holds how things were/)) || await toast();
+  check('0.37.1 Replace: the review says a snapshot is taken first; one of now is taken (the session\'s first no longer stood for it), and the message says when', note && takes().length === n0 + 1 && takes().pop() === 'replace' && /A snapshot from .+ holds how things were/.test(t1), { takes: takes(), t1 });
+  // Make active right after: what Replace wrote was heard, so another
+  await fake.idle(300);
+  const snap = await el(page, (b, l) => b._verSnapshot(l), garage);
+  const v = await ws(page, { type: 'functions_board/version_save', label: garage, name: 'Now', desc: '', snapshot: snap });
+  await el(page, async (b) => { const r = b._rec(); const id = b._hass.states['automation.garage_left_open'].attributes.id; const c = await b._api('GET', `config/automation/config/${id}`); await r.saveConfig('automation', id, Object.assign({}, c, { description: 'second edit' }), { on: c }); b._keep(r, { label: null, text: 'second edit' }); });
+  await fake.idle(300);
+  const n1 = takes().length;
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const note2 = await el(page, (b) => !!b._$.modal.querySelector('.vrdlg .snapfirst'));
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000).catch(() => {});
+  const t2 = await toast();
+  check('0.37.1 Make active: said in its dialog, a snapshot of now taken, and its time in the message', note2 && takes().slice(n1).includes('version.restore') && /A snapshot from/.test(t2), { takes: takes().slice(n1), t2 });
+  // deleting the function with its items
+  const n2 = takes().length;
+  await el(page, (b, l) => b._deleteFnDialog(l, true), garage);
+  await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+  const note3 = await el(page, (b) => !!b._$.modal.querySelector('.snapfirst'));
+  await el(page, (b) => b._deleteGo());
+  await until(() => el(page, (b, l) => (!b._data.functions.includes(l) ? true : null), garage), 15000).catch(() => {});
+  const t3 = await toast();
+  check('0.37.1 deleting a function with its items: said in its dialog, a snapshot of now taken first, and its time in the message', note3 && takes().slice(n2).includes('function.delete') && /A snapshot from/.test(t3), { takes: takes().slice(n2), t3 });
+  check('0.37.1 nothing unknown asked (recovery points)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.1 no errors (recovery points)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.1 no snapshot of now can be taken: Replace changes nothing, and says why', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/snapshot/];
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  await repNew(fake);
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'fn' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  fake.faults = [{ how: 'refuse', message: 'the store is full', on: (kind, m) => kind === 'ws' && m.type === 'functions_board/snapshot_take' }];
+  const posts = () => fake.calls.filter((c) => c.kind === 'api' && c.method === 'POST').length, n = posts();
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  const err = await until(() => el(page, (b) => (b._rep && b._rep.err) || null), 10000).catch(() => '');
+  check('0.37.1 no snapshot could be taken: nothing written, and it says so', posts() === n && /snapshot/.test(err || ''), { err, wrote: posts() - n });
+  fake.faults = [];
+  await ctx.close();
+});
+
+test('0.37.1 templates not true in a while: what more than 500 template sensors read is asked 500 at a time, all of it', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const now = Date.now(), DAY = 86400000, sensors = {};
+  for (let i = 0; i < 620; i++) {
+    const id = 'binary_sensor.fb_many_' + i;
+    sensors[id] = { first: now - 40 * DAY, on: null };
+    fake.states.set(id, { entity_id: id, state: 'off', attributes: { friendly_name: 'Many ' + i }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString(), context: { id: 'm' + i } });
+    fake.entities.set(id, { entity_id: id, unique_id: 'many' + i, platform: 'template', name: null, original_name: 'Many ' + i, labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'fbmany' + i, has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: (now - 40 * DAY) / 1000, modified_at: (now - 40 * DAY) / 1000 });
+  }
+  fake.sources['binary_sensor.fb_many_610'] = { entities: [], domains: [], all: false, how: 'template', rule: { kind: 'template', state: '{{ false }}' } };
+  fake.tplWatch = { since: now - 40 * DAY, dismissed: {}, sensors, autos: {} };
+  fake.history = (from, to, ids) => Object.fromEntries(ids.map((id) => [id, [{ s: 'off', lu: from / 1000 }]]));
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  const n = fake.calls.length;
+  const got = await el(page, async (b) => { const r = await b._hhTrueRead([], () => true); return r ? { n: r.list.length, sig: (r.list.find((x) => x.id === 'binary_sensor.fb_many_610') || {}).template || null } : null; });
+  const asks = fake.calls.slice(n).filter((c) => c.kind === 'ws' && c.type === 'functions_board/sources').map((c) => c.msg.entity_ids.length);
+  check('0.37.1 asked 500 at a time (one call of 620 was refused by the integration, and no sensor\'s template was read)', asks.length === 2 && asks.every((x) => x <= 500) && asks.reduce((a, b) => a + b, 0) === 620, asks);
+  check('0.37.1 ... and the template of one past the first 500 is read', !!got && got.sig === '{{ false }}', got);
+  check('0.37.1 no errors (many template sensors)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.1 (N51): a helper the integration couldn't look into isn't called unused, and Home health says so
+test('0.37.1 Home health: a helper the integration couldn\'t look into means nothing is called unused, and it says what', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const T = 'sensor.fb_tpl_moved';
+  fake.entities.set(T, { entity_id: T, unique_id: 'moved1', platform: 'template', name: null, original_name: 'Moved', labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'fbmoved', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null });
+  fake.states.set(T, { entity_id: T, state: '1', attributes: { friendly_name: 'Moved' }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString(), context: { id: 'mv' } });
+  fake.sourcesUnread = [T];
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  const r = await el(page, async (b) => { const x = await b._usesRead({}); return { complete: x.looked.complete, unread: x.looked.srcUnread }; });
+  check('0.37.1 a helper the integration couldn\'t look into: the read isn\'t complete (nothing can be called unused on it)', r.complete === false && r.unread === 1, r);
+  // (0.37.2, N51) Where used says what couldn't be read: nothing found isn't "nothing uses it", and found, there may be more
+  const wuSum = () => until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.impact .imp-sum'); const w = b._$.drawer.querySelector('.impact .imp-unread'); return s ? { sum: s.textContent, more: w ? w.textContent : '' } : null; }), 10000);
+  await el(page, (b) => b._openImpact('cover.garage_door'));
+  const wu2 = await wuSum();
+  check('0.37.2 ... and something found: more may use it, said beside what was found', !!wu2 && /may use it too/.test(wu2.more) && /helper reads/.test(wu2.more), wu2);
+  await el(page, (b) => b._closeDrawer());
+  fake.sourcesUnread = [];
+  const r2 = await el(page, async (b) => { const x = await b._usesRead({}); return { complete: x.looked.complete, unread: x.looked.srcUnread }; });
+  check('0.37.1 ... and with it read, it is', r2.unread === 0, r2);
+  await el(page, (b) => b._openImpact('cover.garage_door'));
+  const wu3 = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.impact .imp-sum'); return s ? { more: !!b._$.drawer.querySelector('.impact .imp-unread') } : null; }), 10000);
+  check('0.37.2 ... and with everything read, no such line', !!wu3 && !wu3.more, wu3);
+  await ctx.close();
+});
+
+// 0.37.2: an automation that is unavailable is neither on nor off (N46); a step of History's chain found only a moment
+// after what it led to is said as probably (N33); runs read for a function left aren't put in the next one's History
+test('0.37.2 on and off leave an unavailable automation out and say it; History says probably, and keeps to its function', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
+  const garage = await openFn(page, /garage/i);
+  const A = 'automation.garage_left_open', st = await el(page, (b, k) => b._hass.states[k], A);
+  await fake.setState(A, 'unavailable', st.attributes);
+  await until(() => el(page, (b, k) => (b._hass.states[k].state === 'unavailable') || null, A), 5000);
+  const now = await el(page, (b, l) => { b._renderPause(); const o = b._offState(), s = b._onNow(), c = b._homeCard(l); const chip = b._$.title.querySelector('.offchip');
+    return { off: o && o.off.length, na: o && o.na.length, state: s.state, ids: s.ids.length, mode: b._pauseMode(s), chip: chip ? chip.textContent : '', card: { off: c.off, na: c.na, autos: c.autos }, tag: b._homeTagHtml(c) }; }, garage);
+  check('0.37.2 N46 an unavailable automation isn\'t counted as off: the rest on is on, Pause is offered, and Pause leaves it alone', now.off === 0 && now.na === 1 && now.state === 'on' && now.mode === 'pause' && now.ids === now.card.autos, now);
+  check('0.37.2 N46 ... it is said beside the name and on its Home card', /1 unavailable/.test(now.chip) && now.card.na === 1 && now.card.off === 0 && /1 unavailable/.test(now.tag), now);
+  await fake.setState(A, 'on', st.attributes);
+  // (0.37.3, N04) on and off as the version has them, with one automation new since (on): said so beside "as saved"
+  const autos3 = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  const st0 = await el(page, (b, k) => b._hass.states[k], autos3[0]);
+  await fake.setState(autos3[0], 'off', st0.attributes);
+  await until(() => el(page, (b, k) => (b._hass.states[k].state === 'off') || null, autos3[0]), 5000);
+  const asNew = await el(page, (b, [l, a]) => { b._onRef = { label: l, id: 'v1', name: 'Winter', on: { [a[0]]: false, [a[1]]: true } }; b._renderPause(); const c = b._$.title.querySelector('.offchip'); return c ? c.textContent.trim() : ''; }, [garage, autos3]);
+  check('0.37.3 N04 as the version has them, with an automation new since it (on): "as saved", and how many are new', autos3.length === 3 && /as saved, with 1 new since/.test(asNew), asNew);
+  await el(page, (b) => { b._onRef = null; });
+  await fake.setState(autos3[0], 'on', st0.attributes);
+  // History: a change made by an automation whose run was logged a moment after it
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  await until(() => el(page, (b) => (b._dbg && b._dbg.rec && !b._dbg.tracing) || null), 10000);
+  const said = await el(page, (b) => {
+    const t = Date.now() - 60000, K = 'automation.garage_start_open_timer', id = b._hass.states[K].attributes.id;
+    b._dbgAdd({ id: 'st:n33', kind: 'state', t, key: 'timer.garage_open', state: 'active', by: { kind: 'auto', key: K, text: K } });
+    b._dbgAdd({ id: 'run:n33', kind: 'run', t: t + 80, key: K, src: '', state: 'stopped', exec: 'finished', run: { domain: 'automation', item_id: id, run_id: 'n33' } });
+    b._dbgPick('st:n33');
+    const chain = b._dbg.chain.join();
+    b._dbgStep('back');
+    const bar = b._$.drawer.querySelector('.dstep');
+    return { chain, guess: b._dbg.guess, sel: b._dbgSel, bar: bar ? bar.textContent : '' };
+  });
+  check('0.37.2 N33 a run logged a moment after the change it made is its cause only as a guess, and the step says probably', said.chain === 'run:n33,st:n33' && said.sel === 'run:n33' && /probably/.test(said.bar), said);
+  // the runs read for one function, answered after another was opened, stay out of the other's History
+  const ids = await el(page, (b) => b._hass.states['automation.garage_left_open'].attributes.id);
+  fake.traces = [{ domain: 'automation', item_id: ids, run_id: 'late1', state: 'stopped', script_execution: 'finished', timestamp: { start: new Date(Date.now() - 120000).toISOString() }, trigger: 'state of cover.garage_door' }];
+  let open; fake.gates = { 'trace/list': new Promise((r) => { open = r; }) };
+  await el(page, (b) => { b._dbgTraces(); return true; });
+  await openFn(page, /morning/i);
+  await until(() => el(page, (b, g) => (b._dbg && b._dbg.label !== g && b._dbg.rec) || null, garage), 10000);
+  fake.gates = null; open();
+  await until(() => el(page, (b) => (b._dbg && !b._dbg.tracing) || null), 10000);
+  await new Promise((r) => setTimeout(r, 300));
+  const leak = await el(page, (b) => [...b._dbg.byId.values()].filter((e) => e.key && e.key.startsWith('automation.garage')).map((e) => e.id));
+  check('0.37.2 History: runs read for a function left aren\'t put in the next one\'s list', leak.length === 0, leak);
+  check('0.37.2 on and off, History: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.2: templates not true in a while, with what was watched (N15), when a sensor went off (N31), an edited
+// template (N32), the recorder's week only when its rows reach back (N45) and a dismissal's quiet spell (N16)
+test('0.37.2 templates not true in a while: last true is when it went off, an edit starts again, a gap isn\'t watched, a dismissal is for its spell', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const now = Date.now() / 1000, DAY = 86400, TPL = "{{ is_state('input_boolean.fb_x', 'on') }}";
+  const ids = ['binary_sensor.fb2_long_on', 'binary_sensor.fb2_edited', 'binary_sensor.fb2_gap', 'binary_sensor.fb2_partial', 'binary_sensor.fb2_again'];
+  const proto = [...fake.entities.values()].find((e) => e.entity_id.startsWith('input_boolean.')) || [...fake.entities.values()][0];
+  for (const id of ids) {
+    await fake.setState(id, 'off', { friendly_name: id.split('.')[1] });
+    fake.sources[id] = { entities: [], domains: [], all: false, how: 'template', rule: { kind: 'template', state: TPL + id } };
+    fake.entities.set(id, Object.assign({}, proto, { entity_id: id, id: 'reg_' + id, unique_id: 'u_' + id, platform: 'template', config_entry_id: null, device_id: null, labels: [], categories: {}, name: null, original_name: id, created_at: now - 100 * DAY, modified_at: now - 100 * DAY }));
+  }
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  fake.tplWatch = { since: now - 60 * DAY, beat: now, gaps: [[now - 25 * DAY, now - 15 * DAY]], dismissed: {},
+    sensors: {
+      // on from 40 days ago until 8 days ago
+      'binary_sensor.fb2_long_on': { first: now - 60 * DAY, on: now - 40 * DAY, off: now - 8 * DAY },
+      // its template edited (a mark kept that isn't the template's now)
+      'binary_sensor.fb2_edited': { first: now - 60 * DAY, on: null, sig: 'old:1' },
+      // never true; Home Assistant down for 10 of the last 30 days
+      'binary_sensor.fb2_gap': { first: now - 60 * DAY, on: null },
+      // first seen two days ago; the recorder's rows only go back three days
+      'binary_sensor.fb2_partial': { first: now - 2 * DAY, on: null },
+      // dismissed 20 days ago, true again 9 days ago
+      'binary_sensor.fb2_again': { first: now - 60 * DAY, on: now - 9 * DAY - 60, off: now - 9 * DAY },
+    }, autos: {} };
+  fake.tplWatch.dismissed['sensor|binary_sensor.fb2_again'] = { level: 'month', sig: 'x', at: now - 20 * DAY };
+  fake.history = (from, to, list) => Object.fromEntries(list.map((id) => [id, id === 'binary_sensor.fb2_partial' ? [{ s: 'off', lu: now - 3 * DAY }] : [{ s: 'off', lu: from / 1000 }]]));
+  // the dismissal's mark: the one the board makes of its template now
+  await el(page, async (b) => { await b._hhTrueRead([], () => true); });
+  const sent = (fake.marksSent || []).pop() || {};
+  fake.tplWatch.dismissed['sensor|binary_sensor.fb2_again'].sig = sent['sensor|binary_sensor.fb2_again'];
+  const r = await el(page, async (b) => { const x = await b._hhTrueRead([], () => true); return { list: x.list.map((y) => [y.id, y.level, y.unwatched || 0]), dis: x.dismissed.map((y) => y.id) }; });
+  const lv = (id) => (r.list.find((x) => x[0] === id) || [])[1] || null;
+  // (read again with nothing unwatched, so only when it went off can keep it from a month)
+  fake.tplWatch.gaps = [];
+  const r2 = await el(page, async (b) => (await b._hhTrueRead([], () => true)).list.map((y) => [y.id, y.level]));
+  fake.tplWatch.gaps = [[now - 25 * DAY, now - 15 * DAY]];
+  check('0.37.2 on for weeks and off eight days ago: a week, not a month (only when it came on was kept)', (r2.find((x) => x[0] === 'binary_sensor.fb2_long_on') || [])[1] === 'week', r2);
+  check('0.37.2 its template edited since it was last seen: its mark is sent, its clock starts again, and it isn\'t listed', !!sent['sensor|binary_sensor.fb2_edited'] && lv('binary_sensor.fb2_edited') === null && !!fake.tplWatch.sensors['binary_sensor.fb2_edited'].reset, { sent, list: r.list });
+  check('0.37.2 never true but not watched for ten of the thirty days: a week, never a month', lv('binary_sensor.fb2_gap') === 'week', r.list);
+  check('0.37.2 watched two days, and the recorder\'s rows reach back only three: nothing can be said', lv('binary_sensor.fb2_partial') === null, r.list);
+  check('0.37.2 a month\'s dismissal, true again since: the new quiet spell is shown again', lv('binary_sensor.fb2_again') === 'week' && !r.dis.includes('binary_sensor.fb2_again'), r);
+  check('0.37.2 no errors (templates not true)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.2: a replay from history says what it went on (N44), what wasn't recorded (N10, N12), and runs each
+// change as the whole state it was (N11, N43)
+test('0.37.2 replay from history: what wasn\'t recorded is said and not compared, a late first row is a change, and it says it\'s an approximation', async ({ browser, fake }) => {
+  const { page, ctx } = await imported(browser);
+  await openFn(page, /garage/i);
+  const iso = (ms) => new Date(ms).toISOString();
+  const H = 3600e3;
+  // the door recorded only from an hour in; the open timer's automation not recorded at all; the closed one as ever
+  fake.history = (from) => ({
+    'cover.garage_door': [{ s: 'open', a: { friendly_name: 'Garage Door' }, lu: (from + H) / 1000 }],
+    'automation.garage_closed_stop_timer': [{ s: 'on', a: { last_triggered: iso(from - 24 * H) }, lu: from / 1000 }],
+    'automation.garage_start_open_timer': [],
+  });
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbhist').waitFor({ timeout: 10000 });
+  const D = (fn, arg) => el(page, fn, arg);
+  await D((b) => { const x = b._$.drawer.querySelector('.sbhist'); x.value = 'h6'; });
+  await fbq(page, '.drawer [data-act="sbx-history"]').click();
+  await until(() => D((b) => (b._sbx && b._sbx.hist && !b._sbx.busy) || null), 20000);
+  const r = await D((b) => ({ start: b._sbx.rec.start['cover.garage_door'], steps: b._sbx.rec.steps.filter((x) => x.op === 'set'), pane: (b._$.drawer.querySelector('.sbhp') || {}).innerText || '', cmp: b._sbx.hist.cmp.map((x) => [x.id, x.same]) }));
+  check('0.37.2 a door first recorded an hour in starts unknown (not open), and its first row is replayed as a change', r.start && r.start.state === 'unknown' && r.steps.some((x) => x.id === 'cover.garage_door' && x.state === 'open' && x.whole === true), r);
+  check('0.37.2 an automation the recorder has nothing on is not known, never "the same"', r.cmp.some(([id, same]) => id === 'automation.garage_start_open_timer' && same === null) && /Not known for .*Garage: start open timer/.test(r.pane), { cmp: r.cmp, pane: r.pane });
+  check('0.37.2 ... and the pane says what was recorded only later, and that it replays on the automations as they are now', /Recorded only from later on: Garage Door/.test(r.pane) && /on your automations as they are now/.test(r.pane) && !/What this function did here is what it did in your home/.test(r.pane), r.pane);
+  await ctx.close();
+});
+
+test('0.37.2 a saved check replayed in the sandbox starts from what it captured, attributes and all, nothing of now', async ({ browser, fake }) => {
+  const { page, ctx } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  await fake.setState('cover.garage_door', 'closed', { friendly_name: 'Garage Door', current_position: 0 });
+  // a check captured with the door open and no attributes at all
+  await el(page, (b, l) => b._setChecks(l, [{ id: 'kx', name: 'Captured bare', at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] }]), garage);
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng) || null), 10000);
+  const got = await el(page, async (b, l) => { const c = b._checksOf(l)[0]; await b._sbxNew(l, c, b._sbx.extra, b._dw.state); const s = b._sbx.eng.get('cover.garage_door'); return { state: s.state, attrs: s.attributes, changed: s.last_changed }; }, garage);
+  check('0.37.2 replayed from a check: its captured state, with no attributes (the live ones were put in), at the check\'s own time', got.state === 'open' && !('current_position' in got.attrs) && Date.parse(got.changed) < Date.now() - 3600e3, got);
+  // (N23) a run recorded and saved as a check captures what it read that isn't a box (the sun its condition reads), so
+  // replayed later it reads the sun as it was, and isn't unsure for it
+  await el(page, (b) => b._setChecks(b._model.label, []));
+  await el(page, async (b, l) => { await b._sbxNew(l, null, null, b._dw.state); }, garage);
+  const sunWas = await el(page, (b) => b._hass.states['sun.sun'] && b._hass.states['sun.sun'].state);
+  const saved = await el(page, async (b, l) => {
+    const e = b._sbx.eng;
+    await e.advance(60000); b._sbxRec({ op: 'advance', ms: 60000 });
+    await e.userSet('cover.garage_door', 'open'); b._sbxRec({ op: 'set', id: 'cover.garage_door', state: 'open' });
+    await e.settle();
+    b._checkSaveDlg();
+    const box = b._$.modal.querySelector('input[name="ckx"]'); if (box) box.checked = true;
+    b._checkSaveGo();
+    const c = b._checksOf(l)[0];
+    if (!c) return { none: true };
+    await b._runChecks(l, null, true);
+    const r = b._checkRes.get(l), x = r && r.res.get(c.id);
+    return { sun: c.start['sun.sun'] && c.start['sun.sun'].state, read: e.reads.has('sun.sun'), unsure: x && x.unsure };
+  }, garage);
+  check('0.37.2 a check saved from a run captures what it read off the board (the sun), as it was', saved && saved.read && saved.sun === sunWas, saved);
+  check('0.37.2 ... and replayed, it isn\'t unsure for it', saved && !/sun\.sun/.test(saved.unsure || ''), saved);
+  await ctx.close();
+});
+
+// 0.37.3: Edit's pins. A step's area is part of what it is (N36: two steps alike but for their area can each be pinned;
+// a pin made before is carried over); a step changed into something else takes its pins and the presets naming them
+// with it only once saved, in every function pinning it, and its Undo puts them back whichever function is open
+// (N19, N39); only a list, from the editor in its box now, is an answer (N22)
+test('0.37.3 Edit: pins follow a changed step only once it is saved, presets and every function too; an area is part of a step; only a list is an answer', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const lid2 = await el(page, (bb, l) => bb._data.functions.find((x) => x !== l), lid);
+  await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
+  const K = 'automation.fb_pins', P = (x) => JSON.stringify(x);
+  const CFG = { alias: 'Porch light: pins', mode: 'single',
+    triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on' }], conditions: [],
+    actions: [{ action: 'light.turn_on', target: { area_id: 'kitchen' }, data: { brightness_pct: 30 } }, { action: 'light.turn_on', target: { area_id: 'hall' }, data: { brightness_pct: 60 } },
+      { action: 'light.turn_off', target: { entity_id: 'light.bed_light', area_id: 'kitchen' } }] };
+  const TRIG = 'trigger|state|binary_sensor.movement_backyard||||', TRIG2 = 'trigger|state|cover.garage_door||||';
+  const OLDOFF = 'action|light.turn_off|light.bed_light||||', NEWOFF = 'action|light.turn_off|area:kitchen,light.bed_light||||';
+  await addPiece(page, fake, K, CFG, [lid, lid2]);
+  // pins made before 0.37.3, in both functions, and a preset naming the trigger's value
+  await el(page, (bb, [l, l2, k, t, o]) => {
+    bb._layout(l).pins = [{ k, sig: t }, { k, sig: o }];
+    bb._layout(l).panel = { presets: [{ id: 'pre1', name: 'Night', vals: [{ k, sig: t + '#to', v: 'on' }] }] };
+    bb._layout(l2).pins = [{ k, sig: t }];
+  }, [lid, lid2, K, TRIG, OLDOFF]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (bb) => { bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); });
+  const stored = () => el(page, (bb, [l, l2, k]) => ({ a: (bb._layout(l).pins || []).filter((p) => p.k === k).map((p) => p.sig), b: (bb._layout(l2).pins || []).filter((p) => p.k === k).map((p) => p.sig),
+    pre: (((bb._layout(l).panel || {}).presets || [])[0] || { vals: [{}] }).vals[0].sig }), [lid, lid2, K]);
+  await editBox(page, K);
+  await until(() => el(page, (bb, k) => (bb._dw.is('tune') && bb._tuneItemOf(k) && bb._tuneItemOf(k).base) || null, K), 8000);
+  const c0 = await stored(), sigs = await el(page, (bb, k) => { const t = bb._tuneItemOf(k), n = bb._tuneStepSigs(t), r = bb._tuneModel(t).rows.filter((x) => x.sec === 'action'); return r.map((x) => x.sig + '=' + n.get(x.sig)); }, K);
+  check('0.37.3 N36 two steps alike but for their area are each a step of their own (each can be pinned)', sigs.length === 3 && sigs[0] !== sigs[1] && sigs.every((x) => /=1$/.test(x)), sigs);
+  check('0.37.3 N36 a pin made before, on a step with an area, is carried over to what that step is now, in every function', c0.a.includes(NEWOFF) && !c0.a.includes(OLDOFF) && c0.a.includes(TRIG), c0);
+  // the trigger changed into another entity in its editor: shown following it, not yet written
+  await stepAct(page, ['triggers', 0], 'tune-st-open');
+  const box = `.tune .selbox[data-step='${K}|${P(['triggers', 0])}|trigger']`;
+  await until(() => el(page, (bb, q) => !!(bb._$.drawer.querySelector(q) && bb._$.drawer.querySelector(q).firstElementChild) || null, box), 5000);
+  const say = (v, touch = true) => el(page, (bb, [q, x, t]) => { const b = bb._$.drawer.querySelector(q), e = b && b.firstElementChild; if (!e) return false; if (t) e.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })); e.dispatchEvent(new CustomEvent('value-changed', { detail: { value: x }, bubbles: true, composed: true })); return true; }, [box, v, touch]);
+  const draft = () => el(page, (bb, k) => JSON.stringify(bb._tuneItemOf(k).draft.triggers), K);
+  // (N22) an answer that isn't a list says nothing: the step isn't taken for deleted
+  const d0 = await draft();
+  await say({ trigger: 'state' });
+  check('0.37.3 N22 an answer from the step\'s editor that isn\'t a list changes nothing (it was taken for the step deleted)', (await draft()) === d0, await draft());
+  await say([{ trigger: 'state', entity_id: ['cover.garage_door'], to: 'on' }]);
+  await until(async () => (/cover\.garage_door/.test(await draft())) || null, 5000);
+  const c1 = await stored(), shown = await el(page, (bb, [l, k]) => ({ pins: bb._tunePins(l).filter((p) => p.k === k).map((p) => p.sig), pre: bb._tunePanel(l).presets[0].vals[0].sig }), [lid, K]);
+  check('0.37.3 N39 a step changed into something else: its pin shows following it, its preset value too (N19)', shown.pins.includes(TRIG2) && shown.pre === TRIG2 + '#to', shown);
+  check('0.37.3 N39 ... but nothing is written to any function\'s layout before the change is saved', c1.a.includes(TRIG) && c1.b.join() === TRIG && c1.pre === TRIG + '#to', c1);
+  // (N22) an editor let go (its step closed) says nothing either
+  const old = await el(page, (bb, q) => { window.__fbOld = bb._$.drawer.querySelector(q).firstElementChild; return true; }, box);
+  await el(page, (bb, q) => { const x = bb._$.drawer.querySelector(q); if (x) x.closest('.tstep').querySelector('[data-act="tune-st-open"]').click(); }, box);
+  await until(() => el(page, (bb, q) => !bb._$.drawer.querySelector(q) || null, box), 5000).catch(() => null);
+  const d1 = await draft();
+  await page.evaluate(() => { const e = window.__fbOld; if (e) { e.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })); e.dispatchEvent(new CustomEvent('value-changed', { detail: { value: [] }, bubbles: true, composed: true })); } });
+  check('0.37.3 N22 ... nor an answer from an editor that was let go (its step closed)', old && (await draft()) === d1 && /cover\.garage_door/.test(d1), await draft());
+  // saved: written with the config, in both functions, the preset too; one Undo step
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => el(page, (bb) => (bb._undoStack.length && !bb._tune.drafts.size) || null), 6000).catch(() => null);
+  const c2 = await stored();
+  check('0.37.3 N39 saved: the pins follow it in every function pinning it, and the preset naming its value (N19)', c2.a.includes(TRIG2) && c2.b.join() === TRIG2 && c2.pre === TRIG2 + '#to', c2);
+  // undone from another function: put back in all of them, whichever is open
+  await el(page, (bb) => bb._closeDrawer());
+  await el(page, (bb, l2) => bb._open(l2), lid2);
+  await until(() => el(page, (bb, l2) => (bb._model && bb._model.label === l2) || null, lid2), 5000);
+  await el(page, (bb) => bb._undo());
+  const c3 = await until(async () => { const s = await stored(); return s.b.join() === TRIG ? s : null; }, 6000).catch(() => stored());
+  check('0.37.3 N39 its Undo, with another function open, puts the pins back in every function and the preset too', c3.a.includes(TRIG) && c3.b.join() === TRIG && c3.pre === TRIG + '#to', c3);
+  check('0.37.3 Edit pins: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  check('0.37.3 Edit pins: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.1, a review of the release (R11): a step changed again while its save is on its way. What is written is the
+// first change, with the pins that follow it; the second stays the draft's, with its own pins, till it is saved.
+test('0.37.1 Edit: a step changed again while its save is on its way: the pins written follow the first change only; the second stays to save', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
+  const K = 'automation.fb_pins2', P = (x) => JSON.stringify(x);
+  const A = 'trigger|state|binary_sensor.movement_backyard||||', B = 'trigger|state|cover.garage_door||||', C = 'trigger|state|light.bed_light||||';
+  await addPiece(page, fake, K, { alias: 'Pins in flight', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await el(page, (bb, [l, k, a]) => { bb._layout(l).pins = [{ k, sig: a }]; }, [lid, K, A]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (bb) => { bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); });
+  const stored = () => el(page, (bb, [l, k]) => (bb._layout(l).pins || []).filter((p) => p.k === k).map((p) => p.sig).join(), [lid, K]);
+  const shown = () => el(page, (bb, [l, k]) => bb._tunePins(l).filter((p) => p.k === k).map((p) => p.sig).join(), [lid, K]);
+  await editBox(page, K);
+  await until(() => el(page, (bb, k) => (bb._dw.is('tune') && bb._tuneItemOf(k) && bb._tuneItemOf(k).base) || null, K), 8000);
+  await stepAct(page, ['triggers', 0], 'tune-st-open');
+  const box = `.tune .selbox[data-step='${K}|${P(['triggers', 0])}|trigger']`;
+  await until(() => el(page, (bb, q) => !!(bb._$.drawer.querySelector(q) && bb._$.drawer.querySelector(q).firstElementChild) || null, box), 5000);
+  const say = (v) => el(page, (bb, [q, x]) => { const b = bb._$.drawer.querySelector(q), e = b && b.firstElementChild; if (!e) return false; e.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })); e.dispatchEvent(new CustomEvent('value-changed', { detail: { value: x }, bubbles: true, composed: true })); return true; }, [box, v]);
+  const draft = () => el(page, (bb, k) => JSON.stringify(bb._tuneItemOf(k).draft.triggers), K);
+  await say([{ trigger: 'state', entity_id: ['cover.garage_door'], to: 'on' }]);
+  await until(async () => (/cover\.garage_door/.test(await draft())) || null, 5000);
+  // the save held on its way; meanwhile the step is changed again
+  let open;
+  fake.saveGate = new Promise((r) => { open = r; });
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => (fake.calls.some((c) => c.kind === 'api' && c.method === 'POST' && /config\/automation\/config\/fbfb_pins2/.test(c.path)) ? true : null), 10000).catch(() => {});
+  await say([{ trigger: 'state', entity_id: ['light.bed_light'], to: 'on' }]);
+  await until(async () => (/light\.bed_light/.test(await draft())) || null, 5000);
+  open(); fake.saveGate = null;
+  await until(() => el(page, (bb) => (bb._undoStack.length ? true : null)), 8000).catch(() => null);
+  await fake.idle(300);
+  const s1 = { cfg: fake.autos.fbfb_pins2.triggers[0].entity_id, stored: await stored(), shown: await shown(), rekeys: await el(page, (bb, k) => bb._tuneItemOf(k).rekeys || null, K) };
+  check('0.37.1 saved while changed again: the first change is written, and the pins written follow it only (they were taken to the second, never written)', /cover\.garage_door/.test(JSON.stringify(s1.cfg)) && s1.stored === B, s1);
+  check('0.37.1 ... the second is still to save, its pins shown following it', s1.shown === C && JSON.stringify(s1.rekeys) === JSON.stringify([[B, C]]) && /light\.bed_light/.test(await draft()), s1);
+  await fbq(page, '.drawer [data-act="tune-discard"]').click({ timeout: 3000 }).catch(() => {});
+  const s2 = { stored: await stored(), shown: await shown() };
+  check('0.37.1 ... Discard: back to what was saved, pins and all', s2.stored === B && s2.shown === B && /cover\.garage_door/.test(await draft()), s2);
+  await el(page, (bb) => bb._undo());
+  const s3 = await until(async () => { const x = await stored(); return x === A ? x : null; }, 6000).catch(() => stored());
+  check('0.37.1 ... Undo: the pins back as they were before the save', s3 === A, s3);
+  check('0.37.1 nothing unknown asked (pins in flight)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// 0.37.1, a second review of the release (B4): Replace's change to the board's own layouts and checks is worked out
+// on them as they are when it writes, and its Undo takes back only what is still as it left it: a box moved and a
+// check added by another board while the configs were being written are kept.
+test('0.37.1 Replace: another board\'s change to the layout and checks while it writes is kept, by the write and by its Undo', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
+  await until(() => el(page, (b) => b._full() || null), 5000);
+  await repNew(fake);
+  const chk = (id, name) => ({ id, name, at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] });
+  await el(page, (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 1, y: 1 }; b._save(); b._setChecks(l, [c]); }, [lid, chk('k1', 'First')]);
+  await el(page, (b) => b._repOpen({}));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  // the first config write held on its way; meanwhile another board moves the box and adds a check (taken in here)
+  let open;
+  fake.saveGate = new Promise((r) => { open = r; });
+  await fbq(page, '.page [data-act="rep-apply"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.calls.some((c) => c.kind === 'api' && c.method === 'POST' && /config\/(automation|script)\/config\//.test(c.path)) ? true : null), 15000).catch(() => {});
+  await el(page, (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 99, y: 99 }; b._setChecks(l, b._checksOf(l).concat([c])); }, [lid, chk('k2', 'Second')]);
+  open(); fake.saveGate = null;
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 20000).catch(() => {});
+  await fake.idle(400);
+  const state = () => el(page, (b, l) => ({ nodes: Object.fromEntries(Object.entries(b._layout(l).nodes || {}).filter(([k]) => /garage_door/.test(k))), checks: b._checksOf(l).map((c) => c.id + ':' + Object.keys(c.start).join()) }), lid);
+  const s1 = await state();
+  check('0.37.1 Replace written while another board moved the box and added a check: both kept, with the new one in them (the scan\'s copies were written over them)', JSON.stringify(s1.nodes) === JSON.stringify({ 'cover.garage_door_new': { x: 99, y: 99 } }) && s1.checks.join() === 'k1:cover.garage_door_new,k2:cover.garage_door_new', s1);
+  // another board adds a third check; then Undo: what Replace did is taken back, the third check stays
+  await el(page, (b, [l, c]) => { b._layout(l).nodes['automation.garage_left_open'] = { x: 7, y: 7 }; b._setChecks(l, b._checksOf(l).concat([Object.assign(c, { start: { 'light.bed_light': { state: 'on', attributes: {} } }, expect: [{ k: 'state', id: 'light.bed_light', state: 'on' }] })])); }, [lid, chk('k3', 'Third')]);
+  await el(page, (b) => b._undo());
+  await until(async () => ((await state()).nodes['cover.garage_door'] ? true : null), 10000).catch(() => {});
+  const s2 = await state();
+  const lamp = await el(page, (b, l) => JSON.stringify(b._layout(l).nodes['automation.garage_left_open'] || null), lid);
+  check('0.37.1 ... its Undo takes back only what it did: the box back under the old one where it was moved to, the checks back, a box moved and a check added since kept (it put the scan\'s old copies back)', JSON.stringify(s2.nodes) === JSON.stringify({ 'cover.garage_door': { x: 99, y: 99 } }) && s2.checks.join() === 'k1:cover.garage_door,k2:cover.garage_door,k3:light.bed_light' && lamp === JSON.stringify({ x: 7, y: 7 }), { s2, lamp });
+  check('0.37.1 nothing unknown asked (Replace, another board meanwhile)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// 0.37.1, a second review (H3): Edit left while its save is on its way keeps the change made meanwhile
+test('0.37.1 Edit: left while a save is on its way, the change made meanwhile is kept, opened again and saved', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
+  const K = 'automation.fb_pins3', P = (x) => JSON.stringify(x);
+  const A = 'trigger|state|binary_sensor.movement_backyard||||', B = 'trigger|state|cover.garage_door||||', C = 'trigger|state|light.bed_light||||';
+  await addPiece(page, fake, K, { alias: 'Left mid-save', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await el(page, (bb, [l, k, a]) => { bb._layout(l).pins = [{ k, sig: a }]; }, [lid, K, A]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  const stored = () => el(page, (bb, [l, k]) => (bb._layout(l).pins || []).filter((p) => p.k === k).map((p) => p.sig).join(), [lid, K]);
+  const openStep = async () => {
+    await editBox(page, K);
+    await until(() => el(page, (bb, k) => (bb._dw.is('tune') && bb._tuneItemOf(k) && bb._tuneItemOf(k).base) || null, K), 8000);
+    await stepAct(page, ['triggers', 0], 'tune-st-open');
+  };
+  const box = `.tune .selbox[data-step='${K}|${P(['triggers', 0])}|trigger']`;
+  const say = (v) => el(page, (bb, [q, x]) => { const b = bb._$.drawer.querySelector(q), e = b && b.firstElementChild; if (!e) return false; e.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })); e.dispatchEvent(new CustomEvent('value-changed', { detail: { value: x }, bubbles: true, composed: true })); return true; }, [box, v]);
+  const draft = () => el(page, (bb, k) => JSON.stringify((bb._tuneItemOf(k) || {}).draft ? bb._tuneItemOf(k).draft.triggers : null), K);
+  await openStep();
+  await until(() => el(page, (bb, q) => !!(bb._$.drawer.querySelector(q) && bb._$.drawer.querySelector(q).firstElementChild) || null, box), 5000);
+  await say([{ trigger: 'state', entity_id: ['cover.garage_door'], to: 'on' }]);
+  await until(async () => (/cover\.garage_door/.test(await draft())) || null, 5000);
+  let open;
+  fake.saveGate = new Promise((r) => { open = r; });
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => (fake.calls.some((c) => c.kind === 'api' && c.method === 'POST' && /config\/automation\/config\/fbfb_pins3/.test(c.path)) ? true : null), 10000).catch(() => {});
+  await say([{ trigger: 'state', entity_id: ['light.bed_light'], to: 'on' }]);
+  await until(async () => (/light\.bed_light/.test(await draft())) || null, 5000);
+  // the panel left while the save is on its way
+  await el(page, (bb) => bb._closeDrawer());
+  open(); fake.saveGate = null;
+  await until(() => el(page, (bb) => (bb._undoStack.length ? true : null)), 8000).catch(() => null);
+  await fake.idle(300);
+  const kept = await el(page, (bb, k) => { const d = bb._tune.drafts.get(k); return d ? { draft: JSON.stringify(d.draft.triggers), base: JSON.stringify(d.base.triggers), rekeys: d.rekeys || null } : null; }, K);
+  check('0.37.1 left while saving: the change made meanwhile is kept on what was saved, its pin move to come (it was dropped)', !!kept && /light\.bed_light/.test(kept.draft) && /cover\.garage_door/.test(kept.base) && JSON.stringify(kept.rekeys) === JSON.stringify([[B, C]]) && (await stored()) === B, { kept, stored: await stored() });
+  await editBox(page, K);
+  await until(() => el(page, (bb, k) => (bb._dw.is('tune') && bb._tuneItemOf(k) && bb._tuneItemOf(k).base) || null, K), 8000);
+  check('0.37.1 ... opened again, it is there, not stale', /light\.bed_light/.test(await draft()) && !(await el(page, (bb, k) => bb._tuneItemOf(k).stale, K)), await draft());
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(async () => (fake.autos.fbfb_pins3.triggers[0].entity_id.includes('light.bed_light') && (await stored()) === C ? true : null), 8000).catch(() => null);
+  check('0.37.1 ... and saved: the config and its pin', JSON.stringify(fake.autos.fbfb_pins3.triggers[0].entity_id).includes('light.bed_light') && (await stored()) === C, { cfg: fake.autos.fbfb_pins3.triggers[0], stored: await stored() });
+  check('0.37.1 nothing unknown asked (left mid-save)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// 0.37.1, a review of the release (R9): some places only can make two keys one that every place didn't (a scene's two
+// entities, one renamed to the other, their values no longer alike). Such a choice isn't taken, and nothing is written.
+test('0.37.1 Replace: places chosen that would make two entries one are refused, in the dialog and before any write', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
+  await until(() => el(page, (b) => b._full() || null), 5000);
+  const K = 'automation.fb_rp2', UID = 'fbfb_rp2';
+  await repNew(fake);
+  await addPiece(page, fake, K, { alias: 'Scene told', mode: 'single', triggers: [{ trigger: 'time', at: '06:00:00' }], conditions: [],
+    actions: [{ action: 'scene.apply', data: { entities: { 'cover.garage_door': { state: 'open', note: 'cover.garage_door' }, 'cover.garage_door_new': { state: 'open', note: 'cover.garage_door_new' } } } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (b) => b._repOpen({}));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const listed = await el(page, (b, k) => !!b._rep.plan.items.find((it) => it.id === k), K);
+  check('0.37.1 (every place: the two entries come out alike, so it is one to change)', listed, await el(page, (b) => b._rep.plan.manual.map((x) => [x.id, x.reason])));
+  await fbq(page, '.page [data-act="rep-places"]').click();
+  await fbq(page, '.modal .repplaces').waitFor({ timeout: 5000 });
+  // the key renamed, its note left naming the old one
+  await el(page, (b, k) => { [...b._$.modal.querySelectorAll(`input[name="rep_place"][data-id="${k}"]`)].filter((i) => /"note"/.test(i.dataset.at) && /garage_door"/.test(i.dataset.at)).forEach((i) => i.click()); }, K);
+  await fbq(page, '.modal [data-act="rep-pl-done"]').click();
+  const st = await el(page, (b) => ({ open: !b._$.modal.hidden, said: (b._$.modal.querySelector('.repplaces .dval') || {}).textContent || '', only: b._rep.plan.only.size }));
+  check('0.37.1 a choice of places that makes two entries one isn\'t taken: the dialog stays and says which (it was taken, and the write lost one)', st.open && st.only === 0 && /two entries one/.test(st.said) && /Scene told/.test(st.said) && /cover\.garage_door_new/.test(st.said), st);
+  await fbq(page, '.modal .dft [data-act="modal-cancel"]').click();
+  // a choice handed over some other way: Replace works it out again before writing, and writes nothing
+  await el(page, (b, k) => { const it = b._rep.plan.items.find((x) => x.id === k); b._rep.plan.only.set(k, new Set(it.hits.filter((h) => !(h.path.includes('note') && h.path.includes('cover.garage_door'))).map((h) => h.at))); }, K);
+  const n = fake.calls.length, before = JSON.stringify(fake.autos[UID]);
+  await fbq(page, '.page [data-act="rep-apply"]').click({ timeout: 5000 }).catch(() => {});
+  const err = await until(() => el(page, (b) => (b._rep && b._rep.err) || null), 8000).catch(() => '');
+  check('0.37.1 ... and Apply works the choice out again: two entries made one, nothing is written', /two entries one/.test(err || '') && JSON.stringify(fake.autos[UID]) === before && !fake.calls.slice(n).some((c) => (c.kind === 'api' && c.method !== 'GET') || c.type === 'functions_board/snapshot_take'), { err, calls: fake.calls.slice(n).map((c) => c.type || c.method + ' ' + c.path) });
+  check('0.37.1 nothing unknown asked (two entries made one)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// 0.37.3: Replace in part. Every place is changed by default; Choose places… lists each place an item uses the old
+// one, to leave some naming it. In part, the board's layouts and checks keep the old one, and its label stays
+test('0.37.3 Replace: Choose places lists every place, a place left out keeps the old one, and in part the board keeps it too', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
+  await until(() => el(page, (b) => b._full() || null), 5000);
+  const K = 'automation.fb_rp', UID = 'fbfb_rp';
+  await fake.setState('cover.garage_door_new', 'closed', { friendly_name: 'Garage Door New' });
+  fake.entities.set('cover.garage_door_new', { entity_id: 'cover.garage_door_new', unique_id: 'garage_door_new', platform: 'demo', name: null, original_name: 'Garage Door New',
+    labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null,
+    id: 'ent_garage_new', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
+  await addPiece(page, fake, K, { alias: 'Door told', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [],
+    actions: [{ action: 'cover.close_cover', target: { entity_id: 'cover.garage_door' } }, { action: 'notify.notify', data: { message: 'cover.garage_door is open' } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  // the old one's box kept where it is (a place of its own in the layout)
+  const lay0 = await el(page, (b, l) => { const L = b._layout(l); L.nodes = Object.assign({}, L.nodes, { 'cover.garage_door': { x: 40, y: 40 } }); b._save(); return JSON.stringify(b._liveLayout(l).nodes || {}); }, lid);
+  await el(page, (b) => b._repOpen({}));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const pre = await el(page, (b) => ({ btn: !!b._$.page.querySelector('.repsec [data-act="rep-places"]'), note: (b._$.page.querySelector('.repplacesb') || {}).textContent || '' }));
+  check('0.37.3 Replace: every place is changed by default, and Choose places… is there to keep the old one in some', pre.btn && /Every place is changed/.test(pre.note), pre);
+  await fbq(page, '.page [data-act="rep-places"]').click();
+  await fbq(page, '.modal .repplaces').waitFor({ timeout: 5000 });
+  const rows = () => el(page, (b, k) => [...b._$.modal.querySelectorAll(`input[name="rep_place"][data-id="${k}"]`)].map((i) => { const r = i.closest('.fbrow'); return { at: i.dataset.at, on: i.checked, text: r.textContent.replace(/\s+/g, ' ').trim() }; }), K);
+  const r0 = await rows();
+  check('0.37.3 Choose places lists each place the item uses it, ticked, in words: the step and what of it',
+    r0.length === 3 && r0.every((x) => x.on) && /Its entity.*Trigger 1/.test(r0[0].text) && /Its entity.*Action 1/.test(r0[1].text) && /In message.*Action 2/.test(r0[2].text), r0);
+  // the trigger and the message keep the old one
+  await el(page, (b, k) => { [...b._$.modal.querySelectorAll(`input[name="rep_place"][data-id="${k}"]`)].filter((i) => !/"target"/.test(i.dataset.at)).forEach((i) => i.click()); }, K);
+  const said = await el(page, (b) => (b._$.modal.querySelector('.dval') || {}).textContent || '');
+  check('0.37.3 ... unticked places are counted as it goes', /places ticked/.test(said) && (await rows()).filter((x) => x.on).length === 1, said);
+  // Cancel leaves it as it was; Done takes it in
+  await fbq(page, '.modal .dft [data-act="modal-cancel"]').click();
+  check('0.37.3 ... Cancel leaves the choice as it was (every place)', await el(page, (b) => b._$.modal.hidden && b._rep.plan.only.size === 0));
+  await fbq(page, '.page [data-act="rep-places"]').click();
+  await fbq(page, '.modal .repplaces').waitFor({ timeout: 5000 });
+  await el(page, (b, k) => { [...b._$.modal.querySelectorAll(`input[name="rep_place"][data-id="${k}"]`)].filter((i) => !/"target"/.test(i.dataset.at)).forEach((i) => i.click()); }, K);
+  await fbq(page, '.modal [data-act="rep-pl-done"]').click();
+  const rv = await el(page, (b, k) => ({ shut: b._$.modal.hidden, row: ([...b._$.page.querySelectorAll('.repsec .fbrow')].find((r) => r.textContent.includes(k)) || {}).textContent || '', note: (b._$.page.querySelector('.repplacesb') || {}).textContent || '',
+    board: [...b._$.page.querySelectorAll('.repsec .hint')].map((x) => x.textContent).join(' '), unl: (b._$.page.querySelector('input[name="rep_unlabel_old"]') || {}).disabled, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act }), K);
+  check('0.37.3 ... Done: the item says how many of its places, the list says it is in part, and the focus is back on Choose places', rv.shut && /1 of 3 places/.test(rv.row) && /In part/.test(rv.note) && rv.focus === 'rep-places', rv);
+  check('0.37.3 ... in part, the board\'s layouts and checks are said to keep the old one, and its label stays', /keep the old one/.test(rv.board) && rv.unl !== false, rv);
+  await fbq(page, '.page [data-act="rep-apply"]').click();
+  const got = await until(() => ((fake.autos[UID].actions[0].target.entity_id === 'cover.garage_door_new') ? fake.autos[UID] : null), 8000).catch(() => fake.autos[UID]);
+  check('0.37.3 Replace in part: the place chosen has the new one, the places left out keep the old one', got.actions[0].target.entity_id === 'cover.garage_door_new' && got.triggers[0].entity_id === 'cover.garage_door' && got.actions[1].data.message === 'cover.garage_door is open', got);
+  const lay1 = await el(page, (b, l) => JSON.stringify(b._liveLayout(l).nodes || {}), lid);
+  check('0.37.3 ... and the function\'s layout keeps the old one\'s box where it was', lay1 === lay0 && /cover\.garage_door"/.test(lay1), { lay0: lay0.length, lay1: lay1.length });
+  await stepNamed(page, /Replace/);
+  await el(page, (b) => b._undo());
+  const back = await until(() => (fake.autos[UID].actions[0].target.entity_id === 'cover.garage_door' ? true : null), 8000).catch(() => false);
+  check('0.37.3 ... Undo puts it back', back, fake.autos[UID].actions[0]);
+  check('0.37.3 Replace in part: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  check('0.37.3 Replace in part: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.1, a third review of the release: deleting, Undo and Redo
+test('0.37.1 a third review: an item is deleted as it was reviewed, Undo says what came back, and Redo never deletes what has its entity id since', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  page.allowFail = [/automation\/config/, /invalid_format/];
+  const K = 'automation.garage_left_open', K2 = 'automation.garage_left_open_moved', CID = '2002';
+  const review = async () => { await el(page, (b, k) => b._deleteItemDialog(k), K); await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 }); };
+  const deletes = (n, id) => fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'DELETE' && c.path === 'config/automation/config/' + id);
+  // (08) edited elsewhere between the review and Delete: not deleted, and said
+  await review();
+  fake.autos[CID] = Object.assign({}, fake.autos[CID], { alias: 'Garage: left open, edited elsewhere' });
+  let n = fake.calls.length;
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  const said08 = await toastSaid(page, /edited since/);
+  check('0.37.1 a third review (08): edited after the review, it isn\'t deleted (it was, and Undo put back the copy from the review), and it is said', !!said08 && deletes(n, CID).length === 0 && !!fake.autos[CID], { said08, autos: !!fake.autos[CID] });
+  // deleted as it is now
+  await review();
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await stepNamed(page, /Delete/);
+  check('0.37.1 a third review: ... reviewed again, it is deleted', !fake.autos[CID]);
+  // (11) Undo, Home Assistant refusing to make it again: said, and Undo stays to try again
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'api' && m.method === 'POST' && m.path === 'config/automation/config/' + CID, times: 1, code: 'invalid_format', message: 'Message malformed' }];
+  await el(page, (b) => b._undo());
+  const said11 = await toastSaid(page, /Not put back/);
+  const st11 = await el(page, (b) => ({ undo: b._undoStack.map((s) => s.text), redo: b._redoStack.map((s) => s.text) }));
+  check('0.37.1 a third review (11): an Undo Home Assistant refused says it wasn\'t put back (it said "Undone"), and stays to undo again (it went to Redo)', !!said11 && !fake.autos[CID] && /Delete/.test(st11.undo[st11.undo.length - 1] || '') && !st11.redo.length, { said11, st11 });
+  await el(page, (b) => b._undo());
+  await until(() => !!fake.autos[CID] || null, 10000);
+  await until(() => el(page, (b) => b._redoStack.length || null), 10000);
+  check('0.37.1 a third review: ... Undo again puts it back', !!fake.autos[CID] && fake.states.has(K));
+  // (01) since Undo: it is given another entity id, and another automation takes its old one
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, new_entity_id: K2 });
+  await autoAt(fake, K, 'fbother', 'Another automation');
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  n = fake.calls.length;
+  await el(page, (b) => b._redo());
+  const said01 = await toastSaid(page, /changed since|somewhere else/);
+  check('0.37.1 a third review (01): Redo asks, and deletes nothing (it deleted the other automation, which had its old entity id)', !!said01 && deletes(n, 'fbother').length === 0 && deletes(n, CID).length === 0 && !!fake.autos.fbother && !!fake.autos[CID], { said01, fbother: !!fake.autos.fbother });
+  // Redo anyway: the thing itself, wherever it is now; never the other one
+  await el(page, async (b) => { b._confirmStep = true; try { await b._redo(); } finally { b._confirmStep = false; } });
+  await until(() => !fake.autos[CID] || null, 10000);
+  check('0.37.1 a third review (01): ... Redo anyway deletes the automation it put back, under its new entity id, and never the one with its old id', !fake.autos[CID] && !!fake.autos.fbother && deletes(n, 'fbother').length === 0 && fake.states.has(K), { calls: fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'DELETE').map((c) => c.path) });
+  await ctx.close();
+});
+// (0.37.1, a fourth review: 11) Undo of a delete made the automation again, and Home Assistant refused its labels: not
+// "Undone" (it was, with the labels gone and the step on Redo); Undo again puts back only the labels
+test('0.37.1 a fourth review: an Undo that made a deleted item again but not its labels says so, and Undo again puts back only those', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  page.allowFail = [/automation\/config/, /invalid_format/, /entity_registry/];
+  const K = 'automation.garage_left_open', CID = '2002';
+  const had = ((fake.entities.get(K) || {}).labels || []).slice();
+  await el(page, (b, k) => b._deleteItemDialog(k), K);
+  await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await stepNamed(page, /Delete/);
+  const n = fake.calls.length;
+  const posts = () => fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'POST' && c.path === 'config/automation/config/' + CID).length;
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/entity_registry/update', times: 1, code: 'invalid_format', message: 'Not now' }];
+  await el(page, (b) => b._undo());
+  const said = await toastSaid(page, /weren't put back/);
+  fake.faults = [];
+  const st = await el(page, (b) => ({ undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) }));
+  const now = fake.entities.get(K) || {};
+  check('0.37.1 a fourth review (11): made again with its labels refused: said, and the step stays to undo again (it said "Undone" and went to Redo)', had.includes(garage) && !!said && !!fake.autos[CID] && !(now.labels || []).includes(garage) && /Delete/.test(st.undo[st.undo.length - 1] || '') && !st.redo.length, { had, said, st, labels: now.labels });
+  await el(page, (b) => b._undo());
+  await until(() => (((fake.entities.get(K) || {}).labels || []).includes(garage) ? true : null), 10000).catch(() => {});
+  await until(() => el(page, (b) => b._redoStack.length || null), 10000).catch(() => {});
+  const st2 = await el(page, (b) => ({ undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) }));
+  check('0.37.1 a fourth review (11): ... Undo again puts back its labels, made once in all (it was made a second time), and goes to Redo', ((fake.entities.get(K) || {}).labels || []).includes(garage) && posts() === 1 && /Delete/.test(st2.redo[st2.redo.length - 1] || ''), { posts: posts(), st2, labels: (fake.entities.get(K) || {}).labels });
+  await ctx.close();
+});
+// (0.37.1, a fifth review: 11) a delete's Undo that made the automation again but not its labels: what Undo made is
+// read at once, and Undo again and Redo compare with that, never with what is there by then. (A) its config edited
+// between the two Undos: Undo asks; with Undo anyway the labels go back, and ordinary Redo asks too (it deleted the
+// other editor's config). (B) its name and icon set by someone else: kept (they were cleared). (C) its entry found too
+// late to put the labels on: not "Undone", and Undo again puts them back, made once in all
+test('0.37.1 a fifth review: Undo again after a delete made again keeps what others changed between, and Redo never deletes it', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  page.allowFail = [/automation\/config/, /invalid_format/, /entity_registry/];
+  const K = 'automation.garage_left_open', CID = '2002';
+  const orig = fake.api.bind(fake), cfg0 = JSON.parse(JSON.stringify(fake.autos[CID]));
+  const del = async () => {
+    await el(page, (b, k) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); }, K);
+    await fake.idle(200);
+    await el(page, (b, k) => b._deleteItemDialog(k), K);
+    await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+    await fbq(page, '.modal [data-act="del-go"]').click();
+    await until(() => (!fake.autos[CID] ? true : null), 10000);
+    await stepNamed(page, /Delete/);
+  };
+  const stacks = () => el(page, (b) => ({ undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) }));
+  const posts = (n) => fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'POST' && c.path === 'config/automation/config/' + CID).length;
+  const dels = (n) => fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'DELETE' && c.path === 'config/automation/config/' + CID).length;
+  const labels = () => ((fake.entities.get(K) || {}).labels || []);
+  const refuseOnce = () => { fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/entity_registry/update', times: 1, code: 'invalid_format', message: 'Not now' }]; };
+  const anyway = () => el(page, async (b) => { const a = (b._toastActs || []).find((x) => /anyway/i.test(x.text)); if (a) await a.fn(); return !!a; });
+  const toast = () => el(page, (b) => b._$.toast.textContent);
+
+  // (A) its config edited between the two Undos
+  await del();
+  let n = fake.calls.length;
+  refuseOnce();
+  await el(page, (b) => b._undo());
+  await toastSaid(page, /weren't put back/);
+  fake.faults = [];
+  await orig('POST', 'config/automation/config/' + CID, Object.assign({}, fake.autos[CID], { alias: 'New configuration by other editor' }));
+  await fake.idle(200);
+  await el(page, (b) => b._undo());
+  const askedA = await toastSaid(page, /changed since|somewhere else/);
+  check('0.37.1 a fifth review (11A): its config edited between the two Undos: Undo asks, and puts nothing back', !!askedA && !labels().includes(garage) && (await stacks()).redo.length === 0, { askedA, labels: labels() });
+  const tookA = await anyway();
+  await until(() => (labels().includes(garage) ? true : null), 10000).catch(() => {});
+  await until(() => el(page, (b) => b._redoStack.length || null), 10000).catch(() => {});
+  check('0.37.1 a fifth review (11A): ... Undo anyway puts back the labels, and the other editor\'s config stays (Undo made it once)', tookA && labels().includes(garage) && fake.autos[CID] && fake.autos[CID].alias === 'New configuration by other editor' && posts(n) === 1, { labels: labels(), alias: fake.autos[CID] && fake.autos[CID].alias, posts: posts(n) });
+  await el(page, (b) => b._redo());
+  const askedRedo = await toastSaid(page, /changed since|somewhere else|edited/);
+  check('0.37.1 a fifth review (11A): ... ordinary Redo asks and deletes nothing (it deleted the other editor\'s config)', !!askedRedo && dels(n) === 0 && !!fake.autos[CID], { askedRedo, dels: dels(n) });
+  await el(page, (b) => { b._undoStack = []; b._redoStack = []; });
+  await orig('POST', 'config/automation/config/' + CID, cfg0);
+  await fake.idle(200);
+
+  // (B) its name and icon set by someone else between the two Undos
+  await del();
+  n = fake.calls.length;
+  refuseOnce();
+  await el(page, (b) => b._undo());
+  await toastSaid(page, /weren't put back/);
+  fake.faults = [];
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, name: 'Other editor', icon: 'mdi:alarm' });
+  await fake.idle(200);
+  await el(page, (b) => b._undo());
+  const askedB = await toastSaid(page, /changed since|somewhere else/);
+  const tookB = await anyway();
+  await until(() => (labels().includes(garage) ? true : null), 10000).catch(() => {});
+  const eB = fake.entities.get(K) || {};
+  check('0.37.1 a fifth review (11B): its name and icon set by someone else: Undo asks, and Undo anyway puts the labels back and keeps their name and icon (it cleared them)', !!askedB && tookB && labels().includes(garage) && eB.name === 'Other editor' && eB.icon === 'mdi:alarm' && posts(n) === 1, { askedB, name: eB.name, icon: eB.icon, labels: labels(), posts: posts(n) });
+  await el(page, (b) => { b._undoStack = []; b._redoStack = []; });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, name: null, icon: null });
+
+  // (C) its entry found too late to put the labels on (the gateway's look ran out of time)
+  await del();
+  n = fake.calls.length;
+  await el(page, (b) => { const f = b._w.find.bind(b._w); let once = true; b._w.find = async (...a) => { if (once) { once = false; return null; } return f(...a); }; });
+  await el(page, (b) => b._undo());
+  const lateC = await toastSaid(page, /registered|Not put back/);
+  const stC = await stacks();
+  check('0.37.1 a fifth review (11C): found too late for its labels: not "Undone" (it said so, and went to Redo), and it stays to undo again', !!lateC && !labels().includes(garage) && /Delete/.test(stC.undo[stC.undo.length - 1] || '') && !stC.redo.length, { lateC, stC, labels: labels() });
+  await el(page, (b) => b._undo());
+  await until(() => (labels().includes(garage) ? true : null), 10000).catch(() => {});
+  await until(() => el(page, (b) => b._redoStack.length || null), 10000).catch(() => {});
+  check('0.37.1 a fifth review (11C): ... Undo again puts the labels back, made once in all, and goes to Redo', labels().includes(garage) && posts(n) === 1 && (await stacks()).redo.length === 1, { labels: labels(), posts: posts(n), st: await stacks() });
+  // the control: nothing changed between, so ordinary Redo deletes it, once
+  await el(page, (b) => b._redo());
+  await until(() => (!fake.autos[CID] ? true : null), 10000).catch(() => {});
+  check('0.37.1 a fifth review (11C): ... and with nothing changed since, ordinary Redo deletes it again', !fake.autos[CID] && dels(n) === 1, { dels: dels(n), toast: await toast() });
+  await ctx.close();
+});
+// (0.37.1, a sixth review: 11) what Redo compares with is what Undo sent, never what it read back: an automation
+// another editor changes while the first Undo still runs (its registry step answered but not yet back; its entry
+// registered late; and found too late, then Undo again) is not taken for Undo's own, so ordinary Redo asks and
+// deletes nothing. Changed just after Undo, Redo asks too; nobody changing it, Redo deletes it, once
+test('0.37.1 a sixth review: an automation edited while the first Undo of its delete runs is never deleted by ordinary Redo', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  page.allowFail = [/automation\/config/, /entity_registry/];
+  const K = 'automation.garage_left_open', CID = '2002', path = 'config/automation/config/' + CID;
+  const orig = fake.api.bind(fake), ws0 = fake.ws.bind(fake), cfg0 = JSON.parse(JSON.stringify(fake.autos[CID]));
+  const labels = () => ((fake.entities.get(K) || {}).labels || []);
+  const edit = () => orig('POST', path, Object.assign({}, fake.autos[CID], { alias: 'Concurrent edit' }));
+  const anyway = () => el(page, async (b) => { const a = (b._toastActs || []).find((x) => /anyway/i.test(x.text)); if (a) await a.fn(); return !!a; });
+  const fresh = async () => {
+    fake.ws = ws0;
+    if (!fake.autos[CID] || fake.autos[CID].alias !== cfg0.alias) await orig('POST', path, cfg0);
+    await fake.idle(200);
+    if (!labels().includes(garage)) await ws(page, { type: 'config/entity_registry/update', entity_id: K, labels: [garage] });
+    await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+    await fake.idle(200);
+  };
+  const del = async () => {
+    await el(page, (b, k) => b._deleteItemDialog(k), K);
+    await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+    await fbq(page, '.modal [data-act="del-go"]').click();
+    await until(() => (!fake.autos[CID] ? true : null), 10000);
+    await stepNamed(page, /Delete/);
+  };
+  // Redo, ordinary: how many DELETEs, and whether it asked
+  const redo = async () => {
+    const n = fake.calls.length;
+    await el(page, (b) => b._redo());
+    await fake.idle(300);
+    const said = await el(page, (b) => b._$.toast.textContent);
+    return { dels: fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'DELETE' && c.path === path).length, said, alias: fake.autos[CID] && fake.autos[CID].alias };
+  };
+  // (lists of the entity registry from now on that leave it out, and what to do at the n-th)
+  const hide = (n, at, fn) => {
+    let lists = 0;
+    fake.ws = async (m, ...a) => {
+      const r = await ws0(m, ...a);
+      if (m.type === 'config/entity_registry/list' && fake.autos[CID]) {
+        lists++;
+        if (lists === at && fn) await fn();
+        if (lists <= n) return (r || []).filter((x) => x.entity_id !== K);
+      }
+      return r;
+    };
+  };
+  const out = {};
+  // during: after its registry step is applied, before its answer is back
+  await fresh(); await del();
+  let edited = false;
+  fake.ws = async (m, ...a) => { const r = await ws0(m, ...a); if (!edited && m.type === 'config/entity_registry/update' && m.entity_id === K) { edited = true; await edit(); } return r; };
+  await el(page, (b) => b._undo());
+  fake.ws = ws0;
+  await fake.idle(300);
+  out.during = Object.assign({ before: fake.autos[CID] && fake.autos[CID].alias, edited }, await redo());
+  // its registry settings changed while Undo ran (after its registry step, before the answer)
+  await fresh(); await del();
+  let named = false;
+  fake.ws = async (m, ...a) => { const r = await ws0(m, ...a); if (!named && m.type === 'config/entity_registry/update' && m.entity_id === K) { named = true; await ws0({ type: 'config/entity_registry/update', entity_id: K, name: 'Other editor' }); } return r; };
+  await el(page, (b) => b._undo());
+  fake.ws = ws0;
+  await fake.idle(300);
+  out.settings = Object.assign({ named, name: (fake.entities.get(K) || {}).name }, await redo());
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, name: null }).catch(() => {});
+  // just after Undo
+  await fresh(); await del();
+  await el(page, (b) => b._undo());
+  await edit();
+  await fake.idle(300);
+  out.after = Object.assign({ before: fake.autos[CID] && fake.autos[CID].alias }, await redo());
+  // registered late (its entry left out of 8 lists), changed at the 5th
+  await fresh(); await del();
+  hide(8, 5, edit);
+  await el(page, (b) => b._undo());
+  fake.ws = ws0;
+  await fake.idle(300);
+  out.late = Object.assign({ before: fake.autos[CID] && fake.autos[CID].alias, labels: labels() }, await redo());
+  // registered too late (left out of 24 lists), changed at the 5th: not back yet; Undo again asks; Undo anyway, then Redo
+  await fresh(); await del();
+  hide(24, 5, edit);
+  await el(page, (b) => b._undo());
+  fake.ws = ws0;
+  const pending = await toastSaid(page, /registered|Not put back/);
+  await el(page, (b) => b._undo());
+  const asked = await toastSaid(page, /changed since|somewhere else/);
+  const took = await anyway();
+  await until(() => (labels().includes(garage) ? true : null), 10000).catch(() => {});
+  await until(() => el(page, (b) => b._redoStack.length || null), 10000).catch(() => {});
+  out.tooLate = Object.assign({ before: fake.autos[CID] && fake.autos[CID].alias, pending: !!pending, asked: !!asked, took, labels: labels() }, await redo());
+  // nobody changing it
+  await fresh(); await del();
+  await el(page, (b) => b._undo());
+  await fake.idle(300);
+  out.control = await redo();
+  fake.ws = ws0;
+  const kept = (r) => r && r.before === 'Concurrent edit' && r.dels === 0 && r.alias === 'Concurrent edit' && /changed|edited|somewhere else/i.test(r.said || '');
+  check('0.37.1 a sixth review (11): changed while Undo ran (its registry step answered, the answer not yet back): ordinary Redo asks and deletes nothing (it deleted their edit)', out.during.edited && kept(out.during), out.during);
+  check('0.37.1 a sixth review (11): its name set while Undo ran: ordinary Redo asks and deletes nothing', out.settings.named && out.settings.name === 'Other editor' && out.settings.dels === 0 && !!out.settings.alias && /changed|settings|somewhere else/i.test(out.settings.said || ''), out.settings);
+  check('0.37.1 a sixth review (11): changed just after Undo: ordinary Redo asks and deletes nothing', kept(out.after), out.after);
+  check('0.37.1 a sixth review (11): registered late, changed meanwhile: ordinary Redo asks and deletes nothing', kept(out.late) && out.late.labels.includes(garage), out.late);
+  check('0.37.1 a sixth review (11): registered too late, changed meanwhile: not back yet, Undo again asks, and after Undo anyway ordinary Redo still asks and deletes nothing', out.tooLate.pending && out.tooLate.asked && out.tooLate.took && out.tooLate.labels.includes(garage) && kept(out.tooLate), out.tooLate);
+  check('0.37.1 a sixth review (11): ... nobody changing it: ordinary Redo deletes it, once', out.control.dels === 1 && !out.control.alias, out.control);
+  await ctx.close();
+});
+test('0.37.1 a third review: a history step whose check is still being read gives way to a step added meanwhile', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, async (b) => {
+    const ran = [];
+    let open;
+    const gate = new Promise((res) => { open = res; });
+    b._undoStack = []; b._redoStack = [];
+    b._history({ label: null, text: 'A', check: () => gate, undo: async () => { ran.push('undo A'); }, redo: async () => { ran.push('redo A'); } });
+    const going = b._undo();
+    b._history({ label: null, text: 'B', undo: async () => { ran.push('undo B'); }, redo: async () => { ran.push('redo B'); } });
+    open(true);
+    await going;
+    return { ran, undo: b._undoStack.map((s) => s.text), redo: b._redoStack.map((s) => s.text) };
+  });
+  check('0.37.1 a third review (12): A\'s Undo, whose check was pending when B came, does nothing: B stays on top, A under it, nothing on Redo (A ran and B was popped)', r.ran.length === 0 && r.undo.join() === 'A,B' && r.redo.length === 0, r);
+  await ctx.close();
+});
+// (0.37.1, a fourth review: 12) Undo anyway is the step it was offered for: a step that gave way while its check ran
+// offers nothing, and a button offered before a step was added does nothing (it undid the new step, unchecked)
+test('0.37.1 a fourth review: Undo anyway and Redo anyway act only on their own step', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, async (b) => {
+    const out = {};
+    const anyway = () => b._toastActs.find((a) => /anyway/i.test(a.text));
+    for (const dir of ['undo', 'redo']) {
+      const from = () => (dir === 'undo' ? b._undoStack : b._redoStack);
+      const go = () => (dir === 'undo' ? b._undo() : b._redo());
+      const put = (st) => { if (dir === 'undo') b._history(st); else { b._redoStack.push(st); b._histGen = (b._histGen || 0) + 1; } };
+      // the step added while the first's check is read
+      let ran = [], open;
+      const gate = new Promise((res) => { open = res; });
+      b._undoStack = []; b._redoStack = []; b._toastActs = [];
+      const mk = (name, check) => ({ label: null, text: name, check, undo: async () => { ran.push('undo ' + name); }, redo: async () => { ran.push('redo ' + name); } });
+      put(mk('A', () => gate));
+      const going = go();
+      put(mk('B', async () => { ran.push('checked B'); return false; }));
+      open(false);
+      await going;
+      const offered = !!anyway();
+      if (anyway()) await anyway().fn();
+      out[dir + 'During'] = { ran, offered, left: from().map((s) => s.text) };
+      // the step added after the warning was shown
+      ran = [];
+      b._undoStack = []; b._redoStack = []; b._toastActs = [];
+      put(mk('C', async () => false));
+      await go();
+      const btn = anyway();
+      put(mk('D', async () => { ran.push('checked D'); return false; }));
+      if (btn) await btn.fn();
+      out[dir + 'After'] = { ran, offered: !!btn, left: from().map((s) => s.text) };
+      // nothing added: Undo anyway does its own step
+      ran = [];
+      b._undoStack = []; b._redoStack = []; b._toastActs = [];
+      put(mk('E', async () => false));
+      await go();
+      if (anyway()) await anyway().fn();
+      out[dir + 'Own'] = { ran, left: from().map((s) => s.text) };
+    }
+    b._undoStack = []; b._redoStack = [];
+    return out;
+  });
+  for (const dir of ['undo', 'redo']) {
+    const d = r[dir + 'During'], a = r[dir + 'After'], o = r[dir + 'Own'];
+    check(`0.37.1 a fourth review (12): ${dir}: a step that gave way while its check ran offers no "anyway", and nothing runs (it offered one, which ran B unchecked)`, d && !d.offered && d.ran.length === 0 && d.left.join() === 'A,B', d);
+    check(`0.37.1 a fourth review (12): ${dir}: a button offered before a step was added does nothing, to either step`, a && a.offered && a.ran.length === 0 && a.left.join() === 'C,D', a);
+    check(`0.37.1 a fourth review (12): ${dir}: with nothing added, "anyway" does its own step`, o && o.ran.join() === dir + ' E' && o.left.length === 0, o);
+  }
+  await ctx.close();
+});
+test('0.37.1 a third review: deleting part of a function keeps what something staying uses', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  page.allowFail = [/automation\/config/, /invalid_format/];
+  const made = await fake._helper('input_boolean', 'create', { name: 'Fb test' });
+  const IB = 'input_boolean.' + made.id, CID = '2002';
+  fake.entities.get(IB).labels = [garage];
+  fake.autos[CID] = Object.assign({}, fake.autos[CID], { actions: (fake.autos[CID].actions || []).concat([{ action: 'input_boolean.turn_on', target: { entity_id: IB } }]) });
+  delete fake.autoByEntity['automation.garage_left_open'];
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const open = async () => {
+    await fbq(page, '.title [data-act="fn-menu"]').click();
+    await fbq(page, '.menu [data-act="fnm-delall"]').click();
+    await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+  };
+  const tick = (names) => page.locator('functions-board .modal .drow').evaluateAll((els, ns) => els.forEach((x) => { const i = x.querySelector('input'); if (!i.disabled) i.checked = ns.some((n) => x.innerText.includes(n)); }), names);
+  await open();
+  await tick(['Fb test']);
+  let n = fake.calls.length;
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  const again = await until(() => el(page, (b) => { const w = b._$.modal.querySelector('.dwarn[role="alert"]'); return w && /Looked at again/.test(w.textContent) ? w.textContent : null; }), 10000).catch(() => null);
+  const row = await page.locator('functions-board .modal .drow', { hasText: 'Fb test' }).evaluate((x) => ({ off: x.querySelector('input').disabled, text: x.innerText })).catch(() => null);
+  check('0.37.1 a third review (07): the helper alone ticked, an automation left uses it: the review is shown again with it kept, and nothing is deleted (it was deleted, the automation left pointing at nothing)', !!again && row && row.off && /uses|used/.test(row.text) && fake.states.has(IB) && !fake.calls.slice(n).some((c) => /delete/.test(c.type || '') || c.method === 'DELETE'), { again, row });
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // both ticked, the automation refused: the helper it uses stays
+  await open();
+  await tick(['Fb test', 'Garage: left open']);
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'api' && m.method === 'DELETE' && m.path === 'config/automation/config/' + CID, times: 1, code: 'invalid_format', message: 'no' }];
+  n = fake.calls.length;
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  await fake.idle(400);
+  check('0.37.1 a third review (07): ... both ticked and the automation not deleted, the helper it uses stays too (automations go first)', fake.states.has(IB) && !!fake.autos[CID] && !fake.calls.slice(n).some((c) => c.kind === 'ws' && c.type === 'input_boolean/delete'), { ib: fake.states.has(IB) });
+  await ctx.close();
+});
+test('0.37.1 a third review: "only in this version" looks through every saved version and what is turned off in the registry', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer } = await verSetup(browser, fake);
+  page.allowFail = [/automation\/config/];
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  const K = 'automation.fb_only_here', MINE = 'fbmine';
+  await autoAt(fake, K, MINE, 'Only here', [garage]);
+  await fresh(); await fake.idle(300);
+  const v1 = await saveVer('With it');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, labels: [] });
+  await fresh(); await fake.idle(300);
+  const only = () => el(page, async (b, [l, id]) => { const r = await b._verOnlyHere(l, id); return { ids: r.plans.map((p) => p.id), unread: r.unread }; }, [garage, v1.id]);
+  const base = await only();
+  check('0.37.1 a third review: (control) in this version alone, nothing else using it: offered', base.ids.join() === K && !base.unread, base);
+  // (15) another saved version holds it, under a label the board doesn't list (no function, no layout)
+  const snap = (await ws(page, { type: 'functions_board/version_get', label: garage, version_id: v1.id })).snapshot;
+  await ws(page, { type: 'functions_board/version_save', label: 'fb_hidden_fn', name: 'Elsewhere', desc: '', snapshot: snap, auto: true });
+  const o15 = await only();
+  check('0.37.1 a third review (15): a version under a label the board doesn\'t list holds it too: not offered (it was, as "only here")', o15.ids.length === 0, o15);
+  await ws(page, { type: 'functions_board/version_delete', label: 'fb_hidden_fn' });
+  // (16) an automation turned off in the registry (no state) would turn it on: not offered, and found as a user
+  const D = 'automation.fb_dormant', DID = 'fbdormant';
+  fake.entities.set(D, { entity_id: D, id: 'fbid' + DID, platform: 'automation', unique_id: DID, labels: [], area_id: null, device_id: null, disabled_by: 'user', hidden_by: null, name: null, original_name: 'Dormant', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autos[DID] = { id: DID, alias: 'Dormant', triggers: [{ trigger: 'time', at: '05:00:00' }], conditions: [], actions: [{ action: 'automation.turn_on', target: { entity_id: K } }] };
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await fresh();
+  const o16 = await only();
+  const users = await el(page, async (b, k) => { const r = await b._impactRead(false); return { users: b._impactFor(r, [k], new Set([k])).users.map((u) => u.who), complete: r.looked.complete }; }, K);
+  check('0.37.1 a third review (16): an automation turned off in the registry, with no state, still names it: a user, and it isn\'t offered (it was, "complete")', o16.ids.length === 0 && users.users.includes(D) && users.complete, { o16, users });
+  // its config can't be read: the look isn't complete, so nothing is offered
+  delete fake.autos[DID];
+  await fresh();
+  const o16b = await only();
+  check('0.37.1 a third review (16): ... one whose config can\'t be read makes the look incomplete: nothing offered, and said', o16b.ids.length === 0 && o16b.unread, o16b);
+  await ctx.close();
+});
+// (0.37.1b2) an automation turned off in the registry is read so that what it uses counts as used, but Home health
+// looks for problems only in what can run: it said each one "has no id", and listed its broken references and its
+// name as a duplicate. Turned back on, the same automation's problems are listed (the control)
+test('0.37.1b2 Home health looks for problems only in what can run; an automation turned off in the registry still counts as using', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const D = 'automation.fb_dormant2', DID = 'fbdormant2', H = 'input_boolean.fb_only_dormant';
+  fake.entities.set(H, { entity_id: H, id: 'fbidh', platform: 'input_boolean', unique_id: 'fbonlydormant', labels: [], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Only dormant', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState(H, 'off', { friendly_name: 'Only dormant', editable: true });
+  fake.entities.set(D, { entity_id: D, id: 'fbid' + DID, platform: 'automation', unique_id: DID, labels: [], area_id: null, device_id: null, disabled_by: 'user', hidden_by: null, name: null, original_name: 'Garage: left open', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autos[DID] = { id: DID, alias: 'Garage: left open', triggers: [{ trigger: 'state', entity_id: H, to: 'on' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.fb_gone_for_good' } }] };
+  const look = () => el(page, async (b, [d, h]) => {
+    b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries();
+    const r = { busy: true }; b._hh = r;
+    await b._hhLoad(r, { light: true });
+    const res = r.res || {};
+    const names = (xs) => (xs || []).map((x) => x.id || x.key || x.ref || '').concat((xs || []).flatMap((x) => x.by || x.ids || []));
+    return { config: names(res.config), broken: names(res.broken), orphans: (res.orphans || []).map((x) => x.id || x), complete: !!(res.looked && res.looked.complete), mine: [d, h] };
+  }, [D, H]);
+  const off = await look();
+  check('0.37.1b2 an automation turned off in the registry: no problem of its own in Home health (it "had no id", a duplicate name, a broken reference)', !off.config.includes(D) && !off.broken.includes(D), off);
+  check('0.37.1b2 ... and what only it uses is still not "nothing uses"', off.complete && !off.orphans.includes(H), off);
+  // the control: the same automation turned back on (a state, its id) has its problems listed
+  fake.entities.set(D, Object.assign({}, fake.entities.get(D), { disabled_by: null }));
+  await fake.setState(D, 'on', { friendly_name: 'Garage: left open', id: DID });
+  const on = await look();
+  check('0.37.1b2 ... turned back on, its problems are listed (the broken reference, the duplicate name)', on.broken.includes(D) && on.config.includes(D), on);
+  await ctx.close();
+});
+test('0.37.1b3 every template the board asks Home Assistant to render carries a time limit', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/render_template|templates are rendered|start_preview|template preview/];
+  await openFn(page, /garage/i);
+  const n0 = fake.calls.length;
+  // the sandbox's and Template Studio's way (_renderRaw), and Template Studio's Custom Jinja as it's typed
+  await el(page, (b) => b._renderRaw('{{ 1 }}', { x: 1 }).then(() => null, () => null));
+  const C = require('../tpl/corpus.json');
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t }), C.trap_attr_math);
+  await until(() => fake.calls.slice(n0).filter((c) => c.type === 'render_template').length >= 2 || null, 8000).catch(() => null);
+  const sent = fake.calls.slice(n0).filter((c) => c.type === 'render_template').map((c) => c.msg.timeout);
+  check('0.37.1b3 a template rendered for the board has a time limit (without one, a slow template stopped all of Home Assistant until it was done)',
+    sent.length >= 2 && sent.every((t) => typeof t === 'number' && t > 0 && t <= 5), sent);
+  await ctx.close();
+});
+test('0.37.1b3 Home health tells live from dormant by the list it read, whatever is added meanwhile', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const D = 'automation.fb_dormant3', DID = 'fbdormant3', N = 'automation.fb_new3', NID = 'fbnew3';
+  fake.entities.set(D, { entity_id: D, id: 'fbid' + DID, platform: 'automation', unique_id: DID, labels: [], area_id: null, device_id: null, disabled_by: 'user', hidden_by: null, name: null, original_name: 'Dormant three', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autos[DID] = { id: DID, alias: 'Dormant three', triggers: [], conditions: [], actions: [] };
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._loadRegistries(); });
+  // the configs held while another automation is added (as Home Assistant answers while one is made elsewhere)
+  let open; fake.gates = { 'automation/config': new Promise((r) => { open = r; }) };
+  const n0 = fake.calls.length;
+  let done = false;
+  const reading = el(page, async (b) => { const r = await b._usesRead(); return r && r.logic.map((x) => [x.id, x.dormant]); }).then((x) => { done = true; return x; });
+  await until(() => fake.calls.slice(n0).some((c) => c.type === 'automation/config') || null, 8000).catch(() => null);
+  fake.autos[NID] = { id: NID, alias: 'New three', triggers: [], conditions: [], actions: [] };
+  await fake.setState(N, 'on', { friendly_name: 'New three', id: NID });
+  await until(() => el(page, (b, n) => !!b._hass.states[n], N).then((x) => x || null), 5000).catch(() => null);
+  const held = !done;
+  open(); fake.gates = {};
+  const got = await reading;
+  const dormant = (got || []).filter(([, d]) => d).map(([id]) => id);
+  check('0.37.1b3 an automation added while Home health reads moves nothing: only the one turned off in the registry is dormant', held && !!got && dormant.length === 1 && dormant[0] === D, { held, dormant, n: (got || []).length });
+  await ctx.close();
+});
+test('0.37.1b5 a row\'s icon and tags keep their own layout', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const st = await el(page, (b) => {
+    const d = document.createElement('div');
+    d.className = 'fbrow';
+    d.innerHTML = '<span class="fbrl">i</span><div class="fbrm">w</div><span class="fbrx">t</span><span class="fbra">a</span>';
+    b.shadowRoot.appendChild(d);
+    const c = (q) => getComputedStyle(d.querySelector(q));
+    const r = { l: c('.fbrl').display, ls: c('.fbrl').flexShrink, x: c('.fbrx').display, xs: c('.fbrx').flexShrink, a: c('.fbra').display, am: c('.fbra').marginLeft !== '0px', wrap: getComputedStyle(d).flexWrap };
+    d.remove();
+    return r;
+  });
+  check('0.37.1b5 a row\'s leading icon (.fbrl) and its tags (.fbrx) are laid out as a row that doesn\'t shrink, as its buttons (.fbra) are',
+    st.l === 'flex' && st.ls === '0' && st.x === 'flex' && st.xs === '0' && st.a === 'flex' && st.wrap === 'wrap', st);
+  await ctx.close();
+});
+test('0.37.1b5 deleting several items: what another of them uses waits for it, whatever order they came in', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, async (b) => {
+    const was = { delNow: b._delNow, w: b._w }, gone = [];
+    b._delNow = async (p) => ({ now: { how: 'config', dom: p.dom, cid: p.cid, id: p.id, name: p.name }, same: true });
+    b._w = { deleteConfig: async (dom, cid) => { gone.push(cid); } };
+    const item = (id, usedBy) => ({ can: true, how: 'config', id, dom: id.split('.')[0], cid: id.split('.')[1], name: id, usedBy });
+    // the script an automation of the batch calls comes first
+    const a = await b._deleteItems([item('script.b', ['automation.a']), item('automation.a', [])]);
+    const first = { gone: gone.slice(), failed: a.failed };
+    gone.length = 0;
+    // two that use each other: neither can go first
+    const c = await b._deleteItems([item('script.x', ['script.y']), item('script.y', ['script.x'])]);
+    b._delNow = was.delNow; b._w = was.w;
+    return { first, loop: { gone: gone.slice(), failed: c.failed.length } };
+  });
+  check('0.37.1b5 a script the batch\'s automation calls, met first, is deleted after it (it was refused as used); two using each other are both kept and said',
+    r.first.gone.join() === 'a,b' && r.first.failed.length === 0 && r.loop.gone.length === 0 && r.loop.failed === 2, r);
+  await ctx.close();
+});
+test('0.37.1b5 what reads what, for Home health and Where used: also what has a state but no registry entry', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  // a template sensor from YAML with no unique id: a state, no registry entry; it reads an input_boolean
+  await fake.setState('sensor.fb_yaml_t', '1', { friendly_name: 'Yaml t' });
+  fake.sources['sensor.fb_yaml_t'] = { entities: ['input_boolean.fb_only_yaml'], domains: [], all: false, how: 'template' };
+  const n = fake.calls.length;
+  const asked = await el(page, async (b) => { await b._usesRead({}); return true; });
+  const sent = fake.calls.slice(n).filter((c) => c.type === 'functions_board/sources').flatMap((c) => c.msg.entity_ids || []);
+  check('0.37.1b5 the read of what each helper reads asks about an entity with a state and no registry entry (a YAML template sensor), not about automations',
+    asked && sent.includes('sensor.fb_yaml_t') && !sent.some((x) => /^(automation|script|scene)\./.test(x)), sent.filter((x) => !/^(input_|counter|timer)/.test(x)).slice(0, 12));
+  await ctx.close();
+});
+test('0.37.1b5 the sandbox: data that can\'t be read is said, and an answer is a value as typed', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, (b) => {
+    const bad = b._sbxLoose('not data', false), toast = b._$.toast.hidden ? '' : b._$.toast.textContent;
+    return { bad: bad === undefined, toast, n: b._sbxLoose('21.5', true), on: b._sbxLoose('on', true), j: JSON.stringify(b._sbxLoose('{"a": 1}', true)), kv: JSON.stringify(b._sbxLoose('a: 1\nb: on', false)) };
+  });
+  check('0.37.1b5 data that can\'t be read is said in a toast (it threw, unsaid); an answer is taken as typed ("21.5", "on", JSON), which only "key: value" was',
+    r.bad && /can't read "not data"/.test(r.toast) && r.n === 21.5 && r.on === 'on' && r.j === '{"a":1}' && r.kv === '{"a":1,"b":"on"}', r);
+  const probe = await el(page, async (b) => {
+    const was = b._renderRaw;
+    b._renderRaw = () => Promise.reject(new Error('timeout'));
+    const t = await b._sbxAsFn();
+    b._renderRaw = () => Promise.reject(new Error("TemplateAssertionError: No filter named 'as_function'."));
+    const f = await b._sbxAsFn();
+    b._renderRaw = was;
+    return { t, f };
+  });
+  check('0.37.1b5 whether templates have as_function: no answer in time is asked again (null), only Home Assistant\'s "no such filter" is kept as no', probe.t === null && probe.f === false, probe);
+  await ctx.close();
+});
+test('0.37.1b5 Make this a setting, undone and redone: the helper made again has the value it was given', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const A = 'automation.fb_set8_a';
+  await addPiece(page, fake, A, { alias: 'Porch light off 8', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'off', for: '00:05:00' }],
+    actions: [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, a) => (bb._model && bb._model.nodes.has(a)) || null, A), 8000);
+  const sig = await el(page, async (bb, a) => { const t = await bb._tuneItem(bb._model.nodes.get(a)); return bb._tuneModel(t).fields.find((x) => /#for$/.test(x.f.sig)).f.sig; }, A);
+  await el(page, (bb, [l, a, s]) => { bb._layout(l).pins = [{ k: a, sig: s }]; bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); }, [lid, A, sig]);
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tline [data-act="tune-step"]')) || null), 8000);
+  await stepAct(page, ['triggers', 0], 'tune-mkset');
+  await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tmk')), 5000);
+  await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tmkf [data-f="name"]'); i.value = 'Kept setting'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
+  await fbq(page, '.drawer [data-act="tune-mk-ok"]').click();
+  const eid = () => [...fake.states.keys()].find((k) => k.startsWith('input_number.') && (fake.states.get(k).attributes || {}).friendly_name === 'Kept setting');
+  await until(() => (eid() && el(page, (bb) => bb._undoStack.length || null)) || null, 8000).catch(() => null);
+  const v1 = eid() && fake.states.get(eid()).state;
+  await el(page, (bb) => bb._undo());
+  await until(() => !eid() || null, 8000).catch(() => null);
+  const mid = { gone: !eid(), redo: await el(page, (bb) => bb._redoStack.length), toast: await el(page, (bb) => bb._$.toast.textContent) };
+  await el(page, (bb) => bb._redo());
+  await until(() => (eid() && fake.states.get(eid()).state === v1) || null, 8000).catch(() => null);
+  const v2 = eid() && fake.states.get(eid()).state;
+  mid.after = await el(page, (bb) => ({ undo: bb._undoStack.length, toast: bb._$.toast.textContent }));
+  mid.nums = [...fake.states.keys()].filter((k) => k.startsWith('input_number.')).map((k) => k + '=' + fake.states.get(k).state);
+  const lab = eid() && ((fake.entities.get(eid()) || {}).labels || []).includes(lid);
+  check('0.37.1b5 Make this a setting, undone and redone: Redo isn\'t refused as changed elsewhere, and the helper made again holds the value it was given, with the function\'s label',
+    !!v1 && v1 !== '0.0' && v2 === v1 && lab, { v1, v2, lab, mid });
+  await ctx.close();
+});
+test('0.37.1b5 Template Studio: "Keep another entity\'s value" with no entity makes nothing', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, (b) => {
+    b._tsw = { mode: 'guided', remKeep: 'value', spec: { src: { by: 'entity', id: 'binary_sensor.movement_backyard' }, combine: 'remember', keep: 'time' } };
+    const none = b._twMade();
+    b._tsw.remKeep = null;
+    const time = b._twMade();
+    b._tsw = null;
+    return { none, time: !!(time && /now\(\)/.test(time.state)) };
+  });
+  check('0.37.1b5 Template Studio: "Keep another entity\'s value" picked with no entity makes nothing (a timestamp sensor was saved); "the time" still makes one', r.none === null && r.time, r);
+  await ctx.close();
+});
+test('0.37.1b5 History: the list full, an older run read again isn\'t put in and pushed out every few seconds', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, (b) => {
+    b._dbg = { entries: [], byId: new Map(), rec: false };
+    let i = 0;
+    for (; i < 3000; i++) b._dbgAdd({ id: 'n' + i, kind: 'note', t: 1000 + i, text: 'x' });
+    const full = b._dbg.entries.length, oldest = b._dbg.entries[0].id;
+    const back = b._dbgAdd({ id: 'old', kind: 'note', t: 10, text: 'old' });
+    const r2 = { full, i, back: back === null, oldest: b._dbg.entries[0].id === oldest, has: b._dbg.byId.has('old') };
+    b._dbg = null;
+    return r2;
+  });
+  check('0.37.1b5 History full: one older than all it holds isn\'t added (it went in and the oldest out, every 4 seconds), and nothing moves', r.back && r.oldest && !r.has && r.full < r.i, r);
+  await ctx.close();
+});
+test('0.37.1b5 a box\'s Turn off from its menu is an undo step', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const key = await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); return [...b._model.nodes.keys()].find((k) => k.startsWith('automation.') && b._hass.states[k] && b._hass.states[k].state === 'on'); });
+  await el(page, async (b, k) => { b._sel = k; await b._nodeAction('toggle'); }, key);
+  await until(() => (fake.states.get(key).state === 'off') || null, 8000).catch(() => null);
+  const st = await el(page, (b) => ({ n: b._undoStack.length, text: (b._undoStack[b._undoStack.length - 1] || {}).text }));
+  await el(page, (b) => b._undo());
+  await until(() => (fake.states.get(key).state === 'on') || null, 8000).catch(() => null);
+  check('0.37.1b5 an automation turned off from its box is an undo step ("Turn off …"), and Undo turns it back on', st.n === 1 && /^Turn off/.test(st.text || '') && fake.states.get(key).state === 'on', { st, now: fake.states.get(key).state });
+  await ctx.close();
+});
+test('0.37.1b5 a registry change while a page shows, with no function open, leaves the page where it is', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._data.ui.current = null; b._model = null; b._showPage({ page: 'labels', parts: [] }); });
+  await el(page, (b) => b._reload());
+  await page.waitForTimeout(300);
+  const pg = await el(page, (b) => (b._page && b._page.page) || null);
+  check('0.37.1b5 Labels showing and no function open: a registry change keeps Labels (it opened the first function over it)', pg === 'labels', pg);
+  await ctx.close();
+});
+test('0.37.1b5 a language changed: the layout worker is stopped with the rest', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, (b) => { let stopped = false; const off = b._off, was = off.stop.bind(off); off.stop = () => { stopped = true; was(); }; b._relang(); return { stopped, fresh: b._off !== off }; });
+  check('0.37.1b5 the board made again for another language stops its layout worker (it was dropped running)', r.stopped && r.fresh, r);
+  await ctx.close();
+});
+test('0.37.1b5 Replace: in part, the old one\'s labels are no work; Node-RED read for the scan', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const s0 = fake.calls.filter((c) => c.type === 'functions_board/snapshot_take').length;
+  const r = await el(page, async (b) => {
+    // a plan with only a label to take off the old one, in part: nothing to do, no snapshot, no "0 places"
+    const n0 = b._undoStack.length;
+    b._rep = Object.assign(b._repState({}), { plan: { items: [], layouts: [], checks: [], labels: [{ label: 'x', addNew: false, delOld: true }], manual: [] }, includeLabels: true, unlabelOld: true, skip: new Set() });
+    const was = b._repInPart; b._repInPart = () => true;
+    await b._repApply();
+    b._repInPart = was;
+    const part = { steps: b._undoStack.length - n0 };
+    b._rep = null;
+    return part;
+  });
+  const snaps = fake.calls.filter((c) => c.type === 'functions_board/snapshot_take').length - s0;
+  check('0.37.1b5 Replace in part with only the old one\'s labels ticked: nothing is done (a snapshot was taken and "0 places" said)', r.steps === 0 && snaps === 0, { r, snaps });
+  await ctx.close();
+});
+test('0.37.1b5 a folded section: a box added to it isn\'t left selected, and the section deleted shows its boxes again', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { loadFunction } = require('./yamlhome');
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
+  const label = await loadFunction(fake, twinUnits(), 'Twin units');
+  await until(() => el(page, (b) => !!(b._data && !b._booting) || null), 20000);
+  await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  await until(() => el(page, async (b, l) => { if (!b._labelMap.has(l)) await b._loadRegistries(); return b._labelMap.has(l) || null; }, label), 30000);
+  await fake.idle(500);
+  await el(page, (b, l) => b._open(l), label);
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 40000 });
+  await fake.idle(500);
+  const S = ['script.pause_alarms', 'automation.resume'];
+  await el(page, (b, k) => { const n = b._model.nodes.get(k), L = b._layout(b._model.label); L.frames.push({ id: 'fsec2', title: 'Pause', x: n.x - 12, y: n.y - 40, w: n.w + 24, h: n.h + 52, section: { members: [k] } }); b._save(); b._render(); b._secFold('fsec2', true); }, S[0]);
+  await page.waitForTimeout(200);
+  const added = await el(page, (b, k) => { b._select(k); b._secAdd(k, 'fsec2'); return { sel: b._sel, hidden: b._els.get(k).classList.contains('infold') }; }, S[1]);
+  check('0.37.1b5 a box added to a folded section isn\'t left selected (it is hidden there)', added.sel !== S[1], added);
+  await el(page, (b) => b._delFrame('fsec2'));
+  await page.waitForTimeout(200);
+  const shown = await el(page, (b, ks) => ks.map((k) => b._els.get(k) && !b._els.get(k).classList.contains('infold')), S);
+  check('0.37.1b5 a folded section deleted: its boxes are shown again at once (they stayed hidden until something redrew)', shown.every(Boolean), shown);
+  await ctx.close();
+});
+// (0.37.1b6, one undo path) making, importing and deleting a function: every change to Home Assistant one change set's
+// write, taken back and made again by the Recorder (checked first), with the board's own data following the label's
+// and categories' new ids
+const catOf = (fake, name) => ['automation', 'script', 'helpers'].map((sc) => ((fake.categories[sc] || []).find((c) => c.name === name) || {}).category_id || null);
+const labelNamed = (fake, name) => (fake.labels.find((l) => l.name === name) || {}).label_id || null;
+const said = (page) => el(page, (b) => (b._$.toast && b._$.toast.textContent) || '');
+test('0.37.1b6 a function made with its categories: Undo and Redo through one change set', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fbq(page, '.list [data-act="newfn"]').first().click();
+  await fbq(page, '.modal input[name=name]').fill('Porch light');
+  const box = fbq(page, '.modal input[name=cats]');
+  if (await box.count()) await box.check();
+  await fbq(page, '.modal [data-act="modal-save"]').click();
+  const lid = await until(() => labelNamed(fake, 'Porch light'), 8000);
+  await until(() => el(page, (b, l) => b._data.functions.includes(l) || null, lid), 8000);
+  const made = { cats: catOf(fake, 'Porch light'), on: await el(page, (b, l) => b._data.functions.includes(l), lid) };
+  check('0.37.1b6 a function made: its label, a category in each scope, on the list', !!lid && made.cats.every(Boolean) && made.on, { lid, made });
+  await el(page, (b) => b._undo());
+  await until(() => !labelNamed(fake, 'Porch light') || null, 8000);
+  const undone = { cats: catOf(fake, 'Porch light'), on: await el(page, (b, l) => b._data.functions.includes(l), lid) };
+  check('0.37.1b6 ... undone: the label and its categories deleted, and off the list', undone.cats.every((x) => !x) && !undone.on, undone);
+  await el(page, (b) => b._redo());
+  const lid2 = await until(() => labelNamed(fake, 'Porch light'), 8000);
+  await until(() => catOf(fake, 'Porch light').every(Boolean) || null, 8000);
+  const cats2 = catOf(fake, 'Porch light');
+  const redone = await el(page, (b, l) => ({ on: b._data.functions.includes(l), cats: (b._data.layouts[l] || {}).categories || null }), lid2);
+  // (Home Assistant makes a label's id from its name: made again, it may have the one it had)
+  check('0.37.1b6 ... redone: made again under new ids, and the board\'s own data follows them (on the list, its layout naming the new categories)', !!lid2 && redone.on && cats2.every((c, i) => c && c !== made.cats[i]) && !!redone.cats && Object.values(redone.cats).every((c) => cats2.includes(c)), { lid2, redone, cats2 });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'cover.garage_door', labels: [...((fake.entities.get('cover.garage_door') || {}).labels || []), lid2] });
+  await el(page, (b) => b._undo());
+  const told = await said(page);
+  check('0.37.1b6 ... the label given to something else since: Undo asks (changed since) and deletes nothing', /changed since|somewhere else/i.test(told) && !!labelNamed(fake, 'Porch light') && catOf(fake, 'Porch light').every(Boolean), told);
+  check('0.37.1b6 a function made, undone and redone: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+test('0.37.1b6 an import undone and redone: exactly what it did, under the new ids', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const ids = ['cover.garage_door', 'automation.garage_left_open'];
+  const scopeOf = (id) => (id.startsWith('automation.') ? 'automation' : null);
+  const filedBefore = Object.fromEntries(ids.map((id) => [id, ((fake.entities.get(id) || {}).categories || {})[scopeOf(id)] || null]));
+  const r = await el(page, (b, x) => b._importGroup('Side gate', 'mdi:gate', 'indigo', x, true), ids);
+  const lid = labelNamed(fake, 'Side gate'), cat = catOf(fake, 'Side gate')[0];
+  const has = (id, l) => ((fake.entities.get(id) || {}).labels || []).includes(l);
+  const filed = (id) => ((fake.entities.get(id) || {}).categories || {})[scopeOf(id)] || null;
+  check('0.37.1b6 an import: the label on each piece, an automation with no category filed under the new one', !!lid && r.done.length === 2 && ids.every((id) => has(id, lid)) && (filedBefore['automation.garage_left_open'] ? true : filed('automation.garage_left_open') === cat), { lid, cat, r, filedBefore });
+  await el(page, (b) => b._undo());
+  await until(() => !labelNamed(fake, 'Side gate') || null, 8000);
+  check('0.37.1b6 ... undone: off each piece, the label and the category deleted, each piece filed as it was', ids.every((id) => !has(id, lid)) && !catOf(fake, 'Side gate')[0] && ids.every((id) => !scopeOf(id) || filed(id) === filedBefore[id]) && !(await el(page, (b, l) => b._data.functions.includes(l), lid)), { filed: ids.map(filed) });
+  await el(page, (b) => b._redo());
+  const lid2 = await until(() => labelNamed(fake, 'Side gate'), 8000);
+  await until(() => ids.every((id) => has(id, lid2)) || null, 8000);
+  const cat2 = catOf(fake, 'Side gate')[0];
+  check('0.37.1b6 ... redone: the same pieces under the new label, filed under the new category as before, and on the list', !!lid2 && cat2 !== cat && ids.every((id) => has(id, lid2)) && (filedBefore['automation.garage_left_open'] ? true : filed('automation.garage_left_open') === cat2) && (await el(page, (b, l) => b._data.functions.includes(l), lid2)), { lid2, cat2 });
+  check('0.37.1b6 an import, undone and redone: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+test('0.37.1b6 a function deleted with its categories: Undo puts the label back on what had it, Redo asks when something new has it', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const ids = ['cover.garage_door', 'automation.garage_left_open'];
+  await el(page, (b, x) => b._importGroup('Side gate', 'mdi:gate', 'indigo', x, true), ids);
+  const lid = labelNamed(fake, 'Side gate');
+  await ws(page, { type: 'config/area_registry/update', area_id: 'kitchen', labels: [lid] });
+  await el(page, async (b, l) => { b._store.changed('reg'); await b._reload(); await b._open(l); }, lid);
+  await fbq(page, '.title [data-act="fn-menu"]').click();
+  await fbq(page, '.menu [data-act="fnm-del"]').click();
+  await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+  const dc = fbq(page, '.modal [data-delcats]');
+  if (await dc.count()) await dc.check();
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  // (the categories go after the label)
+  await until(() => (!labelNamed(fake, 'Side gate') && !catOf(fake, 'Side gate')[0]) || null, 8000);
+  const has = (id, l) => ((fake.entities.get(id) || {}).labels || []).includes(l);
+  check('0.37.1b6 a function deleted with its categories: the label off everything, the category gone', ids.every((id) => !has(id, lid)) && !catOf(fake, 'Side gate')[0] && !(fake.areas.find((a) => a.area_id === 'kitchen').labels || []).includes(lid), null);
+  await el(page, (b) => b._undo());
+  const lid2 = await until(() => labelNamed(fake, 'Side gate'), 8000);
+  await until(() => ids.every((id) => has(id, lid2)) || null, 8000);
+  const cat2 = catOf(fake, 'Side gate')[0];
+  const back = await el(page, (b, l) => ({ on: b._data.functions.includes(l), cats: (b._data.layouts[l] || {}).categories || null }), lid2);
+  check('0.37.1b6 ... undone: the label made again and put back on each piece and the area, the category made again with what was filed under it, the function back with its layout naming them', !!lid2 && ids.every((id) => has(id, lid2)) && (fake.areas.find((a) => a.area_id === 'kitchen').labels || []).includes(lid2) && !!cat2 && back.on && !!back.cats && Object.values(back.cats).includes(cat2) && fake.labels.filter((l) => l.name === 'Side gate').length === 1, { lid2, cat2, back });
+  const other = [...fake.entities.values()].find((e) => !ids.includes(e.entity_id) && !(e.labels || []).includes(lid2));
+  await ws(page, { type: 'config/entity_registry/update', entity_id: other.entity_id, labels: [...(other.labels || []), lid2] });
+  await el(page, (b) => b._redo());
+  const told = await said(page);
+  check('0.37.1b6 ... given to something else since: Redo asks and takes it off nothing', /changed since|somewhere else/i.test(told) && !!labelNamed(fake, 'Side gate') && has(other.entity_id, lid2), { told, other: other.entity_id });
+  await ctx.close();
+});
+test('0.37.1b6 a function deleted, undone while the areas can\'t be read: Undo stops and says so, and Undo again carries on (the label made once)', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const name = fake.labels.find((l) => l.label_id === garage).name;
+  await ws(page, { type: 'config/area_registry/update', area_id: 'kitchen', labels: [garage] });
+  await el(page, (b) => { b._store.changed('reg'); return b._reload(); });
+  await fbq(page, '.title [data-act="fn-menu"]').click();
+  await fbq(page, '.menu [data-act="fnm-del"]').click();
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await until(() => el(page, (b) => (b._$.modal.hidden && b._undoStack.length) || null), 10000);
+  page.allowFail = [/area_registry\/list/];
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/area_registry/list', times: 1, code: 'unknown_error', message: 'Not now' }];
+  await el(page, (b) => b._undo());
+  const first = { told: await said(page), back: await el(page, (b, n) => b._data.functions.some((l) => b._fnName(l) === n), name), top: await el(page, (b) => (b._undoStack[b._undoStack.length - 1] || {}).text) };
+  fake.faults = [];
+  await el(page, (b) => b._undo());
+  const back = await until(() => el(page, (b, n) => b._data.functions.some((l) => b._fnName(l) === n) || null, name), 10000).catch(() => null);
+  const lid2 = (fake.labels.find((l) => l.name === name) || {}).label_id;
+  check('0.37.1b6 the areas\' list unreadable while a deleted function is undone: Undo stops part way and says so, the step kept', /stopped/i.test(first.told) && !first.back && /Delete/.test(first.top || ''), first);
+  check('0.37.1b6 ... Undo again carries on: the function back, the area given the label again, the label made once', !!back && !!lid2 && (fake.areas.find((a) => a.area_id === 'kitchen').labels || []).includes(lid2) && fake.labels.filter((l) => l.name === name).length === 1, { back, lid2, labels: fake.labels.map((l) => l.name) });
+  await ctx.close();
+});
+test('0.37.1b5 Put back, read back: a look that failed and then differs says it differs', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, async (b) => {
+    const was = { api: b._api, pause: b._clock.pause }; let n = 0;
+    b._api = async () => { n++; if (n === 1) throw new Error('no answer in 60 s'); return { id: '1', alias: 'Something else' }; };
+    b._clock.pause = async () => {};
+    const s = { key: 'automation:automation.x', kind: 'automation', how: 'save', name: 'X', target: { id: '1', cfg: { id: '1', alias: 'As kept' } } };
+    const res = { done: [s.key], failed: [] };
+    await b._snapReadBack([s], res);
+    b._api = was.api; b._clock.pause = was.pause;
+    return res.failed[0] || null;
+  });
+  check('0.37.1b5 read back after Put back: a read that failed and then a config that differs is "differs", sure (it was "couldn\'t be read", unsure, with the first error)', !!r && r.unsure === false && !/no answer/.test(r.error), r);
+  await ctx.close();
+});
+test('0.37.1b5 Replace opened before any function: Node-RED is read for the scan', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fake.setState('cover.garage_door_new', 'closed', { friendly_name: 'Garage Door New' });
+  fake.entities.set('cover.garage_door_new', { entity_id: 'cover.garage_door_new', unique_id: 'garage_door_new', platform: 'demo', name: null, original_name: 'Garage Door New',
+    labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'ent_garage_new2', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
+  await el(page, (b) => {
+    b._data.ui.nodered = true; b._nrCache = null;
+    b._nodered = async () => ({ at: Date.now(), groups: [{ id: 'g1', name: 'Garage flow', trig: ['cover.garage_door'], read: [], change: [], calls: [] }] });
+    b._store.changed('reg');
+    return b._loadRegistries();
+  });
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'home' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const nr = await el(page, (b) => b._rep.plan.manual.filter((x) => x.kind === 'nodered').map((x) => x.name));
+  check('0.37.1b5 Replace with the Node-RED switch on and its flows not read yet: they are read, and a flow naming the old one is listed to change by hand', nr.includes('Garage flow'), nr);
+  await ctx.close();
+});
+test('0.37.1 a third review: a new template helper registered late never gives its label and spec to an older one of its name', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const OLD = 'binary_sensor.boiler';
+  fake.entities.set(OLD, { entity_id: OLD, id: 'fbidboiler', platform: 'template', unique_id: 'oldentry', labels: [], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Boiler', icon: null, categories: {}, config_entry_id: 'oldentry', has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState(OLD, 'off', { friendly_name: 'Boiler' });
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  // Home Assistant registers the new one's entity late (after the studio stops looking)
+  const orig = fake.api.bind(fake);
+  let late = null;
+  fake.api = async (method, p, body) => {
+    const r = await orig(method, p, body);
+    if (method === 'POST' && /flow\/tplflow_/.test(p) && r && r.type === 'create_entry') {
+      const e = [...fake.entities.values()].find((x) => x.config_entry_id === r.result.entry_id);
+      late = { e, s: fake.states.get(e.entity_id) };
+      fake.entities.delete(e.entity_id); fake.states.delete(e.entity_id);
+      await fake.push();
+      setTimeout(async () => { fake.entities.set(late.e.entity_id, late.e); fake.states.set(late.e.entity_id, late.s); await fake.push(); await fake.emit('entity_registry_updated', { action: 'create', entity_id: late.e.entity_id }); }, 9000);
+    }
+    return r;
+  };
+  await el(page, (b) => b._twOpen({ goal: 'yesno', fn: b._data.ui.current }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
+  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
+  await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
+  await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Boiler');
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  const said = await toastSaid(page, /hasn't registered/, 15000);
+  const now1 = await el(page, (b, [l, k]) => ({ labels: (b._entMap.get(k) || {}).labels || [], spec: !!((b._data.layouts[l] || {}).builders || {})[k] }), [garage, OLD]);
+  check('0.37.1 a third review (18): registered late, the older "Boiler" gets neither the label nor the spec (it got both), and it is said', !!said && !now1.labels.includes(garage) && !now1.spec && !!late, { said, now1 });
+  const NEW = late && late.e.entity_id;
+  const got = await until(() => el(page, (b, [l, k]) => (((b._entMap.get(k) || {}).labels || []).includes(l) && ((b._data.layouts[l] || {}).builders || {})[k] ? true : null), [garage, NEW]), 30000).catch(() => false);
+  const old2 = await el(page, (b, k) => (b._entMap.get(k) || {}).labels || [], OLD);
+  check('0.37.1 a third review (18): ... once registered, the new one gets them, and the older one still has none', got === true && !old2.includes(garage), { NEW, got, old2 });
+  await ctx.close();
+});
+
+// ---- 0.37.1, a third review of the release: writes and their results
+test('0.37.1 a third review: a lost answer to turning some on still turns the rest off, and success is every one as asked', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const A = 'automation.garage_left_open', B = 'automation.garage_closed_stop_timer';
+  const svc = (s) => (k, m) => k === 'svc' && m.domain === 'automation' && m.service === s;
+  const run = async (how) => {
+    await fake.setState(A, 'off'); await fake.setState(B, 'on');
+    await holds(page, A, 'off'); await holds(page, B, 'on');
+    fake.faults = [{ how, on: svc('turn_on'), times: 1 }];
+    const n = fake.calls.length;
+    await el(page, (b, [a, bb]) => b._onDo('ver', { on: [a], off: [bb], name: 'Example' }), [A, B]);
+    const toast = await el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent));
+    return { offSent: fake.calls.slice(n).some((c) => c.kind === 'svc' && c.service === 'turn_off'), a: fake.states.get(A).state, b: fake.states.get(B).state, toast };
+  };
+  const lost = await run('lost');
+  check('0.37.1 a third review (06): turning A on answered nothing (it was done): B is still turned off, and both as asked is said as done (only A was sent, both left on, and it said done)', lost.offSent && lost.a === 'on' && lost.b === 'off' && /Example/.test(lost.toast) && !/didn't|not/i.test(lost.toast), lost);
+  const dropped = await run('dropped');
+  check('0.37.1 a third review (06): ... turning A on never arrived: B is turned off all the same, and A not on is said (not "done")', dropped.offSent && dropped.a === 'off' && dropped.b === 'off' && !/^On and off as in/.test(dropped.toast) && /Garage: left open/.test(dropped.toast), dropped);
+  await ctx.close();
+});
+test('0.37.1 a third review: Replace of only the board\'s own layout is a step of its own, and its Undo is that step', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
+  await until(() => el(page, (b) => b._full() || null), 5000);
+  await repNew(fake);
+  const ran = [];
+  await page.exposeFunction('__fbRan', (x) => { ran.push(x); });
+  await el(page, (b, l) => {
+    b._history({ label: null, text: 'Unrelated', undo: async () => { window.__fbRan('undo unrelated'); }, redo: async () => {} });
+    const L = b._layout(l); L.keep = (L.keep || []).concat(['sensor.fb_lost_name']); b._save();
+  }, lid);
+  await el(page, (b) => b._repOpen({}));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_from_ent', 'sensor.fb_lost_name'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  await fbq(page, '.page [data-act="rep-apply"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => el(page, (b, l) => ((b._layout(l).keep || []).includes('cover.garage_door_new') ? true : null), lid), 15000).catch(() => {});
+  const st = await el(page, (b) => ({ top: (b._undoStack[b._undoStack.length - 1] || {}).text, n: b._undoStack.length, btn: !!(b._$.toast.querySelector('button')) }));
+  check('0.37.1 a third review (02): Replace of only a layout is a step of its own on top (none was kept)', /Replace/.test(st.top || '') && st.btn, st);
+  await el(page, (b) => { const x = b._$.toast.querySelector('button'); if (x) x.click(); });
+  const back = await until(() => el(page, (b, l) => (!(b._layout(l).keep || []).includes('cover.garage_door_new') ? (b._layout(l).keep || []) : null), lid), 10000).catch(() => null);
+  const left = await el(page, (b) => b._undoStack.map((s) => s.text));
+  check('0.37.1 a third review (02): ... the message\'s Undo takes back the Replace, and the unrelated change is untouched (it was undone instead)', !!back && back.includes('sensor.fb_lost_name') && !ran.includes('undo unrelated') && left[left.length - 1] === 'Unrelated', { back, ran, left });
+  // a message's Undo bound to a step no longer on top does nothing, and says so
+  const r2 = await el(page, async (b) => { const step = b._undoStack[b._undoStack.length - 1]; b._history({ label: null, text: 'Newer', undo: async () => { window.__fbRan('undo newer'); }, redo: async () => {} }); await b._undoThis(step); return { stack: b._undoStack.map((s) => s.text), toast: b._$.toast.textContent }; });
+  check('0.37.1 a third review (02): ... a message\'s Undo for a step that isn\'t the last change undoes nothing, and says so', r2.stack.slice(-2).join() === 'Unrelated,Newer' && !ran.length && /isn't the last change/.test(r2.toast), r2);
+  await ctx.close();
+});
+// (0.37.1, a fourth review: 03) a config the plan found gone is made again only while it is gone: another person
+// makes it again (the same id) while the restore runs, and theirs is kept (it was saved over); a look that fails
+// writes nothing
+test('0.37.1 a fourth review: putting a snapshot back never makes again over one someone made meanwhile', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config\//];
+  await openFn(page, /garage/i);
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const EDIT = '2003', GONE = '2002';
+  const goneCfg = JSON.parse(JSON.stringify(fake.autos[GONE]));
+  await el(page, async (b, [e, g]) => {
+    await b._w.saveConfig('automation', e, Object.assign({}, await b._api('GET', `config/automation/config/${e}`), { alias: 'Changed ' + e }));
+    await b._w.deleteConfig('automation', g);
+  }, [EDIT, GONE]);
+  await fake.idle(300);
+  const open = async () => {
+    await el(page, (b) => b._snapOpen());
+    await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+    await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+  };
+  const run = async (between) => {
+    await open();
+    const orig = fake.api.bind(fake), order = [];
+    fake.api = async (method, p, body) => {
+      if (method === 'POST' && /^config\/automation\/config\//.test(p)) order.push(p.split('/').pop());
+      const r = await orig(method, p, body);
+      if (between && method === 'POST' && p === 'config/automation/config/' + EDIT && order.length === 1) await between(orig);
+      return r;
+    };
+    const n = fake.calls.length;
+    await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+    await fbq(page, '.modal .resdlg').waitFor({ timeout: 15000 }).catch(() => {});
+    fake.api = orig;
+    const rows = await el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((x) => [x.dataset.key, [...x.querySelectorAll('.fbrow')].map((r) => r.textContent.replace(/\s+/g, ' '))])));
+    await el(page, (b) => b._closeModal());
+    const posts = fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'POST' && c.path === 'config/automation/config/' + GONE).length;
+    return { order, rows, posts };
+  };
+  // another person makes it again after the first write
+  const a = await run(async (orig) => { await orig('POST', 'config/automation/config/' + GONE, Object.assign({}, goneCfg, { alias: 'Other editor' })); });
+  check('0.37.1 a fourth review (03): one made again by another person while it ran is kept: nothing written to it, and said (it was saved over theirs)', a.order[0] === EDIT && a.posts === 0 && !!fake.autos[GONE] && fake.autos[GONE].alias === 'Other editor' && (a.rows['res-not'] || []).some((t) => /made again by someone else/.test(t)), { a, alias: fake.autos[GONE] && fake.autos[GONE].alias });
+  // still gone, and the look for it fails: not written, and said
+  await el(page, async (b, [e, g]) => {
+    await b._w.saveConfig('automation', e, Object.assign({}, await b._api('GET', `config/automation/config/${e}`), { alias: 'Changed again ' + e }));
+    await b._w.deleteConfig('automation', g);
+  }, [EDIT, GONE]);
+  await fake.idle(300);
+  fake.faults = [{ how: 'refuse', code: 'unknown_error', message: 'No answer here', on: (k, m) => k === 'api' && m.method === 'GET' && m.path === 'config/automation/config/' + GONE }];
+  const b2 = await run(null);
+  fake.faults = [];
+  check('0.37.1 a fourth review (03): a look for it that fails makes nothing (not known is not "still gone")', b2.posts === 0 && !fake.autos[GONE] && Object.keys(b2.rows).some((k) => k !== 'res-done' && (b2.rows[k] || []).some((t) => /No answer here/.test(t))), b2);
+  // no config yet, but the registry has an entity made from that id (another person's, being set up): left
+  await el(page, async (b, e) => { await b._w.saveConfig('automation', e, Object.assign({}, await b._api('GET', `config/automation/config/${e}`), { alias: 'Changed a third time ' + e })); }, EDIT);
+  await fake.idle(300);
+  const d = await run(async () => { fake.entities.set('automation.someone_elses', { entity_id: 'automation.someone_elses', platform: 'automation', unique_id: GONE, labels: [], categories: {}, name: null, icon: null, area_id: null, disabled_by: null, hidden_by: null, config_entry_id: null, device_id: null, id: 'fbx' + GONE, options: {} }); });
+  fake.entities.delete('automation.someone_elses');
+  check('0.37.1 a fourth review (03): ... no config yet but an entity made from its id is in the registry: left too', d.posts === 0 && !fake.autos[GONE] && (d.rows['res-not'] || []).some((t) => /made again by someone else/.test(t)), d);
+  // still gone, looked for: made again (as before)
+  const c = await run(null);
+  check('0.37.1 a fourth review (03): ... still gone, it is made again', c.posts === 1 && !!fake.autos[GONE] && fake.autos[GONE].alias === goneCfg.alias, { c, alias: fake.autos[GONE] && fake.autos[GONE].alias });
+  await ctx.close();
+});
+// (0.37.1, a fourth review: 19) a label made again under a new id: the config naming it is written with the new id,
+// and reading it back compares with that (it compared with the snapshot's copy, and said it hadn't been put back)
+test('0.37.1 a fourth review: putting a snapshot back reads back a config as written, a label made again with its new id', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config\//];
+  await openFn(page, /garage/i);
+  const AID = '2003';
+  const lid = await el(page, async (b, a) => {
+    b._fbMode = 'full';
+    const l = await b._w.registry('label', 'create', { name: 'Fb spare' });
+    await b._w.registry('label', 'update', { label_id: l.label_id, name: 'Spare one' });
+    const cfg = await b._api('GET', `config/automation/config/${a}`);
+    await b._w.saveConfig('automation', a, Object.assign({}, cfg, { actions: (cfg.actions || []).concat([{ action: 'light.turn_on', target: { label_id: l.label_id } }]) }));
+    return l.label_id;
+  }, AID);
+  await fake.idle(300);
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'With the spare label' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const run = async (alter) => {
+    await el(page, async (b, [a, l]) => {
+      await b._w.registry('label', 'delete', { label_id: l });
+      await b._w.saveConfig('automation', a, Object.assign({}, await b._api('GET', `config/automation/config/${a}`), { alias: 'Changed ' + Date.now() }));
+    }, [AID, lid]);
+    await fake.idle(300);
+    await el(page, (b) => b._snapOpen());
+    await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+    await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+    const orig = fake.api.bind(fake);
+    if (alter) fake.api = async (method, p, body) => orig(method, p, method === 'POST' && p === 'config/automation/config/' + AID ? alter(body) : body);
+    await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+    await fbq(page, '.modal .resdlg').waitFor({ timeout: 20000 }).catch(() => {});
+    fake.api = orig;
+    const rows = await el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((x) => [x.dataset.key, [...x.querySelectorAll('.fbrow')].map((r) => r.textContent.replace(/\s+/g, ' '))])));
+    await el(page, (b) => b._closeModal());
+    const target = ((fake.autos[AID].actions || []).find((x) => x.target && x.target.label_id) || {}).target;
+    return { rows, target, made: fake.labels.filter((x) => x.name === 'Spare one').map((x) => x.label_id) };
+  };
+  const a = await run(null);
+  const name = fake.autos[AID].alias;
+  check('0.37.1 a fourth review (19): a config written with a label\'s new id reads back as put back (it was said not to be)', !!a.target && a.target.label_id !== lid && a.made.includes(a.target.label_id) && !Object.keys(a.rows).some((k) => k !== 'res-done' && (a.rows[k] || []).some((t) => t.includes(name))), a);
+  // Home Assistant keeping a third label in its place: not put back, and said
+  const b2 = await run((body) => JSON.parse(JSON.stringify(body).replace(/"label_id":"spare_one[_0-9]*"/, '"label_id":"a_third_label"')));
+  check('0.37.1 a fourth review (19): ... one kept with a third label is said not to have been put back', !!b2.target && b2.target.label_id === 'a_third_label' && (b2.rows['res-not'] || []).some((t) => /didn't keep|isn't as|differs|wasn't/.test(t)), b2);
+  await ctx.close();
+});
+test('0.37.1 a third review: putting a snapshot back leaves what another person edits while it runs, and reads back what it wrote', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config\//];
+  await openFn(page, /garage/i);
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const autos = ['2003', '2002'];
+  const was = autos.map((i) => fake.autos[i].alias);
+  await el(page, async (b, ids) => { for (const i of ids) await b._w.saveConfig('automation', i, Object.assign({}, await b._api('GET', `config/automation/config/${i}`), { alias: 'Changed ' + i })); }, autos);
+  const open = async () => {
+    await el(page, (b) => b._snapOpen());
+    await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+    await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+  };
+  await open();
+  // (03) after the first config is written, another person edits the second
+  const orig = fake.api.bind(fake);
+  let first = null;
+  fake.api = async (method, p, body) => {
+    const r = await orig(method, p, body);
+    const hit = /^config\/automation\/config\/(2002|2003)$/.exec(p);
+    if (method === 'POST' && hit && !first) { first = hit[1]; const other = autos.find((x) => x !== first); fake.autos[other] = Object.assign({}, fake.autos[other], { alias: 'Other editor' }); }
+    return r;
+  };
+  const n = fake.calls.length;
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  fake.api = orig;
+  const other = autos.find((x) => x !== first);
+  const posts = (i) => fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'POST' && c.path === 'config/automation/config/' + i).length;
+  const rows = await el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((s) => [s.dataset.key, [...s.querySelectorAll('.fbrow')].map((r) => r.textContent.replace(/\s+/g, ' '))])));
+  check('0.37.1 a third review (03): the other person\'s edit made while it ran is kept (it was put back over), one written, and it is said', !!first && fake.autos[other].alias === 'Other editor' && posts(other) === 0 && posts(first) === 1 && fake.autos[first].alias === was[autos.indexOf(first)] && (rows['res-not'] || []).some((t) => /changed since/.test(t)), { first, rows, other: fake.autos[other].alias });
+  await el(page, (b) => b._closeModal());
+  // (19) Home Assistant takes a write and doesn't keep it: not said as done
+  await el(page, async (b, ids) => { for (const i of ids) await b._w.saveConfig('automation', i, Object.assign({}, await b._api('GET', `config/automation/config/${i}`), { alias: 'Changed again ' + i })); }, autos);
+  await open();
+  fake.faults = [{ how: 'ignored', on: (k, m) => k === 'api' && m.method === 'POST' && m.path === 'config/automation/config/2002' }];
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 20000 }).catch(() => {});
+  const rows2 = await el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((s) => [s.dataset.key, [...s.querySelectorAll('.fbrow')].map((r) => r.textContent.replace(/\s+/g, ' '))])));
+  check('0.37.1 a third review (19): a write Home Assistant answered and didn\'t keep is not done when read back (it said "Put back 1 change")', (rows2['res-not'] || rows2['res-unknown'] || []).some((t) => /isn't as the snapshot has it/.test(t)) && /Changed again/.test(fake.autos['2002'].alias), rows2);
+  await ctx.close();
+});
+test('0.37.1 a third review: Save over a version someone else saved over since is refused, and theirs stays', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer } = await verSetup(browser, fake);
+  const v = await saveVer('Shared');
+  // unsaved changes over it, and the Save over dialog open
+  await el(page, (b, l) => { b._data.layouts[l].dir = 'down'; b._save(); }, garage);
+  if (!(await el(page, (b) => !!(b._dw.state && b._dw.state.mode === 'versions')))) await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await fbq(page, '.drawer .vrow.top [data-act="ver-over"]').waitFor({ timeout: 10000 });
+  await fbq(page, '.drawer .vrow.top [data-act="ver-over"]').click();
+  await fbq(page, '.modal [data-act="ver-over-go"]').waitFor({ timeout: 5000 });
+  // meanwhile another person saves over it
+  const theirs = { members: [], items: {}, layout: { nodes: {}, note: 'theirs' } };
+  await ws(page, { type: 'functions_board/version_overwrite', label: garage, version_id: v.id, snapshot: theirs, print: 'theirs' });
+  await fbq(page, '.modal textarea[name="vdesc"]').fill('mine');
+  await fbq(page, '.modal [data-act="ver-over-go"]').click();
+  const said = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.aval'); return x && /saved over/.test(x.textContent) ? x.textContent : null; }), 8000).catch(() => null);
+  const kept = await ws(page, { type: 'functions_board/version_get', label: garage, version_id: v.id });
+  check('0.37.1 a third review (23): an older Save over is refused and said (it wrote over the other person\'s), theirs kept, description untouched', !!said && kept.print === 'theirs' && kept.snapshot.layout.note === 'theirs' && (kept.desc || '') === '', { said, print: kept.print, desc: kept.desc });
+  await ctx.close();
+});
+test('0.37.1 a third review: Replace says what it couldn\'t look through: a scene\'s config, the list of dashboards', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/scene\/config/, /lovelace\/dashboards\/list/];
+  await setMode(page, 'full');
+  await repNew(fake);
+  // a scene made in the editor, whose config read fails; and the list of dashboards refused
+  await fake.setState('scene.fb_evening', 'unknown', { friendly_name: 'Evening', id: 'fbscene1', entity_id: ['cover.garage_door'] });
+  fake.sceneCfgs = { fbscene1: { id: 'fbscene1', name: 'Evening', entities: { 'cover.garage_door': { state: 'closed' } } } };
+  fake.faults = [{ how: 'dropped', on: (k, m) => k === 'api' && m.method === 'GET' && m.path === 'config/scene/config/fbscene1' }, { how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'lovelace/dashboards/list' }];
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'home' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const man = await el(page, (b) => (b._rep.plan.manual || []).map((x) => [x.kind, x.id, x.reason]));
+  const lookedDefault = fake.calls.some((c) => c.kind === 'ws' && c.type === 'lovelace/config' && (c.msg.url_path == null));
+  check('0.37.1 a third review (29): a scene whose config couldn\'t be read is listed as not read (it was taken for YAML, or passed over), and so is the list of dashboards; the default dashboard is still looked through',
+    man.some(([k, id, why]) => k === 'scene' && id === 'scene.fb_evening' && why === 'unread') && man.some(([k, id, why]) => k === 'dashboard' && id === 'dash:list' && why === 'unread') && lookedDefault, { man, lookedDefault });
   await ctx.close();
 });

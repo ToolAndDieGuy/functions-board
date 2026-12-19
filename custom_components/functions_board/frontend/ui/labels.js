@@ -279,7 +279,7 @@ export const labelsPart = {
           say += `<div class="dwarn" role="note"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('lm_merge_areas', areas.length, { from: u.name, into: into.name, list: names.slice(0, 5).join(', ') + (names.length > 5 ? ', …' : '') }))}</p></div></div>`;
         }
       }
-      const body = pick + say + this._lmRefsHtml(u);
+      const body = pick + say + this._lmRefsHtml(u) + this._snapFreshNote();
       const why = blocked || (!into ? T('lm_merge_why') : '');
       const foot = dialogFoot({ cancel: 'cancel', primary: { act: 'lm-merge-go', icon: 'mdi:call-merge', text: into ? T('lm_merge_go', { into: into.name }) : T('lm_merge'), disabled: !!why || g.busy }, reason: why });
       return { body, foot, title: T('lm_merge_title', { name: esc(u.name) }), lead: esc(this._lmCounts(u)), help: 'labels#merging-labels' };
@@ -320,23 +320,25 @@ export const labelsPart = {
     // ---- the writes: each a recorder's, one Undo step
     // (0.36.1, B14) n: how many changes were planned; a part done says so (how many, and why it stopped), and its Undo
     // takes back what was done
-    async _lmWrite(text, n, fn) {
+    // fresh (0.37.1, N09): a merge or a delete takes a snapshot of now first (its cause)
+    async _lmWrite(text, n, fn, fresh) {
       const g = this._lm;
       if (!g || g.busy) return false;
       g.busy = true; g.err = '';
       this._lmDraw();
       const rec = this._rec();
-      let ok = true, err = '';
+      let ok = true, err = '', snapSaid = '';
       try {
         await this._w.ready('labels', 'organise');
+        if (fresh) snapSaid = await this._snapFresh(fresh);
         await fn(rec);
       } catch (e) { ok = false; err = errText(e); if (this._lm === g) g.err = err; }
       const done = rec.steps.length;
       if (done) {
         const refresh = async () => { this._store.changed('reg'); await this._ha.quiet(this._loadRegistries(), 'reading the registries again after a label change is undone or redone'); if (this._lm) this._lmDraw(); };
         const stepText = ok ? text : T('lm_part_step', { text });
-        this._history(rec.step({ label: null, text: stepText, onUndo: refresh, onRedo: refresh }));
-        if (ok) this._toast(text, [{ text: T('undo'), fn: () => this._undo() }]);
+        this._keep(rec, { label: null, text: stepText, onUndo: refresh, onRedo: refresh });
+        if (ok) this._toast([text, snapSaid].filter(Boolean).join(' '), [{ text: T('undo'), fn: () => this._undo() }]);
         else {
           if (this._lm === g) g.err = T('lm_part', { text, done, n, err });
           this._toast(T('lm_part', { text, done, n, err }), [{ text: T('lm_undo_done'), fn: () => this._undo() }]);
@@ -370,7 +372,7 @@ export const labelsPart = {
         const intoFn = !!this._lmFnState(into);
         for (const id of ids) { const h = holderOf(id); await rec.relabel(h.reg, h.id, intoFn && h.reg === 'area' ? [] : [into], [from]); }
         await rec.registry('label', 'delete', { label_id: from });
-      });
+      }, 'labels.merge');
       if (ok && this._lm === g) this._lmGo('one', into);
     },
     async _lmDeleteGo() {
@@ -378,7 +380,7 @@ export const labelsPart = {
       if (!g) return;
       const lid = g.lid, u = await this._lmReady(lid);
       if (!u || u.n || this._lm !== g) return;
-      const ok = await this._lmWrite(T('lm_del_step', { name: u.name }), 1, (rec) => rec.registry('label', 'delete', { label_id: lid }));
+      const ok = await this._lmWrite(T('lm_del_step', { name: u.name }), 1, (rec) => rec.registry('label', 'delete', { label_id: lid }), 'labels.delete');
       if (ok && this._lm === g) this._lmGo('list');
     },
     async _lmOff() {
@@ -416,7 +418,7 @@ export const labelsPart = {
       this._save(); this._renderList();
       const rec = this._rec();
       rec.note({ now: async () => this._data.functions.includes(lid), before: false, after: true, undo: async () => this._takeOff(lid), redo: async () => { if (!this._data.functions.includes(lid)) this._data.functions.push(lid); this._save(); } });
-      this._history(rec.step({ label: null, text: T('add_as_functions', { count: P('n_labels', 1) }) }));
+      this._keep(rec, { label: null, text: T('add_as_functions', { count: P('n_labels', 1) }) });
       this._toast(T('lm_fn_made', { name: this._lmName(lid) }), [{ text: T('undo'), fn: () => this._undo() }]);
       if (this._lm) this._lmDraw();
     },

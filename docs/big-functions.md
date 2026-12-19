@@ -181,6 +181,8 @@ board answering:
   one again after something that doesn't move its boxes, is immediate.
 
 A usual function never notices any of this: it is laid out at once, as ever. If your browser can't run the board's
-worker, big functions are laid out on the page as before; nothing else changes.
+worker, big functions are laid out on the page as before; nothing else changes. A layout the worker hasn't finished in
+90 seconds is given up there (the board notes it in the browser's console and in the Diagnostics file), and from then
+on big functions are laid out on the page.
 
 Still worked out on the page: Auto-arrange in a function that has frames, and folding a section.

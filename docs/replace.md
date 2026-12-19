@@ -65,7 +65,7 @@ With the options:
 As soon as both are picked, the board looks by itself ("Scanning automations, scripts and helpers…") and lists:
 
 - **Changed for you**: each automation, script, scene and helper it will change, with how many occurrences, and a tick
-  to leave one out. An entity's id is replaced wherever it is written: in a template, and in a message's own words too.
+  to leave one out ([Choose places…](#choosing-places) leaves out single places). An entity's id is replaced wherever it is written: in a template, and in a message's own words too.
 - **On the board**: what moves on the board: function labels, board layouts (the box keeps its place) and saved checks
   that name the old one.
 - **To change by hand**: what the board can't change: items defined in YAML, Node-RED flows, dashboard cards, and
@@ -73,6 +73,28 @@ As soon as both are picked, the board looks by itself ("Scanning automations, sc
   would become one with different values, like a scene that sets both lights, each its own way: replacing would lose
   one of them, so you decide which stays.
 - The boxes' places, Edit's pinned values, the function editor's presets and sections follow the replacement too.
+
+## Choosing places
+
+By default the new one takes the old one's place everywhere. To keep the old one in some places (a device that takes
+over part of another's work, say), press **Choose places…** above the list. The dialog lists every place each item uses
+the old one: which trigger, condition or action, in the words Versions uses for it, and what of it (its entity, its
+device, a template or a message). Untick the places that should keep the old one; **Tick all** and **Tick none** do the
+whole list. **Done** takes your choice into the list ("2 of 3 places" beside an item); **Cancel** leaves it as it was.
+An item with every place unticked is left out, as if you had unticked it in the list; ticking it there again ticks all
+its places.
+
+Some choices would make two entries one: a scene's two entities, the old one and the new, each with its own settings,
+where renaming one and not its settings leaves both under one name with different values. **Done** refuses such a
+choice and says which item and entity; tick both places or neither. **Replace** works the choice out again before
+anything is done, and refuses it the same way.
+
+When the replacement is in part (a place or an item left out), the old one is still in use, so the board's layouts and
+saved checks keep it, and **Take the old one's label off** doesn't apply: the old one stays in its functions.
+
+The board's layouts and saved checks are changed as they are when Replace writes, not as they were when it looked: a
+box moved or a check added on another board meanwhile is kept, with the new one in it. Undo and Redo take back or
+make again only what is still as they left it.
 
 ## Replacing
 
@@ -86,8 +108,16 @@ some places and not others is worse than one not done. If Home Assistant refuses
 alone, what was changed is one step for Undo, and the function's layout and saved checks stay as they were, so the board
 doesn't name the new one where Home Assistant still uses the old.
 
-**Undo** puts everything back: configs, helper settings and labels. The [snapshot](snapshots.md) taken before the
-session's first change has it all too.
+**Undo** puts everything back: configs, helper settings and labels, and the function's layout and saved checks, also
+when those were all it changed. Replace also takes a
+[snapshot](snapshots.md) of how things are just before it changes anything, and its message says when; if that can't be
+taken, nothing is changed.
+
+**What couldn't be read.** If Home Assistant doesn't answer for an automation, a helper or a dashboard while Replace
+looks through them, it isn't passed over: it's listed under **To change by hand** as "couldn't be read just now", since
+it may use what you're replacing. Scan again to look once more. Every helper is asked about, however many there are.
+A scene whose config couldn't be read is listed the same way (never taken for one set up in YAML), and so is the list
+of your dashboards if it couldn't be read: the default dashboard is still looked through.
 
 ## What it can't change
 

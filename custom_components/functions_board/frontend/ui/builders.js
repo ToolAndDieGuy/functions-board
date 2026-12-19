@@ -1,4 +1,4 @@
-import { AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, btn, cleanAutoRecipe, cleanNotify, dialog, dialogFoot, errText, esc, generateAutoRecipe, leftOpenStates, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, seg, slugify, toList, applyChanges } from '../lib/index.js';
+import { isIdentity, AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, btn, cleanAutoRecipe, cleanNotify, dialog, dialogFoot, errText, esc, generateAutoRecipe, leftOpenStates, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, seg, slugify, toList, applyChanges } from '../lib/index.js';
 
 const galleryItems = () => [
   { cat: 'notify', act: 'nb-new', kind: 'notify', icon: 'mdi:bell-ring-outline', title: T('nb_button'), desc: T('rcp_d_notify'), badge: 'script' },
@@ -314,24 +314,34 @@ export const buildersPart = {
       let r;
       try { r = await applyChanges(rec, [{ dom: 'script', id: oid, on: before, to: cfg, name: b.name }]); } catch (e) { val.textContent = T('nb_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       const refused = this._applyWhy(r);
-      if (refused) { val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
+      // (0.37.1, N29) refused with something possibly written (no answer came): that is an undo step all the same
+      if (refused) { this._keep(rec, { label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }), onUndo: () => { this._store.changed('cfg:'); } }); val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
       setSpec(spec);
       let labelled = null;
-      if (!b.oid) labelled = await this._bldLabel(key, label);
+      // (0.37.1b6) labelled in the same change set: Undo takes the label off with the script, Redo puts it on the script
+      // made again (found by who it is: the script's own id)
+      if (!b.oid) labelled = await this._bldLabel(rec.entity((x) => x.platform === 'script' && String(x.unique_id) === oid, key), label, rec);
       this._closeModal();
       this._bld = null;
-      this._history(rec.step({
+      this._keep(rec, {
         label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }),
         onUndo: () => { this._store.changed('cfg:'); setSpec(had); },
-        onRedo: async () => { if (!before) await this._bldLabel(key, label); setSpec(spec); },
-      }));
+        onRedo: () => { this._store.changed('cfg:'); setSpec(spec); },
+      });
       this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     // (0.22.0: once Home Assistant has its registry entry, through the write gateway's find)
-    async _bldLabel(key, label) {
-      if (!(await this._w.find((x) => x.entity_id === key, 10000))) return false;
+    // (0.37.1, a third review: 18) only once the registry entry there is the one just made (mine: its owner, a config
+    // entry or the script's own id), never whatever has that entity id
+    // (0.37.1b6, one undo path) in the change set rec: t is a target (rec.entity(), rec.made()), the one entity just made
+    // found by who it is, each time it is labelled (Redo makes it again, maybe under another id), or an entity id found
+    // already. False when it never appeared
+    async _bldLabel(t, label, rec) {
       for (let i = 0; i < 3; i++) {
-        try { await this._label(key, label, true, true); return true; } catch (e) { await this._clock.pause(300); }
+        try { await this._label(t, label, true, true, rec); return true; } catch (e) {
+          if (e && (e.code === 'gone' || e.code === 'no_snapshot')) return false;
+          await this._clock.pause(300);
+        }
       }
       return false;
     },
@@ -517,10 +527,10 @@ export const buildersPart = {
       try {
         const r = await applyChanges(rec, [{ dom: 'automation', id: oid, on: before, to: Object.assign({ id: oid }, cfg), name: b.name }]);
         const refused = this._applyWhy(r);
-        if (refused) { val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
+        if (refused) { this._keep(rec, { label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }), onUndo: () => { this._store.changed('cfg:'); } }); val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
         if (!key) {
           key = await this._arFind(oid);
-          labelled = key ? await this._bldLabel(key, label) : false;
+          labelled = key ? await this._bldLabel(rec.entity((x) => isIdentity(x, 'automation', 'automation', oid), key), label, rec) : false;
         }
         if (key) {
           const LL = this._layout(label);
@@ -538,17 +548,17 @@ export const buildersPart = {
         if (r) LL.builders[finalKey] = r; else delete LL.builders[finalKey];
         this._save();
       };
-      this._history(rec.step({
+      this._keep(rec, {
         label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }),
         onUndo: () => { this._store.changed('cfg:'); setRecipe(had); },
-        onRedo: async () => { if (finalKey && !before) await this._bldLabel(finalKey, label); setRecipe({ kind: b.kind, spec }); },
-      }));
+        onRedo: () => { this._store.changed('cfg:'); setRecipe({ kind: b.kind, spec }); },
+      });
       this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     // the automation a recipe just wrote, by its id: its state once Home Assistant has it, else its registry entry; never a
     // guess from its name, which can be another automation's (0.16.2: that one was labelled and taken for the recipe's)
     async _arFind(oid) {
-      const e = await this._w.find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid), 6000);
+      const e = await this._w.find((x) => isIdentity(x, 'automation', 'automation', oid), 6000);
       return e ? e.entity_id : null;
     },
     // an entity id no automation has, for a recipe tried before it's saved (0.16.2: tried under a name that was taken,

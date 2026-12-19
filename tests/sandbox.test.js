@@ -371,6 +371,11 @@ const st = (sb, id) => (sb.get(id) || {}).state;
 
   // ---- effects and durations
   check('durations: seconds, HH:MM:SS, HH:MM, objects', durMs(90) === 90000 && durMs('00:10:00') === 600000 && durMs('1:30') === 5400000 && durMs({ minutes: 2, seconds: 5 }) === 125000);
+  // (0.37.1b5) a date and a time written short ("7:05"): kept as Home Assistant keeps it
+  check('0.37.1b5 input_datetime.set_datetime with a date and "7:05" keeps 2026-03-01 07:05:00',
+    sbxEffect('input_datetime', 'set_datetime', S('2026-01-01 00:00:00', { has_date: true, has_time: true }), { date: '2026-03-01', time: '7:05' })[0] === '2026-03-01 07:05:00'
+    && sbxEffect('input_datetime', 'set_datetime', S('2026-01-01 00:00:00', { has_date: true, has_time: true }), { date: '2026-03-01', time: '17:05:09' })[0] === '2026-03-01 17:05:09',
+    sbxEffect('input_datetime', 'set_datetime', S('2026-01-01 00:00:00', { has_date: true, has_time: true }), { date: '2026-03-01', time: '7:05' }));
   check('effects: number clamps to its range, select cycles, lock, cover position', sbxEffect('input_number', 'set_value', S('5.0', { min: 0, max: 10 }), { value: 40 })[0] === '10.0'
     && sbxEffect('input_number', 'increment', S('5.0', { min: 0, max: 10, step: 1 }), {})[0] === '6.0'
     && sbxEffect('input_select', 'select_next', S('c', { options: ['a', 'b', 'c'] }), {})[0] === 'a' && sbxEffect('lock', 'unlock', S('locked'), {})[0] === 'unlocked'
@@ -428,7 +433,9 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const sb = make(live2, ASK);
     await sb.start(); await sb.userSet('input_boolean.go', 'on');
     const askText = sb.asks[0];
-    const withAns = cleanCheck({ id: 'c3', name: 'Porch at sunset', at: at('20:00'), start: {}, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }],
+    // (0.37.1, a fourth review: 25) what its trigger listens to captured, as the board records it: not captured, what
+    // it was before (the home's now) could have decided whether it ran
+    const withAns = cleanCheck({ id: 'c3', name: 'Porch at sunset', at: at('20:00'), start: { 'input_boolean.go': { state: 'off' } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }],
       answers: [{ key: 'automation.sunset', text: askText, value: true }], expect: [{ k: 'state', id: 'light.porch', state: 'on' }] });
     const r5 = await runCheck(withAns, o2);
     check('checks: the answers given when it was saved are given again', !!askText && r5.ok && !r5.unsure, { askText, r5: r5.res, unsure: r5.unsure });
@@ -696,9 +703,9 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       { id: 'automation.boot', cfg: { triggers: [{ trigger: 'homeassistant', event: 'start' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } }];
     const c = lib.cleanCheck({ id: 'c1', at: at('20:00'), steps: [{ op: 'press', key: lib.sbxPressKey(btn) }, { op: 'set', id: 'light.lamp', state: null, attrs: { brightness: 10 } }, { op: 'ha', event: 'start' }, { op: 'shell' }],
       expect: [{ k: 'state', id: 'light.desk', state: 'on' }, { k: 'state', id: 'light.porch', state: 'on' }] });
-    check('0.11.1 checks keep a press, an attribute set and Home Assistant starting (and drop what they don\'t know)', !!c && c.steps.map((x) => x.op).join() === 'press,set,ha' && c.steps[1].attrs.brightness === 10 && c.steps[1].state === null, c);
+    check('0.11.1 checks keep a press, an attribute set and Home Assistant starting (and drop what they don\'t know, 0.37.2: marking the check)', !!c && c.steps.map((x) => x.op).join() === 'press,set,ha' && c.steps[1].attrs.brightness === 10 && c.steps[1].state === null && c.cut.join() === 'unknown', c);
     const r = await runCheck(c, { states: { 'light.desk': S('off'), 'light.porch': S('off'), 'light.lamp': S('on', { brightness: 200 }) }, items, tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
-    check('0.11.1 ... and replay them: the button, the restart, the attribute', r.ok && r.log.some((e) => e.kind === 'state' && e.key === 'light.lamp'), r.res);
+    check('0.11.1 ... and replay them: the button, the restart, the attribute (0.37.2: all as expected, and unsure for the step it dropped)', r.res.every((x) => x.ok) && !r.ok && /doesn.t know/.test(r.unsure) && r.log.some((e) => e.kind === 'state' && e.key === 'light.lamp'), r);
   }
 
   // ---- 0.11.1 zones: triggers and conditions on a person's state
@@ -1475,3 +1482,155 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   }
 
 })().catch((e) => check('the sandbox tests ran to the end', false, String(e && e.stack || e)));
+
+// ---- 0.37.2: a check is a pass only when it is the whole check, replayed on what it captured
+(async () => {
+  const lib = require('./lib/board-lib');
+  const base = { id: 'n1', at: 1000, start: { 'light.a': { state: 'off' } }, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.a', state: 'off' }] };
+  // (N13) a value too long to keep is cut, and the cut kept
+  const long = lib.cleanCheck(Object.assign({}, base, { steps: [{ op: 'mqtt', topic: 'a/b', payload: 'x'.repeat(4001) }] }));
+  check('N13 an MQTT payload over 4,000 characters: cut, and the check marked (it passed altered, with no mark)', long.steps[0].payload.length === 4000 && (long.cut || []).join() === 'value', long.cut);
+  const ok = lib.cleanCheck(Object.assign({}, base, { steps: [{ op: 'mqtt', topic: 'a/b', payload: 'x'.repeat(4000) }] }));
+  check('N13 ... at exactly the limit, nothing is marked; a long name is only a name', !ok.cut && !lib.cleanCheck(Object.assign({}, base, { name: 'n'.repeat(500) })).cut, ok.cut);
+  check('N13 ... a state, a topic, an answer and an expectation too', ['state', 'topic', 'answer', 'expect'].every((w) => {
+    const c = w === 'state' ? Object.assign({}, base, { start: { 'light.a': { state: 's'.repeat(256) } } }) : w === 'topic' ? Object.assign({}, base, { steps: [{ op: 'mqtt', topic: 't'.repeat(256), payload: '' }] })
+      : w === 'answer' ? Object.assign({}, base, { answers: [{ key: 'automation.x', text: 'q'.repeat(501), value: true }] }) : Object.assign({}, base, { expect: [{ k: 'state', id: 'light.a', state: 'e'.repeat(256) }] });
+    const x = lib.cleanCheck(c);
+    return x && (x.cut || []).includes('value');
+  }));
+  // (N14) a step or an expectation it doesn't know
+  const future = lib.cleanCheck(Object.assign({}, base, { steps: [{ op: 'future_op' }, { op: 'advance', ms: 10 }], expect: [{ k: 'state', id: 'light.a', state: 'off' }, { k: 'future_k', id: 'light.a' }] }));
+  check('N14 a step and an expectation this board doesn\'t know: left out, and the check marked', future.steps.length === 1 && future.expect.length === 1 && (future.cut || []).join() === 'unknown', future);
+  const bad = lib.cleanCheck(Object.assign({}, base, { steps: [{ op: 'set', id: { not: 'an id' }, state: 'on' }, { op: 'advance', ms: 10 }] }));
+  check('N14 ... a malformed one too', (bad.cut || []).join() === 'unknown', bad);
+  const r = await lib.runCheck(future, { states: { 'light.a': S('off') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  check('N14 ... replayed, it is unsure (never a pass), and says why', !r.ok && /doesn.t know/.test(r.unsure), r.unsure);
+  // (N23) an expectation about a state it never captured passes on the live state: unsure now
+  const nocap = lib.cleanCheck({ id: 'n2', at: 1000, start: {}, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.b', state: 'on' }] });
+  const r2 = await lib.runCheck(nocap, { states: { 'light.b': S('on') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  check('N23 a state it never captured, read (here by its expectation): unsure, naming it (it passed on the home as it is now)', r2.res[0].ok && !r2.ok && /light\.b/.test(r2.unsure) && r2.gaps.some((g) => g.why === 'uncaptured'), r2);
+  const cap = lib.cleanCheck({ id: 'n3', at: 1000, start: { 'light.b': { state: 'on' } }, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.b', state: 'on' }] });
+  const r3 = await lib.runCheck(cap, { states: { 'light.b': S('off') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  check('N23 ... captured: from the check\'s own state, a pass', r3.ok, r3);
+  const setIt = lib.cleanCheck({ id: 'n4', at: 1000, start: {}, steps: [{ op: 'set', id: 'light.b', state: 'on' }], expect: [{ k: 'state', id: 'light.b', state: 'on' }] });
+  const r4 = await lib.runCheck(setIt, { states: { 'light.b': S('off') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  check('N23 ... set by the check itself, though read before it was: a pass', r4.ok, r4);
+  // (0.37.1, a review: R10) read by a condition before the check set it: the live state decided it, whichever it is
+  const r10 = { id: 'n10', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }, { op: 'set', id: 'light.a', state: 'off' }], expect: [{ k: 'ran', id: 'automation.r10' }] };
+  const o10 = (live) => ({ states: { 'switch.s': S('off'), 'light.a': S(live) }, items: [{ id: 'automation.r10', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], conditions: [{ condition: 'state', entity_id: 'light.a', state: 'on' }], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  const r10on = await lib.runCheck(lib.cleanCheck(r10), o10('on')), r10off = await lib.runCheck(lib.cleanCheck(r10), o10('off'));
+  // (0.37.1, a third review) a value the second run's turn doesn't move across the line (7 then 8, above 5): the
+  // condition's own read before the check set it still makes it unsure, where running it again shows nothing
+  const r10n = { id: 'n10n', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }, { op: 'set', id: 'sensor.t', state: '3' }], expect: [{ k: 'ran', id: 'automation.r10n' }] };
+  const o10n = { states: { 'switch.s': S('off'), 'sensor.t': S('7') }, items: [{ id: 'automation.r10n', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], conditions: [{ condition: 'numeric_state', entity_id: 'sensor.t', above: 5 }], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' };
+  const r10n1 = await lib.runCheck(lib.cleanCheck(r10n), o10n);
+  // (0.37.1, a fourth review: 25) a trigger "from 20 to 25" on a sensor it never captured: whatever the home's value
+  // now, the check is unsure (18 and 21 passed: turned to 19 and 22 once, the run never showed it hung on 20)
+  const r25 = { id: 'n25', at: 1000, start: {}, steps: [{ op: 'set', id: 'sensor.temp', state: '25' }], expect: [{ k: 'notran', id: 'automation.a25' }] };
+  const o25 = (live, trig) => ({ states: { 'sensor.temp': S(live) }, items: [{ id: 'automation.a25', cfg: { triggers: [trig], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  const fromTo = { trigger: 'state', entity_id: 'sensor.temp', from: '20', to: '25' };
+  const got25 = [];
+  for (const live of ['18', '19', '20', '21']) got25.push([live, await lib.runCheck(lib.cleanCheck(r25), o25(live, fromTo))]);
+  check('0.37.1 a fourth review (25): a trigger\'s "from" on a state it never captured: unsure whatever it is now (18 and 21 were a pass)', got25.every(([, r]) => !r.ok && r.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes('sensor.temp'))), got25.map(([l, r]) => [l, r.ok, r.unsure]));
+  // a number crossing a line, and a state of many values set to what it may be already
+  const above = await lib.runCheck(lib.cleanCheck(r25), o25('30', { trigger: 'numeric_state', entity_id: 'sensor.temp', above: 22 }));
+  const many = await lib.runCheck(lib.cleanCheck(Object.assign({}, r25, { steps: [{ op: 'set', id: 'select.mode', state: 'away' }] })), Object.assign(o25('0', { trigger: 'state', entity_id: 'select.mode', to: 'away' }), { states: { 'select.mode': S('away') } }));
+  check('0.37.1 a fourth review (25): ... a number crossing a line, and a state of many values: unsure too', !above.ok && !many.ok && above.gaps.some((g) => g.why === 'uncaptured') && many.gaps.some((g) => g.why === 'uncaptured'), { above: above.unsure, many: many.unsure });
+  // captured, it is the check's own: a pass, and set with nothing listening, a pass too
+  const cap25 = await lib.runCheck(lib.cleanCheck(Object.assign({}, r25, { start: { 'sensor.temp': { state: '18' } } })), o25('20', fromTo));
+  const blind = await lib.runCheck(lib.cleanCheck({ id: 'n25b', at: 1000, start: { 'sensor.temp': { state: '18' } }, steps: [{ op: 'set', id: 'light.b', state: 'on' }], expect: [{ k: 'state', id: 'light.b', state: 'on' }, { k: 'notran', id: 'automation.a25' }] }), Object.assign(o25('20', fromTo), { states: { 'sensor.temp': S('20'), 'light.b': S('off') } }));
+  check('0.37.1 a fourth review (25): ... captured, a pass; set with no trigger listening, a pass', cap25.ok && blind.ok, { cap: cap25.unsure, blind: blind.unsure });
+  check('R10 ... a number the second run doesn\'t move across the line: still unsure, by the condition\'s read before the check set it', !r10n1.ok && r10n1.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes('sensor.t')), r10n1.gaps);
+  check('R10 a state a condition read before the check set it: unsure, the home on or off (it passed, with the light on now)', !r10on.ok && !r10off.ok && [r10on, r10off].every((r) => r.gaps.some((g) => g.why === 'uncaptured' && g.ids.includes('light.a'))), { on: [r10on.ok, r10on.gaps], off: [r10off.ok, r10off.gaps] });
+  // (N11) whole states: a set marked whole replaces its attributes
+  const whole = lib.cleanCheck({ id: 'n5', at: 1000, start: { 'light.c': { state: 'on', attributes: { brightness: 9 } } }, steps: [{ op: 'set', id: 'light.c', state: 'off', attrs: {}, whole: true }], expect: [{ k: 'state', id: 'light.c', state: 'off' }] });
+  check('N11 a whole state keeps whole (and its empty attributes) when a check is cleaned', whole.steps[0].whole === true && JSON.stringify(whole.steps[0].attrs) === '{}', whole.steps[0]);
+})();
+
+// ---- 0.37.2: replay from history uses only what the recorder shows, and says what it doesn't
+(async () => {
+  const lib = require('./lib/board-lib');
+  const { sbxHistory, sbxCompare, sbxDoStep } = lib;
+  const from = Date.parse('2026-11-20T23:00:00Z'), to = from + 3600e3, s = (ms) => (from + ms) / 1000, M = 60e3;
+  // (N10) its first row is after the start: it starts unknown, and that row is a change
+  const late = sbxHistory({ 'binary_sensor.door': [{ s: 'on', a: {}, lu: s(5e3) }] }, { inputs: ['binary_sensor.door'], outputs: [], autos: [], from, to });
+  check('N10 first recorded after the start: it starts unknown (not on), and its first row is a change at its time', late.start['binary_sensor.door'].state === 'unknown' && late.known['binary_sensor.door'] === 'late'
+    && JSON.stringify(late.steps.slice(0, 2).map((x) => [x.op, x.ms || x.state])) === JSON.stringify([['advance', 5e3], ['set', 'on']]) && late.n === 1, late);
+  const atStart = sbxHistory({ 'binary_sensor.door': [{ s: 'on', a: {}, lu: s(0) }, { s: 'off', lu: s(M) }] }, { inputs: ['binary_sensor.door'], outputs: [], autos: [], from, to });
+  check('N10 ... a row at the start is the start, not a change', atStart.start['binary_sensor.door'].state === 'on' && atStart.known['binary_sensor.door'] === 'yes' && atStart.n === 1, atStart);
+  const none = sbxHistory({}, { inputs: ['binary_sensor.gone'], outputs: ['light.out'], autos: ['automation.a'], from, to });
+  check('N12 nothing recorded: known as none, an input unknown at the start', none.known['binary_sensor.gone'] === 'none' && none.known['light.out'] === 'none' && none.start['binary_sensor.gone'].state === 'unknown', none);
+  // (N11) a change is the whole state: an attribute that went is gone
+  const attrs = sbxHistory({ 'light.l': [{ s: 'on', a: { brightness: 42 }, lu: s(0) }, { s: 'off', a: {}, lu: s(M) }] }, { inputs: ['light.l'], outputs: [], autos: [], from, to });
+  const eng = new Sandbox({ states: { 'light.l': Object.assign({ last_changed: new Date(from).toISOString() }, attrs.start['light.l']) }, items: [], now: from, tz: 'UTC', tpl: async () => ({ ok: false }), ask: async () => true, name: (x) => x });
+  await eng.start();
+  for (const st of attrs.steps) await sbxDoStep(eng, st);
+  check('N11 replayed, a change to a state with no attributes leaves none (brightness stayed when they were merged)', eng.get('light.l').state === 'off' && !('brightness' in eng.get('light.l').attributes), eng.get('light.l'));
+  // (N12) an output or automation not recorded is never "the same"
+  const cmp = sbxCompare(none, []);
+  check('N12 an output and an automation with no rows: not recorded, not the same (an empty comparison said "the same")', cmp.length === 2 && cmp.every((x) => x.same === null && x.recorded === false), cmp);
+  // a cut replay is compared only as far as it went
+  const many = { 'binary_sensor.m': [{ s: 'off', lu: s(0) }].concat(Array.from({ length: 6 }, (_, i) => ({ s: i % 2 ? 'off' : 'on', lu: s((i + 1) * M) }))), 'light.out': [{ s: 'off', lu: s(0) }, { s: 'on', lu: s(2 * M) }, { s: 'off', lu: s(50 * M) }] };
+  const cut = sbxHistory(many, { inputs: ['binary_sensor.m'], outputs: ['light.out'], autos: [], from, to, max: 3 });
+  check('N12 cut at 3 changes: compared only up to the third (the light going off at 50 minutes, after it, isn\'t expected)', cut.cut && cut.until === from + 3 * M && JSON.stringify(cut.real['light.out'].map((x) => x.s)) === '["on"]', cut);
+})();
+
+// ---- 0.37.1, a third review: saved checks and replay that hung on the home as it is now
+(async () => {
+  const lib = require('./lib/board-lib');
+  const o = (live, items) => ({ states: live, items, tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  // (25) a captured switch toggles a light it didn't capture; expect it on
+  const tog = lib.cleanCheck({ id: 't1', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }], expect: [{ k: 'state', id: 'light.a', state: 'on' }] });
+  const togItems = [{ id: 'automation.tog', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], actions: [{ action: 'light.toggle', target: { entity_id: 'light.a' } }] } }];
+  const t1 = await lib.runCheck(tog, o({ 'switch.s': S('off'), 'light.a': S('off') }, togItems));
+  const t2 = await lib.runCheck(tog, o({ 'switch.s': S('off'), 'light.a': S('on') }, togItems));
+  // a counter it didn't capture, incremented; expect 2
+  const inc = lib.cleanCheck({ id: 't2', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }], expect: [{ k: 'state', id: 'counter.c', state: '2' }] });
+  const incItems = [{ id: 'automation.inc', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.c' } }] } }];
+  const c1 = await lib.runCheck(inc, o({ 'switch.s': S('off'), 'counter.c': S('1', { step: 1 }) }, incItems));
+  // a light it didn't capture, set on by the check, a trigger from off to on
+  const from = lib.cleanCheck({ id: 't3', at: 1000, start: {}, steps: [{ op: 'set', id: 'light.a', state: 'on' }], expect: [{ k: 'ran', id: 'automation.from' }] });
+  const fromItems = [{ id: 'automation.from', cfg: { triggers: [{ trigger: 'state', entity_id: 'light.a', from: 'off', to: 'on' }], actions: [] } }];
+  const f1 = await lib.runCheck(from, o({ 'light.a': S('off') }, fromItems));
+  // captured: a plain pass, run once more (nothing it didn't capture to turn)
+  const capd = lib.cleanCheck({ id: 't4', at: 1000, start: { 'switch.s': { state: 'off' }, 'light.a': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }], expect: [{ k: 'state', id: 'light.a', state: 'on' }] });
+  const k1 = await lib.runCheck(capd, o({ 'switch.s': S('off'), 'light.a': S('on') }, togItems));
+  const unc = (r, id) => !r.ok && r.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes(id));
+  check('0.37.1 a third review (25): an outcome that hangs on a state it didn\'t capture (a toggle, a count, a trigger\'s from) is unsure, the home either way (it passed or failed with no doubt said); captured, a pass',
+    unc(t1, 'light.a') && unc(t2, 'light.a') && unc(c1, 'counter.c') && unc(f1, 'light.a') && k1.ok, { t1: [t1.ok, t1.gaps], t2: [t2.ok, t2.gaps], c1: [c1.ok, c1.gaps], f1: [f1.ok, f1.gaps], k1: [k1.ok, k1.gaps] });
+  // (32) a time no date can hold: said for that check, the next one still runs
+  const res = [];
+  for (const at of [1e20, -1e20, 0]) {
+    const c = lib.cleanCheck({ id: 'tt', at, start: { 'light.a': { state: 'off' } }, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.a', state: 'off' }] });
+    try { const r = await lib.runCheck(c, o({ 'light.a': S('off') }, [])); res.push(r.ok ? 'ok' : r.gaps.some((g) => g.why === 'time') ? 'time' : 'other'); } catch (e) { res.push('threw'); }
+  }
+  check('0.37.1 a third review (32): a check\'s time out of range either way is said for it (it threw RangeError); the epoch runs', res.join() === 'time,time,ok', res);
+})();
+(async () => {
+  const { sbxHistory, sbxCompare } = require('./lib/board-lib');
+  // (26) a late first row whose last run is inside the period: a run, so an empty replay isn't "the same"
+  const id = 'automation.a';
+  const h = sbxHistory({ [id]: [{ s: 'on', lu: 110, a: { last_triggered: new Date(110000).toISOString() } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
+  const cmp = sbxCompare(h, []).find((r) => r.id === id);
+  // the same, agreeing so far but recorded only from later on: not "the same"
+  const h2 = sbxHistory({ [id]: [{ s: 'on', lu: 110, a: { last_triggered: new Date(90000).toISOString() } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
+  const cmp2 = sbxCompare(h2, []).find((r) => r.id === id);
+  // a run seen twice (two rows, one time) is one run
+  const h3 = sbxHistory({ [id]: [{ s: 'on', lu: 100, a: { last_triggered: null } }, { s: 'on', lu: 111, a: { last_triggered: new Date(110000).toISOString() } }, { s: 'on', lu: 112, a: { last_triggered: new Date(110000).toISOString() } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
+  check('0.37.1 a third review (26): a late first row\'s run in the period counts (an empty replay was "the same"); agreeing on a late one is "recorded part way", not the same; a run seen twice is one',
+    h.runs[id].length === 1 && cmp.same === false && cmp2.same === null && cmp2.recorded === 'partly' && h3.runs[id].length === 1, { runs: h.runs[id], cmp, cmp2, h3: h3.runs[id] });
+  // (0.37.1, a fourth review: 26) inside the first second: a run is told by its own time, never taken for the start
+  const iso = (ms) => new Date(ms).toISOString();
+  const runAt = (ms) => sbxHistory({ [id]: [{ s: 'on', lu: ms / 1000, a: { last_triggered: iso(ms) } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
+  const firsts = [100000, 100001, 100500, 101000, 101001].map((ms) => [ms, runAt(ms).runs[id].length, sbxCompare(runAt(ms), []).find((r) => r.id === id).same]);
+  const dup = sbxHistory({ [id]: [{ s: 'on', lu: 100.5, a: { last_triggered: iso(100500) } }, { s: 'on', lu: 100.6, a: { last_triggered: iso(100500) } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
+  check('0.37.1 a fourth review (26): a run at the start is the one before; at +1 ms, +0.5 s, +1 s and +1.001 s it is a run of the period, and an empty replay differs (at +0.5 s it was dropped, "the same")', firsts[0][1] === 0 && firsts.slice(1).every(([, n, same]) => n === 1 && same === false) && dup.runs[id].length === 1, { firsts, dup: dup.runs[id] });
+  // an input first seen half a second in: a change, from not known (it was the start, with a last_changed ahead of it,
+  // and no change)
+  const inAt = (ms) => sbxHistory({ 'input_boolean.x': [{ s: 'on', lu: ms / 1000 }] }, { inputs: ['input_boolean.x'], outputs: [], autos: [], from: 100000, to: 120000 });
+  const i0 = inAt(100000), i5 = inAt(100500);
+  check('0.37.1 a fourth review (26): ... an input first seen at +0.5 s is a change from not known; at the start it is the start', i0.start['input_boolean.x'].state === 'on' && i0.known['input_boolean.x'] === 'yes' && !i0.steps.some((s) => s.op === 'set') && i5.start['input_boolean.x'].state === 'unknown' && i5.known['input_boolean.x'] === 'late' && i5.steps.some((s) => s.op === 'set' && s.id === 'input_boolean.x' && s.state === 'on'), { i0: i0.start, i5: { start: i5.start, steps: i5.steps } });
+  // (27) an output with no rows starts unknown, not as it is today
+  const h4 = sbxHistory({}, { inputs: [], outputs: ['light.out'], autos: [], from: 100000, to: 120000 });
+  check('0.37.1 a third review (27): an output the recorder has nothing on starts unknown in the replay (it kept how it is today)', h4.start['light.out'] && h4.start['light.out'].state === 'unknown', h4.start);
+})();

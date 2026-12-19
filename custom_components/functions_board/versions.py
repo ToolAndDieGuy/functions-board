@@ -8,6 +8,14 @@ Making one active is done by the board, through Home Assistant's own config APIs
 Metadata and active pointers live in a small index store (.storage/functions_board.versions) while snapshot
 payloads live in per-function blob stores (.storage/functions_board.versions.<hash>), loaded on demand.
 Renaming a version or updating the active pointer rewrites only the lightweight index, never the blobs.
+
+Saving (0.37.1): a version's row and its snapshot are two files, so a save is done in an order that leaves a version
+whole whenever it stops. Each save writes its snapshot under a key of its own ("p" in the row; a row from before has
+none and its snapshot is under the version's id), with the snapshots already there untouched; then the list, pointing
+at it; and only then are the snapshots nothing points at any more let go. Stopped before the list is written, the
+list on the disk still points at what it did (an overwritten version is still the old one, name, fingerprint and
+contents together); stopped after, it points at the new one. Nothing is changed in memory until both are written, so
+a save that failed leaves nothing for a later write to publish. One lock holds every change to the list.
 """
 
 from __future__ import annotations
@@ -21,18 +29,36 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
 
 from .const import DOMAIN, MAX_VERSION_BYTES, MAX_VERSIONS, MAX_VERSIONS_BYTES, VERSION_DOMAINS
-from .storage import Kept
+from .storage import Kept, WriteFailed
 
 STORAGE_KEY = f"{DOMAIN}.versions"
 STORAGE_VERSION = 1
 
 # what a version says about itself; the snapshot is kept in its function's blob store
 META = ("id", "name", "desc", "at", "by", "size", "auto", "print")
+# ... and, kept with it but not handed out: "p", the key its snapshot is under in that store (0.37.1)
+KEPT = (*META, "p")
 
 
 def meta(version: dict[str, Any]) -> dict[str, Any]:
     """A version without its snapshot, for the list."""
     return {k: version.get(k) for k in META}
+
+
+def _row(version: dict[str, Any]) -> dict[str, Any]:
+    """A version's row as the list keeps it. (0.37.1, a third review: 31) a size that isn't a whole number of bytes,
+    as a list written by hand or damaged may have, counts as none (the totals add sizes up)."""
+    out = {k: version.get(k) for k in META}
+    if isinstance(out.get("size"), bool) or not isinstance(out.get("size"), int):
+        out["size"] = 0
+    if isinstance(version.get("p"), str) and version["p"]:
+        out["p"] = version["p"]
+    return out
+
+
+def _pkey(version: dict[str, Any]) -> str:
+    """Where a version's snapshot is in its function's store: its own key, or (one saved before 0.37.1) its id."""
+    return version.get("p") or version["id"]
 
 
 def snapshot_problem(snapshot: Any) -> str | None:
@@ -43,6 +69,10 @@ def snapshot_problem(snapshot: Any) -> str | None:
         json_bytes(snapshot)
     except (TypeError, ValueError, RecursionError):
         return "unserialisable snapshot"
+    # (0.37.1, a third review: 31) each field on its own: no items (a version from before) still has its members checked
+    members = snapshot.get("members")
+    if members is not None and (not isinstance(members, list) or any(not isinstance(m, str) for m in members)):
+        return "snapshot members must be a list of entity ids"
     items = snapshot.get("items")
     if items is None:
         return None
@@ -56,6 +86,20 @@ def snapshot_problem(snapshot: Any) -> str | None:
             return f"unsupported domain: {dom}"
         if "." not in key or key.split(".", 1)[0] != dom:
             return f"mismatched domain for {key}"
+        # (0.37.1, N26) each field what the board writes there, when it's there at all: a version from before may
+        # lack any of them (no "on": it says nothing of which automations were on), but never has one of another kind
+        if "cfg" in item and item["cfg"] is not None and not isinstance(item["cfg"], dict):
+            return f"bad config for {key}"
+        if "on" in item and not isinstance(item["on"], bool):
+            return f"bad on/off for {key}"
+        if "yaml" in item and not isinstance(item["yaml"], bool):
+            return f"bad yaml mark for {key}"
+        if "id" in item and item["id"] is not None and not isinstance(item["id"], str):
+            return f"bad id for {key}"
+        # (0.37.1, a review: N26) and a new one says what it holds: a config, or that it is set up in YAML (one with
+        # neither was a member left out of a version, which Make active then took for gone)
+        if item.get("cfg") is None and item.get("yaml") is not True:
+            return f"no config for {key}"
     return None
 
 
@@ -91,8 +135,9 @@ class Versions:
         raw = await self.store.read()
         out: dict[str, list[dict[str, Any]]] = {}
         migrated: dict[str, dict[str, dict[str, Any]]] = {}
-        if isinstance(raw, dict):
-            for label, vs in (raw.get("functions") or {}).items():
+        functions = raw.get("functions") if isinstance(raw, dict) else None
+        if isinstance(functions, dict):
+            for label, vs in functions.items():
                 if isinstance(label, str) and isinstance(vs, list):
                     keep: list[dict[str, Any]] = []
                     for v in vs:
@@ -100,7 +145,7 @@ class Versions:
                             continue
                         if isinstance(v.get("snapshot"), dict):
                             migrated.setdefault(label, {})[v["id"]] = v["snapshot"]
-                        keep.append(meta(v))
+                        keep.append(_row(v))
                     if keep:
                         out[label] = keep
         self.by_label = out
@@ -111,10 +156,24 @@ class Versions:
                     act[label] = {"id": a["id"], "print": a["print"]}
         self.active = act
         if migrated:
+            # (0.37.1, a third review: 30) put beside what the function's file already holds, never over it: a list that
+            # has both kinds of row (a backup put back over newer files, a repair that stopped) kept only the ones moved
+            # in. On a clash the file's own stays: it is what the list already pointed at. Read again, it is the same.
             for label, snaps in migrated.items():
-                self._blobs[label] = snaps
-                await self._blob_store(label).save_now({"snapshots": snaps})
+                raw_blobs = await self._blob_store(label).read()
+                have = raw_blobs.get("snapshots") if isinstance(raw_blobs, dict) else None
+                have = {k: v for k, v in have.items() if isinstance(k, str) and isinstance(v, dict)} if isinstance(have, dict) else {}
+                merged = {**snaps, **have}
+                self._blobs[label] = merged
+                await self._blob_store(label).save_now({"snapshots": merged})
             await self.store.save_now({"functions": self.by_label, "active": self.active})
+        # (0.37.1, a third review: 05) a row still pointing at a snapshot under a key of its own (a save over that stopped
+        # before it was settled) is settled now, so 0.37.0, which reads a version's snapshot under its id, reads it too
+        for label, vs in list(self.by_label.items()):
+            for v in vs:
+                if v.get("p") and v["p"] != v["id"]:
+                    await self.async_ensure_blobs(label)
+                    await self._settle(label, v["id"])
 
     async def async_ensure_blobs(self, label: str) -> dict[str, dict[str, Any]]:
         """Load one function's snapshot blobs into cache if not already loaded."""
@@ -129,23 +188,58 @@ class Versions:
         snaps = {}
         if isinstance(raw, dict) and isinstance(raw.get("snapshots"), dict):
             snaps = {k: v for k, v in raw["snapshots"].items() if isinstance(k, str) and isinstance(v, dict)}
-        self._blobs[label] = snaps
+        # (0.37.1) a snapshot no row points at is what a save left when it stopped before its list was written, or
+        # before it could clear up: let go here, as the file is first read (a save in hand has read it already)
+        used = {_pkey(v) for v in self.by_label.get(label, [])}
+        if any(k not in used for k in snaps):
+            # (0.37.1, a fourth review: 05) one a save over left that the list still describes (its row has this save's
+            # time, but no key of its own: an older integration rewrote the list before it was settled) is the
+            # version's snapshot, put under its id, never let go as unused (the older snapshot under the id was let
+            # go in its place, and the version opened with contents that weren't what its fingerprint says)
+            for k in [k for k in snaps if k not in used]:
+                vid, sep, at = k.rpartition("@")
+                row = self._meta(label, vid) if sep else None
+                if row is not None and not row.get("p") and str(row.get("at")) == at:
+                    snaps[vid] = snaps[k]
+            snaps = {k: v for k, v in snaps.items() if k in used}
+            self._blobs[label] = snaps
+            self._save_blobs(label)
+        else:
+            self._blobs[label] = snaps
         return snaps
 
+    def _index(self, by_label: dict[str, list[dict[str, Any]]] | None = None, active: dict[str, dict[str, str]] | None = None) -> dict[str, Any]:
+        """The list as it's written (as it is, or as a save in hand would leave it)."""
+        return {"functions": self.by_label if by_label is None else by_label, "active": self.active if active is None else active}
+
     def _save(self) -> None:
-        self.store.save(lambda: {"functions": self.by_label, "active": self.active})
+        self.store.save(self._index)
+
+    async def _commit(
+        self, label: str, snaps: dict[str, dict[str, Any]], by_label: dict[str, list[dict[str, Any]]], active: dict[str, dict[str, str]], drop: set[str]
+    ) -> bool:
+        """Write a function's snapshots (those there with the new one), then the list; only then is either taken as
+        so here, and what `drop` names let go. False: one of them couldn't be written, and nothing has changed (a
+        snapshot written with no list to point at it is let go the next time the file is read)."""
+        try:
+            await self._blob_store(label).save_now({"snapshots": snaps})
+            await self.store.save_now(self._index(by_label, active))
+        except WriteFailed:
+            return False
+        self.by_label, self.active = by_label, active
+        self._blobs[label] = {k: v for k, v in snaps.items() if k not in drop}
+        if drop:
+            self._save_blobs(label)
+        return True
 
     def _save_blobs(self, label: str) -> None:
-        st = self._blob_store(label)
-        snaps = self._blobs.get(label) or {}
-        if snaps:
-            st.save(lambda lab=label: {"snapshots": self._blobs.get(lab, {})})
-        else:
-            self._blobs[label] = {}
-            self.hass.async_create_task(st.remove())
+        """A function's snapshots written shortly, as they are held then (after a version left: room given back).
+        The file itself is only removed by `remove`, under the lock: removed from a task of its own it could take
+        a version saved a moment later with it."""
+        self._blob_store(label).save(lambda lab=label: {"snapshots": self._blobs.get(lab, {})})
 
     def _total(self) -> int:
-        return sum(v.get("size", 0) for vs in self.by_label.values() for v in vs)
+        return sum(v["size"] for vs in self.by_label.values() for v in vs if isinstance(v.get("size"), int) and not isinstance(v.get("size"), bool))
 
     def _meta(self, label: str, vid: str) -> dict[str, Any] | None:
         return next((v for v in self.by_label.get(label, []) if v["id"] == vid), None)
@@ -154,13 +248,21 @@ class Versions:
         """A function's versions, without their snapshots."""
         return [meta(v) for v in self.by_label.get(label, [])]
 
+    def store_names(self) -> list[str]:
+        """(0.37.1b4) the names of every store versions keep (the index, and each function's snapshots), for removing them."""
+        return ["versions", *(f"versions.{_blob_key(label)}" for label in self.by_label)]
+
+    def labels(self) -> list[str]:
+        """Every label with a saved version, whether or not the board lists it as a function (0.37.1, a third review: 15)."""
+        return sorted(label for label, vs in self.by_label.items() if vs)
+
     def get(self, label: str, vid: str) -> dict[str, Any] | None:
         """One version with its snapshot if its blob store is cached."""
         m = self._meta(label, vid)
         if m is None:
             return None
-        snap = (self._blobs.get(label) or {}).get(vid)
-        return {**m, "snapshot": snap} if snap is not None else dict(m)
+        snap = (self._blobs.get(label) or {}).get(_pkey(m))
+        return {**meta(m), "snapshot": snap} if snap is not None else meta(m)
 
     async def async_get(self, label: str, vid: str) -> dict[str, Any] | None:
         """One version with its snapshot, loading the function's blob store on demand."""
@@ -168,112 +270,208 @@ class Versions:
         if m is None:
             return None
         snaps = await self.async_ensure_blobs(label)
-        if (snap := snaps.get(vid)) is None:
+        if (snap := snaps.get(_pkey(m))) is None:
             return None
-        return {**m, "snapshot": snap}
+        return {**meta(m), "snapshot": snap}
 
-    def add(self, label: str, name: str, desc: str, by: str, snapshot: dict[str, Any], auto: bool = False, print_: str = "") -> tuple[dict[str, Any] | None, str | None]:
-        """Keep a new version; it, or why it can't be kept."""
+    async def add(
+        self, label: str, name: str, desc: str, by: str, snapshot: dict[str, Any], auto: bool = False, print_: str = "", make_active: bool = False
+    ) -> tuple[dict[str, Any] | None, str | None]:
+        """Keep a new version; it, or why it can't be kept. It is kept once this returns it (0.37.1: written, not
+        about to be). make_active (0.37.1, a third review: 24): "made from this" goes in the same write of the list."""
         if snapshot_problem(snapshot):
             return None, "invalid_format"
         size = len(json_bytes(snapshot))
         if size > MAX_VERSION_BYTES:
             return None, "too_large"
-        vs = list(self.by_label.get(label, []))
-        # versions saved by the board itself before a restore make room for themselves: the oldest of those go first
-        # (decided on a copy: a version that can't be kept takes nothing with it)
-        while auto and len(vs) >= MAX_VERSIONS and any(v.get("auto") for v in vs):
-            vs.remove(next(v for v in vs if v.get("auto")))
-        if len(vs) >= MAX_VERSIONS:
-            return None, "too_many"
-        kept = {v["id"] for v in vs}
-        evicted = [v["id"] for v in self.by_label.get(label, []) if v["id"] not in kept]
-        gone = sum(v.get("size", 0) for v in self.by_label.get(label, []) if v["id"] not in kept)
-        if self._total() - gone + size > MAX_VERSIONS_BYTES:
-            return None, "full"
-        vid = uuid.uuid4().hex
-        version = {"id": vid, "name": name, "desc": desc, "at": int(time.time() * 1000), "by": by, "size": size, "auto": auto, "print": print_}
-        vs.append(version)
-        self.by_label[label] = vs
-        snaps = self._blobs.setdefault(label, {})
-        active_id = (self.active.get(label) or {}).get("id")
-        for old_id in evicted:
-            snaps.pop(old_id, None)
-            if old_id == active_id:
-                self.active.pop(label, None)
-        snaps[vid] = snapshot
-        # (0.36.2, D02) the snapshot before the list that names it
-        self._save_blobs(label)
-        self._save()
-        return {**version, "snapshot": snapshot}, None
+        async with self.store.lock:
+            have = await self.async_ensure_blobs(label)
+            was = self.by_label.get(label, [])
+            vs = list(was)
+            # versions saved by the board itself before a restore make room for themselves: the oldest of those go
+            # first (decided on a copy: a version that can't be kept takes nothing with it)
+            while auto and len(vs) >= MAX_VERSIONS and any(v.get("auto") for v in vs):
+                vs.remove(next(v for v in vs if v.get("auto")))
+            if len(vs) >= MAX_VERSIONS:
+                return None, "too_many"
+            kept = {v["id"] for v in vs}
+            evicted = [v for v in was if v["id"] not in kept]
+            if self._total() - sum(v.get("size", 0) for v in evicted) + size > MAX_VERSIONS_BYTES:
+                return None, "full"
+            vid = uuid.uuid4().hex
+            # (0.37.1, a third review: 05) a new version's snapshot is under its own id, a key nothing else has, where
+            # every version of the integration looks for it (a key of its own made 0.37.0 read nothing, and rewrite the
+            # list without it)
+            version = {"id": vid, "name": name, "desc": desc, "at": int(time.time() * 1000), "by": by, "size": size, "auto": auto, "print": print_}
+            vs.append(version)
+            active = dict(self.active)
+            if (active.get(label) or {}).get("id") in {v["id"] for v in evicted}:
+                active.pop(label, None)
+            if make_active:
+                active[label] = {"id": vid, "print": print_}
+            if not await self._commit(label, {**have, vid: snapshot}, {**self.by_label, label: vs}, active, {_pkey(v) for v in evicted}):
+                return None, "write_failed"
+            return {**meta(version), "snapshot": snapshot}, None
 
-    def overwrite(self, label: str, vid: str, by: str, snapshot: dict[str, Any], print_: str) -> tuple[dict[str, Any] | None, str | None]:
-        """Save over a version on purpose: its snapshot replaced, its name and description kept."""
+    async def overwrite(
+        self, label: str, vid: str, by: str, snapshot: dict[str, Any], print_: str, desc: str | None = None, expect_at: int | None = None, active: bool = False
+    ) -> tuple[dict[str, Any] | None, str | None]:
+        """Save over a version on purpose: its snapshot replaced, its name kept. Its new snapshot goes under a key of its
+        own, so the list never points at one while saying another's fingerprint (0.37.1, N25); once the list is on the
+        disk it is settled back under the version's id (a third review: 05).
+
+        (0.37.1, a third review: 23, 24) expect_at: the version as the person saw it (its `at`): saved over since by
+        someone else, it is refused ("stale"), never written over theirs. desc and active go in the same write of the
+        list, so the snapshot, its description and "the function is made from this" are one change, all or none."""
         if snapshot_problem(snapshot):
             return None, "invalid_format"
+        size = len(json_bytes(snapshot))
+        if size > MAX_VERSION_BYTES:
+            return None, "too_large"
+        async with self.store.lock:
+            have = await self.async_ensure_blobs(label)
+            v = self._meta(label, vid)
+            if v is None:
+                return None, "not_found"
+            if expect_at is not None and v.get("at") != expect_at:
+                return None, "stale"
+            if self._total() - v.get("size", 0) + size > MAX_VERSIONS_BYTES:
+                return None, "full"
+            # (its time moves on with every save over, even two in one millisecond: what a later Save over is checked by)
+            at = max(int(time.time() * 1000), int(v["at"]) + 1 if isinstance(v.get("at"), int) and not isinstance(v.get("at"), bool) else 0)
+            # (0.37.1, a fourth review: 05) its key says which version and which save it is ("<id>@<at>"): found with no
+            # row pointing at it (an older integration rewrote the list before it was settled), it is told apart from
+            # one a later save left behind
+            new = {**v, "print": print_, "size": size, "at": at, "by": by, "auto": False, "p": f"{vid}@{at}"}
+            if desc is not None:
+                new["desc"] = desc
+            vs = [new if x["id"] == vid else x for x in self.by_label[label]]
+            act = {**self.active, label: {"id": vid, "print": print_}} if active else dict(self.active)
+            # (the snapshot it replaces stays until the new one is settled under the version's id)
+            was_by, was_act, was_blobs = self.by_label, self.active, dict(have)
+            if not await self._commit(label, {**have, new["p"]: snapshot}, {**self.by_label, label: vs}, act, {_pkey(v)} - {vid}):
+                return None, "write_failed"
+            if await self._settle(label, vid):
+                return {**meta(new), "snapshot": snapshot}, None
+            # (0.37.1, a fourth review: 05) the copy under its id couldn't be written: 0.37.0 would read the version's
+            # earlier snapshot under the new fingerprint. The list goes back to the version as it was (its snapshot
+            # under its id is still that one), and the save is said not to be made
+            try:
+                await self.store.save_now(self._index(was_by, was_act))
+            except WriteFailed:
+                # neither could be written: the new one stands here, settled when the integration next starts, and
+                # it is said that it isn't yet where an older version of the integration reads it
+                return {**meta(new), "snapshot": snapshot, "pending": True}, None
+            self.by_label, self.active = was_by, was_act
+            self._blobs[label] = was_blobs
+            self._save_blobs(label)
+            return None, "write_failed"
+
+    async def _settle(self, label: str, vid: str) -> bool:
+        """(0.37.1, a third review: 05) A version whose snapshot is under a key of its own (a save over, just written)
+        has it put back under its id, where every version of the integration looks: the snapshot first, beside the one
+        the list points at, then the list without its own key, and only then is that key let go. Stopped at any step,
+        the list points at a whole version, and 0.37.0 reads the one under the id. Not written now, it is settled
+        when the integration next starts.
+
+        True: the snapshot is under the version's id (all 0.37.0 needs), or there was nothing to settle. False: it
+        couldn't be written there (a fourth review: 05)."""
         v = self._meta(label, vid)
-        if v is None:
-            return None, "not_found"
-        size = len(json_bytes(snapshot))
-        if size > MAX_VERSION_BYTES:
-            return None, "too_large"
-        if self._total() - v.get("size", 0) + size > MAX_VERSIONS_BYTES:
-            return None, "full"
-        v.update({"print": print_, "size": size, "at": int(time.time() * 1000), "by": by, "auto": False})
-        self._blobs.setdefault(label, {})[vid] = snapshot
-        # (0.36.2, D02) the snapshot before the list that names it
-        self._save_blobs(label)
-        self._save()
-        return {**v, "snapshot": snapshot}, None
-
-    def set_active(self, label: str, vid: str | None, print_: str = "") -> bool:
-        """Note which version the function was last made from (None: none)."""
-        if vid is None:
-            self.active.pop(label, None)
-        elif self._meta(label, vid) is None:
+        snaps = self._blobs.get(label) or {}
+        p = v and v.get("p")
+        if not v or not p or p == vid or p not in snaps:
+            return True
+        try:
+            await self._blob_store(label).save_now({"snapshots": {**snaps, vid: snaps[p]}})
+        except WriteFailed:
             return False
-        else:
-            self.active[label] = {"id": vid, "print": print_}
-        self._save()
+        self._blobs[label] = {**snaps, vid: snaps[p]}
+        row = {k: x for k, x in v.items() if k != "p"}
+        by_label = {**self.by_label, label: [row if x["id"] == vid else x for x in self.by_label[label]]}
+        try:
+            await self.store.save_now(self._index(by_label))
+        except WriteFailed:
+            # (the list still points at its own key, which holds the same: settled at the next start)
+            return True
+        self.by_label = by_label
+        self._blobs[label] = {k: x for k, x in self._blobs[label].items() if k != p}
+        self._save_blobs(label)
         return True
 
-    def edit(self, label: str, vid: str, name: str | None, desc: str | None) -> dict[str, Any] | None:
-        """Rename or describe a version (index store only; blobs untouched)."""
-        v = self._meta(label, vid)
-        if v is None:
-            return None
-        if name is not None:
-            v["name"] = name
-        if desc is not None:
-            v["desc"] = desc
-        self._save()
-        return v
-
-    def remove(self, label: str, vid: str | None = None) -> bool:
-        """Delete one version, or all of a function's (vid None)."""
-        vs = self.by_label.get(label)
-        if not vs:
-            return False
-        if vid is None:
-            del self.by_label[label]
-            self.active.pop(label, None)
-            self._blobs[label] = {}
-        else:
-            keep = [v for v in vs if v["id"] != vid]
-            if len(keep) == len(vs):
+    async def set_active(self, label: str, vid: str | None, print_: str = "") -> bool | None:
+        """Note which version the function was last made from (vid None: none); None when it couldn't be written.
+        Under the list's lock (0.37.1): a save in hand writes the list it began with, and a note made beside it would be
+        lost."""
+        async with self.store.lock:
+            if vid is None:
+                active = {k: v for k, v in self.active.items() if k != label}
+            elif self._meta(label, vid) is None:
                 return False
-            if keep:
-                self.by_label[label] = keep
             else:
-                del self.by_label[label]
-            if (self.active.get(label) or {}).get("id") == vid:
-                self.active.pop(label, None)
-            if (snaps := self._blobs.get(label)) is not None:
-                snaps.pop(vid, None)
-        # (0.36.2, D02) the snapshot before the list that names it
-        self._save_blobs(label)
-        self._save()
-        return True
+                active = {**self.active, label: {"id": vid, "print": print_}}
+            # (0.37.1, a third review: 24) on the disk before it is said: a restart a second later read the old one
+            try:
+                await self.store.save_now(self._index(None, active))
+            except WriteFailed:
+                return None
+            self.active = active
+            return True
+
+    async def edit(self, label: str, vid: str, name: str | None, desc: str | None) -> dict[str, Any] | str | None:
+        """Rename or describe a version (index store only; blobs untouched); "write_failed" when it couldn't be written."""
+        async with self.store.lock:
+            v = self._meta(label, vid)
+            if v is None:
+                return None
+            new = {**v, **({"name": name} if name is not None else {}), **({"desc": desc} if desc is not None else {})}
+            by_label = {**self.by_label, label: [new if x["id"] == vid else x for x in self.by_label[label]]}
+            # (0.37.1, a third review: 24) on the disk before it is said (it was written a second later: a restart read
+            # the old name while the board showed the new one); not written, nothing changed
+            try:
+                await self.store.save_now(self._index(by_label))
+            except WriteFailed:
+                return "write_failed"
+            self.by_label = by_label
+            return meta(new)
+
+    async def remove(self, label: str, vid: str | None = None) -> bool | None:
+        """Delete one version, or all of a function's (vid None). None: it couldn't be written, and nothing is gone.
+        The list first (0.37.1): a snapshot with no row is only room to give back, a row with no snapshot is a
+        version that opens as nothing."""
+        async with self.store.lock:
+            vs = self.by_label.get(label)
+            if not vs:
+                return False
+            await self.async_ensure_blobs(label)
+            by_label, active = dict(self.by_label), dict(self.active)
+            if vid is None:
+                gone = list(vs)
+                del by_label[label]
+                active.pop(label, None)
+            else:
+                gone = [v for v in vs if v["id"] == vid]
+                if not gone:
+                    return False
+                keep = [v for v in vs if v["id"] != vid]
+                if keep:
+                    by_label[label] = keep
+                else:
+                    del by_label[label]
+                if (active.get(label) or {}).get("id") == vid:
+                    active.pop(label, None)
+            try:
+                await self.store.save_now(self._index(by_label, active))
+            except WriteFailed:
+                return None
+            self.by_label, self.active = by_label, active
+            drop = {_pkey(v) for v in gone}
+            left = {k: s for k, s in (self._blobs.get(label) or {}).items() if k not in drop}
+            self._blobs[label] = left
+            if left:
+                self._save_blobs(label)
+            else:
+                await self._blob_store(label).remove()
+            return True
 
     def counts(self) -> dict[str, Any]:
         """How many versions there are and how big, for diagnostics (no content)."""

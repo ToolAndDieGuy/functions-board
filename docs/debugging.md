@@ -50,7 +50,8 @@ was). Press a lens to open it; press it again, or **Now**, to go back to the boa
 - **Pick a row** and the chain that led to it lights up on the board, one step at a time; a run lights the arrows it
   actually used. In the [list](board.md#the-list) the rows that led to it are marked and the rest fade.
 - **Step back** and **Step forward** (the arrows that appear over the list) go along what led to the row you picked,
-  showing each moment on the board at once. **Why? Follow it further back** opens [Why?](#why-is-it-on) for that
+  showing each moment on the board at once. A cause is the newest one at or before what it led to. Only when there is
+  none is one logged a moment after taken (two sources' clocks can differ slightly), and that step says **probably**. **Why? Follow it further back** opens [Why?](#why-is-it-on) for that
   row, which follows it across functions and as far back as the logbook goes.
 - **Open trace**, on the bar under the board, opens Home Assistant's own trace of the run picked.
 - **Try again in sandbox**, beside it, opens the [sandbox](sandbox.md#run-and-replay) as your home was a minute before

@@ -203,6 +203,8 @@ export const sectionsPart = {
         name = f.title;
         return true;
       });
+      // (0.37.1b5) into a folded section: the box is hidden there, so it isn't left selected (as folding does)
+      if (name && this._sel === key && this._secIsFolded(fid)) this._select(null);
       if (name) this._toast(T('sec_added', { name: n.name, sec: name }));
     },
     _secOut(key) {

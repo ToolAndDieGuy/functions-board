@@ -8,7 +8,10 @@ import json
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, label_registry as lr
+from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
+from homeassistant.util.file import WriteError
+import pytest
 
 from custom_components.functions_board import snapshots as snapmod
 
@@ -414,3 +417,156 @@ async def test_a_snapshot_that_cant_be_written_is_not_kept(hass: HomeAssistant, 
     atomic = lambda st: getattr(st, "_atomic_writes", None) or getattr(getattr(st, "_io", None), "_atomic_writes", None)  # noqa: E731
     assert atomic(snaps.index.store) and atomic(snaps.blobs.store) and atomic(versions.store.store)
     assert not atomic(hass.data["functions_board"].store.store)
+
+
+async def _restarted(hass: HomeAssistant) -> snapmod.Snapshots:
+    """What a restart would read: a manager of its own, on the files as they are."""
+    return snapmod.Snapshots(hass)
+
+
+@pytest.mark.parametrize("stop", ["items", "index"])
+@pytest.mark.parametrize("pressure", ["count", "bytes"])
+async def test_a_snapshot_that_cant_be_written_takes_none_with_it(hass: HomeAssistant, hass_ws_client, hass_storage, monkeypatch, stop, pressure) -> None:
+    """(0.37.1, N24) A new snapshot pushes the oldest out (past "keep the last", or past the room there is). It may
+    only do so once it is kept. Stopped at either file, the one from before is still there and can still be read
+    whole, here and after a restart; before, it was let go first, and with "keep the last 1" nothing was left."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    if pressure == "count":
+        await ws.send_json_auto_id({"type": "functions_board/snapshot_settings", "keep_write": 1})
+        assert (await ws.receive_json())["success"]
+    first = (await _take(ws, _guest(1, "x" * 200), reason="write", what="automation.save"))["result"]["snapshot"]["id"]
+    snaps = hass.data["functions_board"].snapshots
+    if pressure == "bytes":
+        # room for one such snapshot, not two: the older is pushed out by the newer
+        _, blobs = await snaps._load()
+        monkeypatch.setattr(snapmod, "MAX_SNAPS_BYTES", snaps._blobs_bytes(blobs, {first}) + 150)
+        # (an "on opening" one too, so there is more than one automatic snapshot of a kind to choose between)
+    real = Store._async_write_data
+
+    async def full(self, data):
+        if self.key == ("functions_board.snapshots.items" if stop == "items" else "functions_board.snapshots"):
+            raise WriteError("No space left on device")
+        return await real(self, data)
+
+    monkeypatch.setattr(Store, "_async_write_data", full)
+    res = await _take(ws, _guest(2, "y" * 200), reason="write", what="automation.save")
+    if pressure == "bytes" and res["success"] is False and res["error"]["code"] == "full":
+        pytest.skip("with one automatic snapshot of a kind, the newer one is refused as full: nothing is pushed out")
+    assert not res["success"] and res["error"]["code"] == "write_failed", res
+    monkeypatch.setattr(Store, "_async_write_data", real)
+
+    def whole(got):
+        return got is not None and got["snapshot"]["id"] == first and got["items"]["helper:input_boolean:guest_mode"]["cfg"]["name"].startswith("Guest 1")
+
+    assert whole(await snaps.get(first)), "still here"
+    again = await _restarted(hass)
+    assert [s["id"] for s in await again.metas()] == [first] and whole(await again.get(first)), "and after a restart"
+    # ... and taken again with the disk writing, the new one is kept and only then does the old one go
+    res = await _take(ws, _guest(2, "y" * 200), reason="write", what="automation.save")
+    assert res["success"] and res["result"]["stored"], res
+    second = res["result"]["snapshot"]["id"]
+    again = await _restarted(hass)
+    assert [s["id"] for s in await again.metas()] == [second]
+    assert (await again.get(second))["items"]["helper:input_boolean:guest_mode"]["cfg"]["name"].startswith("Guest 2")
+
+
+async def test_a_delete_or_a_smaller_keep_that_cant_be_written_lets_nothing_go(hass: HomeAssistant, hass_ws_client, hass_storage, monkeypatch) -> None:
+    """(0.37.1) Deleting a snapshot, or keeping fewer, writes the index first and says when it couldn't: nothing is
+    gone, here or after a restart, and the setting is as it was."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    ids = [(await _take(ws, _guest(i), reason="write", what="automation.save"))["result"]["snapshot"]["id"] for i in range(3)]
+    real = Store._async_write_data
+
+    async def full(self, data):
+        if self.key == "functions_board.snapshots":
+            raise WriteError("No space left on device")
+        return await real(self, data)
+
+    monkeypatch.setattr(Store, "_async_write_data", full)
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_delete", "snapshot_id": ids[0]})
+    res = await ws.receive_json()
+    assert not res["success"] and res["error"]["code"] == "not_written" and "nothing was deleted" in res["error"]["message"], res
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_settings", "keep_write": 1})
+    res = await ws.receive_json()
+    assert not res["success"] and res["error"]["code"] == "not_written", res
+    monkeypatch.setattr(Store, "_async_write_data", real)
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_settings"})
+    assert (await ws.receive_json())["result"]["policy"]["keep_write"] == 20
+    again = await _restarted(hass)
+    assert [s["id"] for s in await again.metas()] == ids
+    for i, sid in enumerate(ids):
+        assert (await again.get(sid))["items"]["helper:input_boolean:guest_mode"]["cfg"]["name"] == f"Guest {i}"
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_delete", "snapshot_id": ids[0]})
+    assert (await ws.receive_json())["success"]
+    assert [s["id"] for s in await (await _restarted(hass)).metas()] == ids[1:]
+
+
+@pytest.mark.parametrize("ok", [True, False])
+async def test_no_one_reads_a_snapshot_before_it_is_kept(hass: HomeAssistant, hass_ws_client, monkeypatch, ok) -> None:
+    """(0.37.1, a third review: 22) While the index is being written, a reader (the Snapshots page, another board) is
+    told only of what is kept: the new one only once it is, with "keep the last 1" the old one until then, and after a
+    write that failed, the old one still (a reader that asked meanwhile cached one that was never kept)."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_settings", "keep_write": 1})
+    assert (await ws.receive_json())["success"]
+    first = (await _take(ws, _guest(1), reason="write", what="automation.save"))["result"]["snapshot"]["id"]
+    snaps = hass.data["functions_board"].snapshots
+    real = Store._async_write_data
+    seen = {}
+
+    async def slow(self, data):
+        if self.key == "functions_board.snapshots" and "during" not in seen:
+            seen["during"] = [s["id"] for s in await snaps.metas()]
+            seen["usage"] = (await snaps.settings())["usage"]["total_bytes"]
+            if not ok:
+                raise WriteError("No space left on device")
+        return await real(self, data)
+
+    monkeypatch.setattr(Store, "_async_write_data", slow)
+    res = await _take(ws, _guest(2), reason="write", what="automation.save")
+    monkeypatch.setattr(Store, "_async_write_data", real)
+    assert seen["during"] == [first], seen
+    after = [s["id"] for s in await snaps.metas()]
+    if ok:
+        assert res["success"] and after == [res["result"]["snapshot"]["id"]], (res, after)
+    else:
+        assert not res["success"] and after == [first], (res, after)
+
+
+async def test_a_snapshot_is_hashed_off_the_event_loop(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """0.37.1b3: a whole home's configuration is written out and hashed in a worker, never on Home Assistant's event
+    loop (a large one held it for as long as that took)."""
+    import threading  # noqa: PLC0415
+
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    loop_thread = threading.get_ident()
+    where: list[bool] = []
+    real = snapmod._digest  # noqa: SLF001
+
+    def digest(items):
+        where.append(threading.get_ident() == loop_thread)
+        return real(items)
+
+    monkeypatch.setattr(snapmod, "_digest", digest)
+    res = await _take(ws, {**AUTO, **HELPER}, reason="named", name="Off the loop")
+    assert res["success"], res
+    assert where == [False]
+
+
+async def test_the_boards_own_parts_are_copies(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.37.1b5) the board's functions, layouts and checks go into a snapshot as copies made on the event loop: they
+    are written out and hashed in a worker, and a board's save puts checks in place in the same dict meanwhile."""
+    from custom_components.functions_board import DATA_KEY  # noqa: PLC0415
+
+    await _ready(hass)
+    board = hass.data[DATA_KEY]
+    board.checks.by_label["garage"] = []
+    own = await snapmod.Snapshots(hass).own_items(board.data, board.checks.by_label, set())
+    board.checks.by_label["porch"] = []  # (as a save would, while the worker reads)
+    board.data.setdefault("layouts", {})["porch"] = {}
+    assert own["board:checks"] is not board.checks.by_label and "porch" not in own["board:checks"]
+    assert own["board:data"]["layouts"] is not board.data["layouts"] and "porch" not in own["board:data"]["layouts"]

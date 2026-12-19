@@ -60,6 +60,13 @@ test('morph', async ({ browser }) => {
     b.focus();
     morph(box, '<input name="a" value="one"><input name="b" value="two"><input type="checkbox" name="c" checked><select name="s"><option value="x">x</option><option value="y" selected>y</option></select><textarea name="t">t1</textarea>');
     out.d3 = { a: a.value, b: b.value, c: c.checked, s: sel.value, t: ta.value, same: box.querySelector('[name=a]') === a };
+    // D5 (0.37.1b5): Home Assistant's own element mounted in a .selbox stays when it's drawn again: its selector, and
+    // its form (a setup-flow helper's settings in Edit, which was made again on every draw)
+    morph(box, '<div class="selbox" data-form="x"></div><div class="selbox" data-step="y"></div>');
+    const form = document.createElement('ha-form'), hsel = document.createElement('ha-selector');
+    box.querySelector('[data-form]').appendChild(form); box.querySelector('[data-step]').appendChild(hsel);
+    morph(box, '<div class="selbox" data-form="x"></div><div class="selbox" data-step="y"></div>');
+    out.d5 = { form: box.querySelector('[data-form]').firstElementChild === form, sel: box.querySelector('[data-step]').firstElementChild === hsel };
     // D4: svg
     morph(box, '<svg viewBox="0 0 10 10"><path d="M0,0 L1,1"></path></svg>');
     morph(box, '<svg viewBox="0 0 10 10"><circle r="2"></circle></svg>');
@@ -68,6 +75,7 @@ test('morph', async ({ browser }) => {
     return out;
   });
   check('D1 morph makes what innerHTML would, through a run of changes', r.d1.length === 0, r.d1);
+  check('D5 (0.37.1b5) Home Assistant\'s selector and form mounted in a .selbox stay when it is drawn again', r.d5.form && r.d5.sel, r.d5);
   check('D2 an element still there is the same element, though moved and changed', r.d2.sameOne && r.d2.sameTwo && r.d2.order === 'two,zero,one' && r.d2.text === '2!' && r.d2.cls === 'moved', r.d2);
   check('D2 ... it keeps focus, its scrolled place and a listener put on it', r.d2.focus && r.d2.scroll === 120 && r.d2.heard === 1, r.d2);
   check('D2 buttons alike but for what they\'re for (data-label) are told apart', r.d2b === true);

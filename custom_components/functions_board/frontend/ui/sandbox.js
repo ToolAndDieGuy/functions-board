@@ -1,4 +1,4 @@
-import { humanize, analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
+import { humanize, analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, scalar, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
 
 export const sandboxPart = {
     /* ======================================================================================================
@@ -161,7 +161,12 @@ export const sandboxPart = {
         if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off' });
         if (!it.on) verOff.push(k);
       });
-      if (check) Object.entries(check.start).forEach(([k, v]) => { states[k] = Object.assign({}, states[k] || {}, { state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : (states[k] || {}).attributes || {} }); });
+      // (0.37.2, N43) as captured: attributes and all (none captured: none, as a saved check is replayed), at the
+      // check's own time; nothing of the home now is mixed in (its attributes, its times, its context)
+      if (check) {
+        const when = new Date(check.at || now).toISOString();
+        Object.entries(check.start).forEach(([k, v]) => { const was = states[k] || {}; states[k] = { entity_id: was.entity_id || k, state: v.state, attributes: v.attributes || {}, last_changed: v.last_changed || when, last_updated: v.last_updated || v.last_changed || when }; });
+      }
       g.rec = { at: now, start: this._checkStart(states), items: ids.slice(), steps: [], answers: [] };
       const resolve = (ref) => {
         if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id);
@@ -443,12 +448,13 @@ export const sandboxPart = {
       const have = (k) => !!this._hass.states[k] && !/^(automation|script)\./.test(k);
       const inputs = [...reads].filter(have).slice(0, 300), outputs = [...writes].filter((k) => have(k) && !reads.has(k)).slice(0, 300);
       const autos = g.opts.items.filter((x) => x.id.startsWith('automation.') && !x.outside).map((x) => x.id);
-      const ask = (ids, attrs) => (ids.length ? this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: ids,
-        include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: !attrs }) : Promise.resolve({}));
+      // (0.37.2, N11, N43) with their attributes, outputs too: what the replay starts from is the state as it was
+      const ask = (ids) => (ids.length ? this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: ids,
+        include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: false }) : Promise.resolve({}));
       g.busy = true;
       this._renderSbx();
       let hist;
-      try { const [a, b] = await Promise.all([ask(inputs.concat(autos), true), ask(outputs, false)]); hist = Object.assign({}, a, b); }
+      try { const [a, b] = await Promise.all([ask(inputs.concat(autos)), ask(outputs)]); hist = Object.assign({}, a, b); }
       catch (e) { g.busy = false; this._renderSbx(); this._toast(T('sbx_hist_none')); return; }
       g.busy = false;
       if (this._sbx !== g) return;
@@ -461,7 +467,7 @@ export const sandboxPart = {
       this._renderSbxCtl();
       await this._sbxDo(async (e) => { for (const st of h.steps) { this._sbxRec(st); await sbxDoStep(e, st); } }, true);
       if (this._sbx !== g2) return;
-      g2.hist = { kind, from, to, n: h.n, cut: h.cut, inputs: inputs.length, cmp: sbxCompare(h, g2.eng.log) };
+      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, capped: [...reads].filter(have).length > 300 || [...writes].filter((k) => have(k) && !reads.has(k)).length > 300, cmp: sbxCompare(h, g2.eng.log) };
       g2.tab = 'tl';
       this._renderSbxCtl();
       this._renderSbx();
@@ -471,14 +477,22 @@ export const sandboxPart = {
       const g = this._sbx, H = g && g.hist;
       if (!H) return '';
       const t = (ms) => esc(this._sbxWhen(ms, true)), nm = (k) => esc(this._boxName(k));
-      const diff = H.cmp.filter((x) => !x.same), same = H.cmp.filter((x) => x.same && (x.real.length || x.here.length));
+      const diff = H.cmp.filter((x) => x.same === false), same = H.cmp.filter((x) => x.same && (x.real.length || x.here.length)), unrec = H.cmp.filter((x) => x.same === null && x.recorded !== 'partly');
+      // (0.37.1, a third review: 26) recorded only from later on and agreeing so far: not "the same", said apart
+      const partly = H.cmp.filter((x) => x.recorded === 'partly');
+      // (0.37.2, N44, N10, N12) what it went on: what wasn't recorded, what was recorded only from later on, and that
+      // it ran on the automations as they are now
+      const known = H.known || {}, late = Object.keys(known).filter((k) => known[k] === 'late'), gone = Object.keys(known).filter((k) => known[k] === 'none');
+      const names = (ks) => ks.slice(0, 4).map(nm).join(', ') + (ks.length > 4 ? ', …' : '');
+      const cover = [T('sbx_hist_approx'), gone.length ? P('sbx_hist_unrec', gone.length, { list: names(gone) }) : '', late.length ? P('sbx_hist_late', late.length, { list: names(late) }) : '', H.capped ? T('sbx_hist_capped') : ''].filter(Boolean).map((x) => `<p class="muted">${x}</p>`).join('');
       const row = (x) => {
         const f = x.first;
         if (x.kind === 'runs') return `<li class="bad">${T('sbx_hist_runs_diff', { name: nm(x.id), real: f.real ? t(f.real.t) : T('sbx_hist_never'), here: f.here ? t(f.here.t) : T('sbx_hist_never'), nr: x.real.length, nh: x.here.length })}</li>`;
         return `<li class="bad">${T('sbx_hist_state_diff', { name: nm(x.id), real: f.real ? esc(this._fmtState(x.id, f.real.s)) + ' ' + t(f.real.t) : T('sbx_hist_nothing'), here: f.here ? esc(this._fmtState(x.id, f.here.s)) + ' ' + t(f.here.t) : T('sbx_hist_nothing') })}</li>`;
       };
       return `<div class="sbhistp" role="status"><b>${P('sbx_hist_done', H.n, { from: t(H.from), to: t(H.to) })}</b>${H.cut ? ` <span class="warn">${T('sbx_hist_cut')}</span>` : ''}`
-        + (H.cmp.length ? (diff.length ? `<ul>${diff.map(row).join('')}</ul>` : `<p>${T('sbx_hist_same')}</p>`) + (same.length ? `<p class="muted">${T('sbx_hist_same_list', { list: same.map((x) => nm(x.id)).join(', ') })}</p>` : '') : `<p class="muted">${T('sbx_hist_nothing_to')}</p>`)
+        + cover
+        + (H.cmp.length ? (diff.length ? `<ul>${diff.map(row).join('')}</ul>` : unrec.length || partly.length ? '' : `<p>${T('sbx_hist_same')}</p>`) + (unrec.length ? `<p class="warn">${P('sbx_hist_unrec_cmp', unrec.length, { list: names(unrec.map((x) => x.id)) })}</p>` : '') + (partly.length ? `<p class="warn">${P('sbx_hist_partly_cmp', partly.length, { list: names(partly.map((x) => x.id)) })}</p>` : '') + (same.length ? `<p class="muted">${T('sbx_hist_same_list', { list: same.map((x) => nm(x.id)).join(', ') })}</p>` : '') : `<p class="muted">${T('sbx_hist_nothing_to')}</p>`)
         + '</div>';
     },
     // o.again: what was done is done again on the new one (another set of automations, the same steps)
@@ -548,7 +562,8 @@ export const sandboxPart = {
     async _sbxTpl(t, vars, engine, opt) {
       const g = this._sbx, eng = engine || (g && g.eng);
       if (!eng) return { ok: false, err: 'closed' };
-      if (this._asFn == null) this._asFn = await this._renderRaw('{%- macro m(returns) -%}{%- do returns(1) -%}{%- endmacro -%}{{ (m | as_function)() }}', {}).then((v) => String(v) === '1', () => false);
+      if (this._asFn == null) this._asFn = await this._sbxAsFn();
+      if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
       if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
       const rw = sbxRewrite(t), fb_s = {};
       const add = (id) => { const s = eng.get(id); if (s) fb_s[id] = { state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated }; };
@@ -568,7 +583,8 @@ export const sandboxPart = {
     // (0.37.0) a template worked out by Home Assistant as though some entities were in other states (Explain's What
     // if): the same stand-ins, with no sandbox open. states: { entity_id: { state, attributes, last_changed, last_updated } }
     async _sbxTplIf(t, states, vars) {
-      if (this._asFn == null) this._asFn = await this._renderRaw('{%- macro m(returns) -%}{%- do returns(1) -%}{%- endmacro -%}{{ (m | as_function)() }}', {}).then((v) => String(v) === '1', () => false);
+      if (this._asFn == null) this._asFn = await this._sbxAsFn();
+      if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
       if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
       const rw = sbxRewrite(t);
       let variables = {};
@@ -874,6 +890,20 @@ export const sandboxPart = {
       inp.hidden = !other;
       if (other && focus) inp.focus();
     },
+    // (0.37.1b5) what was typed for data (JSON, or "key: value" lines) or for an answer: one that can't be read says why
+    // (it threw, and nothing was said). An answer is a value as it is typed ("21.5", "on", or JSON): it went through
+    // the data's reading, which takes only "key: value", so no plain value could be given. undefined: not read
+    _sbxLoose(raw, value) {
+      if (value) { const t = String(raw == null ? '' : raw).trim(); try { return JSON.parse(t); } catch (e) { return scalar(t); } }
+      try { return parseLoose(raw); } catch (e) { this._toast(`${T('sbx_bad_data')} ${errText(e)}`); return undefined; }
+    },
+    // (0.37.1b5) whether this Home Assistant's templates have as_function (2025.x), which the sandbox's stand-ins need:
+    // only its answer is kept. A failure that isn't one (no answer in time, the connection gone) is asked again next
+    // time; kept, it said "needs a newer Home Assistant" for the rest of the visit
+    async _sbxAsFn() {
+      try { return String(await this._renderRaw('{%- macro m(returns) -%}{%- do returns(1) -%}{%- endmacro -%}{{ (m | as_function)() }}', {})) === '1'; }
+      catch (e) { return /as_function|no filter named/i.test(String((e && e.message) || '')) ? false : null; }
+    },
     _sbxVal(cls) {
       const d = this._$.drawer, sel = d.querySelector(`.${cls}-sel`), inp = d.querySelector(`input.${cls}`);
       return sel && sel.value !== SBX_OTHER ? sel.value : inp ? inp.value.trim() : '';
@@ -1071,7 +1101,7 @@ export const sandboxPart = {
         case 'sbx-hook': {
           const raw = this._sbxVal('sbhookd');
           let data = {};
-          if (raw) { try { data = JSON.parse(raw); } catch (e) { const p = parseLoose(raw); if (p && typeof p === 'object') data = p; else { this._toast(T('sbx_bad_data')); return; } } }
+          if (raw) { try { data = JSON.parse(raw); } catch (e) { const p = this._sbxLoose(raw); if (p && typeof p === 'object') data = p; else return; } }
           this._sbxStep({ op: 'webhook', id: q('.sbhook').value, method: q('.sbhookm').value, data });
           break;
         }
@@ -1127,7 +1157,7 @@ export const sandboxPart = {
           const type = this._sbxVal('sbev'), raw = this._sbxVal('sbevd');
           if (!type) { this._toast(T('sbx_pick_event')); return; }
           let data = {};
-          if (raw) { try { data = JSON.parse(raw); } catch (e) { const p = parseLoose(raw); if (p && typeof p === 'object') data = p; else { this._toast(T('sbx_bad_data')); return; } } }
+          if (raw) { try { data = JSON.parse(raw); } catch (e) { const p = this._sbxLoose(raw); if (p && typeof p === 'object') data = p; else return; } }
           this._sbxDo((e) => { this._sbxRec({ op: 'event', type, data }); return e.userEvent(type, data); });
           break;
         }
@@ -1135,7 +1165,7 @@ export const sandboxPart = {
           const id = q('.sbrun').value, tv = q('.sbtrig') && !q('.sbtrig').hidden ? q('.sbtrig').value : '';
           const conds = q('.sbconds').checked, ti = tv === '' ? null : +tv, vw = q('.sbvarsw');
           let vars;
-          if (vw && !vw.hidden) { const raw = this._sbxVal('sbvars'); if (raw) { try { vars = JSON.parse(raw); } catch (e) { const p = parseLoose(raw); if (p && typeof p === 'object') vars = p; else { this._toast(T('sbx_bad_data')); return; } } } }
+          if (vw && !vw.hidden) { const raw = this._sbxVal('sbvars'); if (raw) { try { vars = JSON.parse(raw); } catch (e) { const p = this._sbxLoose(raw); if (p && typeof p === 'object') vars = p; else return; } } }
           if (id) this._sbxStep(Object.assign({ op: 'run', id, conds, ti }, vars ? { vars } : {}));
           break;
         }
@@ -1148,7 +1178,7 @@ export const sandboxPart = {
         }
         case 'sbx-next': this._sbxDo((e) => { this._sbxRec({ op: 'next' }); return e.toNext(); }); break;
         case 'sbx-reset': this._sbxReset(); break;
-        case 'sbx-ans': { const a = this._sbx && this._sbx.asks[+el.dataset.i]; if (!a) return; if (a.q.value) { const inp = d.querySelector(`.sbav[data-i="${el.dataset.i}"]`); a.res(parseLoose(inp ? inp.value : '')); } else a.res(el.dataset.v === '1'); break; }
+        case 'sbx-ans': { const a = this._sbx && this._sbx.asks[+el.dataset.i]; if (!a) return; if (a.q.value) { const inp = d.querySelector(`.sbav[data-i="${el.dataset.i}"]`); const v = this._sbxLoose(inp ? inp.value : '', true); if (v === undefined) return; a.res(v); } else a.res(el.dataset.v === '1'); break; }
         case 'sbx-pick': this._sbxLight(+el.dataset.id); break;
         default: break;
       }
