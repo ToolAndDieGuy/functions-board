@@ -1,16 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Added
-
-- **When this integration is deleted**, in the integration's **Configure**: keep the board's own data (the default:
-  adding the integration again picks up where you left off) or delete it along with the integration (its list of
-  functions and their layouts, saved checks, versions and snapshots, and the copy of its page files). Home Assistant
-  doesn't let an integration ask as it's deleted, so it's set beforehand. Once the integration is deleted, a board page
-  left open can't change the board's data any more.
-
-## 0.37.1b3 (2026-12-18)
+## 0.37.1b4 (2026-12-19)
 
 ### Fixed
 
@@ -263,6 +253,12 @@ saved check, which automations are on, what uses something) says what it couldn'
 - Making a version active says what "used elsewhere" was judged on (dashboards aren't looked at there).
 
 ### Added
+
+- **When this integration is deleted**, in the integration's **Configure**: keep the board's own data (the default:
+  adding the integration again picks up where you left off) or delete it along with the integration (its list of
+  functions and their layouts, saved checks, versions and snapshots, and the copy of its page files). Home Assistant
+  doesn't let an integration ask as it's deleted, so it's set beforehand. Once the integration is deleted, a board page
+  left open can't change the board's data any more.
 
 - **Replace in part: Choose places…** Every place is still changed by default. **Choose places…** lists each place
   every item uses the old entity or device (which trigger, condition or action, and what of it), to leave some naming
