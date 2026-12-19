@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.37.1b3 (2026-12-18)
 
 ### Fixed
 
@@ -12,20 +12,6 @@
 - Home health could take one automation for another as turned off in the registry when an automation was added or
   removed while it was looking.
 - Taking a snapshot of a large home no longer holds up Home Assistant while it's worked out.
-
-### Changed
-
-- HACS offers the board from Home Assistant 2026.11.1, the oldest version it is tested on (it said 2026.11.0).
-
-## 0.37.1b2 (2026-12-18)
-
-**Hardening after an outside audit of 0.37.0.** Nothing new to learn: what was there works as it says, in the cases
-where it didn't. Changes are made to the right thing, recoveries put back what they say they do, Undo is kept whenever
-something may have changed, and what the board tells you (templates not true in a while, a replay from history, a
-saved check, which automations are on, what uses something) says what it couldn't see. Two additions:
-**Replace in part** (Choose places…) and a fresh snapshot before every big change.
-
-### Fixed
 - **Home health listed automations disabled in Home Assistant's settings as problems** (each "has no id", and their
   broken references and names counted too). They are read only so that what they use counts as used; they aren't
   looked over for problems, as before 0.37.1.
@@ -251,6 +237,13 @@ saved check, which automations are on, what uses something) says what it couldn'
   start: it is replayed as a change, and the start is not known.
 
 ### Changed
+
+**Hardening after an outside audit of 0.37.0.** Nothing new to learn: what was there works as it says, in the cases
+where it didn't. Changes are made to the right thing, recoveries put back what they say they do, Undo is kept whenever
+something may have changed, and what the board tells you (templates not true in a while, a replay from history, a
+saved check, which automations are on, what uses something) says what it couldn't see. Two additions:
+**Replace in part** (Choose places…) and a fresh snapshot before every big change.
+- HACS offers the board from Home Assistant 2026.11.1, the oldest version it is tested on (it said 2026.11.0).
 - **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list
   you can read, copy and check again, under Not done, Not known (no answer came), Held back, Left as they are and
   Done. It was a message naming the first three, gone in a few seconds.
@@ -260,6 +253,7 @@ saved check, which automations are on, what uses something) says what it couldn'
 - Making a version active says what "used elsewhere" was judged on (dashboards aren't looked at there).
 
 ### Added
+
 - **Replace in part: Choose places…** Every place is still changed by default. **Choose places…** lists each place
   every item uses the old entity or device (which trigger, condition or action, and what of it), to leave some naming
   the old one, for a device that takes over part of another's work. In part, the board's layouts, saved checks and
