@@ -88,6 +88,88 @@ function home() {
   return h;
 }
 
+// (0.37.1b6) a home with devices, areas, categories and entities made with helpers, for the kinds every change of the
+// board is made of: as Home Assistant does, a label deleted is taken off what has it, a category deleted unfiles what
+// is in it, a helper made has an entity and one deleted takes it with it
+function homeB() {
+  const h = {
+    ents: {
+      'light.a': { entity_id: 'light.a', labels: ['garage'], categories: {} },
+      'light.b': { entity_id: 'light.b', labels: [], categories: {} },
+      'automation.x': { entity_id: 'automation.x', labels: [], categories: { automation: 'c1' } },
+      'automation.y': { entity_id: 'automation.y', labels: [], categories: {} },
+    },
+    devs: [{ id: 'd1', labels: ['garage'] }],
+    areas: [{ area_id: 'kitchen', labels: ['garage'] }],
+    labels: [{ label_id: 'garage', name: 'Garage', icon: 'mdi:garage' }],
+    cats: [{ category_id: 'c1', scope: 'automation', name: 'Garage', icon: null }, { category_id: 'c2', scope: 'automation', name: 'Other', icon: null }],
+    helpers: { input_number: [] },
+    states: {},
+    n: 0,
+  };
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const w = {
+    registry: async (reg, op, data) => {
+      if (reg === 'entity' && op === 'update') {
+        const e = h.ents[data.entity_id];
+        if (data.labels) e.labels = [...data.labels];
+        if (data.categories) { e.categories = Object.assign({}, e.categories || {}, data.categories); Object.keys(e.categories).forEach((sc) => { if (e.categories[sc] == null) delete e.categories[sc]; }); }
+        return clone(e);
+      }
+      if (reg === 'device' && op === 'update') { const d = h.devs.find((x) => x.id === data.device_id); d.labels = [...data.labels]; return clone(d); }
+      if (reg === 'area' && op === 'update') { const a = h.areas.find((x) => x.area_id === data.area_id); a.labels = [...data.labels]; return clone(a); }
+      if (reg === 'label' && op === 'create') { const l = Object.assign({ label_id: 'L' + (++h.n) }, data); h.labels.push(l); return clone(l); }
+      if (reg === 'label' && op === 'delete') {
+        h.labels = h.labels.filter((l) => l.label_id !== data.label_id);
+        [...Object.values(h.ents), ...h.devs, ...h.areas].forEach((x) => { x.labels = (x.labels || []).filter((y) => y !== data.label_id); });
+        return {};
+      }
+      if (reg === 'category' && op === 'create') { const c = Object.assign({ category_id: 'C' + (++h.n) }, data); h.cats.push(c); return clone(c); }
+      if (reg === 'category' && op === 'delete') {
+        h.cats = h.cats.filter((c) => c.category_id !== data.category_id);
+        Object.values(h.ents).forEach((e) => { if ((e.categories || {})[data.scope] === data.category_id) delete e.categories[data.scope]; });
+        return {};
+      }
+      throw new Error('not in this home: ' + reg + ' ' + op);
+    },
+    helper: async (dom, op, data) => {
+      if (op === 'create') {
+        const it = Object.assign({ id: 'h' + (++h.n) }, data);
+        h.helpers[dom].push(it);
+        const eid = dom + '.made_' + it.id;
+        h.ents[eid] = { entity_id: eid, platform: dom, unique_id: it.id, labels: [], categories: {} };
+        h.states[eid] = { state: String(Number(data.min || 0).toFixed(1)) };
+        return clone(it);
+      }
+      if (op === 'delete') {
+        h.helpers[dom] = h.helpers[dom].filter((x) => x.id !== data[dom + '_id']);
+        Object.keys(h.ents).forEach((k) => { if (h.ents[k].platform === dom && h.ents[k].unique_id === data[dom + '_id']) { delete h.ents[k]; delete h.states[k]; } });
+        return {};
+      }
+      throw new Error('not in this home: helper ' + op);
+    },
+    service: async (d, s, data) => {
+      if (d === 'input_number' && s === 'set_value') { h.states[data.entity_id] = { state: Number(data.value).toFixed(1) }; return {}; }
+      throw new Error('not in this home: ' + d + '.' + s);
+    },
+    find: async (test) => Object.values(h.ents).map(clone).find(test) || null,
+  };
+  const link = {
+    ask: async (msg) => {
+      if (msg.type === 'config/entity_registry/get') return h.ents[msg.entity_id] ? clone(h.ents[msg.entity_id]) : null;
+      if (msg.type === 'config/entity_registry/list') return clone(Object.values(h.ents));
+      if (msg.type === 'config/device_registry/list') return clone(h.devs);
+      if (msg.type === 'config/area_registry/list') { if (h.areaFails) { h.areaFails--; throw Object.assign(new Error('Not now'), { code: 'unknown_error' }); } return clone(h.areas); }
+      if (msg.type === 'config/label_registry/list') return clone(h.labels);
+      if (msg.type === 'config/category_registry/list') return clone(h.cats.filter((c) => c.scope === msg.scope));
+      const d = /^(\w+)\/list$/.exec(msg.type); if (d) return clone(h.helpers[d[1]] || []);
+      return null;
+    },
+  };
+  h.rec = () => new Recorder(w, link, { state: (id) => h.states[id], pause: async () => {} });
+  return h;
+}
+
 (async () => {
   {
     const h = home(), r = h.rec();
@@ -556,5 +638,128 @@ function home() {
     threw = null;
     try { await r2.undo(); } catch (e) { threw = e; }
     check('... a label made here and given to something elsewhere: undo refused, kept', !!threw && h.labels.some((l) => l.label_id === lab.label_id), threw);
+  }
+  // (0.37.1b6, one undo path) the kinds every change of the board is made of now: a label and a category deleted with
+  // what has them, an entity filed under a category, a write to something made in the same change set (a target),
+  // ids followed when Redo makes a label again, a helper's value
+  {
+    const h = homeB(), r = h.rec();
+    await r.registry('label', 'delete', { label_id: 'garage' }, { strip: true });
+    check('0.37.1b6 a label deleted with what has it: gone, and taken off each (as Home Assistant does)', !h.labels.some((l) => l.label_id === 'garage') && !h.ents['light.a'].labels.includes('garage') && !h.devs[0].labels.includes('garage') && !h.areas[0].labels.includes('garage'), h);
+    check('... as it left it: ready to undo', await r.unchanged('undo'), null);
+    h.labels.push({ label_id: 'other', name: 'garage' });
+    check('... a label of its name made since: not ready to undo (it couldn\'t be made again)', !(await r.unchanged('undo')), null);
+    h.labels = h.labels.filter((l) => l.label_id !== 'other');
+    await r.undo();
+    const nid = r.idOf('garage');
+    check('... undone: made again under a new id, followed, and put back on each that had it', nid !== 'garage' && h.labels.some((l) => l.label_id === nid && l.name === 'Garage' && l.icon === 'mdi:garage') && h.ents['light.a'].labels.includes(nid) && h.devs[0].labels.includes(nid) && h.areas[0].labels.includes(nid), { nid, h });
+    check('... ready to redo', await r.unchanged('redo'), null);
+    h.ents['light.b'].labels = [nid];
+    check('... something new given it since: not ready to redo', !(await r.unchanged('redo')), null);
+    let threw = null;
+    try { await r.redo(); } catch (e) { threw = e; }
+    check('... and Redo doesn\'t take it off that', !!threw && h.labels.some((l) => l.label_id === nid) && h.ents['light.b'].labels.includes(nid), threw);
+    h.ents['light.b'].labels = [];
+    await r.redo();
+    check('... redone: deleted again under its new id', !h.labels.some((l) => l.label_id === nid) && !h.ents['light.a'].labels.includes(nid), h.labels);
+  }
+  {
+    const h = homeB(), r = h.rec();
+    await r.registry('label', 'delete', { label_id: 'garage' }, { strip: true });
+    h.areaFails = 1;
+    let threw = null;
+    try { await r.undo(); } catch (e) { threw = e; }
+    const made = h.labels.filter((l) => l.name === 'Garage');
+    check('0.37.1b6 a label deleted with what has it, its Undo stopped after making it again (an area unreadable): it says so', !!threw && !!threw.partial && made.length === 1, { threw, made });
+    check('... ready to undo again (made again, as it was made)', await r.unchanged('undo'), null);
+    await r.undo();
+    check('... Undo again carries on: made once, put back on the area too', h.labels.filter((l) => l.name === 'Garage').length === 1 && h.areas[0].labels.includes(r.idOf('garage')), h);
+  }
+  {
+    const h = homeB(), r = h.rec();
+    await r.registry('category', 'delete', { scope: 'automation', category_id: 'c1' }, { strip: true });
+    check('0.37.1b6 a category deleted with what is filed under it: gone, and each unfiled', !h.cats.some((c) => c.category_id === 'c1') && !(h.ents['automation.x'].categories || {}).automation, h);
+    await r.undo();
+    const nc = r.idOf('c1');
+    check('... undone: made again under a new id and each filed under it again', nc !== 'c1' && h.cats.some((c) => c.category_id === nc && c.name === 'Garage') && h.ents['automation.x'].categories.automation === nc, h);
+    h.ents['automation.y'].categories = { automation: nc };
+    check('... something else filed under it since: not ready to redo', !(await r.unchanged('redo')), null);
+    h.ents['automation.y'].categories = {};
+    await r.redo();
+    check('... redone: deleted again', !h.cats.some((c) => c.category_id === nc), h.cats);
+  }
+  {
+    const h = homeB(), r = h.rec();
+    const res = await r.refile('automation.y', 'automation', 'c1');
+    check('0.37.1b6 refile: filed under the category when it has none in that scope', !!res && h.ents['automation.y'].categories.automation === 'c1', h.ents['automation.y']);
+    const n0 = r.steps.length;
+    check('... one filed already is left where it is (nothing written, no step)', (await r.refile('automation.x', 'automation', 'c2')) === null && h.ents['automation.x'].categories.automation === 'c1' && r.steps.length === n0, null);
+    await r.undo();
+    check('... undone: taken out again', !(h.ents['automation.y'].categories || {}).automation, h.ents['automation.y']);
+    await r.redo();
+    h.ents['automation.y'].categories = { automation: 'c2' };
+    check('... filed elsewhere since: not ready to undo', !(await r.unchanged('undo')), null);
+    const r2 = h.rec();
+    const cat = await r2.registry('category', 'create', { scope: 'automation', name: 'Porch' });
+    h.ents['automation.y'].categories = { automation: cat.category_id };
+    let threw = null;
+    try { await r2.undo(); } catch (e) { threw = e; }
+    check('... a category made here and used elsewhere since: Undo refuses to delete it', !!threw && threw.code === 'category_in_use' && h.cats.some((c) => c.category_id === cat.category_id), threw);
+  }
+  {
+    const h = homeB(), r = h.rec();
+    const made = await r.helper('input_number', 'create', { name: 'Delay', min: 0, max: 60 });
+    const t = r.made();
+    await r.relabel('entity', t, ['garage']);
+    await r.setValue(t, 7);
+    const eid = Object.keys(h.ents).find((k) => h.ents[k].unique_id === made.id);
+    check('0.37.1b6 a target: what was just made is labelled and given its value', !!eid && h.ents[eid].labels.includes('garage') && h.states[eid].state === '7.0', { eid, h });
+    check('... ready to undo', await r.unchanged('undo'), null);
+    await r.undo();
+    check('... undone: deleted (its entity with it)', !h.helpers.input_number.some((x) => x.id === made.id) && !h.ents[eid], h);
+    try { await r.redo(); } catch (e) { /* the check below says what was missed */ }
+    const e2 = Object.values(h.ents).find((e) => e.platform === 'input_number' && e.unique_id !== made.id);
+    check('... redone: made again under another id, and the label and value go to that one', !!e2 && e2.labels.includes('garage') && h.states[e2.entity_id].state === '7.0', { e2, h });
+    check('... ready to undo again', await r.unchanged('undo').catch(() => false), null);
+    await r.undo().catch(() => null);
+    check('... undone again: ready to redo (what was made to it is gone with it, as it was left; it was "changed elsewhere")', await r.unchanged('redo'), null);
+  }
+  {
+    const h = homeB(), r = h.rec();
+    const lab = await r.registry('label', 'create', { name: 'Porch' });
+    await r.relabel('entity', 'light.a', [lab.label_id]);
+    await r.undo();
+    await r.redo();
+    const nid = r.idOf(lab.label_id);
+    check('0.37.1b6 a label made and given to something: Redo makes it again under a new id, and gives that one', nid !== lab.label_id && h.labels.some((l) => l.label_id === nid) && h.ents['light.a'].labels.includes(nid) && !h.ents['light.a'].labels.includes(lab.label_id), { nid, ents: h.ents });
+    check('... ready to undo', await r.unchanged('undo'), null);
+  }
+  {
+    const h = homeB(), r = h.rec();
+    const lab = await r.registry('label', 'create', { name: 'Porch' });
+    await r.relabel('entity', 'light.a', [lab.label_id]);
+    const cat = await r.registry('category', 'create', { scope: 'automation', name: 'Porch' });
+    await r.refile('automation.y', 'automation', cat.category_id);
+    check('0.37.1b6 a label and category made and given here: ready to undo', await r.unchanged('undo'), null);
+    h.ents['light.b'].labels = [lab.label_id];
+    check('... the label given to something else since: not ready to undo (Undo would stop part way, at the label)', !(await r.unchanged('undo')), null);
+    h.ents['light.b'].labels = [];
+    h.ents['light.b'].categories = { automation: cat.category_id };
+    check('... something else filed under the category since: not ready to undo', !(await r.unchanged('undo')), null);
+    h.ents['light.b'].categories = {};
+    await r.undo();
+    h.labels.push({ label_id: 'x', name: 'Porch' });
+    check('... undone, and a label of its name made since: not ready to redo (it couldn\'t be made again)', !(await r.unchanged('redo')), null);
+  }
+  {
+    const h = homeB(), r = h.rec();
+    h.states['input_number.delay'] = { state: '5.0' };
+    await r.setValue('input_number.delay', 9);
+    check('0.37.1b6 a helper\'s value: set, and compared as its state', h.states['input_number.delay'].state === '9.0' && await r.unchanged('undo'), h.states);
+    h.states['input_number.delay'] = { state: '3.0' };
+    check('... set somewhere else since: not ready to undo', !(await r.unchanged('undo')), null);
+    h.states['input_number.delay'] = { state: '9.0' };
+    await r.undo();
+    check('... undone: as it was', h.states['input_number.delay'].state === '5.0', h.states);
   }
 })();

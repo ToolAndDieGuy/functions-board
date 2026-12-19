@@ -1355,6 +1355,8 @@ export const STR = {
     could_not_save_2: 'Could not save: {e}',
     fn_del_part: '{count} of {name} deleted, but the function itself could not be: {e}. It is still on the list. Undo puts the items back.',
     fn_del_items_step: 'Delete {count} of {name}',
+    fn_del_cats_left: 'Its categories weren\'t all deleted ({list}).',
+    ver_del_items_step: 'Delete {count} only a deleted version had',
     try_again: 'Try again',
     del_unread: 'Could not read what it contains and what uses it, so nothing can be deleted yet: {e}',
     home_title: 'Home',

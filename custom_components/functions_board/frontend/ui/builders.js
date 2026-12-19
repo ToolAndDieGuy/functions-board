@@ -318,24 +318,30 @@ export const buildersPart = {
       if (refused) { this._keep(rec, { label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }), onUndo: () => { this._store.changed('cfg:'); } }); val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
       setSpec(spec);
       let labelled = null;
-      if (!b.oid) labelled = await this._bldLabel(key, label);
+      // (0.37.1b6) labelled in the same change set: Undo takes the label off with the script, Redo puts it on the script
+      // made again (found by who it is: the script's own id)
+      if (!b.oid) labelled = await this._bldLabel(rec.entity((x) => x.platform === 'script' && String(x.unique_id) === oid, key), label, rec);
       this._closeModal();
       this._bld = null;
       this._keep(rec, {
         label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }),
         onUndo: () => { this._store.changed('cfg:'); setSpec(had); },
-        onRedo: async () => { if (!before) await this._bldLabel(key, label); setSpec(spec); },
+        onRedo: () => { this._store.changed('cfg:'); setSpec(spec); },
       });
       this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     // (0.22.0: once Home Assistant has its registry entry, through the write gateway's find)
     // (0.37.1, a third review: 18) only once the registry entry there is the one just made (mine: its owner, a config
     // entry or the script's own id), never whatever has that entity id
-    async _bldLabel(key, label, mine) {
-      const own = mine || ((x) => !key.startsWith('script.') || (x.platform === 'script' && String(x.unique_id) === key.slice(7)));
-      if (!(await this._w.find((x) => x.entity_id === key && own(x), 10000))) return false;
+    // (0.37.1b6, one undo path) in the change set rec: t is a target (rec.entity(), rec.made()), the one entity just made
+    // found by who it is, each time it is labelled (Redo makes it again, maybe under another id), or an entity id found
+    // already. False when it never appeared
+    async _bldLabel(t, label, rec) {
       for (let i = 0; i < 3; i++) {
-        try { await this._label(key, label, true, true); return true; } catch (e) { await this._clock.pause(300); }
+        try { await this._label(t, label, true, true, rec); return true; } catch (e) {
+          if (e && (e.code === 'gone' || e.code === 'no_snapshot')) return false;
+          await this._clock.pause(300);
+        }
       }
       return false;
     },
@@ -524,7 +530,7 @@ export const buildersPart = {
         if (refused) { this._keep(rec, { label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }), onUndo: () => { this._store.changed('cfg:'); } }); val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
         if (!key) {
           key = await this._arFind(oid);
-          labelled = key ? await this._bldLabel(key, label) : false;
+          labelled = key ? await this._bldLabel(rec.entity((x) => isIdentity(x, 'automation', 'automation', oid), key), label, rec) : false;
         }
         if (key) {
           const LL = this._layout(label);
@@ -545,7 +551,7 @@ export const buildersPart = {
       this._keep(rec, {
         label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }),
         onUndo: () => { this._store.changed('cfg:'); setRecipe(had); },
-        onRedo: async () => { if (finalKey && !before) await this._bldLabel(finalKey, label); setRecipe({ kind: b.kind, spec }); },
+        onRedo: () => { this._store.changed('cfg:'); setRecipe({ kind: b.kind, spec }); },
       });
       this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
     },

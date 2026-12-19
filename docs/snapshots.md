@@ -45,6 +45,15 @@ the last change now.
 refuses one, the board says how far it got ("stopped after 1 of 3") and keeps the step in Undo: the changes already
 taken back stay so, and pressing **Undo** again carries on with the rest. Redo works the same way.
 
+**Things made again.** Undoing the deletion of a function makes its label and its categories again. Home Assistant gives
+them new IDs, and the rest of the step follows them: the label goes back on each entity, device and area that had it,
+each automation, script and helper is filed under its category again, and items you deleted with the function come back
+with both. Redoing the making of a function or an import works the same way, and so does Redo of something made in
+Home Assistant along with its label or value (a setting's helper, a new template helper, a builder's script): the label
+and value go on the one made again. Before Undo or Redo starts, every change in the step is checked, including whether
+something else has been given the label, or filed under the category, since: the board asks rather than take the label
+off something you added yourself.
+
 **When Home Assistant doesn't answer.** A change whose answer never comes (a time limit, the connection lost) may have
 been made anyway. The board reads what's there: made, it's an ordinary step you can undo; not made, nothing is
 recorded; if even that can't be read, it says it doesn't know, and keeps the step so Undo can put back what was there.

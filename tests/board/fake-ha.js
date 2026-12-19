@@ -343,8 +343,10 @@ class FakeHA {
       case 'config/entity_registry/update': {
         const e = ent(m.entity_id); if (!e) throw new HAError('not_found', 'Entity not found');
         const changes = {};
+        // (0.37.1b6) categories as Home Assistant takes them: merged into what it has, a scope given null taken off
+        const had = e.categories || {};
         for (const k of ['labels', 'categories', 'name', 'icon', 'area_id', 'disabled_by', 'hidden_by', 'aliases']) if (k in m) { e[k] = clone(m[k]); changes[k] = true; }
-        if (m.categories) e.categories = Object.assign({}, e.categories || {}, m.categories);
+        if (m.categories) e.categories = Object.fromEntries(Object.entries(Object.assign({}, had, m.categories)).filter(([, v]) => v != null));
         e.modified_at = this._now() / 1000;
         // (0.37.1) a new entity id, as Home Assistant renames one: refused when something has it
         if (m.new_entity_id && m.new_entity_id !== e.entity_id) {
@@ -383,7 +385,8 @@ class FakeHA {
       }
       case 'config/category_registry/list': return this.categories[m.scope] || [];
       case 'config/category_registry/create': { const c = { category_id: crypto.randomBytes(13).toString('hex').toUpperCase(), name: m.name, icon: m.icon || null, created_at: this._now() / 1000, modified_at: this._now() / 1000 }; (this.categories[m.scope] = this.categories[m.scope] || []).push(c); return c; }
-      case 'config/category_registry/delete': this.categories[m.scope] = (this.categories[m.scope] || []).filter((c) => c.category_id !== m.category_id); return null;
+      // (0.37.1b6) as Home Assistant does, what is filed under it is filed nowhere in that scope then
+      case 'config/category_registry/delete': this.categories[m.scope] = (this.categories[m.scope] || []).filter((c) => c.category_id !== m.category_id); for (const e of this.entities.values()) if ((e.categories || {})[m.scope] === m.category_id) { e.categories = Object.assign({}, e.categories); delete e.categories[m.scope]; } return null;
       case 'config/auth/list': return this.users;
       // dashboards (0.20.1: Replace lists cards that use what it replaces): the test config has only the one Home
       // Assistant makes by itself, which has no stored config
