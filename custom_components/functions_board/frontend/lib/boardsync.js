@@ -175,6 +175,9 @@ export class BoardSync {
     // landed: a merged write that fails leaves this board's older revision, so its next save meets the conflict again
     // and merges again, rather than writing its own list over the other board's at the newer revision
     let rev = this.fnRev;
+    // (0.37.1b5) in flight, as a layout's and a function's checks are: another board's list read meanwhile (asked
+    // before this one was sent) isn't taken over this board's own, which would be stored and then shown as old
+    this.flying.add('fns');
     try {
       for (let i = 0; i < 4; i++) {
         r = await this.link.ask(Object.assign({ type: 'functions_board/set_functions', functions: mine, client: this.client() }, rev != null ? { rev } : {}));
@@ -183,7 +186,7 @@ export class BoardSync {
         mine = mergeFunctions(base || [], JSON.parse(fj), r.functions || []);
         merged = true;
       }
-    } catch (e) { this.last.fns = was; throw e; }
+    } catch (e) { this.last.fns = was; throw e; } finally { this.flying.delete('fns'); }
     if (r && r.conflict) { this.last.fns = was; throw Object.assign(new Error('the functions list kept changing on another board'), { code: 'still_changing' }); }
     if (r && r.rev != null) this.fnRev = r.rev;
     const mj = JSON.stringify(mine);
@@ -260,7 +263,7 @@ export class BoardSync {
     const s2 = (r && r.data) || {}, revs = (r && r.revs) || {};
     if (r && r.version) this.version = r.version;
     const fns = Array.isArray(s2.functions) ? s2.functions.filter((f) => typeof f === 'string') : [];
-    if (JSON.stringify(d.functions) === this.last.fns || !this.perLayout) { d.functions = fns; this.last.fns = JSON.stringify(fns); if (r && r.fn_rev != null) this.fnRev = r.fn_rev; }
+    if ((JSON.stringify(d.functions) === this.last.fns && !this.flying.has('fns')) || !this.perLayout) { d.functions = fns; this.last.fns = JSON.stringify(fns); if (r && r.fn_rev != null) this.fnRev = r.fn_rev; }
     const remote = s2.layouts && typeof s2.layouts === 'object' ? s2.layouts : {};
     new Set([...Object.keys(remote), ...Object.keys(d.layouts)]).forEach((label) => {
       const mine = d.layouts[label] ? JSON.stringify(d.layouts[label]) : null;

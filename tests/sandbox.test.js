@@ -371,6 +371,11 @@ const st = (sb, id) => (sb.get(id) || {}).state;
 
   // ---- effects and durations
   check('durations: seconds, HH:MM:SS, HH:MM, objects', durMs(90) === 90000 && durMs('00:10:00') === 600000 && durMs('1:30') === 5400000 && durMs({ minutes: 2, seconds: 5 }) === 125000);
+  // (0.37.1b5) a date and a time written short ("7:05"): kept as Home Assistant keeps it
+  check('0.37.1b5 input_datetime.set_datetime with a date and "7:05" keeps 2026-03-01 07:05:00',
+    sbxEffect('input_datetime', 'set_datetime', S('2026-01-01 00:00:00', { has_date: true, has_time: true }), { date: '2026-03-01', time: '7:05' })[0] === '2026-03-01 07:05:00'
+    && sbxEffect('input_datetime', 'set_datetime', S('2026-01-01 00:00:00', { has_date: true, has_time: true }), { date: '2026-03-01', time: '17:05:09' })[0] === '2026-03-01 17:05:09',
+    sbxEffect('input_datetime', 'set_datetime', S('2026-01-01 00:00:00', { has_date: true, has_time: true }), { date: '2026-03-01', time: '7:05' }));
   check('effects: number clamps to its range, select cycles, lock, cover position', sbxEffect('input_number', 'set_value', S('5.0', { min: 0, max: 10 }), { value: 40 })[0] === '10.0'
     && sbxEffect('input_number', 'increment', S('5.0', { min: 0, max: 10, step: 1 }), {})[0] === '6.0'
     && sbxEffect('input_select', 'select_next', S('c', { options: ['a', 'b', 'c'] }), {})[0] === 'a' && sbxEffect('lock', 'unlock', S('locked'), {})[0] === 'unlocked'

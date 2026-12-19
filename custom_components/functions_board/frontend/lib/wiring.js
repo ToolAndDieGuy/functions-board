@@ -1006,7 +1006,9 @@ export function dropRefs(cfg, refs) {
     const node = getPath(c, r.path), parent = node && getPath(node, r.field.slice(0, -1)), f = r.field[r.field.length - 1];
     if (!parent || parent[f] == null) return;
     const left = toList(parent[f]).filter((x) => x !== r.item);
-    if (Array.isArray(parent[f])) parent[f] = left.length === 1 ? left[0] : left; else delete parent[f];
+    // (0.37.1b5) none left: the field goes, as Home Assistant's own editor leaves it (not an empty list beside the
+    // node's other targets)
+    if (Array.isArray(parent[f]) && left.length) parent[f] = left.length === 1 ? left[0] : left; else delete parent[f];
   });
   refs.filter((r) => r.mode === 'node').slice().sort((a, b) => b.path.length - a.path.length || String(b.path[b.path.length - 1]).localeCompare(String(a.path[a.path.length - 1]), undefined, { numeric: true }))
     .forEach((r) => {

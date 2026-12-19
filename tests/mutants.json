@@ -11489,7 +11489,7 @@
  {
   "name": "put back: a part not done is a toast again (0.37.1)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => ['id_taken', 'labels_held', 'board_taken'].includes(n.why))) { this._toast(said); return; }",
+  "find": "      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }",
   "replace": "      if (said) { this._toast(said); return; }",
   "suite": "board-regress",
   "expect": "0.37.1 not all put back: a list",
@@ -12248,7 +12248,7 @@
  {
   "name": "replace: two expectations made one aren't seen (0.37.2, N17)",
   "file": "custom_components/functions_board/frontend/lib/replace.js",
-  "find": "      if (was && was.state !== x.state) keys.add(em[x.id] || x.id);",
+  "find": "      if (was && (was.state !== x.state || was.k !== x.k)) keys.add(em[x.id] || x.id);",
   "replace": "",
   "suite": "replace",
   "expect": "N17 ... two expectations of one"
@@ -12970,7 +12970,7 @@
  {
   "name": "homesnap: the snapshot changes stand on is never looked for again (0.37.1, a second review: B5)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "      if (!(await this._kept(this.lastAt.id))) { this._first = null; this._opened = null; this.lastAt = null; }",
+  "find": "        if (!kept && this.lastAt && this.lastAt.id === id) { this._first = null; this._opened = null; this.lastAt = null; }",
   "replace": "",
   "suite": "homesnap",
   "expect": "B5 ... deleted on another board or let go"
@@ -13995,5 +13995,77 @@
   "replace": "        later = set()",
   "suite": "backend",
   "expect": "test_checks_saved_while_older_ones_move_in_are_kept"
+ },
+ {
+  "name": "boardsync: the functions list being written isn't marked in flight (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    this.flying.add('fns');\n",
+  "replace": "",
+  "suite": "boardsync",
+  "expect": "0.37.1b5 the functions list being written"
+ },
+ {
+  "name": "homesnap: each write asked while the board looks whether its snapshot is kept looks on its own (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this._keptLook) await this._keptLook;\n    else if",
+  "replace": "    if (false) await this._keptLook;\n    else if",
+  "suite": "homesnap",
+  "expect": "0.37.1b5 a write asked while the board looks"
+ },
+ {
+  "name": "clean: only a sensor's and a binary sensor's guided answers are kept (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/clean.js",
+  "find": "else if (b.kind === 'blocks' && Object.hasOwn(TPL_KINDS, k.slice(0, k.indexOf('.'))))",
+  "replace": "else if (b.kind === 'blocks' && /^(sensor|binary_sensor)\\./.test(k))",
+  "suite": "tpl",
+  "expect": "0.37.1b5 a switch's and a cover's guided answers"
+ },
+ {
+  "name": "replace: a device's id in a pin's identity or a test button's target stays the old one (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "  const devText = (x) => (typeof x === 'string' && devRe ? x.replace(devRe, (m, pfx, id) => pfx + dm[id]) : x);",
+  "replace": "  const devText = (x) => x;",
+  "suite": "replace",
+  "expect": "0.37.1b5 a device replaced: its id in a pin"
+ },
+ {
+  "name": "replace: ran and didn't run of one automation aren't a conflict (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "      const kind = x.k === 'state' ? 'state' : 'run';",
+  "replace": "      const kind = x.k;",
+  "suite": "replace",
+  "expect": "0.37.1b5 a check that expects the old one to run"
+ },
+ {
+  "name": "sandbox: set_datetime pads a short time with ':00' (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "      if (d.date != null && d.time != null) return [`${d.date} ${hms(d.time) || d.time}`, {}];",
+  "replace": "      if (d.date != null && d.time != null) return [`${d.date} ${parseHMS(d.time) ? String(d.time).padEnd(8, ':00').slice(0, 8) : d.time}`, {}];",
+  "suite": "sandbox",
+  "expect": "0.37.1b5 input_datetime.set_datetime with a date"
+ },
+ {
+  "name": "wiring: the last entity dropped leaves an empty list (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "    if (Array.isArray(parent[f]) && left.length) parent[f] = left.length === 1 ? left[0] : left; else delete parent[f];",
+  "replace": "    if (Array.isArray(parent[f])) parent[f] = left.length === 1 ? left[0] : left; else delete parent[f];",
+  "suite": "wiring",
+  "expect": "0.37.1b5 the last entity of a target with an area"
+ },
+ {
+  "name": "tpl: a test a limited template may not use isn't a trap (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "      if (n.t === 'Test' && lim('tests', n.name)) add(",
+  "replace": "      if (false && n.t === 'Test' && lim('tests', n.name)) add(",
+  "suite": "tpl",
+  "expect": "0.17.0 each trap is found in the template made to show it"
+ },
+ {
+  "name": "restore: a helper made again whose entity didn't appear says nothing (0.37.1b5)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "              notes.push({ key: s.key, name: s.name, why: 'entity_late', id: s.entity });",
+  "replace": "",
+  "suite": "restore",
+  "expect": "0.37.1b5 a helper made again whose entity hasn't appeared"
  }
 ]

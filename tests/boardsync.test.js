@@ -19,6 +19,7 @@ function pretend(o = {}) {
         case 'frontend/set_user_data': st.user[m.key] = m.value; return null;
         case 'functions_board/set': st.data = m.data; return null;
         case 'functions_board/set_functions': {
+          if (st.fnGate) await st.fnGate;
           st.sent = m; st.fnRev = st.fnRev || 0;
           if (m.rev != null && m.rev !== st.fnRev) return { conflict: true, rev: st.fnRev, functions: st.data.functions.slice() };
           st.data.functions = m.functions; st.fnRev++;
@@ -298,5 +299,25 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     await sync.write(d);
     const ids = (st.checks.g || []).map((c) => c.id).sort().join();
     check('0.37.1 a third review (09): ... and a function\'s checks: the other board\'s check and this board\'s later one both kept', ids === 'a,b,c', { ids, local: d.checks.g.map((c) => c.id) });
+  }
+  {
+    // (0.37.1b5) another board's list read while this board's own is being written (the read asked before the write
+    // went): this board's list isn't swapped for the older one, here or on the next save
+    const { st, sync } = pretend({ data: { functions: ['garage'], layouts: {} } });
+    const r = await sync.load();
+    const d = r.data;
+    sync.markSaved(d);
+    let go;
+    st.fnGate = new Promise((res) => { go = res; });
+    d.functions = ['garage', 'porch'];
+    const w = sync.write(d);
+    await new Promise((res) => setTimeout(res, 0));
+    await sync.takeRemote(d);
+    go(); st.fnGate = null;
+    await w;
+    const shown = d.functions.join();
+    await sync.write(d);
+    check('0.37.1b5 the functions list being written isn\'t replaced by an older one read meanwhile (as a layout and a function\'s checks aren\'t)',
+      shown === 'garage,porch' && st.data.functions.join() === 'garage,porch' && !sync.flying.has('fns'), { shown, stored: st.data.functions });
   }
 })();

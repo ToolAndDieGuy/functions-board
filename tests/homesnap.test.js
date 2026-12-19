@@ -399,4 +399,31 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     check('0.37.3 N09 half an hour on, with nothing changed since: the snapshot stands (none taken)', quiet === 1, quiet);
     check('0.37.3 N09 ... with something changed since: the next change takes one of now, once, and it stands for the changes after it', fresh === 2 && takes() === 2, { fresh, n: takes() });
   }
+  {
+    // (0.37.1b5) the look at whether the snapshot a session stands on is still kept (every 5 minutes): a write asked
+    // while it's made waits for it, and goes on that snapshot only if it is; before, it went on at once on one that
+    // another board had deleted
+    let gate = null;
+    const { snaps, kept, clock, calls } = pretend({ ws: (m) => (m.type === 'functions_board/snapshots' && gate ? gate.then(() => ({ snapshots: kept.map((id) => ({ id })) })) : undefined) });
+    const first = await snaps.beforeWrite({ kind: 'automation.save' });
+    const firstId = first && (first.snapshot ? first.snapshot.id : first.id);
+    clock.t += 6 * 60 * 1000;
+    kept.splice(0, kept.length);
+    let open;
+    gate = new Promise((r) => { open = r; });
+    const a = snaps.beforeWrite({ kind: 'automation.save' });
+    await new Promise((r) => setTimeout(r, 5));
+    let bDone = false;
+    const b = snaps.beforeWrite({ kind: 'entity.update' }).then((x) => { bDone = true; return x; });
+    await new Promise((r) => setTimeout(r, 5));
+    const waited = !bDone;
+    open(); gate = null;
+    const [ra, rb] = await Promise.all([a, b]);
+    const ida = ra && (ra.snapshot ? ra.snapshot.id : ra.id), idb = rb && (rb.snapshot ? rb.snapshot.id : rb.id);
+    const looks = calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshots').length;
+    const takes = calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').length;
+    // (the one of now gets the first one's id back here: ids are counted from what is kept, and that was emptied)
+    check('0.37.1b5 a write asked while the board looks whether its snapshot is still kept waits for the look, and both stand on one of now',
+      waited && firstId === 's1' && takes === 2 && ra === rb && ida === idb && looks === 1, { waited, firstId, ida, idb, looks, takes });
+  }
 })();

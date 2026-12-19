@@ -79,11 +79,11 @@ const flat = (k) => tplSteps(ex(k).steps);
 // ---- the traps (each held to Home Assistant's core in tests/tpl/test_traps.py)
 {
   const { tplTraps, tplFix } = lib;
-  const opts = (k) => ({ limited: k === 'trap_limited', exists: (id) => id !== 'sensor.nope' });
+  const opts = (k) => ({ limited: k.startsWith('trap_limited'), exists: (id) => id !== 'sensor.nope' });
   const want = {
     trap_filter_binds: 'filter_binds', trap_no_default: 'no_default', trap_no_default_fn: 'no_default', trap_text_vs_number: 'text_vs_number',
     trap_text_eq_number: 'text_eq_number', trap_text_math: 'text_math', trap_text_math_mul: 'text_math', trap_states_dot: 'states_dot', trap_states_dot_attr: 'states_dot', trap_not_a_list: 'not_a_list',
-    trap_not_a_list_item: 'not_a_list', trap_all_states: 'all_states', trap_unknown: 'unknown', trap_immutable: 'immutable', trap_limited: 'limited', trap_no_entity: 'no_entity',
+    trap_not_a_list_item: 'not_a_list', trap_all_states: 'all_states', trap_unknown: 'unknown', trap_immutable: 'immutable', trap_limited: 'limited', trap_limited_test: 'limited', trap_no_entity: 'no_entity',
     trap_attr_math: 'attr_math', trap_attr_cmp: 'attr_math', trap_default_none: 'default_none', trap_map_default: 'map_default', trap_last_changed: 'last_changed',
   };
   const missed = Object.entries(want).filter(([k, id]) => !tplTraps(PARSED[k], opts(k)).some((t) => t.id === id));
@@ -708,4 +708,14 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
     && tplDurObj({ seconds: 1.5 }).seconds === 1.5 && tplDurStr('00:01:30') === '00:01:30', [tplDurObj('00:00:01.5'), tplDurStr('00:00:01.5'), tplDurStr({ seconds: 2.25 })]);
   const h = tplHelper({ type: 'bool', state: '{{ true }}' }, { kind: 'binary_sensor', name: 'Fr', delayOn: '00:00:01.5' });
   check('0.37.3 N21 ... and a helper made with it has it, in the form and in its YAML', h.flow && h.flow.delay_on && h.flow.delay_on.seconds === 1.5 && /delay_on: "00:00:01.5"/.test(h.yaml || ''), h && { flow: h.flow, yaml: h.yaml });
+}
+// (0.37.1b5) the guided answers of every kind of helper Template Studio makes are kept with the function's layout: a
+// switch's, a light's or a cover's too (only a sensor's and a binary sensor's were, and the others were dropped on the
+// next save)
+{
+  const { cleanLayout } = lib;
+  const spec = require('./tpl/presets.json').count_open_label.spec;
+  const L = cleanLayout({ builders: { 'switch.x': { kind: 'blocks', spec }, 'cover.y': { kind: 'blocks', spec }, 'sensor.z': { kind: 'blocks', spec }, 'automation.w': { kind: 'blocks', spec } } });
+  check('0.37.1b5 a switch\'s and a cover\'s guided answers are kept like a sensor\'s; an automation is no Template Studio helper',
+    !!(L.builders['switch.x'] && L.builders['cover.y'] && L.builders['sensor.z']) && !L.builders['automation.w'], Object.keys(L.builders));
 }

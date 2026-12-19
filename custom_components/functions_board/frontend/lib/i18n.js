@@ -2611,6 +2611,7 @@ export const STR = {
     res_row_checked: 'Found done when read again.',
     res_note_tpl: 'A template in it still names a label made again under a new id: check it.',
     res_note_labels: 'Its labels were left as they are: the label {id} wasn\'t put back.',
+    res_note_late: 'Made again, but its entity ({id}) hadn\'t appeared yet, so what names it was left. Look again in a moment.',
     res_note_board: 'The board already has something under the new ID of {id}, so that was left as it is: check it.',
     snap_rs_needs: '(needs {list} put back with it)',
     snap_rs_dep_on: 'Ticked with it, as it needs them: {list}.',

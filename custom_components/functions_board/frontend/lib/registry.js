@@ -413,7 +413,7 @@ export const LIBS = {
   'bundles': [],
   'cause': ['wiring'],
   'change': ['constants'],
-  'clean': ['builders', 'constants', 'i18n', 'sandbox', 'tpl/blocks', 'tune'],
+  'clean': ['builders', 'constants', 'i18n', 'sandbox', 'tpl/blocks', 'tpl/helper', 'tune'],
   'clock': [],
   'connectors': ['constants'],
   'constants': ['i18n'],

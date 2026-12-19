@@ -204,17 +204,26 @@ export function replaceInLayout(layout, entityMap, deviceMap) {
     out.builders = nextBuilders;
   }
 
+  // (0.37.1b5) a device's id where it's in a text of the layout's own: a pin's identity (`device:<id>`, `device_id|<id>`)
+  // and a test button's or a monitor's target (a device box's key)
+  const devIds = Object.keys(dm).sort((a, b) => b.length - a.length);
+  const devRe = devIds.length ? new RegExp(`(^|[^a-zA-Z0-9_])(${devIds.map(escRe).join('|')})(?![a-zA-Z0-9_])`, 'g') : null;
+  const devText = (x) => (typeof x === 'string' && devRe ? x.replace(devRe, (m, pfx, id) => pfx + dm[id]) : x);
   if (Array.isArray(out.tools)) {
     out.tools = out.tools.map((t) => {
-      const r = replaceInConfig(t, em, dm);
+      const r = replaceInConfig(t, em, dm), c = r.config;
       if (r.changed) changed = true;
-      return r.config;
+      if (!c || typeof c !== 'object') return c;
+      const tgt = c.target, ttgt = c.test && c.test.target;
+      if (typeof tgt === 'string' && devText(tgt) !== tgt) { c.target = devText(tgt); changed = true; }
+      if (typeof ttgt === 'string' && devText(ttgt) !== ttgt) { c.test = Object.assign({}, c.test, { target: devText(ttgt) }); changed = true; }
+      return c;
     });
   }
 
   // (0.36.3, D05) the newer places a layout names a piece: Tune's pins (and their identity, which names what a step acts
   // on), the function editor's presets, and sections (their members and their own places)
-  const sig = (x) => (typeof x === 'string' ? replaceInText(x, em).value : x);
+  const sig = (x) => (typeof x === 'string' ? devText(replaceInText(x, em).value) : x);
   const pinK = (p) => {
     if (!p || typeof p !== 'object') return p;
     const nk = keyMap[p.k] || p.k, ns = sig(p.sig);
@@ -282,8 +291,10 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
     const exp = new Map();
     (Array.isArray(c.expect) ? c.expect : []).forEach((x) => {
       if (!x || typeof x !== 'object' || !x.id) return;
-      const k = (em[x.id] || x.id) + '|' + x.k, was = exp.get(k);
-      if (was && was.state !== x.state) keys.add(em[x.id] || x.id);
+      // (0.37.1b5) ran, didn't run and stopped are one question of a run, asked two ways: one of them each
+      const kind = x.k === 'state' ? 'state' : 'run';
+      const k = (em[x.id] || x.id) + '|' + kind, was = exp.get(k);
+      if (was && (was.state !== x.state || was.k !== x.k)) keys.add(em[x.id] || x.id);
       if (!was) exp.set(k, x);
     });
     return [...keys];

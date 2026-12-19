@@ -229,6 +229,8 @@ export function tplTraps(parsed, opts) {
       const lim = (kind, name) => env[kind] && env[kind][name] && env[kind][name].limited === false;
       if (n.t === 'Call' && n.node && n.node.t === 'Name' && lim('globals', n.node.name)) add({ id: 'limited', sev: 'error', span: n.s, text: T('tpl_trap_limited', { name: n.node.name }), fix: null });
       if (n.t === 'Filter' && lim('filters', n.name)) add({ id: 'limited', sev: 'error', span: n.s, text: T('tpl_trap_limited', { name: n.name }), fix: null });
+      // (0.37.1b5) and a test ("is is_state …"), as Home Assistant's limited environment has them too
+      if (n.t === 'Test' && lim('tests', n.name)) add({ id: 'limited', sev: 'error', span: n.s, text: T('tpl_trap_limited', { name: n.name }), fix: null });
       if (n.t === 'Name' && n.ctx === 'load' && n.name === 'states' && lim('globals', 'states')) add({ id: 'limited', sev: 'error', span: n.s, text: T('tpl_trap_limited', { name: 'states' }), fix: null });
     }
 
