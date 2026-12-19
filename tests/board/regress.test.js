@@ -9826,6 +9826,55 @@ test('0.37.1 automations switched: the first half done and the second refused is
   await ctx.close();
 });
 
+// (0.37.1b2) the net waits while the action that holds a change set is still at work (between two of its writes,
+// waiting on Home Assistant): it made a step of it and said "stopped part way" while it was still going
+// (0.37.1b2) Home's count of a function's problems waits for Home Assistant to finish starting, and counts as soon
+// as it has: while it starts, what integrations still being set up have (entities, actions) isn't there yet, and a
+// function using them counted errors that were gone when it was opened
+test('0.37.1b2 Home counts problems once Home Assistant has finished starting, at once when it has', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const morning = await openFn(page, /morning/i);
+  const K = 'automation.fb_late_service';
+  await addPiece(page, fake, K, { alias: 'Late service', mode: 'single', triggers: [], conditions: [], actions: [{ action: 'fbnotyet.do_it', data: {} }] }, [morning]);
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._loadRegistries(); });
+  const was = fake.config.state;
+  fake.config.state = 'STARTING';
+  await fake.push();
+  await el(page, async (b) => { b._probs.clear(); await b._scanProblems(); });
+  const starting = await el(page, (b, l) => b._probs.get(l) || null, morning);
+  check('0.37.1b2 while Home Assistant starts, no count is made (it counted what wasn\'t set up yet as errors)', starting === null, starting);
+  fake.config.state = 'RUNNING';
+  await fake.push();
+  const running = await until(() => el(page, (b, l) => { const c = b._probs.get(l); return c && c.e ? c : null; }, morning), 10000).catch(() => null);
+  check('0.37.1b2 ... and once it has started, counted at once', !!running && running.e >= 1, running);
+  fake.config.state = was;
+  await ctx.close();
+});
+test('0.37.1b2 the net leaves a change set alone while its action is still at work', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_net2';
+  await addPiece(page, fake, K, { alias: 'Net two', mode: 'single', triggers: [], conditions: [], actions: [{ delay: { seconds: 30 } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  const before = await el(page, (b) => b._undoStack.length);
+  // an action at work: it has written, and waits (longer than the net's idle time) before it records its step
+  await el(page, async (b) => {
+    const btn = document.createElement('button'); b.shadowRoot.appendChild(btn);
+    let done; window.__going = new Promise((r) => { done = r; }); window.__done = done;
+    b._busy(btn, window.__going, 'fb-test');
+    const rec = b._rec(); window.__rec2 = rec;
+    const cur = await b._readStoredConfig('automation', 'fbfb_net2');
+    await rec.saveConfig('automation', 'fbfb_net2', Object.assign({}, cur, { alias: 'Net two, changed' }));
+  });
+  await new Promise((r) => setTimeout(r, 11000));
+  const mid = await el(page, (b, n) => ({ steps: b._undoStack.slice(n).map((x) => x.text), toast: (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '' }), before);
+  check('0.37.1b2 the net leaves a change set alone while its action is at work (it made it a step, "stopped part way")', mid.steps.length === 0 && !/stopped part way/.test(mid.toast), mid);
+  const end = await el(page, async (b, n) => { const kept = b._keep(window.__rec2, { label: null, text: 'Mine, done' }); window.__done(); await window.__going; return { kept: !!kept, steps: b._undoStack.slice(n).map((x) => x.text), acting: b._acting }; }, before);
+  check('0.37.1b2 ... and the action records its own step, once', end.kept && end.steps.join() === 'Mine, done' && end.acting === 0, end);
+  await ctx.close();
+});
 test('0.37.1 the net: a change set that holds a write and is never made a step becomes one by itself', async ({ browser, fake }) => {
   fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
@@ -11714,6 +11763,35 @@ test('0.37.1 a third review: "only in this version" looks through every saved ve
   await fresh();
   const o16b = await only();
   check('0.37.1 a third review (16): ... one whose config can\'t be read makes the look incomplete: nothing offered, and said', o16b.ids.length === 0 && o16b.unread, o16b);
+  await ctx.close();
+});
+// (0.37.1b2) an automation turned off in the registry is read so that what it uses counts as used, but Home health
+// looks for problems only in what can run: it said each one "has no id", and listed its broken references and its
+// name as a duplicate. Turned back on, the same automation's problems are listed (the control)
+test('0.37.1b2 Home health looks for problems only in what can run; an automation turned off in the registry still counts as using', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const D = 'automation.fb_dormant2', DID = 'fbdormant2', H = 'input_boolean.fb_only_dormant';
+  fake.entities.set(H, { entity_id: H, id: 'fbidh', platform: 'input_boolean', unique_id: 'fbonlydormant', labels: [], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Only dormant', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState(H, 'off', { friendly_name: 'Only dormant', editable: true });
+  fake.entities.set(D, { entity_id: D, id: 'fbid' + DID, platform: 'automation', unique_id: DID, labels: [], area_id: null, device_id: null, disabled_by: 'user', hidden_by: null, name: null, original_name: 'Garage: left open', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autos[DID] = { id: DID, alias: 'Garage: left open', triggers: [{ trigger: 'state', entity_id: H, to: 'on' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.fb_gone_for_good' } }] };
+  const look = () => el(page, async (b, [d, h]) => {
+    b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries();
+    const r = { busy: true }; b._hh = r;
+    await b._hhLoad(r, { light: true });
+    const res = r.res || {};
+    const names = (xs) => (xs || []).map((x) => x.id || x.key || x.ref || '').concat((xs || []).flatMap((x) => x.by || x.ids || []));
+    return { config: names(res.config), broken: names(res.broken), orphans: (res.orphans || []).map((x) => x.id || x), complete: !!(res.looked && res.looked.complete), mine: [d, h] };
+  }, [D, H]);
+  const off = await look();
+  check('0.37.1b2 an automation turned off in the registry: no problem of its own in Home health (it "had no id", a duplicate name, a broken reference)', !off.config.includes(D) && !off.broken.includes(D), off);
+  check('0.37.1b2 ... and what only it uses is still not "nothing uses"', off.complete && !off.orphans.includes(H), off);
+  // the control: the same automation turned back on (a state, its id) has its problems listed
+  fake.entities.set(D, Object.assign({}, fake.entities.get(D), { disabled_by: null }));
+  await fake.setState(D, 'on', { friendly_name: 'Garage: left open', id: DID });
+  const on = await look();
+  check('0.37.1b2 ... turned back on, its problems are listed (the broken reference, the duplicate name)', on.broken.includes(D) && on.config.includes(D), on);
   await ctx.close();
 });
 test('0.37.1 a third review: a new template helper registered late never gives its label and spec to an older one of its name', async ({ browser, fake }) => {

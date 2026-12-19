@@ -5801,7 +5801,7 @@
  {
   "name": "home health: the templates not read (0.34.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "        this._hhTemplates(read.logic, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),",
+  "find": "        this._hhTemplates(runs0, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),",
   "replace": "        Promise.resolve({ list: [], n: 0, of: 0 }).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),",
   "suite": "board-regress",
   "only": "0.34.0",
@@ -6886,8 +6886,8 @@
  {
   "name": "Home: its light look reads the template traps and the attributes too (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); return; }",
-  "replace": "if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); }",
+  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); return; }",
+  "replace": "if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); }",
   "suite": "board-regress",
   "only": "0.37.0 the board opens",
   "expect": "0.37.0 ... and that look made no page"
@@ -7353,7 +7353,7 @@
  {
   "name": "health: Home's light look leaves out the templates not true in a while (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); return; }",
+  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); return; }",
   "replace": "if (o.light) return;",
   "suite": "board-regress",
   "only": "0.37.0 Templates not true",
@@ -13796,5 +13796,50 @@
   "suite": "board-regress",
   "only": "a sixth review",
   "expect": "0.37.1 a sixth review \\(11\\): changed while Undo ran"
+ },
+ {
+  "name": "health: an automation turned off in the registry is looked over for problems (0.37.1b2)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      const runs0 = read.logic.filter((x) => !x.dormant);",
+  "replace": "      const runs0 = read.logic;",
+  "suite": "board-regress",
+  "only": "0.37.1b2 Home health",
+  "expect": "0.37.1b2 an automation turned off in the registry: no problem"
+ },
+ {
+  "name": "uses: no automation is marked as turned off in the registry (0.37.1b2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], dormant: i >= nLive }));",
+  "replace": "refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], dormant: false }));",
+  "suite": "board-regress",
+  "only": "0.37.1b2 Home health",
+  "expect": "0.37.1b2 an automation turned off in the registry: no problem"
+ },
+ {
+  "name": "undo: the net doesn't wait for an action at work (0.37.1b2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (this._acting > 0) { this._clock.after('rec-sweep', REC_IDLE_MS, () => this._recSweep()); return; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.1b2 the net",
+  "expect": "0.37.1b2 the net leaves a change set alone"
+ },
+ {
+  "name": "problems: Home counts while Home Assistant starts (0.37.1b2)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "!this._ents || !this._haRunning()) return;",
+  "replace": "!this._ents) return;",
+  "suite": "board-regress",
+  "only": "0.37.1b2 Home counts problems",
+  "expect": "0.37.1b2 while Home Assistant starts, no count"
+ },
+ {
+  "name": "problems: Home doesn't count again once Home Assistant has started (0.37.1b2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (run && this._wasRunning === false) this._clock.once('probscan0', 2000, () => this._scanProblems());\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.1b2 Home counts problems",
+  "expect": "0.37.1b2 \\.\\.\\. and once it has started, counted at once"
  }
 ]

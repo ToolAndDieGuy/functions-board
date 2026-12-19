@@ -112,23 +112,28 @@ export const healthPart = {
       const read = await this._usesRead({ dash: true, live });
       if (!read || !live()) return;
       const states = this._hass.states;
-      const conflicts = findConflicts(read.logic, (x) => this._reached(x));
+      // (0.37.1b2) what is looked over for problems is what can run: an automation or script turned off in the
+      // registry is read only so that what it uses counts as used (a helper only it names isn't "nothing uses"; a
+      // blueprint only it uses isn't unused). Looked over too, each one was "has no id", and its conflicts, broken
+      // references and template traps were listed
+      const runs0 = read.logic.filter((x) => !x.dormant);
+      const conflicts = findConflicts(runs0, (x) => this._reached(x));
       const helpers = Object.keys(states).filter((k) => ORPHAN_DOMAINS.has(k.split('.')[0]) && !(states[k].attributes && states[k].attributes.restored));
       // (0.36.4, B08) a helper is called unused only when everything that could use it was read
       const orphans = read.looked.complete ? findOrphans(helpers, read.uses) : [];
-      const config = findConfigIssues(read.logic.map((x) => {
+      const config = findConfigIssues(runs0.map((x) => {
         const st = states[x.id] || {};
         return { id: x.id, name: this._nameOf(x.id), state: st.state, hasId: x.id.startsWith('script.') || !!(st.attributes && st.attributes.id) };
       }));
       // broken references in automations and scripts that aren't in any function (those in one are its Problems)
-      const loose = read.logic.filter((x) => !this._hhFns(x.id).length && x.cfg && (states[x.id] || {}).state !== 'unavailable');
+      const loose = runs0.filter((x) => !this._hhFns(x.id).length && x.cfg && (states[x.id] || {}).state !== 'unavailable');
       const broken = findProblems(loose.map((x) => ({ key: x.id, refs: x.refs })), [], this._probCtx(null)).filter((p) => p.sev === 'error');
       const traces = await this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'traces that can\'t be read are said, not taken as no errors', fallback: null });
       if (!live()) return;
       const byItem = new Map(Object.keys(states).filter((k) => k.startsWith('automation.') && states[k].attributes && states[k].attributes.id).map((k) => [String(states[k].attributes.id), k]));
       const runs = findRunIssues(Array.isArray(traces) ? traces : [], (i) => byItem.get(String(i)) || null);
       // (0.34.0) what can't work as written, what reads something that's gone, blueprints nothing uses
-      const logicIssues = findLogicIssues(read.logic.filter((x) => x.cfg), { state: (id) => states[id] || null });
+      const logicIssues = findLogicIssues(runs0.filter((x) => x.cfg), { state: (id) => states[id] || null });
       const exists = (id) => !!states[id] || this._entMap.has(id);
       const gone = findGoneReads({ states, sources: read.sources, dashboards: read.dashboards, isGroup: (id) => { const e = this._entMap.get(id); return !!(e && e.platform === 'group'); },
         dashIds: (cfg) => [...new Set(JSON.stringify(cfg || {}).match(ENTITY_RE) || [])] }, exists);
@@ -137,17 +142,17 @@ export const healthPart = {
       if (!live()) return;
       const blueprints = findUnusedBlueprints(bps, read.logic);
       r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
-      r.logic = read.logic;
+      r.logic = runs0;
       // Home's light look counts the templates not true in a while too (the listener's times and a week of the sensors'
       // history: a few calls); the traps and the attributes wait for the page
-      if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); return; }
+      if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); return; }
       if (live()) { r.busy = false; this._hhDraw(); }
       // every template's traps (each read by Home Assistant's own Jinja, a few at a time), and (0.35.0) the attributes
       // read held to the recorder's history: each drawn when it's ready
       await Promise.all([
-        this._hhTemplates(read.logic, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),
-        this._hhAttrs(read.logic, live).then((a) => { if (live()) { r.res.attr = a; this._hhDraw(); } }),
-        this._hhTrueRead(read.logic, live).then((t) => { if (live()) { r.res.truth = t; this._hhDraw(); } }),
+        this._hhTemplates(runs0, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),
+        this._hhAttrs(runs0, live).then((a) => { if (live()) { r.res.attr = a; this._hhDraw(); } }),
+        this._hhTrueRead(runs0, live).then((t) => { if (live()) { r.res.truth = t; this._hhDraw(); } }),
       ]);
     },
     // the functions an item is in

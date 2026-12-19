@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Home health listed automations disabled in Home Assistant's settings as problems** (each "has no id", and their
+  broken references and names counted too). They are read only so that what they use counts as used; they aren't
+  looked over for problems, as before 0.37.1.
+- **Right after Home Assistant restarts, Home no longer shows functions with problems that aren't there.** It counts
+  once Home Assistant has finished starting (integrations still being set up have no entities or actions yet), and at
+  once when it has.
+- **"Something stopped part way through" could show while a change was still at work** (a new helper waited for while
+  Home Assistant registers it). The board now waits for the action to finish.
+
 ## 0.37.1b1 (2026-12-18)
 
 **Hardening after an outside audit of 0.37.0.** Nothing new to learn: what was there works as it says, in the cases

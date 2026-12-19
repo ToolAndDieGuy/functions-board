@@ -216,6 +216,8 @@ whose attributes automations and scripts read (every recorded change, so an attr
 seen; one not seen is reported as not seen in that time, not as impossible). Always what Home Assistant has now, even
 with a version's tab open. What couldn't be read (a template Home Assistant didn't answer for, part of the history,
 the traces) or was past a limit (1,500 templates, 1,000 entities' history) is said in its section, never taken as
-clear. A blueprint automation is read as Home Assistant fills it in. It reads them once when it opens;
+clear. A blueprint automation is read as Home Assistant fills it in. An automation or script disabled in Home
+Assistant's settings is read only so that what it uses counts as used (a helper only it names is not "nothing uses");
+it is not looked over for problems, since it can't run. It reads them once when it opens;
 close and open it again to read them anew. It changes nothing. The board keeps, for you only, when every function was
 last checked and on which Home Assistant version.

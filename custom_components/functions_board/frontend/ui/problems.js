@@ -490,7 +490,7 @@ export const problemsPart = {
     },
     // every function on the board, in the background: the counts on the list (configs come from the cache)
     async _scanProblems() {
-      if (!this._data || !this._hass || this._probScanning || !this._ents) return;
+      if (!this._data || !this._hass || this._probScanning || !this._ents || !this._haRunning()) return;
       this._probScanning = true;
       try {
         const known = (x) => this._known(x);

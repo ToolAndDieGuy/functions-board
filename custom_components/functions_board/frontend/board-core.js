@@ -147,7 +147,15 @@ export class FunctionsBoard extends HTMLElement {
       if (!this._data) { if (!this._booting) this._boot(); return; }
       this._clock.once('states', 1000, () => { this._cfgLate(); this._refreshStates(); });
       this._clock.once('probscan', 60000, () => this._scanProblems());
+      // (0.37.1b2) Home Assistant done starting: the counts again at once (while it starts, there are none)
+      const run = this._haRunning();
+      if (run && this._wasRunning === false) this._clock.once('probscan0', 2000, () => this._scanProblems());
+      this._wasRunning = run;
     }
+    // (0.37.1b2) whether Home Assistant has finished starting. Until then, integrations still being set up have no
+    // entities and no actions yet, and every function using them counted "isn't loaded" and "doesn't exist" (Home
+    // showed a function with 15 problems after a restart, gone when it was opened)
+    _haRunning() { const st = this._hass && this._hass.config && this._hass.config.state; return !st || st === 'RUNNING'; }
     get hass() { return this._hass; }
     // set by Home Assistant when this runs as the integration's sidebar page
     set panel(p) { this._panelObj = p; this._applyMode(); }
@@ -252,7 +260,10 @@ export class FunctionsBoard extends HTMLElement {
     // ... and the net under it: a change set that holds a write, has none in hand, has been left for REC_IDLE_MS and
     // was never made a step is made one here, under plain words, and said. Nothing the board changed is without Undo
     // because some caller forgot, or threw, on its way to _keep.
+    // (0.37.1b2) Not while an action is still at work: its change set is in its hands, between two writes (a new
+    // helper waited for while Home Assistant registers it took past REC_IDLE_MS, and said "stopped part way")
     _recSweep(now = Date.now()) {
+      if (this._acting > 0) { this._clock.after('rec-sweep', REC_IDLE_MS, () => this._recSweep()); return; }
       for (const rec of [...this._recs]) {
         if (rec.stepped) { this._recs.delete(rec); continue; }
         if (rec.busy || now - rec.at < REC_IDLE_MS) continue;
@@ -3138,7 +3149,9 @@ export class FunctionsBoard extends HTMLElement {
       el.setAttribute('aria-busy', 'true');
       const off = el.tagName === 'BUTTON' && !el.disabled;
       if (off) el.disabled = true;
-      const end = () => { el.removeAttribute('aria-busy'); if (off) el.disabled = false; };
+      // (0.37.1b2) how many actions are still at work: the net under Undo (_recSweep) waits for them
+      this._acting = (this._acting || 0) + 1;
+      const end = () => { this._acting = Math.max(0, (this._acting || 0) - 1); el.removeAttribute('aria-busy'); if (off) el.disabled = false; };
       p.then(end, (e) => { end(); this._ha.report('action', act || '', e); });
     }
     _acts() { return this._actMap || (this._actMap = actionMap(this._actionTables())); }
@@ -4295,7 +4308,9 @@ export class FunctionsBoard extends HTMLElement {
       const cfgs = await Promise.all(this._logicIds().map((e) => (o.cfg ? o.cfg(e) : this._liveConfig(e))).concat(dormant.map((e) => this._dormantConfig(e))));
       if (!live()) return null;
       const known = (x) => this._known(x);
-      const logic = ids.map((e, i) => ({ id: e, cfg: cfgs[i] || null, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [] }));
+      // (0.37.1b2) dormant: turned off in the registry; what it uses counts as used, but it is no source of problems
+      const nLive = this._logicIds().length;
+      const logic = ids.map((e, i) => ({ id: e, cfg: cfgs[i] || null, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], dormant: i >= nLive }));
       await this._reachPrep(logic.flatMap((x) => x.refs));
       if (!live()) return null;
       let sources = {}, helpersOk = false;
