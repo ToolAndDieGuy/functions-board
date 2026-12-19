@@ -4697,11 +4697,13 @@ export class FunctionsBoard extends HTMLElement {
         const r = await this._deleteItems(d.plan);
         items = r.done;
         if (r.failed.length) this._toast(T('some_items_could_not_be', { failed: r.failed.join('; ') }));
-        // (whatever of them didn't come back is said, and the rest of Undo goes on, as before: the function comes back)
+        // (0.37.2, a review: R5) whatever of them didn't come back keeps this step in Undo (Undo again puts back only
+        // those), while the rest of Undo goes on and the function comes back. Before, the error was caught and the step
+        // taken as undone: the next Undo acted on an unrelated change
         if (items.length) {
           rec.note({
             check: (dir) => this._delCheck(items, dir),
-            undo: () => this._undoDelete(items, (x) => rec.idOf(x)).catch((e) => { this._toast(errText(e)); }),
+            undo: async () => { try { await this._undoDelete(items, (x) => rec.idOf(x)); } catch (e) { throw Object.assign(e, { carryOn: true }); } },
             redo: () => this._redoDelete(items, !!this._confirmStep),
           });
         }
@@ -4709,8 +4711,11 @@ export class FunctionsBoard extends HTMLElement {
       // 2. the label (Home Assistant takes it off every entity, device and area)
       // (0.36.11, J04) if that fails, the function stays as it is, but its items above are deleted all the same: that
       // much is an undo step of its own, and the message says what was and wasn't done
-      try { await rec.registry('label', 'delete', { label_id: label }, { strip: true }); } catch (e) {
-        const kept = this._keep(rec, { label, text: T('fn_del_items_step', { count: P('n_items', items.length), name }) });
+      // (0.37.2, R7) the items this step puts back itself have the label again after Undo: never "something new" to Redo
+      const ours = async () => items.filter((p) => p.isBack).map((p) => p.id);
+      try { await rec.registry('label', 'delete', { label_id: label }, { strip: true, ours }); } catch (e) {
+        // (0.37.2, R6) no answer came, and whether the label went couldn't be read: its step is kept with the rest
+        const kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome' ? T('delete', { name }) : T('fn_del_items_step', { count: P('n_items', items.length), name }) });
         if (kept) this._store.changed('cfg:');
         this._toast(items.length ? T('fn_del_part', { count: P('n_items', items.length), name, e: errText(e) }) : T('could_not_delete_2', { message: errText(e) }), items.some((p) => p.undo) ? [{ text: T('undo'), fn: () => this._undo() }] : []);
         return;
@@ -4718,7 +4723,7 @@ export class FunctionsBoard extends HTMLElement {
       // 3. the categories (Home Assistant un-files whatever is still in them)
       const catErrs = [];
       for (const c of d.dropCats ? d.cats : []) {
-        try { await rec.registry('category', 'delete', { scope: c.scope, category_id: c.id }, { strip: true }); } catch (e) { catErrs.push(`${c.name || c.id}: ${errText(e)}`); }
+        try { await rec.registry('category', 'delete', { scope: c.scope, category_id: c.id }, { strip: true, ours }); } catch (e) { catErrs.push(`${c.name || c.id}: ${errText(e)}`); }
       }
       // 4. the board's own data: off now, back with Undo under the label's new id
       const off = () => { const id = cur(); this._takeOff(id); delete this._data.layouts[id]; this._setChecks(id, []); this._save(); };
@@ -4730,10 +4735,22 @@ export class FunctionsBoard extends HTMLElement {
         this._data.ui.current = id;
         this._save();
       };
+      // (0.37.2, a review: R4) the board's own data, as Undo put it back, is what Redo takes off: a check saved or the
+      // layout changed since (on another board) and Redo asks, rather than delete it with the function
+      let restored = null;
+      const ownNow = () => { const id = cur(), L = Object.assign({}, this._data.layouts[id] || {}); delete L.view; return canon({ checks: this._checksOf(id), layout: L }); };
+      rec.note({ check: async (dir) => dir !== 'redo' || restored == null || ownNow() === restored, undo: async () => {}, redo: async () => {} });
       off();
       this._keep(rec, {
         label: { get: cur }, text: T('delete', { name }),
-        onUndo: async () => { put(); await this._loadRegistries(); },
+        onUndo: async () => {
+          put();
+          restored = ownNow();
+          // (0.37.2, R3) a holder that is gone, or whose entity id another thing has now, is left alone and said
+          const left = rec.unresolved.splice(0);
+          if (left.length) this._toast(T('fn_undo_unresolved', { list: [...new Set(left.map((x) => x.who))].join(', ') }));
+          await this._loadRegistries();
+        },
         onRedo: async () => { off(); await this._loadRegistries(); },
       });
       await this._loadRegistries();

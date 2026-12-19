@@ -221,6 +221,10 @@ class Versions:
         """Write a function's snapshots (those there with the new one), then the list; only then is either taken as
         so here, and what `drop` names let go. False: one of them couldn't be written, and nothing has changed (a
         snapshot written with no list to point at it is let go the next time the file is read)."""
+        # (0.37.2, a review: R2) the integration deleted with its data while this waited for the lock: nothing is
+        # written (a function's file made now would be one the removal never saw)
+        if self.store.closed:
+            return False
         try:
             await self._blob_store(label).save_now({"snapshots": snaps})
             await self.store.save_now(self._index(by_label, active))
@@ -236,6 +240,8 @@ class Versions:
         """A function's snapshots written shortly, as they are held then (after a version left: room given back).
         The file itself is only removed by `remove`, under the lock: removed from a task of its own it could take
         a version saved a moment later with it."""
+        if self.store.closed:
+            return
         self._blob_store(label).save(lambda lab=label: {"snapshots": self._blobs.get(lab, {})})
 
     def _total(self) -> int:

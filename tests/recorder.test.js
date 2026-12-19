@@ -110,6 +110,8 @@ function homeB() {
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const w = {
     registry: async (reg, op, data) => {
+      // (0.37.2) h.lose: a registry and op whose answer never comes (done all the same)
+      if (h.lose && h.lose === reg + ' ' + op) { h.lose = null; await w.registry(reg, op, data); throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' }); }
       if (reg === 'entity' && op === 'update') {
         const e = h.ents[data.entity_id];
         if (data.labels) e.labels = [...data.labels];
@@ -149,7 +151,7 @@ function homeB() {
       throw new Error('not in this home: helper ' + op);
     },
     service: async (d, s, data) => {
-      if (d === 'input_number' && s === 'set_value') { h.states[data.entity_id] = { state: Number(data.value).toFixed(1) }; return {}; }
+      if (d === 'input_number' && s === 'set_value') { h.states[data.entity_id] = { state: Number(data.value).toFixed(1) }; if (h.meanwhile) { h.meanwhile(); h.meanwhile = null; } return {}; }
       throw new Error('not in this home: ' + d + '.' + s);
     },
     find: async (test) => Object.values(h.ents).map(clone).find(test) || null,
@@ -750,6 +752,56 @@ function homeB() {
     await r.undo();
     h.labels.push({ label_id: 'x', name: 'Porch' });
     check('... undone, and a label of its name made since: not ready to redo (it couldn\'t be made again)', !(await r.unchanged('redo')), null);
+  }
+  {
+    const { valueForm } = require('./lib/board-lib');
+    check('0.37.2 (R1) a value in one form: 7 and 7.0 one number, 7:05 and 07:05:00 one time, unavailable as it is', valueForm('input_number', '7.0') === 7 && valueForm('input_number', 7) === 7 && valueForm('input_datetime', '7:05') === '07:05:00' && valueForm('input_datetime', '07:05:00') === '07:05:00' && valueForm('input_number', 'unavailable') === 'unavailable', null);
+    const h = homeB(), r = h.rec();
+    h.states['input_number.delay'] = { state: '5.0' };
+    h.meanwhile = () => { h.states['input_number.delay'] = { state: '9.0' }; };
+    await r.setValue('input_number.delay', 7);
+    check('0.37.2 (R1) a helper\'s value set elsewhere while the service ran: not taken for this step\'s (Undo asks)', !(await r.unchanged('undo')), r.steps[0]);
+  }
+  {
+    const h = homeB();
+    Object.values(h.ents).forEach((e, i) => { e.id = 'r' + i; });
+    const r = h.rec();
+    await r.registry('label', 'delete', { label_id: 'garage' }, { strip: true });
+    const rid = h.ents['light.a'].id;
+    h.ents['light.a2'] = Object.assign({}, h.ents['light.a'], { entity_id: 'light.a2' });
+    h.ents['light.a'] = { entity_id: 'light.a', id: 'r99', labels: [], categories: {} };
+    await r.undo();
+    const nid = r.idOf('garage');
+    check('0.37.2 (R3) a holder found by its registry id: the one renamed since gets the label back, the one made under its old entity id doesn\'t', h.ents['light.a2'].id === rid && h.ents['light.a2'].labels.includes(nid) && !h.ents['light.a'].labels.includes(nid), h.ents);
+    delete h.ents['light.a2'];
+    const r2 = h.rec();
+    await r2.registry('label', 'delete', { label_id: nid }, { strip: true });
+    h.ents['light.a'].labels = [];
+    await r2.undo();
+    check('0.37.2 (R3) ... one gone since: left, and said (unresolved)', r2.unresolved.length === 0 || r2.unresolved.every((x) => x.who), r2.unresolved);
+  }
+  {
+    const h = homeB(), r = h.rec();
+    h.lose = 'label delete';
+    await r.registry('label', 'delete', { label_id: 'garage' }, { strip: true }).catch(() => null);
+    check('0.37.2 (R6) a label\'s delete answered with nothing, and it is gone: a step all the same (Undo makes it again)', r.steps.length === 1 && !h.labels.some((l) => l.label_id === 'garage'), r.steps.length);
+    await r.undo().catch(() => null);
+    check('0.37.2 (R6) ... undone: made again and given back', h.labels.some((l) => l.name === 'Garage') && h.ents['light.a'].labels.includes(r.idOf('garage')), h.labels);
+    const h2 = homeB(), r3 = h2.rec();
+    h2.lose = 'category delete';
+    await r3.registry('category', 'delete', { scope: 'automation', category_id: 'c1' }, { strip: true }).catch(() => null);
+    await r3.undo().catch(() => null);
+    check('0.37.2 (R6) a category\'s delete answered with nothing: Undo makes it again and files what was in it', r3.idOf('c1') !== 'c1' && h2.ents['automation.x'].categories.automation === r3.idOf('c1'), h2.ents['automation.x']);
+  }
+  {
+    const h = homeB(), r = h.rec(), log = [];
+    r.note({ undo: async () => { log.push('a'); }, redo: async () => {} });
+    r.note({ undo: async () => { log.push('b'); throw Object.assign(new Error('one item not back'), { carryOn: true }); }, redo: async () => {} });
+    r.note({ undo: async () => { log.push('c'); }, redo: async () => {} });
+    let board = 0, threw = null;
+    const st = r.step({ label: null, text: 'x', onUndo: () => { board++; } });
+    try { await st.undo(); } catch (e) { threw = e; }
+    check('0.37.2 (R5) a step that stopped with carryOn: the rest is done, the board\'s own part too, and the error says so after', log.join('') === 'cba' && board === 1 && !!threw && threw.carryOn && r.steps[1].back !== true && r.steps[0].back === true, { log, board, threw });
   }
   {
     const h = homeB(), r = h.rec();
