@@ -80,6 +80,9 @@ async def test_deleted_with_its_data_kept(hass: HomeAssistant, hass_ws_client, h
     ws = await hass_ws_client(hass)
     refused = await _ask(ws, {"type": "functions_board/set_functions", "functions": []})
     assert not refused["success"] and refused["error"]["code"] == "not_set_up"
+    # (0.37.1b5) the template marks a page sends are a change too (they made the template watch's file again)
+    marks = await _ask(ws, {"type": "functions_board/template_watch_marks", "marks": {"sensor|binary_sensor.x": "abc"}})
+    assert not marks["success"] and marks["error"]["code"] == "not_set_up", marks
     # reading still answers (it changes nothing)
     got = await _ask(ws, {"type": "functions_board/get"})
     assert got["success"] and got["result"]["data"]["functions"] == ["garage"]

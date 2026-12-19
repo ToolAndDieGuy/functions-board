@@ -13947,5 +13947,53 @@
   "replace": "CONF_ON_DELETE, default=options.get(CONF_ON_DELETE, ON_DELETE_DELETE)",
   "suite": "backend",
   "expect": "test_the_option_is_asked_and_keep_is_the_default"
+ },
+ {
+  "name": "backend: a write that fails some other way than a disk error isn't WriteFailed (0.37.1b5)",
+  "file": "custom_components/functions_board/storage.py",
+  "find": "        except Exception as err:\n            self.store.failed = None\n            raise WriteFailed(f\"{self.key} couldn't be written: {err}\") from err",
+  "replace": "        except WriteFailed:\n            raise",
+  "suite": "backend",
+  "expect": "test_a_write_that_fails_any_way_is_write_failed"
+ },
+ {
+  "name": "backend: a snapshot's checks are the board's own dict, which a save changes while the worker reads it (0.37.1b5)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "        out[\"board:checks\"] = dict(checks)",
+  "replace": "        out[\"board:checks\"] = checks",
+  "suite": "backend",
+  "expect": "test_the_boards_own_parts_are_copies"
+ },
+ {
+  "name": "backend: the template marks are taken once the integration is deleted (0.37.1b5)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "        ws_template_watch_marks,\n    )\n)",
+  "replace": "    )\n)",
+  "suite": "backend",
+  "expect": "test_deleted_with_its_data_kept"
+ },
+ {
+  "name": "backend: a dismissal's answer has no clock of Home Assistant's (0.37.1b5)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "{\"now\": time.time(), \"dismissed\": board.tplwatch.data[\"dismissed\"]}",
+  "replace": "{\"dismissed\": board.tplwatch.data[\"dismissed\"]}",
+  "suite": "backend",
+  "expect": "test_dismissals_are_kept_shared_and_validated"
+ },
+ {
+  "name": "backend: a layout's revision of true or below none is read as it is (0.37.1b5)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "isinstance(v, int) and not isinstance(v, bool) and v >= 0\n    }",
+  "replace": "isinstance(v, int)\n    }",
+  "suite": "backend",
+  "expect": "test_revisions_read_are_whole_numbers"
+ },
+ {
+  "name": "backend: checks saved while older ones move in are undone by the move (0.37.1b5)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        later = {label for label in {*self.revs, *revs0} if self.revs.get(label) != revs0.get(label)}",
+  "replace": "        later = set()",
+  "suite": "backend",
+  "expect": "test_checks_saved_while_older_ones_move_in_are_kept"
  }
 ]

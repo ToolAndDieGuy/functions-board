@@ -93,7 +93,13 @@ class Kept:
     async def save_now(self, data: Any) -> None:
         """Written at once; WriteFailed if it couldn't be (0.36.9, S3)."""
         self.store.failed = None
-        await self.store.async_save(data)
+        # (0.37.1b5) whatever stopped the write: Home Assistant's store logs a disk error and carries on (noted in
+        # failed), but anything else it lets through; each is a write that didn't happen, so the callers' rollback runs
+        try:
+            await self.store.async_save(data)
+        except Exception as err:
+            self.store.failed = None
+            raise WriteFailed(f"{self.key} couldn't be written: {err}") from err
         if (err := self.store.failed) is not None:
             self.store.failed = None
             raise WriteFailed(f"{self.key} couldn't be written: {err}") from err

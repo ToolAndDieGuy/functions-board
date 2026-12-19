@@ -658,3 +658,33 @@ async def test_checks_moved_out_of_a_layout_are_never_lost(hass: HomeAssistant, 
         assert "checks" not in board.data["layouts"]["garage"]
     else:
         assert got == [] and board.data["layouts"]["garage"]["checks"] == legacy, "left where it was"
+
+
+async def test_checks_saved_while_older_ones_move_in_are_kept(hass: HomeAssistant, hass_ws_client, hass_storage, freezer) -> None:
+    """(0.37.1b5) A board saves a function's checks while an older page's layouts are moving theirs into the checks'
+    file (the move waits for that file to be written): the save is kept, and written, not undone by the move."""
+    from pytest_homeassistant.common import async_fire_time_changed  # noqa: PLC0415
+
+    from custom_components.functions_board.const import STORAGE_KEY  # noqa: PLC0415
+
+    c = lambda cid, name: {"id": cid, "name": name, "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}  # noqa: E731
+    await _ready(hass)
+    board = hass.data["functions_board"]
+    checks = board.checks
+    real = checks.store.save_now
+
+    async def slow(data):
+        # meanwhile, another board saves the porch's checks (a callback: no lock, at once)
+        assert checks.set("porch", [c("p", "saved meanwhile")]) is None
+        await real(data)
+
+    checks.store.save_now = slow
+    assert await checks.async_migrate_from_layouts({"garage": {"nodes": {}, "checks": [c("g", "moved in")]}})
+    checks.store.save_now = real
+    assert [x["name"] for x in checks.get("porch")] == ["saved meanwhile"]
+    assert [x["name"] for x in checks.get("garage")] == ["moved in"]
+    freezer.tick(10)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    stored = hass_storage[f"{STORAGE_KEY}.checks"]["data"]["functions"]
+    assert set(stored) == {"garage", "porch"}, stored

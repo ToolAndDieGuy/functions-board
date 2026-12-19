@@ -398,9 +398,10 @@ class Versions:
         self._save_blobs(label)
         return True
 
-    async def set_active(self, label: str, vid: str | None, print_: str = "") -> bool:
-        """Note which version the function was last made from (None: none). Under the list's lock (0.37.1): a save
-        in hand writes the list it began with, and a note made beside it would be lost."""
+    async def set_active(self, label: str, vid: str | None, print_: str = "") -> bool | None:
+        """Note which version the function was last made from (vid None: none); None when it couldn't be written.
+        Under the list's lock (0.37.1): a save in hand writes the list it began with, and a note made beside it would be
+        lost."""
         async with self.store.lock:
             if vid is None:
                 active = {k: v for k, v in self.active.items() if k != label}
@@ -416,8 +417,8 @@ class Versions:
             self.active = active
             return True
 
-    async def edit(self, label: str, vid: str, name: str | None, desc: str | None) -> dict[str, Any] | None:
-        """Rename or describe a version (index store only; blobs untouched)."""
+    async def edit(self, label: str, vid: str, name: str | None, desc: str | None) -> dict[str, Any] | str | None:
+        """Rename or describe a version (index store only; blobs untouched); "write_failed" when it couldn't be written."""
         async with self.store.lock:
             v = self._meta(label, vid)
             if v is None:

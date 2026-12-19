@@ -206,6 +206,7 @@ class Checks:
             return False
         moved: list[str] = []
         changed: set[str] = set()
+        revs0 = dict(self.revs)
         by_label = dict(self.by_label)
         invalid = {k: list(v) for k, v in self.invalid.items()}
         for label, layout in layouts.items():
@@ -242,7 +243,18 @@ class Checks:
             await self.store.save_now(data)
         except WriteFailed:
             return False
+        # (0.37.1b5) a function's checks saved by a board while this was written (set() changes them at once, under no
+        # lock): that save is newer than what was moved, so it stays, and the store is written again with it
+        later = {label for label in {*self.revs, *revs0} if self.revs.get(label) != revs0.get(label)}
+        for label in later:
+            if label in self.by_label:
+                by_label[label] = self.by_label[label]
+            else:
+                by_label.pop(label, None)
+            revs[label] = self.revs.get(label, 0)
         self.by_label, self.revs, self.invalid = by_label, revs, invalid
+        if later:
+            self._save()
         for label in moved:
             layouts[label].pop("checks", None)
         return True

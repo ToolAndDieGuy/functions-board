@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import math
 import re
+import time
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
@@ -940,7 +941,8 @@ def ws_template_watch_dismiss(hass: HomeAssistant, connection: websocket_api.Act
         connection.send_error(msg["id"], why, "That can't be dismissed")
         return
     board.notify(hass, {"what": "tplwatch", "client": msg["client"]})
-    connection.send_result(msg["id"], {"dismissed": board.tplwatch.data["dismissed"]})
+    # (0.37.1b5) with Home Assistant's clock, as template_watch answers: the board puts the dismissals on its own
+    connection.send_result(msg["id"], {"now": time.time(), "dismissed": board.tplwatch.data["dismissed"]})
 
 
 # (0.37.1b4) the commands that change what the integration keeps (see _while_set_up)
@@ -961,5 +963,6 @@ _CHANGES = frozenset(
         ws_snapshot_delete,
         ws_snapshot_settings,
         ws_template_watch_dismiss,
+        ws_template_watch_marks,
     )
 )
