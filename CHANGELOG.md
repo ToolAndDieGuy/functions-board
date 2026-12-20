@@ -53,6 +53,9 @@
 - **Make active:** the list of pieces the version doesn't have could collapse to nothing in a long dialog, leaving its
   heading with no rows under it.
 - **Make active** listed a YAML piece's differences under "What will change", though YAML pieces are never changed.
+- **Make active** could leave an automation off that the version has on (or on, that it has off) when the automation's
+  config was changed by the same switch: Home Assistant puts a saved automation in the old one's place a moment later,
+  and one turned on in that moment wasn't turned on. The switch now waits for what it saved to be what runs.
 
 ## 0.37.2 (2026-12-19)
 

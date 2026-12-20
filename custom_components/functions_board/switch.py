@@ -33,6 +33,7 @@ from collections import deque
 import time
 from typing import Any
 
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.helpers import (
     area_registry as ar,
@@ -54,6 +55,9 @@ AUTO_NAME = 'Auto-save {n}, before "{name}"'
 PARKED = "{name} (parked)"
 SETTLE_TRIES = 4
 SETTLE_SECONDS = 1.0
+# how long an automation or script just saved may take to be the one Home Assistant runs, and how often that is looked at
+LAND_SECONDS = 8.0
+LAND_STEP = 0.05
 # how long a switch's own context is remembered, to refuse one asked for by something it set off
 LOOP_KEPT = 8
 
@@ -999,7 +1003,9 @@ class Switch:
                 if getattr(err, "code", "") in engine.FATAL:
                     raise
                 fail("failed", None, why=str(err), name=name(k))
-        # on and off as the version has them: each by who it is now, and only what was put back
+        # on and off as the version has them: each by who it is now, and only what was put back; once what was saved
+        # is what Home Assistant runs (one turned on or off while it is being put in the old one's place isn't turned)
+        await self._landed(res["wrote"], target)
         for ks, svc in ((plan["on"], "turn_on"), (plan["off"], "turn_off")):
             ids = []
             for k in ks:
@@ -1263,6 +1269,29 @@ class Switch:
         return {"ok": ok, "entity_id": now_id, "was": eid, "rows": rows, "notes": res["notes"]}
 
     # ---------- afterwards
+
+    async def _landed(self, wrote: dict[str, Any], target: dict[str, Any]) -> None:
+        """Wait (`LAND_SECONDS` at most) until each automation or script just saved is the one Home Assistant runs.
+        Home Assistant puts the new one in the old one's place a moment after its file is written, on its own time;
+        an automation turned on or off in that moment isn't turned at all, and comes up as the old one was."""
+        waiting = {key: cfg for key, cfg in wrote.items() if (target.get(key) or {}).get("dom") in ("automation", "script")}
+        waited = 0.0
+        while waiting:
+            there = {(e["platform"], str(e["unique_id"])): e["entity_id"] for e in self.reader.ents() if e["platform"] in ("automation", "script")}
+            for key in list(waiting):
+                dom = target[key]["dom"]
+                eid = there.get((dom, str(target[key]["id"])))
+                st = self.hass.states.get(eid) if eid else None
+                try:
+                    live = self.reader.live_config(dom, eid) if st is not None and st.state != STATE_UNAVAILABLE else None
+                except Unread:
+                    live = None
+                if as_saved(live, waiting[key], dom):
+                    del waiting[key]
+            if not waiting or waited >= LAND_SECONDS:
+                return
+            await asyncio.sleep(LAND_STEP)
+            waited += LAND_STEP
 
     async def verify(self, label: str, snap: dict[str, Any], skip: dict[str, list[str]], devmap: dict[str, str] | None, new_ids: dict[str, str] | None, *, settle: bool = False) -> dict[str, Any]:
         """Is the function what the version is, now? Every piece the version meant to put back is looked for by who
