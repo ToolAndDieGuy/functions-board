@@ -55,12 +55,17 @@ reviews it:
 
 - **Whole or refused.** If anything would stop part of it, nothing is changed, and the reason is shown: a piece set
   up in YAML that differs from the version, a device the version's steps use that is gone (pick its replacement once
-  on the board), an entity ID that something else has now, two things answering to one saved piece, or something that
-  couldn't be read.
+  on the board), an entity ID that something else has now (a light of the function's, too, deleted and its entity ID
+  given to a new one: the version's steps would point at the new one), two things answering to one saved piece, no
+  room to keep a copy of what it would delete, or something that couldn't be read.
 - **What the version doesn't have** gets the function's own setting: **Park** unless you set otherwise on the board.
   What's shared with another function, or used outside this one, only leaves the function.
-- **What's there now is saved first** as `Auto-save N, before "name"` when it isn't a saved version already, and a
-  snapshot of the whole home is taken first, so either can bring it back.
+- **What's there now is saved first** as `Auto-save N, before "name"` when it isn't a saved version already (which
+  automations are on and the saved checks count: one turned off by hand since, or a check changed, is saved first),
+  and a snapshot of the whole home is taken first, so either can bring it back. A function that keeps 50 versions
+  with no automatic one to let go (the one it's going to is never let go) is refused: delete a version first.
+- A device it uses that is gone, whose replacement was picked on the board, is replaced each time without asking
+  again.
 - If something still fails part way, Home Assistant shows an error naming what wasn't done, and the Changes event
   says **Switch failed**.
 
@@ -70,13 +75,15 @@ that version has it again.
 ### Pause
 
 Pause is the board's own: turned on, it turns off every automation of the function that is on, and remembers which;
-turned off, it turns exactly those back on (one that was off before stays off). The switch is on while everything
-Pause turned off is still off. Anyone signed in may use it, in either mode.
+turned off, it turns exactly those back on (one that was off before stays off). It remembers who each one was, not
+only its entity ID: one deleted, taken out of the function, or replaced by another automation given its entity ID
+isn't turned on, and one unavailable when it's turned off is left remembered, to turn on when it's back. The switch is
+on while everything Pause turned off is still off. Anyone signed in may use it, in either mode.
 
 ### Go back
 
 Makes active what the function was before its last switch, as the Version select would. It's unavailable until a
-switch has been made.
+switch has been made, and once that version is deleted.
 
 ### Status
 
@@ -156,7 +163,7 @@ to use it.
 | `function` | The function, by name or by its label's ID. |
 | `version` | The version, by name or by ID. Two with that name: give the ID. |
 | `not_in_version` | What to do with what's in the function now and not in the version: `park`, `leave` (take it out of the function and leave it as it is) or `delete` (a copy is kept). Left out, the function's own setting. |
-| `on_off_only` | Only turn its automations on and off as the version has them, and change nothing else. Allowed in Organize only. |
+| `on_off_only` | Only turn its automations on and off as the version has them, and change nothing else: no auto-save, no snapshot of what's written, and the version isn't noted as active. An automation parked, taken out of the function, turned off in the registry, gone or unavailable is left as it is and listed. Allowed in Organize only. |
 | `dry_run` | Change nothing: answer with what it would do, the auto-save it would take, and why it would be refused. |
 
 ```yaml
@@ -168,12 +175,17 @@ data:
 response_variable: plan
 ```
 
-The answer: what it would write, make again, put back in, turn on and off, and set; what the version doesn't have and
-what would only leave the function; pieces set up in YAML (left as they are); `refused`, the reason it would be
-refused, or none; the Node-RED flows it wouldn't switch and the blueprints changed since.
+The answer: what it would write, make again, put back in, turn on and off, and set; what the version doesn't have,
+split as it would be carried out (`park`, `take_out`, `delete`: what can't come back whole from a copy is parked
+instead of deleted, and what isn't an automation, script, scene or helper only leaves); what would only leave the
+function because it's shared; pieces set up in YAML (left as they are); `refused`, the reason it would be refused, or
+none; the Node-RED flows it wouldn't switch and the blueprints changed since. With `on_off_only`, only `turn_on`,
+`turn_off` and `left_alone` (each with why).
 
-Made active, it answers `made_active`, with what was parked and deleted. Refused or failed part way, it's an error,
-as with the Version select.
+Done, it answers `made_active` (false for `on_off_only`, which never makes a version active), the entity IDs parked
+and deleted, `left_alone`, and `warning` when everything was done but which version the function is now couldn't be
+written. Refused or failed part way, it's an error, as with the Version select; so is that warning from the Version
+select and Go back.
 
 ### Save a version
 

@@ -114,6 +114,23 @@ def _ident_key(key: str, it: dict[str, Any] | None) -> str | None:
     return None
 
 
+def _registry_item(e: dict[str, Any]) -> dict[str, Any]:
+    """An entity's registry entry as a snapshot keeps it."""
+    return {
+        "entity_id": e.get("entity_id"),
+        "platform": e.get("platform"),
+        "unique_id": e.get("unique_id"),
+        "config_entry_id": e.get("config_entry_id"),
+        "name": e.get("name"),
+        "icon": e.get("icon"),
+        "area_id": e.get("area_id"),
+        "labels": sorted(e.get("labels") or []),
+        "categories": dict(e.get("categories") or {}),
+        "disabled_by": e.get("disabled_by"),
+        "hidden_by": e.get("hidden_by"),
+    }
+
+
 def _reused(kind: str, t: dict[str, Any] | None, n: dict[str, Any] | None) -> bool:
     """(0.36.3) The same key, but not the same thing: an entity id used since by another entity, or by another
     config. Its old settings aren't put on what has the id now."""
@@ -138,8 +155,13 @@ def plan(target: dict[str, Any], now: dict[str, Any], ents: list[dict[str, Any]]
     raw = now
     now = _renamed_since(target, now)
     keys = [k for k in dict.fromkeys([*target, *now]) if kind_of(k) in KINDS]
+    # (rc2, R01, R16) what is at an entity id now, from the whole registry: one with no label isn't in what's read
+    # of now, but it is there (the same thing, to put its settings back on; or another thing, never written over)
+    by_eid = {e["entity_id"]: e for e in ents or () if isinstance(e, dict) and e.get("entity_id")}
     for key in keys:
         kind, t, n = kind_of(key), target.get(key), now.get(key)
+        if kind == "entity" and t and n is None and (occ := by_eid.get(_rest(key))) is not None:
+            n = now[key] = _registry_item(occ)
 
         def step(change: str, how: str, **extra: Any) -> None:
             steps.append({"key": key, "kind": kind, "change": change, "how": how, "name": restore_name(key, t or n), "tick": change != "added" and how != "manual", "target": t, "now": n, **extra})
@@ -169,8 +191,9 @@ def plan(target: dict[str, Any], now: dict[str, Any], ents: list[dict[str, Any]]
         if t and n and same(t, n):
             continue
         if kind == "board":
-            if t:
-                step("changed" if n else "gone", "board")
+            # (rc2, R16) kept empty is kept: no saved checks then is a step back to none
+            if key in target and not same(t or {}, n or {}):
+                step("changed" if n is not None else "gone", "board")
             continue
         if kind in CONFIGS:
             if t:
@@ -275,6 +298,10 @@ def _depend(steps: list[dict[str, Any]], target: dict[str, Any], now: dict[str, 
             return bool(x) and x.get("platform") == t["platform"] and x.get("unique_id") is not None and str(x["unique_id"]) == str(t["unique_id"])
 
         if n and it(n) and (not n.get("entity_id") or n["entity_id"] == eid):
+            continue
+        # (rc2, R01) what holds its entity id now, from the whole registry (one with no label isn't read as now)
+        if n is None and ents is not None and (occ := next((e for e in ents if e.get("entity_id") == eid), None)) is not None and not it(occ):
+            moved[eid] = None
             continue
         if ents is not None:
             elsewhere = [e for e in same_identity(ents, dom, t["platform"], t["unique_id"]) if e["entity_id"] != eid]

@@ -318,10 +318,11 @@ class Versions:
 
     async def add(  # noqa: PLR0913
         self, label: str, name: str, desc: str, by: str, snapshot: dict[str, Any], auto: bool = False, print_: str = "", make_active: bool = False,
-        before: str | None = None,
+        before: str | None = None, keep: set[str] | None = None,
     ) -> tuple[dict[str, Any] | None, str | None]:
         """Keep a new version; it, or why it can't be kept. It is kept once this returns it (0.37.1: written, not
-        about to be). make_active (0.37.1, a third review: 24): "made from this" goes in the same write of the list."""
+        about to be). make_active (0.37.1, a third review: 24): "made from this" goes in the same write of the list.
+        keep (rc2, R09): versions an automatic save may not make room by letting go (the one a switch goes to)."""
         if snapshot_problem(snapshot):
             return None, "invalid_format"
         size = len(json_bytes(snapshot))
@@ -333,8 +334,9 @@ class Versions:
             vs = list(was)
             # versions saved by the board itself before a restore make room for themselves: the oldest of those go
             # first (decided on a copy: a version that can't be kept takes nothing with it)
-            while auto and len(vs) >= MAX_VERSIONS and any(v.get("auto") for v in vs):
-                vs.remove(next(v for v in vs if v.get("auto")))
+            spare = keep or set()
+            while auto and len(vs) >= MAX_VERSIONS and any(v.get("auto") and v["id"] not in spare for v in vs):
+                vs.remove(next(v for v in vs if v.get("auto") and v["id"] not in spare))
             if len(vs) >= MAX_VERSIONS:
                 return None, "too_many"
             kept = {v["id"] for v in vs}
@@ -347,11 +349,14 @@ class Versions:
             # list without it)
             version = {"id": vid, "name": name, "desc": desc, "at": int(time.time() * 1000), "by": by, "size": size, "auto": auto, "print": print_, "fmt": _fmt(snapshot)}
             fn = self.fn
+            # (rc2, R10) Go back's version let go with them: nothing to go back to
+            if self.fn_of(label).get("prev") in {v["id"] for v in evicted}:
+                fn = {**fn, label: _fn_clean({k: v for k, v in (fn.get(label) or {}).items() if k != "prev"})}
             if auto and before is not None:
                 # (0.38.0) an automatic save before a switch: numbered, the number never used twice for the function
                 n = int(self.fn_of(label).get("auto_n") or 0) + 1
                 version.update(n=n, before=before, name=name.replace("{n}", str(n)))
-                fn = {**self.fn, label: {**self.fn_of(label), "auto_n": n}}
+                fn = {**fn, label: {**(fn.get(label) or {}), "auto_n": n}}
             vs.append(version)
             active = dict(self.active)
             if (active.get(label) or {}).get("id") in {v["id"] for v in evicted}:
@@ -449,10 +454,10 @@ class Versions:
         self._save_blobs(label)
         return True
 
-    async def set_active(self, label: str, vid: str | None, print_: str = "") -> bool | None:
+    async def set_active(self, label: str, vid: str | None, print_: str = "", prev: str | None = None) -> bool | None:
         """Note which version the function was last made from (vid None: none); None when it couldn't be written.
         Under the list's lock (0.37.1): a save in hand writes the list it began with, and a note made beside it would be
-        lost."""
+        lost. prev (rc2, R10): Go back's version, written in the same write (one that isn't there is let go)."""
         async with self.store.lock:
             if vid is None:
                 active = {k: v for k, v in self.active.items() if k != label}
@@ -460,10 +465,17 @@ class Versions:
                 return False
             else:
                 active = {**self.active, label: {"id": vid, "print": print_}}
+            was_fn = self.fn
+            if prev is not None and prev != vid:
+                cur = {k: v for k, v in (self.fn.get(label) or {}).items() if k != "prev"}
+                if self._meta(label, prev) is not None:
+                    cur["prev"] = prev
+                self.fn = {**self.fn, label: _fn_clean(cur)}
             # (0.37.1, a third review: 24) on the disk before it is said: a restart a second later read the old one
             try:
                 await self.store.save_now(self._index(None, active))
             except WriteFailed:
+                self.fn = was_fn
                 return None
             self.active = active
             return True
@@ -514,6 +526,9 @@ class Versions:
             was_fn = self.fn
             if vid is None:
                 self.fn = {k: v for k, v in self.fn.items() if k != label}
+            elif self.fn_of(label).get("prev") == vid:
+                # (rc2, R10) Go back's version deleted: nothing to go back to
+                self.fn = {**self.fn, label: _fn_clean({k: v for k, v in (self.fn.get(label) or {}).items() if k != "prev"})}
             try:
                 await self.store.save_now(self._index(by_label, active))
             except WriteFailed:

@@ -38,6 +38,7 @@ import asyncio
 from collections import deque
 from collections.abc import AsyncIterator, Callable
 import contextlib
+import contextvars
 import json
 import time
 from typing import Any
@@ -128,7 +129,9 @@ class Gateway:
         self.before: Callable[[str], Any] | None = None
         # what keeps what a delete removes (kept.py): add(record) → its id, drop(id)
         self.keeper: Any = None
-        self._batch = 0
+        # (rc2, R07) how deep in a batch the work asking is: per task (a context variable), so two operations at once
+        # are each covered, and only a batch's own nested work shares its snapshot
+        self._depth: contextvars.ContextVar[int] = contextvars.ContextVar(f"functions_board_batch_{id(self)}", default=0)
 
     # ---- what may be changed
 
@@ -159,7 +162,7 @@ class Gateway:
         self.log.append(entry)
         try:
             self.ready(level)
-            if cover and self._batch == 0 and self.before is not None:
+            if cover and self._depth.get() == 0 and self.before is not None:
                 await self._cover(kind)
                 # (the mode again: the hook took a moment, as the Writer's does)
                 self.ready(level)
@@ -187,14 +190,15 @@ class Gateway:
     async def batch(self, cause: str, level: str = "full") -> AsyncIterator[None]:
         """Several changes as one piece of work: allowed, and covered by `before` once, before the first is made."""
         self.ready(level)
-        if self._batch == 0:
+        depth = self._depth.get()
+        if depth == 0:
             await self._cover(cause)
             self.ready(level)
-        self._batch += 1
+        token = self._depth.set(depth + 1)
         try:
             yield
         finally:
-            self._batch -= 1
+            self._depth.reset(token)
 
     async def _keep(self, record: dict[str, Any] | None) -> str:
         """What is about to be deleted, written down first; its id in what is kept."""

@@ -228,15 +228,20 @@ class Engine {
     const now = await this.now(label, logic);
     const refuse = [['ambiguous', 'ambiguous'], ['yaml_differs', 'yaml_differs'], ['yaml_gone', 'lost'], ['entry_gone', 'entry_gone'], ['id_taken', 'taken'], ['held', 'held']].filter(([, f]) => p[f].length).map(([code, f]) => ({ code, items: p[f].slice() }));
     if (p.missing.length) refuse.push({ code: 'device_gone', devices: p.missing.map((d) => ((snap.devices || {})[d] || {}).name || d) });
-    const res = this.resolve(label, now, keys), active = res.active, savedAs = active && active.id !== vid ? active : null;
+    // (0.38.0rc2, R04, R05) the version made active last stands for now only with its automations on and off, and its
+    // checks, as they are now (as the integration's _recovers)
+    const res = this.resolve(label, now, keys), found = res.active;
+    const recovers = !!found && (found.fmt || 1) >= 2 && Object.entries(now.items || {}).every(([k, it]) => !('on' in it) || (((found.snapshot || {}).items || {})[k] || {}).on === it.on)
+      && canon((found.snapshot || {}).checks || []) === canon(now.checks || []);
+    const active = found, savedAs = active && recovers && active.id !== vid ? active : null;
     const names = Object.fromEntries([...new Set(Object.keys(items).concat(verMembers, cur))].map((k) => [k, (items[k] && items[k].name) || (k.startsWith('device:') ? ((this.f.devices.find((d) => d.id === k.slice(7)) || {}).name || k) : this.nameOf(k))]));
     const checks = 'checks' in snap && canon(snap.checks || []) !== canon(now.checks || []);
     const only = verMembers.filter((k) => !(curSet.has(k) || (liveOf(k) && curSet.has(liveOf(k)))));
     const out = Object.assign({ version: { id: version.id, name: version.name, at: version.at, fmt: version.fmt || 1, auto: !!version.auto, n: version.n || null, before: version.before != null ? version.before : null } }, p, {
       moved, holds, shared, writeShared, unread: false, kinds, allowed, extra_default: this.fnOf(label).extra, addedWho: Object.fromEntries(p.added.map((k) => [k, extra[k] ? extra[k].who : null])), extra, checks, layout: !!snap.layout, refuse, only, changed: [...differs],
-      saved_as: savedAs ? { id: savedAs.id, name: savedAs.name, auto: !!savedAs.auto, n: savedAs.n || null, before: savedAs.before != null ? savedAs.before : null } : null, is_active: !!(active && active.id === vid), auto_n: savedAs || (active && active.id === vid) ? null : (this.fnOf(label).auto_n || 0) + 1,
+      saved_as: savedAs ? { id: savedAs.id, name: savedAs.name, auto: !!savedAs.auto, n: savedAs.n || null, before: savedAs.before != null ? savedAs.before : null } : null, is_active: !!(active && active.id === vid), recovers, auto_n: savedAs || (active && recovers && active.id === vid) ? null : (this.fnOf(label).auto_n || 0) + 1,
       warn: { nodered: null, blueprints: [] }, names, now, liveLayout: now.layout });
-    out.sig = hash(canon({ ver: canon(snap), at: version.at, live: res.prints, on: Object.fromEntries(Object.entries(now.items).filter(([, it]) => 'on' in it).map(([k, it]) => [k, it.on])), read, who, lists: p, moved, holds, liveLayout: now.layout, shared, extra, saved: savedAs ? savedAs.id : null, allowed, checks, park }));
+    out.sig = hash(canon({ ver: canon(snap), at: version.at, live: res.prints, on: Object.fromEntries(Object.entries(now.items).filter(([, it]) => 'on' in it).map(([k, it]) => [k, it.on])), read, who, lists: p, moved, holds, liveLayout: now.layout, shared, extra, saved: savedAs ? savedAs.id : null, allowed, checks, park, checksNow: canon(now.checks || []), recovers }));
     const mine = this.f.engine && this.f.engine.plan ? this.f.engine.plan(out, { label, version_id: vid }) || out : out;
     Object.defineProperty(mine, '_x', { value: { items, read, who, liveOf, snap, version }, enumerable: false });
     return mine;
@@ -296,7 +301,7 @@ class Engine {
     const fail = (code, vk, state = 'not', why = '', data = {}) => rows.push({ key: 'x' + rows.length, name: vk ? name(vk) : null, state, code, why, vk: vk || null, data });
     const forced = (this.f.engine && this.f.engine.fail) || {};
     let back = plan.saved_as;
-    if (!back && !plan.is_active) { const s = await this.save(label, `Auto-save {n}, before "${version.name}"`, '', { auto: true, before: version.name }); back = { id: s.id, name: s.name, auto: true, n: s.n, before: s.before }; }
+    if (!back && !(plan.is_active && plan.recovers)) { const s = await this.save(label, `Auto-save {n}, before "${version.name}"`, '', { auto: true, before: version.name }); back = { id: s.id, name: s.name, auto: true, n: s.n, before: s.before }; }
     const swap = (v) => (Array.isArray(v) ? v.map(swap) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : typeof v === 'string' && devmap[v] ? devmap[v] : v);
     const newIds = {}, done = new Set(), bad = new Set();
     // helpers first, then the configs that may name them
@@ -361,7 +366,7 @@ class Engine {
     [...done].filter((k) => !rows.some((r) => r.vk === k)).forEach((k) => rows.push({ key: 'd:' + k, name: name(k), state: 'done', code: '', why: '', vk: k, data: {} }));
     await this.f.notifyStore({ what: 'versions', label, client: '' });
     await this.f.notifyStore({ what: 'switch', label, version: m.version_id, ok: !failed.length, by: '', client: '' });
-    const out = { ok: !failed.length, active: !failed.length, noted: true, version: plan.version, back: back || null, rows, notes, parked, deleted, ids: newIds, skip, warn: plan.warn };
+    const out = { ok: !failed.length, active: !failed.length, noted: true, version: plan.version, back: back || null, rows, notes, parked, deleted, ids: newIds, skip, warn: plan.warn, warning: null };
     return this.f.engine && this.f.engine.apply ? this.f.engine.apply(out, m) || out : out;
   }
   async verify(label, vid, skip, newIds) {

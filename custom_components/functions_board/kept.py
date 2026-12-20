@@ -130,6 +130,24 @@ class KeptItems:
             self.items = items
             return True
 
+    async def note(self, kid: str, **fields: Any) -> bool:
+        """(rc2, R06) Note on a copy what was done with it so far (`made`: the entity it was made again as, when its
+        state couldn't be put back too), so the next try does only what is left. False: no such copy."""
+        async with self.store.lock:
+            if not any(r["id"] == kid for r in self.items):
+                return False
+            items = [{**r, **fields} if r["id"] == kid else r for r in self.items]
+            try:
+                await self.store.save_now({"items": items})
+            except WriteFailed as err:
+                raise Refused("failed", f"What is kept couldn't be written: {err}") from err
+            self.items = items
+            return True
+
+    def fits(self, n: int, size: int = 0) -> bool:
+        """(rc2, R08) Is there room for n more copies (and about `size` bytes more)?"""
+        return len(self.items) + n <= MAX_KEPT and self._total() + size <= MAX_KEPT_BYTES
+
     def counts(self) -> dict[str, int]:
         """How many copies and how big, for diagnostics (no content)."""
         return {"count": len(self.items), "bytes": self._total()}

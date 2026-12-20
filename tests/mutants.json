@@ -1885,8 +1885,8 @@
  {
   "name": "versions: a backup on the way becomes the active one",
   "file": "custom_components/functions_board/switching.py",
-  "find": "make_active=not auto, before=before)",
-  "replace": "make_active=True, before=before)",
+  "find": "make_active=not auto, before=before, keep=keep)",
+  "replace": "make_active=True, before=before, keep=keep)",
   "suite": "backend",
   "expect": "test_a_function_saved_and_saved_over_from_the_integrations_own_read"
  },
@@ -13616,7 +13616,7 @@
  {
   "name": "gateway: every change in a batch is covered again (0.38.0)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "            if cover and self._batch == 0 and self.before is not None:",
+  "find": "            if cover and self._depth.get() == 0 and self.before is not None:",
   "replace": "            if cover and self.before is not None:",
   "suite": "backend",
   "expect": "test_a_batch_is_covered_once_and_a_change_alone_each_time"
@@ -13808,7 +13808,7 @@
  {
   "name": "switch: nothing is saved before a switch (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "        if back is None and not plan[\"is_active\"]:",
+  "find": "        if back is None and not (plan[\"is_active\"] and plan[\"recovers\"]):",
   "replace": "        if False:",
   "suite": "backend",
   "expect": "test_made_active_everything_is_as_the_version_has_it"
@@ -13936,24 +13936,24 @@
  {
   "name": "switch: a kept copy is put over what is there again (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            if there is not None:\n                raise Refused(\"taken\", \"Something is there under its id again",
-  "replace": "            if False:\n                raise Refused(\"taken\", \"Something is there under its id again",
+  "find": "                if there is not None:\n                    raise Refused(\"taken\", \"Something is there under its id again",
+  "replace": "                if False:\n                    raise Refused(\"taken\", \"Something is there under its id again",
   "suite": "backend",
   "expect": "test_a_helper_made_again_from_its_copy_has_its_value_back"
  },
  {
   "name": "switch: a helper made again from its copy has no value (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                    if dom in VALUE_ACTIONS and state not in (None, \"unavailable\", \"unknown\"):",
-  "replace": "                    if False:",
+  "find": "                want_value = dom in VALUE_ACTIONS and state not in (None, \"unavailable\", \"unknown\")",
+  "replace": "                want_value = False",
   "suite": "backend",
   "expect": "test_a_helper_made_again_from_its_copy_has_its_value_back"
  },
  {
   "name": "switch: an automation made again from its copy comes back on (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                    if dom == \"automation\" and rec.get(\"on\") is False:",
-  "replace": "                    if False:",
+  "find": "                want_off = dom == \"automation\" and rec.get(\"on\") is False",
+  "replace": "                want_off = False",
   "suite": "backend",
   "expect": "test_parked_pieces_put_back_or_deleted_and_what_is_deleted_made_again"
  },
@@ -15000,16 +15000,16 @@
  {
   "name": "switch: Pause from Home Assistant forgets who asked (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            self._set_paused(label, list(dict.fromkeys(back + off)), by)",
-  "replace": "            self._set_paused(label, list(dict.fromkeys(back + off)))",
+  "find": "            self._set_paused(label, list(dict.fromkeys(back + off)), by, self.paused_ids(label))",
+  "replace": "            self._set_paused(label, list(dict.fromkeys(back + off)), \"\", self.paused_ids(label))",
   "suite": "backend",
   "expect": "test_pause_is_the_boards_pause"
  },
  {
   "name": "switch: Resume turns on what was off before Pause too (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            back = [x for x in self.paused_list(label) if self.reader.is_on(x) is False]\n            err: Refused | None = None\n            if back:\n                try:\n                    await self.gw.action(\"automation\", \"turn_on\"",
-  "replace": "            back = [x for x in self.automations(label) if self.reader.is_on(x) is False]\n            err: Refused | None = None\n            if back:\n                try:\n                    await self.gw.action(\"automation\", \"turn_on\"",
+  "find": "            back = now[\"off\"]\n",
+  "replace": "            back = [x for x in self.automations(label) if self.reader.is_on(x) is False]\n",
   "suite": "backend",
   "expect": "test_pause_is_the_boards_pause"
  },
@@ -15077,5 +15077,215 @@
   "replace": "                             blueprints_changed=warn.get(\"blueprints\") or None)",
   "suite": "backend",
   "expect": "test_the_version_select_makes_a_version_active"
+ },
+ {
+  "name": "rc2 R01: a plain member whose entity id is another thing's now isn't held (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if plain_who(k)[\"state\"] == \"reused\":",
+  "replace": "if False:",
+  "suite": "backend",
+  "expect": "test_reused_plain_member"
+ },
+ {
+  "name": "rc2 R01: what names an entity id another thing has now put back over it (0.38.0rc2)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "            moved[eid] = None\n            continue",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_snapshot_reused_plain"
+ },
+ {
+  "name": "rc2 R16: an entity read only from what's labelled, so its last label is 'gone' (0.38.0rc2)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "if kind == \"entity\" and t and n is None and (occ := by_eid.get(_rest(key))) is not None:",
+  "replace": "if False:",
+  "suite": "backend",
+  "expect": "test_last_label_restore"
+ },
+ {
+  "name": "rc2 R16: an empty list of saved checks not put back (0.38.0rc2)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "if key in target and not same(t or {}, n or {}):",
+  "replace": "if t and not same(t or {}, n or {}):",
+  "suite": "backend",
+  "expect": "test_empty_checks_restore"
+ },
+ {
+  "name": "rc2 R02: Resume turns on another automation given a paused one's entity id (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "elif eid in known and known[eid] != e.unique_id:",
+  "replace": "elif False:",
+  "suite": "backend",
+  "expect": "test_resume_reused_id_given_the_label"
+ },
+ {
+  "name": "rc2 R02: Resume turns on an automation no longer in the function (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "e.disabled_by is not None or label not in e.labels:",
+  "replace": "e.disabled_by is not None:",
+  "suite": "backend",
+  "expect": "test_resume_does_not_reactivate_removed_member"
+ },
+ {
+  "name": "rc2 R02: an unavailable paused automation forgotten by Resume (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "out[\"na\" if on is None else \"on\" if on else \"off\"].append(eid)",
+  "replace": "out[\"on\" if on else \"off\"].append(eid)",
+  "suite": "backend",
+  "expect": "test_paused_unavailable"
+ },
+ {
+  "name": "rc2 R03: on and off only turns on an automation parked or taken out of the function (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                else \"parked\" if park and park in e.labels\n                else \"outside\" if label not in e.labels\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_on_off_parked"
+ },
+ {
+  "name": "rc2 R03: on and off only says the version was made active (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "out = {\"ok\": ok, \"active\": False, \"rows\": rows, \"onoff_only\": True,",
+  "replace": "out = {\"ok\": ok, \"active\": True, \"rows\": rows, \"onoff_only\": True,",
+  "suite": "backend",
+  "expect": "test_on_off_alert_missing"
+ },
+ {
+  "name": "rc2 R03, R13: on and off only's dry run is the whole switch's (0.38.0rc2)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "        await asker(hass, call.context)\n        if data[\"on_off_only\"]:",
+  "replace": "        await asker(hass, call.context)\n        if False:",
+  "suite": "backend",
+  "expect": "test_on_off_preview"
+ },
+ {
+  "name": "rc2 R04: a version whose automations are on or off otherwise stands for what's there now (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "(kept.get(k) or {}).get(\"on\") != it[\"on\"]",
+  "replace": "False",
+  "suite": "backend",
+  "expect": "test_return_to_manual_off"
+ },
+ {
+  "name": "rc2 R05: a version whose saved checks differ stands for what's there now (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        return same(now.get(\"checks\") or [], saved.get(\"checks\") or [])",
+  "replace": "        return True",
+  "suite": "backend",
+  "expect": "test_changed_checks_saved_before_a_switch"
+ },
+ {
+  "name": "rc2 R06: a copy kept made again with its state refused is let go (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                    ok = False\n                    rows.append({\"key\": \"state\", \"name\": rec.get(\"name\"), \"kind\": dom, \"state\": \"not\"",
+  "replace": "                    rows.append({\"key\": \"state\", \"name\": rec.get(\"name\"), \"kind\": dom, \"state\": \"not\"",
+  "suite": "backend",
+  "expect": "test_helper_restore_refusal"
+ },
+ {
+  "name": "rc2 R07: another task's batch rides on one already open (0.38.0rc2)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        if depth == 0:\n            await self._cover(cause)",
+  "replace": "        if depth == 0 and not getattr(self, \"_any\", False):\n            self._any = True\n            await self._cover(cause)",
+  "suite": "backend",
+  "expect": "test_independent_batches"
+ },
+ {
+  "name": "rc2 R08: a switch that deletes starts with no room to keep the copies (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if deletes and not self.kept.fits(len(deletes)):",
+  "replace": "if False:",
+  "suite": "backend",
+  "expect": "test_kept_capacity"
+ },
+ {
+  "name": "rc2 R09: an automatic save makes room by letting go of the version it goes to (0.38.0rc2)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            spare = keep or set()",
+  "replace": "            spare = set()",
+  "suite": "backend",
+  "expect": "test_auto_save_target_retention"
+ },
+ {
+  "name": "rc2 R10: Go back's version not written with which version is active (0.38.0rc2)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "                    cur[\"prev\"] = prev",
+  "replace": "                    pass",
+  "suite": "backend",
+  "expect": "test_failed_previous_pointer"
+ },
+ {
+  "name": "rc2 R10: Go back's version kept when that version is deleted (0.38.0rc2)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            elif self.fn_of(label).get(\"prev\") == vid:",
+  "replace": "            elif False:",
+  "suite": "backend",
+  "expect": "test_go_back_availability"
+ },
+ {
+  "name": "rc2 R11: a device's replacement asked again once picked (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if devs.async_get(d) is None and d not in moves]",
+  "replace": "if devs.async_get(d) is None]",
+  "suite": "backend",
+  "expect": "test_replace_once"
+ },
+ {
+  "name": "rc2 R11: a config the same but for a device replaced isn't written (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        mapped = [k for k in plan[\"same\"] if devmap and",
+  "replace": "        mapped = [k for k in plan[\"same\"] if False and",
+  "suite": "backend",
+  "expect": "test_replace_without_unrelated_edit"
+ },
+ {
+  "name": "rc2 R12: the automatic save said in no context of the switch's (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "context=ctx, keep={vid})",
+  "replace": "keep={vid})",
+  "suite": "backend",
+  "expect": "test_auto_save_context"
+ },
+ {
+  "name": "rc2 R14: what was deleted answered as the engine's rows (0.38.0rc2)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "\"deleted\": [_eid(x) for x in res.get(\"deleted\") or [] if _eid(x)],",
+  "replace": "\"deleted\": res.get(\"deleted\") or [],",
+  "suite": "backend",
+  "expect": "test_delete_response"
+ },
+ {
+  "name": "rc2 R15: a member turned off in the registry read as not there (0.38.0rc2)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "cfg = await self.config_now(dom, k)",
+  "replace": "cfg = self.live_config(dom, k)",
+  "suite": "backend",
+  "expect": "test_disabled_capture"
+ },
+ {
+  "name": "rc2 R05: a plan made before the saved checks changed carried out (0.38.0rc2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "\"checksNow\": canon(now.get(\"checks\") or []), ",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_review_rechecks_saved_checks"
+ },
+ {
+  "name": "rc2 R02: the board's Resume turns on another automation given a paused one's entity id (0.38.0rc2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "on = s.back.filter(same); text = T('resume'",
+  "replace": "on = s.back; text = T('resume'",
+  "suite": "board-regress",
+  "only": "0.38.0rc2 Pause remembers",
+  "expect": "0.38.0rc2 Resume turns back on the same automations, never the one that took an entity id since"
+ },
+ {
+  "name": "rc2 R02: the board's Pause doesn't keep who it turned off (0.38.0rc2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "L.paused = v; L.pausedIds = Object.fromEntries(v.map((id) => [id, ids0[id] || uidOf(id)]));",
+  "replace": "L.paused = v;",
+  "suite": "board-regress",
+  "only": "0.38.0rc2 Pause remembers",
+  "expect": "0.38.0rc2 Pause keeps who each automation it turned off was"
  }
 ]

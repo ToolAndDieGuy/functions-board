@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Making a version active never points it at something else given an entity ID since.** A light or other plain
+  piece of the function is now saved with who it is, not only its entity ID: deleted and its entity ID given to a new
+  one, the switch is refused from Home Assistant and, on the board, the new one is left out and whatever names it is
+  held. Putting a snapshot back does the same. (Versions saved before this keep entity IDs only.)
+- **Pause remembers who it turned off.** Resume no longer turns on an automation that was taken out of the function,
+  turned off in the registry, or replaced by another one given its entity ID; one unavailable when Pause is turned
+  off stays remembered, to be turned on when it's back.
+- **On and off only** changes nothing else: it no longer saves first or notes the version as active, leaves an
+  automation that's parked, taken out, turned off in the registry or gone as it is (and lists it), and its dry run
+  answers only what it would turn on and off.
+- **What's there now is saved first whenever a switch would lose it**: an automation turned on or off by hand since
+  the last switch, or saved checks changed since, no longer pass for the version made active last. A review planned
+  before the saved checks changed is planned again.
+- **A deleted piece made again from its copy keeps the copy until all of it is back**: when its value or its off
+  couldn't be put back, the copy stays (trying again only finishes the rest), and the result says what isn't back.
+- Two pieces of work started at once (a switch and a snapshot put back) are each covered by a snapshot of their own.
+- A switch that would delete something is refused before it starts when there's no room left to keep the copies.
+- An auto-save no longer makes room by letting go of the version being switched to; with no room, the switch is
+  refused before anything changes.
+- **Go back** knows its version in the same write as the switch, is unavailable once that version is deleted, and a
+  switch whose result couldn't be written says so.
+- A device's replacement, picked once on the board, is used every time after without asking again, and a step that
+  only names the replaced device is written too.
+- The auto-save before a switch is said in the switch's own context, so an automation reacting to it can't switch the
+  function back round.
+- `make_version_active`'s dry run splits what the version doesn't have into what would be parked, taken out and
+  deleted, and its answer lists entity IDs for what was parked and deleted.
+- An automation or script of the function turned off in the registry is saved in a version with its config (read
+  from its file); one not loaded just now refuses the save rather than being saved as missing.
+- Putting a snapshot back restores a light's last label, and a function's saved checks that were empty then.
+
 ## 0.38.0rc1 (2026-12-20)
 
 ### Added

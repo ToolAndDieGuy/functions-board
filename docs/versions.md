@@ -146,7 +146,8 @@ Before anything is written:
 
 - **What's there now is saved.** If it's already a saved version, the dialog says so ("you can go back to it either
   way"). If it isn't, it is saved first by itself, as an automatic save, and the dialog says under which number. There
-  is nothing to tick, so nothing to forget.
+  is nothing to tick, so nothing to forget. Which automations are on, and the saved checks, count here: one turned
+  off by hand since the last switch, or a check changed, means what's there is saved first.
 - **What the version doesn't have** (added since it was saved). For each automation, script, scene or helper you
   choose:
   - **Park it** (the default): it leaves the function, an automation is turned off, and it is kept. See
@@ -162,7 +163,8 @@ Before anything is written:
   Under the list, the Versions drawer has the function's own setting for this, **When Home Assistant makes a version
   active**: what is done when nobody is there to choose, and what the dialog picks first.
 - **Devices that were replaced**: if a device the version's steps used is gone, pick the one that replaced it (Home
-  Assistant's device picker) and its steps are pointed at the new device. Left empty, they keep the old device.
+  Assistant's device picker) and its steps are pointed at the new device. Left empty, they keep the old device. Once
+  picked, the replacement is remembered for the function and used every time after, from the board or Home Assistant.
 - **What's shared**: if what it writes back is also in another function or used elsewhere, the dialog warns that it
   changes there too.
 - **A setting something changes now.** A helper's value is put back only while it is still a setting. If an
@@ -174,7 +176,9 @@ Before anything is written:
   never written over, labelled or switched: it is listed as added since, like anything else new. An automation set up
   in YAML is found by its `id` the same way (its config isn't written back, but it is put in the function and turned
   on or off where it is); one with no `id` has only its entity ID to go by. If two entities answer to one saved
-  piece, nothing can be made active until only one is left.
+  piece, nothing can be made active until only one is left. A light, sensor or other plain piece of the function, and
+  anything its steps name, is kept by who it is too (from 0.38.0rc2): one deleted since whose entity ID is another
+  thing's now is left out, and what names it is held. A version saved before has only their entity IDs.
 - **What was added since is read again just before.** Something you chose to park or delete, or that is only
   taken out of this function, is changed only while it is still the thing you reviewed: the same entity, in the same
   functions, its config as it was, and (to park or delete) used by nothing outside the function. One that changed
