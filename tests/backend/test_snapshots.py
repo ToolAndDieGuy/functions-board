@@ -1,6 +1,6 @@
-"""Snapshots of the whole home (0.22.0, retention and delete 0.23.0): parts from the board, what Home Assistant holds,
-items kept once, per-category automatic dedupe and retention policy, named cap and named space share, delete, only an
-admin, and never in the diagnostics."""
+"""Snapshots of the whole home (0.22.0, retention and delete 0.23.0; 0.38.0: read by the integration itself): what
+Home Assistant holds, items kept once, per-category automatic dedupe and retention policy, named cap and named space
+share, delete, only an admin, and never in the diagnostics."""
 
 from __future__ import annotations
 
@@ -30,17 +30,31 @@ def _guest(n: int, pad: str = "") -> dict:
     return {"helper:input_boolean:guest_mode": {"dom": "input_boolean", "id": "guest_mode", "cfg": {"name": f"Guest {n}{pad}"}}}
 
 
+# What these tests say the home holds of automations, scripts, scenes and UI helpers: the integration reads the home
+# itself since 0.38.0 (reader.py; tests/backend/test_switch.py and test_engine.py hold that read to Home Assistant's
+# own code), so here the read is stood in for, and the rest (what Home Assistant holds in memory, the store) is real.
+HOME: dict = {}
+
+
+@pytest.fixture(autouse=True)
+def the_home_as_said(hass: HomeAssistant, monkeypatch) -> None:
+    HOME.clear()
+    from custom_components.functions_board.reader import Reader
+
+    real = Reader.home
+
+    async def home(self):
+        items, missed = await real(self)
+        kept = {k: v for k, v in items.items() if k.split(":", 1)[0] not in ("automation", "script", "scene", "helper")}
+        return dict(sorted({**kept, **HOME}.items())), missed
+
+    monkeypatch.setattr(Reader, "home", home)
+
+
 async def _take(ws, items, reason="open", **more):
-    token = None
-    if items:
-        await ws.send_json_auto_id({"type": "functions_board/snapshot_part", "items": items})
-        res = await ws.receive_json()
-        assert res["success"], res
-        token = res["result"]["token"]
-    msg = {"type": "functions_board/snapshot_take", "reason": reason, **more}
-    if token:
-        msg["token"] = token
-    await ws.send_json_auto_id(msg)
+    HOME.clear()
+    HOME.update(items or {})
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_take", "reason": reason, **more})
     return await ws.receive_json()
 
 
@@ -272,33 +286,30 @@ async def test_one_that_does_not_fit_leaves_the_kept_ones_alone(hass: HomeAssist
     assert set(store.blobs.data["maps"]) == set(ids)
 
 
-async def test_what_the_board_may_send(hass: HomeAssistant, hass_ws_client) -> None:
-    """Only automations, scripts, scenes and the helpers made in the UI, under keys that match what they are; an
-    unknown token is refused, as is one another user started."""
+async def test_a_snapshot_is_the_integrations_own_read(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """(0.38.0) Nothing of a snapshot comes from a browser: the old commands for a board's parts are gone, and a home
+    that can't be read whole is no snapshot (a piece missing from it could never be put back by it)."""
     await _ready(hass)
     ws = await hass_ws_client(hass)
-    for items in ({"light:light.kitchen": {}}, {"automation:script.x": {}}, {"helper:sensor:x": {}}, {"script:script.x": "not an object"}):
-        await ws.send_json_auto_id({"type": "functions_board/snapshot_part", "items": items})
-        res = await ws.receive_json()
-        assert not res["success"], items
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_part", "items": AUTO})
+    res = await ws.receive_json()
+    assert not res["success"] and res["error"]["code"] == "unknown_command"
     await ws.send_json_auto_id({"type": "functions_board/snapshot_take", "reason": "open", "token": "nope"})
-    res = await ws.receive_json()
-    assert not res["success"] and res["error"]["code"] == "unknown_token"
-    snaps = hass.data["functions_board"].snapshots
-    token, _ = snaps.add_part("someone-else", None, AUTO)
-    await ws.send_json_auto_id({"type": "functions_board/snapshot_take", "reason": "open", "token": token})
-    res = await ws.receive_json()
-    assert not res["success"] and res["error"]["code"] == "unknown_token"
+    assert not (await ws.receive_json())["success"]
+    from custom_components.functions_board.reader import Reader
 
+    async def part(self):
+        return {"board:data": {"functions": [], "layouts": {}}}, ["automation.garage_left_open", "script.a", "script.b", "script.c"]
 
-async def test_one_item_too_large_is_refused(hass: HomeAssistant, hass_ws_client) -> None:
-    """One item is at most 1 MB."""
-    await _ready(hass)
-    ws = await hass_ws_client(hass)
-    big = {"script:script.big": {"dom": "script", "entity_id": "script.big", "id": "big", "cfg": {"description": "x" * 1_100_000}}}
-    await ws.send_json_auto_id({"type": "functions_board/snapshot_part", "items": big})
+    monkeypatch.setattr(Reader, "home", part)
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_take", "reason": "named", "name": "Not whole"})
     res = await ws.receive_json()
-    assert not res["success"] and res["error"]["code"] == "item_too_large"
+    assert not res["success"] and res["error"]["code"] == "incomplete" and "4 items couldn't be read" in res["error"]["message"] and "automation.garage_left_open, script.a, script.b, …" in res["error"]["message"]
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_current"})
+    res = await ws.receive_json()
+    assert not res["success"] and res["error"]["code"] == "incomplete"
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    assert (await ws.receive_json())["result"]["snapshots"] == []
 
 
 async def test_snapshots_need_an_admin(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
@@ -311,7 +322,6 @@ async def test_snapshots_need_an_admin(hass: HomeAssistant, hass_ws_client, hass
         {"type": "functions_board/snapshot_delete", "snapshot_id": "x"},
         {"type": "functions_board/snapshot_settings"},
         {"type": "functions_board/snapshot_settings", "keep_open": 3},
-        {"type": "functions_board/snapshot_part", "items": AUTO},
         {"type": "functions_board/snapshot_take", "reason": "open"},
         {"type": "functions_board/snapshot_current"},
     ):
@@ -338,27 +348,11 @@ async def test_what_is_there_now_is_read_and_not_kept(hass: HomeAssistant, hass_
     await _ready(hass)
     label = lr.async_get(hass).async_create("Garage")
     ws = await hass_ws_client(hass)
-    await ws.send_json_auto_id({"type": "functions_board/snapshot_current", "entity_ids": []})
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_current"})
     res = await ws.receive_json()
     assert res["success"] and res["result"]["items"][f"label:{label.label_id}"]["name"] == "Garage" and "board:data" in res["result"]["items"]
     await ws.send_json_auto_id({"type": "functions_board/snapshots"})
     assert (await ws.receive_json())["result"]["snapshots"] == []
-
-
-async def test_pending_parts_bounded_per_person(hass: HomeAssistant) -> None:
-    """(0.23.1) Snapshots being sent are bounded: at most MAX_PENDING per person (an older unfinished one goes first),
-    and a first part that's refused leaves nothing behind."""
-    await _ready(hass)
-    from custom_components.functions_board.websocket import _snaps
-
-    store = _snaps(hass)
-    item = {"helper:input_boolean:x": {"dom": "input_boolean", "id": "x", "cfg": {"name": "X"}}}
-    toks = [store.add_part("u1", None, item)[0] for _ in range(6)]
-    store.add_part("u2", None, item)
-    mine = [t for t, p in store._pending.items() if p["user"] == "u1"]
-    assert len(mine) == snapmod.MAX_PENDING and toks[-1] in mine and toks[0] not in mine
-    tok, why = store.add_part("u1", None, {"bad key": "not a dict"})
-    assert tok is None and why and all(p["items"] for p in store._pending.values())
 
 
 async def test_a_snapshot_whose_items_were_not_all_kept_is_let_go(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
@@ -565,7 +559,7 @@ async def test_the_boards_own_parts_are_copies(hass: HomeAssistant, hass_ws_clie
     await _ready(hass)
     board = hass.data[DATA_KEY]
     board.checks.by_label["garage"] = []
-    own = await snapmod.Snapshots(hass).own_items(board.data, board.checks.by_label, set())
+    own, _missed = await board.reader.home()
     board.checks.by_label["porch"] = []  # (as a save would, while the worker reads)
     board.data.setdefault("layouts", {})["porch"] = {}
     assert own["board:checks"] is not board.checks.by_label and "porch" not in own["board:checks"]

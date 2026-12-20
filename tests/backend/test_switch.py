@@ -14,7 +14,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.core import Context, HomeAssistant
-from homeassistant.helpers import label_registry as lr
+from homeassistant.helpers import entity_registry as er, label_registry as lr
 
 from custom_components.functions_board import switch as switchmod
 from custom_components.functions_board.gateway import Refused
@@ -796,3 +796,150 @@ async def test_a_form_helpers_settings_go_back_through_its_own_form(hass: HomeAs
     await hass.async_block_till_done()
     plan = await home.switch.plan(home.label, v["id"])
     assert plan["entry_gone"] == ["sensor.twice"] and [r["code"] for r in plan["refuse"]] == ["entry_gone"]
+
+
+async def test_the_whole_home_as_a_snapshot_keeps_it(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """What a snapshot is of (0.38.0, step 2: read by the integration, not sent by a browser): every config Home
+    Assistant's own files hold, the helpers made in its pages, and what Home Assistant holds in memory. What can't
+    be read is said, never left out without a word."""
+    home = await make_home(hass, tmp_path)
+    items, missed = await home.reader.home()
+    assert missed == []
+    assert items["automation:automation.porch_on"] == {"dom": "automation", "entity_id": "automation.porch_on", "id": "a1", "cfg": await home.gw.config_stored("automation", "a1")}
+    assert items["script:script.chime"]["id"] == "chime" and items["script:script.chime"]["cfg"]["alias"] == "Chime"
+    assert items["scene:scene.evening"]["cfg"]["entities"]["light.porch"]["state"] == "on"
+    minutes = items[f"helper:input_number:{home.minutes_id}"]
+    assert minutes["dom"] == "input_number" and minutes["cfg"]["max"] == 60.0 and "id" not in minutes["cfg"]
+    # one set up in YAML by hand has no stored config: it lives in its files, and isn't in a snapshot
+    assert not any("by_hand" in k for k in items if k.startswith("automation:"))
+    assert items["label:porch"]["name"] == "Porch" and items["entity:light.porch"]["labels"] == ["porch"]
+    # one switched off in the registry has no state, and its config is in the file all the same: read too
+    home.reg.async_update_entity("automation.porch_off", disabled_by=er.RegistryEntryDisabler.USER)
+    await hass.async_block_till_done()
+    assert hass.states.get("automation.porch_off") is None
+    items, missed = await home.reader.home()
+    assert missed == [] and items["automation:automation.porch_off"]["cfg"]["alias"] == "Porch off"
+    # a file that can't be read: every piece it holds is named, none taken as "not there"
+    many = home.gw.config_stored_many
+
+    async def no_scripts(dom: str, keys: list[str]):
+        if dom == "script":
+            raise Refused("failed", "the file is not YAML")
+        return await many(dom, keys)
+
+    monkeypatch.setattr(home.gw, "config_stored_many", no_scripts)
+    items, missed = await home.reader.home()
+    assert missed == ["script.chime"] and "script:script.chime" not in items and "automation:automation.porch_on" in items
+    monkeypatch.undo()
+    # a helper with no id: its whole list is unread (it was once left out without a word, and the rest kept)
+    helpers = home.reader.helpers
+    monkeypatch.setattr(home.reader, "helpers", lambda dom: [*helpers(dom), {"name": "no id"}] if dom == "timer" else helpers(dom))
+    items, missed = await home.reader.home()
+    assert missed == ["timer helpers"]
+
+
+async def test_the_engines_own_changes_are_covered_by_a_snapshot(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """(0.38.0, step 2) What the engine changes with no board open can be put back like anything else: before a
+    version is made active, the integration takes a snapshot of the whole home itself. One that can't be taken
+    refuses the switch, and nothing is changed. Turning automations on and off alone takes none (a snapshot holds
+    nothing of it)."""
+    from custom_components.functions_board import websocket as wsmod  # noqa: PLC0415
+
+    home = await make_home(hass, tmp_path)
+    snaps = wsmod.snapshots_of(hass)
+    v = await home.switch.save(home.label, "First")
+    await edit_auto(home, "a1", mode="restart")
+    await hass.async_block_till_done()
+    before = len(await snaps.metas())
+    # only on and off: no snapshot
+    await home.gw.action("automation", "turn_off", {"entity_id": "automation.porch_on"})
+    plan = await home.switch.plan(home.label, v["id"])
+    await home.switch.apply(home.label, v["id"], sig=plan["sig"], by="someone", onoff_only=True)
+    assert len(await snaps.metas()) == before and hass.states.get("automation.porch_on").state == "on"
+    # the whole switch: a snapshot of how things were, taken first, holding the config the switch then wrote over
+    plan = await home.switch.plan(home.label, v["id"])
+    res = await home.switch.apply(home.label, v["id"], sig=plan["sig"], by="someone")
+    assert res["ok"], res["rows"]
+    metas = await snaps.metas()
+    assert len(metas) == before + 1 and (metas[-1]["reason"], metas[-1]["cause"], metas[-1]["by"]) == ("write", "version.restore", "Functions Board")
+    kept = await snaps.get(metas[-1]["id"])
+    assert kept["items"]["automation:automation.porch_on"]["cfg"]["mode"] == "restart" and "mode" not in auto_cfg(hass, "automation.porch_on")
+    # a home that can't be read whole is no snapshot: the switch is refused, and nothing is changed
+    await edit_auto(home, "a1", mode="queued")
+    await hass.async_block_till_done()
+    real = type(home.reader).home
+
+    async def short(self):
+        items, _ = await real(self)
+        return items, ["script.chime"]
+
+    kept_now = len(await snaps.metas())
+    monkeypatch.setattr(type(home.reader), "home", short)
+    plan = await home.switch.plan(home.label, v["id"])
+    err = await _refused(home.switch.apply(home.label, v["id"], sig=plan["sig"], by="someone"))
+    assert err.code == "no_snapshot" and "script.chime" in str(err)
+    assert auto_cfg(hass, "automation.porch_on")["mode"] == "queued" and len(await snaps.metas()) == kept_now
+
+
+async def test_one_item_deleted_with_a_copy_and_made_again_by_undo(hass: HomeAssistant, tmp_path: Path) -> None:
+    """(0.38.0, step 2) The board's Delete: the integration deletes the automation, script, scene or helper with a
+    copy kept first, and Undo makes it again from the copy: its config or settings, its registry settings, its labels
+    (one made again under a new id since: the new one, by the map Undo sends), and whether it was on."""
+    home = await make_home(hass, tmp_path)
+    home.reg.async_update_entity("automation.porch_off", icon="mdi:moon", name="Off at night")
+    await home.gw.action("automation", "turn_off", {"entity_id": "automation.porch_off"})
+    await hass.async_block_till_done()
+    out = await home.switch.delete_item("automation.porch_off", cause="item", label=home.label, by="Someone")
+    await hass.async_block_till_done()
+    assert await home.gw.config_stored("automation", "a2") is None and hass.states.get("automation.porch_off") is None
+    rec = home.kept.get(out["kept"])
+    assert (rec["cause"], rec["by"], rec["label"], rec["key"]) == ("item", "Someone", home.label, "automation:automation.porch_off")
+    # its function's label made again under a new id meanwhile (a function deleted with it, undone)
+    labels = lr.async_get(hass)
+    labels.async_delete(home.label)
+    garden = labels.async_create("Garden").label_id
+    back = await home.switch.restore_kept(out["kept"], ids={home.label: garden})
+    await hass.async_block_till_done()
+    assert back["ok"] and back["entity_id"] == "automation.porch_off", back
+    e = home.reg.async_get("automation.porch_off")
+    assert e.labels == {garden} and (e.icon, e.name) == ("mdi:moon", "Off at night") and hass.states.get("automation.porch_off").state == "off"
+    assert auto_cfg(hass, "automation.porch_off")["alias"] == "Porch off" and home.kept.get(out["kept"]) is None
+    # a helper the same way: its settings and its value
+    minutes = home.reader.helper("input_number", home.minutes_id)
+    out = await home.switch.delete_item("input_number.minutes", cause="function", label=home.label)
+    await hass.async_block_till_done()
+    assert hass.states.get("input_number.minutes") is None and home.kept.get(out["kept"])["cause"] == "function"
+    back = await home.switch.restore_kept(out["kept"])
+    await hass.async_block_till_done()
+    assert back["ok"] and back["entity_id"] == "input_number.minutes" and hass.states.get("input_number.minutes").state == "7.0"
+    assert {k: v for k, v in home.reader.helper("input_number", back_id(home)).items() if k != "id"} == {k: v for k, v in minutes.items() if k != "id"}
+    # one set up in YAML can't be deleted here; Organize only can't delete
+    with pytest.raises(Refused) as err:
+        await home.switch.delete_item("automation.by_hand", cause="item")
+    assert err.value.code == "invalid"
+    home.board.mode = "organise"
+    with pytest.raises(Refused) as err:
+        await home.switch.delete_item("script.chime", cause="item")
+    assert err.value.code == "not_allowed" and hass.states.get("script.chime") is not None
+
+
+def back_id(home) -> str:
+    """The helper's id now (made again, it may have another)."""
+    return str(home.reg.async_get("input_number.minutes").unique_id)
+
+
+async def test_a_helper_set_up_through_a_form_is_deleted_with_a_copy_of_its_settings(hass: HomeAssistant, tmp_path: Path) -> None:
+    """A helper set up through a form (a template helper, a group …) is deleted with its settings kept, though it can't
+    be made again here: the copy says so, and Home Assistant's own pages set it up again."""
+    home = await make_home(hass, tmp_path)
+    entry = MockConfigEntry(domain="template", title="Porch busy", options={"template_type": "binary_sensor", "name": "Porch busy", "state": "{{ true }}"})
+    entry.add_to_hass(hass)
+    home.reg.async_get_or_create("binary_sensor", "template", "porch_busy", config_entry=entry, suggested_object_id="porch_busy")
+    out = await home.switch.delete_item("binary_sensor.porch_busy", cause="item")
+    await hass.async_block_till_done()
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+    rec = home.kept.get(out["kept"])
+    assert rec["kind"] == "entry" and rec["item"]["options"]["state"] == "{{ true }}" and rec["item"]["entities"] == ["binary_sensor.porch_busy"]
+    with pytest.raises(Refused) as err:
+        await home.switch.restore_kept(out["kept"])
+    assert err.value.code == "manual"

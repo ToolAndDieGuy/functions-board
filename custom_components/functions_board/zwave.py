@@ -66,7 +66,10 @@ def zwave_values(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
     if node_id is None:
         return None
     try:
-        for entry_id in dev.config_entries:
+        # (a device belongs to one config entry from Home Assistant 2026.12, `config_entry_id`; to several before, and
+        # reading those there is deprecated)
+        own = getattr(dev, "config_entry_id", None)
+        for entry_id in [own] if own else list(getattr(dev, "config_entries", ()) or ()):
             entry = hass.config_entries.async_get_entry(entry_id)
             if entry is None or entry.domain != "zwave_js":
                 continue

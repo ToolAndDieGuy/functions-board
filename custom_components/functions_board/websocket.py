@@ -29,6 +29,7 @@ from .const import (
     SIGNAL_UPDATED,
 )
 from .diagnostics import async_build as async_build_diagnostics
+from .gateway import Refused
 from .nodered import clean_groups
 from .snapshots import Snapshots
 from .sources import async_sources
@@ -64,7 +65,6 @@ def async_register(hass: HomeAssistant) -> None:
         ws_version_get,
         ws_version_edit,
         ws_version_delete,
-        ws_snapshot_part,
         ws_snapshot_take,
         ws_snapshots,
         ws_snapshot_get,
@@ -646,9 +646,7 @@ def ws_template_env(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 SNAP_TEXT = vol.All(str, vol.Length(max=MAX_VERSION_TEXT))
 SNAP_ID = vol.All(str, vol.Length(min=1, max=40))
 SNAP_WHY = {
-    "unknown_token": "That snapshot's parts are gone; take it again",
     "too_large": "A snapshot can't be that large",
-    "item_too_large": "One item can be at most 1 MB",
     "too_many": "At most 25 named snapshots are kept — delete one to make room",
     "named_full": "Named snapshots are at their space limit — delete one to make room",
     "full": "Snapshots are full — delete one to make room",
@@ -665,39 +663,51 @@ def _keep_count(val: Any) -> int:
     return val
 
 
-def _snaps(hass: HomeAssistant) -> Snapshots:
+def snapshots_of(hass: HomeAssistant) -> Snapshots:
+    """The snapshot store, made when it is first asked for."""
     board = _board(hass)
     if board.snapshots is None:
         board.snapshots = Snapshots(hass)
     return board.snapshots
 
 
-def _user_id(connection: websocket_api.ActiveConnection) -> str:
-    return connection.user.id if connection.user else ""
+async def _home_now(hass: HomeAssistant) -> tuple[dict[str, Any] | None, tuple[str, str] | None]:
+    """The whole home as a snapshot keeps it, read now by the integration itself (reader.py): (items, None), or
+    (None, (code, why)) when it can't be read whole. One missing a piece is not a snapshot of the home: it could never
+    put that piece back, so it must not stand for the change that touches it."""
+    try:
+        items, missed = await _board(hass).reader.home()
+    except Refused as err:
+        return None, (err.code, str(err))
+    if missed:
+        some = ", ".join(missed[:3]) + (", …" if len(missed) > 3 else "")
+        return None, ("incomplete", f"{len(missed)} item{'' if len(missed) == 1 else 's'} couldn't be read from Home Assistant just now ({some})")
+    return items, None
 
 
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): "functions_board/snapshot_part",
-        vol.Optional("token"): vol.All(str, vol.Length(max=64)),
-        vol.Required("items"): dict,
-    }
-)
-@websocket_api.require_admin
-@callback
-def ws_snapshot_part(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """A part of a snapshot the board read through Home Assistant's own APIs, kept until it's taken."""
-    token, why = _snaps(hass).add_part(_user_id(connection), msg.get("token"), msg["items"])
-    if why:
-        connection.send_error(msg["id"], why, SNAP_WHY.get(why, why))
-        return
-    connection.send_result(msg["id"], {"token": token})
+async def take_snapshot(hass: HomeAssistant, by: str, reason: str, name: str = "", desc: str = "", cause: str = "") -> tuple[dict[str, Any] | None, bool, tuple[str, str] | None]:
+    """A snapshot of the whole home, read and kept by the integration: (meta, stored, None) or (None, False, (code,
+    why)). For a board (its command below), for the write gateway before a batch of the engine's own, and for Home
+    Assistant itself (step 3)."""
+    items, bad = await _home_now(hass)
+    if items is None:
+        return None, False, bad
+    snaps = snapshots_of(hass)
+    meta, stored, why = await snaps.take(by, reason, name, desc, cause, items)
+    if why or meta is None:
+        if why == "named_full":
+            usage = (await snaps.settings())["usage"]
+            mb = usage["named_bytes"] / 1_000_000
+            lim = usage["max_named_bytes"] / 1_000_000
+            lim_s = str(int(lim)) if lim == int(lim) else f"{lim:.1f}"
+            return None, False, ("named_full", f"Named snapshots use {mb:.1f} MB of their {lim_s} MB limit — delete one to make room")
+        return None, False, (why or "failed", SNAP_WHY.get(why or "", "Not kept"))
+    return meta, stored, None
 
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "functions_board/snapshot_take",
-        vol.Optional("token"): vol.All(str, vol.Length(max=64)),
         vol.Required("reason"): vol.In(("open", "write", "named")),
         vol.Optional("name", default=""): vol.All(str, vol.Length(max=100)),
         vol.Optional("desc", default=""): SNAP_TEXT,
@@ -707,26 +717,11 @@ def ws_snapshot_part(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_snapshot_take(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Take a snapshot: what the board sent and what Home Assistant holds; an automatic one the same as the newest
-    isn't kept again (stored: false)."""
-    board, snaps = _board(hass), _snaps(hass)
-    covered = snaps.pending_entities(_user_id(connection), msg.get("token"))
-    checks = board.checks.by_label if board.checks else {}
-    own = await snaps.own_items(board.data, checks, covered)
-    meta, stored, why = await snaps.take(_user_id(connection), _user_name(connection), msg.get("token"), msg["reason"], msg["name"], msg["desc"], msg["what"], own)
-    if why or meta is None:
-        if why == "named_full":
-            usage = (await snaps.settings())["usage"]
-            mb = usage["named_bytes"] / 1_000_000
-            lim = usage["max_named_bytes"] / 1_000_000
-            lim_s = str(int(lim)) if lim == int(lim) else f"{lim:.1f}"
-            connection.send_error(
-                msg["id"],
-                "named_full",
-                f"Named snapshots use {mb:.1f} MB of their {lim_s} MB limit — delete one to make room",
-            )
-            return
-        connection.send_error(msg["id"], why or "failed", SNAP_WHY.get(why or "", "Not kept"))
+    """Take a snapshot of the whole home, read by the integration itself (0.38.0: nothing of it comes from the
+    browser); an automatic one the same as the newest isn't kept again (stored: false)."""
+    meta, stored, bad = await take_snapshot(hass, _user_name(connection), msg["reason"], msg["name"], msg["desc"], msg["what"])
+    if bad is not None:
+        connection.send_error(msg["id"], bad[0], bad[1])
         return
     connection.send_result(msg["id"], {"snapshot": meta, "stored": stored})
 
@@ -736,7 +731,7 @@ async def ws_snapshot_take(hass: HomeAssistant, connection: websocket_api.Active
 @websocket_api.async_response
 async def ws_snapshots(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Every snapshot kept, oldest first, without its items, along with the retention policy and space use."""
-    snaps = _snaps(hass)
+    snaps = snapshots_of(hass)
     connection.send_result(msg["id"], {"snapshots": await snaps.metas(), **(await snaps.settings())})
 
 
@@ -745,7 +740,7 @@ async def ws_snapshots(hass: HomeAssistant, connection: websocket_api.ActiveConn
 @websocket_api.async_response
 async def ws_snapshot_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """One snapshot and every item in it."""
-    got = await _snaps(hass).get(msg["snapshot_id"])
+    got = await snapshots_of(hass).get(msg["snapshot_id"])
     if got is None:
         connection.send_error(msg["id"], "not_found", "No such snapshot")
         return
@@ -757,7 +752,7 @@ async def ws_snapshot_get(hass: HomeAssistant, connection: websocket_api.ActiveC
 @websocket_api.async_response
 async def ws_snapshot_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Delete one snapshot (named or automatic) and any items nothing holds anymore."""
-    gone = await _snaps(hass).delete(msg["snapshot_id"])
+    gone = await snapshots_of(hass).delete(msg["snapshot_id"])
     if gone is None:
         connection.send_error(msg["id"], "not_written", SNAP_WHY["not_written"])
         return
@@ -778,7 +773,7 @@ async def ws_snapshot_delete(hass: HomeAssistant, connection: websocket_api.Acti
 @websocket_api.async_response
 async def ws_snapshot_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Read or update the automatic snapshot retention policy (keep_open, keep_write)."""
-    snaps = _snaps(hass)
+    snaps = snapshots_of(hass)
     if "keep_open" not in msg and "keep_write" not in msg:
         connection.send_result(msg["id"], await snaps.settings())
         return
@@ -789,20 +784,17 @@ async def ws_snapshot_settings(hass: HomeAssistant, connection: websocket_api.Ac
     connection.send_result(msg["id"], res)
 
 
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): "functions_board/snapshot_current",
-        vol.Optional("entity_ids", default=[]): vol.All(cv.ensure_list, [vol.All(str, vol.Length(max=300))], vol.Length(max=20000)),
-    }
-)
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/snapshot_current"})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_snapshot_current(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """What the integration would add to a snapshot now (nothing is kept): a restore compares a snapshot with it.
-    entity_ids: the automations, scripts and scenes the board read."""
-    board = _board(hass)
-    checks = board.checks.by_label if board.checks else {}
-    connection.send_result(msg["id"], {"items": await _snaps(hass).own_items(board.data, checks, set(msg["entity_ids"]))})
+    """The whole home as a snapshot would keep it now (nothing is kept): a put-back compares a snapshot with it.
+    Refused when anything couldn't be read: what just didn't come back would look gone."""
+    items, bad = await _home_now(hass)
+    if items is None:
+        connection.send_error(msg["id"], bad[0], bad[1])
+        return
+    connection.send_result(msg["id"], {"items": items})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/template_watch"})
@@ -867,7 +859,6 @@ _CHANGES = frozenset(
         ws_set_checks,
         ws_version_edit,
         ws_version_delete,
-        ws_snapshot_part,
         ws_snapshot_take,
         ws_snapshot_delete,
         ws_snapshot_settings,

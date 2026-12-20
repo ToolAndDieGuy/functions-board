@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Snapshots are read and taken by the integration.** Your browser used to read every automation, script, scene and
+  helper and send them, in parts, for the integration to keep. The integration now reads them itself, inside Home
+  Assistant, so nothing of your configuration passes through your browser for a snapshot, and a big home is read
+  much faster (each automation, script and scene file once, where it was once per automation). As before, a snapshot
+  is never taken from a read that came up short, and a change it was for isn't made.
+- **Putting a snapshot back is done by the integration.** The page shows the integration's plan (what changed since,
+  what's gone, what was added since, what to look at yourself) and sends back only what you ticked; the integration
+  carries it out inside Home Assistant, as it did in your browser before: what changed since you looked it over
+  changes nothing and the list is shown again, each write goes only over what was read, and each config and helper
+  is read back afterwards. New: what was added since and is deleted is kept as a copy first, which **Home health →
+  Parked and kept** can make again.
+- **Deleting from the board is done by the integration, which keeps a copy first.** An automation, script, scene or
+  helper you delete (on its own, with its function, or with a saved version) is kept as a copy before it goes, listed
+  in **Home health → Parked and kept**. Undo makes it again from that copy, in one piece of work inside Home Assistant:
+  its config or settings, name, icon, area, labels, categories, value, and whether an automation was on. If Home
+  Assistant refuses some of its settings, it is back all the same, the message says which, and its copy stays kept.
+  Your browser's own copy of the put-back engine is gone.
+- **The integration takes a snapshot before its own changes**: making a version active, putting back or deleting a
+  parked piece, and making a kept copy again, once for the whole piece of work, whoever asked (the board, or Home
+  Assistant in a later step). So what is changed with no board open can be put back like anything else. Turning
+  automations on or off alone takes none: a snapshot holds no on or off.
+
 ## 0.38.0b1 (2026-12-20)
 
 ### Added

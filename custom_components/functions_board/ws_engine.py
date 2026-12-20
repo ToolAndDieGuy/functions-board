@@ -20,6 +20,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import EXTRA_CHOICES, MAX_CLIENT_LEN, MAX_LABEL_LEN, MAX_VERSION_TEXT
+from . import putback
 from .gateway import Refused
 
 LABEL = vol.All(str, vol.Length(min=1, max=MAX_LABEL_LEN))
@@ -172,6 +173,52 @@ async def ws_version_settings(hass: HomeAssistant, connection: Any, msg: dict[st
     return {"fn": board.versions.fn_of(msg["label"])}
 
 
+@engine_command(
+    {
+        vol.Required("type"): "functions_board/item_delete",
+        vol.Required("entity_id"): ENTITY,
+        vol.Required("cause"): vol.In(("item", "function", "version_delete")),
+        vol.Optional("label"): LABEL,
+        vol.Optional("client"): CLIENT,
+    },
+    changes=True,
+)
+async def ws_item_delete(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """(0.38.0, step 2) Delete an automation, script, scene or helper, a copy kept first: the board's Delete, whose
+    Undo makes it again from the copy (kept_restore). `cause`: one item, with its function, or with a saved version."""
+    return await board.switch.delete_item(msg["entity_id"], cause=msg["cause"], label=msg.get("label"), by=_by(connection))
+
+
+# ---- (0.38.0, step 2) Snapshots' Put back on the engine (putback.py): planned, carried out and looked at again by the
+# integration; the board shows the steps and sends back the ones ticked, each with the fingerprint it was shown
+
+SNAP_ID = vol.All(str, vol.Length(min=1, max=64))
+TICKS = vol.All({vol.All(str, vol.Length(min=1, max=400)): vol.All(str, vol.Length(max=64))}, vol.Length(max=20000))
+
+
+@engine_command({vol.Required("type"): "functions_board/snapshot_plan", vol.Required("snapshot_id"): SNAP_ID})
+async def ws_snapshot_plan(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """The steps from now to a snapshot, in words the board shows: what changed since, what's gone, what was added
+    since, what to look at yourself. Reads only."""
+    return {"steps": putback.public(await board.putback.plan(msg["snapshot_id"]))}
+
+
+@engine_command(
+    {vol.Required("type"): "functions_board/snapshot_apply", vol.Required("snapshot_id"): SNAP_ID, vol.Required("ticks"): TICKS, vol.Optional("client"): CLIENT},
+    changes=True,
+)
+async def ws_snapshot_apply(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """Put back the ticked steps, as looked over. One changed since: nothing is written, and the plan now comes back
+    ({"stale": [names], "steps": …})."""
+    return await board.putback.apply(msg["snapshot_id"], msg["ticks"], by=_by(connection))
+
+
+@engine_command({vol.Required("type"): "functions_board/snapshot_check", vol.Required("snapshot_id"): SNAP_ID, vol.Required("rows"): [dict]})
+async def ws_snapshot_check(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """A put-back's result looked at again, by reading only."""
+    return {"rows": await board.putback.recheck(msg["snapshot_id"], msg["rows"])}
+
+
 @engine_command({vol.Required("type"): "functions_board/parked", vol.Optional("label"): LABEL})
 async def ws_parked(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """Every parked piece (of one function, or of all): which versions hold it, and whether it is running anyway."""
@@ -222,11 +269,15 @@ async def ws_kept_drop(hass: HomeAssistant, connection: Any, msg: dict[str, Any]
     return {"ok": True}
 
 
-@engine_command({vol.Required("type"): "functions_board/kept_restore", vol.Required("kept_id"): VID, vol.Optional("client"): CLIENT}, changes=True)
+# labels and categories made again under new ids: {old id: new id}
+IDS = vol.All({vol.All(str, vol.Length(max=255)): vol.All(str, vol.Length(max=255))}, vol.Length(max=200))
+
+
+@engine_command({vol.Required("type"): "functions_board/kept_restore", vol.Required("kept_id"): VID, vol.Optional("ids", default=dict): IDS, vol.Optional("client"): CLIENT}, changes=True)
 async def ws_kept_restore(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """Make again what was deleted, from its kept copy: its config or settings, its registry settings and labels, its
-    value, and (an automation) whether it was on."""
-    out = await board.switch.restore_kept(msg["kept_id"], by=_by(connection), context=connection.context(msg))
+    value, and (an automation) whether it was on. `ids`: labels and categories made again under new ids since."""
+    out = await board.switch.restore_kept(msg["kept_id"], by=_by(connection), context=connection.context(msg), ids=msg["ids"])
     board.notify(hass, {"what": "kept", "client": msg.get("client", "")})
     return out
 
@@ -255,6 +306,10 @@ COMMANDS = (
     ws_kept_drop,
     ws_kept_restore,
     ws_yaml_copy,
+    ws_item_delete,
+    ws_snapshot_plan,
+    ws_snapshot_apply,
+    ws_snapshot_check,
 )
 
 

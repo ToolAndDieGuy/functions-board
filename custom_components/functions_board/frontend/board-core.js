@@ -1,4 +1,4 @@
-import { RENDER_SECS, namesId, identify, isNotFound, sameIdentity, verBehaves, platformOf, OFF_LIMIT, VERSION, HEALTH_ADDR, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
+import { RENDER_SECS, identify, sameIdentity, platformOf, OFF_LIMIT, VERSION, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -42,7 +42,7 @@ export class FunctionsBoard extends HTMLElement {
       this._snapOK = false; this._snapOpened = false; this._snapState = 'no';
       // the board's own data, kept and shared (0.22.0): every write of it through BoardSync
       this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client(), wrote: () => this._snaps && this._snaps.heard() });
-      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, state: () => this._snapState, probe: () => this._snapProbe(), entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]),
+      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, state: () => this._snapState, probe: () => this._snapProbe(),
         where: () => (this._data && this._data.ui.current && !this._page ? this._fnName(this._data.ui.current) : '') });
       this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
       // the side drawer (0.24.0, lib/drawer.js): one thing open in it, each mode's leaving in one place; and Home
@@ -4503,167 +4503,33 @@ export class FunctionsBoard extends HTMLElement {
       }
       return out;
     }
-    // put deleted items back, with their registry settings (name, icon, labels, area, categories, entity id): through
-    // the restore engine (0.22.0), as a snapshot is put back. Returns the items put back.
-    // (0.37.1b6) map: the ids of labels and categories made again by the same change set (a function deleted with its
-    // items: the label and its categories come back under new ids), for the item's own labels and categories
-    async _restoreItems(done, force, map) {
-      const target = {}, keyOf = new Map(), back = [], regOnly = new Set(), m = map || ((x) => x);
-      // (0.37.1, a fourth review: 11) made again already, only its settings (labels, categories, name, area) left: only
-      // those are put back (it was made again a second time)
-      for (const p of done.filter((x) => x.undo && x.cfgBack)) {
-        try { await this._delRegBack(p, force, map); delete p.notBack; delete p.cfgBack; delete p.made; delete p.want; back.push(p); regOnly.add(p); } catch (e) { p.notBack = T('del_reg_not_back', { e: errText(e) }); }
-      }
-      for (const p of done) {
-        if (!p.undo || p.cfgBack || back.includes(p)) continue;
-        let key = null;
-        if (p.how === 'config') { key = p.dom + ':' + p.id; target[key] = { dom: p.dom, entity_id: p.id, id: p.cid, cfg: p.cfg }; }
-        else if (p.how === 'collection' && VER_HELPERS.has(p.dom)) {
-          const cfg = Object.assign({}, p.item); delete cfg.id;
-          key = `helper:${p.dom}:${p.item.id}`; target[key] = { dom: p.dom, id: String(p.item.id), cfg };
-        }
-        if (!key) continue;
-        keyOf.set(p, key);
-        const r = p.reg || {};
-        // (0.22.2: a scene made in the UI is registered by the 'homeassistant' platform)
-        target['entity:' + p.id] = { entity_id: p.id, platform: r.platform || (p.dom === 'scene' ? 'homeassistant' : p.dom), unique_id: p.how === 'config' ? p.cid : String(p.item.id), name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: (r.labels || []).map(m), categories: Object.fromEntries(Object.entries(r.categories || {}).map(([sc, c]) => [sc, m(c)])) };
-      }
-      const res = keyOf.size ? await restoreApply(restorePlan(target, {}), this._w) : { done: [], failed: [], skipped: [], held: [], made: {} };
-      for (const [p, key] of keyOf) {
-        if (!res.done.includes(key)) {
-          // (0.37.1, a third review: 11) why it didn't come back, for the message
-          const f = (res.failed || []).find((x) => x.key === key || x.key === 'entity:' + p.id);
-          p.notBack = f ? f.error : T('del_not_back');
-          continue;
-        }
-        // a helper made again has a new id: deleting it again (Redo) deletes that one
-        if (p.how === 'collection' && res.made[p.dom + ':' + p.item.id]) p.item = Object.assign({}, p.item, { id: res.made[p.dom + ':' + p.item.id] });
-        // (0.37.1, a fourth review: 11) made again, its settings refused: not back yet, and said (it said "Undone" with
-        // its labels gone); Undo again puts back only those
-        // (0.37.1, a fifth review: 11) also when its entry wasn't found in time to put them on (skipped), or they were
-        // held: not back until they are on. What Undo made is read now, before anyone else can change it: what an
-        // Undo again compares with, and what Redo later compares with (never what is there by then)
-        const ek = 'entity:' + p.id, ef = (res.failed || []).find((x) => x.key === ek);
-        if (ef || (res.skipped || []).includes(ek) || (res.held || []).some((h) => h.key === ek)) {
-          p.cfgBack = true;
-          p.want = Object.assign({}, p.reg || {});
-          p.made = await this._delMade(p, this._delSent(p, key, target, res));
-          p.notBack = ef ? T('del_reg_not_back', { e: ef.error }) : T('del_reg_late');
-          continue;
-        }
-        delete p.notBack;
-        back.push(p);
-      }
-      // (0.37.1, a third review: 01, 08) what Redo compares with is what was put back, as read now (Home Assistant's
-      // own form of it, where it is), not what was deleted. (0.37.1, a fifth review: 11) Not for one only its settings
-      // were put back on now: that was made earlier, and what is there now may be someone else's since
-      // (0.37.1, a sixth review: 11) ... and only where it is what Undo sent: a change another editor made while Undo
-      // ran (after its write, before this read) is not taken for Undo's own. Then Redo compares with what was sent, and
-      // asks (it deleted their change). Home Assistant's own forms of the same thing are no difference
-      for (const p of back) {
-        if (regOnly.has(p)) continue;
-        const key = keyOf.get(p), sent = this._delSent(p, key, target, res), want = this._delRegOf(target['entity:' + p.id]);
-        try {
-          const r = await this._delNow(p);
-          if (!r.now) continue;
-          const body = r.now.how === 'config' ? r.now.cfg : Object.assign({}, r.now.item, { id: null });
-          const asSent = sent != null && this._delAsSent(p.dom, body, sent);
-          const regSame = canon(this._delRegOf(r.now.reg)) === canon(want);
-          Object.assign(p, { id: r.now.id, name: r.now.name, cid: r.now.cid, siblings: r.now.siblings,
-            reg: regSame ? r.now.reg : Object.assign({}, r.now.reg, want),
-            cfg: p.how === 'config' ? (asSent ? r.now.cfg : sent) : p.cfg,
-            item: p.how === 'collection' ? (asSent ? r.now.item : Object.assign({}, sent, { id: r.now.item.id })) : r.now.item });
-        } catch (e) { /* compared as deleted: Redo then asks */ }
-      }
-      return back;
-    }
-    // (0.37.1, a sixth review: 11) what Undo sent to make a deleted item again: a config as saved (a label made again
-    // under a new id in it), a helper's settings; null when not known
-    _delSent(p, key, target, res) {
-      if (p.how === 'config') return ((res && res.wrote) || {})[key] || (target[key] && target[key].cfg) || null;
-      if (p.how === 'collection') return (target[key] && target[key].cfg) || null;
-      return null;
-    }
-    // ... and whether what is read is that: a config field for field (its id aside), what makes an automation or
-    // script behave in Home Assistant's equivalent forms (a singular key, one step without a list); a helper's settings
-    // as sent, anything it keeps besides empty
-    _delAsSent(dom, got, sent) {
-      if (!got || typeof got !== 'object' || !sent) return false;
-      const blank = (x) => x === undefined || x === null || x === '';
-      const keys = new Set([...Object.keys(got), ...Object.keys(sent)].filter((k) => k !== 'id'));
-      if (dom !== 'automation' && dom !== 'script' && dom !== 'scene') return [...keys].every((k) => (k in sent ? canon(got[k]) === canon(sent[k]) : blank(got[k])));
-      const behave = dom === 'scene' ? null : new Set(['triggers', 'trigger', 'conditions', 'condition', 'actions', 'action', 'sequence', 'mode', 'max', 'max_exceeded', 'variables', 'trigger_variables', 'fields', 'use_blueprint']);
-      if (behave && verBehaves(got) !== verBehaves(sent)) return false;
-      return [...keys].every((k) => (behave && behave.has(k)) || (blank(got[k]) && blank(sent[k])) || canon(got[k]) === canon(sent[k]));
-    }
-    // (0.37.1, a fifth review: 11) a deleted item's registry entry now, found by who it is: null when there is none
-    // (not registered yet); throws when more than one answers, or the list couldn't be read
-    async _delEntry(p) {
-      const who = this._delIdent(p);
-      const mine = sameIdentity((await this._ws({ type: 'config/entity_registry/list' })) || [], who.dom, who.platform, who.uid);
-      if (mine.length > 1) throw new Error(T('del_ambiguous'));
-      return mine[0] || null;
-    }
-    // ... its config (or a helper's settings, without its id) now: null when Home Assistant says it isn't there; throws
-    // when it couldn't be read
-    async _delBody(p) {
-      if (p.how === 'config') {
-        try { return await this._api('GET', `config/${p.dom}/config/${encodeURIComponent(p.cid)}`, undefined, { optional: 'read to compare with what Undo made' }); } catch (e) { if (isNotFound(e)) return null; throw e; }
-      }
-      const x = ((await this._ws({ type: p.dom + '/list' })) || []).find((y) => String(y.id) === String(p.item.id));
-      return x ? Object.assign({}, x, { id: null }) : null;
-    }
-    // ... and what Undo made of it, read as soon as it was made: { body, reg }. A registry entry not there yet is a new
-    // entry's own settings (no name, icon or area, no labels or categories). Either that couldn't be read is null
-    // (0.37.1, a sixth review: 11) never what is read in place of what was sent: a config changed by someone else
-    // while Undo ran is not what Undo made, so what was sent stands for it, and Undo again asks. Its registry entry is a
-    // new one's own settings, whatever is read (the registry step didn't run): who it is, from the read
-    async _delMade(p, sent) {
-      const made = { body: null, reg: null };
-      try { const now = await this._delBody(p); made.body = now != null && sent != null && !this._delAsSent(p.dom, now, sent) ? sent : now; } catch (e) { made.body = null; }
-      try { const e = await this._delEntry(p); made.reg = Object.assign(e ? { entity_id: e.entity_id } : {}, this._delRegOf(null)); } catch (e) { made.reg = null; }
-      return made;
-    }
-    _delRegOf(r) { r = r || {}; return { name: r.name ?? null, icon: r.icon ?? null, area_id: r.area_id ?? null, labels: [...(r.labels || [])].sort(), categories: r.categories || {} }; }
-    // (0.37.1, a fourth review: 11) a deleted item made again whose settings weren't put back: they go back on it,
-    // found by who it is (one thing with its identity, or nothing is written)
-    // (0.37.1, a fifth review: 11) as Undo left it, field by field: a name, icon, area or category someone set since is
-    // kept (it was cleared to the deleted one's), and labels are only added. Its config changed since: only with Undo
-    // anyway (force), and then still never taken for what Undo made
-    async _delRegBack(p, force, map) {
-      const m = map || ((x) => x), w0 = p.want || p.reg || {};
-      const want = Object.assign({}, w0, { labels: (w0.labels || []).map(m), categories: Object.fromEntries(Object.entries(w0.categories || {}).map(([sc, c]) => [sc, m(c)])) });
-      const made = p.made || {}, base = made.reg || this._delRegOf(null);
-      if (!force && (made.body == null || made.reg == null || canon(await this._delBody(p)) !== canon(made.body))) throw Object.assign(new Error(T('del_edited')), { code: 'stale' });
-      const e = await this._delEntry(p);
-      if (!e) throw new Error(T('del_not_back'));
-      const now = this._delRegOf(e), msg = { entity_id: e.entity_id };
-      ['name', 'icon', 'area_id'].forEach((f) => { const w = want[f] ?? null; if (canon(now[f]) !== canon(w) && canon(now[f]) === canon(base[f])) msg[f] = w; });
-      const labels = [...new Set(now.labels.concat(want.labels || []))];
-      if (labels.length !== now.labels.length) msg.labels = labels;
-      const cats = {};
-      Object.entries(want.categories || {}).forEach(([sc, id]) => { if (now.categories[sc] !== id && (now.categories[sc] ?? null) === ((base.categories || {})[sc] ?? null)) cats[sc] = id; });
-      if (Object.keys(cats).length) msg.categories = Object.assign({}, now.categories, cats);
-      // its old entity id back, unless it was renamed since Undo made it
-      let id = e.entity_id;
-      if (e.entity_id !== p.id && (!base.entity_id || base.entity_id === e.entity_id)) {
-        const ok = await this._w.registry('entity', 'update', Object.assign({ new_entity_id: p.id }, msg), { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
-        if (ok !== false) id = p.id;
-        else if (Object.keys(msg).length > 1) await this._w.registry('entity', 'update', msg);
-      } else if (Object.keys(msg).length > 1) await this._w.registry('entity', 'update', msg);
-      // what Redo compares with: as Undo made it, with these settings on (never what is there now)
-      p.id = id;
-      p.reg = Object.assign({}, e, msg, { entity_id: id });
-      delete p.reg.new_entity_id;
-      if (p.how === 'config') p.cfg = made.body;
-      else if (p.how === 'collection') p.item = made.body ? Object.assign({}, made.body, { id: p.item.id }) : { id: p.item.id, unknown: true };
-    }
+    // (0.38.0, step 2) a deleted item made again from the copy the integration kept when it deleted it (kept_restore):
+    // its config or settings, its registry settings and labels, its value and whether it was on. map: the ids of labels
+    // and categories made again by the same change set (a function deleted with its items: the label and its categories
+    // may come back under new ids), sent along so the item gets them. What Redo compares with is what is there now, read
+    // as soon as it is back. Some of its settings not put back: it is back all the same (Undo again changes nothing),
+    // the message says which, and the copy stays kept (Home health lists it)
     async _undoDelete(items, map) {
-      const todo = items.filter((p) => p.undo && !p.isBack);
-      const back = await this._restoreItems(todo, !!this._confirmStep, map);
-      back.forEach((p) => { p.isBack = true; });
-      const left = todo.filter((p) => !p.isBack);
+      const todo = items.filter((p) => p.undo && !p.isBack), m = map || ((x) => x), left = [], partly = [];
+      for (const p of todo) {
+        const r = p.reg || {}, ids = {};
+        (r.labels || []).concat(Object.values(r.categories || {})).forEach((x) => { const n = m(x); if (n && n !== x) ids[x] = n; });
+        let res = null;
+        try { res = await this._w.engine('functions_board/kept_restore', { kept_id: p.kept, ids }); } catch (e) { p.notBack = errText(e); left.push(p); continue; }
+        if (!res || !res.entity_id) { p.notBack = T('del_not_back'); left.push(p); continue; }
+        p.isBack = true;
+        delete p.notBack;
+        try {
+          const now = await this._howDelete(res.entity_id, true);
+          if (now.can) Object.assign(p, { id: now.id, name: now.name, reg: now.reg, cfg: now.cfg, item: now.item, cid: now.cid, siblings: now.siblings });
+          else p.id = res.entity_id;
+        } catch (e) { p.id = res.entity_id; }
+        const not = (res.rows || []).filter((x) => x.state !== 'done');
+        if (!res.ok && not.length) partly.push(p.name + ': ' + T('del_reg_not_back', { e: not.map((x) => x.why || x.code).filter(Boolean).join('; ') }));
+      }
       if (left.length) throw Object.assign(new Error(T('del_undo_left', { list: left.map((p) => p.name + (p.notBack ? ': ' + p.notBack : '')).join('; ') })), { code: 'not_back' });
+      // (made again with some of its settings refused: said with "Undone", by the step)
+      return partly.join('; ');
     }
     // ... and its Redo: only what Undo put back, found by who it is, and only while it is as Undo left it (force: "Redo
     // anyway", which still deletes only that thing, wherever it is now). Anything not deleted is an error, saying why
@@ -4676,17 +4542,6 @@ export class FunctionsBoard extends HTMLElement {
     async _delCheck(items, dir) {
       for (const p of items) {
         if (dir === 'undo' && p.undo && !p.isBack) {
-          // (made again by this step already: only its settings are left to put back) (0.37.1, a fifth review: 11)
-          // while it is as Undo made it: its config, and its registry settings; changed since, it asks. What Undo
-          // made couldn't be read: it can't tell, and says so
-          if (p.cfgBack) {
-            const made = p.made || {};
-            if (made.body == null || made.reg == null) throw new Error(T('del_made_unknown'));
-            if (canon(await this._delBody(p)) !== canon(made.body)) return false;
-            const e = await this._delEntry(p);
-            if (e && (canon(this._delRegOf(e)) !== canon(this._delRegOf(made.reg)) || (made.reg.entity_id && made.reg.entity_id !== e.entity_id))) return false;
-            continue;
-          }
           if ((await this._delNow(p)).now) return false;
           if (this._hass.states[p.id] && (await this._ws({ type: 'config/entity_registry/get', entity_id: p.id }, { optional: 'deleted: this is the step that deleted it', fallback: null }))) return false;
         }
@@ -4694,19 +4549,20 @@ export class FunctionsBoard extends HTMLElement {
       }
       return true;
     }
-    // (0.37.1b6) items deleted by the item engine (_deleteItems), as one undo step of their own: Undo puts them back
-    // through the restore engine and Redo deletes them again, each by who it is, checked first (_delCheck)
+    // (0.37.1b6) items deleted by the item engine (_deleteItems), as one undo step of their own: Undo makes them again
+    // from the copies the integration kept (0.38.0) and Redo deletes them again, each by who it is, checked first
     _itemsStep(done, label, text) {
-      this._history(this._rec().wrap({
+      const def = {
         label, text,
         check: (dir) => this._delCheck(done, dir),
-        undo: () => this._undoDelete(done),
+        undo: async () => { const said = await this._undoDelete(done); if (said && def.say) def.say(said); },
         redo: () => this._redoDelete(done, !!this._confirmStep),
-      }));
+      };
+      this._history(this._rec().wrap(def));
     }
     async _runItemDelete(d) {
       const p = d.plan[0], label = d.label;
-      const { done, failed } = await this._deleteItems(d.plan);
+      const { done, failed } = await this._deleteItems(d.plan, { cause: 'item', label });
       if (!done.length) { this._toast(T('could_not_delete', { failed: failed.join('; ') })); return; }
       if (this._model && this._model.nodes.has(p.id)) this._select(null);
       // (0.37.1, a third review: 01, 11) Undo and Redo by who it is: Redo never deletes what has its entity id since
@@ -4730,7 +4586,7 @@ export class FunctionsBoard extends HTMLElement {
       let items = [];
       // 1. the items, when asked
       if (d.withItems && d.plan.length) {
-        const r = await this._deleteItems(d.plan);
+        const r = await this._deleteItems(d.plan, { cause: 'function', label });
         items = r.done;
         if (r.failed.length) this._toast(T('some_items_could_not_be', { failed: r.failed.join('; ') }));
         // (0.37.2, a review: R5) whatever of them didn't come back keeps this step in Undo (Undo again puts back only
@@ -4739,7 +4595,7 @@ export class FunctionsBoard extends HTMLElement {
         if (items.length) {
           rec.note({
             check: (dir) => this._delCheck(items, dir),
-            undo: async () => { try { await this._undoDelete(items, (x) => rec.idOf(x)); } catch (e) { throw Object.assign(e, { carryOn: true }); } },
+            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { throw Object.assign(e, { carryOn: true }); } },
             redo: () => this._redoDelete(items, !!this._confirmStep),
           });
         }

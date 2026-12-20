@@ -358,7 +358,7 @@ export const versionsPart = {
       // what only this version had, ticked: deleted from Home Assistant too (Full manager)
       const said = [];
       if (also.length) {
-        const { done, failed } = await this._deleteItems(also);
+        const { done, failed } = await this._deleteItems(also, { cause: 'version_delete', label });
         // (0.37.1b6) an undo step, as deleting an item is anywhere else (it was none: only a snapshot brought it back)
         if (done.length) this._itemsStep(done, label, T('ver_del_items_step', { count: P('n_items', done.length) }));
         this._store.changed('cfg:');

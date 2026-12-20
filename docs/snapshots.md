@@ -67,7 +67,7 @@ part way: the second of three saves refused, an answer that never came, a browse
 done is in the step; the message says what wasn't, with **Undo** beside it. Should a tool lose track of its own
 changes altogether, the board makes the step itself after a few seconds ("Changes that stopped part way").
 
-**Undo and Redo of a delete** find the item by what it is, never by its entity ID. If Home Assistant refuses to make
+**Undo and Redo of a delete** find the item by what it is, never by its entity ID. The integration deletes it and keeps a copy first, and Undo makes it again from that copy, in one piece of work inside Home Assistant. If Home Assistant refuses to make
 it again, Undo says which and stays, to try again ("Not put back: …"); nothing is said to be undone that isn't back.
 Redo deletes only what Undo put back, and only while it is as Undo left it: renamed since, edited, or with another
 automation at its old entity ID, Redo asks first, and **Redo anyway** still deletes only the item itself, wherever it
@@ -101,6 +101,11 @@ Everything the board can change:
 
 Each item is kept once, however many snapshots hold it, so a snapshot that changes little takes little room.
 
+The integration reads all of it itself, inside Home Assistant, the way Home Assistant's own pages read it (each
+automation, script and scene file once for the whole home): your browser only asks for a snapshot, and nothing of
+your configuration passes through it. A snapshot is never taken from a read that came up short: if anything couldn't
+be read (a file that isn't valid YAML just then, say), the snapshot isn't taken, and it says what couldn't be read.
+
 ## When snapshots are taken
 
 - **On opening**: a few seconds after the board opens (kept only when something changed since the newest one).
@@ -117,6 +122,11 @@ Each item is kept once, however many snapshots hold it, so a snapshot that chang
 - **When you open Home Assistant's editor** from the board on something made in the UI: in the background, if the
   session has none yet, without making the editor wait.
 - **Named**: when you take one ([below](#taking-a-named-snapshot)).
+- **Before the integration changes anything itself**: when a version is made active, a parked piece is put back or
+  deleted, or a kept copy is made again, the integration takes a snapshot of how things are first, once for the
+  whole piece of work (listed under **Before a change**, by *Functions Board*). It does so whoever asked, the board or
+  Home Assistant, so a change made with no board open can be put back like any other. If it can't be taken, nothing
+  is changed. Turning automations on or off alone takes none: a snapshot holds no on or off.
 - **Before putting one back**: a snapshot of how things are now, so a put-back can be put back too.
 - **Before a big change**: making a version active, Replace, deleting a function with its items, and merging or
   deleting a label each take a snapshot of how things are now before they start, unless the newest one the board took
@@ -194,6 +204,10 @@ prerequisite isn't put back isn't made: it is held back.
 
 Only what's ticked is changed, through Home Assistant's own APIs, and a snapshot of how things are now is taken first,
 so a put-back can be put back too. **Put back N changes** does it, and says how many it put back and what couldn't be.
+
+The integration plans and carries out a put-back itself, inside Home Assistant, against the whole home as it reads it
+then; the page shows its plan and sends back only what you ticked. What was added since and is deleted (ticked) is
+kept first, as a copy you can make again: [Home health → Parked and kept](home-health.md#parked-and-kept).
 
 What's put back is what was saved, problems and all: an automation that named an entity that's gone is put back naming
 it, and [Problems](problems.md) says so afterwards. A version's **Make active** does the same.

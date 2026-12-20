@@ -1,3 +1,6 @@
+// The board's put-back engine as it was before 0.38.0 (frontend/lib/restore.js, 0.22.0 to 0.37.2), kept only for the
+// fake Home Assistant's Put back (fake-putback.js): the integration's own is engine.py now, held by
+// tests/backend/test_engine.py and test_putback.py. Not the product's: it isn't changed to follow the integration's.
 // The restore engine (0.22.0): one way to put things back as they were, for a snapshot of the whole home (and, as
 // they move onto it, a deleted item's Undo and a version made active). It compares what a snapshot holds (`target`)
 // with what's there now (`now`, read the same way), plans the steps in words a person can check, and carries out
@@ -9,9 +12,7 @@
 // not (deleting needs the person's say). A setup-flow helper that's gone can't be made again here: it's listed for
 // the person to make in Home Assistant.
 
-import { canon } from './constants.js';
-import { domainOf, isIdentity, namesId, sameIdentity } from './identity.js';
-import { isUnsure } from './link.js';
+const { canon, domainOf, isIdentity, namesId, sameIdentity, isUnsure } = require('../lib/board-lib');
 
 // the order things are put back in: what others name comes before what names it. (0.37.1, N49) Helpers come before
 // automations, scripts and scenes: a config was saved, naming a helper's entity id, before the helper was back
@@ -25,7 +26,7 @@ const same = (a, b) => canon(a) === canon(b);
 const kindOf = (key) => key.split(':', 1)[0];
 
 // an item's name for people
-export function restoreName(key, item) {
+function restoreName(key, item) {
   const it = item || {}, cfg = it.cfg || {};
   return String(cfg.alias || cfg.name || it.name || it.title || it.entity_id || key.slice(key.indexOf(':') + 1));
 }
@@ -84,7 +85,7 @@ function reused(kind, t, n) {
 //   settings), 'registry', 'board', 'manual' (with why)
 // o.ents: Home Assistant's whole entity registry as it is now (0.37.1, a second review: B3), to tell what was renamed
 // since from what is gone (what's there now holds only what the snapshot covers)
-export function restorePlan(target, now, o = {}) {
+function restorePlan(target, now, o = {}) {
   const steps = [];
   // (0.37.1, a third review: 04) what's there now as it was read, before what was renamed since is filed under the
   // snapshot's key: whether an entity id is still there is asked of this, never of the aliased copy
@@ -137,7 +138,7 @@ export function restorePlan(target, now, o = {}) {
 }
 
 // the labels a config names where Home Assistant types one (label_id, one or a list)
-export function labelsNamed(cfg) {
+function labelsNamed(cfg) {
   const out = new Set();
   const walk = (v) => {
     if (Array.isArray(v)) v.forEach(walk);
@@ -229,7 +230,7 @@ function depend(steps, target, now, o = {}) {
 // Returns { done: [key], failed: [{ key, name, error }], skipped: [key] (an entity's settings with nothing to put
 // them on), made: { '<domain>:<old id>': new id } (helpers made again), wrote: { key: config as saved } }; one step
 // failing doesn't stop the others.
-export async function restoreApply(steps, w, ctx = {}) {
+async function restoreApply(steps, w, ctx = {}) {
   const done = [], failed = [], skipped = [], labels = {}, cats = {}, made = {}, notes = [], held = [], bad = new Set(), dead = new Set(), moved = new Map(), taken = new Set(), wrote = {};
   // (0.37.1, N08) a label that couldn't be made again isn't put on anything
   const mapLabels = (list) => (list || []).filter((l) => !dead.has(l)).map((l) => labels[l] || l);
@@ -400,7 +401,7 @@ export async function restoreApply(steps, w, ctx = {}) {
 // (0.37.1) What a restore came to, a row for each thing it was asked to do: `done`; `not` (Home Assistant said why);
 // `unknown` (no answer came, so it may have been made); `skipped` (nothing there to put its settings on). For the
 // result dialog, where a toast named the first three that failed.
-export function restoreResult(steps, res) {
+function restoreResult(steps, res) {
   const failed = new Map((res.failed || []).map((f) => [f.key, f])), done = new Set(res.done || []), skipped = new Set(res.skipped || []);
   const notes = new Map((res.notes || []).map((n) => [n.key, n])), held = new Map((res.held || []).map((h) => [h.key, h])), names = new Map(steps.map((s) => [s.key, s.name]));
   return steps.filter((s) => s.tick && s.how !== 'manual').map((s) => {
@@ -413,7 +414,7 @@ export function restoreResult(steps, res) {
 // key it no longer lists is as it should be (done, `checked`), and one it lists is not (an unknown one is now known:
 // not done). Rows already done are left as they are.
 // (0.37.1, a review: R4) one it lists to look at by hand is not done either: it still differs
-export function restoreRecheck(rows, plan) {
+function restoreRecheck(rows, plan) {
   const still = new Set(plan.map((s) => s.key));
   return rows.map((r) => (r.state === 'done' ? r : Object.assign({}, r, { state: still.has(r.key) ? (r.state === 'skipped' || r.state === 'held' ? r.state : 'not') : 'done', checked: true })));
 }
@@ -421,7 +422,7 @@ export function restoreRecheck(rows, plan) {
 // (0.36.8, C01) a setup-flow helper's stored options as answers to its options form: only the fields the form has (a
 // folded section's under the section's name, as Home Assistant keeps them, or at the top for an older entry), and no
 // empty one; Home Assistant clears an optional field left out, so a setting that was empty comes back empty
-export function entryAnswers(schema, options) {
+function entryAnswers(schema, options) {
   const opts = options && typeof options === 'object' ? options : {}, out = {};
   const has = (v) => v !== undefined && v !== null;
   (schema || []).forEach((f) => {
@@ -437,7 +438,7 @@ export function entryAnswers(schema, options) {
 
 // (0.36.3, D04) a config with the labels made again under new ids put in where Home Assistant types a label (label_id,
 // one or a list); templates are left as written, and the old ids they quote are listed. → { cfg, tpl: [old id] }
-export function relabelConfig(cfg, labels) {
+function relabelConfig(cfg, labels) {
   const old = Object.keys(labels || {}).filter((k) => labels[k] && labels[k] !== k);
   if (!old.length || !cfg) return { cfg, tpl: [] };
   const tpl = new Set();
@@ -456,7 +457,9 @@ export function relabelConfig(cfg, labels) {
 // (0.36.3, D37) what a reviewed plan's ticked steps expected to find, against what's there now (read just before
 // carrying it out): the keys changed since the review (a config edited, an entity id used by another, an item gone or
 // made). The plan isn't carried out while any are
-export function restoreStale(steps, now) {
+function restoreStale(steps, now) {
   const fresh = renamedSince(Object.fromEntries(steps.filter((s) => s.target).map((s) => [s.key, s.target])), now);
   return steps.filter((s) => s.tick && !same(s.now == null ? null : s.now, fresh[s.key] == null ? null : fresh[s.key])).map((s) => s.key);
 }
+
+module.exports = { restoreName, restorePlan, labelsNamed, restoreApply, restoreResult, restoreRecheck, entryAnswers, relabelConfig, restoreStale };

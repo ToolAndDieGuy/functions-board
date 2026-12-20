@@ -130,7 +130,6 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/snapshot_get", "snapshot_id": "x"},
         {"type": "functions_board/snapshot_delete", "snapshot_id": "x"},
         {"type": "functions_board/snapshot_settings"},
-        {"type": "functions_board/snapshot_part", "items": {}},
         {"type": "functions_board/snapshot_take", "reason": "open"},
         {"type": "functions_board/snapshot_current"},
         # (0.38.0) the engine's own
@@ -147,6 +146,10 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/kept_drop", "kept_id": "0" * 32},
         {"type": "functions_board/kept_restore", "kept_id": "0" * 32},
         {"type": "functions_board/yaml_copy", "label": "garage", "entity_id": "automation.x"},
+        {"type": "functions_board/snapshot_plan", "snapshot_id": "x"},
+        {"type": "functions_board/snapshot_apply", "snapshot_id": "x", "ticks": {}},
+        {"type": "functions_board/snapshot_check", "snapshot_id": "x", "rows": []},
+        {"type": "functions_board/item_delete", "entity_id": "automation.x", "cause": "item"},
     ):
         tried.add(msg["type"])
         await ws.send_json_auto_id(msg)

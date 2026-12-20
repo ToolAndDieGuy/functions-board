@@ -9,6 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { TPL_CATALOG, TPL_HA_VERSION } = require('../lib/board-lib');
 const { engine, Engine } = require('./fake-engine');
+const { putback } = require('./fake-putback');
 const TPL_CORPUS = require('../tpl/corpus.json');
 const TPL_PARSE = require('../tpl/parsed.json');
 // the corpus's templates and the blocks' presets as compiled (block_*), by their text
@@ -296,6 +297,30 @@ class FakeHA {
     }
     return out;
   }
+  // (0.38.0) the home as the integration reads it for a snapshot: every config Home Assistant's own files hold (of
+  // what has a state, or is switched off in the registry), the helpers made in its pages, and what it holds itself.
+  // A test makes the read come up short with snapMiss (what couldn't be read): refused, as the integration does
+  _snapHome() {
+    const miss = this.snapMiss || [];
+    if (miss.length) throw new HAError('incomplete', `${miss.length} item${miss.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ', …' : ''})`);
+    this.snapReads = (this.snapReads || 0) + 1;
+    const items = {};
+    for (const e of this.entities.values()) {
+      const dom = e.entity_id.split('.')[0];
+      if (!this.states.has(e.entity_id) && !e.disabled_by) continue;
+      if (!e.unique_id) continue;
+      const cfg = dom === 'automation' && e.platform === dom ? this.autos[e.unique_id] : dom === 'script' && e.platform === dom ? this.scripts[e.unique_id]
+        : dom === 'scene' && e.platform === 'homeassistant' ? (this.sceneCfgs || {})[e.unique_id] : null;
+      if (cfg) items[dom + ':' + e.entity_id] = { dom, entity_id: e.entity_id, id: String(e.unique_id), cfg: clone(cfg) };
+    }
+    const lists = this.helperLists || snapshot().helperLists || {};
+    for (const dom of Object.keys(lists).sort()) for (const it of lists[dom] || []) {
+      const cfg = clone(it); delete cfg.id;
+      items[`helper:${dom}:${it.id}`] = { dom, id: String(it.id), cfg };
+    }
+    Object.assign(items, this._snapOwn());
+    return Object.fromEntries(Object.keys(items).sort().map((k) => [k, items[k]]));
+  }
   _snapPolicy() { return this.snapPolicy || (this.snapPolicy = { keep_open: 5, keep_write: 20 }); }
   _snapUsage() {
     const snaps = this.snaps || [];
@@ -350,7 +375,9 @@ class FakeHA {
     if (this.answers && Object.prototype.hasOwnProperty.call(this.answers, m.type)) { const a = this.answers[m.type]; return clone(typeof a === 'function' ? await a(m) : a); }
     // (0.38.0) the integration's engine: a function read as a version, saved, planned, made active and read back;
     // what is parked and what is kept (fake-engine.js)
-    if (/^functions_board\/(version_(now|save|overwrite|plan|apply|check|settings)|parked(_back|_delete)?|kept(_get|_drop|_restore)?|yaml_copy)$/.test(m.type)) return clone(await engine(this, m));
+    if (/^functions_board\/(version_(now|save|overwrite|plan|apply|check|settings)|parked(_back|_delete)?|kept(_get|_drop|_restore)?|yaml_copy|item_delete)$/.test(m.type)) return clone(await engine(this, m));
+    // (0.38.0, step 2) Snapshots' Put back, planned and carried out by the integration (fake-putback.js)
+    if (/^functions_board\/snapshot_(plan|apply|check)$/.test(m.type)) return clone(await putback(this, m));
     switch (m.type) {
       // registries
       case 'config/entity_registry/list': return [...this.entities.values()];
@@ -580,16 +607,8 @@ class FakeHA {
         const pruned = this._snapPrune();
         return { policy: clone(this.snapPolicy), pruned, usage: this._snapUsage() };
       }
-      // what the integration would add now (the fake adds the labels only)
-      case 'functions_board/snapshot_current': this._admin(); return { items: this._snapOwn() };
-      case 'functions_board/snapshot_part': {
-        this._admin();
-        this.snapParts = this.snapParts || {};
-        const token = m.token || 'tok' + (++this._snapN || (this._snapN = 1));
-        if (m.token && !this.snapParts[m.token]) throw new HAError('unknown_token', 'That snapshot\u2019s parts are gone');
-        this.snapParts[token] = Object.assign(this.snapParts[token] || {}, clone(m.items));
-        return { token };
-      }
+      // the whole home as a snapshot would keep it now (0.38.0: read by the integration itself)
+      case 'functions_board/snapshot_current': this._admin(); return { items: this._snapHome() };
       case 'functions_board/snapshot_take': {
         this._admin();
         (this.snapAsked = this.snapAsked || []).push(m.reason);
@@ -599,10 +618,7 @@ class FakeHA {
         if (this.snapFail === 'named_full') throw new HAError('named_full', 'Named snapshots use 49.5 MB of their 50 MB limit — delete one to make room');
         if (this.snapFail) throw new HAError('full', 'Snapshots are full — delete one to make room');
         this.snaps = this.snaps || [];
-        const sent = m.token ? (this.snapParts || {})[m.token] : {};
-        if (m.token && !sent) throw new HAError('unknown_token', 'That snapshot\u2019s parts are gone');
-        const items = Object.assign({}, sent, this._snapOwn());
-        if (m.token) delete this.snapParts[m.token];
+        const items = this._snapHome();
         const print = JSON.stringify(Object.keys(items).sort().map((k) => [k, items[k]]));
         const lastSame = this.snaps.slice().reverse().find((x) => x.meta.reason === m.reason);
         // as the integration does (0.24.0): not kept again, but marked checked

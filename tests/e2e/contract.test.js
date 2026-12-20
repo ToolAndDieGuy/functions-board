@@ -88,6 +88,27 @@ test('the fake answers like the real Home Assistant', async () => {
     check(`contract: ${msg.type} answers in the same shape`, !d.length, d.slice(0, 6));
   }
 
+  // (0.38.0) a snapshot is read by the integration itself: the fake reads its own home the same way. The same
+  // automations, scripts, scenes and UI helpers, each item with the same fields and config; then one taken on both
+  // answers in the same shape (and is deleted again)
+  {
+    const [cf, cr] = await both({ type: 'functions_board/snapshot_current' });
+    const own = (items) => Object.keys(items || {}).filter((k) => /^(automation|script|scene|helper):/.test(k)).sort();
+    check('contract: 0.38.0 what\'s there now, as a snapshot keeps it: the same automations, scripts, scenes and helpers', JSON.stringify(own(cf.items)) === JSON.stringify(own(cr.items)) && own(cr.items).length > 3,
+      { fake: own(cf.items).filter((k) => !own(cr.items).includes(k)), real: own(cr.items).filter((k) => !own(cf.items).includes(k)) });
+    const odd = own(cr.items).filter((k) => cf.items[k] && (JSON.stringify(Object.keys(cf.items[k]).sort()) !== JSON.stringify(Object.keys(cr.items[k]).sort()) || JSON.stringify(cf.items[k].cfg) !== JSON.stringify(cr.items[k].cfg)));
+    check('contract: 0.38.0 ... each with the same fields and the same config', !odd.length, odd.slice(0, 3).map((k) => ({ k, fake: cf.items[k], real: cr.items[k] })));
+    check('contract: 0.38.0 ... and the labels as Home Assistant holds them', JSON.stringify(Object.keys(cf.items).filter((k) => k.startsWith('label:')).sort()) === JSON.stringify(Object.keys(cr.items).filter((k) => k.startsWith('label:')).sort()), null);
+    const [tf, tr] = await both({ type: 'functions_board/snapshot_take', reason: 'named', name: 'Contract snapshot' });
+    check('contract: 0.38.0 a snapshot taken with nothing sent but its reason and name: the same answer\'s shape', !fits(shape(tf), shape(tr)).length && tr.stored === true, fits(shape(tf), shape(tr)));
+    await fake.ws({ type: 'functions_board/snapshot_delete', snapshot_id: tf.snapshot.id });
+    await ha.ws({ type: 'functions_board/snapshot_delete', snapshot_id: tr.snapshot.id });
+    const unknownBefore = fake.unknown.length;
+    const [pf, pr] = await Promise.all([fake.ws({ type: 'functions_board/snapshot_part', items: {} }).then(() => 'ok', (e) => e.code), ha.ws({ type: 'functions_board/snapshot_part', items: {} }).then(() => 'ok', (e) => (/"code":"([a-z_]+)"/.exec(String(e && e.message)) || [])[1])]);
+    check('contract: 0.38.0 the old command for a browser\'s parts is gone from both', pf === 'unknown_command' && pr === 'unknown_command', { fake: pf, real: pr });
+    fake.unknown.length = unknownBefore;  // (asked on purpose)
+  }
+
   // a device's own triggers (0.13.0): the same ones, with the same choices, and an MQTT device's discovery configs.
   // Devices by name (their IDs are new on every install), the IDs left out of what's compared
   const realDevs = await ha.ws({ type: 'config/device_registry/list' });
@@ -160,6 +181,9 @@ test('the fake answers like the real Home Assistant', async () => {
   const [twf, twr] = await both({ type: 'functions_board/template_watch' });
   check('contract: what the integration has kept of templates being true has the same parts', Object.keys(twf).sort().join() === Object.keys(twr).sort().join() && typeof twr.now === 'number' && typeof twr.since === 'number'
     && [twr.sensors, twr.autos, twr.dismissed].every((x) => x && typeof x === 'object' && !Array.isArray(x)), { fake: Object.keys(twf), real: Object.keys(twr) });
+  // (0.38.0) the integration's first look at the automations is 10 s after it starts: on a Home Assistant started for
+  // this suite alone, that can be after the question above. Asked again until it has looked (20 s at most)
+  for (let i = 0; i < 40 && !Object.keys(twr.autos).length; i++) { await new Promise((r) => setTimeout(r, 500)); Object.assign(twr, await ha.ws({ type: 'functions_board/template_watch' })); }
   const seen = Object.values(twr.autos)[0];
   check('contract: ... and the real one has noted every automation with when it first saw it', Object.keys(twr.autos).length > 0 && seen && typeof seen.first === 'number' && 'fired' in seen, Object.keys(twr.autos).slice(0, 3));
   const [df, dr] = await both({ type: 'functions_board/template_watch_dismiss', key: 'trigger|automation.contract_one', level: 'week', sig: 'abc', client: 'c1' });
@@ -285,6 +309,46 @@ test('the fake answers like the real Home Assistant', async () => {
     check('contract: 0.38.0 the function\'s setting for what a version doesn\'t have: the same answer (what it holds of the function, but for the ids of its versions)', JSON.stringify(fnOf(stf)) === JSON.stringify(fnOf(str)) && str.fn.extra === 'leave', [stf, str]);
     const [ckf, ckr] = [await fake.ws({ type: 'functions_board/version_check', label: EFN, version_id: sf2.id, rows: res[0].rows, skip: res[0].skip, devmap: {}, ids: res[0].ids }), await ha.ws({ type: 'functions_board/version_check', label: EFN, version_id: sr2.id, rows: res[1].rows, skip: res[1].skip, devmap: {}, ids: res[1].ids })];
     check('contract: 0.38.0 looked at again: the same shape of answer', !deep(ckf, ckr).length && JSON.stringify(Object.keys(ckf).sort()) === JSON.stringify(Object.keys(ckr).sort()), { fake: ckf, real: ckr });
+    // (0.38.0, step 2) Put back, planned and carried out by the integration: a snapshot taken on both, an automation
+    // changed on both since, the plan asked of both (the same step for it), carried out (the same rows), looked at again
+    {
+      const [pf, pr] = await both({ type: 'functions_board/snapshot_take', reason: 'named', name: 'Contract put back' });
+      const uid = fake.entities.get(A1).unique_id;
+      const fcfg = await fake.api('GET', `config/automation/config/${uid}`), rcfg = await ha.rest('GET', `config/automation/config/${uid}`);
+      await fake.api('POST', `config/automation/config/${uid}`, Object.assign({}, fcfg, { alias: 'Contract changed' }));
+      await ha.rest('POST', `config/automation/config/${uid}`, Object.assign({}, rcfg, { alias: 'Contract changed' }));
+      await new Promise((r) => setTimeout(r, 1000));
+      const [qf, qr] = [await fake.ws({ type: 'functions_board/snapshot_plan', snapshot_id: pf.snapshot.id }), await ha.ws({ type: 'functions_board/snapshot_plan', snapshot_id: pr.snapshot.id })];
+      const stepOf = (q) => (q.steps || []).find((x) => x.key === 'automation:' + A1);
+      const sf = stepOf(qf), sr = stepOf(qr), what = (x) => x && [x.kind, x.change, x.how, x.tick, typeof x.sig, 'target' in x];
+      check('contract: 0.38.0 Put back planned: the same step for what changed since (what, how, ticked, a fingerprint, no config sent back)', !!sf && !!sr && JSON.stringify(what(sf)) === JSON.stringify(what(sr)) && sr.tick === true && typeof sr.sig === 'string', { fake: sf, real: sr });
+      const [af, ar] = [await fake.ws({ type: 'functions_board/snapshot_apply', snapshot_id: pf.snapshot.id, ticks: { [sf.key]: sf.sig } }), await ha.ws({ type: 'functions_board/snapshot_apply', snapshot_id: pr.snapshot.id, ticks: { [sr.key]: sr.sig } })];
+      const rowOf = (x) => x && (x.rows || []).map((r) => Object.assign({}, r, { why: !!r.why }));
+      check('contract: 0.38.0 ... carried out: the same rows (done), and it is as it was in both', !deep(af, ar).length && JSON.stringify(rowOf(af)) === JSON.stringify(rowOf(ar)) && ar.rows[0].state === 'done'
+        && (await ha.rest('GET', `config/automation/config/${uid}`)).alias === rcfg.alias && (await fake.api('GET', `config/automation/config/${uid}`)).alias === fcfg.alias, { fake: af, real: ar });
+      const [xf, xr] = [await fake.ws({ type: 'functions_board/snapshot_apply', snapshot_id: pf.snapshot.id, ticks: { [sf.key]: sf.sig } }), await ha.ws({ type: 'functions_board/snapshot_apply', snapshot_id: pr.snapshot.id, ticks: { [sr.key]: sr.sig } })];
+      check('contract: 0.38.0 ... a step no longer as it was looked over: nothing done, the plan now handed back, in both', Array.isArray(xf.stale) && Array.isArray(xr.stale) && xf.stale.length === xr.stale.length && Array.isArray(xr.steps), { fake: xf, real: xr });
+      const [cf2, cr2] = [await fake.ws({ type: 'functions_board/snapshot_check', snapshot_id: pf.snapshot.id, rows: af.rows }), await ha.ws({ type: 'functions_board/snapshot_check', snapshot_id: pr.snapshot.id, rows: ar.rows })];
+      check('contract: 0.38.0 ... looked at again: the same answer', JSON.stringify(rowOf(cf2)) === JSON.stringify(rowOf(cr2)), { fake: cf2, real: cr2 });
+      await fake.ws({ type: 'functions_board/snapshot_delete', snapshot_id: pf.snapshot.id });
+      await ha.ws({ type: 'functions_board/snapshot_delete', snapshot_id: pr.snapshot.id });
+      // (put back as the snapshot keeps it, its keys are in another order: written back as it was, for what follows)
+      await fake.api('POST', `config/automation/config/${uid}`, fcfg);
+      await ha.rest('POST', `config/automation/config/${uid}`, rcfg);
+    }
+    // (0.38.0, step 2) the board's Delete, by the integration: a copy kept first, listed the same; made again by Undo
+    {
+      const [df, dr] = await both({ type: 'functions_board/item_delete', entity_id: S1, cause: 'item', label: EFN });
+      await new Promise((r) => setTimeout(r, 800));
+      const [kf2, kr2] = await both({ type: 'functions_board/kept' });
+      const mine = (k) => (k.kept || []).filter((x) => x.entity_id === S1).map((x) => { const c = Object.assign({}, x); ['id', 'at', 'by', 'size'].forEach((y) => delete c[y]); return c; });
+      check('contract: 0.38.0 an item deleted from the board: the same answer, its copy listed the same (what, why, whose), and gone from both', JSON.stringify(Object.keys(df)) === JSON.stringify(Object.keys(dr)) && !!dr.kept
+        && JSON.stringify(mine(kf2)) === JSON.stringify(mine(kr2)) && mine(kr2).length === 1 && mine(kr2)[0].cause === 'item' && !fake.states.has(S1) && !(await ha.rest('GET', 'states')).some((x) => x.entity_id === S1), { fake: mine(kf2), real: mine(kr2) });
+      const [bf, br] = [await fake.ws({ type: 'functions_board/kept_restore', kept_id: df.kept, ids: {} }), await ha.ws({ type: 'functions_board/kept_restore', kept_id: dr.kept, ids: {} })];
+      await new Promise((r) => setTimeout(r, 1500));
+      const [lbf, lbr] = await labelsOf(S1).catch(() => [null, null]);
+      check('contract: 0.38.0 ... made again by Undo from its copy: the same answer, in the function again in both', bf.ok === true && br.ok === true && bf.entity_id === br.entity_id && JSON.stringify((lbf || []).slice().sort()) === JSON.stringify((lbr || []).slice().sort()) && (lbr || []).includes(EFN), { fake: [bf, lbf], real: [br, lbr] });
+    }
     } finally {
       // back as it was, whatever happened above (a copy left kept, or a label, would be found by the next suite)
       const quiet = (p) => p.catch(() => null);

@@ -9,7 +9,9 @@ through its Writer. The rules are the Writer's:
   `full` (Full manager) is everything else;
 - nothing is written once the integration is deleted, or before Home Assistant has started;
 - what was asked is kept in `log`, with how it went;
-- `before` runs before a change (the snapshot of the whole home, 0.38.0 step 2): once for a batch, else for each;
+- `before` runs before a change (the snapshot of the whole home, 0.38.0 step 2): once for a batch, else for each.
+  Not before an action alone (an automation turned on or off, a helper's value set): a snapshot holds nothing an
+  action changes, so one taken for it could put nothing back;
 - **what it deletes, it keeps**: a delete is handed what is being deleted, whole (kept.py), and writes that down
   first. With no copy, or no room for one, nothing is deleted.
 
@@ -151,13 +153,13 @@ class Gateway:
             lock = self._locks[label] = asyncio.Lock()
         return lock
 
-    async def _do(self, kind: str, level: str, run: Callable[[], Any]) -> Any:
-        """One change: allowed, made, and noted either way."""
+    async def _do(self, kind: str, level: str, run: Callable[[], Any], *, cover: bool = True) -> Any:
+        """One change: allowed, covered (unless it is one a snapshot holds nothing of), made, and noted either way."""
         entry: dict[str, Any] = {"at": int(time.time() * 1000), "kind": kind, "level": level, "ok": False}
         self.log.append(entry)
         try:
             self.ready(level)
-            if self._batch == 0 and self.before is not None:
+            if cover and self._batch == 0 and self.before is not None:
                 await self._cover(kind)
                 # (the mode again: the hook took a moment, as the Writer's does)
                 self.ready(level)
@@ -275,6 +277,43 @@ class Gateway:
         if status != 200 or not isinstance(data, dict):
             raise Refused("failed", f"Home Assistant answered {status} for {dom} {key}")
         return data
+
+    def _view_behind(self, dom: str) -> Any:
+        """The view Home Assistant's handler was made for (it holds the view, and the view's own method), or None
+        when it isn't to be found there with the parts a whole read needs."""
+        for cell in getattr(self._view(dom, "GET"), "__closure__", None) or ():
+            try:
+                held = cell.cell_contents
+            except ValueError:
+                continue
+            view = getattr(held, "__self__", held)
+            if all(callable(getattr(view, n, None)) for n in ("read_config", "_get_value")) and isinstance(getattr(view, "mutation_lock", None), asyncio.Lock):
+                return view
+        return None
+
+    async def config_stored_many(self, dom: str, keys: list[str]) -> dict[str, dict[str, Any] | None]:
+        """Many configs of one domain as Home Assistant's own file holds them (None: not there), from one read of the
+        file. Home Assistant's view reads its whole file for every config asked of it, so a snapshot of a home with
+        a thousand automations read the file a thousand times; here the view reads it once, under its own lock, and
+        finds each as it would. Where the view hasn't these parts any more, each is asked for the usual way."""
+        view = self._view_behind(dom)
+        if view is None:
+            return {k: await self.config_stored(dom, k) for k in keys}
+        try:
+            async with view.mutation_lock:
+                current = await view.read_config(self.hass)
+                found = {k: view._get_value(self.hass, current, k) for k in keys}  # noqa: SLF001
+            out: dict[str, dict[str, Any] | None] = {}
+            for k, v in found.items():
+                # (as the view answers: what it would send, read back)
+                out[k] = None if v is None else json.loads(json_bytes(v))
+                if out[k] is not None and not isinstance(out[k], dict):
+                    raise Refused("failed", f"Home Assistant's file holds no config for {dom} {k}")
+        except Refused:
+            raise
+        except (HomeAssistantError, TypeError, ValueError, AttributeError) as err:
+            raise Refused("failed", f"The {dom} configs couldn't be read: {err}") from err
+        return out
 
     async def config_save(self, dom: str, key: str, cfg: dict[str, Any]) -> None:
         """Save a config under its id, as Home Assistant's editor does: checked, written, and that item reloaded."""
@@ -442,7 +481,8 @@ class Gateway:
         async def run() -> None:
             await self.hass.services.async_call(domain, service, dict(data or {}), blocking=True, context=context)
 
-        await self._do(f"{domain}.{service}", level, run)
+        # (not covered alone: which automations are on, and a helper's value, are in no snapshot)
+        await self._do(f"{domain}.{service}", level, run, cover=False)
 
     async def relabel(self, kind: str, item_id: str, add: set[str] | None = None, remove: set[str] | None = None) -> set[str]:
         """Add labels to an entity or a device and take others off, on what it has now; the labels it has after."""

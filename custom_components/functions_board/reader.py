@@ -363,22 +363,27 @@ class Reader:
         items: dict[str, Any] = {}
         missed: list[str] = []
         covered: set[str] = set()
+        asked: dict[str, list[er.RegistryEntry]] = {}
         for e in list(reg.entities.values()):
             dom = e.domain
             # (one switched off in the registry has no state, and its config is in the file all the same: read too)
             if self.hass.states.get(e.entity_id) is None and not e.disabled_by:
                 continue
             want = (dom in ("automation", "script") and e.platform == dom) or (dom == "scene" and e.platform == "homeassistant")
-            if not want or not e.unique_id:
-                continue
+            if want and e.unique_id:
+                asked.setdefault(dom, []).append(e)
+        # each domain's file read once (Home Assistant's own view reads the whole file for every config asked of it)
+        for dom, ents in asked.items():
             try:
-                cfg = await self.stored(dom, str(e.unique_id))
-            except Unread:
-                missed.append(e.entity_id)
+                found = await self.gateway.config_stored_many(dom, [str(e.unique_id) for e in ents])
+            except Refused:
+                missed.extend(e.entity_id for e in ents)
                 continue
-            if cfg is not None:
-                items[f"{dom}:{e.entity_id}"] = {"dom": dom, "entity_id": e.entity_id, "id": str(e.unique_id), "cfg": cfg}
-                covered.add(e.entity_id)
+            for e in ents:
+                cfg = found.get(str(e.unique_id))
+                if cfg is not None:
+                    items[f"{dom}:{e.entity_id}"] = {"dom": dom, "entity_id": e.entity_id, "id": str(e.unique_id), "cfg": cfg}
+                    covered.add(e.entity_id)
         for dom in sorted(HELPER_COLLECTIONS):
             try:
                 for it in self.helpers(dom):
