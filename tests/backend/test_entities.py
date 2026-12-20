@@ -230,7 +230,9 @@ async def test_the_version_select_makes_a_version_active(hass: HomeAssistant, tm
     await edit_auto(home, "a1", description="edited")
     await _look(home)
     assert _st(hass, "binary_sensor.porch_changed").state == "on" and [k for k, _, _ in heard] == ["version_saved", "version_saved", "edited"]
+    home.board.nodered.kept = {"at": 1, "slug": "x", "groups": [{"id": "g1", "name": "Porch flow", "trig": ["binary_sensor.motion"], "read": [], "change": [], "calls": []}]}
     await _call(hass, "select", "select_option", {"entity_id": "select.porch_version", "option": "Before"})
+    home.board.nodered.kept = None
     await _look(home)
     assert "mode" not in auto_cfg(hass, "automation.porch_on") or auto_cfg(hass, "automation.porch_on")["mode"] == "single"
     assert _st(hass, "select.porch_version").state == "Before" and _st(hass, "binary_sensor.porch_changed").state == "off"
@@ -241,6 +243,8 @@ async def test_the_version_select_makes_a_version_active(hass: HomeAssistant, tm
     assert names == ["Before", "After", 'Auto-save 1, before "Before"']
     made = [x for x in heard if x[0] == "version_made_active"]
     assert len(made) == 1 and made[0][1]["version"] == "Before" and made[0][1]["by"] == "Home Assistant"
+    # (a function with Node-RED flows on its pieces: the flows it didn't switch are said, not refused)
+    assert made[0][1]["nodered_flows"] == ["Porch flow"]
     # (no edit is said for the switch's own writes)
     assert [k for k, _, _ in heard].count("edited") == 1
     assert _st(hass, "button.porch_go_back").state != "unavailable"

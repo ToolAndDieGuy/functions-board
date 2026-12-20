@@ -104,7 +104,7 @@ The **Changes** event entity fires when something happens to the function, with 
 
 | Event type | When | Attributes |
 |---|---|---|
-| `version_made_active` | A version was made active, from the board or from Home Assistant. | `version`, `by`; `onoff_only` when only on and off were set |
+| `version_made_active` | A version was made active, from the board or from Home Assistant. | `version`, `by`; `onoff_only` when only on and off were set; `nodered_flows`, the flows it didn't switch, and `blueprints_changed`, when there are any |
 | `version_saved` | A version was saved. | `version`, `by`; `auto` for an auto-save |
 | `version_deleted` | A version was deleted on the board. | `version`, `by`; `count` when all of them were |
 | `switch_failed` | A switch was refused, or not all of it was made. | `version`, `by`, `code`, `why` |

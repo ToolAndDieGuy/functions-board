@@ -15069,5 +15069,13 @@
   "suite": "board-regress",
   "only": "0.38.0 what is made in an editor while the board is away",
   "expect": "joins the function, whatever the integration made meanwhile"
+ },
+ {
+  "name": "switch: the flows a switch didn't switch not said (0.38.0)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                             nodered_flows=((warn.get(\"nodered\") or {}).get(\"flows\")) or None, blueprints_changed=warn.get(\"blueprints\") or None)",
+  "replace": "                             blueprints_changed=warn.get(\"blueprints\") or None)",
+  "suite": "backend",
+  "expect": "test_the_version_select_makes_a_version_active"
  }
 ]

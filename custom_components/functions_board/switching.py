@@ -707,7 +707,10 @@ class Switch:
         if "replanned" not in out:
             name, ctx = (out.get("version") or {}).get("name"), self._own_ctx.get(label) or context
             if out.get("ok"):
-                changes.said(self.hass, label, changes.MADE_ACTIVE, by=by or None, version=name, onoff_only=onoff_only or None, context=ctx)
+                # (with the Node-RED flows it didn't switch, and the blueprints changed since: said, not refused)
+                warn = out.get("warn") or {}
+                changes.said(self.hass, label, changes.MADE_ACTIVE, by=by or None, version=name, onoff_only=onoff_only or None, context=ctx,
+                             nodered_flows=((warn.get("nodered") or {}).get("flows")) or None, blueprints_changed=warn.get("blueprints") or None)
             else:
                 bad = [r for r in out.get("rows") or [] if r.get("state") in ("not", "held", "unknown")]
                 changes.said(self.hass, label, changes.FAILED, by=by or None, version=name, code="partly", why="; ".join(str(r.get("why") or r.get("code")) for r in bad[:5]), count=len(bad), context=ctx)
