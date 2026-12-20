@@ -1,0 +1,522 @@
+{
+ "about": "Who a saved thing is: cases both lib/identity.js (tests/identity.test.js) and identity.py (tests/backend/test_identity.py) must answer alike. The answers are the board's.",
+ "ents": [
+  {
+   "entity_id": "automation.night",
+   "platform": "automation",
+   "unique_id": "100"
+  },
+  {
+   "entity_id": "automation.morning_renamed",
+   "platform": "automation",
+   "unique_id": "200"
+  },
+  {
+   "entity_id": "automation.morning",
+   "platform": "automation",
+   "unique_id": "900"
+  },
+  {
+   "entity_id": "input_boolean.guest",
+   "platform": "input_boolean",
+   "unique_id": "guest"
+  },
+  {
+   "entity_id": "sensor.power",
+   "platform": "acme",
+   "unique_id": "p1"
+  },
+  {
+   "entity_id": "binary_sensor.power",
+   "platform": "acme",
+   "unique_id": "p1"
+  },
+  {
+   "entity_id": "scene.evening",
+   "platform": "homeassistant",
+   "unique_id": "s1"
+  },
+  {
+   "entity_id": "switch.twin_a",
+   "platform": "acme",
+   "unique_id": "tw"
+  },
+  {
+   "entity_id": "switch.twin_b",
+   "platform": "acme",
+   "unique_id": "tw"
+  },
+  {
+   "entity_id": "counter.visits",
+   "platform": "counter",
+   "unique_id": 7
+  },
+  {
+   "entity_id": "script.no_uid",
+   "platform": "script",
+   "unique_id": null
+  }
+ ],
+ "has": [
+  "automation.night",
+  "automation.morning_renamed",
+  "automation.morning",
+  "input_boolean.guest",
+  "sensor.power",
+  "binary_sensor.power",
+  "scene.evening",
+  "switch.twin_a",
+  "switch.twin_b",
+  "counter.visits",
+  "script.no_uid",
+  "automation.yaml_one",
+  "automation.no_registry"
+ ],
+ "identify": [
+  {
+   "saved": {
+    "key": "automation.night",
+    "dom": "automation",
+    "id": "100"
+   },
+   "expect": {
+    "state": "same",
+    "id": "automation.night",
+    "holder": null
+   },
+   "live": "automation.night"
+  },
+  {
+   "saved": {
+    "key": "automation.morning",
+    "dom": "automation",
+    "id": "200"
+   },
+   "expect": {
+    "state": "renamed",
+    "id": "automation.morning_renamed",
+    "holder": "automation.morning"
+   },
+   "live": "automation.morning_renamed"
+  },
+  {
+   "saved": {
+    "key": "automation.was",
+    "dom": "automation",
+    "id": "100"
+   },
+   "expect": {
+    "state": "renamed",
+    "id": "automation.night",
+    "holder": null
+   },
+   "live": "automation.night"
+  },
+  {
+   "saved": {
+    "key": "automation.morning",
+    "dom": "automation",
+    "id": "555"
+   },
+   "expect": {
+    "state": "reused",
+    "id": null,
+    "holder": "automation.morning"
+   },
+   "live": null
+  },
+  {
+   "saved": {
+    "key": "automation.never",
+    "dom": "automation",
+    "id": "556"
+   },
+   "expect": {
+    "state": "missing",
+    "id": null,
+    "holder": null
+   },
+   "live": null
+  },
+  {
+   "saved": {
+    "key": "automation.yaml_one",
+    "dom": "automation",
+    "id": null,
+    "yaml": true
+   },
+   "expect": {
+    "state": "byname",
+    "id": "automation.yaml_one",
+    "holder": null
+   },
+   "live": "automation.yaml_one"
+  },
+  {
+   "saved": {
+    "key": "automation.yaml_gone",
+    "dom": "automation",
+    "id": null,
+    "yaml": true
+   },
+   "expect": {
+    "state": "missing",
+    "id": null,
+    "holder": null
+   },
+   "live": null
+  },
+  {
+   "saved": {
+    "key": "automation.yaml_one",
+    "dom": "automation",
+    "id": ""
+   },
+   "expect": {
+    "state": "byname",
+    "id": "automation.yaml_one",
+    "holder": null
+   },
+   "live": "automation.yaml_one"
+  },
+  {
+   "saved": {
+    "key": "switch.twin_a",
+    "dom": "switch",
+    "id": "tw",
+    "platform": "acme"
+   },
+   "expect": {
+    "state": "ambiguous",
+    "id": null,
+    "holder": null,
+    "ids": [
+     "switch.twin_a",
+     "switch.twin_b"
+    ]
+   },
+   "live": null
+  },
+  {
+   "saved": {
+    "key": "sensor.power",
+    "dom": "sensor",
+    "id": "p1",
+    "platform": "acme"
+   },
+   "expect": {
+    "state": "same",
+    "id": "sensor.power",
+    "holder": null
+   },
+   "live": "sensor.power"
+  },
+  {
+   "saved": {
+    "key": "binary_sensor.power",
+    "dom": "binary_sensor",
+    "id": "p1",
+    "platform": "acme"
+   },
+   "expect": {
+    "state": "same",
+    "id": "binary_sensor.power",
+    "holder": null
+   },
+   "live": "binary_sensor.power"
+  },
+  {
+   "saved": {
+    "key": "sensor.power",
+    "dom": "sensor",
+    "id": "p1"
+   },
+   "expect": {
+    "state": "reused",
+    "id": null,
+    "holder": "sensor.power"
+   },
+   "live": null
+  },
+  {
+   "saved": {
+    "key": "scene.evening",
+    "dom": "scene",
+    "id": "s1"
+   },
+   "expect": {
+    "state": "same",
+    "id": "scene.evening",
+    "holder": null
+   },
+   "live": "scene.evening"
+  },
+  {
+   "saved": {
+    "key": "scene.evening_old",
+    "id": "s1"
+   },
+   "expect": {
+    "state": "renamed",
+    "id": "scene.evening",
+    "holder": null
+   },
+   "live": "scene.evening"
+  },
+  {
+   "saved": {
+    "key": "input_boolean.guest",
+    "id": "guest"
+   },
+   "expect": {
+    "state": "same",
+    "id": "input_boolean.guest",
+    "holder": null
+   },
+   "live": "input_boolean.guest"
+  },
+  {
+   "saved": {
+    "key": "counter.visits",
+    "dom": "counter",
+    "id": "7"
+   },
+   "expect": {
+    "state": "same",
+    "id": "counter.visits",
+    "holder": null
+   },
+   "live": "counter.visits"
+  },
+  {
+   "saved": {
+    "key": "counter.visits",
+    "dom": "counter",
+    "id": 7
+   },
+   "expect": {
+    "state": "same",
+    "id": "counter.visits",
+    "holder": null
+   },
+   "live": "counter.visits"
+  },
+  {
+   "saved": {
+    "key": "counter.old_visits",
+    "dom": "counter",
+    "id": 7
+   },
+   "expect": {
+    "state": "renamed",
+    "id": "counter.visits",
+    "holder": null
+   },
+   "live": "counter.visits"
+  },
+  {
+   "saved": {
+    "key": "script.no_uid",
+    "dom": "script",
+    "id": "no_uid"
+   },
+   "expect": {
+    "state": "reused",
+    "id": null,
+    "holder": "script.no_uid"
+   },
+   "live": null
+  },
+  {
+   "saved": {
+    "key": "automation.night",
+    "dom": "script",
+    "id": "100"
+   },
+   "expect": {
+    "state": "reused",
+    "id": null,
+    "holder": "automation.night"
+   },
+   "live": null
+  }
+ ],
+ "cfg": {
+  "alias": "Uses things",
+  "triggers": [
+   {
+    "trigger": "state",
+    "entity_id": "light.kitchen"
+   },
+   {
+    "trigger": "state",
+    "entity_id": [
+     "binary_sensor.door",
+     "light.hall_2"
+    ]
+   }
+  ],
+  "conditions": [
+   {
+    "condition": "template",
+    "value_template": "{{ is_state('input_boolean.guest', 'on') and states.sensor.power.state | float(0) > 5 }}"
+   }
+  ],
+  "actions": [
+   {
+    "action": "light.turn_on",
+    "target": {
+     "entity_id": "light.porch, light.drive"
+    },
+    "data": {
+     "brightness": "{{ states.input_number['level'] | int }}"
+    }
+   },
+   {
+    "variables": {
+     "switch.as_key": 1,
+     "n": 3,
+     "flag": true,
+     "none": null
+    }
+   },
+   {
+    "action": "notify.x",
+    "data": {
+     "message": "xlight.kitchen and light.kitchen_2 and éstates.cover.gate"
+    }
+   },
+   {
+    "choose": [
+     {
+      "conditions": "{{ states.input_boolean[ \"away\" ].state == 'on' }}",
+      "sequence": [
+       {
+        "action": "cover.close_cover",
+        "target": {
+         "entity_id": "cover.garage"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "names": [
+  {
+   "id": "light.kitchen",
+   "expect": true
+  },
+  {
+   "id": "light.kitchen_2",
+   "expect": true
+  },
+  {
+   "id": "light.hall",
+   "expect": false
+  },
+  {
+   "id": "light.hall_2",
+   "expect": true
+  },
+  {
+   "id": "binary_sensor.door",
+   "expect": true
+  },
+  {
+   "id": "input_boolean.guest",
+   "expect": true
+  },
+  {
+   "id": "sensor.power",
+   "expect": true
+  },
+  {
+   "id": "sensor.pow",
+   "expect": false
+  },
+  {
+   "id": "light.porch",
+   "expect": true
+  },
+  {
+   "id": "light.drive",
+   "expect": true
+  },
+  {
+   "id": "input_number.level",
+   "expect": true
+  },
+  {
+   "id": "input_number.lev",
+   "expect": false
+  },
+  {
+   "id": "switch.as_key",
+   "expect": true
+  },
+  {
+   "id": "xlight.kitchen",
+   "expect": true
+  },
+  {
+   "id": "cover.gate",
+   "expect": true
+  },
+  {
+   "id": "input_boolean.away",
+   "expect": true
+  },
+  {
+   "id": "cover.garage",
+   "expect": true
+  },
+  {
+   "id": "cover.garage_2",
+   "expect": false
+  },
+  {
+   "id": "nodot",
+   "expect": false
+  },
+  {
+   "id": "",
+   "expect": false
+  },
+  {
+   "id": "light.kitchen",
+   "cfg": null,
+   "expect": false
+  },
+  {
+   "id": "light.kitchen",
+   "cfg": "turn on light.kitchen\n",
+   "expect": true
+  },
+  {
+   "id": "light.kitchen",
+   "cfg": [
+    "a",
+    [
+     "light.kitchen"
+    ]
+   ],
+   "expect": true
+  },
+  {
+   "id": "a.b",
+   "cfg": {
+    "x": "a+b a.b.c"
+   },
+   "expect": true
+  },
+  {
+   "id": "a.b",
+   "cfg": {
+    "x": "axb"
+   },
+   "expect": false
+  }
+ ]
+}

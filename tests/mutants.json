@@ -11185,8 +11185,8 @@
  {
   "name": "Python: a version saved over keeps its snapshot's old key, so a list not written names the new contents (0.37.1)",
   "file": "custom_components/functions_board/versions.py",
-  "find": "new = {**v, \"print\": print_, \"size\": size, \"at\": at, \"by\": by, \"auto\": False, \"p\": f\"{vid}@{at}\"}",
-  "replace": "new = {**v, \"print\": print_, \"size\": size, \"at\": at, \"by\": by, \"auto\": False, \"p\": _pkey(v)}",
+  "find": "\"auto\": False, \"p\": f\"{vid}@{at}\", \"fmt\": _fmt(snapshot)}",
+  "replace": "\"auto\": False, \"p\": _pkey(v), \"fmt\": _fmt(snapshot)}",
   "suite": "backend",
   "expect": "test_saving_over_a_version_that_stops_leaves_the_old_one_whole"
  },
@@ -13903,8 +13903,8 @@
  {
   "name": "backend: deleting its data leaves a store this run never opened (0.37.1b4)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\"]",
-  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\"]",
+  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\", \"kept\"]",
+  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\", \"kept\"]",
   "suite": "backend",
   "expect": "test_deleted_with_what_an_earlier_version_kept"
  },
@@ -14615,8 +14615,8 @@
  {
   "name": "the integration starts without its write gateway (0.38.0)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "    board.gateway = Gateway(hass, lambda: board)\n",
-  "replace": "",
+  "find": "    board.gateway = gateway = Gateway(hass, lambda: board)\n",
+  "replace": "    gateway = Gateway(hass, lambda: board)\n",
   "suite": "backend",
   "expect": "test_the_integration_makes_its_gateway"
  },
@@ -14627,5 +14627,533 @@
   "replace": "            hass.http.app.router\n            ir.async_create_issue(",
   "suite": "static",
   "expect": "routes and collections are reached for"
+ },
+ {
+  "name": "engine identity: an entity of another domain with the same unique id is taken for it (0.38.0)",
+  "file": "custom_components/functions_board/identity.py",
+  "find": "        and domain_of(e.get(\"entity_id\")) == dom\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_identify_answers_as_the_board_does"
+ },
+ {
+  "name": "engine identity: a template's subscript form doesn't name the entity (0.38.0)",
+  "file": "custom_components/functions_board/identity.py",
+  "find": "return bool(whole.search(text) or (sub is not None and sub.search(text)))",
+  "replace": "return bool(whole.search(text))",
+  "suite": "backend",
+  "expect": "test_names_id_answers_as_the_board_does"
+ },
+ {
+  "name": "engine identity: renamed, what has its old entity id isn't said (0.38.0)",
+  "file": "custom_components/functions_board/identity.py",
+  "find": "\"holder\": key if there else None}",
+  "replace": "\"holder\": None}",
+  "suite": "backend",
+  "expect": "test_identify_answers_as_the_board_does"
+ },
+ {
+  "name": "engine prints: a number written as Python writes it (0.38.0)",
+  "file": "custom_components/functions_board/prints.py",
+  "find": "    if isinstance(v, (int, float)):\n        return js_number(v)",
+  "replace": "    if isinstance(v, (int, float)):\n        return json.dumps(v)",
+  "suite": "backend",
+  "expect": "test_numbers_as_javascript_prints_them"
+ },
+ {
+  "name": "engine prints: keys in Python's order, not JavaScript's (0.38.0)",
+  "file": "custom_components/functions_board/prints.py",
+  "find": "    return sorted((k for k in ks if _is_index(k)), key=int) + sorted((k for k in ks if not _is_index(k)), key=_u16)",
+  "replace": "    return sorted(ks, key=_u16)",
+  "suite": "backend",
+  "expect": "test_keys_in_javascripts_order"
+ },
+ {
+  "name": "engine prints: a version from before is compared over what it never kept (0.38.0)",
+  "file": "custom_components/functions_board/prints.py",
+  "find": "in FMT1_DOMAINS and (items[k] or {}).get(\"kind\") != \"entry\"]",
+  "replace": "!= \"nothing\"]",
+  "suite": "backend",
+  "expect": "test_a_fingerprint_of_everything_a_version_keeps_now"
+ },
+ {
+  "name": "engine prints: a setting's value isn't in the fingerprint (0.38.0)",
+  "file": "custom_components/functions_board/prints.py",
+  "find": "        [[k, (items[k] or {}).get(\"value\")] for k in js_sorted(items) if \"value\" in (items[k] or {})],",
+  "replace": "        [],",
+  "suite": "backend",
+  "expect": "test_a_fingerprint_of_everything_a_version_keeps_now"
+ },
+ {
+  "name": "engine prints: a step added since isn't a difference (0.38.0)",
+  "file": "custom_components/functions_board/prints.py",
+  "find": "    return dom not in (\"automation\", \"script\") or ver_behaves(now) == ver_behaves(w)",
+  "replace": "    return True",
+  "suite": "backend",
+  "expect": "test_as_saved"
+ },
+ {
+  "name": "engine prints: the second hash is the first again (0.38.0)",
+  "file": "custom_components/functions_board/prints.py",
+  "find": "h2 = ((h2 ^ c) * 2246822519) & 0xFFFFFFFF",
+  "replace": "h2 = ((h2 ^ c) * 16777619) & 0xFFFFFFFF",
+  "suite": "backend",
+  "expect": "test_a_function_fingerprint_is_the_boards"
+ },
+ {
+  "name": "engine uses: a template's subscript form isn't a use (0.38.0)",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "        out |= {f\"{d}.{o}\" for d, _, o in _SUB.findall(text) if f\"{d}.{o}\" in known}\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_more_cautious_where_the_board_reads_less"
+ },
+ {
+  "name": "engine uses: what is reached through an area, device, floor or label isn't a use (0.38.0)",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "        for kind, rid in refs:\n            for t in reached(kind, rid):\n                idx._use(t, \"logic\", who, f\"{kind}:{rid}\")\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_never_less_cautious_than_the_board"
+ },
+ {
+  "name": "engine uses: a target worked out as it runs changes nothing (0.38.0)",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "            if loose or dom is None:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_a_target_worked_out_as_it_runs_may_change_anything_of_its_kind"
+ },
+ {
+  "name": "engine uses: a flow that only reads a helper is said to change it (0.38.0)",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "                    if f in NR_CHANGES:",
+  "replace": "                    if True:",
+  "suite": "backend",
+  "expect": "test_who_changes_it"
+ },
+ {
+  "name": "engine uses: a group holding it is said to change it (0.38.0)",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "                if str(who).startswith(\"scene.\"):",
+  "replace": "                if True:",
+  "suite": "backend",
+  "expect": "test_who_changes_it"
+ },
+ {
+  "name": "engine uses: a config that wasn't read still counts as everything read (0.38.0)",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "            idx.complete = False\n            idx.unread.append(who)",
+  "replace": "            idx.unread.append(who)",
+  "suite": "backend",
+  "expect": "test_what_could_not_be_read_is_said"
+ },
+ {
+  "name": "kept: full, and a copy is kept anyway (0.38.0)",
+  "file": "custom_components/functions_board/kept.py",
+  "find": "            if len(self.items) >= MAX_KEPT or self._total() + size > MAX_KEPT_BYTES:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_what_is_not_a_whole_copy_or_has_no_room_refuses_the_delete"
+ },
+ {
+  "name": "kept: a copy that couldn't be written is said to be kept (0.38.0)",
+  "file": "custom_components/functions_board/kept.py",
+  "find": "                raise Refused(\"not_kept\", f\"The copy couldn't be written, so nothing is deleted: {err}\") from err\n            self.items = items",
+  "replace": "                pass\n            self.items = items",
+  "suite": "backend",
+  "expect": "test_a_copy_that_could_not_be_written_is_not_kept"
+ },
+ {
+  "name": "gateway: a delete with no copy handed over is made (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        if self.keeper is None or not isinstance(record, dict):",
+  "replace": "        if self.keeper is None:",
+  "suite": "backend",
+  "expect": "test_what_is_deleted_is_kept_first"
+ },
+ {
+  "name": "gateway: a copy stays kept though its delete wasn't made (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            except BaseException:\n                await self.keeper.drop(kid)\n                raise",
+  "replace": "            except BaseException:\n                raise",
+  "suite": "backend",
+  "expect": "test_what_is_deleted_is_kept_first"
+ },
+ {
+  "name": "gateway: every change in a batch is covered again (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            if self._batch == 0 and self.before is not None:",
+  "replace": "            if self.before is not None:",
+  "suite": "backend",
+  "expect": "test_a_batch_is_covered_once_and_a_change_alone_each_time"
+ },
+ {
+  "name": "gateway: a change goes on though nothing could cover it (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            raise Refused(\"no_snapshot\", str(err) or \"No snapshot could be taken first\") from err",
+  "replace": "            return",
+  "suite": "backend",
+  "expect": "test_a_batch_is_covered_once_and_a_change_alone_each_time"
+ },
+ {
+  "name": "gateway: an entity's name is written in Organize only (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        level = \"organise\" if set(fields) <= ORGANISE_FIELDS else \"full\"",
+  "replace": "        level = \"organise\"",
+  "suite": "backend",
+  "expect": "test_registry_settings_labels_and_values"
+ },
+ {
+  "name": "gateway: a category named with None isn't taken off (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "                        if cid is None:\n                            cats.pop(scope, None)",
+  "replace": "                        if cid is None:\n                            pass",
+  "suite": "backend",
+  "expect": "test_registry_settings_labels_and_values"
+ },
+ {
+  "name": "gateway: a toggle helper is always turned off (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            service = \"turn_on\" if value in (True, \"on\") else \"turn_off\"",
+  "replace": "            service = \"turn_off\"",
+  "suite": "backend",
+  "expect": "test_registry_settings_labels_and_values"
+ },
+ {
+  "name": "engine: helpers after the configs that name them (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "\"helper\", \"entry\", \"automation\", \"script\", \"scene\", \"entity\"",
+  "replace": "\"entry\", \"automation\", \"script\", \"scene\", \"helper\", \"entity\"",
+  "suite": "backend",
+  "expect": "test_the_order_helpers_before_what_names_them_what_was_added_last"
+ },
+ {
+  "name": "engine: what was added since is ticked to delete (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "\"tick\": change != \"added\" and how != \"manual\"",
+  "replace": "\"tick\": how != \"manual\"",
+  "suite": "backend",
+  "expect": "test_what_changed_and_what_is_gone_is_ticked_what_was_added_is_not"
+ },
+ {
+  "name": "engine: an entity id another thing has now is written on (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "        if _reused(kind, t, n):\n            step(\"changed\", \"manual\", why=\"reused_id\")",
+  "replace": "        if False:\n            step(\"changed\", \"manual\", why=\"reused_id\")",
+  "suite": "backend",
+  "expect": "test_an_entity_id_another_thing_has_now_is_never_written_on"
+ },
+ {
+  "name": "engine: a config doesn't need the helper it names (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": " + [h[\"key\"] for h in helper_put if h.get(\"entity\") and names_id(cfg, h[\"entity\"])]",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_what_names_a_helper_being_put_back_needs_it"
+ },
+ {
+  "name": "engine: a config naming an entity id that isn't the kept thing's is saved (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "        if taken:\n            s.update(how=\"manual\", why=\"needs_id\", tick=False, ids=taken)",
+  "replace": "        if False:\n            s.update(how=\"manual\", why=\"needs_id\", tick=False, ids=taken)",
+  "suite": "backend",
+  "expect": "test_an_entity_id_that_is_not_the_kept_things_any_more_holds_what_names_it"
+ },
+ {
+  "name": "engine: an unchanged config naming a label made again is no step (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "        if named:\n            steps.append({\"key\": key, \"kind\": kind_of(key), \"change\": \"label\", \"how\": \"relabel\"",
+  "replace": "        if False:\n            steps.append({\"key\": key, \"kind\": kind_of(key), \"change\": \"label\", \"how\": \"relabel\"",
+  "suite": "backend",
+  "expect": "test_a_label_being_made_again_is_needed_by_what_names_it"
+ },
+ {
+  "name": "engine: one of the kept items is offered to delete as something added (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "            st.update(how=\"manual\", why=\"renamed_since\", tick=False)",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_one_of_the_kept_items_is_never_offered_to_delete_as_something_added"
+ },
+ {
+  "name": "engine: a step goes on though what it needs wasn't put back (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "            miss = [k for k in s.get(\"needs\") or [] if k in bad or k not in done]",
+  "replace": "            miss = []",
+  "suite": "backend",
+  "expect": "test_one_step_failing_does_not_stop_the_rest_and_what_needs_it_is_held"
+ },
+ {
+  "name": "engine: a write goes over what changed since the plan read it (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "            if ctx.still is not None and over and not await ctx.still(s):",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_each_write_only_over_what_the_plan_read"
+ },
+ {
+  "name": "engine: no snapshot is one step failing, and the batch goes on (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "            if err.code in FATAL:\n                raise\n            failed.append({\"key\": key, \"name\": s[\"name\"], \"error\": str(err), \"unsure\": False, \"code\": err.code})",
+  "replace": "            if False:\n                raise\n            failed.append({\"key\": key, \"name\": s[\"name\"], \"error\": str(err), \"unsure\": False, \"code\": err.code})",
+  "suite": "backend",
+  "expect": "test_no_snapshot_or_not_allowed_stops_the_batch"
+ },
+ {
+  "name": "engine: a config is saved naming a label's old id (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "                    cfg, tpl = relabel_config(it.get(\"cfg\"), labels)\n                    if tpl:",
+  "replace": "                    cfg, tpl = it.get(\"cfg\"), []\n                    if tpl:",
+  "suite": "backend",
+  "expect": "test_a_label_back_under_a_new_id_goes_wherever_it_was_named"
+ },
+ {
+  "name": "engine: a helper's settings go on the entity id it was made with (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "                                moved[e.entity_id] = s[\"entity\"]",
+  "replace": "                                pass",
+  "suite": "backend",
+  "expect": "test_a_helper_made_again_gets_its_entity_id_back_before_anything_names_it"
+ },
+ {
+  "name": "engine: a category the kept entity didn't have stays (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "                        if scope not in c:\n                            c[scope] = None",
+  "replace": "                        if scope not in c:\n                            pass",
+  "suite": "backend",
+  "expect": "test_registry_settings_go_where_the_thing_is_now"
+ },
+ {
+  "name": "engine: a form is answered with empty fields too (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "        elif opts.get(name) is not None:\n            out[name] = opts[name]",
+  "replace": "        else:\n            out[name] = opts.get(name)",
+  "suite": "backend",
+  "expect": "test_a_form_helper_is_answered_with_its_forms_own_fields"
+ },
+ {
+  "name": "engine: read again, what still differs is called done (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": " if r[\"key\"] in still else \"done\", \"checked\": True})",
+  "replace": " if r[\"key\"] not in still else \"done\", \"checked\": True})",
+  "suite": "backend",
+  "expect": "test_what_it_came_to_and_looked_at_again"
+ },
+ {
+  "name": "engine: nothing is ever stale (0.38.0)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "    return [s[\"key\"] for s in steps if s.get(\"tick\") and not same(s.get(\"now\"), fresh.get(s[\"key\"]))]",
+  "replace": "    return []",
+  "suite": "backend",
+  "expect": "test_what_it_came_to_and_looked_at_again"
+ },
+ {
+  "name": "reader: a flag the function's own automation changes is kept as a setting (0.38.0)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "and uses.complete and not uses.changed_by(k):",
+  "replace": "and uses.complete:",
+  "suite": "backend",
+  "expect": "test_a_function_read_as_a_version_keeps_everything_it_is"
+ },
+ {
+  "name": "reader: the function's label is kept among a piece's own labels (0.38.0)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "        skip = set(self.functions()) | set(self.parking())",
+  "replace": "        skip = set()",
+  "suite": "backend",
+  "expect": "test_a_function_read_as_a_version_keeps_everything_it_is"
+ },
+ {
+  "name": "reader: a config that couldn't be read is not there (0.38.0)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "        except Refused as err:\n            raise Unread(f\"The {dom} {key} couldn't be read: {err}\") from err",
+  "replace": "        except Refused:\n            return None",
+  "suite": "backend",
+  "expect": "test_a_read_that_failed_is_never_not_there"
+ },
+ {
+  "name": "switch: nothing is saved before a switch (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "        if back is None and not plan[\"is_active\"]:",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_made_active_everything_is_as_the_version_has_it"
+ },
+ {
+  "name": "switch: a plan changed since the review is carried out (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "            if sig is not None and plan[\"sig\"] != sig:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_planned_again_when_it_is_carried_out"
+ },
+ {
+  "name": "switch: asked by Home Assistant, a switch that can't be whole is made in part (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "                if refuse:\n                    raise Refused(\"refused\", self.refusal_text(plan, refuse))",
+  "replace": "                if False:\n                    raise Refused(\"refused\", self.refusal_text(plan, refuse))",
+  "suite": "backend",
+  "expect": "test_from_home_assistant_a_switch_is_whole_or_refused"
+ },
+ {
+  "name": "switch: a switch asked for by what its last switch set off is made (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "        if self.looped(label, context):",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_a_switch_asked_for_by_what_its_own_last_switch_set_off_is_refused"
+ },
+ {
+  "name": "switch: what is shared is parked or deleted like anything added (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "            if why:\n                shared.append({\"k\": k, \"why\": why})\n                continue",
+  "replace": "            if False:\n                shared.append({\"k\": k, \"why\": why})\n                continue",
+  "suite": "backend",
+  "expect": "test_what_is_shared_only_leaves_the_function"
+ },
+ {
+  "name": "switch: what a version doesn't have is deleted unless asked otherwise (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "        default = extra if extra in EXTRA_CHOICES else plan[\"extra_default\"]",
+  "replace": "        default = EXTRA_DELETE",
+  "suite": "backend",
+  "expect": "test_what_a_version_does_not_have_is_parked"
+ },
+ {
+  "name": "switch: a parked automation is left on (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "        if entity_id.startswith(\"automation.\") and self.reader.is_on(entity_id) is not False:",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_what_a_version_does_not_have_is_parked"
+ },
+ {
+  "name": "switch: a helper set up through a form is deleted when asked (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "                if act == EXTRA_DELETE and EXTRA_DELETE not in (plan[\"allowed\"].get(k) or ()):",
+  "replace": "                if False:",
+  "suite": "backend",
+  "expect": "test_what_cannot_come_back_whole_is_parked_instead_of_deleted"
+ },
+ {
+  "name": "switch: something added since is deleted though it changed since the review (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "                left, e = await self._extra_still(k, plan[\"extra\"].get(k), True)",
+  "replace": "                left, e = None, self.reader.ent(k)",
+  "suite": "backend",
+  "expect": "test_added_since_is_touched_only_while_it_is_still_what_was_reviewed"
+ },
+ {
+  "name": "switch: a version is noted active though not all of it was read back so (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "        failed = [r for r in rows if r[\"state\"] in (\"not\", \"held\", \"unknown\")]",
+  "replace": "        failed = []",
+  "suite": "backend",
+  "expect": "test_the_function_is_the_version_only_when_read_back_so"
+ },
+ {
+  "name": "switch: read back once, a state that follows a moment later is a failure (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "        for i in range(SETTLE_TRIES if settle else 1):",
+  "replace": "        for i in range(1):",
+  "suite": "backend",
+  "expect": "test_reading_back_waits_for_what_follows_a_moment_later"
+ },
+ {
+  "name": "switch: what names an entity id taken since is written (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "                if names:\n                    holds[k] = names",
+  "replace": "                if False:\n                    holds[k] = names",
+  "suite": "backend",
+  "expect": "test_an_entity_id_taken_since_holds_what_names_it"
+ },
+ {
+  "name": "switch: a value is put back on a helper something changes by now (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "            if not uses.complete or uses.changed_by(live):\n                p[\"value_left\"].append(k)",
+  "replace": "            if False:\n                p[\"value_left\"].append(k)",
+  "suite": "backend",
+  "expect": "test_a_value_is_put_back_only_while_it_is_still_a_setting"
+ },
+ {
+  "name": "switch: a replaced device isn't swapped in (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "            cfg = swap_devices(it[\"cfg\"], devmap)",
+  "replace": "            cfg = it[\"cfg\"]",
+  "suite": "backend",
+  "expect": "test_a_device_that_is_gone_needs_a_person_once"
+ },
+ {
+  "name": "switch: a piece set up in YAML is planned to be written (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "            if it.get(\"yaml\") or it.get(\"cfg\") is None or (not it.get(\"id\") and dom in (\"automation\", \"script\")):",
+  "replace": "            if it.get(\"cfg\") is None:",
+  "suite": "backend",
+  "expect": "test_a_piece_set_up_in_yaml_is_never_edited"
+ },
+ {
+  "name": "switch: on and off only needs Full manager (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "            self.gw.ready(\"organise\" if onoff_only else \"full\")",
+  "replace": "            self.gw.ready(\"full\")",
+  "suite": "backend",
+  "expect": "test_the_mode_and_only_on_and_off"
+ },
+ {
+  "name": "switch: a kept copy is put over what is there again (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "            if there is not None:\n                raise Refused(\"taken\", \"Something is there under its id again",
+  "replace": "            if False:\n                raise Refused(\"taken\", \"Something is there under its id again",
+  "suite": "backend",
+  "expect": "test_a_helper_made_again_from_its_copy_has_its_value_back"
+ },
+ {
+  "name": "switch: a helper made again from its copy has no value (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "                    if dom in VALUE_ACTIONS and state not in (None, \"unavailable\", \"unknown\"):",
+  "replace": "                    if False:",
+  "suite": "backend",
+  "expect": "test_a_helper_made_again_from_its_copy_has_its_value_back"
+ },
+ {
+  "name": "switch: an automation made again from its copy comes back on (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "                    if dom == \"automation\" and rec.get(\"on\") is False:",
+  "replace": "                    if False:",
+  "suite": "backend",
+  "expect": "test_parked_pieces_put_back_or_deleted_and_what_is_deleted_made_again"
+ },
+ {
+  "name": "engine commands: a setting is changed once the integration is deleted (0.38.0)",
+  "file": "custom_components/functions_board/ws_engine.py",
+  "find": "            if changes and board.removed:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_nothing_is_changed_once_the_integration_is_deleted"
+ },
+ {
+  "name": "versions: every automatic save is number 1 (0.38.0)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "                n = int(self.fn_of(label).get(\"auto_n\") or 0) + 1",
+  "replace": "                n = 1",
+  "suite": "backend",
+  "expect": "test_go_back_and_automatic_saves_are_numbered_once"
+ },
+ {
+  "name": "versions: a version doesn't say what it keeps (0.38.0)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "\"auto\": auto, \"print\": print_, \"fmt\": _fmt(snapshot)}",
+  "replace": "\"auto\": auto, \"print\": print_, \"fmt\": 1}",
+  "suite": "backend",
+  "expect": "test_saving_is_the_integrations_own_read"
+ },
+ {
+  "name": "the integration's gateway keeps nothing of what it deletes (0.38.0)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    gateway.keeper = _Keeper(board)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_taken_out_or_deleted_as_chosen_and_what_is_deleted_is_kept"
  }
 ]

@@ -56,7 +56,30 @@ async def _home(hass: HomeAssistant, tmp_path: Path, mode: str = "full", parts: 
         assert await async_setup_component(hass, dom, conf), dom
     await hass.async_block_till_done()
     board = SimpleNamespace(mode=mode, removed=False)
-    return Gateway(hass, lambda: board), board
+    gw = Gateway(hass, lambda: board)
+    gw.keeper = _Keeper()
+    return gw, board
+
+
+class _Keeper:
+    """What a delete keeps, noted: add(record) → its id, drop(id)."""
+
+    def __init__(self) -> None:
+        self.kept: dict[str, dict] = {}
+        self.full = False
+
+    async def add(self, record: dict) -> str:
+        if self.full:
+            raise Refused("kept_full", "no room")
+        self.kept[f"k{len(self.kept) + 1}"] = record
+        return f"k{len(self.kept)}"
+
+    async def drop(self, kid: str) -> bool:
+        return self.kept.pop(kid, None) is not None
+
+
+def _rec(key: str) -> dict:
+    return {"kind": key.split(":", 1)[0], "key": key, "item": {}}
 
 
 def _auto(hass: HomeAssistant, entity_id: str = "automation.a_one"):
@@ -82,7 +105,7 @@ async def test_an_automation_saved_read_and_deleted_as_the_editor_would(hass: Ho
     await gw.config_save("automation", "a2", {"alias": "A two", "triggers": [{"trigger": "event", "event_type": "two"}], "actions": []})
     await hass.async_block_till_done()
     assert er.async_get(hass).async_get("automation.a_two").unique_id == "a2"
-    await gw.config_delete("automation", "a2")
+    assert await gw.config_delete("automation", "a2", _rec("automation:automation.a_two")) == "k1"
     await hass.async_block_till_done()
     assert hass.states.get("automation.a_two") is None and "A two" not in (tmp_path / "automations.yaml").read_text()
     assert [e["kind"] for e in gw.log if e["ok"]] == ["automation.save", "automation.save", "automation.delete"]
@@ -94,7 +117,7 @@ async def test_a_config_home_assistant_refuses_is_refused_and_nothing_is_written
     bad = {"alias": "bad", "triggers": [{"trigger": "no_such_trigger"}], "actions": []}
     assert await _refused(gw.config_save("automation", "a1", bad)) == "invalid"
     assert (tmp_path / "automations.yaml").read_text() == before
-    assert await _refused(gw.config_delete("automation", "never_was")) == "not_found"
+    assert await _refused(gw.config_delete("automation", "never_was", _rec("automation:x"))) == "not_found"
     assert await _refused(gw.config_save("light", "x", {})) == "invalid"
     assert gw.log[0]["ok"] is False and gw.log[0]["error"] == "invalid"
 
@@ -105,14 +128,14 @@ async def test_a_script_and_a_scene_the_same_way(hass: HomeAssistant, tmp_path: 
     await hass.async_block_till_done()
     assert hass.data["script"].get_entity("script.s_one").raw_config["alias"] == "S one"
     assert (await gw.config_stored("script", "s_one"))["alias"] == "S one"
-    await gw.config_delete("script", "s_one")
+    await gw.config_delete("script", "s_one", _rec("script:script.s_one"))
     await hass.async_block_till_done()
     assert hass.states.get("script.s_one") is None
     await gw.config_save("scene", "sc1", {"name": "Evening", "entities": {"input_boolean.flag": "on"}})
     await hass.async_block_till_done()
     assert hass.states.get("scene.evening") is not None
     assert (await gw.config_stored("scene", "sc1"))["name"] == "Evening"
-    await gw.config_delete("scene", "sc1")
+    await gw.config_delete("scene", "sc1", _rec("scene:scene.x"))
     await hass.async_block_till_done()
     assert hass.states.get("scene.evening") is None
 
@@ -132,10 +155,10 @@ async def test_a_ui_helper_made_changed_and_deleted_through_its_own_collection(h
     assert await _refused(gw.helper_update("input_number", made["id"], {**made, "min": 500})) == "invalid"
     assert gw.helper_list("input_number")[0]["max"] == 120
     assert await _refused(gw.helper_update("input_number", "never_was", dict(made))) == "not_found"
-    await gw.helper_delete("input_number", made["id"])
+    await gw.helper_delete("input_number", made["id"], _rec("helper:input_number:x"))
     await hass.async_block_till_done()
     assert hass.states.get("input_number.wait_minutes") is None
-    assert await _refused(gw.helper_delete("input_number", made["id"])) == "not_found"
+    assert await _refused(gw.helper_delete("input_number", made["id"], _rec("helper:input_number:x"))) == "not_found"
     # a domain with no such helpers, and one Home Assistant hasn't set up
     assert await _refused(gw.helper_create("light", {"name": "x"})) == "invalid"
     assert await _refused(gw.helper_create("timer", {"name": "x"})) == "route_gone"
@@ -145,7 +168,7 @@ async def test_organize_only_allows_labels_and_switching_automations_and_nothing
     gw, _ = await _home(hass, tmp_path, mode="organise")
     before = (tmp_path / "automations.yaml").read_text()
     assert await _refused(gw.config_save("automation", "a1", {**_auto(hass).raw_config, "description": "no"})) == "not_allowed"
-    assert await _refused(gw.config_delete("automation", "a1")) == "not_allowed"
+    assert await _refused(gw.config_delete("automation", "a1", _rec("automation:automation.a_one"))) == "not_allowed"
     assert await _refused(gw.helper_create("input_number", {"name": "N", "min": 0, "max": 1})) == "not_allowed"
     assert await _refused(gw.action("input_boolean", "turn_on", {"entity_id": "input_boolean.flag"})) == "not_allowed"
     assert (tmp_path / "automations.yaml").read_text() == before and gw.helper_list("input_number") == []
@@ -220,3 +243,105 @@ async def test_the_integration_makes_its_gateway_when_it_starts(hass: HomeAssist
 
     board = hass.data[DATA_KEY]
     assert isinstance(board.gateway, Gateway) and board.gateway.can("organise") and not board.gateway.can("full")
+
+
+async def test_what_is_deleted_is_kept_first(hass: HomeAssistant, tmp_path: Path) -> None:
+    """A delete is handed what it deletes, whole, and writes that down first: with no copy, or no room for one,
+    nothing is deleted; and a copy whose delete then isn't made is let go again."""
+    gw, _ = await _home(hass, tmp_path)
+    assert await _refused(gw.config_delete("automation", "a1", None)) == "not_kept"
+    assert _auto(hass) is not None and gw.keeper.kept == {}
+    gw.keeper.full = True
+    assert await _refused(gw.config_delete("automation", "a1", _rec("automation:automation.a_one"))) == "kept_full"
+    assert _auto(hass) is not None
+    gw.keeper.full = False
+    assert await _refused(gw.config_delete("automation", "never_was", _rec("automation:x"))) == "not_found"
+    assert gw.keeper.kept == {}  # (the copy of what wasn't deleted is let go)
+    kid = await gw.config_delete("automation", "a1", {"kind": "automation", "key": "automation:automation.a_one", "item": {"id": "a1"}})
+    await hass.async_block_till_done()
+    assert _auto(hass) is None and gw.keeper.kept[kid]["item"] == {"id": "a1"}
+    made = await gw.helper_create("input_number", {"name": "Gone soon", "min": 0, "max": 5})
+    gw.keeper = None
+    assert await _refused(gw.helper_delete("input_number", made["id"], _rec("helper:input_number:x"))) == "not_kept"
+    assert any(i["id"] == made["id"] for i in gw.helper_list("input_number"))
+
+
+async def test_a_batch_is_covered_once_and_a_change_alone_each_time(hass: HomeAssistant, tmp_path: Path) -> None:
+    """`before` runs before a change is made: once for a batch, else for each; what it raises refuses the change."""
+    gw, board = await _home(hass, tmp_path)
+    seen: list[str] = []
+
+    async def before(cause: str) -> None:
+        seen.append(cause)
+
+    gw.before = before
+    await gw.action("automation", "turn_off", {"entity_id": "automation.a_one"})
+    await gw.action("automation", "turn_on", {"entity_id": "automation.a_one"})
+    assert seen == ["automation.turn_off", "automation.turn_on"]
+    async with gw.batch("version.restore"):
+        await gw.action("automation", "turn_off", {"entity_id": "automation.a_one"})
+        await gw.relabel("entity", "automation.a_one", add=set())
+    assert seen[2:] == ["version.restore"]
+
+    async def none(cause: str) -> None:
+        raise RuntimeError("the disk is full")
+
+    gw.before = none
+    assert await _refused(gw.action("automation", "turn_on", {"entity_id": "automation.a_one"})) == "no_snapshot"
+    assert hass.states.get("automation.a_one").state == "off"
+    with pytest.raises(Refused) as err:
+        async with gw.batch("x"):
+            raise AssertionError("never entered")
+    assert err.value.code == "no_snapshot"
+    board.mode = "organise"
+    gw.before = before
+    with pytest.raises(Refused) as err:
+        async with gw.batch("x"):
+            raise AssertionError("never entered")
+    assert err.value.code == "not_allowed" and seen[-1] == "version.restore"
+
+
+async def test_registry_settings_labels_and_values(hass: HomeAssistant, tmp_path: Path) -> None:
+    gw, board = await _home(hass, tmp_path)
+    reg = er.async_get(hass)
+    lid = await gw.label_create({"name": "Garage", "icon": "mdi:garage"})
+    assert lr.async_get(hass).async_get_label(lid).name == "Garage"
+    assert await _refused(gw.label_create({"name": "Garage"})) == "invalid"  # (a name Home Assistant has already)
+    await gw.label_update(lid, {"name": "Garage door"})
+    assert lr.async_get(hass).async_get_label(lid).name == "Garage door"
+    cid = await gw.category_create("automation", {"name": "Doors"})
+    assert await gw.entity_update("automation.a_one", {"name": "First", "icon": "mdi:one", "labels": [lid], "categories": {"automation": cid}, "aliases": ["the first"]}) == "automation.a_one"
+    e = reg.async_get("automation.a_one")
+    assert (e.name, e.icon, e.labels, e.categories, [a for a in e.aliases if isinstance(a, str)]) == ("First", "mdi:one", {lid}, {"automation": cid}, ["the first"])
+    # a scope named with None is taken off; the entity id as asked, and refused when it is another's
+    await gw.entity_update("automation.a_one", {"categories": {"automation": None}})
+    assert reg.async_get("automation.a_one").categories == {}
+    assert await gw.entity_update("automation.a_one", {"new_entity_id": "automation.renamed"}) == "automation.renamed"
+    assert await _refused(gw.entity_update("automation.renamed", {"new_entity_id": "input_boolean.flag"})) == "invalid"
+    assert await _refused(gw.entity_update("automation.renamed", {"unique_id": "x"})) == "invalid"
+    assert await _refused(gw.entity_update("automation.nope", {"name": "x"})) == "not_found"
+    # a value through the helper's own action
+    made = await gw.helper_create("input_number", {"name": "Level", "min": 0, "max": 10})
+    await hass.async_block_till_done()
+    await gw.set_value("input_number.level", 4)
+    await gw.set_value("input_boolean.flag", "on")
+    assert hass.states.get("input_number.level").state == "4.0" and hass.states.get("input_boolean.flag").state == "on" and made["id"] == "level"
+    assert await _refused(gw.set_value("light.x", 1)) == "invalid"
+    # labels and categories are Organize only's; a name isn't
+    board.mode = "organise"
+    await gw.entity_update("automation.renamed", {"labels": []})
+    assert await _refused(gw.entity_update("automation.renamed", {"name": "No"})) == "not_allowed"
+    assert await _refused(gw.set_value("input_number.level", 5)) == "not_allowed"
+    board.mode = "full"
+    kid = await gw.label_delete(lid, {"kind": "label", "key": f"label:{lid}", "item": {"name": "Garage door"}})
+    assert lr.async_get(hass).async_get_label(lid) is None and gw.keeper.kept[kid]["key"] == f"label:{lid}"
+    await gw.category_delete("automation", cid, _rec(f"category:automation:{cid}"))
+    assert await _refused(gw.category_delete("automation", cid, _rec("category:automation:x"))) == "not_found"
+
+
+async def test_what_a_change_made_is_found_once_it_is_there(hass: HomeAssistant, tmp_path: Path) -> None:
+    gw, _ = await _home(hass, tmp_path)
+    await gw.helper_create("input_number", {"name": "Late", "min": 0, "max": 5})
+    found = await gw.find(lambda e: e.domain == "input_number" and e.unique_id == "late", 2)
+    assert found is not None and found.entity_id == "input_number.late"
+    assert await gw.find(lambda e: e.unique_id == "never", 0.1) is None

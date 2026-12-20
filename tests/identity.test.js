@@ -79,3 +79,15 @@ const of = (saved) => identify(saved, ents, has);
     && !namesId(tpl("{{ states.input_boolean['permission_2'].state }}"), 'input_boolean.permission') && !namesId(tpl("{{ states.xinput_boolean['permission'] }}"), 'input_boolean.permission')
     && namesId({ entities: { 'input_boolean.permission': { state: 'on' } } }, 'input_boolean.permission'));
 }
+
+// (0.38.0) The engine in the integration has this rule too (identity.py). One file of cases holds the two to the
+// same answers: tests/shared/identity.json, which tests/backend/test_identity.py reads. Here: what the file says is
+// what this side answers.
+{
+  const shared = require('./shared/identity.json');
+  const hasShared = (id) => shared.has.includes(id);
+  const wrong = shared.identify.filter((c) => JSON.stringify(identify(c.saved, shared.ents, hasShared)) !== JSON.stringify(c.expect) || liveId(c.saved, shared.ents, hasShared) !== c.live);
+  check('0.38.0 the cases shared with the engine: who each saved thing is', wrong.length === 0 && shared.identify.length >= 20, wrong);
+  const wrongNames = shared.names.filter((c) => namesId('cfg' in c ? c.cfg : shared.cfg, c.id) !== c.expect);
+  check('0.38.0 the cases shared with the engine: what a config names', wrongNames.length === 0 && shared.names.length >= 20, wrongNames);
+}

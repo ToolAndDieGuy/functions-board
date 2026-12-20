@@ -8,11 +8,15 @@ through its Writer. The rules are the Writer's:
 - the mode decides what may change: `organise` (Organize only) is labels and turning automations on and off;
   `full` (Full manager) is everything else;
 - nothing is written once the integration is deleted, or before Home Assistant has started;
-- what was asked is kept in `log`, with how it went.
+- what was asked is kept in `log`, with how it went;
+- `before` runs before a change (the snapshot of the whole home, 0.38.0 step 2): once for a batch, else for each;
+- **what it deletes, it keeps**: a delete is handed what is being deleted, whole (kept.py), and writes that down
+  first. With no copy, or no room for one, nothing is deleted.
 
 How it reaches Home Assistant. Actions and the registries are Home Assistant's own Python APIs. A config (an
 automation's, a script's, a scene's) and a UI helper's settings have none: Home Assistant offers them only to its
-own pages. So the gateway hands the request to the code those pages reach, inside Home Assistant, with nothing
+own pages. A helper set up through a form (a template, a group, a threshold) is changed through that form, which
+Home Assistant runs in this process (its options flow). So the gateway hands the request to the code those pages reach, inside Home Assistant, with nothing
 sent over the network:
 
 - a config goes to Home Assistant's own config view (the one behind /api/config/<domain>/config/<id>), found among
@@ -30,7 +34,8 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+import contextlib
 import json
 import time
 from typing import Any
@@ -39,7 +44,15 @@ from homeassistant.components import websocket_api
 from homeassistant.components.http import KEY_AUTHENTICATED, KEY_HASS_USER
 from homeassistant.core import Context, CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import (
+    area_registry as ar,
+    category_registry as cr,
+    config_validation as cv,
+    device_registry as dr,
+    entity_registry as er,
+    label_registry as lr,
+)
 from homeassistant.helpers.json import json_bytes
 
 from .const import HELPER_COLLECTIONS, MODE_FULL
@@ -49,11 +62,24 @@ CONFIG_DOMAINS = frozenset({"automation", "script", "scene"})
 # the actions Organize only allows (the Writer's ORGANISE_SVC)
 ORGANISE_ACTIONS = frozenset({"automation.turn_on", "automation.turn_off"})
 LOG_KEPT = 200
+# an entity's settings a person gives it, which the gateway writes; labels and categories alone are Organize only's
+ENTITY_FIELDS = frozenset({"name", "icon", "area_id", "labels", "categories", "hidden_by", "disabled_by", "aliases", "new_entity_id"})
+ORGANISE_FIELDS = frozenset({"labels", "categories"})
+# the helpers whose value is a setting a person gives them, and the action that sets it
+VALUE_ACTIONS = {
+    "input_number": ("set_value", "value"),
+    "input_text": ("set_value", "value"),
+    "input_select": ("select_option", "option"),
+    "input_datetime": ("set_datetime", None),
+    "input_boolean": (None, None),
+}
 
 
 class Refused(HomeAssistantError):
     """A change the gateway didn't make, with why as a short code the engine and the board can act on:
-    not_set_up, not_started, not_allowed, route_gone, invalid, not_found, failed."""
+    not_set_up, not_started, not_allowed, route_gone, invalid, not_found, failed, no_snapshot (the `before` hook
+    couldn't cover the change), not_kept and kept_full (a delete with no copy kept, or no room for one), pages (a
+    form with more than one page)."""
 
     def __init__(self, code: str, message: str = "") -> None:
         super().__init__(message or code)
@@ -96,6 +122,11 @@ class Gateway:
         self._board = board
         self.log: deque[dict[str, Any]] = deque(maxlen=LOG_KEPT)
         self._locks: dict[str, asyncio.Lock] = {}
+        # before(cause): run before a change is made (the snapshot); what it raises refuses the change
+        self.before: Callable[[str], Any] | None = None
+        # what keeps what a delete removes (kept.py): add(record) → its id, drop(id)
+        self.keeper: Any = None
+        self._batch = 0
 
     # ---- what may be changed
 
@@ -126,6 +157,10 @@ class Gateway:
         self.log.append(entry)
         try:
             self.ready(level)
+            if self._batch == 0 and self.before is not None:
+                await self._cover(kind)
+                # (the mode again: the hook took a moment, as the Writer's does)
+                self.ready(level)
             out = await run()
         except Refused as err:
             entry["error"] = err.code
@@ -135,6 +170,62 @@ class Gateway:
             raise Refused("failed", str(err)) from err
         entry["ok"] = True
         return out
+
+    async def _cover(self, cause: str) -> None:
+        if self.before is None:
+            return
+        try:
+            await self.before(cause)
+        except Refused:
+            raise
+        except Exception as err:
+            raise Refused("no_snapshot", str(err) or "No snapshot could be taken first") from err
+
+    @contextlib.asynccontextmanager
+    async def batch(self, cause: str, level: str = "full") -> AsyncIterator[None]:
+        """Several changes as one piece of work: allowed, and covered by `before` once, before the first is made."""
+        self.ready(level)
+        if self._batch == 0:
+            await self._cover(cause)
+            self.ready(level)
+        self._batch += 1
+        try:
+            yield
+        finally:
+            self._batch -= 1
+
+    async def _keep(self, record: dict[str, Any] | None) -> str:
+        """What is about to be deleted, written down first; its id in what is kept."""
+        if self.keeper is None or not isinstance(record, dict):
+            raise Refused("not_kept", "Nothing is deleted without a copy of it kept")
+        return await self.keeper.add(record)
+
+    async def _delete(self, kind: str, record: dict[str, Any] | None, run: Callable[[], Any]) -> str:
+        """A delete: its copy kept first, and let go again if the delete then isn't made. The copy's id."""
+
+        async def kept_then_deleted() -> str:
+            kid = await self._keep(record)
+            try:
+                await run()
+            except BaseException:
+                await self.keeper.drop(kid)
+                raise
+            return kid
+
+        return await self._do(kind, "full", kept_then_deleted)
+
+    async def find(self, test: Callable[[er.RegistryEntry], bool], seconds: float = 6.0) -> er.RegistryEntry | None:
+        """The registry entry a change made, once Home Assistant has it (None after `seconds`)."""
+        reg = er.async_get(self.hass)
+        waited = 0.0
+        while True:
+            for entry in reg.entities.values():
+                if test(entry):
+                    return entry
+            if waited >= seconds:
+                return None
+            await asyncio.sleep(0.05)
+            waited += 0.05
 
     # ---- configs: an automation's, a script's, a scene's, through Home Assistant's own config view
 
@@ -197,8 +288,8 @@ class Gateway:
 
         await self._do(f"{dom}.save", "full", run)
 
-    async def config_delete(self, dom: str, key: str) -> None:
-        """Delete a config Home Assistant's own file holds."""
+    async def config_delete(self, dom: str, key: str, record: dict[str, Any] | None) -> str:
+        """Delete a config Home Assistant's own file holds, `record` (what it is, whole) kept first; the copy's id."""
 
         async def run() -> None:
             status, data = await self._view_call(dom, "DELETE", key)
@@ -207,7 +298,7 @@ class Gateway:
             if status != 200:
                 raise Refused("failed", f"Home Assistant answered {status} for {dom} {key}")
 
-        await self._do(f"{dom}.delete", "full", run)
+        return await self._delete(f"{dom}.delete", record, run)
 
     # ---- UI helpers (number, text, dropdown, toggle, date and time, button, counter, timer, schedule)
 
@@ -258,8 +349,8 @@ class Gateway:
 
         return await self._do(f"{dom}.update", "full", run)
 
-    async def helper_delete(self, dom: str, item_id: str) -> None:
-        """Delete a helper made in Home Assistant's pages."""
+    async def helper_delete(self, dom: str, item_id: str, record: dict[str, Any] | None) -> str:
+        """Delete a helper made in Home Assistant's pages, `record` kept first; the copy's id."""
 
         async def run() -> None:
             col = self._collection(dom)
@@ -267,7 +358,80 @@ class Gateway:
                 raise Refused("not_found", f"No {dom} helper {item_id}")
             await col.async_delete_item(item_id)
 
-        await self._do(f"{dom}.delete", "full", run)
+        return await self._delete(f"{dom}.delete", record, run)
+
+    # ---- helpers set up through a form (a template, a group, a threshold, a utility meter …): their own form
+
+    @staticmethod
+    def _fields(schema: Any) -> list[dict[str, Any]]:
+        """A form's fields as Home Assistant's own pages are sent them."""
+        if schema is None:
+            return []
+        try:
+            import probatio  # noqa: PLC0415 - Home Assistant's own, from 2026.12
+
+            out = probatio.to_field_list(schema, custom_serializer=cv.custom_serializer)
+        except ImportError:
+            import voluptuous_serialize  # noqa: PLC0415 - Home Assistant's own, before 2026.12
+
+            out = voluptuous_serialize.convert(schema, custom_serializer=cv.custom_serializer)
+        return out if isinstance(out, list) else []
+
+    async def entry_form(self, entry_id: str) -> list[dict[str, Any]]:
+        """The fields of a form helper's settings form (opened, read and given up; nothing changed)."""
+        flows = self.hass.config_entries.options
+        if self.hass.config_entries.async_get_entry(entry_id) is None:
+            raise Refused("not_found", f"No helper {entry_id}")
+        try:
+            result = await flows.async_init(entry_id, context={})
+        except Exception as err:
+            raise Refused("failed", str(err)) from err
+        try:
+            if result.get("type") is not FlowResultType.FORM:
+                raise Refused("pages", "Its settings form has more than one page")
+            return self._fields(result.get("data_schema"))
+        finally:
+            with contextlib.suppress(Exception):
+                flows.async_abort(result["flow_id"])
+
+    async def entry_options(self, entry_id: str, answers: Callable[[list[dict[str, Any]]], dict[str, Any]]) -> None:
+        """A form helper's settings, saved through its own form: `answers(fields)` gives what to fill in."""
+
+        async def run() -> None:
+            flows = self.hass.config_entries.options
+            if self.hass.config_entries.async_get_entry(entry_id) is None:
+                raise Refused("not_found", f"No helper {entry_id}")
+            result = await flows.async_init(entry_id, context={})
+            done = False
+            try:
+                if result.get("type") is not FlowResultType.FORM:
+                    raise Refused("pages", "Its settings form has more than one page")
+                try:
+                    result = await flows.async_configure(result["flow_id"], answers(self._fields(result.get("data_schema"))))
+                except Refused:
+                    raise
+                except Exception as err:
+                    raise Refused("invalid", str(err)) from err
+                if result.get("type") is not FlowResultType.CREATE_ENTRY:
+                    why = result.get("errors") or result.get("reason") or "the form asked for more"
+                    raise Refused("invalid", f"Home Assistant didn't take the settings: {why}")
+                done = True
+            finally:
+                if not done:
+                    with contextlib.suppress(Exception):
+                        flows.async_abort(result["flow_id"])
+
+        await self._do("entry.options", "full", run)
+
+    async def entry_delete(self, entry_id: str, record: dict[str, Any] | None) -> str:
+        """Delete a helper set up through a form, `record` kept first; the copy's id."""
+
+        async def run() -> None:
+            if self.hass.config_entries.async_get_entry(entry_id) is None:
+                raise Refused("not_found", f"No helper {entry_id}")
+            await self.hass.config_entries.async_remove(entry_id)
+
+        return await self._delete("entry.delete", record, run)
 
     # ---- actions and labels: Home Assistant's own Python APIs
 
@@ -303,3 +467,153 @@ class Gateway:
             raise Refused("invalid", f"No labels on a {kind}")
 
         return await self._do(f"{kind}.labels", "organise", run)
+
+    # ---- the registries: an entity's settings, labels and categories themselves
+
+    async def entity_update(self, entity_id: str, fields: dict[str, Any]) -> str:
+        """An entity's own settings (ENTITY_FIELDS), each as given; the entity id it has after."""
+        bad = set(fields) - ENTITY_FIELDS
+        if bad:
+            raise Refused("invalid", f"Not an entity setting: {', '.join(sorted(bad))}")
+        level = "organise" if set(fields) <= ORGANISE_FIELDS else "full"
+
+        async def run() -> str:
+            reg = er.async_get(self.hass)
+            if (entry := reg.async_get(entity_id)) is None:
+                raise Refused("not_found", f"No entity {entity_id}")
+            kw: dict[str, Any] = {}
+            for name, value in fields.items():
+                if name == "labels":
+                    kw[name] = set(value or ())
+                elif name == "categories":
+                    # (as Home Assistant's own command: a scope named with None is taken off, the others stay)
+                    cats = dict(entry.categories)
+                    for scope, cid in (value or {}).items():
+                        if cid is None:
+                            cats.pop(scope, None)
+                        else:
+                            cats[scope] = cid
+                    kw[name] = cats
+                elif name == "hidden_by":
+                    kw[name] = er.RegistryEntryHider(value) if value else None
+                elif name == "disabled_by":
+                    kw[name] = er.RegistryEntryDisabler(value) if value else None
+                elif name == "aliases":
+                    # (the name Home Assistant works out itself, where the entity keeps it among them, stays)
+                    kw[name] = [a for a in entry.aliases if not isinstance(a, str)] + [str(a) for a in (value or ()) if a]
+                else:
+                    kw[name] = value
+            try:
+                return reg.async_update_entity(entity_id, **kw).entity_id
+            except Exception as err:
+                raise Refused("invalid", str(err)) from err
+
+        return await self._do("entity.update", level, run)
+
+    async def registry_labels(self, kind: str, item_id: str, labels: set[str]) -> None:
+        """A device's or an area's labels, as given."""
+
+        async def run() -> None:
+            try:
+                if kind == "device":
+                    dr.async_get(self.hass).async_update_device(item_id, labels=set(labels))
+                elif kind == "area":
+                    ar.async_get(self.hass).async_update(item_id, labels=set(labels))
+                else:
+                    raise Refused("invalid", f"No labels on a {kind}")
+            except Refused:
+                raise
+            except Exception as err:
+                raise Refused("not_found" if isinstance(err, KeyError) else "invalid", str(err)) from err
+
+        await self._do(f"{kind}.labels", "organise", run)
+
+    async def label_create(self, fields: dict[str, Any]) -> str:
+        """A label made; its id."""
+
+        async def run() -> str:
+            try:
+                return lr.async_get(self.hass).async_create(
+                    str(fields.get("name") or ""), icon=fields.get("icon"), color=fields.get("color"), description=fields.get("description")
+                ).label_id
+            except Exception as err:
+                raise Refused("invalid", str(err)) from err
+
+        return await self._do("label.create", "organise", run)
+
+    async def label_update(self, label_id: str, fields: dict[str, Any]) -> None:
+        """A label's name, icon, color and description."""
+
+        async def run() -> None:
+            reg = lr.async_get(self.hass)
+            if reg.async_get_label(label_id) is None:
+                raise Refused("not_found", f"No label {label_id}")
+            try:
+                reg.async_update(label_id, **{k: fields.get(k) for k in ("name", "icon", "color", "description") if k in fields})
+            except Exception as err:
+                raise Refused("invalid", str(err)) from err
+
+        await self._do("label.update", "organise", run)
+
+    async def label_delete(self, label_id: str, record: dict[str, Any] | None) -> str:
+        """A label deleted (Home Assistant takes it off whatever has it), `record` kept first; the copy's id."""
+
+        async def run() -> None:
+            reg = lr.async_get(self.hass)
+            if reg.async_get_label(label_id) is None:
+                raise Refused("not_found", f"No label {label_id}")
+            reg.async_delete(label_id)
+
+        return await self._delete("label.delete", record, run)
+
+    async def category_create(self, scope: str, fields: dict[str, Any]) -> str:
+        """A category made in a scope; its id."""
+
+        async def run() -> str:
+            try:
+                return cr.async_get(self.hass).async_create(scope=scope, name=str(fields.get("name") or ""), icon=fields.get("icon")).category_id
+            except Exception as err:
+                raise Refused("invalid", str(err)) from err
+
+        return await self._do("category.create", "organise", run)
+
+    async def category_update(self, scope: str, category_id: str, fields: dict[str, Any]) -> None:
+        """A category's name and icon."""
+
+        async def run() -> None:
+            try:
+                cr.async_get(self.hass).async_update(scope=scope, category_id=category_id, **{k: fields.get(k) for k in ("name", "icon") if k in fields})
+            except Exception as err:
+                raise Refused("not_found" if isinstance(err, KeyError) else "invalid", str(err)) from err
+
+        await self._do("category.update", "organise", run)
+
+    async def category_delete(self, scope: str, category_id: str, record: dict[str, Any] | None) -> str:
+        """A category deleted, `record` kept first; the copy's id."""
+
+        async def run() -> None:
+            try:
+                cr.async_get(self.hass).async_delete(scope=scope, category_id=category_id)
+            except Exception as err:
+                raise Refused("not_found" if isinstance(err, KeyError) else "invalid", str(err)) from err
+
+        return await self._delete("category.delete", record, run)
+
+    # ---- a setting's value
+
+    async def set_value(self, entity_id: str, value: Any, context: Context | None = None) -> None:
+        """A number, text, dropdown, toggle or date helper's value, through its own action."""
+        dom = entity_id.split(".", 1)[0]
+        if dom not in VALUE_ACTIONS:
+            raise Refused("invalid", f"{dom} has no value to set")
+        service, field = VALUE_ACTIONS[dom]
+        data: dict[str, Any] = {"entity_id": entity_id}
+        if dom == "input_boolean":
+            service = "turn_on" if value in (True, "on") else "turn_off"
+        elif dom == "input_datetime":
+            text = str(value)
+            data["datetime" if " " in text else "time" if ":" in text else "date"] = text
+        else:
+            data[field] = value
+        await self.action(dom, service, data, context)
+

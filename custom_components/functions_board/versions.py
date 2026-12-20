@@ -1,9 +1,16 @@
 """Saved versions of functions: snapshots a person names, and makes active.
 
-A snapshot is made by the board from what Home Assistant's own APIs return (the configs of the function's
-automations and scripts, its helpers' settings, which items are in it, its layout and the devices its steps
-use). The integration only keeps them, in stores of their own: it never reads or writes a config itself.
-Making one active is done by the board, through Home Assistant's own config APIs, in Full manager mode only.
+This module keeps them. Since 0.38.0 the integration reads a function itself (reader.py) and makes a version active
+itself (switch.py, through the write gateway), so a version can be saved and made active with no browser open; a
+version from before (fmt 1, made by a board from what Home Assistant's own commands returned) stays readable for
+good. A version (fmt 2) keeps everything the function is: its automations', scripts' and scenes' configs, which
+automations are on, its helpers' settings (those set up through a form too), its settings' values, its pieces'
+registry settings, who is in it, its layout, its saved checks and the devices its steps use.
+
+With the versions, per function (`fn`): the id of its parking label (where what a version doesn't have is parked),
+what to do with what a version doesn't have when nobody is asked (`extra`: park, leave or delete), how many
+automatic saves it has had (`auto_n`: their numbers are never used twice), and what it was before the last switch
+(`prev`: what Go back makes active).
 
 Metadata and active pointers live in a small index store (.storage/functions_board.versions) while snapshot
 payloads live in per-function blob stores (.storage/functions_board.versions.<hash>), loaded on demand.
@@ -28,14 +35,16 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
 
-from .const import DOMAIN, MAX_VERSION_BYTES, MAX_VERSIONS, MAX_VERSIONS_BYTES, VERSION_DOMAINS
+from .const import DOMAIN, EXTRA_CHOICES, EXTRA_PARK, MAX_VERSION_BYTES, MAX_VERSIONS, MAX_VERSIONS_BYTES, VERSION_DOMAINS
 from .storage import Kept, WriteFailed
 
 STORAGE_KEY = f"{DOMAIN}.versions"
 STORAGE_VERSION = 1
 
 # what a version says about itself; the snapshot is kept in its function's blob store
-META = ("id", "name", "desc", "at", "by", "size", "auto", "print")
+# (0.38.0) fmt: what its snapshot keeps (none: 1, a version from before); n and before: an automatic save's number
+# and the version that was about to be made active
+META = ("id", "name", "desc", "at", "by", "size", "auto", "print", "fmt", "n", "before")
 # ... and, kept with it but not handed out: "p", the key its snapshot is under in that store (0.37.1)
 KEPT = (*META, "p")
 
@@ -82,7 +91,8 @@ def snapshot_problem(snapshot: Any) -> str | None:
         if not isinstance(key, str) or not isinstance(item, dict):
             return "bad snapshot item"
         dom = item.get("dom")
-        if not isinstance(dom, str) or dom not in VERSION_DOMAINS:
+        # (0.38.0) a helper set up through a form is an entity of whatever kind it makes (a sensor, a switch, a light)
+        if not isinstance(dom, str) or (dom not in VERSION_DOMAINS and item.get("kind") != "entry"):
             return f"unsupported domain: {dom}"
         if "." not in key or key.split(".", 1)[0] != dom:
             return f"mismatched domain for {key}"
@@ -103,6 +113,25 @@ def snapshot_problem(snapshot: Any) -> str | None:
     return None
 
 
+def _fmt(snapshot: Any) -> int:
+    fmt = snapshot.get("fmt") if isinstance(snapshot, dict) else None
+    return fmt if isinstance(fmt, int) and not isinstance(fmt, bool) and fmt > 0 else 1
+
+
+def _fn_clean(f: dict[str, Any]) -> dict[str, Any]:
+    """A function's settings as kept: only what is known, each of its kind."""
+    out: dict[str, Any] = {"extra": f.get("extra") if f.get("extra") in EXTRA_CHOICES else EXTRA_PARK}
+    if isinstance(f.get("park"), str) and f["park"]:
+        out["park"] = f["park"]
+    if isinstance(f.get("auto_n"), int) and not isinstance(f.get("auto_n"), bool) and f["auto_n"] > 0:
+        out["auto_n"] = f["auto_n"]
+    if isinstance(f.get("prev"), str) and f["prev"]:
+        out["prev"] = f["prev"]
+    if isinstance(f.get("moves"), dict) and f["moves"]:
+        out["moves"] = {str(k): v for k, v in f["moves"].items() if isinstance(v, dict)}
+    return out
+
+
 def _blob_key(label: str) -> str:
     return hashlib.sha256(label.encode("utf-8")).hexdigest()[:16]
 
@@ -121,6 +150,8 @@ class Versions:
         self.by_label: dict[str, list[dict[str, Any]]] = {}
         # label → {"id": version id, "print": the function's fingerprint when it was made from that version}
         self.active: dict[str, dict[str, str]] = {}
+        # (0.38.0) label → what is kept for the function besides its versions (see the top of this file)
+        self.fn: dict[str, dict[str, Any]] = {}
         self._blob_stores: dict[str, Kept] = {}
         self._blobs: dict[str, dict[str, dict[str, Any]]] = {}
 
@@ -155,6 +186,11 @@ class Versions:
                 if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("print"), str) and self._meta(label, a["id"]):
                     act[label] = {"id": a["id"], "print": a["print"]}
         self.active = act
+        fn: dict[str, dict[str, Any]] = {}
+        for label, f in (raw.get("fn") if isinstance(raw, dict) and isinstance(raw.get("fn"), dict) else {}).items():
+            if isinstance(label, str) and isinstance(f, dict):
+                fn[label] = _fn_clean(f)
+        self.fn = fn
         if migrated:
             # (0.37.1, a third review: 30) put beside what the function's file already holds, never over it: a list that
             # has both kinds of row (a backup put back over newer files, a repair that stopped) kept only the ones moved
@@ -166,7 +202,7 @@ class Versions:
                 merged = {**snaps, **have}
                 self._blobs[label] = merged
                 await self._blob_store(label).save_now({"snapshots": merged})
-            await self.store.save_now({"functions": self.by_label, "active": self.active})
+            await self.store.save_now(self._index())
         # (0.37.1, a third review: 05) a row still pointing at a snapshot under a key of its own (a save over that stopped
         # before it was settled) is settled now, so 0.37.0, which reads a version's snapshot under its id, reads it too
         for label, vs in list(self.by_label.items()):
@@ -210,7 +246,7 @@ class Versions:
 
     def _index(self, by_label: dict[str, list[dict[str, Any]]] | None = None, active: dict[str, dict[str, str]] | None = None) -> dict[str, Any]:
         """The list as it's written (as it is, or as a save in hand would leave it)."""
-        return {"functions": self.by_label if by_label is None else by_label, "active": self.active if active is None else active}
+        return {"functions": self.by_label if by_label is None else by_label, "active": self.active if active is None else active, "fn": self.fn}
 
     def _save(self) -> None:
         self.store.save(self._index)
@@ -280,8 +316,9 @@ class Versions:
             return None
         return {**meta(m), "snapshot": snap}
 
-    async def add(
-        self, label: str, name: str, desc: str, by: str, snapshot: dict[str, Any], auto: bool = False, print_: str = "", make_active: bool = False
+    async def add(  # noqa: PLR0913
+        self, label: str, name: str, desc: str, by: str, snapshot: dict[str, Any], auto: bool = False, print_: str = "", make_active: bool = False,
+        before: str | None = None,
     ) -> tuple[dict[str, Any] | None, str | None]:
         """Keep a new version; it, or why it can't be kept. It is kept once this returns it (0.37.1: written, not
         about to be). make_active (0.37.1, a third review: 24): "made from this" goes in the same write of the list."""
@@ -308,14 +345,22 @@ class Versions:
             # (0.37.1, a third review: 05) a new version's snapshot is under its own id, a key nothing else has, where
             # every version of the integration looks for it (a key of its own made 0.37.0 read nothing, and rewrite the
             # list without it)
-            version = {"id": vid, "name": name, "desc": desc, "at": int(time.time() * 1000), "by": by, "size": size, "auto": auto, "print": print_}
+            version = {"id": vid, "name": name, "desc": desc, "at": int(time.time() * 1000), "by": by, "size": size, "auto": auto, "print": print_, "fmt": _fmt(snapshot)}
+            fn = self.fn
+            if auto and before is not None:
+                # (0.38.0) an automatic save before a switch: numbered, the number never used twice for the function
+                n = int(self.fn_of(label).get("auto_n") or 0) + 1
+                version.update(n=n, before=before, name=name.replace("{n}", str(n)))
+                fn = {**self.fn, label: {**self.fn_of(label), "auto_n": n}}
             vs.append(version)
             active = dict(self.active)
             if (active.get(label) or {}).get("id") in {v["id"] for v in evicted}:
                 active.pop(label, None)
             if make_active:
                 active[label] = {"id": vid, "print": print_}
+            was_fn, self.fn = self.fn, fn
             if not await self._commit(label, {**have, vid: snapshot}, {**self.by_label, label: vs}, active, {_pkey(v) for v in evicted}):
+                self.fn = was_fn
                 return None, "write_failed"
             return {**meta(version), "snapshot": snapshot}, None
 
@@ -348,7 +393,7 @@ class Versions:
             # (0.37.1, a fourth review: 05) its key says which version and which save it is ("<id>@<at>"): found with no
             # row pointing at it (an older integration rewrote the list before it was settled), it is told apart from
             # one a later save left behind
-            new = {**v, "print": print_, "size": size, "at": at, "by": by, "auto": False, "p": f"{vid}@{at}"}
+            new = {**v, "print": print_, "size": size, "at": at, "by": by, "auto": False, "p": f"{vid}@{at}", "fmt": _fmt(snapshot)}
             if desc is not None:
                 new["desc"] = desc
             vs = [new if x["id"] == vid else x for x in self.by_label[label]]
@@ -465,9 +510,14 @@ class Versions:
                     del by_label[label]
                 if (active.get(label) or {}).get("id") == vid:
                     active.pop(label, None)
+            # (0.38.0) with a function's last version (its label is gone for good), what was kept for it besides
+            was_fn = self.fn
+            if vid is None:
+                self.fn = {k: v for k, v in self.fn.items() if k != label}
             try:
                 await self.store.save_now(self._index(by_label, active))
             except WriteFailed:
+                self.fn = was_fn
                 return None
             self.by_label, self.active = by_label, active
             drop = {_pkey(v) for v in gone}
@@ -478,6 +528,34 @@ class Versions:
             else:
                 await self._blob_store(label).remove()
             return True
+
+    # ---- what is kept for a function besides its versions (0.38.0)
+
+    def fn_of(self, label: str) -> dict[str, Any]:
+        """A function's own settings for versions: {park, extra, auto_n, prev, moves}, each with its default."""
+        return _fn_clean(self.fn.get(label) or {})
+
+    async def set_fn(self, label: str, **changes: Any) -> bool:
+        """Change some of a function's settings (a value of None takes one off); False when it couldn't be written."""
+        async with self.store.lock:
+            cur = dict(self.fn.get(label) or {})
+            for k, v in changes.items():
+                if v is None:
+                    cur.pop(k, None)
+                else:
+                    cur[k] = v
+            fn = {**self.fn, label: _fn_clean(cur)} if cur else {k: v for k, v in self.fn.items() if k != label}
+            was, self.fn = self.fn, fn
+            try:
+                await self.store.save_now(self._index())
+            except WriteFailed:
+                self.fn = was
+                return False
+            return True
+
+    def parking(self) -> dict[str, str]:
+        """Every function's parking label: {parking label id: the function's label}."""
+        return {f["park"]: label for label, f in self.fn.items() if isinstance(f.get("park"), str) and f["park"]}
 
     def counts(self) -> dict[str, Any]:
         """How many versions there are and how big, for diagnostics (no content)."""
