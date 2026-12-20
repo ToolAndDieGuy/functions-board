@@ -397,10 +397,11 @@ export const functionsPart = {
         if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); return; }
         const q = r.now;
         try {
-          if (q.how === 'config') await this._w.deleteConfig(q.dom, q.cid);
-          else if (q.how === 'collection') await this._w.helper(q.dom, 'delete', { [q.dom + '_id']: q.item.id });
-          else if (q.how === 'entry') await this._w.deleteEntry(q.entryId);
-          Object.assign(p, { id: q.id, name: q.name, reg: q.reg, cfg: q.cfg, item: q.item, cid: q.cid, entryId: q.entryId, siblings: q.siblings, undo: q.undo, isBack: false });
+          // (0.38.0, step 2) deleted by the integration, a copy of it kept first (its Undo makes it again from the copy):
+          // one item, one with its function, or one only a saved version had (cause, kept with the copy)
+          const cause = p.cause || o.cause || 'item', label = p.label || o.label || null;
+          const r2 = await this._w.engine('functions_board/item_delete', Object.assign({ entity_id: q.id, cause }, label ? { label } : {}));
+          Object.assign(p, { id: q.id, name: q.name, reg: q.reg, cfg: q.cfg, item: q.item, cid: q.cid, entryId: q.entryId, siblings: q.siblings, undo: q.undo, isBack: false, kept: r2 && r2.kept, cause, label });
           [p.id].concat(p.siblings || []).forEach((x) => gone.add(x));
           done.push(p);
         } catch (e) { failed.push(p.name + ': ' + (errText(e))); }

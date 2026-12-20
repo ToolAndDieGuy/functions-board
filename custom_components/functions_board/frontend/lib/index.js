@@ -18,7 +18,6 @@ export * from './tpltrue.js';
 export * from './boardsync.js';
 export * from './homesnap.js';
 export * from './identity.js';
-export * from './restore.js';
 export * from './frames.js';
 export * from './bundles.js';
 export * from './connectors.js';

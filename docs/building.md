@@ -206,5 +206,10 @@ In **Full manager**:
   shared: a piece that's also in another function, or used by something outside this one, stays and says why.
 
 Each delete is an Undo step (except deleting a helper that an integration set up, which can only be made again in
-Home Assistant), and the [snapshot](snapshots.md) taken before the session's first change has everything it removed. Devices are never deleted, and items set up in YAML can't be deleted from the board (the dialog says what
+Home Assistant), and the [snapshot](snapshots.md) taken before the session's first change has everything it removed.
+The integration does the deleting, and keeps a copy of each item first: Undo makes it again from that copy (its
+config or settings, name, icon, area, labels, categories, value, and whether an automation was on), and until then
+the copy is in [Home health → Parked and kept](home-health.md#parked-and-kept), where it can be made again too. If Home
+Assistant makes it again but refuses some of its settings, it is back, the message names what wasn't put back, and
+its copy stays kept. Even a helper an integration set up keeps a copy of its settings, to set it up again by hand. Devices are never deleted, and items set up in YAML can't be deleted from the board (the dialog says what
 will refer to them once you delete them in their file). Details: [Before you delete](where-used.md#before-you-delete).

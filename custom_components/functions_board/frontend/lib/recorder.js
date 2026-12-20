@@ -788,9 +788,13 @@ export class Recorder {
   note({ now, before, after, undo, redo, check }) { this.steps.push({ now: now || (async () => after), before, after, undo, redo, check }); this.at = Date.now(); }
   // an undo step written as one (several kinds of change woven together: making or deleting a function, the import),
   // noted whole, with its own check; its label may be a getter (a function made again has a new label id)
+  // (0.38.0) step.say(text), once made: what the step's own work has to say, added to "Undone" or "Redone" (a deleted
+  // item made again with some of its settings refused)
   wrap(step) {
     this.note({ undo: step.undo, redo: step.redo, check: step.check });
-    return this.step({ label: Object.getOwnPropertyDescriptor(step, 'label'), text: step.text });
+    const out = this.step({ label: Object.getOwnPropertyDescriptor(step, 'label'), text: step.text });
+    step.say = (text) => { out.said = text; };
+    return out;
   }
 
   // ---- taking it back

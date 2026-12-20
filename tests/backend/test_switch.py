@@ -879,3 +879,67 @@ async def test_the_engines_own_changes_are_covered_by_a_snapshot(hass: HomeAssis
     err = await _refused(home.switch.apply(home.label, v["id"], sig=plan["sig"], by="someone"))
     assert err.code == "no_snapshot" and "script.chime" in str(err)
     assert auto_cfg(hass, "automation.porch_on")["mode"] == "queued" and len(await snaps.metas()) == kept_now
+
+
+async def test_one_item_deleted_with_a_copy_and_made_again_by_undo(hass: HomeAssistant, tmp_path: Path) -> None:
+    """(0.38.0, step 2) The board's Delete: the integration deletes the automation, script, scene or helper with a
+    copy kept first, and Undo makes it again from the copy: its config or settings, its registry settings, its labels
+    (one made again under a new id since: the new one, by the map Undo sends), and whether it was on."""
+    home = await make_home(hass, tmp_path)
+    home.reg.async_update_entity("automation.porch_off", icon="mdi:moon", name="Off at night")
+    await home.gw.action("automation", "turn_off", {"entity_id": "automation.porch_off"})
+    await hass.async_block_till_done()
+    out = await home.switch.delete_item("automation.porch_off", cause="item", label=home.label, by="Someone")
+    await hass.async_block_till_done()
+    assert await home.gw.config_stored("automation", "a2") is None and hass.states.get("automation.porch_off") is None
+    rec = home.kept.get(out["kept"])
+    assert (rec["cause"], rec["by"], rec["label"], rec["key"]) == ("item", "Someone", home.label, "automation:automation.porch_off")
+    # its function's label made again under a new id meanwhile (a function deleted with it, undone)
+    labels = lr.async_get(hass)
+    labels.async_delete(home.label)
+    garden = labels.async_create("Garden").label_id
+    back = await home.switch.restore_kept(out["kept"], ids={home.label: garden})
+    await hass.async_block_till_done()
+    assert back["ok"] and back["entity_id"] == "automation.porch_off", back
+    e = home.reg.async_get("automation.porch_off")
+    assert e.labels == {garden} and (e.icon, e.name) == ("mdi:moon", "Off at night") and hass.states.get("automation.porch_off").state == "off"
+    assert auto_cfg(hass, "automation.porch_off")["alias"] == "Porch off" and home.kept.get(out["kept"]) is None
+    # a helper the same way: its settings and its value
+    minutes = home.reader.helper("input_number", home.minutes_id)
+    out = await home.switch.delete_item("input_number.minutes", cause="function", label=home.label)
+    await hass.async_block_till_done()
+    assert hass.states.get("input_number.minutes") is None and home.kept.get(out["kept"])["cause"] == "function"
+    back = await home.switch.restore_kept(out["kept"])
+    await hass.async_block_till_done()
+    assert back["ok"] and back["entity_id"] == "input_number.minutes" and hass.states.get("input_number.minutes").state == "7.0"
+    assert {k: v for k, v in home.reader.helper("input_number", back_id(home)).items() if k != "id"} == {k: v for k, v in minutes.items() if k != "id"}
+    # one set up in YAML can't be deleted here; Organize only can't delete
+    with pytest.raises(Refused) as err:
+        await home.switch.delete_item("automation.by_hand", cause="item")
+    assert err.value.code == "invalid"
+    home.board.mode = "organise"
+    with pytest.raises(Refused) as err:
+        await home.switch.delete_item("script.chime", cause="item")
+    assert err.value.code == "not_allowed" and hass.states.get("script.chime") is not None
+
+
+def back_id(home) -> str:
+    """The helper's id now (made again, it may have another)."""
+    return str(home.reg.async_get("input_number.minutes").unique_id)
+
+
+async def test_a_helper_set_up_through_a_form_is_deleted_with_a_copy_of_its_settings(hass: HomeAssistant, tmp_path: Path) -> None:
+    """A helper set up through a form (a template helper, a group …) is deleted with its settings kept, though it can't
+    be made again here: the copy says so, and Home Assistant's own pages set it up again."""
+    home = await make_home(hass, tmp_path)
+    entry = MockConfigEntry(domain="template", title="Porch busy", options={"template_type": "binary_sensor", "name": "Porch busy", "state": "{{ true }}"})
+    entry.add_to_hass(hass)
+    home.reg.async_get_or_create("binary_sensor", "template", "porch_busy", config_entry=entry, suggested_object_id="porch_busy")
+    out = await home.switch.delete_item("binary_sensor.porch_busy", cause="item")
+    await hass.async_block_till_done()
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+    rec = home.kept.get(out["kept"])
+    assert rec["kind"] == "entry" and rec["item"]["options"]["state"] == "{{ true }}" and rec["item"]["entities"] == ["binary_sensor.porch_busy"]
+    with pytest.raises(Refused) as err:
+        await home.switch.restore_kept(out["kept"])
+    assert err.value.code == "manual"

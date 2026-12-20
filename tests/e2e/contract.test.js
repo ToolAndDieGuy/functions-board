@@ -336,6 +336,19 @@ test('the fake answers like the real Home Assistant', async () => {
       await fake.api('POST', `config/automation/config/${uid}`, fcfg);
       await ha.rest('POST', `config/automation/config/${uid}`, rcfg);
     }
+    // (0.38.0, step 2) the board's Delete, by the integration: a copy kept first, listed the same; made again by Undo
+    {
+      const [df, dr] = await both({ type: 'functions_board/item_delete', entity_id: S1, cause: 'item', label: EFN });
+      await new Promise((r) => setTimeout(r, 800));
+      const [kf2, kr2] = await both({ type: 'functions_board/kept' });
+      const mine = (k) => (k.kept || []).filter((x) => x.entity_id === S1).map((x) => { const c = Object.assign({}, x); ['id', 'at', 'by', 'size'].forEach((y) => delete c[y]); return c; });
+      check('contract: 0.38.0 an item deleted from the board: the same answer, its copy listed the same (what, why, whose), and gone from both', JSON.stringify(Object.keys(df)) === JSON.stringify(Object.keys(dr)) && !!dr.kept
+        && JSON.stringify(mine(kf2)) === JSON.stringify(mine(kr2)) && mine(kr2).length === 1 && mine(kr2)[0].cause === 'item' && !fake.states.has(S1) && !(await ha.rest('GET', 'states')).some((x) => x.entity_id === S1), { fake: mine(kf2), real: mine(kr2) });
+      const [bf, br] = [await fake.ws({ type: 'functions_board/kept_restore', kept_id: df.kept, ids: {} }), await ha.ws({ type: 'functions_board/kept_restore', kept_id: dr.kept, ids: {} })];
+      await new Promise((r) => setTimeout(r, 1500));
+      const [lbf, lbr] = await labelsOf(S1).catch(() => [null, null]);
+      check('contract: 0.38.0 ... made again by Undo from its copy: the same answer, in the function again in both', bf.ok === true && br.ok === true && bf.entity_id === br.entity_id && JSON.stringify((lbf || []).slice().sort()) === JSON.stringify((lbr || []).slice().sort()) && (lbr || []).includes(EFN), { fake: [bf, lbf], real: [br, lbr] });
+    }
     } finally {
       // back as it was, whatever happened above (a copy left kept, or a label, would be found by the next suite)
       const quiet = (p) => p.catch(() => null);

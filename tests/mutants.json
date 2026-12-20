@@ -360,8 +360,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|restore|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|restore|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -3696,55 +3696,6 @@
   "expect": "test_snapshots_need_an_admin"
  },
  {
-  "name": "restore: what was added since ticked to start with (0.22.0)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "tick: change !== 'added' && how !== 'manual'",
-  "replace": "tick: how !== 'manual'",
-  "suite": "restore",
-  "expect": "a config added since is deleted only if ticked"
- },
- {
-  "name": "restore: a label made again keeps its old id on the entities (0.22.0)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "        if (want.labels) want.labels = mapLabels(want.labels);\n",
-  "replace": "",
-  "suite": "restore",
-  "expect": "a label made again; its new id"
- },
- {
-  "name": "restore: a category taken off is left on (0.22.0)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "          Object.keys(cur.categories || {}).forEach((sc) => { if (!(sc in c)) c[sc] = null; });\n",
-  "replace": "",
-  "suite": "restore",
-  "expect": "a category taken off is named with null"
- },
- {
-  "name": "restore: everything put back, ticked or not (0.22.0)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "  for (const s of steps.filter((x) => x.tick)) {",
-  "replace": "  for (const s of steps) {",
-  "suite": "restore",
-  "expect": "nothing that wasn't ticked is done"
- },
- {
-  "name": "undo of a delete: registry settings not put back (0.22.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        target['entity:' + p.id] = {",
-  "replace": "        target['nothing:' + p.id] = {",
-  "suite": "board-regress",
-  "only": "0.22.0 Undo of a delete",
-  "expect": "with its entity id and labels"
- },
- {
-  "name": "restore: a taken entity id fails the whole step (0.22.0)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "            if (ok === false) { delete msg.new_entity_id; await w.registry('entity', 'update', msg); }",
-  "replace": "",
-  "suite": "restore",
-  "expect": "an automation made again whose entity id was taken meanwhile"
- },
- {
   "name": "homeYaml: scripts left out (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/snapshot_yaml.js",
   "find": "    else if (kind === 'script' && it.cfg)",
@@ -3928,38 +3879,6 @@
   "suite": "board-regress",
   "only": "0.22.1 Import",
   "expect": "0.22.1 each detected row offers to add its pieces to the open function, by name"
- },
- {
-  "name": "restore: a UI scene's owner taken as a helper (0.22.2)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "        const owner = cfgOwner ? edom + ':' + id :",
-  "replace": "        const owner = CONFIGS.has(t.platform) ? t.platform + ':' + id :",
-  "suite": "restore",
-  "expect": "apply: a scene gone and saved again gets its registry settings back"
- },
- {
-  "name": "restore: a write refused for no snapshot doesn't stop the batch (0.22.2)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      if (e && FATAL.has(e.code)) throw e;\n",
-  "replace": "",
-  "suite": "restore",
-  "expect": "apply: a write refused for no snapshot stops the batch"
- },
- {
-  "name": "restore: renamed since is gone and added (0.22.2)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "  now = renamedSince(target, now);\n",
-  "replace": "",
-  "suite": "restore",
-  "expect": "plan: renamed since, it's one item changed"
- },
- {
-  "name": "restore: renamed since is given its old entity id back (0.22.2)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "        if (!s.now && eid !== id && s.target && !taken.has(id)) msg.new_entity_id = id;",
-  "replace": "        if (eid !== id && s.target && !taken.has(id)) msg.new_entity_id = id;",
-  "suite": "restore",
-  "expect": "apply: its config is saved under its id, never deleted, and its settings go on the entity id it has now"
  },
  {
   "name": "undo: busy only after the step's check (0.22.2)",
@@ -5756,30 +5675,6 @@
   "expect": "0.36.2 an Undo whose check can't read"
  },
  {
-  "name": "restore: an id used by another thing taken as the same (0.36.3, D03)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "    if (reused(kind, t, n)) { step('changed', 'manual', { why: 'reused_id' }); continue; }",
-  "replace": "    if (false && reused(kind, t, n)) { step('changed', 'manual', { why: 'reused_id' }); continue; }",
-  "suite": "restore",
-  "expect": "D03 an entity id another entity uses now"
- },
- {
-  "name": "restore: a config saved with the old label ids (0.36.3, D04)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "          await w.saveConfig(s.kind, it.id, cfg);",
-  "replace": "          await w.saveConfig(s.kind, it.id, it.cfg);",
-  "suite": "restore",
-  "expect": "D04 a label made again .new id."
- },
- {
-  "name": "restore: nothing found stale (0.36.3, D37)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "  return steps.filter((s) => s.tick && !same(s.now == null ? null : s.now, fresh[s.key] == null ? null : fresh[s.key])).map((s) => s.key);",
-  "replace": "  return [];",
-  "suite": "restore",
-  "expect": "D37 edited since the review"
- },
- {
   "name": "replace: two keys made one, the second value kept quietly (0.36.3, D06)",
   "file": "custom_components/functions_board/frontend/lib/replace.js",
   "find": "        if (nk in out && canon(out[nk]) !== canon(nextVal)) conflicts.push({ key: nk, place: tk || nk });",
@@ -6060,22 +5955,6 @@
   "expect": "older_read|conflict"
  },
  {
-  "name": "restore: a device's name and area put back with its labels (0.36.6, D19)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "device: ['labels'], area: ['labels'] };",
-  "replace": "device: ['labels', 'name_by_user', 'area_id'], area: ['labels'] };",
-  "suite": "restore",
-  "expect": "D19 ... and only its labels"
- },
- {
-  "name": "restore: an unlabelled device taken as gone (0.36.6, D19)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      if (t && !n && kind !== 'entity') { if ((t.labels || []).length) step('changed', 'registry'); continue; }",
-  "replace": "",
-  "suite": "restore",
-  "expect": "D19 a device with no label now"
- },
- {
   "name": "diagnostics: a secret key's dict walked key by key (0.36.6, D29)",
   "file": "custom_components/functions_board/diagnostics.py",
   "find": "        if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):\n            return \"[redacted]\"",
@@ -6174,22 +6053,6 @@
   "suite": "board-regress",
   "only": "0\\.36\\.7",
   "expect": "as soon as the connection is back"
- },
- {
-  "name": "restore: a helper's stored options posted to its form as they are (0.36.8, C01)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "await w.flowWrite(id, (schema) => entryAnswers(schema, t.options));",
-  "replace": "await w.flowWrite(id, Object.assign({}, t.options));",
-  "suite": "restore",
-  "expect": "0\\.36\\.8 \\(C01\\) a template helper is answered"
- },
- {
-  "name": "restore: an empty setting sent to a helper's form (0.36.8, C01)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "    } else if (has(opts[f.name])) out[f.name] = opts[f.name];",
-  "replace": "    } else if (f.name in opts) out[f.name] = opts[f.name];",
-  "suite": "restore",
-  "expect": "0\\.36\\.8 \\(C01\\) a group without"
  },
  {
   "name": "tplFields: description skipped wherever it is (0.36.8, C04)",
@@ -11202,30 +11065,6 @@
   "only": "0.37.1 an action that throws"
  },
  {
-  "name": "result: a write with no answer is listed as refused (0.37.1)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "unsure: isUnsure(e), code:",
-  "replace": "unsure: false, code:",
-  "suite": "restore",
-  "expect": "result: a row for each thing asked"
- },
- {
-  "name": "result: read again, what still differs is called done (0.37.1)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "state: still.has(r.key) ? (r.state === 'skipped' || r.state === 'held' ? r.state : 'not') : 'done', checked: true",
-  "replace": "state: 'done', checked: true",
-  "suite": "restore",
-  "expect": "result: read again, what was not known is known"
- },
- {
-  "name": "result: read again, what was not known stays so (0.37.1)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "  return rows.map((r) => (r.state === 'done' ? r : Object.assign",
-  "replace": "  return rows.map((r) => (r.state !== 'not' ? r : Object.assign",
-  "suite": "restore",
-  "expect": "result: read again with nothing made, what was not known is not done"
- },
- {
   "name": "put back: a part not done is a toast again (0.37.1)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": "      if (!failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) {",
@@ -11308,94 +11147,6 @@
   "expect": "namesId: not a part of a longer id"
  },
  {
-  "name": "restore: a sensor and a binary sensor with one unique id are one thing (0.37.1, N06)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": " && domainOf(k.slice(k.indexOf(':') + 1)) === domainOf(nk.slice(nk.indexOf(':') + 1));",
-  "replace": ";",
-  "suite": "restore",
-  "expect": "N06 a binary sensor with the sensor's platform and unique id isn't the sensor renamed"
- },
- {
-  "name": "restore: configs are saved before the helpers they name (0.37.1, N49)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "const KINDS = ['label', 'category', 'helper', 'entry', 'automation', 'script', 'scene', 'entity', 'device', 'area', 'board'];",
-  "replace": "const KINDS = ['label', 'category', 'automation', 'script', 'scene', 'helper', 'entry', 'entity', 'device', 'area', 'board'];",
-  "suite": "restore",
-  "expect": "N49 the plan: the helper comes before the configs"
- },
- {
-  "name": "restore: a config is saved though what it names wasn't put back (0.37.1, N08, N49)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      if (miss.length) { held.push({ key: s.key, name: s.name, needs: miss }); continue; }",
-  "replace": "",
-  "suite": "restore",
-  "expect": "N49 the helper not made: the configs that name it are not saved"
- },
- {
-  "name": "restore: a helper whose entity id was refused isn't held against what names it (0.37.1, N49)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "              if (ok === false) { bad.add(s.key); taken.add(s.entity);",
-  "replace": "              if (ok === false) { taken.add(s.entity);",
-  "suite": "restore",
-  "expect": "N49 the helper made but its entity id refused"
- },
- {
-  "name": "restore: a config naming an id that is another's now is ticked to save (0.37.1, N49)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "    if (taken.length) Object.assign(s, { how: 'manual', why: 'needs_id', tick: false, ids: taken });\n",
-  "replace": "",
-  "suite": "restore",
-  "expect": "N49 its entity id already another thing's when the plan is made"
- },
- {
-  "name": "restore: a template naming the helper isn't seen to need it (0.37.1, N49)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": ".concat(helperPut.filter((h) => h.entity && namesId(cfg, h.entity)).map((h) => h.key));",
-  "replace": ".concat(helperPut.filter((h) => h.entity && JSON.stringify(cfg).includes('\"' + h.entity + '\"')).map((h) => h.key));",
-  "suite": "restore",
-  "expect": "N49 the plan: a config that names a helper being made again needs it"
- },
- {
-  "name": "restore: an unchanged config naming a label made again isn't in the plan (0.37.1, N07)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "  if (!labelMake.length) return;\n",
-  "replace": "  if (labelMake.length) return;\n",
-  "suite": "restore",
-  "expect": "N07 the plan lists up front a config not otherwise changed"
- },
- {
-  "name": "restore: the label's new id goes into the config as the plan read it (0.37.1, N07)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "const cur = ctx.readConfig ? await ctx.readConfig(s.kind, n.id) : n.cfg;",
-  "replace": "const cur = n.cfg;",
-  "suite": "restore",
-  "expect": "N07 the label back under a new id"
- },
- {
-  "name": "restore: an unchanged config is read though the label kept its id (0.37.1, N07)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "        if (!s.labelIds.some((l) => labels[l] && labels[l] !== l)) { done.push(s.key); continue; }\n",
-  "replace": "",
-  "suite": "restore",
-  "expect": "N07 the label back under its own id"
- },
- {
-  "name": "restore: a label that couldn't be made is put on things anyway (0.37.1, N08)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "(list || []).filter((l) => !dead.has(l)).map((l) => labels[l] || l);",
-  "replace": "(list || []).map((l) => labels[l] || l);",
-  "suite": "restore",
-  "expect": "N08 ... and a step without its dependencies still gets no label that wasn't made"
- },
- {
-  "name": "restore: an id taken when a helper is given it back isn't held against what names it (0.37.1, N49)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      const miss = (s.needs || []).filter((k) => bad.has(k) || !done.includes(k));",
-  "replace": "      const miss = (s.needs || []).filter((k) => !done.includes(k));",
-  "suite": "restore",
-  "expect": "N49 a helper made, its entity id taken by the time it is given back"
- },
- {
   "name": "home: a version's on and off by the entity ids of then (0.37.1, N35)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
   "find": "    const id = liveOf ? liveOf(k, it) : k;\n",
@@ -11420,14 +11171,6 @@
   "suite": "board-regress",
   "only": "0.37.1 Put back: a label back under a new id",
   "expect": "0.37.1 the review lists the label to make again"
- },
- {
-  "name": "restore: a write isn't asked whether what it goes over is still there (0.37.1, N38)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      if (ctx.still && over && !(await ctx.still(s))) throw",
-  "replace": "      if (false && ctx.still && over && !(await ctx.still(s))) throw",
-  "suite": "restore",
-  "expect": "N38 a config changed since the plan read it is not written over"
  },
  {
   "name": "Python: an entity whose internals raised isn't named (0.37.1, N51)",
@@ -12180,38 +11923,6 @@
   "expect": "what uses it can't all be read"
  },
  {
-  "name": "restore: a step whose prerequisite was left unticked is carried out (0.37.1, a review: R5)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      const miss = (s.needs || []).filter((k) => bad.has(k) || !done.includes(k));",
-  "replace": "      const miss = (s.needs || []).filter((k) => bad.has(k));",
-  "suite": "restore",
-  "expect": "R5 a label left unticked holds the config that names it"
- },
- {
-  "name": "restore: the board's data keyed by a label made again doesn't follow it (0.37.1, a review: R12)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "    if (s) s.needs = [...new Set((s.needs || []).concat(named.map((l) => lids.get(l))))];",
-  "replace": "    if (s) return;",
-  "suite": "restore",
-  "expect": "R12 ... the label not made: the board's data isn't put back under the old key"
- },
- {
-  "name": "restore: the board's data the same now isn't moved to a label's new id (0.37.1, a review: R12)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "          const r = ctx.relabelBoard ? await ctx.relabelBoard(map, id) : null;",
-  "replace": "          const r = null;",
-  "suite": "restore",
-  "expect": "R12 ... the label back under a new id: the board's data and checks move to it"
- },
- {
-  "name": "restore: read again, what is listed to do by hand is called done (0.37.1, a review: R4)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "  const still = new Set(plan.map((s) => s.key));",
-  "replace": "  const still = new Set(plan.filter((s) => s.how !== 'manual').map((s) => s.key));",
-  "suite": "restore",
-  "expect": "R4 read again, a row the plan still lists"
- },
- {
   "name": "snapshots: unticking a step leaves what needs it ticked (0.37.1, a review: R5)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": "        else plan.forEach((d) => { if (d.tick && (d.needs || []).includes(x.key)) { d.tick = false; out.push(d); walk(d); } });",
@@ -12287,46 +11998,6 @@
   "replace": "  const hit = (x) => whole.test(x);",
   "suite": "identity",
   "expect": "B3 namesId: states.domain"
- },
- {
-  "name": "restore: an entity renamed since doesn't hold what names its old id (0.37.1, a second review: B3)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "    if ((n && !it(n)) || elsewhere.length) moved.add(eid);",
-  "replace": "",
-  "suite": "restore",
-  "expect": "B3 an entity renamed since, another thing at its old id"
- },
- {
-  "name": "restore: what's there now stands for the whole registry (0.37.1, a second review: B3)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "    const elsewhere = o.ents ? sameIdentity(o.ents, dom, t.platform, t.unique_id).filter((e) => e.entity_id !== eid)",
-  "replace": "    const elsewhere = false ? sameIdentity(o.ents, dom, t.platform, t.unique_id).filter((e) => e.entity_id !== eid)",
-  "suite": "restore",
-  "expect": "B3 ... renamed since with nothing at its old id"
- },
- {
-  "name": "restore: a helper's update isn't needed by what names it (0.37.1, a second review: B3)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "  const helperPut = steps.filter((s) => s.kind === 'helper' && (s.how === 'make' || s.how === 'update'));",
-  "replace": "  const helperPut = steps.filter((s) => s.kind === 'helper' && s.how === 'make');",
-  "suite": "restore",
-  "expect": "B3 a helper refused its update"
- },
- {
-  "name": "restore: the board's data moved to a label's new id drops what is there (0.37.1, a second review: H4)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "          Object.keys(src).forEach((l) => { const to = labels[l] || l; if (to !== l && to in src) taken.push(l); });",
-  "replace": "",
-  "suite": "restore",
-  "expect": "H4 a label back under an id the board"
- },
- {
-  "name": "restore: an entity's labels go back with a label not made again (0.37.1, a second review: H4)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "        const lheld = (s.labelNeeds || []).filter((k) => !done.includes(k));\n        if (lheld.length) notes.push(",
-  "replace": "        const lheld = [];\n        if (lheld.length) notes.push(",
-  "suite": "restore",
-  "expect": "H4 an entity's label not made again"
  },
  {
   "name": "homesnap: a change heard while the list is read doesn't count (0.37.1, a second review: B5)",
@@ -12452,22 +12123,6 @@
   "replace": "      throw e;\n      // answers never built",
   "suite": "recorder",
   "expect": "settings written but the answer lost: a step"
- },
- {
-  "name": "restore: whether an entity id is still there is asked of the renamed copy (0.37.1, a third review: 04)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "    const eid = key.slice(7), dom = domainOf(eid), n = raw[key];\n    const it = (x) => !!x && x.platform === t.platform && x.unique_id != null && String(x.unique_id) === String(t.unique_id);\n    if (n && it(n) && (!n.entity_id || n.entity_id === eid)) return;",
-  "replace": "    const eid = key.slice(7), dom = domainOf(eid), n = now[key];\n    const it = (x) => !!x && x.platform === t.platform && x.unique_id != null && String(x.unique_id) === String(t.unique_id);\n    if (n && it(n)) return;",
-  "suite": "restore",
-  "expect": "a consumer naming a helper's old entity id is never saved"
- },
- {
-  "name": "restore: the snapshot's own item under another entity id is offered to delete (0.37.1, a third review: 17)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "    if (own.has(identKey(st.key, st.now))) Object.assign(st, { how: 'manual', why: 'renamed_since', tick: false });",
-  "replace": "    if (false) Object.assign(st, { how: 'manual', why: 'renamed_since', tick: false });",
-  "suite": "restore",
-  "expect": "an item matched by who it is is never offered"
  },
  {
   "name": "delete: Redo deletes whatever has the entity id now (0.37.1, a third review: 01)",
@@ -12857,51 +12512,6 @@
   "expect": "0.37.1 a fourth review \\(14\\): the answer lost and another editor's value read back: not known, and Undo's check refuses \\(answers built from the form\\)"
  },
  {
-  "name": "restore: one found gone is made again without looking (0.37.1, a fourth review: 03)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      const over = s.now ? (CONFIGS.has(s.kind) || s.kind === 'helper') : (CONFIGS.has(s.kind) && s.how !== 'delete');",
-  "replace": "      const over = s.now ? (CONFIGS.has(s.kind) || s.kind === 'helper') : false;",
-  "suite": "board-regress",
-  "only": "a fourth review: putting a snapshot back",
-  "expect": "0.37.1 a fourth review \\(03\\): one made again by another person while it ran is kept"
- },
- {
-  "name": "undo delete: made again with its settings refused counts as back (0.37.1, a fourth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        if (ef || (res.skipped || []).includes(ek) || (res.held || []).some((h) => h.key === ek)) {",
-  "replace": "        if (false) {",
-  "suite": "board-regress",
-  "only": "a fourth review: an Undo that made",
-  "expect": "0.37.1 a fourth review \\(11\\): made again with its labels refused"
- },
- {
-  "name": "undo delete: Undo again doesn't put back only the settings (0.37.1, a fourth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      for (const p of done.filter((x) => x.undo && x.cfgBack)) {",
-  "replace": "      for (const p of []) {",
-  "suite": "board-regress",
-  "only": "a fourth review: an Undo that made",
-  "expect": "0.37.1 a fourth review \\(11\\): \\.\\.\\. Undo again puts back its labels"
- },
- {
-  "name": "undo delete: the check refuses one this step made again (0.37.1, a fourth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "            if (canon(await this._delBody(p)) !== canon(made.body)) return false;",
-  "replace": "            return false;",
-  "suite": "board-regress",
-  "only": "a fourth review: an Undo that made",
-  "expect": "0.37.1 a fourth review \\(11\\): \\.\\.\\. Undo again puts back its labels"
- },
- {
-  "name": "restore: what was written is kept before its labels are mapped (0.37.1, a fourth review: 19)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "          wrote[s.key] = cfg;",
-  "replace": "          wrote[s.key] = it.cfg;",
-  "suite": "board-regress",
-  "only": "a fourth review: putting a snapshot back reads back",
-  "expect": "0.37.1 a fourth review \\(19\\): a config written with a label's new id reads back as put back"
- },
- {
   "name": "versions: a save over whose copy under its id failed is said saved (0.37.1, a fourth review: 05)",
   "file": "custom_components/functions_board/versions.py",
   "find": "            if await self._settle(label, vid):\n                return {**meta(new), \"snapshot\": snapshot}, None",
@@ -12998,51 +12608,6 @@
   "expect": "0.37.1 a fourth review \\(26\\): a run at the start is the one before"
  },
  {
-  "name": "undo delete: a config edited between the two Undos is taken as made (0.37.1, a fifth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "            if (canon(await this._delBody(p)) !== canon(made.body)) return false;",
-  "replace": "",
-  "suite": "board-regress",
-  "only": "a fifth review",
-  "expect": "0.37.1 a fifth review \\(11A\\): its config edited between"
- },
- {
-  "name": "undo delete: registry settings changed between the two Undos aren't asked about (0.37.1, a fifth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "            if (e && (canon(this._delRegOf(e)) !== canon(this._delRegOf(made.reg)) || (made.reg.entity_id && made.reg.entity_id !== e.entity_id))) return false;",
-  "replace": "",
-  "suite": "board-regress",
-  "only": "a fifth review",
-  "expect": "0.37.1 a fifth review \\(11B\\)"
- },
- {
-  "name": "undo delete: Undo again clears what others set (0.37.1, a fifth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "if (canon(now[f]) !== canon(w) && canon(now[f]) === canon(base[f])) msg[f] = w;",
-  "replace": "if (canon(now[f]) !== canon(w)) msg[f] = w;",
-  "suite": "board-regress",
-  "only": "a fifth review",
-  "expect": "0.37.1 a fifth review \\(11B\\)"
- },
- {
-  "name": "undo delete: what Undo again put settings on is compared as if made now (0.37.1, a fifth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        if (regOnly.has(p)) continue;\n",
-  "replace": "",
-  "suite": "board-regress",
-  "only": "a fifth review",
-  "expect": "0.37.1 a fifth review \\(11C\\): \\.\\.\\. and with nothing changed since, ordinary Redo deletes it again"
- },
- {
-  "name": "undo delete: an entry found too late counts as back (0.37.1, a fifth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "if (ef || (res.skipped || []).includes(ek) ||",
-  "replace": "if (ef ||",
-  "suite": "board-regress",
-  "only": "a fifth review",
-  "expect": "0.37.1 a fifth review \\(11C\\): found too late"
- },
- {
   "name": "recorder: a settings write's read-back taken whole when the answer came (0.37.1, a fifth review: 14)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
   "find": "    step.after = got && flowFits(got, sentF(), was.values) ? got : asked();",
@@ -13081,42 +12646,6 @@
   "replace": "      if (false) { } else if",
   "suite": "recorder",
   "expect": "0.37.1 a fifth review \\(14\\): a folded section"
- },
- {
-  "name": "undo delete: what Undo read back is taken for what it made (0.37.1, a sixth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "            cfg: p.how === 'config' ? (asSent ? r.now.cfg : sent) : p.cfg,",
-  "replace": "            cfg: p.how === 'config' ? r.now.cfg : p.cfg,",
-  "suite": "board-regress",
-  "only": "a sixth review",
-  "expect": "0.37.1 a sixth review \\(11\\): changed while Undo ran"
- },
- {
-  "name": "undo delete: registry settings read back are taken for what Undo wrote (0.37.1, a sixth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "            reg: regSame ? r.now.reg : Object.assign({}, r.now.reg, want),",
-  "replace": "            reg: r.now.reg,",
-  "suite": "board-regress",
-  "only": "a sixth review",
-  "expect": "0.37.1 a sixth review \\(11\\): its name set while Undo ran"
- },
- {
-  "name": "undo delete: a config changed before what Undo made was read is taken as made (0.37.1, a sixth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "made.body = now != null && sent != null && !this._delAsSent(p.dom, now, sent) ? sent : now;",
-  "replace": "made.body = now;",
-  "suite": "board-regress",
-  "only": "a sixth review",
-  "expect": "0.37.1 a sixth review \\(11\\): registered too late, changed meanwhile"
- },
- {
-  "name": "undo delete: anything read back counts as what Undo sent (0.37.1, a sixth review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (!got || typeof got !== 'object' || !sent) return false;\n      const blank",
-  "replace": "      return true;\n      const blank",
-  "suite": "board-regress",
-  "only": "a sixth review",
-  "expect": "0.37.1 a sixth review \\(11\\): changed while Undo ran"
  },
  {
   "name": "health: an automation turned off in the registry is looked over for problems (0.37.1b2)",
@@ -13380,14 +12909,6 @@
   "replace": "      if (false && n.t === 'Test' && lim('tests', n.name)) add(",
   "suite": "tpl",
   "expect": "0.17.0 each trap is found in the template made to show it"
- },
- {
-  "name": "restore: a helper made again whose entity didn't appear says nothing (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "              notes.push({ key: s.key, name: s.name, why: 'entity_late', id: s.entity });",
-  "replace": "",
-  "suite": "restore",
-  "expect": "0.37.1b5 a helper made again whose entity hasn't appeared"
  },
  {
   "name": "styles: a row's icon and tags lose their layout again (0.37.1b5)",
@@ -13728,8 +13249,8 @@
  {
   "name": "board: items not all back taken as undone (0.37.2, R5)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "            undo: async () => { try { await this._undoDelete(items, (x) => rec.idOf(x)); } catch (e) { throw Object.assign(e, { carryOn: true }); } },",
-  "replace": "            undo: async () => { try { await this._undoDelete(items, (x) => rec.idOf(x)); } catch (e) { this._toast(errText(e)); } },",
+  "find": "            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { throw Object.assign(e, { carryOn: true }); } },",
+  "replace": "            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { this._toast(errText(e)); } },",
   "suite": "board-regress",
   "only": "0\\.37\\.2 a function deleted with an item, its Undo",
   "expect": "0.37.2 \\(R5\\) Undo refused for the item"
@@ -15320,5 +14841,56 @@
   "suite": "board-regress",
   "expect": "0.38.0 changed since it was looked over",
   "only": "0.38.0 Put back by the integration"
+ },
+ {
+  "name": "switch: Undo of a delete puts back the old label ids, not the new (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "                    \"labels\": [x for x in (ids.get(lab, lab) for lab in ent.get(\"labels\") or [])",
+  "replace": "                    \"labels\": [x for x in (lab for lab in ent.get(\"labels\") or [])",
+  "suite": "backend",
+  "expect": "test_one_item_deleted_with_a_copy_and_made_again_by_undo"
+ },
+ {
+  "name": "switch: a form helper deleted with no copy of its settings (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "        if e.get(\"config_entry_id\") in entries:",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_a_helper_set_up_through_a_form_is_deleted_with_a_copy_of_its_settings"
+ },
+ {
+  "name": "switch: a deleted item made again without its registry settings (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "                    **{f: ent.get(f) for f in (\"entity_id\", \"platform\", \"unique_id\", \"name\", \"icon\", \"area_id\")},",
+  "replace": "                    **{f: ent.get(f) for f in (\"entity_id\", \"platform\", \"unique_id\")},",
+  "suite": "backend",
+  "expect": "test_one_item_deleted_with_a_copy_and_made_again_by_undo"
+ },
+ {
+  "name": "undo delete: the ids made again aren't sent (0.38.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (n && n !== x) ids[x] = n;",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0 a function deleted with its items",
+  "expect": "0.38.0 undone: the automation made again"
+ },
+ {
+  "name": "delete: the copy's cause isn't the function (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "          const cause = p.cause || o.cause || 'item', label = p.label || o.label || null;",
+  "replace": "          const cause = 'item', label = p.label || o.label || null;",
+  "suite": "board-regress",
+  "only": "0.38.0 a function deleted with its items",
+  "expect": "0.38.0 deleted by the integration, a copy kept first"
+ },
+ {
+  "name": "undo delete: a made-again item's settings refused is said nowhere (0.38.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "undo: async () => { const said = await this._undoDelete(done); if (said && def.say) def.say(said); },",
+  "replace": "undo: async () => { await this._undoDelete(done); },",
+  "suite": "board-regress",
+  "only": "0\\.37\\.1 a fourth review: an Undo that made",
+  "expect": "0.37.1 a fourth review \\(11\\): made again with its labels refused"
  }
 ]

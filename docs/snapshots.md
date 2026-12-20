@@ -67,7 +67,7 @@ part way: the second of three saves refused, an answer that never came, a browse
 done is in the step; the message says what wasn't, with **Undo** beside it. Should a tool lose track of its own
 changes altogether, the board makes the step itself after a few seconds ("Changes that stopped part way").
 
-**Undo and Redo of a delete** find the item by what it is, never by its entity ID. If Home Assistant refuses to make
+**Undo and Redo of a delete** find the item by what it is, never by its entity ID. The integration deletes it and keeps a copy first, and Undo makes it again from that copy, in one piece of work inside Home Assistant. If Home Assistant refuses to make
 it again, Undo says which and stays, to try again ("Not put back: …"); nothing is said to be undone that isn't back.
 Redo deletes only what Undo put back, and only while it is as Undo left it: renamed since, edited, or with another
 automation at its old entity ID, Redo asks first, and **Redo anyway** still deletes only the item itself, wherever it

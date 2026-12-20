@@ -27,6 +27,8 @@ const hash = (text) => { let h1 = 0x811c9dc5, h2 = 0x01000193; for (let i = 0; i
 
 class Engine {
   constructor(fake) { this.f = fake; }
+  // a write as the board's own would reach the fake (fake._handle): a test's faults and gates, and its count of calls
+  call(kind, m) { return this.f._handle(null, { kind, m }); }
   get fn() { return (this.f.vfn = this.f.vfn || {}); }
   fnOf(label) { return Object.assign({ extra: 'park' }, this.fn[label] || {}); }
   parking() { return Object.fromEntries(Object.entries(this.fn).filter(([, v]) => v.park).map(([l, v]) => [v.park, l])); }
@@ -265,14 +267,24 @@ class Engine {
   async keep(k, label, cause) {
     const d = dom(k), e = this.ent(k) || {}, st = this.f.states.get(k);
     let item, kind = d, key;
+    // (0.38.0) a helper set up through a form: its settings kept, and the entry removed (it can't be made again here)
+    const entry = e.config_entry_id && (this.f.helperEntries || []).find((x) => x.entry_id === e.config_entry_id);
+    if (entry) {
+      const rec = { id: crypto.randomBytes(16).toString('hex'), at: this.f._now(), by: this.f.owner().name, cause, label: label || null, kind: 'entry', key: 'entry:' + entry.entry_id, name: this.nameOf(k), entity_id: k, item: { domain: entry.domain, title: entry.title, options: clone(entry.options || {}), entities: this.ents().filter((x) => x.config_entry_id === entry.entry_id).map((x) => x.entity_id).sort() }, entity: clone(e), state: st ? { state: st.state } : null };
+      rec.size = Buffer.byteLength(JSON.stringify(rec));
+      if (this.f.keptFull) throw HAError('kept_full', 'No room to keep a copy of what would be deleted: throw some kept copies away first');
+      (this.f.kept = this.f.kept || []).push(rec);
+      await this.call('api', { method: 'DELETE', path: `config/config_entries/entry/${entry.entry_id}` });
+      return rec.id;
+    }
     if (CONFIG.has(d)) { const cfg0 = d === 'automation' ? await this.liveCfg(d, k) : null, cid = d === 'automation' ? cfg0 && cfg0.id : e.unique_id || k.slice(7), cfg = await this.stored(d, cid); if (!cfg) throw HAError('invalid', 'It is set up in YAML, so it can\'t be deleted here'); item = { dom: d, entity_id: k, id: String(cid), cfg }; key = d + ':' + k; }
     else { const cfg = await this.helper(d, e.unique_id); if (!cfg) throw HAError('invalid', 'It is set up in YAML, so it can\'t be deleted here'); item = { dom: d, id: String(e.unique_id), cfg, entity_id: k }; kind = 'helper'; key = `helper:${d}:${e.unique_id}`; }
     const rec = { id: crypto.randomBytes(16).toString('hex'), at: this.f._now(), by: this.f.owner().name, cause, label: label || null, kind, key, name: this.nameOf(k), entity_id: k, item, entity: clone(e), state: st ? { state: st.state, attributes: clone(st.attributes || {}) } : null, on: d === 'automation' ? this.isOn(k) : null };
     rec.size = Buffer.byteLength(JSON.stringify(rec));
     if (this.f.keptFull) throw HAError('kept_full', 'No room to keep a copy of what would be deleted: throw some kept copies away first');
     (this.f.kept = this.f.kept || []).push(rec);
-    if (CONFIG.has(d)) await this.f.api('DELETE', `config/${d}/config/${encodeURIComponent(item.id)}`);
-    else await this.f.ws({ type: d + '/delete', [d + '_id']: item.id });
+    if (CONFIG.has(d)) await this.call('api', { method: 'DELETE', path: `config/${d}/config/${encodeURIComponent(item.id)}` });
+    else await this.call('ws', { type: d + '/delete', [d + '_id']: item.id });
     return rec.id;
   }
   async apply(m) {
@@ -392,24 +404,29 @@ class Engine {
     this.f.kept = (this.f.kept || []).filter((r) => !(r.cause === 'yaml' && r.entity_id === k)).concat([rec]);
     return { kept: rec.id, name: rec.name, id: cid };
   }
-  async restoreKept(kid) {
+  async restoreKept(kid, ids = {}) {
     const rec = (this.f.kept || []).find((r) => r.id === kid);
     if (!rec) throw HAError('not_found', 'No such copy');
+    if (rec.kind === 'entry') throw HAError('manual', 'A helper set up through a form can\'t be made again here: its settings are in the copy, to set it up again in Home Assistant');
     const it = rec.item, d = it.dom;
     // (still running from YAML: making it again would be two under one id)
     if (rec.kind !== 'helper' && rec.entity_id && !(await this.stored(d, it.id)) && await this.liveCfg(d, rec.entity_id)) throw HAError('yaml_there', 'It is still set up in YAML: take it out of your YAML file and reload, then make it again from the copy');
     if (rec.kind === 'helper' ? await this.helper(d, it.id) : await this.stored(d, it.id)) throw HAError('taken', 'Something is there under its id again, so the copy wasn\'t put over it');
     let uid = it.id;
-    if (rec.kind === 'helper') uid = String((await this.f.ws(Object.assign({ type: d + '/create' }, it.cfg))).id);
-    else await this.f.api('POST', `config/${d}/config/${encodeURIComponent(it.id)}`, it.cfg);
+    if (rec.kind === 'helper') uid = String((await this.call('ws', Object.assign({ type: d + '/create' }, it.cfg))).id);
+    else await this.call('api', { method: 'POST', path: `config/${d}/config/${encodeURIComponent(it.id)}`, body: it.cfg });
     const e = this.ents().find((x) => dom(x.entity_id) === d && String(x.unique_id) === String(uid));
     let id = e ? e.entity_id : null;
     if (id && rec.entity_id && id !== rec.entity_id && !this.has(rec.entity_id)) { await this.f.ws({ type: 'config/entity_registry/update', entity_id: id, new_entity_id: rec.entity_id }); id = rec.entity_id; }
-    if (id && rec.entity) await this.f.ws({ type: 'config/entity_registry/update', entity_id: id, name: rec.entity.name || null, icon: rec.entity.icon || null, area_id: rec.entity.area_id || null, labels: (rec.entity.labels || []).filter((l) => this.f.labels.some((x) => x.label_id === l)) });
+    // (its labels and categories: one made again under a new id since, the new one; one that is gone, left off)
+    const cats = Object.fromEntries(Object.entries((rec.entity && rec.entity.categories) || {}).map(([sc, c]) => [sc, ids[c] || c]).filter(([sc, c]) => (this.f.categories[sc] || []).some((x) => x.category_id === c)));
+    // (its settings refused: it is back all the same, said in a row, and the copy stays kept, as the integration does)
+    const rows = [];
+    if (id && rec.entity) await this.call('ws', Object.assign({ type: 'config/entity_registry/update', entity_id: id, name: rec.entity.name || null, icon: rec.entity.icon || null, area_id: rec.entity.area_id || null, labels: (rec.entity.labels || []).map((l) => ids[l] || l).filter((l) => this.f.labels.some((x) => x.label_id === l)) }, Object.keys(cats).length ? { categories: cats } : {})).catch((e) => { rows.push({ key: 'entity:' + id, name: rec.name, kind: 'entity', state: 'not', why: (e && e.message) || String(e), code: (e && e.code) || null, note: '', needs: [], id: null, now: null }); });
     if (id && rec.state && VALUES.has(d)) await this.f.setState(id, rec.state.state, (this.f.states.get(id) || {}).attributes);
     if (id && d === 'automation' && rec.on === false) await this.f.service('automation', 'turn_off', { entity_id: id });
-    this.f.kept = this.f.kept.filter((r) => r.id !== kid);
-    return { ok: !!id, entity_id: id, was: rec.entity_id, rows: [], notes: [] };
+    if (id && !rows.length) this.f.kept = this.f.kept.filter((r) => r.id !== kid);
+    return { ok: !!id && !rows.length, entity_id: id, was: rec.entity_id, rows, notes: [] };
   }
 }
 
@@ -445,7 +462,9 @@ async function engine(fake, m) {
     case 'kept': fake._admin(); return { kept: (fake.kept || []).filter((r) => m.label == null || r.label === m.label).map((r) => ({ id: r.id, at: r.at, by: r.by, cause: r.cause, label: r.label, kind: r.kind, key: r.key, name: r.name, size: r.size, entity_id: r.entity_id })), room: { count: (fake.kept || []).length, bytes: (fake.kept || []).reduce((n, r) => n + r.size, 0), max_count: 500, max_bytes: 10000000 } };
     case 'kept_get': { fake._admin(); const r = (fake.kept || []).find((x) => x.id === m.kept_id); if (!r) throw HAError('not_found', 'No such copy'); return clone(r); }
     case 'kept_drop': { fake._admin(); gone(); if (!(fake.kept || []).some((x) => x.id === m.kept_id)) throw HAError('not_found', 'No such copy'); fake.kept = fake.kept.filter((x) => x.id !== m.kept_id); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return { ok: true }; }
-    case 'kept_restore': { fake._admin(); gone(); if (fake.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this'); const out = await E.restoreKept(m.kept_id); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return out; }
+    case 'kept_restore': { fake._admin(); gone(); if (fake.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this'); const out = await E.restoreKept(m.kept_id, m.ids || {}); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return out; }
+    // (0.38.0, step 2) the board's Delete: deleted with a copy kept first
+    case 'item_delete': { fake._admin(); gone(); if (fake.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this'); if (!fake.entities.has(m.entity_id) && !fake.states.has(m.entity_id)) throw HAError('invalid', 'It can\'t be deleted here'); const kept = await E.keep(m.entity_id, m.label || null, m.cause); await fake.notifyStore({ what: 'kept', label: m.label || null, client: m.client || '' }); return { kept }; }
     case 'yaml_copy': { fake._admin(); gone(); if (fake.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this'); const out = await E.yamlCopy(m.label, m.entity_id); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return out; }
     default: return undefined;
   }

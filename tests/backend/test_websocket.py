@@ -149,6 +149,7 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/snapshot_plan", "snapshot_id": "x"},
         {"type": "functions_board/snapshot_apply", "snapshot_id": "x", "ticks": {}},
         {"type": "functions_board/snapshot_check", "snapshot_id": "x", "rows": []},
+        {"type": "functions_board/item_delete", "entity_id": "automation.x", "cause": "item"},
     ):
         tried.add(msg["type"])
         await ws.send_json_auto_id(msg)

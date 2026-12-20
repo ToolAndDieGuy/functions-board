@@ -1141,6 +1141,30 @@ class Switch:
             return await self.gw.helper_delete(dom, hid, self.reader.record("helper", f"helper:{dom}:{hid}", {"dom": dom, "id": hid, "cfg": cfg, "entity_id": key}, entity_id=key, cause=cause, by=by, label=label))
         raise Refused("invalid", "It can't be deleted here")
 
+    # ---------- one item deleted, from the board (0.38.0, step 2)
+
+    async def delete_item(self, entity_id: str, *, cause: str, label: str | None = None, by: str = "") -> dict[str, Any]:
+        """Delete an automation, script, scene or helper from Home Assistant, its copy kept first (kept.py): what the
+        board's Delete does, and what its Undo makes again from the copy (`restore_kept`). A helper set up through a
+        form is deleted with a copy of its settings too, though it can't be made again here."""
+        self.gw.ready("full")
+        e = self.reader.ent(entity_id) or {}
+        entries = await self.reader.helper_entries()
+        if e.get("config_entry_id") in entries:
+            entry = entries[e["config_entry_id"]]
+            item = {
+                "domain": entry.domain,
+                "title": entry.title,
+                "data": plain(dict(entry.data)),
+                "options": plain(dict(entry.options)),
+                "entities": sorted(x["entity_id"] for x in self.reader.ents() if x["config_entry_id"] == entry.entry_id),
+            }
+            kid = await self.gw.entry_delete(entry.entry_id, self.reader.record("entry", f"entry:{entry.entry_id}", item, entity_id=entity_id, cause=cause, by=by, label=label))
+        else:
+            kid = await self._delete_piece(entity_id, e, label, cause, by)
+        self._notify({"what": "kept", "label": label})
+        return {"kept": kid}
+
     # ---------- a piece set up in YAML, moved into Home Assistant's own storage
 
     async def yaml_copy(self, label: str | None, entity_id: str, *, by: str = "") -> dict[str, Any]:
@@ -1179,10 +1203,13 @@ class Switch:
 
     # ---------- what was deleted, made again from its kept copy
 
-    async def restore_kept(self, kid: str, *, by: str = "", context: Context | None = None) -> dict[str, Any]:
+    async def restore_kept(self, kid: str, *, by: str = "", context: Context | None = None, ids: dict[str, str] | None = None) -> dict[str, Any]:
         """Make again what the engine deleted, from the copy it kept: its config or settings (a helper under its old
         entity id, while nothing else has it), its registry settings and the labels that are still there, its value,
-        and an automation off when it was off. The copy is let go once all of it is back."""
+        and an automation off when it was off. The copy is let go once all of it is back.
+        ids: labels and categories made again under new ids since it was deleted (a function deleted with its items,
+        undone): {old id: new id}, so it gets its function's label and category back."""
+        ids = ids or {}
         rec = self.kept.get(kid)
         if rec is None:
             raise Refused("not_found", "No such copy")
@@ -1237,8 +1264,8 @@ class Switch:
             if eid and ent and ent.get("platform") and ent.get("unique_id") is not None:
                 target[f"entity:{eid}"] = {
                     **{f: ent.get(f) for f in ("entity_id", "platform", "unique_id", "name", "icon", "area_id")},
-                    "labels": [x for x in ent.get("labels") or [] if labels.async_get_label(x) is not None],
-                    "categories": {s: c for s, c in (ent.get("categories") or {}).items() if c in (cr.async_get(self.hass).categories.get(s) or {})},
+                    "labels": [x for x in (ids.get(lab, lab) for lab in ent.get("labels") or []) if labels.async_get_label(x) is not None],
+                    "categories": {s: c for s, c in ((s, ids.get(c, c)) for s, c in (ent.get("categories") or {}).items()) if c in (cr.async_get(self.hass).categories.get(s) or {})},
                 }
             now: dict[str, Any] = {}
             if eid and (cur := self.reader.ent(eid)) is not None:
