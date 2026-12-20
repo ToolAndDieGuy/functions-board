@@ -268,6 +268,7 @@ export const USES = {
       '_rec', '_renderHeader', '_runFnDelete', '_runItemDelete', '_save', '_scopeOf', '_setEmpty', '_sharedWhy',
       '_snapFresh', '_snapFreshNote', '_tagOf', '_toast', '_undo', '_ws'],
     list: ['_fnName', '_renderList'],
+    parked: ['_parkedKnown', '_parkedRead'],
   },
   health: {
     core: ['_checksOf', '_client', '_closeModal', '_fnsOfKey', '_goTo', '_itemId', '_liveConfig', '_logicIds',

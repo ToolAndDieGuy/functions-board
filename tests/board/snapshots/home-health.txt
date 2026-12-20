@@ -1,4 +1,4 @@
-style {149007 chars, #e59dc32f}
+style {149835 chars, #3ab0de91}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -415,6 +415,8 @@ Related, not in this function. Select it to add it."
                   span.fbn | 1
                 button aria-selected="false" data-act="hh-tab" data-v="runs" role="tab" type="button" | Runs
                   span.fbn | 0
+                button aria-selected="false" data-act="hh-tab" data-v="park" role="tab" type="button" | Parked and kept
+                  span.fbn | 0
               label.hhpick
                 span.srt | Section
                 select.hhsel aria-label="Section" ·value="orph"
@@ -425,6 +427,7 @@ Related, not in this function. Select it to add it."
                   option selected value="orph" | Helpers nothing uses (1)
                   option value="cfg" | Configuration (1)
                   option value="runs" | Runs (0)
+                  option value="park" | Parked and kept (0)
               section.fbsec.hhpanel aria-label="Conflicts" data-key="conf" hidden role="tabpanel"
                 h4 | Conflicts
                   span.hhn | 0
@@ -486,4 +489,13 @@ Related, not in this function. Select it to add it."
                   span.hhn | 0
                 p.vnote | From the last few runs Home Assistant keeps of each automation.
                 p.hhnone.muted | No kept run ended in an error, was skipped, or came too fast.
+              section.fbsec.hhpanel aria-label="Parked and kept" data-key="park" hidden role="tabpanel"
+                h4 | Parked and kept
+                  span.hhn | 0
+                p.vnote | What making a version active parked, by function. A piece no saved version has, or an automation that is on while parked, is marked: nothing will put the first back, and the second runs outside any function.
+                p.hhnone.muted | Nothing is parked.
+                h5.kepth | Kept copies
+                  span.hhn | 0
+                p.vnote | Before the board deletes something from Home Assistant, it keeps a copy. A copy stays until you make it again or throw it away.
+                p.hhnone.muted | No copies are kept.
   div.modal hidden

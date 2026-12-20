@@ -111,6 +111,15 @@ async def test_a_function_saved_and_saved_over_from_the_integrations_own_read(ha
     assert (await home.versions.async_get(home.label, v["id"]))["snapshot"]["items"]["automation.porch_on"]["cfg"]["mode"] == "restart"
     stale = await _ask(ws, type="version_overwrite", label=home.label, version_id=v["id"], expect_at=v["at"])
     assert stale["error"]["code"] == "stale"
+    # the version a function was last saved as is the one it is made from: a new one, then the first saved over again
+    made = lambda: home.versions.active.get(home.label)["id"]  # noqa: E731
+    second = (await _ask(ws, type="version_save", label=home.label, name="Second"))["result"]
+    assert made() == second["id"]
+    assert (await _ask(ws, type="version_overwrite", label=home.label, version_id=v["id"]))["success"]
+    assert made() == v["id"]
+    # ... but a save made on the way to another version (an automatic one) isn't what the function is made from
+    auto = await home.switch.save(home.label, "", auto=True, before="Second")
+    assert auto["auto"] and made() == v["id"]
 
 
 async def test_a_versions_tab_is_told_what_only_the_version_has(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
@@ -223,6 +232,9 @@ async def test_nothing_is_changed_once_the_integration_is_deleted(hass: HomeAssi
         {"type": "parked_delete", "label": home.label, "entity_id": "automation.porch_on"},
         {"type": "kept_drop", "kept_id": "0" * 32},
         {"type": "kept_restore", "kept_id": "0" * 32},
+        {"type": "yaml_copy", "label": home.label, "entity_id": "automation.porch_on"},
+        {"type": "version_save", "label": home.label, "name": "After"},
+        {"type": "version_overwrite", "label": home.label, "version_id": v["id"]},
     ):
         res = await _ask(ws, **msg)
         assert not res["success"] and res["error"]["code"] == "not_set_up", msg

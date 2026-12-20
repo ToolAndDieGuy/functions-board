@@ -71,3 +71,8 @@ The **Show** menu says why it can't read them:
   `.storage/functions_board.nodered`, so every board shows the flows until the next read.
 - Not followed: AppDaemon, pyscript and other code outside Home Assistant's own automations and scripts, and outside
   Node-RED.
+- **Versions don't keep or change flows.** A [version](versions.md#node-red-and-blueprints) of a function that leans
+  on Node-RED keeps and changes only its Home Assistant side: its automations, scripts, helpers and their values. The
+  Versions drawer and the Make active dialog name the flows and say when they have changed since a version was saved
+  (the integration keeps a fingerprint of the summary with each version, never the flows). A version that sets the
+  helpers a flow reads still changes what the flow does.

@@ -76,11 +76,11 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const e1 = await refused(w.engine('functions_board/version_apply', { label: 'garage', version_id: 'v', sig: 's' }));
     const e2 = await refused(w.engine('functions_board/kept_restore', { kept_id: 'k' }));
     check('0.38.0 Organize only: making a version active or making something again is refused, sent nowhere', [e1, e2].every((e) => e && e.code === 'not_allowed') && link.calls.length === 0, link.calls);
-    await w.engine('functions_board/parked_back', { label: 'garage', entity_id: 'automation.a' });
-    check('0.38.0 ... a parked piece put back (a label) goes', link.calls.length === 1 && link.calls[0].args[0].type === 'functions_board/parked_back' && link.calls[0].args[0].entity_id === 'automation.a', link.calls);
+    const e0 = await refused(w.engine('functions_board/parked_back', { label: 'garage', entity_id: 'automation.a' }));
+    check('0.38.0 ... a parked piece put back (a label) goes', !e0 && link.calls.length === 1 && link.calls[0].args[0].type === 'functions_board/parked_back' && link.calls[0].args[0].entity_id === 'automation.a', link.calls);
     mode.full = true;
     await w.engine('functions_board/version_apply', { label: 'garage', version_id: 'v', sig: 's' });
-    check('0.38.0 Full manager: the hook before, then the engine asked; configs and registries held made stale; in the log', order.join() === 'before engine.parked_back,before engine.version_apply' && link.calls[1].args[0].sig === 's'
+    check('0.38.0 Full manager: the hook before, then the engine asked; configs and registries held made stale; in the log', order.join() === 'before engine.parked_back,before engine.version_apply' && !!link.calls[1] && link.calls[1].args[0].sig === 's'
       && changed.includes('cfg:') && changed.includes('reg') && w.log.slice(-1)[0].kind === 'engine.version_apply' && w.log.slice(-1)[0].ok === true, { order, changed, log: w.log });
     const e3 = await refused(w.engine('functions_board/version_save', { label: 'garage', name: 'x' }));
     check('0.38.0 only the engine\'s own changes are asked this way', e3 && e3.code === 'not_allowed' && link.calls.length === 2, e3);

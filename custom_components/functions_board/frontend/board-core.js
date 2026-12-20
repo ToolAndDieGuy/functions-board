@@ -410,7 +410,9 @@ export class FunctionsBoard extends HTMLElement {
       // again), a version made active somewhere else (by another board, or by Home Assistant itself: everything
       // held of the function is read again)
       if (d.what === 'parking' || d.what === 'kept') { this._parkedHeard(d); return; }
-      if (d.what === 'switch') { this._switchHeard(d); return; }
+      // (a switch parks and puts back without a notice for each piece: what is parked is read again after it, on the
+      // board that asked too)
+      if (d.what === 'switch') { this._parkedHeard(d); this._switchHeard(d); return; }
       if (d.what === 'nodered') {
         this._nrTheirs();
         return;
@@ -4224,6 +4226,7 @@ export class FunctionsBoard extends HTMLElement {
         T('lm_promise'),
         T('pause_and_resume_turn_the'),
         T('pq_promise'),
+        T('park_promise'),
         T('missing_promise'),
         T('new_automations_scripts_helpers_and'),
         T('hide_from_board_leaves_the'),
@@ -4231,6 +4234,7 @@ export class FunctionsBoard extends HTMLElement {
       if (full) {
         li.push(T('full_manager_is_on_the'));
         li.push(T('ver_promise_full'));
+        li.push(T('kept_promise'));
         li.push(T('tests_full_manager_a_helper'));
         li.push(T('nb_promise'));
         li.push(T('tune_promise'));
@@ -4757,6 +4761,10 @@ export class FunctionsBoard extends HTMLElement {
       for (const c of d.dropCats ? d.cats : []) {
         try { await rec.registry('category', 'delete', { scope: c.scope, category_id: c.id }, { strip: true, ours }); } catch (e) { catErrs.push(`${c.name || c.id}: ${errText(e)}`); }
       }
+      // (0.38.0) its parking label goes with it: what was parked for the function stays in Home Assistant as it is, in
+      // no function (the dialog says so); Undo makes the label again and puts it back on them, with the function
+      const park = Object.keys(this._sync.parking || {}).find((lid) => this._sync.parking[lid] === label && this._labelMap.has(lid));
+      if (park) { try { await rec.registry('label', 'delete', { label_id: park }, { strip: true, ours: async () => [] }); } catch (e) { catErrs.push(`${(this._labelMap.get(park) || {}).name || park}: ${errText(e)}`); } }
       // 4. the board's own data: off now, back with Undo under the label's new id
       const off = () => { const id = cur(); this._takeOff(id); delete this._data.layouts[id]; this._setChecks(id, []); this._save(); };
       // (0.37.2, a recheck: F3) what is there already (kept by a Redo that found it changed on another board) stays

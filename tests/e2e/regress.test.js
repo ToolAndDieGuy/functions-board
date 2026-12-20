@@ -1147,7 +1147,7 @@ test('0.20.1 Restoring a version keeps an automation renamed since under its new
   const OLD = GARAGE[1], NEW = 'automation.garage_left_open_renamed';
   const before = (await ws(page, { type: 'automation/config', entity_id: OLD })).config;
   // a version saved now, then the automation renamed in Home Assistant and its alias changed
-  const vid = await el(page, async (b, l) => { const snap = await b._verSnapshot(l); const r = await b._ws({ type: 'functions_board/version_save', label: l, name: 'Before rename', desc: '', snapshot: snap, print: '', client: b._client() }); return r && r.id; }, label);
+  const vid = (await ws(page, { type: 'functions_board/version_save', label, name: 'Before rename', desc: '' })).id;
   await ws(page, { type: 'config/entity_registry/update', entity_id: OLD, new_entity_id: NEW });
   await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k] || null, NEW), 10000);
   await api(page, 'POST', `config/automation/config/${before.id}`, Object.assign({}, before, { alias: 'Renamed and edited' }));
@@ -1172,7 +1172,7 @@ test('0.37.1 Restoring a version never writes over another automation that has a
   const label = await openFn(page, /garage/i);
   const OLD = GARAGE[1], NEW = 'automation.garage_left_open_moved';
   const before = (await ws(page, { type: 'automation/config', entity_id: OLD })).config;
-  const vid = await el(page, async (b, l) => { const snap = await b._verSnapshot(l); const r = await b._ws({ type: 'functions_board/version_save', label: l, name: 'Before', desc: '', snapshot: snap, print: '', client: b._client() }); return r && r.id; }, label);
+  const vid = (await ws(page, { type: 'functions_board/version_save', label, name: 'Before', desc: '' })).id;
   await ws(page, { type: 'config/entity_registry/update', entity_id: OLD, new_entity_id: NEW });
   await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k] || null, NEW), 10000);
   await api(page, 'POST', `config/automation/config/${before.id}`, Object.assign({}, before, { alias: 'Moved and edited' }));

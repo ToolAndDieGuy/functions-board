@@ -304,6 +304,8 @@ async def test_go_back_and_automatic_saves_are_numbered_once(hass: HomeAssistant
     await edit_auto(home, "a1", mode="queued")
     res = await home.switch.apply(home.label, first["id"])
     assert res["back"]["name"] == 'Auto-save 1, before "First"'
+    # (its number and what it was saved before, for a board to word its name in its own language)
+    assert (res["back"]["auto"], res["back"]["n"], res["back"]["before"]) == (True, 1, "First")
     await edit_auto(home, "a1", mode="parallel")
     await home.versions.remove(home.label, res["back"]["id"])
     res = await home.switch.apply(home.label, second["id"])

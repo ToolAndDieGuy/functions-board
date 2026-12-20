@@ -81,8 +81,8 @@ disk before it says saved; a rename or a new description is on the disk before i
 
 **Automatic saves.** Before a version is made active, what's there is saved by itself if it isn't a saved version
 already, as "Auto-save 3, before "Winter"": numbered per function (a number is never used twice), named for the
-version it was saved before, and marked **saved on the way**. They are versions like any other, and the oldest give
-way first when a function reaches 50.
+version it was saved before, and marked **saved on the way**. They are versions like any other, counted with the rest toward a function's
+50; when there is no room for a new automatic save, the oldest automatic ones give way to it.
 
 **Going back to an older board.** A version saved by 0.38.0 or later holds more than an older board reads (scenes,
 values, names). Versions saved before stay as they are; one saved since may not open on a release before 0.38.0.
@@ -149,8 +149,8 @@ Before anything is written:
   choose:
   - **Park it** (the default): it leaves the function, an automation is turned off, and it is kept. See
     [Parked pieces](#parked-pieces).
-  - **Take it out of the function, and leave it as it is**: it only loses the function's label.
-  - **Delete from Home Assistant**: the integration keeps a copy first, to make it again from
+  - **Take it out, leave it as it is**: it only loses the function's label.
+  - **Delete it (a copy is kept)**: the integration keeps a copy first, to make it again from
     ([Home health](home-health.md#parked-and-kept) lists the copies). Something that couldn't come back whole from a
     copy (set up in YAML, or through a form) isn't offered Delete, and is parked if asked for anyway. With no room
     left for a copy, nothing is changed.

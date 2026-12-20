@@ -334,6 +334,9 @@ export const functionsPart = {
           else if (imp && imp.ask.length) p.ask = imp.ask.map((u) => this._impactWho(u));
         });
       }
+      // (0.38.0) what a version switch parked for it: not in the function, so not deleted with it; said
+      await this._ha.quiet(this._parkedRead(), 'without it the dialog says nothing of parked pieces, which stay either way', null);
+      const parked = ((this._parkedKnown() || {}).parked || []).filter((x) => x.label === label).map((x) => x.name || x.entity_id);
       if (!still()) return;
       this._pendingDelete = { kind: 'function', label, withItems, plan, cats, ents, devs };
       const box = (L.frames || []).length, notes = (L.notes || []).length;
@@ -342,7 +345,7 @@ export const functionsPart = {
       const catLine = cats.length ? `<label class="chk"><input type="checkbox" data-delcats ${cats.every((c) => c.free) ? 'checked' : ''}>${T('also_delete_the_named', { count: esc(P('n_categories', cats.length)), name: esc(name), cats: esc(cats.map((c) => c.scope === 'helpers' ? 'helpers' : c.scope + 's').join(', ')), extra: cats.some((c) => !c.free) ? T('other_items_are_filed_there') : withItems ? '' : T('only_this_function_s_items') })}</label>` : '';
       m.innerHTML = dialog({ help: 'where-used#before-you-delete',
         icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }),
-        body: `${hold && hold.size ? `<div class="dwarn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('del_recheck_kept', hold.size))}</p></div></div>` : ''}<p class="dtext">${T('deletes_the_label')} <b>${esc(name)}</b>${T('home_assistant_removes_it_from', { n: esc(P('n_items', ents.length + devs.length)), extra: withItems ? '' : T('the_items_themselves_stay_where') })}</p><p class="dtext">${T('deletes_the_board_s_layout', { extra: box ? ', ' + P('n_frames', box) : '', extra2: notes ? ', ' + P('n_notes', notes) : '' })}</p>${withItems ? `<p class="dtext">${T('deletes_these_from_home_assistant')}</p>${items}` : ''}${catLine}<p class="dtext">${withItems && plan.some((p) => p.can && !p.undo) ? T('undo_brings_back_the_function') : T('undo_brings_it_all_back')}</p>`,
+        body: `${hold && hold.size ? `<div class="dwarn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('del_recheck_kept', hold.size))}</p></div></div>` : ''}<p class="dtext">${T('deletes_the_label')} <b>${esc(name)}</b>${T('home_assistant_removes_it_from', { n: esc(P('n_items', ents.length + devs.length)), extra: withItems ? '' : T('the_items_themselves_stay_where') })}</p><p class="dtext">${T('deletes_the_board_s_layout', { extra: box ? ', ' + P('n_frames', box) : '', extra2: notes ? ', ' + P('n_notes', notes) : '' })}</p>${withItems ? `<p class="dtext">${T('deletes_these_from_home_assistant')}</p>${items}` : ''}${catLine}${parked.length ? `<p class="dtext fnparked">${esc(P('fn_del_parked', parked.length, { list: parked.slice(0, 6).join(', ') + (parked.length > 6 ? ' …' : '') }))}</p>` : ''}<p class="dtext">${withItems && plan.some((p) => p.can && !p.undo) ? T('undo_brings_back_the_function') : T('undo_brings_it_all_back')}</p>`,
         foot: (withItems && plan.length ? this._snapFreshNote() : '') + dialogFoot({ primary: { act: 'del-go', text: withItems ? T('delete_function_and_items') : T('delete_function'), kind: 'danger', confirm: true } }),
       });
     },

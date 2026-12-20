@@ -51,7 +51,9 @@ card. A click opens the function. Every function has its card here on a phone to
 ## Not in any function yet
 
 The automations and scripts no function has. It's read a moment after Home shows, and again by itself when you make
-an automation or give one a label, so there's nothing to rescan.
+an automation or give one a label, so there's nothing to rescan. A [parked](versions.md#parked-pieces) piece isn't
+listed: it belongs to the function it is parked for, and is listed there (its Problems) and in
+[Home health](home-health.md#parked-and-kept). Home's card for Home health counts the parked pieces worth a look.
 
 Each row says what it is and what it's wired to:
 

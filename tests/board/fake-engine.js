@@ -348,6 +348,7 @@ class Engine {
     if (!failed.length) { const nowSnap = await this.now(label); (this.f.vactive = this.f.vactive || {})[label] = { id: version.id, print: this.printFor(this.prints(nowSnap), version) }; if (back && back.id && back.id !== version.id) this.fn[label] = Object.assign(this.fnOf(label), { prev: back.id }); }
     [...done].filter((k) => !rows.some((r) => r.vk === k)).forEach((k) => rows.push({ key: 'd:' + k, name: name(k), state: 'done', code: '', why: '', vk: k, data: {} }));
     await this.f.notifyStore({ what: 'versions', label, client: '' });
+    await this.f.notifyStore({ what: 'switch', label, version: m.version_id, ok: !failed.length, by: '', client: '' });
     const out = { ok: !failed.length, active: !failed.length, noted: true, version: plan.version, back: back || null, rows, notes, parked, deleted, ids: newIds, skip, warn: plan.warn };
     return this.f.engine && this.f.engine.apply ? this.f.engine.apply(out, m) || out : out;
   }

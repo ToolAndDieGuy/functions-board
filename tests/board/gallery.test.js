@@ -94,6 +94,7 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'delete function and items': ['_deleteFnDialog', lid, true],
     'Organize only': ['_modeModal'],
     'save a version': ['_verNewDlg'],
+    'move a piece out of YAML': ['_yamlMove', 'automation.garage_left_open', lid],
     'import a check': ['_checkImportDlg'],
     'Explain a template': ['_txOpen', {}],
     'Sandbox': ['_sbxIntro'],

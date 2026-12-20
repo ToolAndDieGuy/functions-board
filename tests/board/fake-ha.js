@@ -807,7 +807,8 @@ class FakeHA {
   }
   async _automationGone(id) {
     const s = [...this.states.values()].find((x) => x.entity_id.startsWith('automation.') && x.attributes.id === id);
-    if (s) { this.states.delete(s.entity_id); this.entities.delete(s.entity_id); }
+    // (its config goes with it: Home Assistant answers automation/config for nothing that isn't there)
+    if (s) { this.states.delete(s.entity_id); this.entities.delete(s.entity_id); delete this.autoByEntity[s.entity_id]; }
     await this.push();
     await this.emit('automation_reloaded', {});
   }

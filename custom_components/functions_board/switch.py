@@ -759,7 +759,7 @@ class Switch:
         back = plan["saved_as"]
         if back is None and not plan["is_active"]:
             saved = await self.save(label, AUTO_NAME.replace("{name}", str(version.get("name") or "")), "", by, auto=True, before=str(version.get("name") or ""))
-            back = {k: saved.get(k) for k in ("id", "name", "auto")}
+            back = {k: saved.get(k) for k in ("id", "name", "auto", "n", "before")}
         by_id = {e["entity_id"]: e for e in self.reader.ents()}
 
         def live_of(k: str) -> str | None:

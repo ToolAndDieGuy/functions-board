@@ -1,5 +1,59 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Versions are the integration's now.** Saving a version and making one active used to be done by the board, in your
+  browser. Both are now done by the integration, inside Home Assistant, so they no longer depend on a page staying
+  open, and Home Assistant itself will be able to ask for them. What you see is the same review, list and result; the
+  rules are stricter in a few places, below.
+- **A version keeps everything the function is.** Besides configs, helper settings, which automations are on and the
+  layout, a version now keeps: its scenes; helpers set up through a form (template, group, threshold and the like);
+  the **value** of each setting (a number, text, dropdown, toggle or date helper that nothing changes by itself);
+  each piece's name, icon, area, category, labels, voice names and whether it is hidden or disabled; and the
+  function's saved checks. It doesn't keep what the function is doing (a counter's count, a running timer, a flag
+  its own automations flip). Compare says these differences too. Versions saved before stay as they are.
+- **Parked.** A piece the version you make active doesn't have is now **parked** by default: it leaves the function,
+  an automation is turned off, and nothing is deleted. A version that has it puts it back by itself. You can still
+  choose, for each piece, to take it out and leave it as it is, or to delete it. Parked pieces are listed in the
+  function's Problems and in Home health (**Parked and kept**), each with the versions that have it, **Put it back**
+  and **Delete**; one that no saved version has, or an automation that is on while parked, is marked.
+- **Deleting keeps a copy.** When a piece is deleted this way, the integration keeps a copy first, and **Make it
+  again** (Home health, Parked and kept) brings it back under the same ID. Before, Delete was refused unless you had
+  saved a version to go back to. What couldn't come back whole from a copy is parked instead of deleted.
+- **What's there is always saved first.** Before a version is made active, what's there is saved by itself when it
+  isn't a saved version already, as "Auto-save 3, before "Winter"". There is no box to tick or forget.
+- **A piece set up in YAML** is never edited, as before, and now there is a way out: **Move … out of YAML** keeps a
+  copy, you take the piece out of your YAML file and reload, and the integration makes it again from the copy in Home
+  Assistant's own storage, as the same automation (same ID, entity, name and labels). From then on versions can
+  change it.
+- **Node-RED and blueprints, said plainly.** Where a function leans on Node-RED flows, the Versions drawer, the Save
+  dialog and the Make active dialog say that a version keeps and changes only the Home Assistant side, and say when
+  the flows have changed since the version was saved. The same for an automation whose blueprint has changed since.
+- **When Home Assistant makes a version active** (the Versions drawer, under the list): what is done with a piece the
+  version doesn't have when nobody is there to choose. It is also what the dialog picks first.
+
+### Changed
+
+- Make active's choices for what the version doesn't have are **Park it**, **Take it out, leave it as it is** and
+  **Delete it (a copy is kept)**; "Turn off" is gone (parking does that, and takes the piece out of the function, so
+  the function is exactly the version). Shared pieces still only leave the function.
+- Deleting a function says which pieces are parked for it. They stay in Home Assistant, in no function; the
+  function's parking label goes with it, and Undo brings both back.
+- The Labels page shows a function's parking label ("*Function* (parked)") as the board's own: it isn't merged,
+  deleted or added to by hand. A renamed function's parking label follows.
+- "Not in any function yet" on Home leaves out parked pieces.
+- A saved version can be up to 2.5 MB (it was 1 MB), since it holds more.
+- The diagnostics file anonymizes what versions now keep: a piece's ID made from its name, a text setting's value,
+  voice names and flow names.
+
+### Fixed
+
+- **Make active:** the list of pieces the version doesn't have could collapse to nothing in a long dialog, leaving its
+  heading with no rows under it.
+- **Make active** listed a YAML piece's differences under "What will change", though YAML pieces are never changed.
+
 ## 0.37.2 (2026-12-19)
 
 ### Fixed

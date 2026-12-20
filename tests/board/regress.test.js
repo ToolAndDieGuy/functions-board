@@ -1127,7 +1127,7 @@ test('0.11.3 versions: a version is made active, never overwritten but by Save; 
   await setAlias('Garage: left open (unsaved)');
   await el(page, (b, id) => b._verRestore(id), bad.id);
   await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
-  check('0.38.0 making another version active with unsaved changes: the dialog says they are saved first, as Auto-save 1, with nothing to tick', /saved first, as "Auto-save 1"/.test(await fbq(page, '.modal .vrdlg .vautosave').innerText()) && !(await fbq(page, '.modal input[name="vbackup"]').count()));
+  check('0.38.0 making another version active with unsaved changes: the dialog says they are saved first, as Auto-save 1, with nothing to tick', /saved first, as "Auto-save 1"/.test(await el(page, (b) => (b._$.modal.querySelector('.vrdlg .vautosave') || {}).textContent || '')) && !(await fbq(page, '.modal input[name="vbackup"]').count()));
   await fbq(page, '.modal [data-act="ver-restore-go"]').click();
   await until(() => el(page, (b) => b._$.modal.hidden || null), 20000);
   await fake.idle(400);
@@ -5344,7 +5344,7 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   const tab = await el(page, (b) => ({ at: location.pathname, sel: (b._$.page.querySelector('.hhtabs [aria-selected="true"]') || {}).dataset, shown: [...b._$.page.querySelectorAll('.hhpanel:not([hidden])')].map((x) => x.dataset.key),
     title: b._$.title.textContent.trim(), tabs: b._$.page.querySelectorAll('.hhtabs [role="tab"]').length, pick: !!b._$.page.querySelector('.hhsel') }));
   check('0.37.0 a count on Home opens Home health on that section: its address, its tab chosen, only its section in sight',
-    tab.at === '/functions/-/health/runs' && tab.sel && tab.sel.v === 'runs' && tab.shown.join() === 'runs' && tab.title === 'Home health' && tab.tabs === 7 && tab.pick, tab);
+    tab.at === '/functions/-/health/runs' && tab.sel && tab.sel.v === 'runs' && tab.shown.join() === 'runs' && tab.title === 'Home health' && tab.tabs === 8 && tab.pick, tab);
   const hist = await page.evaluate(() => history.length);
   await fbq(page, '.page .hhtabs [data-v="orph"]').click();
   await until(() => el(page, (b) => (b._page.parts[0] === 'unused') || null), 5000);
@@ -12067,8 +12067,8 @@ test('0.38.0 Make active: the integration\'s plan in the board\'s words; drawn u
   // done in part: the integration couldn't write one of them
   fake.engine = { fail: { [LEFT]: 'refused by the test' } };
   await fbq(page, '.modal [data-act="ver-restore-go"]').click();
-  await fbq(page, '.modal .resdlg').waitFor({ timeout: 20000 });
-  const part = await resRows(), lead = await fbq(page, '.modal .resdlg').innerText(), toast = await el(page, (b) => b._$.toast.textContent);
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 20000 }).catch(() => null);
+  const part = await resRows(), lead = await el(page, (b) => { const x = b._$.modal.querySelector('.resdlg'); return x ? x.innerText : ''; }), toast = await el(page, (b) => b._$.toast.textContent);
   check('0.38.0 done in part: a list of what wasn\'t done (with why) and what was, the way back named (the automatic save made first), and the version not noted as active',
     JSON.stringify(part['res-not']) === JSON.stringify(['Garage: left open | refused by the test']) && (part['res-done'] || []).some((r) => /Garage: closed/.test(r)) && /To go back, make "Auto-save 1, before "Winter"" active/.test(lead)
     && /was put back in part, with 1 problem/.test(toast) && /isn\'t marked as made from this version/.test(toast) && (await active()).id === v.id && fake.versions[garage].some((x) => x.auto && x.n === 1 && x.before === 'Winter'), { part, lead: lead.slice(0, 300), toast });
@@ -12076,12 +12076,12 @@ test('0.38.0 Make active: the integration\'s plan in the board\'s words; drawn u
   fake.engine = null;
   edit(LEFT, { alias: orig });
   const before = fake.calls.length;
-  await fbq(page, '.modal [data-act="res-check"]').click();
-  const checked = await until(async () => { const r = await resRows(); return !(r['res-not'] || []).length ? r : null; }, 10000).catch(() => null);
+  await fbq(page, '.modal [data-act="res-check"]').click({ timeout: 5000 }).catch(() => null);
+  const checked = await until(async () => { const r = await resRows(); return (r['res-done'] || []).length && !(r['res-not'] || []).length ? r : null; }, 10000).catch(() => null);
   const since = fake.calls.slice(before), asked = since.filter((c) => c.kind === 'ws').map((c) => c.type);
   check('0.38.0 Check again asks the integration to read (the rows as it handed them out), and the list follows its answer; the board itself writes nothing', !!checked && (checked['res-done'] || []).some((r) => /Garage: left open/.test(r)) && asked.includes('functions_board/version_check')
     && !since.some((c) => c.kind === 'service' || (c.kind === 'api' && c.method !== 'GET') || /version_apply|registry\/update$|\/(create|delete)$/.test(c.type || '')), { checked, asked });
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click({ timeout: 5000 }).catch(() => null);
   // the toast's Undo: the review of the automatic save
   await el(page, (b) => { const u = [...b._$.toast.querySelectorAll('button')].find((x) => /Undo/.test(x.textContent)); if (u) u.click(); });
   const undo = await until(() => el(page, (b) => { const d = b._$.modal.querySelector('.vrdlg'); return d ? d.innerText : null; }), 10000).catch(() => null);
@@ -12146,39 +12146,54 @@ test('0.38.0 Versions: a refusal by the integration is said in the board\'s word
   await ctx.close();
 });
 
+// (FB_SHOTS=1: a picture of what's on the page, wide and at a phone's width, to look at)
+const look = async (page, name) => {
+  if (!process.env.FB_SHOTS) return;
+  const was = page.viewportSize();
+  for (const [w, h, tag] of [[1280, 800, 'wide'], [412, 800, 'phone']]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); await page.screenshot({ path: `/tmp/look-${name}-${tag}.png` }); }
+  await page.setViewportSize(was);
+  await page.waitForTimeout(350);
+};
+
 // (0.38.0) a function with two pieces a saved version doesn't have, that version made active with each parked
 const parkedSetup = async (browser, fake) => {
   const S = await verSetup(browser, fake), { page, garage, fresh } = S;
   const v = await S.saveVer('Winter');
   await addPiece(page, fake, 'automation.fb_extra', { alias: 'Extra automation', triggers: [], actions: [] }, [garage]);
-  await addPiece(page, fake, 'script.fb_extra', { alias: 'Extra script', sequence: [] }, [garage]);
+  await addPiece(page, fake, 'script.fb_spare', { alias: 'Extra script', sequence: [] }, [garage]);
   await fresh();
   await el(page, (b, id) => b._verRestore(id), v.id);
-  await fbq(page, '.modal .vrdlg select.vextra').first().waitFor({ timeout: 15000 });
+  await fbq(page, '.modal .vrdlg [data-act="ver-restore-go"]').waitFor({ timeout: 15000 });
+  // (how much room the rows to choose from have, in a dialog long enough to scroll)
+  const listH = await el(page, (b) => { const l = b._$.modal.querySelector('.vrdlg .vaddlist'); return l ? Math.round(l.getBoundingClientRect().height) : -1; });
+  await look(page, 'makeactive');
+  if (process.env.FB_SHOTS) { await el(page, (b) => b._$.modal.querySelectorAll('*').forEach((x) => { if (x.scrollHeight > x.clientHeight + 4) x.scrollTop = x.scrollHeight; })); await look(page, 'makeactive-end'); }
   await fbq(page, '.modal [data-act="ver-restore-go"]').click();
   await until(() => el(page, (b) => b._$.modal.hidden || null), 20000);
   await fake.idle(300);
   const park = Object.keys(fake._engine.parking())[0];
   const pkRows = (sel) => el(page, (b, q) => [...b.shadowRoot.querySelectorAll(q + ' .pkrow')].map((r) => ({ name: r.querySelector('.fbrt').textContent, sub: (r.querySelector('.fbrs') || {}).textContent || '', flag: r.classList.contains('flag'), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act + (x.disabled ? '(off)' : '')) })), sel);
-  return Object.assign(S, { v, park, pkRows });
+  return Object.assign(S, { v, park, pkRows, listH });
 };
 
 test('0.38.0 Parked: a function\'s Problems lists what its active version doesn\'t have, with the versions that have each; Put it back; Delete keeps a copy and Undo makes it again', async ({ browser, fake }) => {
-  const { ctx, page, garage, park, pkRows } = await parkedSetup(browser, fake);
+  const { ctx, page, garage, park, pkRows, listH } = await parkedSetup(browser, fake);
   const labelsOf = (id) => ((fake.entities.get(id) || {}).labels || []);
+  check('0.38.0 the rows to choose from, one for each piece the version doesn\'t have, are there to see: their list doesn\'t collapse in a dialog long enough to scroll', listH >= 60, listH);
   check('0.38.0 made active with nothing chosen: what the version doesn\'t have is parked (out of the function, under its parking label, the automation off), not deleted',
-    !!park && labelsOf('automation.fb_extra').join() === park && labelsOf('script.fb_extra').join() === park && fake.states.get('automation.fb_extra').state === 'off' && !(fake.kept || []).length, { park, a: labelsOf('automation.fb_extra') });
-  check('0.38.0 ... and a parked piece is not on the function\'s board, nor in what it counts', await el(page, (b) => !b._model.nodes.has('automation.fb_extra') && !b._model.nodes.has('script.fb_extra')));
+    !!park && labelsOf('automation.fb_extra').join() === park && labelsOf('script.fb_spare').join() === park && fake.states.get('automation.fb_extra').state === 'off' && !(fake.kept || []).length, { park, a: labelsOf('automation.fb_extra') });
+  check('0.38.0 ... and a parked piece is not on the function\'s board, nor in what it counts', await el(page, (b) => !b._model.nodes.has('automation.fb_extra') && !b._model.nodes.has('script.fb_spare')));
   await el(page, (b) => b._openProblems());
-  await fbq(page, '.drawer .ppark .pkrow').first().waitFor({ timeout: 10000 });
+  await fbq(page, '.drawer .ppark .pkrow').first().waitFor({ timeout: 10000 }).catch(() => null);
   let rows = await pkRows('.drawer .ppark');
+  await look(page, 'problems-parked');
   check('0.38.0 the function\'s Problems has a Parked section: each piece with the saved versions that have it (here the automatic save made before the switch), Put it back and Delete',
     rows.length === 2 && rows.every((r) => /In: Auto-save 1, before "Winter"/.test(r.sub) && !r.flag && r.acts.join() === 'park-back,park-del') && rows.map((r) => r.name).sort().join() === 'Extra automation,Extra script', rows);
   // no saved version has it any more, and someone turned the parked automation on: both worth a look
   fake.versions[garage] = fake.versions[garage].filter((x) => !x.auto);
   await fake.service('automation', 'turn_on', { entity_id: 'automation.fb_extra' });
   await fake.notifyStore({ what: 'parking', label: garage, client: '' });
-  rows = await until(async () => { const r = await pkRows('.drawer .ppark'); return r.length === 2 && r.every((x) => x.flag) ? r : null; }, 10000).catch(() => pkRows('.drawer .ppark'));
+  rows = (await until(async () => { const r = await pkRows('.drawer .ppark'); return r.length === 2 && r.every((x) => x.flag) ? r : null; }, 10000).catch(() => null)) || await pkRows('.drawer .ppark');
   check('0.38.0 a piece no saved version has is marked (nothing will put it back), and so is an automation that is on while parked; the list follows the integration\'s notice',
     rows.length === 2 && rows.every((r) => r.flag && /No saved version has it/.test(r.sub)) && /It is on/.test(rows.find((r) => r.name === 'Extra automation').sub) && !/It is on/.test(rows.find((r) => r.name === 'Extra script').sub), rows);
   // Put it back: into the function as it is
@@ -12188,16 +12203,16 @@ test('0.38.0 Parked: a function\'s Problems lists what its active version doesn\
   check('0.38.0 Put it back: asked of the integration through the gateway; the piece has the function\'s label again and not the parking one, and leaves the list',
     !!back && labelsOf('automation.fb_extra').join() === garage && fake.calls.some((c) => c.type === 'functions_board/parked_back' && c.msg.entity_id === 'automation.fb_extra') && (await pkRows('.drawer .ppark')).length === 1, { back, labels: labelsOf('automation.fb_extra') });
   // Delete: asked in the row, a copy kept first
-  await fbq(page, '.drawer .ppark [data-act="park-del"][data-id="script.fb_extra"]').click();
+  await fbq(page, '.drawer .ppark [data-act="park-del"][data-id="script.fb_spare"]').click();
   const asking = await until(async () => { const r = await pkRows('.drawer .ppark'); return r[0] && r[0].acts.includes('park-del-go') ? r[0] : null; }, 5000).catch(() => null);
-  check('0.38.0 Delete asks in the row first, saying a copy is kept; nothing is deleted yet', !!asking && /A copy is kept/.test(asking.sub) && fake.entities.has('script.fb_extra'), asking);
+  check('0.38.0 Delete asks in the row first, saying a copy is kept; nothing is deleted yet', !!asking && /A copy is kept/.test(asking.sub) && fake.entities.has('script.fb_spare'), asking);
   await fbq(page, '.drawer .ppark [data-act="park-del-go"]').click();
   const gone = await toastSaid(page, /Extra script was deleted\. A copy is kept/);
-  check('0.38.0 ... then it is deleted from Home Assistant with a copy kept, and the section goes when nothing is parked', !!gone && !fake.entities.has('script.fb_extra') && (fake.kept || []).length === 1 && fake.kept[0].cause === 'park'
+  check('0.38.0 ... then it is deleted from Home Assistant with a copy kept, and the section goes when nothing is parked', !!gone && !fake.entities.has('script.fb_spare') && (fake.kept || []).length === 1 && fake.kept[0].cause === 'park'
     && !(await fbq(page, '.drawer .ppark').count()), { gone, kept: (fake.kept || []).map((k) => k.entity_id) });
   await el(page, (b) => { const u = [...b._$.toast.querySelectorAll('button')].find((x) => /Undo/.test(x.textContent)); if (u) u.click(); });
   const again = await toastSaid(page, /Extra script was made again/);
-  check('0.38.0 the toast\'s Undo makes it again from the copy (parked, as it was), and the copy is let go', !!again && fake.entities.has('script.fb_extra') && labelsOf('script.fb_extra').join() === park && !(fake.kept || []).length, { again, labels: labelsOf('script.fb_extra') });
+  check('0.38.0 the toast\'s Undo makes it again from the copy (parked, as it was), and the copy is let go', !!again && fake.entities.has('script.fb_spare') && labelsOf('script.fb_spare').join() === park && !(fake.kept || []).length, { again, labels: labelsOf('script.fb_spare') });
   check('0.38.0 Parked in Problems: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -12207,10 +12222,11 @@ test('0.38.0 Home health: Parked and kept lists every function\'s parked pieces 
   fake.versions[garage] = fake.versions[garage].filter((x) => !x.auto);   // (no saved version has them now: worth a look)
   // a copy kept of something deleted earlier
   await ws(page, { type: 'functions_board/kept' });
-  await el(page, (b, l) => b._w.engine('functions_board/parked_delete', { label: l, entity_id: 'script.fb_extra' }), garage);
+  await el(page, (b, l) => b._w.engine('functions_board/parked_delete', { label: l, entity_id: 'script.fb_spare' }), garage);
   await el(page, (b) => b._showPage({ page: 'health', parts: ['parked'] }));
   await fbq(page, '.page .hhpanel:not([hidden]) .pkrow').first().waitFor({ timeout: 20000 });
   const rows = await pkRows('.page .hhpanel:not([hidden])');
+  await look(page, 'health-parked');
   const tab = await el(page, (b) => { const t = b._$.page.querySelector('.hhtabs [data-v="park"]'); return t ? { on: t.getAttribute('aria-selected'), text: t.textContent } : null; });
   check('0.38.0 Home health has a Parked and kept section at its own address: a parked piece with whose it is and why it is marked, and the kept copy with why it was kept',
     !!tab && tab.on === 'true' && /Parked and kept/.test(tab.text) && /1$/.test(tab.text.trim()) && rows.length === 2
@@ -12219,10 +12235,10 @@ test('0.38.0 Home health: Parked and kept lists every function\'s parked pieces 
     && /1 of 500 copies/.test(await fbq(page, '.page .hhpanel:not([hidden]) .keptroom').innerText()), { tab, rows });
   // thrown away: asked in the row, then gone for good
   await fbq(page, '.page .hhpanel:not([hidden]) [data-act="kept-drop"]').click();
-  await fbq(page, '.page .hhpanel:not([hidden]) [data-act="kept-drop-go"]').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .hhpanel:not([hidden]) [data-act="kept-drop-go"]').waitFor({ timeout: 5000 }).catch(() => null);
   check('0.38.0 Throw away asks in the row first', (fake.kept || []).length === 1 && /can\'t be made again after that/.test((await pkRows('.page .hhpanel:not([hidden])'))[1].sub));
-  await fbq(page, '.page .hhpanel:not([hidden]) [data-act="kept-drop-go"]').click();
-  await toastSaid(page, /The copy of Extra script was thrown away/);
+  await fbq(page, '.page .hhpanel:not([hidden]) [data-act="kept-drop-go"]').click({ timeout: 3000 }).catch(() => null);
+  await toastSaid(page, /The copy of Extra script was thrown away/, 5000);
   check('0.38.0 ... and then the copy is gone, and the list says no copies are kept', !(fake.kept || []).length && /No copies are kept/.test(await fbq(page, '.page .hhpanel:not([hidden])').innerText()));
   // Organize only: a parked piece can be put back (a label), not deleted
   await setMode(page, 'organise');
@@ -12231,9 +12247,9 @@ test('0.38.0 Home health: Parked and kept lists every function\'s parked pieces 
   await setMode(page, 'full');
   // Home: counted as something to look at, and not offered a function
   await el(page, (b) => { b._hhSum = null; b._loose = null; b._showPage({ page: 'home', parts: [] }); });
-  const look = await until(() => el(page, (b) => { const t = [...b._$.page.querySelectorAll('.hlks .hlk')].map((x) => x.textContent); return t.some((x) => /parked/.test(x)) ? t : null; }), 20000).catch(() => null);
+  const homeSays = await until(() => el(page, (b) => { const t = [...b._$.page.querySelectorAll('.hlks .hlk')].map((x) => x.textContent); return t.some((x) => /parked/.test(x)) ? t : null; }), 20000).catch(() => null);
   const loose = await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy ? b._loose.list.map((x) => x.id) : null)), 20000).catch(() => null);
-  check('0.38.0 Home counts the parked piece worth a look, with a way to it; and a parked automation is not listed under "Not in any function yet"', !!look && look.some((x) => /1 parked piece to look at/.test(x)) && Array.isArray(loose) && !loose.includes('automation.fb_extra'), { look, loose });
+  check('0.38.0 Home counts the parked piece worth a look, with a way to it; and a parked automation is not listed under "Not in any function yet"', !!homeSays && homeSays.some((x) => /1 parked piece to look at/.test(x)) && Array.isArray(loose) && !loose.includes('automation.fb_extra'), { homeSays, loose });
   // Labels: the parking label is the board's own
   await el(page, (b) => b._showPage({ page: 'labels', parts: [] }));
   await fbq(page, `.page [data-lid="${park}"]`).first().waitFor({ timeout: 15000 });
@@ -12260,15 +12276,27 @@ test('0.38.0 A piece set up in YAML: the review says it stays as it is and offer
   fake.autoByEntity[Y] = { id: 'yaml1', alias: 'By hand', triggers: [], actions: [] };
   await fake.setState(Y, 'on', { friendly_name: 'By hand', id: 'yaml1', last_triggered: null, mode: 'single', current: 0 });
   await fresh();
+  // saving says what a version of this function can't change
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 10000 });
+  await el(page, (b) => b._renderVersions(true));
+  await el(page, (b) => b._verNewDlg());
+  const keeps = await el(page, (b) => { const x = b._$.modal.querySelector('.vkeeps'); return x ? x.textContent : null; });
+  await look(page, 'save-keeps');
+  check('0.38.0 saving a version says what it can\'t change back: the pieces set up in YAML, by name', /are set up in YAML: .*By hand\. The board never edits YAML, so a version can't change them back\./.test(keeps || ''), keeps);
+  await el(page, (b) => b._closeModal());
   const v = await saveVer('With the YAML one');
   fake.autoByEntity[Y] = Object.assign({}, fake.autoByEntity[Y], { mode: 'queued' });   // (edited in the file since)
   await fresh();
   await el(page, (b, id) => b._verRestore(id), v.id);
-  await fbq(page, '.modal .vrdlg .vymoves [data-act="yaml-move"]').waitFor({ timeout: 15000 });
+  await fbq(page, '.modal .vrdlg [data-act="ver-restore-go"]').waitFor({ timeout: 15000 });
   const said = (await fbq(page, '.modal .vrdlg').innerText()).replace(/\s+/g, ' ');
+  await look(page, 'makeactive-yaml');
   check('0.38.0 the review says a YAML piece that differs stays as it is (the board never edits YAML), and offers to move it out', /Set up in YAML and not as the version has it\. The board never edits YAML, so it stays as it is now: By hand\./.test(said) && /Move By hand out of YAML/.test(said), said.slice(0, 700));
-  await fbq(page, '.modal .vrdlg .vymoves [data-act="yaml-move"]').click();
+  check('0.38.0 ... and its differences aren\'t listed under What will change: nothing of it will', !/What will change/.test(said) && !/Run mode changed/.test(said), said.slice(0, 700));
+  await fbq(page, '.modal .vrdlg .vymoves [data-act="yaml-move"]').click({ timeout: 5000 }).catch(() => null);
   await fbq(page, '.modal .ymdlg [data-act="yaml-copy"]').waitFor({ timeout: 10000 });
+  await look(page, 'yaml-move');
   const steps0 = await el(page, (b) => ({ make: b._$.modal.querySelector('[data-act="yaml-make"]').disabled, n: b._$.modal.querySelectorAll('.ymstep').length }));
   await fbq(page, '.modal .ymdlg [data-act="yaml-copy"]').click();
   await until(() => el(page, (b) => /A copy of it is kept/.test(b._$.modal.textContent) || null), 10000).catch(() => null);
@@ -12289,11 +12317,10 @@ test('0.38.0 A piece set up in YAML: the review says it stays as it is and offer
   await ctx.close();
 });
 
-test('0.38.0 which automations a version says were on goes by who each is: one renamed since counts where it is now, whatever has its old entity id', async ({ browser, fake }) => {
-  const { ctx, page, garage, LEFT, fresh, saveVer } = await verSetup(browser, fake);
+test('0.38.0 which automations a version says were on goes by who each is: one renamed since is switched where it is now, never whatever has its old entity id', async ({ browser, fake }) => {
+  const { ctx, page, LEFT, fresh, saveVer } = await verSetup(browser, fake);
   await saveVer('As it is');
   // renamed since; and another automation, off, has its old entity id now (not in the function)
-  await ws(page, { type: 'config/entity_registry/get', entity_id: LEFT });
   const e = fake.entities.get(LEFT), st = fake.states.get(LEFT), NEW = 'automation.garage_left_open_renamed';
   fake.entities.delete(LEFT); fake.entities.set(NEW, Object.assign({}, e, { entity_id: NEW }));
   fake.states.delete(LEFT); fake.states.set(NEW, Object.assign({}, st, { entity_id: NEW }));
@@ -12303,11 +12330,64 @@ test('0.38.0 which automations a version says were on goes by who each is: one r
   await fake.service('automation', 'turn_off', { entity_id: LEFT });
   await el(page, (b) => b._loadRegistries());
   await fresh();
-  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
-  await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 10000 });
-  await el(page, (b) => b._renderVersions(true));
-  const top = await el(page, (b) => { const r = b._$.drawer.querySelector('.vlist .vrow.top'); return r ? { text: r.textContent, onoff: !!r.querySelector('.vonoff') } : null; });
-  check('0.38.0 a saved automation renamed since is on as the version has it where it is now: no "on and off differ" line, though another automation, off, has its old entity id', !!top && !top.onoff, top);
+  await el(page, (b, l) => b._open(l, true), await el(page, (b) => b._data.ui.current));
+  // the renamed one turned off: the toolbar goes by the version the function was saved as
+  await fake.service('automation', 'turn_off', { entity_id: NEW });
+  const s = await until(() => el(page, (b) => { const x = b._onNow(); return x && x.ref && x.ref.on ? { state: x.state, toRef: x.toRef, added: x.added } : null; }), 15000).catch(() => null);
+  check('0.38.0 an automation renamed since the version was saved is the version\'s own where it is now: it is what the toolbar offers to turn on again, nothing counts as added since, and what has its old entity id isn\'t asked about',
+    !!s && s.state === 'partly' && JSON.stringify(s.toRef) === JSON.stringify({ on: [NEW], off: [] }) && s.added === 0, s);
+  await el(page, (b) => b._onDo('ref'));
+  await until(() => (fake.states.get(NEW).state === 'on' ? true : null), 10000).catch(() => null);
+  check('0.38.0 ... and as the version has them turns that one on, and never the other automation that has its old entity id', fake.states.get(NEW).state === 'on' && fake.states.get(LEFT).state === 'off', { renamed: fake.states.get(NEW).state, other: fake.states.get(LEFT).state });
+  check('0.38.0 on and off by who each is: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.38.0 Deleting a function: what is parked for it is said and stays in Home Assistant; its parking label goes with it, and comes back with Undo', async ({ browser, fake }) => {
+  const { ctx, page, garage, park } = await parkedSetup(browser, fake);
+  const labelsOf = (id) => ((fake.entities.get(id) || {}).labels || []);
+  await el(page, (b, l) => b._deleteFnDialog(l, false), garage);
+  await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 20000 });
+  const said = await el(page, (b) => { const x = b._$.modal.querySelector('.fnparked'); return x ? x.textContent : null; });
+  check('0.38.0 the dialog says which pieces are parked for the function, that they are not deleted, and that the parking label goes',
+    /^2 pieces are parked for this function: .*Extra automation.*They aren't deleted: they stay in Home Assistant as they are, in no function\. The function's parking label goes with it\.$/.test(said || '') && /Extra script/.test(said), said);
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await toastSaid(page, /Deleted Garage/);
+  await fake.idle(300);
+  check('0.38.0 deleted: the function\'s label and its parking label are gone, the parked pieces are still in Home Assistant with neither, the automation still off',
+    !fake.labels.some((l) => l.label_id === garage || l.label_id === park) && fake.entities.has('automation.fb_extra') && fake.entities.has('script.fb_spare') && !labelsOf('automation.fb_extra').length && !labelsOf('script.fb_spare').length
+    && fake.states.get('automation.fb_extra').state === 'off', { labels: fake.labels.map((l) => l.label_id), a: labelsOf('automation.fb_extra') });
+  await el(page, (b) => b._undo());
+  await until(() => (fake.labels.some((l) => l.name === 'Garage (parked)') && labelsOf('script.fb_spare').length ? true : null), 15000).catch(() => null);
+  await fake.idle(300);
+  const parkNow = (fake.labels.find((l) => l.name === 'Garage (parked)') || {}).label_id, fnNow = (fake.labels.find((l) => l.name === 'Garage') || {}).label_id;
+  check('0.38.0 Undo: the function is back with its label, the parking label is made again and is on the parked pieces (and not the function\'s label): one step',
+    !!parkNow && !!fnNow && labelsOf('automation.fb_extra').join() === parkNow && labelsOf('script.fb_spare').join() === parkNow && await el(page, (b, l) => b._data.functions.includes(l), fnNow), { parkNow, fnNow, a: labelsOf('automation.fb_extra') });
+  check('0.38.0 deleting a function with parked pieces: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.38.0 Make active: a device the version\'s steps use that is gone is named, with a picker for what replaced it; the one picked is sent, and the steps put back name it', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT, aid } = await verSetup(browser, fake);
+  const now = (await ws(page, { type: 'functions_board/version_now', label: garage })).snapshot;
+  const GHOST = 'f'.repeat(32), snap = JSON.parse(JSON.stringify(now));
+  snap.items[LEFT].cfg.actions = [].concat(snap.items[LEFT].cfg.actions || [], [{ action: 'switch.turn_on', target: { device_id: GHOST } }]);
+  snap.devices = Object.assign({}, snap.devices, { [GHOST]: { name: 'Old garage opener', model: 'GD-1', manufacturer: 'Acme' } });
+  const v = fake.seedVersion(garage, { name: 'With an old opener', snapshot: snap });
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg .vdevpick').waitFor({ timeout: 15000 });
+  const dd = await el(page, (b) => ({ text: b._$.modal.textContent, pickers: b._$.modal.querySelectorAll('.vdevpick ha-selector, .vdevpick select').length }));
+  check('0.38.0 a device the version\'s steps use that is gone is named (its name, maker and model as the version kept them), with one picker for what replaced it',
+    /Old garage opener/.test(dd.text) && /Acme GD-1/.test(dd.text) && dd.pickers === 1, { pickers: dd.pickers, text: dd.text.slice(0, 300) });
+  const real = fake.devices.find((d) => d.name || d.name_by_user);
+  await fbq(page, '.modal .vdevpick select').selectOption(real.id);
+  const n0 = fake.calls.length;
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000).catch(() => null);
+  const sent = fake.calls.slice(n0).find((c) => c.type === 'functions_board/version_apply'), acts = JSON.stringify((fake.autos[aid(LEFT)] || {}).actions || []);
+  check('0.38.0 the device picked is sent with the switch (old device to new), and the step put back names the new device, not the one that is gone',
+    !!sent && JSON.stringify(sent.msg.devmap) === JSON.stringify({ [GHOST]: real.id }) && acts.includes(real.id) && !acts.includes(GHOST), { devmap: sent && sent.msg.devmap, acts });
+  check('0.38.0 a replaced device: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
 

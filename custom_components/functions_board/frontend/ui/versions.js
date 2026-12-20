@@ -154,7 +154,7 @@ export const versionsPart = {
       try { r = await this._verResolve(label); } catch (e) { this._put(box, `<div class="lgerr">${esc(errText(e))}</div>`); return; }
       if (!this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current) return;
       const { vs, active, base, guess, layoutOnly } = r, full = this._full(), viewing = this._ver && this._ver.label === label ? this._ver.id : null;
-      this._verCache = { label, vs, active: active ? active.id : null, base: base ? base.id : null, print: r.prints['2'] || '', fn: r.fn };
+      this._verCache = { label, vs, active: active ? active.id : null, base: base ? base.id : null, print: r.prints['2'] || '', fn: r.fn, keeps: this._verKeeps(r.now) };
       const row = (v, top, mine) => `<div class="vrow${active && active.id === v.id ? ' on' : ''}${top ? ' top' : ''}${viewing === v.id ? ' view' : ''}" data-id="${esc(v.id)}"><div class="vh"><b>${esc(this._verName(v))}</b>${active && active.id === v.id ? `<span class="vbadge">${T('ver_active')}</span>` : ''}${v.auto ? `<span class="vauto">${T('ver_auto')}</span>` : ''}</div>${v.desc ? `<div class="vdesc">${esc(v.desc)}</div>` : ''}<div class="vm">${esc(this._verWhen(v.at))}${v.by ? ' · ' + esc(v.by) : ''}</div><div class="vdn" data-key="dn" data-id="${esc(v.id)}">${esc(this._verDnText(label, v))}</div>${active && active.id === v.id ? onNote : ''}`
         + `<div class="vb"><button data-act="ver-open" data-id="${esc(v.id)}"><ha-icon icon="mdi:tab"></ha-icon>${T('ver_open')}</button><button data-act="ver-compare" data-id="${esc(v.id)}" title="${T('ver_cmp_t')}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx" data-id="${esc(v.id)}"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button>`
         + (mine || `<button data-act="ver-restore" data-id="${esc(v.id)}"${full && !(active && active.id === v.id) ? '' : ' disabled'} title="${full ? (active && active.id === v.id ? T('ver_is_active') : T('ver_restore_t')) : T('ver_restore_full')}"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${T('ver_restore')}</button>`)
@@ -191,6 +191,17 @@ export const versionsPart = {
       box.hidden = false;
       this._put(box, (flows.length ? `<div class="dwarn vnr" data-key="nr"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(T('ver_warn_nodered', { flows: flows.join(', ') }))}</span></div>` : '')
         + field({ cls: 'vextrafn', label: T('vset_extra'), hint: T('vset_extra_hint'), control: `<select name="vextra-fn"${this._full() ? '' : ' disabled'}>${opt('park', T('vset_park'))}${opt('leave', T('vset_leave'))}${opt('delete', T('vset_delete'))}</select>` }));
+    },
+    // (0.38.0) what a version of this function can't keep or change, from what the integration read of it: its Node-RED
+    // flows, the blueprints its automations are made from, what is set up in YAML (said where a version is saved)
+    _verKeeps(now) {
+      const items = Object.values((now && now.items) || {});
+      return { flows: ((now && now.prints && now.prints.flows) || []).slice(), bp: items.filter((it) => it && it.bp).map((it) => it.name || it.id), yaml: items.filter((it) => it && it.yaml).map((it) => it.name || it.id) };
+    },
+    _verKeepsHtml() {
+      const k = (this._verCache && this._verCache.keeps) || { flows: [], bp: [], yaml: [] }, some = (l) => l.slice(0, 4).join(', ') + (l.length > 4 ? T('and_more', { n: l.length - 4 }) : '');
+      const lines = [k.flows.length ? T('ver_warn_nodered', { flows: k.flows.join(', ') }) : '', k.bp.length ? P('ver_save_bp', k.bp.length, { list: some(k.bp) }) : '', k.yaml.length ? P('ver_save_yaml', k.yaml.length, { list: some(k.yaml) }) : ''].filter(Boolean);
+      return lines.length ? `<div class="dwarn vkeeps"><ha-icon icon="mdi:information-outline"></ha-icon><div>${lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div></div>` : '';
     },
     async _verSetExtra(value) {
       const label = this._data.ui.current;
@@ -235,7 +246,7 @@ export const versionsPart = {
       m.hidden = false;
       m.innerHTML = dialog({ help: 'versions#the-active-version-and-unsaved-changes',
         icon: 'mdi:content-save-outline', title: T('ver_over_h', { name: esc(v.name) }), lead: T('ver_save_hint'),
-        body: `<p>${T('ver_over_text', { name: esc(v.name) })}</p>${field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea>` })}<div class="aval hint" role="alert"></div>`,
+        body: `<p>${T('ver_over_text', { name: esc(v.name) })}</p>${field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea>` })}${this._verKeepsHtml()}<div class="aval hint" role="alert"></div>`,
         foot: dialogFoot({ left: [btn({ kind: 'text', act: 'ver-new', text: T('ver_copy_b') })], primary: { act: 'ver-over-go', text: T('ver_over_b') } }),
       });
       // (0.37.1, a third review: 23) the version as it was when this opened: what Save over is written at
@@ -268,7 +279,7 @@ export const versionsPart = {
       m.innerHTML = dialog({ help: 'versions#saving-a-version',
         icon: 'mdi:content-save-outline', title: T('ver_save_h'), lead: T('ver_save_hint'),
         body: field({ label: T('name'), control: `<input name="vname" maxlength="100" placeholder="${T('ver_name_ph')}">` })
-          + field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000" placeholder="${T('ver_desc_ph')}"></textarea>` }) + '<div class="aval hint" role="alert"></div>',
+          + field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000" placeholder="${T('ver_desc_ph')}"></textarea>` }) + this._verKeepsHtml() + '<div class="aval hint" role="alert"></div>',
         foot: dialogFoot({ primary: { act: 'ver-save', text: T('save') } }),
       });
       m.querySelector('input[name="vname"]').focus();
@@ -506,10 +517,10 @@ export const versionsPart = {
       this._verRestoreDlg();
     },
     _verDiffHtml(diff) {
-      if (!diff || (!diff.items.length && !diff.layoutChanged)) return `<div class="muted">${T('ver_cmp_same')}</div>`;
+      if (!diff || (!diff.items.length && !diff.layoutChanged && !diff.checksChanged)) return `<div class="muted">${T('ver_cmp_same')}</div>`;
       const mark = { added: '+', removed: '−', changed: '~' };
       const blocks = diff.items.map((it) => `<div class="vdiff-item"><b>${esc(it.name)}</b><ul class="vdiff-lines">${it.lines.map((l) => `<li class="vd-${l.kind}"><span class="vd-m">${mark[l.kind] || '~'}</span><span>${esc(l.text)}</span></li>`).join('')}</ul></div>`).join('');
-      return `<div class="vdiff-box">${blocks}${diff.layoutChanged ? `<div class="hint">${T('ver_cmp_layout')}</div>` : ''}</div>`;
+      return `<div class="vdiff-box">${blocks}${diff.layoutChanged ? `<div class="hint">${T('ver_cmp_layout')}</div>` : ''}${diff.checksChanged ? `<div class="hint">${T('ver_cmp_checks')}</div>` : ''}</div>`;
     },
     _verChange(t) {
       if (t.name === 'vextra-fn') { this._verSetExtra(t.value); return true; }
@@ -582,7 +593,10 @@ export const versionsPart = {
       // what is only switched, set or put back in the function is listed as that, not also as the same already
       const busy = new Set(plan.on.concat(plan.off, plan.values, plan.reg, plan.unpark)), sameCfg = plan.same.filter((k) => !busy.has(k));
       const rejoin = plan.rejoin.filter((k) => !plan.unpark.includes(k));
-      const plain = diffSnapshots(plan.now || {}, snap, { name: raw });
+      // what will change, in words: now against the version, but for what isn't written (a piece set up in YAML keeps
+      // its config: only its on and off, and what the registry keeps of it, are the version's to set)
+      const plain = diffSnapshots(plan.now || {}, snap, { name: raw }), kept = new Set(plan.yaml.concat(plan.lost, plan.entry_gone, plan.ambiguous));
+      plain.items = plain.items.map((it) => (kept.has(it.key) ? Object.assign({}, it, { lines: it.lines.filter((l) => l.area === 'on' || l.area === 'reg') }) : it)).filter((it) => it.lines.length);
       const nr = plan.warn && plan.warn.nodered, bps = (plan.warn && plan.warn.blueprints) || [];
       const notWhole = plan.taken.length || plan.held.length || plan.lost.length || plan.entry_gone.length;
       m.hidden = false;
@@ -598,14 +612,14 @@ export const versionsPart = {
           notWhole ? T('ver_p_taken_end') : ''])
         + warn('vyaml', [plan.yaml_differs.length ? P('ver_p_yaml_differs', plan.yaml_differs.length, { list: names(plan.yaml_differs) }) : ''])
         // (the way out of YAML, for each: a copy kept, the person takes it out of their file, made again from the copy)
-        + (plan.yaml_differs.length ? `<div class="vymoves">${plan.yaml_differs.map((k) => btn({ kind: 'text', act: 'yaml-move', icon: 'mdi:file-move-outline', text: T('ym_offer', { name: raw(k) }), data: { id: liveOf(k), fn: p.label } })).join('')}</div>` : '')
+        + (plan.yaml_differs.length ? `<div class="vymoves">${plan.yaml_differs.map((k) => btn({ kind: 'text', act: 'yaml-move', icon: 'mdi:file-move-outline', text: T('ym_offer', { name: raw(k) }), data: { id: liveOf(k), of: p.label } })).join('')}</div>` : '')
         + warn('vnr', [nr ? esc(T('ver_warn_nodered', { flows: (nr.flows || []).join(', ') })) : '', nr && nr.changed ? T('ver_warn_nodered_changed') : ''])
         + warn('vbp', [bps.length ? P('ver_warn_bp', bps.length, { list: names(bps) }) : ''])
         + (plan.value_left.length ? `<div class="hint vvalleft">${P('ver_p_value_left', plan.value_left.length, { list: names(plan.value_left) })}</div>` : '')
         + (plain.items.length ? `<h4>${T('ver_restore_changes_h')}</h4>${this._verDiffHtml(plain)}` : '')
         + ((plan.writeShared || []).length ? `<div class="dwarn vwshared"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_write_shared', { list: plan.writeShared.map((x) => nm(x.k) + ' (' + esc(this._verWhy(x.why)) + ')').join(', ') })}</span></div>` : '')
         + (plan.missing.length ? `<h4>${T('ver_dev_h')}</h4><div class="hint">${T('ver_dev_hint')}</div>${devs}` : '')
-        + (addLogic.length || addOther.length || plan.shared.length ? `<h4>${T('ver_added_h')}</h4><div class="hint vscope">${T('ver_shared_scope')}${plan.unread ? ' ' + T('ver_shared_unread') : ''}</div>${plan.shared.length ? `<div class="hint">${T('ver_added_shared', { list: plan.shared.map((x) => nm(x.k) + ' (' + esc(this._verWhy(x.why)) + ')').join(', ') })}</div>` : ''}${addLogic.length ? `<div class="vaddlist">${addRows}</div>` : ''}${addOther.length ? `<div class="hint">${T('ver_added_other', { list: names(addOther) })}</div>` : ''}` : '')
+        + (addLogic.length || addOther.length || plan.shared.length ? `<h4>${T('ver_added_h')}</h4><div class="hint vscope">${T('ver_shared_scope')}${plan.unread ? ' ' + T('ver_shared_unread') : ''}</div>${plan.shared.length ? `<div class="hint">${T('ver_added_shared', { list: plan.shared.map((x) => nm(x.k) + ' (' + esc(this._verWhy(x.why)) + ')').join(', ') })}</div>` : ''}${addLogic.length ? `<div class="hint vaddhint">${T('ver_added_hint')}</div><div class="vaddlist">${addRows}</div>` : ''}${addOther.length ? `<div class="hint">${T('ver_added_other', { list: names(addOther) })}</div>` : ''}` : '')
         // (0.38.0) what's there now is never lost: already a saved version, or saved first by the integration as an
         // automatic one (numbered, named for the version it is saved before)
         + (plan.saved_as ? `<div class="hint vsavedas">${T('ver_now_saved_as', { name: esc(this._verName(plan.saved_as)) })}</div>` : plan.is_active ? '' : `<div class="hint vautosave">${T('ver_auto_first', { n: plan.auto_n })}</div>`)
@@ -692,7 +706,7 @@ export const versionsPart = {
       const more = [(res.parked || []).length ? P('ver_restored_parked', res.parked.length) : '', (res.deleted || []).length ? P('ver_restored_deleted', res.deleted.length) : ''].concat(notes.slice(0, 2), res.ok && !res.noted ? [T('ver_not_noted')] : []);
       const list = failed.slice(0, 3).map((r) => (r.why ? r.name + ': ' + r.why : r.name)).join('; ');
       const undo = back ? [{ text: T('undo'), fn: () => this._verRestore(back.id) }] : [];
-      this._toast([res.ok ? T('ver_restored', { name }) : T('ver_restored_part', { name, n: failed.length, list }) + ' ' + T('ver_not_active')].concat(more, [snapSaid]).filter(Boolean).join(' '), undo);
+      this._toast([res.ok ? T('ver_restored', { name }) + (more.filter(Boolean).length || snapSaid ? '.' : '') : T('ver_restored_part', { name, n: failed.length, list }) + ' ' + T('ver_not_active')].concat(more, [snapSaid]).filter(Boolean).join(' '), undo);
       // (0.37.1) in part: all of it as a list to read, copy and check again (the toast names three and goes)
       if (!res.ok) {
         let raw = res.rows || [];

@@ -19,14 +19,14 @@ export const parkedPart = {
       return {
         state: () => { this._pk = { at: 0, parked: null, kept: null, room: null, flight: null, busy: null, ask: null, yaml: null }; },
         actions: {
-          'park-back': (el) => this._parkedBack(el.dataset.fn, el.dataset.id),
+          'park-back': (el) => this._parkedBack(el.dataset.of, el.dataset.id),
           'park-del': (el) => { this._pk.ask = 'pd|' + el.dataset.id; this._parkedRedraw(); },
-          'park-del-go': (el) => this._parkedDelete(el.dataset.fn, el.dataset.id),
+          'park-del-go': (el) => this._parkedDelete(el.dataset.of, el.dataset.id),
           'park-no': () => { this._pk.ask = null; this._parkedRedraw(); },
           'kept-back': (el) => this._keptBack(el.dataset.id),
           'kept-drop': (el) => { this._pk.ask = 'kd|' + el.dataset.id; this._parkedRedraw(); },
           'kept-drop-go': (el) => this._keptDrop(el.dataset.id),
-          'yaml-move': (el) => this._yamlMove(el.dataset.id, el.dataset.fn),
+          'yaml-move': (el) => this._yamlMove(el.dataset.id, el.dataset.of),
           'yaml-copy': () => this._yamlCopy(),
           'yaml-make': () => this._yamlMake(),
         },
@@ -69,7 +69,7 @@ export const parkedPart = {
     // ---- a parked piece, as a row: whose it is, which versions have it, and what to do with it
     _parkedRow(p, withFn) {
       const pk = this._pk, flag = parkedFlag(p), ask = pk.ask === 'pd|' + p.entity_id, busy = pk.busy === p.entity_id, full = this._full();
-      const held = (p.versions || []).map((v) => this._verName(v)), data = { fn: p.label, id: p.entity_id };
+      const held = (p.versions || []).map((v) => this._verName(v)), data = { of: p.label, id: p.entity_id };   // (data-of: whose it is; data-fn on a button would open that function)
       const sub = ask ? T('park_del_ask') : [withFn ? T('park_for', { fn: this._fnName(p.label) }) : '',
         held.length ? T('park_in_versions', { list: held.slice(0, 3).join(', ') + (held.length > 3 ? T('and_more', { n: held.length - 3 }) : '') }) : T('park_no_version'),
         p.running ? T('park_running') : ''].filter(Boolean).join(' · ');
@@ -102,7 +102,7 @@ export const parkedPart = {
       const room = known.room, kept = known.kept.slice().sort((a, b) => (b.at || 0) - (a.at || 0));
       const body = `<p class="vnote">${T('hh_park_note')}</p>`
         + (parked.length ? parked.map((p) => this._parkedRow(p, true)).join('') : `<p class="muted hhnone">${T('hh_park_none')}</p>`)
-        + `<h4 class="kepth">${T('kept_title')} <span class="hhn">${kept.length}</span></h4><p class="vnote">${T('kept_note')}</p>`
+        + `<h5 class="kepth">${T('kept_title')} <span class="hhn">${kept.length}</span></h5><p class="vnote">${T('kept_note')}</p>`
         + (kept.length ? kept.map((k) => this._keptRow(k)).join('') : `<p class="muted hhnone">${T('kept_none')}</p>`)
         + (room && kept.length ? `<p class="muted keptroom">${esc(T('kept_room', { n: room.count, max: room.max_count, mb: (room.bytes / 1e6).toFixed(1), maxmb: Math.round(room.max_bytes / 1e6) }))}</p>` : '');
       return section({ key: 'park', title: head(T('hh_park_title'), parked.filter((p) => parkedFlag(p)).length), body });

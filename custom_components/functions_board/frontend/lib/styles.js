@@ -826,7 +826,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vrdlg .vymoves{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin:0 0 var(--fb-s3)}
 .ppark{margin-top:var(--fb-s4)}.ppark .pqhead{display:flex;align-items:center;gap:var(--fb-s2)}
 .pkrow.flag>ha-icon{color:var(--fb-amber-ink)}
-.hhdlg .kepth{margin:var(--fb-s5) 0 var(--fb-s1);font-size:var(--fb-t-md)}.hhdlg .keptroom{margin-top:var(--fb-s2);font-size:var(--fb-t-sm)}
+.hhdlg .kepth{margin:var(--fb-s5) 0 var(--fb-s1);font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);display:flex;align-items:center;gap:var(--fb-s2)}.hhdlg .keptroom{margin-top:var(--fb-s2);font-size:var(--fb-t-sm)}
 .ymdlg .ymsteps{margin:0;padding-left:calc(var(--fb-s1) * 5);display:flex;flex-direction:column;gap:var(--fb-s3)}.ymdlg .ymstep .ymt{display:block;margin-bottom:var(--fb-s1)}
 .vers .vrow.on{box-shadow:inset var(--fb-s1) 0 0 var(--success-color,#43a047)}
 .vers .vrow.view{background:color-mix(in srgb,var(--primary-color) 8%,transparent)}
@@ -849,10 +849,10 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vrdlg .vplan{margin:var(--fb-s2) 0 var(--fb-s3);padding-left:calc(var(--fb-s1) * 5);font-size:var(--fb-t-md)}.vrdlg .vplan li{margin:var(--fb-s1) 0}
 .vrdlg .vdevrow{margin:var(--fb-s2) 0;display:flex;flex-direction:column;gap:var(--fb-s1);font-size:var(--fb-t-md)}
 .vrdlg .vdevpick select{width:100%}
-.vrdlg .vaddlist{display:flex;flex-direction:column;gap:var(--fb-s2);margin:var(--fb-s2) 0 var(--fb-s2);max-height:220px;overflow:auto}
-.vrdlg .vaddrow{display:flex;align-items:center;gap:var(--fb-s2);font-size:var(--fb-t-md)}
-.vrdlg .vaddrow .vaddnm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vrdlg .vaddrow select{flex:0 0 auto;max-width:290px}
+.vrdlg .vaddlist{display:flex;flex-direction:column;gap:var(--fb-s2);margin:var(--fb-s2) 0 var(--fb-s2);flex:none}
+.vrdlg .vaddrow{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2);font-size:var(--fb-t-md)}
+.vrdlg .vaddrow .vaddnm{flex:1 1 120px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrdlg .vaddrow select{flex:0 1 250px;min-width:0}
 .board.sbx .edges path.dim,.board.sbx .edges path.chev.dim{opacity:.22}
 .flowx{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
 .flowx path.fx{fill:none;stroke:var(--fb-amber);stroke-width:2;stroke-dasharray:6 4}
