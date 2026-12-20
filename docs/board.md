@@ -82,7 +82,8 @@ Above the board: the function's icon and name, then
 | **Pause** / **Resume** | turn off every automation in the function that's on now, and stop their runs; Resume turns only those back on. It reads **Partly on** or **All off**, and opens the choices, when the automations are in no arrangement you paused or saved ([Pause and Resume](building.md#pause-and-resume)) |
 
 **Pause** is a function-wide off switch, for working on a system without it acting meanwhile. It remembers which
-automations were on, so **Resume** doesn't turn on one you had off on purpose. While the sandbox is open, Pause is off:
+automations were on, and who each was, so **Resume** doesn't turn on one you had off on purpose, nor another automation
+given one's entity ID since. While the sandbox is open, Pause is off:
 it would change your real automations, and the sandbox is for trying things without that. With Pause on, [Watch
 triggers](debugging.md#watch-triggers) shows what would have fired: a dry run.
 

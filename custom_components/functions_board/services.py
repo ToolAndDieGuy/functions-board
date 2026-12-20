@@ -77,13 +77,31 @@ def version_of(board: Any, label: str, asked: str) -> dict[str, Any]:
     raise ServiceValidationError(f'This function has no version "{asked}"')
 
 
-def would(plan: dict[str, Any]) -> dict[str, list[str]]:
-    """What a switch would do, by name."""
+def _eid(x: Any) -> str | None:
+    """What the engine says it parked or deleted, as an entity id."""
+    k = x.get("k") if isinstance(x, dict) else x
+    return k if isinstance(k, str) and "." in k and not k.startswith("device:") else None
+
+
+WOULD_KEYS = ("write", "make_again", "put_back_in", "turn_on", "turn_off", "set_values", "registry_settings", "not_in_version", "park", "take_out", "delete", "only_leaves", "set_up_in_yaml")
+
+
+def would(plan: dict[str, Any], extra: str | None = None) -> dict[str, Any]:
+    """What a switch would do, by name. What the version doesn't have is split as it would be carried out (rc2,
+    R13): by the choice asked (else the function's own), what can't come back whole from a copy parked instead of
+    deleted, what isn't an automation, script, scene or helper only leaving, and what is shared only leaving."""
     names = plan["names"]
 
     def say(keys: Any) -> list[str]:
         return [str(names.get(k, k)) for k in keys]
 
+    default = extra if extra in EXTRA_CHOICES else plan["extra_default"]
+    split: dict[str, list[str]] = {"park": [], "leave": [], "delete": []}
+    for k in plan["added"]:
+        act = default if plan["kinds"].get(k) == "logic" else "leave"
+        if act == "delete" and "delete" not in (plan["allowed"].get(k) or ()):
+            act = "park"
+        split[act].append(k)
     return {
         "write": say(plan["write"]),
         "make_again": say(plan["recreate"]),
@@ -93,6 +111,9 @@ def would(plan: dict[str, Any]) -> dict[str, list[str]]:
         "set_values": say(plan["values"]),
         "registry_settings": say(plan["reg"]),
         "not_in_version": say(plan["added"]),
+        "park": say(split["park"]),
+        "take_out": say(split["leave"]),
+        "delete": say(split["delete"]),
         "only_leaves": say([x["k"] for x in plan["shared"]]),
         "set_up_in_yaml": say(plan["yaml"]),
     }
@@ -105,11 +126,24 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
     version = version_of(board, label, data["version"])
     if data["dry_run"]:
         await asker(hass, call.context)
+        if data["on_off_only"]:
+            # (rc2, R13) what on and off only would do: the same selection it is carried out with
+            sel = await board.switch.onoff_plan(label, version["id"])
+            names = lambda ids: [board.reader.name_of(x) for x in ids]  # noqa: E731
+            return {
+                "function": label,
+                "version": version["name"],
+                # (the same shape as a whole switch's: nothing written, parked or deleted)
+                "would": {**{k: [] for k in WOULD_KEYS}, "turn_on": names(sel["on"]), "turn_off": names(sel["off"]),
+                          "left_alone": [{"name": x["name"], "why": x["why"]} for x in sel["skipped"]]},
+                "auto_save": None,
+                "refused": None,
+            }
         plan = await board.switch.plan(label, version["id"])
         return {
             "function": label,
             "version": version["name"],
-            "would": would(plan),
+            "would": would(plan, data.get("not_in_version")),
             "auto_save": f'Auto-save {plan["auto_n"]}, before "{version["name"]}"' if plan.get("auto_n") else None,
             "refused": board.switch.refusal_text(plan, plan["refuse"]) if plan["refuse"] else None,
             "nodered_flows": ((plan.get("warn") or {}).get("nodered") or {}).get("flows") or [],
@@ -122,10 +156,14 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
     return {
         "function": label,
         "version": version["name"],
-        "made_active": bool(res.get("active")) or bool(res.get("onoff_only")),
+        # (rc2, R03) only a whole switch makes a version active; on and off only says what it switched and left
+        "made_active": bool(res.get("active")),
         "on_off_only": bool(res.get("onoff_only")),
-        "parked": [x for x in res.get("parked") or [] if isinstance(x, str)],
-        "deleted": [x for x in res.get("deleted") or [] if isinstance(x, str)],
+        "left_alone": [{"name": x["name"], "why": x["why"]} for x in res.get("skipped") or []],
+        "warning": res.get("warning"),
+        # (rc2, R14) by entity id: the engine's own rows carry more (a name, the kept copy) for the board
+        "parked": [_eid(x) for x in res.get("parked") or [] if _eid(x)],
+        "deleted": [_eid(x) for x in res.get("deleted") or [] if _eid(x)],
         "nodered_flows": ((res.get("warn") or {}).get("nodered") or {}).get("flows") or [],
     }
 

@@ -38,6 +38,7 @@ import asyncio
 from collections import deque
 from collections.abc import AsyncIterator, Callable
 import contextlib
+import contextvars
 import json
 import time
 from typing import Any
@@ -128,7 +129,9 @@ class Gateway:
         self.before: Callable[[str], Any] | None = None
         # what keeps what a delete removes (kept.py): add(record) → its id, drop(id)
         self.keeper: Any = None
-        self._batch = 0
+        # (rc2, R07) how deep in a batch the work asking is: per task (a context variable), so two operations at once
+        # are each covered, and only a batch's own nested work shares its snapshot
+        self._depth: contextvars.ContextVar[int] = contextvars.ContextVar(f"functions_board_batch_{id(self)}", default=0)
 
     # ---- what may be changed
 
@@ -159,7 +162,7 @@ class Gateway:
         self.log.append(entry)
         try:
             self.ready(level)
-            if cover and self._batch == 0 and self.before is not None:
+            if cover and self._depth.get() == 0 and self.before is not None:
                 await self._cover(kind)
                 # (the mode again: the hook took a moment, as the Writer's does)
                 self.ready(level)
@@ -187,14 +190,15 @@ class Gateway:
     async def batch(self, cause: str, level: str = "full") -> AsyncIterator[None]:
         """Several changes as one piece of work: allowed, and covered by `before` once, before the first is made."""
         self.ready(level)
-        if self._batch == 0:
+        depth = self._depth.get()
+        if depth == 0:
             await self._cover(cause)
             self.ready(level)
-        self._batch += 1
+        token = self._depth.set(depth + 1)
         try:
             yield
         finally:
-            self._batch -= 1
+            self._depth.reset(token)
 
     async def _keep(self, record: dict[str, Any] | None) -> str:
         """What is about to be deleted, written down first; its id in what is kept."""
@@ -680,13 +684,15 @@ class Gateway:
 
     def own_devices_drop(self, entry_id: str, device_ids: list[str]) -> None:
         """The integration's devices taken off (a function that isn't one any more, or every one when its entities
-        are turned off in the options), with their entities: Home Assistant removes a device that no config entry
-        has, and the entities on it."""
+        are turned off in the options), with their entities: a device of the integration's own belongs to its entry
+        alone, so it is removed whole (Home Assistant removes its entities with it). (rc2: taking the entry off it,
+        as before, is going away in Home Assistant 2027.8)"""
 
         def run() -> None:
             reg = dr.async_get(self.hass)
             for did in device_ids:
-                if reg.async_get(did) is not None:
-                    reg.async_update_device(did, remove_config_entry_id=entry_id)
+                dev = reg.async_get(did)
+                if dev is not None and set(dev.config_entries) <= {entry_id}:
+                    reg.async_remove_device(did)
 
         self._own("device.drop", run)

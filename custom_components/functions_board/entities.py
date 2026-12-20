@@ -354,7 +354,9 @@ class Hub:
         made = (versions.active.get(label) or {}).get("id") if versions is not None else None
         v.source = next(({"id": x["id"], "name": x["name"], "auto": bool(x.get("auto"))} for x in vs if x["id"] == made), None)
         v.options = option_names(vs, made)
-        v.prev = versions.fn_of(label).get("prev") if versions is not None else None
+        # (rc2, R10) Go back only to a version that is there
+        prev = versions.fn_of(label).get("prev") if versions is not None else None
+        v.prev = prev if prev and any(x["id"] == prev for x in vs) else None
         v.looked = True
 
     def _board_look(self) -> None:
@@ -443,6 +445,8 @@ class Hub:
         self.soon()
         if not res.get("ok"):
             raise HomeAssistantError(failed_text(res))
+        if res.get("warning"):
+            raise HomeAssistantError(res["warning"])
         return res
 
     async def go_back(self, label: str, context: Context | None) -> dict[str, Any]:
@@ -452,6 +456,8 @@ class Hub:
         self.soon()
         if not res.get("ok"):
             raise HomeAssistantError(failed_text(res))
+        if res.get("warning"):
+            raise HomeAssistantError(res["warning"])
         return res
 
     async def pause(self, label: str, on: bool, context: Context | None) -> None:
@@ -521,6 +527,9 @@ def failed_text(res: dict[str, Any]) -> str:
     bad = [r for r in res.get("rows") or [] if r.get("state") in ("not", "held", "unknown")]
     name = (res.get("version") or {}).get("name") or "The version"
     some = "; ".join(f"{r.get('name') or r.get('key')}: {r.get('why') or r.get('code')}" for r in bad[:3]) + (" …" if len(bad) > 3 else "")
+    if res.get("onoff_only"):
+        # (rc2, R03: switching on and off takes no snapshot first, so none is offered)
+        return f'Not all of "{name}"\'s automations are on or off as it has them ({len(bad)} not done): {some}.'
     return f'"{name}" was only partly made active ({len(bad)} not done): {some}. A snapshot taken first holds how things were.'
 
 

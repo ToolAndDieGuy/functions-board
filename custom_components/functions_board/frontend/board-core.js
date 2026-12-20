@@ -2458,15 +2458,24 @@ export class FunctionsBoard extends HTMLElement {
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
       const name = this._fnName(label), L0 = this._layout(label), was = Array.isArray(L0.paused) ? L0.paused.slice() : null;
       const onNow = s.ids.filter((id) => this._isOn(id)), offNow = s.ids.filter((id) => !this._isOn(id));
+      // (0.38.0rc2, R02) who each was when Pause turned it off: Resume turns on only the same automation (another one given
+      // its entity id since is never turned on); one Pause turns off now is remembered as it is now
+      const ids0 = L0.pausedIds && typeof L0.pausedIds === 'object' ? L0.pausedIds : {};
+      const uidOf = (id) => String((this._entMap.get(id) || {}).unique_id || '');
+      const same = (id) => !(id in ids0) || ids0[id] === uidOf(id);
       let on = [], off = [], paused = null, text = '', done = '';
       if (what === 'all') { on = offNow; text = T('on_all_step', { name }); done = T('turned_on', { total: P('n_automations', on.length) }); }
       else if (what === 'ref' && s.toRef) { on = s.toRef.on; off = s.toRef.off; text = T('on_ref_step', { name, version: s.ref.name }); done = T('on_ref_done', { version: s.ref.name }); }
       // (0.37.0rc3) as a version named by the Versions panel has them (the active one, whose on and off alone differ)
       else if (what === 'ver' && to) { on = to.on; off = to.off; text = T('on_ref_step', { name, version: to.name }); done = T('on_ref_done', { version: to.name }); }
-      else if (what === 'back') { on = s.back; text = T('resume', { name }); done = T('resumed_back_on', { count: P('n_automations', on.length) }); }
+      else if (what === 'back') { on = s.back.filter(same); text = T('resume', { name }); done = T('resumed_back_on', { count: P('n_automations', on.length) }); }
       else if (what === 'pause') { off = onNow; paused = [...new Set(s.back.concat(onNow))]; text = T('pause_2', { name }); done = T('paused_off_until_you_resume', { count: P('n_automations', off.length) }); }
       else return;
-      const set = (v) => { const L = this._liveLayout(label); if (v && v.length) L.paused = v; else delete L.paused; this._save(); };
+      const set = (v) => {
+        const L = this._liveLayout(label);
+        if (v && v.length) { L.paused = v; L.pausedIds = Object.fromEntries(v.map((id) => [id, ids0[id] || uidOf(id)])); } else { delete L.paused; delete L.pausedIds; }
+        this._save();
+      };
       // (recorded by the gateway: Undo turns back on and off only what this changed)
       // (0.37.1, N30, N40) what is kept and said is what each automation did. The first half done and the second
       // refused, an answer that never came, one of a group that didn't switch: each is a step with its Undo, and the

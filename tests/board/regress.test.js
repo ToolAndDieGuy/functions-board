@@ -12177,6 +12177,28 @@ test('0.38.0 Deleting a function: what is parked for it is said and stays in Hom
   await ctx.close();
 });
 
+test('0.38.0rc2 Pause remembers who each automation was, and Resume never turns on another one given its entity id since', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  for (const k of autos) await fake.setState(k, 'on', await el(page, (b, x) => b._hass.states[x].attributes, k));
+  await until(() => el(page, (b, ks) => ks.every((k) => b._hass.states[k].state === 'on') || null, autos), 8000);
+  await el(page, (b) => b._onDo('pause'));
+  const L = await el(page, (b, l) => b._layout(l), lid);
+  const uid = (k) => fake.entities.get(k).unique_id;
+  check('0.38.0rc2 Pause keeps who each automation it turned off was (its unique id)', autos.every((k) => (L.paused || []).includes(k) && !!L.pausedIds && L.pausedIds[k] === uid(k)), L.pausedIds);
+  // the first one replaced: another automation now has its entity id (and the function's label)
+  const [a] = autos;
+  fake.entities.set(a, Object.assign({}, fake.entities.get(a), { unique_id: 'fb_rc2_other', id: 'fbrc2other' }));
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await el(page, (b) => b._onDo('back'));
+  const st = (k) => el(page, (b, x) => b._hass.states[x].state, k);
+  await until(async () => ((await st(autos[1])) === 'on' ? true : null), 8000).catch(() => null);
+  check('0.38.0rc2 Resume turns back on the same automations, never the one that took an entity id since', (await st(a)) === 'off' && (await Promise.all(autos.slice(1).map(st))).every((x) => x === 'on'), await Promise.all(autos.map(st)));
+  await ctx.close();
+});
+
 test('0.38.0 what is made in an editor while the board is away joins the function, whatever the integration made meanwhile', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const g = await openFn(page, /garage/i);

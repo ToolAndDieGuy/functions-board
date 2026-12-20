@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import json
+import re
 from typing import Any
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -90,6 +91,10 @@ def all_devices(hass: HomeAssistant) -> list[dr.DeviceEntry]:
     reg = dr.async_get(hass)
     found = [reg.async_get(d) if isinstance(d, str) else d for d in reg.devices]
     return [d for d in found if d is not None]
+
+
+# an entity id as configs write it
+_ENTITY_ID = re.compile(r"\b([a-z0-9_]+\.[a-z0-9_]+)\b")
 
 
 class Reader:
@@ -180,6 +185,17 @@ class Reader:
             # (an answer with no config in it isn't "no config": it wasn't read)
             raise Unread(f"{entity_id} couldn't be read: Home Assistant holds no config for it")
         return plain(raw)
+
+    async def config_now(self, dom: str, entity_id: str) -> dict[str, Any] | None:
+        """(rc2, R15) An automation's or script's config now: as Home Assistant runs it, or, for one switched off in
+        the registry (Home Assistant doesn't load it), as its own file holds it. None: there's none."""
+        cfg = self.live_config(dom, entity_id)
+        if cfg is not None:
+            return cfg
+        e = er.async_get(self.hass).async_get(entity_id)
+        if e is not None and e.disabled_by is not None and e.platform == dom and e.unique_id:
+            return await self.stored(dom, str(e.unique_id))
+        return None
 
     async def stored(self, dom: str, key: str | None) -> dict[str, Any] | None:
         """A config as Home Assistant's own file holds it (None: not there: set up in YAML by hand, or not at all)."""
@@ -285,8 +301,16 @@ class Reader:
             name = self.name_of(k)
             item: dict[str, Any] | None = None
             if dom in ("automation", "script"):
-                cfg = self.live_config(dom, k)
+                cfg = await self.config_now(dom, k)
                 if cfg is None:
+                    # (rc2, R15) one in the function that is on in the registry and isn't loaded wasn't read: no
+                    # version is kept without it. One switched off and set up in YAML is kept as that (never written)
+                    if raw is not None and raw.disabled_by is None:
+                        raise Unread(f"{k} isn't loaded in Home Assistant just now, so it couldn't be read")
+                    if raw is not None:
+                        item = {"dom": dom, "id": str(raw.unique_id) if raw.unique_id else None, "name": name, "yaml": True}
+                        item["reg"] = self.reg_settings(entry_dict(raw))
+                        items[k] = item
                     continue
                 if dom == "automation":
                     cid = cfg.get("id") or None
@@ -331,6 +355,13 @@ class Reader:
         for it in items.values():
             if it.get("cfg"):
                 device_ids_in(it["cfg"], ids)
+        # (rc2, R01) who each entity is that the function has or its pieces name: a plain member (a light) is kept
+        # by its entity id, and an entity id can be another thing's by the time a version is made active
+        named = set(_ENTITY_ID.findall(json.dumps([it.get("cfg") for it in items.values()], default=str)))
+        idents = {}
+        for eid in sorted({k for k in members if not k.startswith("device:")} | named):
+            if (e := reg.async_get(eid)) is not None and e.unique_id is not None:
+                idents[eid] = {"platform": e.platform, "id": str(e.unique_id)}
         devs = dr.async_get(self.hass)
         devices = {}
         for did in sorted(ids):
@@ -347,6 +378,7 @@ class Reader:
             "fmt": 2,
             "members": members,
             "items": items,
+            "idents": idents,
             "devices": devices,
             "layout": layout,
             "checks": checks,
