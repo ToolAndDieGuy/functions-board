@@ -12,7 +12,6 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 DOMAIN = "functions_board"
 SNAP = {"fmt": 1, "members": ["automation.a"], "items": {"automation.a": {"dom": "automation", "id": "1", "cfg": {"alias": "A", "triggers": []}}}}
-ITEMS = {"automation:automation.a": {"dom": "automation", "entity_id": "automation.a", "id": "1", "cfg": {"id": "1", "alias": "A", "triggers": []}}}
 
 
 async def _setup(hass: HomeAssistant, options: dict | None = None) -> MockConfigEntry:
@@ -39,9 +38,7 @@ async def _keep_some(hass: HomeAssistant, ws, freezer) -> None:
     assert (await _ask(ws, {"type": "functions_board/set_layout", "label": "garage", "layout": {"nodes": {"automation.a": {"x": 1, "y": 2}}}}))["success"]
     assert (await _ask(ws, {"type": "functions_board/set_checks", "label": "garage", "checks": [{"id": "c1", "name": "Opens", "at": 0, "start": {"cover.door": {"state": "closed", "attributes": {}}}, "items": [], "steps": [{"op": "next"}], "answers": [], "expect": [{"k": "state", "id": "cover.door", "state": "open"}]}]}))["success"]
     assert (await _ask(ws, {"type": "functions_board/version_save", "label": "garage", "name": "Winter", "snapshot": SNAP}))["success"]
-    part = await _ask(ws, {"type": "functions_board/snapshot_part", "items": ITEMS})
-    assert part["success"], part
-    taken = await _ask(ws, {"type": "functions_board/snapshot_take", "reason": "named", "name": "Before", "token": part["result"]["token"]})
+    taken = await _ask(ws, {"type": "functions_board/snapshot_take", "reason": "named", "name": "Before"})
     assert taken["success"], taken
     freezer.tick(600)
     async_fire_time_changed(hass)

@@ -42,7 +42,7 @@ export class FunctionsBoard extends HTMLElement {
       this._snapOK = false; this._snapOpened = false; this._snapState = 'no';
       // the board's own data, kept and shared (0.22.0): every write of it through BoardSync
       this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client(), wrote: () => this._snaps && this._snaps.heard() });
-      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, state: () => this._snapState, probe: () => this._snapProbe(), entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]),
+      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, state: () => this._snapState, probe: () => this._snapProbe(),
         where: () => (this._data && this._data.ui.current && !this._page ? this._fnName(this._data.ui.current) : '') });
       this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
       // the side drawer (0.24.0, lib/drawer.js): one thing open in it, each mode's leaving in one place; and Home

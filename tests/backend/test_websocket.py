@@ -130,7 +130,6 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/snapshot_get", "snapshot_id": "x"},
         {"type": "functions_board/snapshot_delete", "snapshot_id": "x"},
         {"type": "functions_board/snapshot_settings"},
-        {"type": "functions_board/snapshot_part", "items": {}},
         {"type": "functions_board/snapshot_take", "reason": "open"},
         {"type": "functions_board/snapshot_current"},
         # (0.38.0) the engine's own

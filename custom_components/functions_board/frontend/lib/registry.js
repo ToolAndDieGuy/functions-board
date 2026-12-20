@@ -457,7 +457,7 @@ export const LIBS = {
   'geometry': ['constants', 'i18n'],
   'health': ['attrs', 'constants', 'states'],
   'home': ['i18n'],
-  'homesnap': ['link', 'writer'],
+  'homesnap': ['writer'],
   'i18n': [],
   'identity': [],
   'impact': [],

@@ -14,7 +14,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.core import Context, HomeAssistant
-from homeassistant.helpers import label_registry as lr
+from homeassistant.helpers import entity_registry as er, label_registry as lr
 
 from custom_components.functions_board import switch as switchmod
 from custom_components.functions_board.gateway import Refused
@@ -796,3 +796,86 @@ async def test_a_form_helpers_settings_go_back_through_its_own_form(hass: HomeAs
     await hass.async_block_till_done()
     plan = await home.switch.plan(home.label, v["id"])
     assert plan["entry_gone"] == ["sensor.twice"] and [r["code"] for r in plan["refuse"]] == ["entry_gone"]
+
+
+async def test_the_whole_home_as_a_snapshot_keeps_it(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """What a snapshot is of (0.38.0, step 2: read by the integration, not sent by a browser): every config Home
+    Assistant's own files hold, the helpers made in its pages, and what Home Assistant holds in memory. What can't
+    be read is said, never left out without a word."""
+    home = await make_home(hass, tmp_path)
+    items, missed = await home.reader.home()
+    assert missed == []
+    assert items["automation:automation.porch_on"] == {"dom": "automation", "entity_id": "automation.porch_on", "id": "a1", "cfg": await home.gw.config_stored("automation", "a1")}
+    assert items["script:script.chime"]["id"] == "chime" and items["script:script.chime"]["cfg"]["alias"] == "Chime"
+    assert items["scene:scene.evening"]["cfg"]["entities"]["light.porch"]["state"] == "on"
+    minutes = items[f"helper:input_number:{home.minutes_id}"]
+    assert minutes["dom"] == "input_number" and minutes["cfg"]["max"] == 60.0 and "id" not in minutes["cfg"]
+    # one set up in YAML by hand has no stored config: it lives in its files, and isn't in a snapshot
+    assert not any("by_hand" in k for k in items if k.startswith("automation:"))
+    assert items["label:porch"]["name"] == "Porch" and items["entity:light.porch"]["labels"] == ["porch"]
+    # one switched off in the registry has no state, and its config is in the file all the same: read too
+    home.reg.async_update_entity("automation.porch_off", disabled_by=er.RegistryEntryDisabler.USER)
+    await hass.async_block_till_done()
+    assert hass.states.get("automation.porch_off") is None
+    items, missed = await home.reader.home()
+    assert missed == [] and items["automation:automation.porch_off"]["cfg"]["alias"] == "Porch off"
+    # a file that can't be read: every piece it holds is named, none taken as "not there"
+    many = home.gw.config_stored_many
+
+    async def no_scripts(dom: str, keys: list[str]):
+        if dom == "script":
+            raise Refused("failed", "the file is not YAML")
+        return await many(dom, keys)
+
+    monkeypatch.setattr(home.gw, "config_stored_many", no_scripts)
+    items, missed = await home.reader.home()
+    assert missed == ["script.chime"] and "script:script.chime" not in items and "automation:automation.porch_on" in items
+    monkeypatch.undo()
+    # a helper with no id: its whole list is unread (it was once left out without a word, and the rest kept)
+    helpers = home.reader.helpers
+    monkeypatch.setattr(home.reader, "helpers", lambda dom: [*helpers(dom), {"name": "no id"}] if dom == "timer" else helpers(dom))
+    items, missed = await home.reader.home()
+    assert missed == ["timer helpers"]
+
+
+async def test_the_engines_own_changes_are_covered_by_a_snapshot(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """(0.38.0, step 2) What the engine changes with no board open can be put back like anything else: before a
+    version is made active, the integration takes a snapshot of the whole home itself. One that can't be taken
+    refuses the switch, and nothing is changed. Turning automations on and off alone takes none (a snapshot holds
+    nothing of it)."""
+    from custom_components.functions_board import websocket as wsmod  # noqa: PLC0415
+
+    home = await make_home(hass, tmp_path)
+    snaps = wsmod._snaps(hass)  # noqa: SLF001
+    v = await home.switch.save(home.label, "First")
+    await edit_auto(home, "a1", mode="restart")
+    await hass.async_block_till_done()
+    before = len(await snaps.metas())
+    # only on and off: no snapshot
+    await home.gw.action("automation", "turn_off", {"entity_id": "automation.porch_on"})
+    plan = await home.switch.plan(home.label, v["id"])
+    await home.switch.apply(home.label, v["id"], sig=plan["sig"], by="someone", onoff_only=True)
+    assert len(await snaps.metas()) == before and hass.states.get("automation.porch_on").state == "on"
+    # the whole switch: a snapshot of how things were, taken first, holding the config the switch then wrote over
+    plan = await home.switch.plan(home.label, v["id"])
+    res = await home.switch.apply(home.label, v["id"], sig=plan["sig"], by="someone")
+    assert res["ok"], res["rows"]
+    metas = await snaps.metas()
+    assert len(metas) == before + 1 and (metas[-1]["reason"], metas[-1]["cause"], metas[-1]["by"]) == ("write", "version.restore", "Functions Board")
+    kept = await snaps.get(metas[-1]["id"])
+    assert kept["items"]["automation:automation.porch_on"]["cfg"]["mode"] == "restart" and "mode" not in auto_cfg(hass, "automation.porch_on")
+    # a home that can't be read whole is no snapshot: the switch is refused, and nothing is changed
+    await edit_auto(home, "a1", mode="queued")
+    await hass.async_block_till_done()
+    real = type(home.reader).home
+
+    async def short(self):
+        items, _ = await real(self)
+        return items, ["script.chime"]
+
+    kept_now = len(await snaps.metas())
+    monkeypatch.setattr(type(home.reader), "home", short)
+    plan = await home.switch.plan(home.label, v["id"])
+    err = await _refused(home.switch.apply(home.label, v["id"], sig=plan["sig"], by="someone"))
+    assert err.code == "no_snapshot" and "script.chime" in str(err)
+    assert auto_cfg(hass, "automation.porch_on")["mode"] == "queued" and len(await snaps.metas()) == kept_now

@@ -34,7 +34,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from . import websocket
 from .checks import Checks
-from .gateway import Gateway
+from .gateway import Gateway, Refused
 from .kept import KeptItems
 from .missing import MissingRefs
 from .nodered import NodeRedKept
@@ -182,6 +182,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     board.gateway = gateway = Gateway(hass, lambda: board)
     # (what the gateway deletes, it keeps: whichever store is there now, also after the data was deleted and read again)
     gateway.keeper = _Keeper(board)
+
+    # (0.38.0, step 2) a change the engine makes is covered by a snapshot of the whole home, read and kept by the
+    # integration itself (once for a batch): what Home Assistant asks for with no board open can be put back like
+    # anything else. One that can't be taken refuses the change, as on the board.
+    async def _cover(cause: str) -> None:
+        _meta, _stored, bad = await websocket.take_snapshot(hass, "Functions Board", "write", cause=str(cause)[:100])
+        if bad is not None:
+            raise Refused("no_snapshot", f"A snapshot of how things are couldn't be taken first, so nothing was changed: {bad[1]}")
+
+    gateway.before = _cover
     board.reader = reader = Reader(hass, lambda: board, gateway)
     board.switch = Switch(hass, lambda: board, gateway, reader, _Keeper(board))
     _clear_old_repairs(hass)

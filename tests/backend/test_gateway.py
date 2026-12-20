@@ -15,6 +15,7 @@ import pytest
 from homeassistant import config as conf_util
 from homeassistant.components import automation
 from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, label_registry as lr
 from homeassistant.setup import async_setup_component
 
@@ -109,6 +110,42 @@ async def test_an_automation_saved_read_and_deleted_as_the_editor_would(hass: Ho
     await hass.async_block_till_done()
     assert hass.states.get("automation.a_two") is None and "A two" not in (tmp_path / "automations.yaml").read_text()
     assert [e["kind"] for e in gw.log if e["ok"]] == ["automation.save", "automation.save", "automation.delete"]
+
+
+async def test_many_configs_are_one_read_of_the_file(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A snapshot asks for every config of a domain: Home Assistant's view reads its file once for them all, and each
+    is what the view answers when asked for it alone. Without the view's own parts, each is asked for the usual way."""
+    gw, _ = await _home(hass, tmp_path)
+    await gw.config_save("script", "s_one", {"alias": "S one", "sequence": []})
+    await hass.async_block_till_done()
+    view = gw._view_behind("automation")
+    assert view is not None and gw._view_behind("script") is not None and gw._view_behind("scene") is not None
+    reads: list[str] = []
+    read = view.read_config
+
+    async def counted(h):
+        reads.append("read")
+        return await read(h)
+
+    monkeypatch.setattr(view, "read_config", counted)
+    many = await gw.config_stored_many("automation", ["a1", "nope"])
+    assert reads == ["read"]
+    assert many == {"a1": await gw.config_stored("automation", "a1"), "nope": None} and many["a1"]["alias"] == "A one"
+    assert await gw.config_stored_many("script", ["s_one", "gone"]) == {"s_one": await gw.config_stored("script", "s_one"), "gone": None}
+    assert await gw.config_stored_many("automation", []) == {}
+    assert await _refused(gw.config_stored_many("light", ["x"])) == "invalid"
+    # a view that isn't found with its parts (a Home Assistant that changed it): the same answer, each asked for alone
+    monkeypatch.setattr(gw, "_view_behind", lambda dom: None)
+    del reads[:]
+    assert await gw.config_stored_many("automation", ["a1", "nope"]) == many and len(reads) == 2
+
+    # a file that can't be read is refused, never "nothing there"
+    async def broken(h):
+        raise HomeAssistantError("the file is not YAML")
+
+    monkeypatch.undo()
+    monkeypatch.setattr(view, "read_config", broken)
+    assert await _refused(gw.config_stored_many("automation", ["a1"])) == "failed"
 
 
 async def test_a_config_home_assistant_refuses_is_refused_and_nothing_is_written(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -267,7 +304,8 @@ async def test_what_is_deleted_is_kept_first(hass: HomeAssistant, tmp_path: Path
 
 
 async def test_a_batch_is_covered_once_and_a_change_alone_each_time(hass: HomeAssistant, tmp_path: Path) -> None:
-    """`before` runs before a change is made: once for a batch, else for each; what it raises refuses the change."""
+    """`before` runs before a change is made: once for a batch, else for each; what it raises refuses the change.
+    An action alone isn't covered: a snapshot holds nothing of which automations are on, or of a helper's value."""
     gw, board = await _home(hass, tmp_path)
     seen: list[str] = []
 
@@ -277,7 +315,10 @@ async def test_a_batch_is_covered_once_and_a_change_alone_each_time(hass: HomeAs
     gw.before = before
     await gw.action("automation", "turn_off", {"entity_id": "automation.a_one"})
     await gw.action("automation", "turn_on", {"entity_id": "automation.a_one"})
-    assert seen == ["automation.turn_off", "automation.turn_on"]
+    assert seen == []
+    await gw.relabel("entity", "automation.a_one", add=set())
+    await gw.entity_update("automation.a_one", {"icon": "mdi:star"})
+    assert seen == ["entity.labels", "entity.update"]
     async with gw.batch("version.restore"):
         await gw.action("automation", "turn_off", {"entity_id": "automation.a_one"})
         await gw.relabel("entity", "automation.a_one", add=set())
@@ -287,8 +328,8 @@ async def test_a_batch_is_covered_once_and_a_change_alone_each_time(hass: HomeAs
         raise RuntimeError("the disk is full")
 
     gw.before = none
-    assert await _refused(gw.action("automation", "turn_on", {"entity_id": "automation.a_one"})) == "no_snapshot"
-    assert hass.states.get("automation.a_one").state == "off"
+    assert await _refused(gw.entity_update("automation.a_one", {"icon": "mdi:moon"})) == "no_snapshot"
+    assert er.async_get(hass).async_get("automation.a_one").icon == "mdi:star"
     with pytest.raises(Refused) as err:
         async with gw.batch("x"):
             raise AssertionError("never entered")
