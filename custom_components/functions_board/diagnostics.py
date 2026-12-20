@@ -399,6 +399,8 @@ async def async_build(
         "nodered": board.nodered.kept if board.nodered else None,
         # (0.37.0) when templates were last true (tplwatch.py): how many it watches, never which
         "template_watch": board.tplwatch.counts() if board.tplwatch else None,
+        # (0.38.0) what the engine deleted and kept (kept.py): how many copies and how big, never what
+        "kept": board.kept.counts() if getattr(board, "kept", None) else None,
     }
     if label is not None:
         out["function"] = label

@@ -19,7 +19,7 @@ async def test_get_and_set_layout_with_revisions(hass: HomeAssistant, hass_ws_cl
     ws = await hass_ws_client(hass)
     await ws.send_json_auto_id({"type": "functions_board/get"})
     res = await ws.receive_json()
-    assert res["success"] and res["result"] == {"data": {}, "revs": {}, "mode": "organise", "fn_rev": 0, "version": None}
+    assert res["success"] and res["result"] == {"data": {}, "revs": {}, "mode": "organise", "fn_rev": 0, "version": None, "parking": {}}
     lay = {"nodes": {"light.a": {"x": 1, "y": 2}}, "frames": [{"id": "f1", "title": "F"}], "notes": []}
     await ws.send_json_auto_id({"type": "functions_board/set_layout", "label": "garage", "layout": lay, "rev": 0, "client": "a"})
     res = await ws.receive_json()
@@ -133,6 +133,19 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/snapshot_part", "items": {}},
         {"type": "functions_board/snapshot_take", "reason": "open"},
         {"type": "functions_board/snapshot_current"},
+        # (0.38.0) the engine's own
+        {"type": "functions_board/version_now", "label": "a"},
+        {"type": "functions_board/version_plan", "label": "a", "version_id": "0" * 32},
+        {"type": "functions_board/version_apply", "label": "a", "version_id": "0" * 32, "sig": "s"},
+        {"type": "functions_board/version_check", "label": "a", "version_id": "0" * 32, "rows": []},
+        {"type": "functions_board/version_settings", "label": "a", "extra": "park"},
+        {"type": "functions_board/parked"},
+        {"type": "functions_board/parked_back", "label": "a", "entity_id": "automation.a"},
+        {"type": "functions_board/parked_delete", "label": "a", "entity_id": "automation.a"},
+        {"type": "functions_board/kept"},
+        {"type": "functions_board/kept_get", "kept_id": "0" * 32},
+        {"type": "functions_board/kept_drop", "kept_id": "0" * 32},
+        {"type": "functions_board/kept_restore", "kept_id": "0" * 32},
     ):
         tried.add(msg["type"])
         await ws.send_json_auto_id(msg)
@@ -202,7 +215,7 @@ async def test_versions_saved_listed_edited_deleted(hass: HomeAssistant, hass_ws
     got = [await ws.receive_json(), await ws.receive_json()]
     assert next(m for m in got if m.get("type") == "result")["result"]["name"] == "Winter 2"
     # too big, and a bad id
-    await ws.send_json_auto_id({"type": "functions_board/version_save", "label": "garage", "name": "Big", "snapshot": {"x": "a" * 1_100_000}})
+    await ws.send_json_auto_id({"type": "functions_board/version_save", "label": "garage", "name": "Big", "snapshot": {"x": "a" * 2_600_000}})
     assert (await ws.receive_json())["error"]["code"] == "too_large"
     await ws.send_json_auto_id({"type": "functions_board/version_get", "label": "garage", "version_id": "0" * 32})
     assert (await ws.receive_json())["error"]["code"] == "not_found"

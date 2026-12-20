@@ -32,7 +32,7 @@ from .diagnostics import async_build as async_build_diagnostics
 from .nodered import clean_groups
 from .snapshots import Snapshots
 from .sources import async_sources
-from . import tplparse
+from . import tplparse, ws_engine
 from .versions import meta as version_meta
 from .zwave import zwave_values
 
@@ -82,6 +82,8 @@ def async_register(hass: HomeAssistant) -> None:
         ws_template_watch_marks,
     ):
         websocket_api.async_register_command(hass, _while_set_up(handler) if handler in _CHANGES else handler)
+    # (0.38.0) the engine's own: a function read, planned and made active by the integration (ws_engine.py)
+    ws_engine.async_register(hass)
 
 
 def _while_set_up(handler: Any) -> Any:
@@ -153,7 +155,16 @@ def ws_get(
     so a page older than it can say to reload."""
     board = _board(hass)
     connection.send_result(
-        msg["id"], {"data": board.data, "revs": board.revs, "mode": board.mode, "fn_rev": board.fn_rev, "version": board.version}
+        msg["id"],
+        {
+            "data": board.data,
+            "revs": board.revs,
+            "mode": board.mode,
+            "fn_rev": board.fn_rev,
+            "version": board.version,
+            # (0.38.0) every function's parking label: {parking label id: the function's label}
+            "parking": board.versions.parking() if board.versions else {},
+        },
     )
 
 
@@ -500,7 +511,9 @@ def ws_versions(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     if "label" not in msg:
         connection.send_result(msg["id"], {"labels": vs.labels()})
         return
-    connection.send_result(msg["id"], {"versions": vs.list(msg["label"]), "active": vs.active.get(msg["label"])})
+    # (0.38.0) fn: what is kept for the function besides (its parking label, what to do with what a version doesn't
+    # have, what it was before its last switch)
+    connection.send_result(msg["id"], {"versions": vs.list(msg["label"]), "active": vs.active.get(msg["label"]), "fn": vs.fn_of(msg["label"])})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/version_get", vol.Required("label"): LABEL, vol.Required("version_id"): VID})
@@ -540,7 +553,7 @@ async def ws_version_save(hass: HomeAssistant, connection: websocket_api.ActiveC
     if problem or version is None:
         text = {
             "invalid_format": "The snapshot isn't in a form versions keep",
-            "too_large": "A snapshot can be at most 1 MB",
+            "too_large": "A snapshot can be at most 2.5 MB",
             "too_many": "A function can keep at most 50 versions",
             "full": "Versions can take at most 20 MB in all",
             "write_failed": "The version couldn't be written to the disk, so it isn't kept",
@@ -606,7 +619,7 @@ async def ws_version_overwrite(hass: HomeAssistant, connection: websocket_api.Ac
             "invalid_format": "The snapshot isn't in a form versions keep",
             "not_found": "No such version",
             "stale": "Someone saved over this version since you opened it: nothing was written over theirs",
-            "too_large": "A snapshot can be at most 1 MB",
+            "too_large": "A snapshot can be at most 2.5 MB",
             "full": "Versions can take at most 20 MB in all",
             "write_failed": "The version couldn't be written to the disk: it is still as it was",
         }
@@ -691,7 +704,7 @@ async def ws_diagnostics(hass: HomeAssistant, connection: websocket_api.ActiveCo
             connection.send_error(msg["id"], "invalid_format", "Snapshot is not valid JSON")
             return
         if ssize > MAX_VERSION_BYTES:
-            connection.send_error(msg["id"], "too_large", "A snapshot can be at most 1 MB")
+            connection.send_error(msg["id"], "too_large", "A snapshot can be at most 2.5 MB")
             return
     connection.send_result(
         msg["id"],

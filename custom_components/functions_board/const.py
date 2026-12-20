@@ -31,7 +31,8 @@ MAX_CHECKS_PER_FN: Final = 50
 MAX_CHECKS_FN_BYTES: Final = 1_000_000
 MAX_CHECKS_BYTES: Final = 10_000_000
 # saved versions of functions (versions.py): one snapshot, how many per function, all of them together
-MAX_VERSION_BYTES: Final = 1_000_000
+# (0.38.0) 2.5 MB: a version keeps the function's saved checks too (themselves up to 1 MB)
+MAX_VERSION_BYTES: Final = 2_500_000
 MAX_VERSIONS: Final = 50
 MAX_VERSIONS_BYTES: Final = 20_000_000
 MAX_VERSION_TEXT: Final = 2000
@@ -49,8 +50,16 @@ VERSION_DOMAINS: Final = frozenset(
         "counter",
         "timer",
         "schedule",
+        # (0.38.0) a version keeps scenes too
+        "scene",
     }
 )
+# (0.38.0) what is done with what a version doesn't have when it is made active: parked (the default), taken out of
+# the function and left as it is, or deleted from Home Assistant
+EXTRA_PARK: Final = "park"
+EXTRA_LEAVE: Final = "leave"
+EXTRA_DELETE: Final = "delete"
+EXTRA_CHOICES: Final = (EXTRA_PARK, EXTRA_LEAVE, EXTRA_DELETE)
 
 # snapshots of the whole home (snapshots.py, 0.22.0; per-category retention 0.23.0): defaults for automatic
 # categories (open, write), count bounds, named count cap, one item, one message from the board, one snapshot's

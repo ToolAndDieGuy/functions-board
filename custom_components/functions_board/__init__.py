@@ -35,10 +35,13 @@ from homeassistant.util.hass_dict import HassKey
 from . import websocket
 from .checks import Checks
 from .gateway import Gateway
+from .kept import KeptItems
 from .missing import MissingRefs
 from .nodered import NodeRedKept
+from .reader import Reader
 from .snapshots import Snapshots
 from .storage import Kept, remove_all
+from .switch import Switch
 from .tplwatch import TemplateWatch
 from .versions import Versions
 from .const import (
@@ -119,6 +122,26 @@ class BoardData:
     version: str | None = None
     # (0.38.0) the Python write gateway: the one place this side changes Home Assistant (gateway.py)
     gateway: Gateway | None = None
+    # (0.38.0) what the engine deletes, it keeps (kept.py); the strict reader (reader.py); versions on the engine (switch.py)
+    kept: KeptItems | None = None
+    reader: Reader | None = None
+    switch: Switch | None = None
+
+    def set_layout(self, hass: HomeAssistant, label: str, layout: dict[str, Any] | None) -> int:
+        """(0.38.0) One function's layout written by the integration itself (a version made active): saved, its
+        revision moved on, and open boards told, as when a board writes one. Its new revision."""
+        layouts = self.data.get("layouts")
+        layouts = dict(layouts) if isinstance(layouts, dict) else {}
+        if layout is None:
+            layouts.pop(label, None)
+        else:
+            layouts[label] = layout
+        self.data = {**self.data, "layouts": layouts}
+        rev = self.revs.get(label, 0) + 1
+        self.revs = {**self.revs, label: rev}
+        self.save()
+        self.notify(hass, {"what": "layout", "label": label, "rev": rev, "client": ""})
+        return rev
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""
@@ -135,6 +158,18 @@ class BoardData:
 
 _LOGGER = logging.getLogger(__name__)
 
+
+class _Keeper:
+    """What is kept of what the engine deletes, as the gateway and the engine reach it: the store the integration
+    holds now (it is read again when the integration is deleted with its data)."""
+
+    def __init__(self, board: BoardData) -> None:
+        self._board = board
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._board.kept, name)
+
+
 DATA_KEY: HassKey[BoardData] = HassKey(DOMAIN)
 
 
@@ -144,7 +179,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         store=Kept(hass, "", STORAGE_VERSION, minor_version=STORAGE_MINOR_VERSION, migrate=_migrate_board)
     )
     await _load(hass, board)
-    board.gateway = Gateway(hass, lambda: board)
+    board.gateway = gateway = Gateway(hass, lambda: board)
+    # (what the gateway deletes, it keeps: whichever store is there now, also after the data was deleted and read again)
+    gateway.keeper = _Keeper(board)
+    board.reader = reader = Reader(hass, lambda: board, gateway)
+    board.switch = Switch(hass, lambda: board, gateway, reader, _Keeper(board))
     _clear_old_repairs(hass)
     websocket.async_register(hass)
     return True
@@ -176,6 +215,8 @@ async def _load(hass: HomeAssistant, board: BoardData) -> None:
     board.tplwatch = watch = TemplateWatch(hass)
     await watch.async_load()
     board.snapshots = None
+    board.kept = kept_items = KeptItems(hass)
+    await kept_items.async_load()
 
 
 def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
@@ -323,7 +364,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     board.removed = True
     if entry.options.get(CONF_ON_DELETE, ON_DELETE_KEEP) != ON_DELETE_DELETE or hass.config_entries.async_entries(DOMAIN):
         return
-    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch"]
+    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch", "kept"]
     names += board.versions.store_names() if board.versions else ["versions"]
     gone = await remove_all(hass, names)
     await hass.async_add_executor_job(shutil.rmtree, hass.config.cache_path(DOMAIN), True)
