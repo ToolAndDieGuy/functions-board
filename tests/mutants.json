@@ -15237,5 +15237,13 @@
   "replace": "out[\"value\"] = held",
   "suite": "backend",
   "expect": "test_anonymised_diagnostics_keep_shape_not_names"
+ },
+ {
+  "name": "switch: an automation is turned on before what was saved is what runs (0.38.0)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "        await self._landed(res[\"wrote\"], target)",
+  "replace": "        pass",
+  "suite": "backend",
+  "expect": "test_on_and_off_wait_for_what_was_saved_to_be_what_runs"
  }
 ]

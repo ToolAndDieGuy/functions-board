@@ -247,6 +247,38 @@ async def test_an_entity_id_taken_since_holds_what_names_it(hass: HomeAssistant,
 # ---------- making it active
 
 
+async def test_on_and_off_wait_for_what_was_saved_to_be_what_runs(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Home Assistant puts a saved automation in the old one's place a moment later, and one turned on in that moment
+    isn't turned on at all. Here the moment is made long: the switch waits for it, then turns the automation on."""
+    import asyncio  # noqa: PLC0415
+
+    from homeassistant.helpers.entity_component import DATA_INSTANCES  # noqa: PLC0415
+
+    home = await make_home(hass, tmp_path)
+    v = await home.switch.save(home.label, "First")
+    await edit_auto(home, "a1", mode="restart")
+    await home.gw.action("automation", "turn_off", {"entity_id": "automation.porch_on"})
+    await hass.async_block_till_done()
+    comp = hass.data[DATA_INSTANCES]["automation"]
+    add = comp.async_add_entities
+    gaps: list[str | None] = []
+
+    async def slowly(new_entities, *a, **kw):
+        # (what a switch sees meanwhile: the old one gone, the new one not there yet)
+        gaps.append(getattr(hass.states.get("automation.porch_on"), "state", None))
+        await asyncio.sleep(0.3)
+        return await add(new_entities, *a, **kw)
+
+    monkeypatch.setattr(comp, "async_add_entities", slowly)
+    plan = await home.switch.plan(home.label, v["id"])
+    assert plan["write"] == ["automation.porch_on"] and plan["on"] == ["automation.porch_on"]
+    res = await home.switch.apply(home.label, v["id"], sig=plan["sig"], by="someone")
+    await hass.async_block_till_done()
+    assert gaps == ["unavailable"], gaps
+    assert res["ok"] and res["active"] and hass.states.get("automation.porch_on").state == "on", res["rows"]
+    assert "mode" not in auto_cfg(hass, "automation.porch_on")
+
+
 async def test_made_active_everything_is_as_the_version_has_it(hass: HomeAssistant, tmp_path: Path) -> None:
     home = await make_home(hass, tmp_path)
     home.reg.async_update_entity("script.chime", icon="mdi:bell")
