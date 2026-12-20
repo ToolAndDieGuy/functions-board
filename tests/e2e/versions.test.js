@@ -62,6 +62,9 @@ test('versions', async ({ browser }) => {
   await ws(page, { type: 'input_boolean/update', input_boolean_id: helper.id, name: 'Garage test switch 2', icon: 'mdi:toggle-switch' });
   await api(page, 'POST', 'config/automation/config/fbver1', { alias: 'Garage: added later', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door' }], actions: [{ action: 'timer.cancel', target: { entity_id: 'timer.garage_open' } }] });
   await until(() => page.evaluate(() => !!document.querySelector('home-assistant').hass.states['automation.garage_added_later']) || null, 10000);
+  // (on, whatever Home Assistant remembers of an automation of this id from an earlier run on the same home)
+  await svc(page, 'automation', 'turn_on', { entity_id: 'automation.garage_added_later' });
+  await until(() => page.evaluate(() => (document.querySelector('home-assistant').hass.states['automation.garage_added_later'] || {}).state === 'on' || null), 10000);
   await ws(page, { type: 'config/entity_registry/update', entity_id: 'automation.garage_added_later', labels: [label] });
   await page.waitForTimeout(1500);
   await el(page, (b) => b._renderVersions());
@@ -125,7 +128,10 @@ test('versions', async ({ browser }) => {
   const dlg = await makeActive(vid, async () => { picks = await el(page, (b, k) => { const sel = b._$.modal.querySelector(`select.vextra[data-k="${k}"]`); return sel ? { values: [...sel.options].map((o) => o.value), picked: sel.value } : null; }, ADDED); });
   check('Make active lists what changes: configs and settings back, what is set up in YAML and stays, what was added since', /get their saved configs or settings back/.test(dlg) && /set up in YAML/.test(dlg) && /Garage: added later/.test(dlg), dlg.slice(0, 400));
   check('0.38.0 ... for a piece the version doesn\'t have: park it (picked first), take it out of the function, or delete it', !!picks && JSON.stringify(picks.values) === '["park","leave","delete"]' && picks.picked === 'park', picks);
-  check('0.38.0 ... and what\'s there now, which is no saved version, is saved first by itself, the dialog says under which name', /it is saved first, as "Auto-save 1"/.test(dlg), dlg.slice(-500));
+  // (an automatic save's number is the function's own and never used twice: another suite on this Home Assistant
+  // may have used some already)
+  const autoN = Number((dlg.match(/it is saved first, as "Auto-save (\d+)"/) || [])[1] || 0), AUTO = `Auto-save ${autoN}, before "Original"`;
+  check('0.38.0 ... and what\'s there now, which is no saved version, is saved first by itself, the dialog says under which name', autoN >= 1, dlg.slice(-500));
   const after = await api(page, 'GET', `config/automation/config/${LEFT_ID}`);
   check('made active: the automation\'s config is back', after.alias === original.alias, after.alias);
   const h2 = (await ws(page, { type: 'input_boolean/list' })).find((x) => x.id === helper.id);
@@ -139,14 +145,14 @@ test('versions', async ({ browser }) => {
   await until(async () => (await vlist(page)).length === 2 || null, 10000);
   await until(async () => ((await vlist(page)).find((x) => x.id === vid) || {}).on || null, 10000).catch(() => null);
   L = await vlist(page);
-  const autoRow = L.find((x) => x.name === 'Auto-save 1, before "Original"');
+  const autoRow = L.find((x) => x.name === AUTO);
   check('0.38.0 ... what was there before is kept as an automatic save, numbered and named for the version it was saved before', !!autoRow, L);
   check('0.11.3 ... and Original is the active one', L.find((x) => x.id === vid).on, L);
   check('0.38.0 the parked piece is listed with the version that has it (the automatic save), and as not running', parked[0].versions.length === 1 && parked[0].versions[0].id === (autoRow || {}).id && parked[0].running === false, parked);
   await el(page, (b) => b._closeDrawer());
   await el(page, (b) => b._openProblems());
   const prow = await until(() => el(page, (b) => { const r = b._$.drawer.querySelector('.ppark .pkrow'); return r ? r.textContent : null; }), 10000).catch(() => null);
-  check('0.38.0 ... and the function\'s Problems shows it under Parked, with the version that has it', /Garage: added later/.test(prow || '') && /Auto-save 1, before "Original"/.test(prow || ''), prow);
+  check('0.38.0 ... and the function\'s Problems shows it under Parked, with the version that has it', /Garage: added later/.test(prow || '') && (prow || '').includes(AUTO), prow);
 
   // going back: the automatic save has the piece, so it comes out of parking, on again, and the edits are back
   await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
@@ -203,7 +209,7 @@ test('versions', async ({ browser }) => {
   const after2 = await api(page, 'GET', `config/automation/config/${LEFT_ID}`);
   check('the replaced device\'s step now names the device picked', JSON.stringify(after2.actions).includes(realDev.id) && !JSON.stringify(after2.actions).includes(oldDev.id), after2.actions);
   L = await vlist(page);
-  check('0.38.0 ... and what was there (edited again, no saved version) was saved first, as the next automatic save', L.some((x) => x.name === 'Auto-save 2, before "With an old opener"'), L);
+  check('0.38.0 ... and what was there (edited again, no saved version) was saved first, as the next automatic save', L.some((x) => x.name === `Auto-save ${autoN + 1}, before "With an old opener"`), L);
 
   // 0.9.1: what was deleted since the version was saved is made again when it's made active (a mutant in
   // tests/mutants.json found this unchecked)
