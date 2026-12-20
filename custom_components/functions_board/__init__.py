@@ -34,6 +34,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from . import websocket
 from .checks import Checks
+from .gateway import Gateway
 from .missing import MissingRefs
 from .nodered import NodeRedKept
 from .snapshots import Snapshots
@@ -116,6 +117,8 @@ class BoardData:
     fn_rev: int = 0
     # (0.36.9, S1) the integration's version this run serves, so a page left open from before an update can tell
     version: str | None = None
+    # (0.38.0) the Python write gateway: the one place this side changes Home Assistant (gateway.py)
+    gateway: Gateway | None = None
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""
@@ -141,6 +144,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         store=Kept(hass, "", STORAGE_VERSION, minor_version=STORAGE_MINOR_VERSION, migrate=_migrate_board)
     )
     await _load(hass, board)
+    board.gateway = Gateway(hass, lambda: board)
     _clear_old_repairs(hass)
     websocket.async_register(hass)
     return True

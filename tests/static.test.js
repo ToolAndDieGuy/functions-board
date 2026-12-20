@@ -452,19 +452,24 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
 }
 
 // 0.22.0: the integration's Python changes Home Assistant in its own ways only: Repairs raised and cleared by the
-// missing-references module (and the 0.16.0 ones cleared once at start), and storage under its own name. It calls no
-// service, sets no state and changes no registry entry or config entry.
+// missing-references module (and the 0.16.0 ones cleared once at start), and storage under its own name.
+// 0.38.0: and through its own write gateway (gateway.py), as the board changes Home Assistant only through its
+// Writer: an action called, a registry entry changed, a config or a UI helper written, anywhere else is refused
+// here. The parts of Home Assistant the gateway reaches into for a config and a UI helper (its registered routes
+// and commands) are reached for there and nowhere else, so one file is all a Home Assistant release can break.
 {
   const PY = path.join(ROOT, 'custom_components', 'functions_board');
   const py = fs.readdirSync(PY).filter((f) => f.endsWith('.py')).map((f) => ({ f, t: fs.readFileSync(path.join(PY, f), 'utf8').replace(/#[^\n]*/g, '') }));
-  const repairs = [], acts = [], stores = [];
+  const repairs = [], acts = [], reach = [], stores = [];
   for (const { f, t } of py) {
     for (const m of t.matchAll(/\bir\.async_(create|delete)_issue\(/g)) repairs.push(f + ' ' + m[1]);
-    for (const m of t.matchAll(/services\.async_call\(|states\.async_(set|remove)\(|\.async_update_entity\(|\.async_remove\(\s*\w|\.async_update_device\(|\.async_update_entry\(|async_create_label|async_delete\(|async_fire\(/g)) acts.push(f + ' ' + m[0]);
+    for (const m of t.matchAll(/services\.async_call\(|states\.async_(set|remove)\(|\.async_update_entity\(|\.async_remove\(\s*\w|\.async_update_device\(|\.async_update_entry\(|async_create_label|async_delete\(|async_fire\(|\.async_(create|update|delete)_item\(/g)) acts.push(f + ' ' + m[0]);
+    for (const m of t.matchAll(/\.router\b|hass\.data\.get\(websocket_api\.DOMAIN\)|hass\.data\[websocket_api\.DOMAIN\]|\.storage_collection\b/g)) reach.push(f + ' ' + m[0]);
     for (const m of t.matchAll(/\b(?:\w*Store)\(|class \w+\(Store\b/g)) stores.push(f + ' ' + m[0]);
   }
   check('Python: Repairs are raised and cleared only for missing references (and 0.16.0\'s cleared once at start)', repairs.length > 0 && repairs.every((r) => /^missing\.py (create|delete)$|^__init__\.py delete$/.test(r)), repairs);
-  check('Python: no service called, state set, or registry or config entry changed', acts.length === 0, acts);
+  check('Python: no service called, state set, or registry, config or helper changed outside the write gateway', acts.length > 0 && acts.every((a) => a.startsWith('gateway.py ')), acts.filter((a) => !a.startsWith('gateway.py ')));
+  check('Python: Home Assistant\'s own routes and collections are reached for in the write gateway only', reach.length > 0 && reach.every((a) => a.startsWith('gateway.py ')), reach.filter((a) => !a.startsWith('gateway.py ')));
   // (0.22.0: every store is made through storage.py's Kept, under functions_board.<name>; the board's own first
   // store, BoardStore with its migrations, is the one other)
   check('Python: storage only under the integration\'s own name, every store made in one place',

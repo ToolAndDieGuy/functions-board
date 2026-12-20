@@ -14507,5 +14507,125 @@
   "suite": "board-regress",
   "only": "0\\.37\\.2 Redo of a function.s delete whose",
   "expect": "0.37.2 \\(F4\\)"
+ },
+ {
+  "name": "gateway: Organize only lets every change through (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        return level == \"organise\" or self._board().mode == MODE_FULL",
+  "replace": "        return True",
+  "suite": "backend",
+  "expect": "test_organize_only_allows"
+ },
+ {
+  "name": "gateway: an action Organize only doesn't allow counted as pausing (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        level = \"organise\" if f\"{domain}.{service}\" in ORGANISE_ACTIONS else \"full\"",
+  "replace": "        level = \"organise\"",
+  "suite": "backend",
+  "expect": "test_organize_only_allows"
+ },
+ {
+  "name": "gateway: written once the integration is deleted (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        if board.removed:\n            raise Refused(\"not_set_up\", \"Functions Board isn't set up\")\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_nothing_is_changed_once_deleted"
+ },
+ {
+  "name": "gateway: written while Home Assistant is still starting (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        if self.hass.state is not CoreState.running:",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_nothing_is_changed_once_deleted"
+ },
+ {
+  "name": "gateway: a config Home Assistant refused taken for saved (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            if status == 400:\n                raise Refused(\"invalid\", str((data or {}).get(\"message\") or \"Home Assistant refused the config\"))\n            if status != 200:",
+  "replace": "            if status not in (200, 400):",
+  "suite": "backend",
+  "expect": "test_a_config_home_assistant_refuses"
+ },
+ {
+  "name": "gateway: the config view looked for at another address (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            want = f\"/api/config/{dom}/config/{{config_key}}\"",
+  "replace": "            want = f\"/api/config/{dom}/{{config_key}}\"",
+  "suite": "backend",
+  "expect": "test_an_automation_saved"
+ },
+ {
+  "name": "gateway: a scene has no config to write (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "CONFIG_DOMAINS = frozenset({\"automation\", \"script\", \"scene\"})",
+  "replace": "CONFIG_DOMAINS = frozenset({\"automation\", \"script\"})",
+  "suite": "backend",
+  "expect": "test_a_script_and_a_scene"
+ },
+ {
+  "name": "gateway: a helper's id sent among its settings (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "return dict(await col.async_update_item(item_id, {k: v for k, v in settings.items() if k != \"id\"}))",
+  "replace": "return dict(await col.async_update_item(item_id, dict(settings)))",
+  "suite": "backend",
+  "expect": "test_a_ui_helper"
+ },
+ {
+  "name": "gateway: labels put in place of what an entity has (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "                labels = (set(entry.labels) | (add or set())) - (remove or set())",
+  "replace": "                labels = set(add or set()) - (remove or set())",
+  "suite": "backend",
+  "expect": "test_organize_only_allows"
+ },
+ {
+  "name": "gateway: a device's labels not written (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "                    devs.async_update_device(item_id, labels=labels)",
+  "replace": "                    pass",
+  "suite": "backend",
+  "expect": "test_a_device_gets"
+ },
+ {
+  "name": "gateway: a route that's gone answered as any failure (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        raise Refused(\"route_gone\", f\"Home Assistant's {dom} config view wasn't found\")",
+  "replace": "        raise Refused(\"failed\", f\"Home Assistant's {dom} config view wasn't found\")",
+  "suite": "backend",
+  "expect": "test_a_route_home_assistant"
+ },
+ {
+  "name": "gateway: a lock of its own for every asker (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            lock = self._locks[label] = asyncio.Lock()",
+  "replace": "            lock = asyncio.Lock()",
+  "suite": "backend",
+  "expect": "test_one_piece_of_work"
+ },
+ {
+  "name": "gateway: why a change was refused not noted (0.38.0)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            entry[\"error\"] = err.code\n            raise",
+  "replace": "            raise",
+  "suite": "backend",
+  "expect": "test_a_config_home_assistant_refuses"
+ },
+ {
+  "name": "the integration starts without its write gateway (0.38.0)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    board.gateway = Gateway(hass, lambda: board)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_the_integration_makes_its_gateway"
+ },
+ {
+  "name": "Python: Home Assistant's routes reached for outside the write gateway (0.38.0)",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "            ir.async_create_issue(",
+  "replace": "            hass.http.app.router\n            ir.async_create_issue(",
+  "suite": "static",
+  "expect": "routes and collections are reached for"
  }
 ]
