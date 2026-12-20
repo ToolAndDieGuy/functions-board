@@ -70,6 +70,7 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
   check('0.38.0 the engine\'s commands that change Home Assistant are changes; its reads and the versions it keeps are not', W({ ws: { type: 'functions_board/version_apply' } }) && W({ ws: { type: 'functions_board/parked_back' } })
     && W({ ws: { type: 'functions_board/parked_delete' } }) && W({ ws: { type: 'functions_board/kept_restore' } }) && !W({ ws: { type: 'functions_board/version_plan' } }) && !W({ ws: { type: 'functions_board/version_save' } })
     && !W({ ws: { type: 'functions_board/version_now' } }) && !W({ ws: { type: 'functions_board/kept' } }), null);
+  check('0.38.0 putting a snapshot back is a change; planning it and looking at it again are not', W({ ws: { type: 'functions_board/snapshot_apply' } }) && !W({ ws: { type: 'functions_board/snapshot_plan' } }) && !W({ ws: { type: 'functions_board/snapshot_check' } }), null);
   {
     const order = [];
     const { w, link, mode, changed } = make({ full: false, before: (what) => { order.push('before ' + what.kind); } });

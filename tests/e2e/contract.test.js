@@ -309,6 +309,33 @@ test('the fake answers like the real Home Assistant', async () => {
     check('contract: 0.38.0 the function\'s setting for what a version doesn\'t have: the same answer (what it holds of the function, but for the ids of its versions)', JSON.stringify(fnOf(stf)) === JSON.stringify(fnOf(str)) && str.fn.extra === 'leave', [stf, str]);
     const [ckf, ckr] = [await fake.ws({ type: 'functions_board/version_check', label: EFN, version_id: sf2.id, rows: res[0].rows, skip: res[0].skip, devmap: {}, ids: res[0].ids }), await ha.ws({ type: 'functions_board/version_check', label: EFN, version_id: sr2.id, rows: res[1].rows, skip: res[1].skip, devmap: {}, ids: res[1].ids })];
     check('contract: 0.38.0 looked at again: the same shape of answer', !deep(ckf, ckr).length && JSON.stringify(Object.keys(ckf).sort()) === JSON.stringify(Object.keys(ckr).sort()), { fake: ckf, real: ckr });
+    // (0.38.0, step 2) Put back, planned and carried out by the integration: a snapshot taken on both, an automation
+    // changed on both since, the plan asked of both (the same step for it), carried out (the same rows), looked at again
+    {
+      const [pf, pr] = await both({ type: 'functions_board/snapshot_take', reason: 'named', name: 'Contract put back' });
+      const uid = fake.entities.get(A1).unique_id;
+      const fcfg = await fake.api('GET', `config/automation/config/${uid}`), rcfg = await ha.rest('GET', `config/automation/config/${uid}`);
+      await fake.api('POST', `config/automation/config/${uid}`, Object.assign({}, fcfg, { alias: 'Contract changed' }));
+      await ha.rest('POST', `config/automation/config/${uid}`, Object.assign({}, rcfg, { alias: 'Contract changed' }));
+      await new Promise((r) => setTimeout(r, 1000));
+      const [qf, qr] = [await fake.ws({ type: 'functions_board/snapshot_plan', snapshot_id: pf.snapshot.id }), await ha.ws({ type: 'functions_board/snapshot_plan', snapshot_id: pr.snapshot.id })];
+      const stepOf = (q) => (q.steps || []).find((x) => x.key === 'automation:' + A1);
+      const sf = stepOf(qf), sr = stepOf(qr), what = (x) => x && [x.kind, x.change, x.how, x.tick, typeof x.sig, 'target' in x];
+      check('contract: 0.38.0 Put back planned: the same step for what changed since (what, how, ticked, a fingerprint, no config sent back)', !!sf && !!sr && JSON.stringify(what(sf)) === JSON.stringify(what(sr)) && sr.tick === true && typeof sr.sig === 'string', { fake: sf, real: sr });
+      const [af, ar] = [await fake.ws({ type: 'functions_board/snapshot_apply', snapshot_id: pf.snapshot.id, ticks: { [sf.key]: sf.sig } }), await ha.ws({ type: 'functions_board/snapshot_apply', snapshot_id: pr.snapshot.id, ticks: { [sr.key]: sr.sig } })];
+      const rowOf = (x) => x && (x.rows || []).map((r) => Object.assign({}, r, { why: !!r.why }));
+      check('contract: 0.38.0 ... carried out: the same rows (done), and it is as it was in both', !deep(af, ar).length && JSON.stringify(rowOf(af)) === JSON.stringify(rowOf(ar)) && ar.rows[0].state === 'done'
+        && (await ha.rest('GET', `config/automation/config/${uid}`)).alias === rcfg.alias && (await fake.api('GET', `config/automation/config/${uid}`)).alias === fcfg.alias, { fake: af, real: ar });
+      const [xf, xr] = [await fake.ws({ type: 'functions_board/snapshot_apply', snapshot_id: pf.snapshot.id, ticks: { [sf.key]: sf.sig } }), await ha.ws({ type: 'functions_board/snapshot_apply', snapshot_id: pr.snapshot.id, ticks: { [sr.key]: sr.sig } })];
+      check('contract: 0.38.0 ... a step no longer as it was looked over: nothing done, the plan now handed back, in both', Array.isArray(xf.stale) && Array.isArray(xr.stale) && xf.stale.length === xr.stale.length && Array.isArray(xr.steps), { fake: xf, real: xr });
+      const [cf2, cr2] = [await fake.ws({ type: 'functions_board/snapshot_check', snapshot_id: pf.snapshot.id, rows: af.rows }), await ha.ws({ type: 'functions_board/snapshot_check', snapshot_id: pr.snapshot.id, rows: ar.rows })];
+      check('contract: 0.38.0 ... looked at again: the same answer', JSON.stringify(rowOf(cf2)) === JSON.stringify(rowOf(cr2)), { fake: cf2, real: cr2 });
+      await fake.ws({ type: 'functions_board/snapshot_delete', snapshot_id: pf.snapshot.id });
+      await ha.ws({ type: 'functions_board/snapshot_delete', snapshot_id: pr.snapshot.id });
+      // (put back as the snapshot keeps it, its keys are in another order: written back as it was, for what follows)
+      await fake.api('POST', `config/automation/config/${uid}`, fcfg);
+      await ha.rest('POST', `config/automation/config/${uid}`, rcfg);
+    }
     } finally {
       // back as it was, whatever happened above (a copy left kept, or a label, would be found by the next suite)
       const quiet = (p) => p.catch(() => null);

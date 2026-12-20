@@ -3720,15 +3720,6 @@
   "expect": "a category taken off is named with null"
  },
  {
-  "name": "restore: put back without a snapshot of now first (0.22.0)",
-  "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "        await this._snaps.takeNow('restore');\n",
-  "replace": "",
-  "suite": "board-regress",
-  "only": "0.22.0 Snapshots: put",
-  "expect": "a snapshot of how things were was taken first"
- },
- {
   "name": "restore: everything put back, ticked or not (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
   "find": "  for (const s of steps.filter((x) => x.tick)) {",
@@ -4073,7 +4064,7 @@
  {
   "name": "snapshots dialog: a failure after it closed throws (0.22.2)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "        if (this._snr !== r) { this._toast(T('snap_rs_err', { e: errText(e) })); return; }\n",
+  "find": "        if (this._snr !== r) { this._toast(T('snap_rs_err', { e: this._engWhy(e) })); return; }\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.22.2 Put back: a failure",
@@ -11237,8 +11228,8 @@
  {
   "name": "put back: a part not done is a toast again (0.37.1)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }",
-  "replace": "      if (said) { this._toast(said); return; }",
+  "find": "      if (!failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) {",
+  "replace": "      if (said) {",
   "suite": "board-regress",
   "expect": "0.37.1 not all put back: a list",
   "only": "0.37.1 Put back in part"
@@ -12604,24 +12595,6 @@
   "expect": "\\(02\\): ... a message's Undo for a step that isn't"
  },
  {
-  "name": "snapshots: putting back writes over an edit made while it runs (0.37.1, a third review: 03)",
-  "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "          still: (st) => this._snapStill(st),\n",
-  "replace": "",
-  "suite": "board-regress",
-  "only": "a third review: putting a snapshot",
-  "expect": "\\(03\\)"
- },
- {
-  "name": "snapshots: what was put back isn't read back (0.37.1, a third review: 19)",
-  "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "      await this._snapReadBack(steps, res);\n",
-  "replace": "",
-  "suite": "board-regress",
-  "only": "a third review: putting a snapshot",
-  "expect": "\\(19\\)"
- },
- {
   "name": "boardsync: a list changed again during a merged write is kept as it was (0.37.1, a third review: 09)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
   "find": "      else d.functions = mergeFunctions(JSON.parse(fj), d.functions, mine);\n",
@@ -12893,33 +12866,6 @@
   "expect": "0.37.1 a fourth review \\(03\\): one made again by another person while it ran is kept"
  },
  {
-  "name": "restore: a config there now counts as still gone (0.37.1, a fourth review: 03)",
-  "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "          await this._api('GET', `config/${st.kind}/config/${encodeURIComponent(t.id)}`, undefined, { optional: 'looked for just before making it again; not there is the answer hoped for' });\n          return false;",
-  "replace": "          await this._api('GET', `config/${st.kind}/config/${encodeURIComponent(t.id)}`, undefined, { optional: 'looked for just before making it again; not there is the answer hoped for' });\n          return true;",
-  "suite": "board-regress",
-  "only": "a fourth review: putting a snapshot back",
-  "expect": "0.37.1 a fourth review \\(03\\): one made again by another person while it ran is kept"
- },
- {
-  "name": "restore: a look that fails counts as still gone (0.37.1, a fourth review: 03)",
-  "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "        } catch (e) { if (!isNotFound(e)) throw e; }\n        const reg = await this._ws({ type: 'config/entity_registry/list' });",
-  "replace": "        } catch (e) { }\n        const reg = await this._ws({ type: 'config/entity_registry/list' });",
-  "suite": "board-regress",
-  "only": "a fourth review: putting a snapshot back",
-  "expect": "0.37.1 a fourth review \\(03\\): a look for it that fails makes nothing"
- },
- {
-  "name": "restore: the registry isn't looked at for one found gone (0.37.1, a fourth review: 03)",
-  "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "        return !sameIdentity(reg, st.kind, platformOf(st.kind), String(t.id)).length;",
-  "replace": "        return true;",
-  "suite": "board-regress",
-  "only": "a fourth review: putting a snapshot back",
-  "expect": "0.37.1 a fourth review \\(03\\): \\.\\.\\. no config yet but an entity made from its id"
- },
- {
   "name": "undo delete: made again with its settings refused counts as back (0.37.1, a fourth review: 11)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "        if (ef || (res.skipped || []).includes(ek) || (res.held || []).some((h) => h.key === ek)) {",
@@ -12945,15 +12891,6 @@
   "suite": "board-regress",
   "only": "a fourth review: an Undo that made",
   "expect": "0.37.1 a fourth review \\(11\\): \\.\\.\\. Undo again puts back its labels"
- },
- {
-  "name": "restore read back: compared with the snapshot's copy (0.37.1, a fourth review: 19)",
-  "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "          const want = (res.wrote || {})[s.key] !== undefined ? res.wrote[s.key] : s.target.cfg;",
-  "replace": "          const want = s.target.cfg;",
-  "suite": "board-regress",
-  "only": "a fourth review: putting a snapshot back reads back",
-  "expect": "0.37.1 a fourth review \\(19\\): a config written with a label's new id reads back as put back"
  },
  {
   "name": "restore: what was written is kept before its labels are mapped (0.37.1, a fourth review: 19)",
@@ -13603,15 +13540,6 @@
   "suite": "board-regress",
   "only": "0\\.37\\.1b5 a folded section",
   "expect": "0.37.1b5 a folded section deleted"
- },
- {
-  "name": "put back: a read-back error is carried to the next look (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "          delete s.readBack;\n",
-  "replace": "",
-  "suite": "board-regress",
-  "only": "0\\.37\\.1b5 Put back, read back",
-  "expect": "0.37.1b5 read back after Put back"
  },
  {
   "name": "recorder: a label deleted with what has it is deleted again whatever was given it since (0.37.1b6)",
@@ -15317,5 +15245,80 @@
   "replace": "        return engine.recheck(rows, [])",
   "suite": "backend",
   "expect": "test_a_result_looked_at_again_reads_only"
+ },
+ {
+  "name": "putback: a config made again by someone else meanwhile counts as still gone (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            if await self.reader.stored(kind, tid) is not None:\n                return False",
+  "replace": "            if False:\n                return False",
+  "suite": "backend",
+  "expect": "test_what_a_write_goes_over_is_read_again_just_before"
+ },
+ {
+  "name": "putback: the registry isn't looked at for one found gone (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            return not any(e[\"entity_id\"]",
+  "replace": "            return True or not any(e[\"entity_id\"]",
+  "suite": "backend",
+  "expect": "test_what_a_write_goes_over_is_read_again_just_before"
+ },
+ {
+  "name": "putback: a helper changed meanwhile counts as unchanged (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            return same(self.reader.helper(n[\"dom\"], n[\"id\"]), n.get(\"cfg\"))",
+  "replace": "            return True",
+  "suite": "backend",
+  "expect": "test_what_a_write_goes_over_is_read_again_just_before"
+ },
+ {
+  "name": "putback: a config changed meanwhile counts as unchanged (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            return same(await self.reader.stored(kind, str(n[\"id\"])), n.get(\"cfg\"))",
+  "replace": "            return True",
+  "suite": "backend",
+  "expect": "test_what_a_write_goes_over_is_read_again_just_before"
+ },
+ {
+  "name": "putback: a read-back error is carried to the next look (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "                if same(cur, res[\"wrote\"].get(s[\"key\"], t[\"cfg\"])):\n                    why.pop(s[\"key\"], None)\n                else:",
+  "replace": "                if same(cur, res[\"wrote\"].get(s[\"key\"], t[\"cfg\"])):\n                    why.pop(s[\"key\"], None)\n                elif s[\"key\"] in why:\n                    left.append(s)\n                else:",
+  "suite": "backend",
+  "expect": "test_a_look_that_failed_and_then_differs_says_it_differs"
+ },
+ {
+  "name": "putback: read back against the snapshot's copy, not what was written (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "                if same(cur, res[\"wrote\"].get(s[\"key\"], t[\"cfg\"])):",
+  "replace": "                if same(cur, t[\"cfg\"]):",
+  "suite": "backend",
+  "expect": "test_a_write_written_with_a_labels_new_id_reads_back_as_put_back"
+ },
+ {
+  "name": "put back: every step sent, ticked or not (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "ticks: Object.fromEntries(steps.map((s) => [s.key, s.sig]))",
+  "replace": "ticks: Object.fromEntries(r.plan.map((s) => [s.key, s.sig]))",
+  "suite": "board-regress",
+  "expect": "0.38.0 Go sends only the ticked steps",
+  "only": "0.38.0 Put back by the integration"
+ },
+ {
+  "name": "put back: the plan as it is now isn't shown after a change since (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        r.plan = Array.isArray(res.steps) ? res.steps : r.plan;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.38.0 \\.\\.\\. the plan as it is now is shown",
+  "only": "0.38.0 Put back by the integration"
+ },
+ {
+  "name": "put back: a change since isn't said (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        r.busy = false; r.err = P('snap_rs_stale', res.stale.length, { list: res.stale.slice(0, 4).join(', ') });",
+  "replace": "        r.busy = false;",
+  "suite": "board-regress",
+  "expect": "0.38.0 changed since it was looked over",
+  "only": "0.38.0 Put back by the integration"
  }
 ]

@@ -1,4 +1,4 @@
-import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, isNotFound, platformOf, raw, restorePlan, sameIdentity, restoreApply, restoreRecheck, restoreResult, restoreStale, row, section, tag } from '../lib/index.js';
+import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag } from '../lib/index.js';
 
 // nothing, an empty list and an empty map are the same setting; a list in any order is the same list
 const norm0 = (v) => (v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : Array.isArray(v) ? v.slice().sort() : v);
@@ -88,7 +88,14 @@ export const snapsPart = {
     // what a Before a change snapshot came before, in words (the write gateway's kind: <domain>.<what>)
     _snapCause(cause) {
       const c = String(cause || ''), dot = c.indexOf('.'), dom = dot < 0 ? c : c.slice(0, dot), op = dot < 0 ? '' : c.slice(dot + 1);
-      if (c === 'restore') return T('snap_cause_restore');
+      // (0.38.0) the integration's own pieces of work, and the board's asking for them
+      const eng = {
+        restore: () => T('snap_cause_restore'), 'snapshot.restore': () => T('snap_cause_restore'), 'engine.snapshot_apply': () => T('snap_cause_restore'),
+        'version.restore': () => T('snap_cause_version'), 'engine.version_apply': () => T('snap_cause_version'),
+        'kept.restore': () => T('snap_cause_kept'), 'engine.kept_restore': () => T('snap_cause_kept'),
+        'parked.delete': () => T('snap_cause_parked'), 'engine.parked_delete': () => T('snap_cause_parked'), 'engine.parked_back': () => T('snap_cause_parked_back'),
+      }[c];
+      if (eng) return eng();
       if (dom === 'automation' && (op === 'turn_on' || op === 'turn_off')) return T('snap_cause_onoff');
       const noun = {
         automation: T('snap_n_automation'), script: T('snap_n_script'), scene: T('snap_n_scene'), label: T('snap_n_label'),
@@ -289,12 +296,13 @@ export const snapsPart = {
       Object.assign(r, { view: 'plan', id, plan: null, err: '' });
       this._snapDraw();
       try {
-        // (the registries asked now: what's there now includes what was made since the board last asked)
+        // (the registries asked now, for the names the steps are said with)
         await this._regNow();
-        const [got, now] = await Promise.all([this._snaps.get(id), this._snaps.current()]);
+        // (0.38.0) planned by the integration, against the whole home it reads now (putback.py): each step with the
+        // fingerprint it is shown with, sent back with the ticked ones
+        const got = await this._ws({ type: 'functions_board/snapshot_plan', snapshot_id: id });
         if (this._snr !== r || r.id !== id) return;
-        // (0.37.1, a second review: B3) with the whole registry: what was renamed since is told from what is gone
-        r.plan = restorePlan(got.items || {}, now, { ents: this._ents });
+        r.plan = (got && Array.isArray(got.steps)) ? got.steps : [];
       } catch (e) { r.err = errText(e); }
       if (this._snr === r) this._snapDraw();
     },
@@ -454,68 +462,6 @@ export const snapsPart = {
       r.busy = false;
       if (this._snres === r) this._resultDraw();
     },
-    // (0.37.1, a third review: 03) is what this step writes over still what the batch read when it began? An
-    // automation's, script's or scene's config by its id; a helper as its list has it. A read that fails throws
-    // (not known is not "unchanged")
-    async _snapStill(st) {
-      const n = st.now;
-      // (0.37.1, a fourth review: 03) gone when the plan was made: still gone? Home Assistant saying there's no config
-      // under its id, and no entity in the registry made from one; a read that fails throws (not known is not "gone")
-      if (!n) {
-        const t = st.target || {};
-        if (!['automation', 'script', 'scene'].includes(st.kind) || t.id == null) return true;
-        try {
-          await this._api('GET', `config/${st.kind}/config/${encodeURIComponent(t.id)}`, undefined, { optional: 'looked for just before making it again; not there is the answer hoped for' });
-          return false;
-        } catch (e) { if (!isNotFound(e)) throw e; }
-        const reg = await this._ws({ type: 'config/entity_registry/list' });
-        return !sameIdentity(reg, st.kind, platformOf(st.kind), String(t.id)).length;
-      }
-      if (st.kind === 'helper') {
-        const list = await this._ws({ type: n.dom + '/list' });
-        const x = (list || []).find((y) => String(y.id) === String(n.id)), cur = x ? Object.assign({}, x) : null;
-        if (cur) delete cur.id;
-        return canon(cur) === canon(n.cfg);
-      }
-      const cur = await this._api('GET', `config/${st.kind}/config/${encodeURIComponent(n.id)}`, undefined, { optional: 'compared just before writing; a failure leaves it' });
-      return canon(cur) === canon(n.cfg);
-    },
-    // (0.37.1, a third review: 19) the configs and helpers this put back, read back as they are now: one that isn't
-    // as the snapshot has it after a few looks (a write Home Assistant took and didn't keep, or one changed since) is
-    // moved from done to failed, saying so; one that can't be read is said as not known
-    async _snapReadBack(steps, res) {
-      const want = steps.filter((s) => res.done.includes(s.key) && s.target && s.target.cfg != null && ((s.kind === 'helper' && s.how !== 'delete') || (['automation', 'script', 'scene'].includes(s.kind) && s.how === 'save')));
-      const read = async (s) => {
-        if (s.kind === 'helper') {
-          const hid = (res.made || {})[s.target.dom + ':' + s.target.id] || s.target.id;
-          const x = ((await this._ws({ type: s.target.dom + '/list' })) || []).find((y) => String(y.id) === String(hid)), cur = x ? Object.assign({}, x) : null;
-          if (cur) delete cur.id;
-          return cur;
-        }
-        const id = (s.now && s.now.id) || s.target.id;
-        return this._api('GET', `config/${s.kind}/config/${encodeURIComponent(id)}`, undefined, { optional: 'read back after it was put back' });
-      };
-      let left = want;
-      for (let i = 0; i < 3 && left.length; i++) {
-        if (i) await this._clock.pause(1000);
-        const next = [];
-        for (const s of left) {
-          let ok = false;
-          // (0.37.1b5) this look's own: a read that failed before and differs now is "differs", not "couldn't be read"
-          delete s.readBack;
-          // (0.37.1, a fourth review: 19) compared with what was written (a label made again under a new id named by
-          // it), not the snapshot's copy (a config rightly given the new id was said not to have been put back)
-          const want = (res.wrote || {})[s.key] !== undefined ? res.wrote[s.key] : s.target.cfg;
-          try { ok = canon(await read(s)) === canon(want); } catch (e) { s.readBack = errText(e); }
-          if (!ok) next.push(s);
-        }
-        left = next;
-      }
-      left.forEach((s) => {
-        res.done.splice(res.done.indexOf(s.key), 1);
-        res.failed.push({ key: s.key, name: s.name, error: s.readBack ? T('snap_rb_unread', { e: s.readBack }) : T('snap_rb_differs'), unsure: !!s.readBack, code: 'read_back' });
-      });
-    },
     async _snapGo() {
       const r = this._snr;
       if (!r || !r.plan || r.busy || !this._full()) return;
@@ -525,56 +471,25 @@ export const snapsPart = {
       this._snapDrawPlan();
       let res;
       try {
-        // how things are now, kept first, so a restore can be put back too
-        // (0.22.2: it stands for the session's first write too, so the restore doesn't take a second one)
-        await this._snaps.takeNow('restore');
-        // (0.36.3, D37) what the reviewed plan expected to find, read again just before: anything changed since the
-        // review (edited elsewhere, an id used by another) stops it, and the plan is made again for another look
-        const fresh = await this._snaps.current();
-        const stale = restoreStale(steps, fresh);
-        if (stale.length) {
-          if (this._snr !== r) return;
-          const names = steps.filter((x) => stale.includes(x.key)).map((x) => x.name);
-          const again = await this._snaps.get(r.id);
-          r.plan = restorePlan(again.items || {}, fresh, { ents: this._ents });
-          r.busy = false; r.err = P('snap_rs_stale', names.length, { list: names.slice(0, 4).join(', ') });
-          this._snapDrawPlan();
-          return;
-        }
-        res = await restoreApply(steps, this._w, {
-          // (0.37.1, a third review: 03) each config or helper is read again just before it is written: changed since
-          // the batch began (another person's edit while it runs), it is left and said, and what needs it is held
-          still: (st) => this._snapStill(st),
-          // (0.37.1) a label's new id goes into a config as that config is now, not as it was when the plan was made
-          readConfig: (dom, cid) => this._api('GET', `config/${dom}/config/${encodeURIComponent(cid)}`),
-          setBoard: (d) => { this._data.functions = d.functions.slice(); this._data.layouts = this._cleanLayouts(d.layouts); this._save(); },
-          // (0.37.1, a review: R12) a label back under a new id: the board's data and checks keyed by it move to the new
-          // id, as they are now; one the board already has under the new id is left, and said
-          relabelBoard: (map, which) => {
-            const taken = [];
-            if (which === 'data') {
-              const L = this._data.layouts || {};
-              Object.entries(map).forEach(([o, n]) => { if (!L[o]) return; if (L[n]) { taken.push(o); return; } L[n] = L[o]; delete L[o]; });
-              this._data.functions = [...new Set(this._data.functions.map((l) => (taken.includes(l) ? l : map[l] || l)))];
-              this._save();
-            } else {
-              const C = this._data.checks || {};
-              Object.entries(map).forEach(([o, n]) => { if (!(C[o] || []).length) return; if ((C[n] || []).length) { taken.push(o); return; } this._setChecks(n, C[o]); this._setChecks(o, []); });
-            }
-            return { collisions: taken };
-          },
-          setChecks: (byLabel) => { new Set([...Object.keys(this._data.checks || {}), ...Object.keys(byLabel)]).forEach((l) => this._setChecks(l, byLabel[l] || [])); },
-        });
+        // (0.38.0) carried out by the integration (putback.py): a snapshot of how things are now first, so a put-back
+        // can be put back too; only the ticked steps, each as it was looked over (one changed since changes nothing,
+        // and the plan as it is now comes back); each write over what the plan read; each config and helper read back
+        res = await this._w.engine('functions_board/snapshot_apply', { snapshot_id: r.id, ticks: Object.fromEntries(steps.map((s) => [s.key, s.sig])) });
       } catch (e) {
-        // (0.22.2: the dialog may have been closed meanwhile)
-        if (this._snr !== r) { this._toast(T('snap_rs_err', { e: errText(e) })); return; }
-        r.busy = false; r.err = errText(e); this._snapDrawPlan(); return;
+        // (0.22.2: the page may have been left meanwhile)
+        if (this._snr !== r) { this._toast(T('snap_rs_err', { e: this._engWhy(e) })); return; }
+        r.busy = false; r.err = this._engWhy(e); this._snapDrawPlan(); return;
       }
-      // (0.37.1, a third review: 19) Home Assistant answering a write is no proof it is there as written: each config
-      // and helper put back is read back (a few times, a second apart) and one that isn't as the snapshot has it is
-      // not done, and said. The board's own data is written before anything is said done
-      await this._snapReadBack(steps, res);
-      this._flushSave();
+      // (0.36.3, D37) changed since the review (edited elsewhere, an id used by another): nothing was changed, and the
+      // plan as it is now is shown for another look
+      if (res && Array.isArray(res.stale)) {
+        if (this._snr !== r) return;
+        r.plan = Array.isArray(res.steps) ? res.steps : r.plan;
+        r.busy = false; r.err = P('snap_rs_stale', res.stale.length, { list: res.stale.slice(0, 4).join(', ') });
+        this._snapDrawPlan();
+        return;
+      }
+      const rows = (res && res.rows) || [], notes = (res && res.notes) || [];
       this._store.changed('reg'); this._store.changed('cfg:');
       await this._regNow();
       // (0.36.6, D32; 0.37.0: a page) back to the list, read again, only if it's still this one showing
@@ -582,17 +497,17 @@ export const snapsPart = {
       this._renderList();
       const cur = this._data.ui.current;
       if (cur && this._data.functions.includes(cur)) this._open(cur, true);
-      const failed = res.failed.map((f) => `${f.name} (${f.error})`).join('; ');
+      const of = (st) => rows.filter((x) => x.state === st), failed = rows.filter((x) => x.state === 'not' || x.state === 'unknown');
       // (0.36.3, D19/D04) what was skipped, and a template still quoting a label's old id, said too
-      const notes = (res.notes || []).map((n) => n.name);
-      const said = P('snap_rs_done', res.done.length) + (res.failed.length ? ' ' + P('snap_rs_failed', res.failed.length, { list: failed }) : '')
-        + (res.skipped && res.skipped.length ? ' ' + P('snap_rs_skipped', res.skipped.length) : '')
-        + (notes.length ? ' ' + P('snap_rs_tpl', notes.length, { list: notes.slice(0, 3).join(', ') }) : '');
+      const tpl = notes.filter((n) => n.why === 'label_template').map((n) => n.name);
+      const said = P('snap_rs_done', of('done').length) + (failed.length ? ' ' + P('snap_rs_failed', failed.length, { list: failed.map((f) => `${f.name} (${f.why})`).join('; ') }) : '')
+        + (of('skipped').length ? ' ' + P('snap_rs_skipped', of('skipped').length) : '')
+        + (tpl.length ? ' ' + P('snap_rs_tpl', tpl.length, { list: tpl.slice(0, 3).join(', ') }) : '');
       // (0.37.1) anything not done, not known or left: all of it in a dialog to read, copy and check again, where
       // the toast named three and was gone
-      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }
+      if (!failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }
       const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = meta ? this._snapWhen(meta.at) : '';
-      this._resultOpen({ title: T('snap_res_title'), lead: T('snap_res_lead', { when }), help: 'snapshots#when-not-all-of-it-is-put-back', rows: restoreResult(steps, res),
-        check: async (rows) => { const [snap, now] = await Promise.all([this._snaps.get(id), this._snaps.current()]); return restoreRecheck(rows, restorePlan(snap.items || {}, now, { ents: this._ents })); } });
+      this._resultOpen({ title: T('snap_res_title'), lead: T('snap_res_lead', { when }), help: 'snapshots#when-not-all-of-it-is-put-back', rows,
+        check: async (now) => (await this._ws({ type: 'functions_board/snapshot_check', snapshot_id: id, rows: now })).rows });
     },
 };

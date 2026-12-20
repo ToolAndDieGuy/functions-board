@@ -173,6 +173,103 @@ async def test_a_write_not_kept_as_written_is_not_done(hass: HomeAssistant, tmp_
     assert res["rows"][0]["state"] in ("not", "unknown") and "no answer" in res["rows"][0]["why"]
 
 
+async def test_what_a_write_goes_over_is_read_again_just_before(hass: HomeAssistant, tmp_path: Path) -> None:
+    """(0.37.1, a third and a fourth review: 03, moved here with the put-back) Just before each write: is what it
+    goes over still what the plan read? A config or helper changed meanwhile is not; one found gone is made again only
+    while it is still gone (no config under its id, and no entity made from one); a read that fails throws."""
+    home = await make_home(hass, tmp_path)
+    pb = home.board.putback
+    porch = await home.gw.config_stored("automation", "a1")
+    st = {"key": "automation:automation.porch_on", "kind": "automation", "now": {"dom": "automation", "entity_id": "automation.porch_on", "id": "a1", "cfg": porch}}
+    assert await pb._still(st) is True
+    await edit_auto(home, "a1", mode="queued")
+    assert await pb._still(st) is False
+    minutes = home.reader.helper("input_number", home.minutes_id)
+    hst = {"key": f"helper:input_number:{home.minutes_id}", "kind": "helper", "now": {"dom": "input_number", "id": home.minutes_id, "cfg": minutes}}
+    assert await pb._still(hst) is True
+    await home.gw.helper_update("input_number", home.minutes_id, {**minutes, "max": 5})
+    assert await pb._still(hst) is False
+    # found gone: still gone? There's a config under its id again: no
+    gone = {"key": "automation:automation.porch_late", "kind": "automation", "now": None, "target": {"dom": "automation", "id": "a9", "cfg": {"id": "a9", **NEW_AUTO}}}
+    assert await pb._still(gone) is True
+    await home.gw.config_save("automation", "a9", {"id": "a9", **NEW_AUTO})
+    await hass.async_block_till_done()
+    assert await pb._still(gone) is False
+    # no config yet, but an entity made from its id is in the registry: not still gone either
+    gone2 = {**gone, "target": {"dom": "automation", "id": "a8", "cfg": {}}}
+    assert await pb._still(gone2) is True
+    home.reg.async_get_or_create("automation", "automation", "a8", suggested_object_id="a8_left")
+    assert await pb._still(gone2) is False
+    # a read that fails: not known is not "unchanged"
+    from custom_components.functions_board.reader import Unread  # noqa: PLC0415
+
+    async def fails(dom, key):
+        raise Unread("no answer")
+
+    home.reader.stored = fails
+    with pytest.raises(Unread):
+        await pb._still(gone)
+
+
+async def test_a_look_that_failed_and_then_differs_says_it_differs() -> None:
+    """(0.37.1b5, moved here with the read-back) A read that failed and then a config that differs is "differs", and
+    sure: it was "couldn't be read", unsure, with the first error."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from custom_components.functions_board.reader import Unread  # noqa: PLC0415
+
+    n = 0
+
+    async def stored(dom, key):
+        nonlocal n
+        n += 1
+        if n == 1:
+            raise Unread("no answer in 60 s")
+        return {"id": "1", "alias": "Something else"}
+
+    pb = pbmod.PutBack(None, lambda: None, None, SimpleNamespace(stored=stored))
+    s = {"key": "automation:automation.x", "kind": "automation", "how": "save", "name": "X", "target": {"id": "1", "cfg": {"id": "1", "alias": "As kept"}}}
+    res = {"done": [s["key"]], "failed": [], "made": {}, "wrote": {}}
+    await pb._read_back([s], res)
+    assert res["done"] == [] and res["failed"][0]["unsure"] is False and "no answer" not in res["failed"][0]["error"], res
+    # and one that comes right on a later look is done
+    n = 0
+
+    async def late(dom, key):
+        nonlocal n
+        n += 1
+        return {"id": "1", "alias": "As kept"} if n > 1 else {"id": "1", "alias": "Not yet"}
+
+    pb.reader = SimpleNamespace(stored=late)
+    res = {"done": [s["key"]], "failed": [], "made": {}, "wrote": {}}
+    await pb._read_back([s], res)
+    assert res["done"] == [s["key"]] and res["failed"] == [] and n == 2
+
+
+async def test_a_write_written_with_a_labels_new_id_reads_back_as_put_back(hass: HomeAssistant, tmp_path: Path) -> None:
+    """(0.37.1, a fourth review: 19, moved here with the put-back) A label made again comes back under a new id when
+    it had been renamed (its id isn't its name's): the automation naming it is written with the new id, and read back
+    against what was written, not the snapshot's copy, so it is put back, not said to differ."""
+    from homeassistant.helpers import label_registry as lr  # noqa: PLC0415
+
+    home = await make_home(hass, tmp_path)
+    labels = lr.async_get(hass)
+    lid = labels.async_create("Fb spare").label_id
+    labels.async_update(lid, name="Spare one")
+    cfg = await home.gw.config_stored("automation", "a1")
+    await home.gw.config_save("automation", "a1", {**cfg, "actions": [*cfg["actions"], {"action": "light.turn_on", "target": {"label_id": lid}}]})
+    await hass.async_block_till_done()
+    sid = await _snap(home)
+    await home.gw.label_delete(lid, home.reader.record("label", f"label:{lid}", {"name": "Spare one"}, holders=[]))
+    await edit_auto(home, "a1", alias="Changed since")
+    steps = pbmod.public(await home.board.putback.plan(sid))
+    res = await home.board.putback.apply(sid, _ticks(steps, [f"label:{lid}", "automation:automation.porch_on"]))
+    rows = {r["key"]: r for r in res["rows"]}
+    new = next(x.label_id for x in labels.async_list_labels() if x.name == "Spare one")
+    assert new != lid and (await home.gw.config_stored("automation", "a1"))["actions"][-1]["target"]["label_id"] == new
+    assert rows["automation:automation.porch_on"]["state"] == "done" and rows[f"label:{lid}"]["state"] == "done", rows
+
+
 async def test_the_boards_own_data_is_put_back_by_the_integration(hass: HomeAssistant, tmp_path: Path) -> None:
     """The functions list, the layouts and the saved checks as the snapshot has them, written by the integration,
     their revisions moved on and open boards told."""

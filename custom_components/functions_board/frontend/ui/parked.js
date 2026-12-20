@@ -87,7 +87,7 @@ export const parkedPart = {
     // ---- a kept copy, as a row: what it is of, why it was kept, to make again or to throw away
     _keptRow(k) {
       const pk = this._pk, ask = pk.ask === 'kd|' + k.id, busy = pk.busy === k.id, full = this._full(), data = { id: k.id };
-      const cause = k.cause === 'version' ? T('kept_c_version') : k.cause === 'park' ? T('kept_c_park') : k.cause === 'yaml' ? T('kept_c_yaml') : T('kept_c_other');
+      const cause = k.cause === 'version' ? T('kept_c_version') : k.cause === 'park' ? T('kept_c_park') : k.cause === 'yaml' ? T('kept_c_yaml') : k.cause === 'snapshot' ? T('kept_c_snapshot') : T('kept_c_other');
       const sub = ask ? T('kept_drop_ask') : [k.label && this._labelMap.has(k.label) ? this._fnName(k.label) : '', cause, k.at ? ago(new Date(k.at).toISOString()) : '', k.by ? T('kept_by', { by: k.by }) : ''].filter(Boolean).join(' · ');
       const actions = ask ? [btn({ kind: 'danger', act: 'kept-drop-go', icon: 'mdi:delete-outline', text: T('kept_drop_yes'), data, disabled: busy }), btn({ kind: 'text', act: 'park-no', text: T('cancel') })]
         : [btn({ kind: 'text', act: 'kept-back', icon: 'mdi:restore', text: T('kept_back'), data, disabled: busy || !full, title: full ? T('kept_back_t') : T('eng_not_allowed') }),

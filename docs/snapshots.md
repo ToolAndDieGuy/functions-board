@@ -205,6 +205,10 @@ prerequisite isn't put back isn't made: it is held back.
 Only what's ticked is changed, through Home Assistant's own APIs, and a snapshot of how things are now is taken first,
 so a put-back can be put back too. **Put back N changes** does it, and says how many it put back and what couldn't be.
 
+The integration plans and carries out a put-back itself, inside Home Assistant, against the whole home as it reads it
+then; the page shows its plan and sends back only what you ticked. What was added since and is deleted (ticked) is
+kept first, as a copy you can make again: [Home health → Parked and kept](home-health.md#parked-and-kept).
+
 What's put back is what was saved, problems and all: an automation that named an entity that's gone is put back naming
 it, and [Problems](problems.md) says so afterwards. A version's **Make active** does the same.
 

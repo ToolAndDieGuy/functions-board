@@ -9,6 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { TPL_CATALOG, TPL_HA_VERSION } = require('../lib/board-lib');
 const { engine, Engine } = require('./fake-engine');
+const { putback } = require('./fake-putback');
 const TPL_CORPUS = require('../tpl/corpus.json');
 const TPL_PARSE = require('../tpl/parsed.json');
 // the corpus's templates and the blocks' presets as compiled (block_*), by their text
@@ -375,6 +376,8 @@ class FakeHA {
     // (0.38.0) the integration's engine: a function read as a version, saved, planned, made active and read back;
     // what is parked and what is kept (fake-engine.js)
     if (/^functions_board\/(version_(now|save|overwrite|plan|apply|check|settings)|parked(_back|_delete)?|kept(_get|_drop|_restore)?|yaml_copy)$/.test(m.type)) return clone(await engine(this, m));
+    // (0.38.0, step 2) Snapshots' Put back, planned and carried out by the integration (fake-putback.js)
+    if (/^functions_board\/snapshot_(plan|apply|check)$/.test(m.type)) return clone(await putback(this, m));
     switch (m.type) {
       // registries
       case 'config/entity_registry/list': return [...this.entities.values()];

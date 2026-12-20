@@ -4144,6 +4144,7 @@ test('0.22.0 Snapshots: on opening, before the first write, and no write without
 test('0.22.0 Snapshots: put one back, only what\'s ticked', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
+  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
   await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const AID = Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || ''));
@@ -4164,7 +4165,10 @@ test('0.22.0 Snapshots: put one back, only what\'s ticked', async ({ browser, fa
   await fbq(page, '.snapdlg [data-act="snap-go"]').click();
   await until(async () => (fake.autos[AID].alias === was) || null, 10000);
   check('0.22.0 Put back: the automation is as it was, and what was added since is still there', fake.autos[AID].alias === was && !!fake.autos.added_since_1, { alias: fake.autos[AID].alias, added: !!fake.autos.added_since_1 });
-  check('0.22.0 ... a snapshot of how things were was taken first', fake.snaps.length === before + 1 && fake.snaps[fake.snaps.length - 1].meta.cause === 'restore', fake.snaps.map((x) => x.meta));
+  // (0.38.0) taken by the integration for its piece of work (snapshot.restore), or by the board's own gateway when this
+  // is the session's first change (engine.snapshot_apply; the integration's, the same, isn't kept again): one, worded so
+  const cause = fake.snaps.length ? fake.snaps[fake.snaps.length - 1].meta.cause : null;
+  check('0.22.0 ... a snapshot of how things were was taken first', fake.snaps.length === before + 1 && ['snapshot.restore', 'engine.snapshot_apply'].includes(cause) && await el(page, (b, c) => b._snapCause(c) === b._snapCause('restore'), cause), fake.snaps.map((x) => x.meta));
   check('0.22.0 Put back: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -4380,6 +4384,7 @@ test('0.22.2 Put back: a failure after the dialog was closed is said, not thrown
   const { ctx, page } = await imported(browser);
   page.allowFail = [/^functions_board\/snapshot_take$/];
   await openFn(page, /garage/i);
+  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
   await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   await el(page, async (b, aid) => { const cfg = Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' }); await b._w.saveConfig('automation', aid, cfg); }, Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')));
@@ -6948,6 +6953,7 @@ test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back
 
   // Snapshots: the list, and putting one back at its id
   await openFn(page, /garage/i);
+  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
   await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before the change' }); });
   const sid = fake.snaps[fake.snaps.length - 1].meta.id;
   await el(page, async (b, aid) => { const cfg = Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' }); await b._w.saveConfig('automation', aid, cfg); }, Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')));
@@ -9285,6 +9291,7 @@ test('0.37.0 Put back bunches rows alike under one tick and says what changed; R
   const lbl = (await ws(page, { type: 'config/label_registry/create', name: 'Audit since' })).label_id;
   await until(() => el(page, (b, l) => b._labelMap.has(l) || null, lbl), 10000);
   fake.snapEntities = true;
+  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
   await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const six = [...fake.entities.keys()].filter((k) => /^(automation|script|input_boolean|input_number|input_select|timer|counter)\./.test(k) && !(fake.entities.get(k).labels || []).includes(lbl)).slice(0, 6);
@@ -9741,6 +9748,7 @@ test('0.37.1 Put back in part: the result is a list, with what is not known said
   const { ctx, page } = await imported(browser);
   page.allowFail = [/config\/automation\/config\//, /config\/script\/config\//];
   await openFn(page, /garage/i);
+  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
   await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const autos = Object.keys(fake.autos).slice(0, 2), sid = Object.keys(fake.scripts)[0];
@@ -11713,22 +11721,7 @@ test('0.37.2 Template Studio: a save that ends after the studio was opened again
   check('0.37.2 Template Studio: a save that ends after the studio was opened again leaves the new one where it is (the helper made and labelled all the same)', now.page === 'studio' && now.goal === 'logic' && now.field && !!made && (made.labels || []).length > 0, { now, made: made && made.labels, first: !!first });
   await ctx.close();
 });
-test('0.37.1b5 Put back, read back: a look that failed and then differs says it differs', async ({ browser }) => {
-  const { ctx, page } = await imported(browser);
-  await openFn(page, /garage/i);
-  const r = await el(page, async (b) => {
-    const was = { api: b._api, pause: b._clock.pause }; let n = 0;
-    b._api = async () => { n++; if (n === 1) throw new Error('no answer in 60 s'); return { id: '1', alias: 'Something else' }; };
-    b._clock.pause = async () => {};
-    const s = { key: 'automation:automation.x', kind: 'automation', how: 'save', name: 'X', target: { id: '1', cfg: { id: '1', alias: 'As kept' } } };
-    const res = { done: [s.key], failed: [] };
-    await b._snapReadBack([s], res);
-    b._api = was.api; b._clock.pause = was.pause;
-    return res.failed[0] || null;
-  });
-  check('0.37.1b5 read back after Put back: a read that failed and then a config that differs is "differs", sure (it was "couldn\'t be read", unsure, with the first error)', !!r && r.unsure === false && !/no answer/.test(r.error), r);
-  await ctx.close();
-});
+// (0.37.1b5's Put back read-back case is the integration's since 0.38.0: tests/backend/test_putback.py)
 test('0.37.1b5 Replace opened before any function: Node-RED is read for the scan', async ({ browser, fake }) => {
   fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
@@ -11848,6 +11841,7 @@ test('0.37.1 a fourth review: putting a snapshot back never makes again over one
   const { ctx, page } = await imported(browser);
   page.allowFail = [/config\/automation\/config\//];
   await openFn(page, /garage/i);
+  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
   await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const EDIT = '2003', GONE = '2002';
@@ -11911,6 +11905,7 @@ test('0.37.1 a fourth review: putting a snapshot back reads back a config as wri
   page.allowFail = [/config\/automation\/config\//];
   await openFn(page, /garage/i);
   const AID = '2003';
+  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
   const lid = await el(page, async (b, a) => {
     b._fbMode = 'full';
     const l = await b._w.registry('label', 'create', { name: 'Fb spare' });
@@ -11953,6 +11948,7 @@ test('0.37.1 a third review: putting a snapshot back leaves what another person 
   const { ctx, page } = await imported(browser);
   page.allowFail = [/config\/automation\/config\//];
   await openFn(page, /garage/i);
+  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
   await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const autos = ['2003', '2002'];
@@ -12391,3 +12387,45 @@ test('0.38.0 Make active: a device the version\'s steps use that is gone is name
   await ctx.close();
 });
 
+
+// ---- 0.38.0 (step 2): Put back is planned and carried out by the integration. The page draws the integration's
+// plan, sends back only the ticked steps, each with the fingerprint it was shown with, and when one changed since
+// it was looked over, nothing is done and the plan as it is now is shown for another look.
+test('0.38.0 Put back by the integration: its plan drawn, only the ticked steps sent with their fingerprints, a change since shown again', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  fake.store.mode = 'full';
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const AID = Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')), was = fake.autos[AID].alias;
+  await el(page, async (b, aid) => {
+    await b._w.saveConfig('automation', aid, Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' }));
+    await b._w.saveConfig('automation', 'added_since_2', { id: 'added_since_2', alias: 'Added since', triggers: [], actions: [] });
+  }, AID);
+  await fake.idle(300);
+  fake.calls.length = 0;
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+  const asked = fake.calls.filter((c) => c.kind === 'ws' && /^functions_board\/snapshot_(plan|current|get)$/.test(c.type)).map((c) => c.type);
+  check('0.38.0 the plan is the integration\'s: asked once, nothing of the home read for it by the board', asked.join() === 'functions_board/snapshot_plan' && !fake.calls.some((c) => c.kind === 'api' && /^config\/automation\/config\//.test(c.path)), asked);
+  // changed again after it was looked over: nothing done, the plan now shown, and said
+  await el(page, async (b, aid) => { await b._w.saveConfig('automation', aid, Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed twice' })); }, AID);
+  await fake.idle(300);
+  fake.calls.length = 0;
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  const err = await until(() => el(page, (b) => { const e = b._$.page.querySelector('.snapdlg .lgerr'); return e ? e.textContent : null; }), 10000).catch(() => null);
+  const sent = fake.calls.filter((c) => c.kind === 'ws' && c.type === 'functions_board/snapshot_apply').map((c) => c.msg.ticks);
+  const steps = await el(page, (b) => b._snr && b._snr.plan);
+  const mine = (list) => (list || []).find((s) => s.key === 'automation:automation.garage_left_open' || /left open|Renamed/i.test(s.name || ''));
+  check('0.38.0 Go sends only the ticked steps, each with the fingerprint it was shown with (what was added since, not ticked, isn\'t sent)', sent.length === 1 && Object.keys(sent[0]).length >= 1
+    && !Object.keys(sent[0]).some((k) => /added_since/.test(k)) && Object.values(sent[0]).every((v) => typeof v === 'string' && v.length > 6), sent);
+  check('0.38.0 changed since it was looked over: nothing done, and said', !!err && /changed since/i.test(err) && fake.autos[AID].alias === 'Renamed twice', { err, alias: fake.autos[AID].alias });
+  check('0.38.0 ... the plan as it is now is shown, with its new fingerprints', !!mine(steps) && mine(steps).sig !== sent[0][mine(steps).key], { steps: mine(steps), sent });
+  // looked over again: it goes
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await until(async () => (fake.autos[AID].alias === was) || null, 10000).catch(() => null);
+  check('0.38.0 looked over again and Go: put back', fake.autos[AID].alias === was && !!fake.autos.added_since_2, { alias: fake.autos[AID].alias });
+  check('0.38.0 no errors (Put back by the integration)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

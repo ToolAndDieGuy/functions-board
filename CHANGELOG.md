@@ -9,6 +9,12 @@
   Assistant, so nothing of your configuration passes through your browser for a snapshot, and a big home is read
   much faster (each automation, script and scene file once, where it was once per automation). As before, a snapshot
   is never taken from a read that came up short, and a change it was for isn't made.
+- **Putting a snapshot back is done by the integration.** The page shows the integration's plan (what changed since,
+  what's gone, what was added since, what to look at yourself) and sends back only what you ticked; the integration
+  carries it out inside Home Assistant, as it did in your browser before: what changed since you looked it over
+  changes nothing and the list is shown again, each write goes only over what was read, and each config and helper
+  is read back afterwards. New: what was added since and is deleted is kept as a copy first, which **Home health →
+  Parked and kept** can make again.
 - **The integration takes a snapshot before its own changes**: making a version active, putting back or deleting a
   parked piece, and making a kept copy again, once for the whole piece of work, whoever asked (the board, or Home
   Assistant in a later step). So what is changed with no board open can be put back like anything else. Turning

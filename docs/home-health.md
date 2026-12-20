@@ -220,7 +220,7 @@ Home:
   function.
 
 **Kept copies.** Before the board deletes anything from Home Assistant (a piece a version didn't have and you chose to
-delete, a parked piece), the integration keeps a copy of it first: its config or settings, its name, labels and
+delete, a parked piece, what was added since a snapshot you put back), the integration keeps a copy of it first: its config or settings, its name, labels and
 value, and whether an automation was on. Each copy has:
 
 - **Make it again** (Full manager): made again in Home Assistant from the copy, under the same ID, with what the copy
