@@ -264,6 +264,9 @@ async def test_a_write_written_with_a_labels_new_id_reads_back_as_put_back(hass:
     await edit_auto(home, "a1", alias="Changed since")
     steps = pbmod.public(await home.board.putback.plan(sid))
     res = await home.board.putback.apply(sid, _ticks(steps, [f"label:{lid}", "automation:automation.porch_on"]))
+    # (Home Assistant reloads the automation written a moment after: let it land, or the test can end with its
+    # registry save still to come, a timer left behind)
+    await hass.async_block_till_done()
     rows = {r["key"]: r for r in res["rows"]}
     new = next(x.label_id for x in labels.async_list_labels() if x.name == "Spare one")
     assert new != lid and (await home.gw.config_stored("automation", "a1"))["actions"][-1]["target"]["label_id"] == new

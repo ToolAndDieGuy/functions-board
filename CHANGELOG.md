@@ -34,6 +34,8 @@
 - An automation or script of the function turned off in the registry is saved in a version with its config (read
   from its file); one not loaded just now refuses the save rather than being saved as missing.
 - Putting a snapshot back restores a light's last label, and a function's saved checks that were empty then.
+- A function's device is removed in the way Home Assistant asks now (the old way stops working in Home Assistant
+  2027.8).
 
 ## 0.38.0rc1 (2026-12-20)
 

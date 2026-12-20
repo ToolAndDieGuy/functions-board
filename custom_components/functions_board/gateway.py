@@ -684,13 +684,15 @@ class Gateway:
 
     def own_devices_drop(self, entry_id: str, device_ids: list[str]) -> None:
         """The integration's devices taken off (a function that isn't one any more, or every one when its entities
-        are turned off in the options), with their entities: Home Assistant removes a device that no config entry
-        has, and the entities on it."""
+        are turned off in the options), with their entities: a device of the integration's own belongs to its entry
+        alone, so it is removed whole (Home Assistant removes its entities with it). (rc2: taking the entry off it,
+        as before, is going away in Home Assistant 2027.8)"""
 
         def run() -> None:
             reg = dr.async_get(self.hass)
             for did in device_ids:
-                if reg.async_get(did) is not None:
-                    reg.async_update_device(did, remove_config_entry_id=entry_id)
+                dev = reg.async_get(did)
+                if dev is not None and set(dev.config_entries) <= {entry_id}:
+                    reg.async_remove_device(did)
 
         self._own("device.drop", run)
