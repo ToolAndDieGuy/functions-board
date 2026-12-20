@@ -71,12 +71,17 @@ def item_kind(key: str, it: dict[str, Any]) -> str | None:
     return None
 
 
-def layout_key(layout: Any) -> str:
+def layout_key(layout: Any, keys: set[str] | None = None) -> str:
     """A layout as versions compare it: everything but where it is scrolled to, which problems were dismissed, and
-    what is empty."""
+    what is empty. keys: the boxes on the board now, when a board says which they are: a place or a builder's spec
+    left over from a box that is gone doesn't count then (with nobody to say, all of it counts: the worst that comes
+    of that is one automatic save more)."""
     c = dict(layout) if isinstance(layout, dict) else {}
     for k in ("view", "dismissed", "checks"):
         c.pop(k, None)
+    if keys is not None:
+        c["nodes"] = {k: v for k, v in (c.get("nodes") or {}).items() if k in keys or k.startswith("tool:")} if isinstance(c.get("nodes"), dict) else c.get("nodes")
+        c["builders"] = {k: v for k, v in (c.get("builders") or {}).items() if k in keys} if isinstance(c.get("builders"), dict) else c.get("builders")
     if not c.get("dir"):
         c["dir"] = "right"
     return canon({k: v for k, v in c.items() if v is not None and v != [] and v != {}})
@@ -139,9 +144,10 @@ class Switch:
     def _print_for(prints: dict[str, str], version: dict[str, Any]) -> str:
         return prints["2" if (version.get("fmt") or 1) >= 2 else "1"]
 
-    async def resolve(self, label: str, now: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def resolve(self, label: str, now: dict[str, Any] | None = None, keys: set[str] | None = None) -> dict[str, Any]:
         """Which saved version the function is now: one whose fingerprint it has (the one it was last made from
-        first, then the newest) and whose layout it has too. → {versions, made, prints, active, wiring}"""
+        first, then the newest) and whose layout it has too (keys: see layout_key).
+        → {versions, made, prints, active, wiring}"""
         vs = self.versions.list(label)
         made = self.versions.active.get(label)
         if now is None:
@@ -153,10 +159,10 @@ class Switch:
             if v.get("print") and v["print"] == self._print_for(prints, v) and v not in cands:
                 cands.append(v)
         active = None
-        mine = layout_key(now.get("layout"))
+        mine = layout_key(now.get("layout"), keys)
         for v in cands:
             full = await self.versions.async_get(label, v["id"])
-            if full is not None and layout_key((full.get("snapshot") or {}).get("layout")) == mine:
+            if full is not None and layout_key((full.get("snapshot") or {}).get("layout"), keys) == mine:
                 active = v
                 break
         return {"versions": vs, "made": made, "prints": prints, "active": active, "wiring": cands[0] if cands else None}
@@ -311,7 +317,9 @@ class Switch:
             return {"code": "also_in", "fns": [self._fn_name(lab) for lab in others]}
         users = uses.of(key, skip=mine)
         if users:
-            return {"code": "used_by", "users": [u["who"] for u in users]}
+            flows = {"nr:" + str(g.get("id") or g.get("name") or ""): str(g.get("name") or g.get("id") or "") for g in (self.reader.nodered() or {}).get("groups") or []}
+            names = [flows.get(str(u["who"]), str(u["who"])) if u["kind"] == "nodered" else self.reader.name_of(u["who"]) for u in users]
+            return {"code": "used_by", "users": [u["who"] for u in users], "names": names}
         if not uses.complete and not plain_only:
             return {"code": "unread"}
         return None
@@ -372,14 +380,15 @@ class Switch:
             out["labels"] = sorted((set(e.get("labels") or ()) - set(cur.get("labels") or ())) | set(want_labels))
         return out
 
-    async def plan(self, label: str, vid: str, *, uses: Uses | None = None) -> dict[str, Any]:  # noqa: C901, PLR0912, PLR0915
-        """What making a version active would do, from what is there now. Nothing is changed."""
+    async def plan(self, label: str, vid: str, *, uses: Uses | None = None, keys: set[str] | None = None) -> dict[str, Any]:
+        """What making a version active would do, from what is there now. Nothing is changed.
+        keys: the boxes on the asking board (see layout_key)."""
         try:
-            return await self._plan(label, vid, uses)
+            return await self._plan(label, vid, uses, keys)
         except Unread as err:
             raise Refused("unreadable", str(err)) from err
 
-    async def _plan(self, label: str, vid: str, uses: Uses | None) -> dict[str, Any]:  # noqa: C901, PLR0912, PLR0915
+    async def _plan(self, label: str, vid: str, uses: Uses | None, keys: set[str] | None = None) -> dict[str, Any]:  # noqa: C901, PLR0912, PLR0915
         self.reader.ready()
         version = await self.versions.async_get(label, vid)
         if version is None:
@@ -550,7 +559,7 @@ class Switch:
                 refuse.append({"code": code, "items": list(p[f])})
         if p["missing"]:
             refuse.append({"code": "device_gone", "devices": [str(((snap.get("devices") or {}).get(d) or {}).get("name") or d) for d in p["missing"]]})
-        res = await self.resolve(label, now)
+        res = await self.resolve(label, now, keys)
         active = res["active"]
         saved_as = active if active and active["id"] != vid else None
         flows = self.reader.nodered_of({k for k in [*cur, *items] if not k.startswith("device:")})
@@ -559,9 +568,10 @@ class Switch:
         names = {k: str((items.get(k) or {}).get("name") or (self.reader.name_of(k) if not k.startswith("device:") else ((devs.async_get(k[7:]).name_by_user or devs.async_get(k[7:]).name) if devs.async_get(k[7:]) else k)))
                  for k in dict.fromkeys([*items, *ver_members, *cur])}
         checks_differ = "checks" in snap and not same(snap.get("checks") or [], now.get("checks") or [])
+        only = [k for k in ver_members if k not in cur_set and (k.startswith("device:") or live_of(k) not in cur_set)]
         live_layout = now.get("layout")
         out: dict[str, Any] = {
-            "version": {k: version.get(k) for k in ("id", "name", "at", "fmt", "auto")},
+            "version": {k: version.get(k) for k in ("id", "name", "at", "fmt", "auto", "n", "before")},
             **p,
             "moved": moved,
             "holds": holds,
@@ -576,7 +586,11 @@ class Switch:
             "checks": checks_differ,
             "layout": bool(snap.get("layout")),
             "refuse": refuse,
-            "saved_as": {k: saved_as.get(k) for k in ("id", "name", "auto")} if saved_as else None,
+            # for a version shown on the board: its pieces that aren't in the function now, and those that aren't as
+            # the version has them (another config, or another entity id)
+            "only": only,
+            "changed": sorted(differs | set(moved)),
+            "saved_as": {k: saved_as.get(k) for k in ("id", "name", "auto", "n", "before")} if saved_as else None,
             "is_active": bool(active and active["id"] == vid),
             "auto_n": None if (saved_as or (active and active["id"] == vid)) else int(fn.get("auto_n") or 0) + 1,
             "warn": {"nodered": {"flows": [g["name"] or g["id"] for g in flows], "changed": bool(was_flows) and was_flows != (now.get("prints") or {}).get("nodered")} if flows else None, "blueprints": blueprints},
@@ -635,6 +649,7 @@ class Switch:
         by: str = "",
         context: Context | None = None,
         onoff_only: bool = False,
+        keys: set[str] | None = None,
     ) -> dict[str, Any]:
         """Make a version active.
         sig: the plan a person reviewed; when what is there now gives another, nothing is written and the new plan
@@ -647,7 +662,7 @@ class Switch:
             raise Refused("loop", "This switch was asked for by something the function's last switch set off, so it wasn't made")
         async with self.gw.lock(label):
             self.gw.ready("organise" if onoff_only else "full")
-            plan = await self.plan(label, vid)
+            plan = await self.plan(label, vid, keys=keys)
             if sig is not None and plan["sig"] != sig:
                 return {"replanned": self.public(plan)}
             if plan["ambiguous"]:

@@ -62,10 +62,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_set_checks,
         ws_versions,
         ws_version_get,
-        ws_version_save,
         ws_version_edit,
-        ws_version_overwrite,
-        ws_version_active,
         ws_version_delete,
         ws_snapshot_part,
         ws_snapshot_take,
@@ -82,7 +79,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_template_watch_marks,
     ):
         websocket_api.async_register_command(hass, _while_set_up(handler) if handler in _CHANGES else handler)
-    # (0.38.0) the engine's own: a function read, planned and made active by the integration (ws_engine.py)
+    # (0.38.0) the engine's own: a function read, saved, planned and made active by the integration (ws_engine.py)
     ws_engine.async_register(hass)
 
 
@@ -531,41 +528,6 @@ async def ws_version_get(hass: HomeAssistant, connection: websocket_api.ActiveCo
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "functions_board/version_save",
-        vol.Required("label"): LABEL,
-        vol.Required("name"): vol.All(str, vol.Length(min=1, max=100)),
-        vol.Optional("desc", default=""): VTEXT,
-        vol.Required("snapshot"): dict,
-        vol.Optional("auto", default=False): bool,
-        vol.Optional("print", default=""): vol.All(str, vol.Length(max=64)),
-        vol.Optional("client"): CLIENT,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_version_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Keep a snapshot the board made as a new version."""
-    if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
-        return
-    # a version saved from what's there now is what the function is made from now (not a backup taken on the way):
-    # (0.37.1, a third review: 24) said in the same write as the version itself
-    version, problem = await vs.add(msg["label"], msg["name"], msg["desc"], _user_name(connection), msg["snapshot"], msg["auto"], msg["print"], make_active=not msg["auto"])
-    if problem or version is None:
-        text = {
-            "invalid_format": "The snapshot isn't in a form versions keep",
-            "too_large": "A snapshot can be at most 2.5 MB",
-            "too_many": "A function can keep at most 50 versions",
-            "full": "Versions can take at most 20 MB in all",
-            "write_failed": "The version couldn't be written to the disk, so it isn't kept",
-        }
-        connection.send_error(msg["id"], problem or "failed", text.get(problem or "", "Not saved"))
-        return
-    _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
-    connection.send_result(msg["id"], version_meta(version))
-
-
-@websocket_api.websocket_command(
-    {
         vol.Required("type"): "functions_board/version_edit",
         vol.Required("label"): LABEL,
         vol.Required("version_id"): VID,
@@ -591,69 +553,6 @@ async def ws_version_edit(hass: HomeAssistant, connection: websocket_api.ActiveC
 
 
 PRINT = vol.All(str, vol.Length(max=64))
-
-
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): "functions_board/version_overwrite",
-        vol.Required("label"): LABEL,
-        vol.Required("version_id"): VID,
-        vol.Required("snapshot"): dict,
-        vol.Required("print"): PRINT,
-        vol.Optional("desc"): VTEXT,
-        vol.Optional("expect_at"): vol.All(int, vol.Range(min=0)),
-        vol.Optional("client"): CLIENT,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_version_overwrite(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Save over a version on purpose (Save, 0.11.3): its snapshot replaced, its name kept; it's then the active one."""
-    if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
-        return
-    # (0.37.1, a third review: 23, 24) at the version as it was seen (expect_at), with its description and as the one
-    # the function is made from, in one write
-    v, problem = await vs.overwrite(msg["label"], msg["version_id"], _user_name(connection), msg["snapshot"], msg["print"], desc=msg.get("desc"), expect_at=msg.get("expect_at"), active=True)
-    if problem or v is None:
-        text = {
-            "invalid_format": "The snapshot isn't in a form versions keep",
-            "not_found": "No such version",
-            "stale": "Someone saved over this version since you opened it: nothing was written over theirs",
-            "too_large": "A snapshot can be at most 2.5 MB",
-            "full": "Versions can take at most 20 MB in all",
-            "write_failed": "The version couldn't be written to the disk: it is still as it was",
-        }
-        connection.send_error(msg["id"], problem or "failed", text.get(problem or "", "Not saved"))
-        return
-    _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
-    # (0.37.1, a fourth review: 05) saved, but not yet where an older version of the integration reads it
-    connection.send_result(msg["id"], {**version_meta(v), **({"pending": True} if v.get("pending") else {})})
-
-
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): "functions_board/version_active",
-        vol.Required("label"): LABEL,
-        vol.Required("version_id"): vol.Any(None, VID),
-        vol.Optional("print", default=""): PRINT,
-        vol.Optional("client"): CLIENT,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_version_active(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Note which version the function was just made from, with its fingerprint then (0.11.3)."""
-    if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
-        return
-    ok = await vs.set_active(msg["label"], msg["version_id"], msg["print"])
-    if ok is None:
-        connection.send_error(msg["id"], "write_failed", "The change couldn't be written to the disk")
-        return
-    if not ok:
-        connection.send_error(msg["id"], "not_found", "No such version")
-        return
-    _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
-    connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command(
@@ -704,7 +603,7 @@ async def ws_diagnostics(hass: HomeAssistant, connection: websocket_api.ActiveCo
             connection.send_error(msg["id"], "invalid_format", "Snapshot is not valid JSON")
             return
         if ssize > MAX_VERSION_BYTES:
-            connection.send_error(msg["id"], "too_large", "A snapshot can be at most 2.5 MB")
+            connection.send_error(msg["id"], "too_large", "A snapshot can be at most 1 MB")
             return
     connection.send_result(
         msg["id"],
@@ -966,10 +865,7 @@ _CHANGES = frozenset(
         ws_set_layout,
         ws_nodered_keep,
         ws_set_checks,
-        ws_version_save,
         ws_version_edit,
-        ws_version_overwrite,
-        ws_version_active,
         ws_version_delete,
         ws_snapshot_part,
         ws_snapshot_take,

@@ -66,6 +66,26 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     check('Full manager: it goes', link.calls.length === 4 && link.calls[3].args[0] === 'POST' && link.calls[3].args[1] === 'config/automation/config/1', link.calls[3]);
   }
 
+  // ---- the integration's engine (0.38.0): what it changes when the board asks goes through the gateway
+  check('0.38.0 the engine\'s commands that change Home Assistant are changes; its reads and the versions it keeps are not', W({ ws: { type: 'functions_board/version_apply' } }) && W({ ws: { type: 'functions_board/parked_back' } })
+    && W({ ws: { type: 'functions_board/parked_delete' } }) && W({ ws: { type: 'functions_board/kept_restore' } }) && !W({ ws: { type: 'functions_board/version_plan' } }) && !W({ ws: { type: 'functions_board/version_save' } })
+    && !W({ ws: { type: 'functions_board/version_now' } }) && !W({ ws: { type: 'functions_board/kept' } }), null);
+  {
+    const order = [];
+    const { w, link, mode, changed } = make({ full: false, before: (what) => { order.push('before ' + what.kind); } });
+    const e1 = await refused(w.engine('functions_board/version_apply', { label: 'garage', version_id: 'v', sig: 's' }));
+    const e2 = await refused(w.engine('functions_board/kept_restore', { kept_id: 'k' }));
+    check('0.38.0 Organize only: making a version active or making something again is refused, sent nowhere', [e1, e2].every((e) => e && e.code === 'not_allowed') && link.calls.length === 0, link.calls);
+    await w.engine('functions_board/parked_back', { label: 'garage', entity_id: 'automation.a' });
+    check('0.38.0 ... a parked piece put back (a label) goes', link.calls.length === 1 && link.calls[0].args[0].type === 'functions_board/parked_back' && link.calls[0].args[0].entity_id === 'automation.a', link.calls);
+    mode.full = true;
+    await w.engine('functions_board/version_apply', { label: 'garage', version_id: 'v', sig: 's' });
+    check('0.38.0 Full manager: the hook before, then the engine asked; configs and registries held made stale; in the log', order.join() === 'before engine.parked_back,before engine.version_apply' && link.calls[1].args[0].sig === 's'
+      && changed.includes('cfg:') && changed.includes('reg') && w.log.slice(-1)[0].kind === 'engine.version_apply' && w.log.slice(-1)[0].ok === true, { order, changed, log: w.log });
+    const e3 = await refused(w.engine('functions_board/version_save', { label: 'garage', name: 'x' }));
+    check('0.38.0 only the engine\'s own changes are asked this way', e3 && e3.code === 'not_allowed' && link.calls.length === 2, e3);
+  }
+
   // ---- before, after, the log
   {
     const order = [];

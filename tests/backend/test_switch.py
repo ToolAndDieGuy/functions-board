@@ -179,6 +179,8 @@ async def test_what_is_shared_only_leaves_the_function(hass: HomeAssistant, tmp_
     plan = await home.switch.plan(home.label, v["id"])
     assert {x["k"]: x["why"]["code"] for x in plan["shared"]} == {both: "also_in", "input_boolean.guest": "used_by"}
     assert plan["shared"][0]["why"]["fns"] == ["Garden"] and plan["added"] == []
+    # (who uses it, by name: what the review says)
+    assert plan["shared"][1]["why"]["names"] == ["Outside"]
     res = await home.switch.apply(home.label, v["id"], sig=plan["sig"], extra="delete")
     assert res["ok"], res["rows"]
     assert home.reg.async_get(both).labels == {"garden"} and home.reg.async_get("input_boolean.guest").labels == set()
