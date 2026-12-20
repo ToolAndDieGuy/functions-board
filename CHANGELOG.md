@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.37.2 (2026-12-19)
 
 ### Fixed
 
@@ -9,27 +9,21 @@
   and asks when it's different.
 - **Deleting the integration with "Delete it"** while a version was being saved could bring the deleted versions back.
   Deleting now waits for a save in progress and refuses any after it.
-- **Undo of deleting a function** gave the label and category back by entity ID, so after you renamed an automation
-  and made another under its old ID, the other one got them. It now finds each by who it is, and says when one is gone.
-- **Redo of deleting a function** deleted a check saved on another board since the Undo. It now asks first.
-- **Undo of deleting a function, when an item couldn't come back,** said "Undone" and moved on, so the next Undo acted
-  on an unrelated change. The function now comes back, the step stays in Undo, and Undo again puts back only the items
-  that are missing.
-- **Deleting a function whose label or category delete got no answer** left the board and Home Assistant out of step,
-  with nothing to undo. The board now reads it back: deleted, and it is an undo step like any other.
-- **Redo of deleting a function with an item,** with nothing changed, asked "changed since, somewhere else". The item
-  Undo put back is no longer taken for something new.
 - **Template Studio:** a save that finished after you'd opened the studio again (or left it) took you off the new one,
   back to the board. A save also takes less time to label its new helper.
-- **Undo again, after part of an Undo stopped,** put the function's saved checks and layout back over changes made on
-  another board in between. They're put back once; Undo again only finishes what's missing.
-- **Undo of deleting a function** read Home Assistant's registry once and then wrote labels from that: an automation
-  renamed, or given another label, while it ran got the wrong labels. Each is read again just before its label goes
-  back on.
-- **Redo of deleting a function** could still delete a check saved on another board while it ran. The check and layout
-  are kept, the function leaves the list, and Undo brings it back with them.
-- **Redo of deleting a function whose label delete got no answer** left the function on the board without its label,
-  and Redo couldn't finish. It now reads back whether the label went, as the first delete does.
+- **Undo and Redo of deleting a function**, in several cases:
+  - Undo gave the label and category back by entity ID, so after you renamed an automation and made another under its
+    old ID, the other one got them. It now finds each by who it is, reads it again just before its label goes back on,
+    and says when one is gone.
+  - When an item couldn't come back, Undo said "Undone" and moved on, so the next Undo acted on an unrelated change.
+    The function now comes back, the step stays in Undo, and Undo again puts back only what's missing, never over the
+    function's checks or layout changed on another board in between.
+  - Redo deleted a check saved on another board since the Undo (or while Redo ran). It now asks first, and one saved
+    while it runs is kept: the function leaves the list, and Undo brings it back with it.
+  - Redo with an item and nothing changed asked "changed since, somewhere else". The item Undo put back is no longer
+    taken for something new.
+  - A label or category delete that got no answer (the first delete, or Redo's) left the board and Home Assistant out
+    of step. The board now reads it back: deleted, and it is an undo step like any other.
 
 ## 0.37.1 (2026-12-19)
 
