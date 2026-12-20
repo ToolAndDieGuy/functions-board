@@ -88,6 +88,27 @@ test('the fake answers like the real Home Assistant', async () => {
     check(`contract: ${msg.type} answers in the same shape`, !d.length, d.slice(0, 6));
   }
 
+  // (0.38.0) a snapshot is read by the integration itself: the fake reads its own home the same way. The same
+  // automations, scripts, scenes and UI helpers, each item with the same fields and config; then one taken on both
+  // answers in the same shape (and is deleted again)
+  {
+    const [cf, cr] = await both({ type: 'functions_board/snapshot_current' });
+    const own = (items) => Object.keys(items || {}).filter((k) => /^(automation|script|scene|helper):/.test(k)).sort();
+    check('contract: 0.38.0 what\'s there now, as a snapshot keeps it: the same automations, scripts, scenes and helpers', JSON.stringify(own(cf.items)) === JSON.stringify(own(cr.items)) && own(cr.items).length > 3,
+      { fake: own(cf.items).filter((k) => !own(cr.items).includes(k)), real: own(cr.items).filter((k) => !own(cf.items).includes(k)) });
+    const odd = own(cr.items).filter((k) => cf.items[k] && (JSON.stringify(Object.keys(cf.items[k]).sort()) !== JSON.stringify(Object.keys(cr.items[k]).sort()) || JSON.stringify(cf.items[k].cfg) !== JSON.stringify(cr.items[k].cfg)));
+    check('contract: 0.38.0 ... each with the same fields and the same config', !odd.length, odd.slice(0, 3).map((k) => ({ k, fake: cf.items[k], real: cr.items[k] })));
+    check('contract: 0.38.0 ... and the labels as Home Assistant holds them', JSON.stringify(Object.keys(cf.items).filter((k) => k.startsWith('label:')).sort()) === JSON.stringify(Object.keys(cr.items).filter((k) => k.startsWith('label:')).sort()), null);
+    const [tf, tr] = await both({ type: 'functions_board/snapshot_take', reason: 'named', name: 'Contract snapshot' });
+    check('contract: 0.38.0 a snapshot taken with nothing sent but its reason and name: the same answer\'s shape', !fits(shape(tf), shape(tr)).length && tr.stored === true, fits(shape(tf), shape(tr)));
+    await fake.ws({ type: 'functions_board/snapshot_delete', snapshot_id: tf.snapshot.id });
+    await ha.ws({ type: 'functions_board/snapshot_delete', snapshot_id: tr.snapshot.id });
+    const unknownBefore = fake.unknown.length;
+    const [pf, pr] = await Promise.all([fake.ws({ type: 'functions_board/snapshot_part', items: {} }).then(() => 'ok', (e) => e.code), ha.ws({ type: 'functions_board/snapshot_part', items: {} }).then(() => 'ok', (e) => (/"code":"([a-z_]+)"/.exec(String(e && e.message)) || [])[1])]);
+    check('contract: 0.38.0 the old command for a browser\'s parts is gone from both', pf === 'unknown_command' && pr === 'unknown_command', { fake: pf, real: pr });
+    fake.unknown.length = unknownBefore;  // (asked on purpose)
+  }
+
   // a device's own triggers (0.13.0): the same ones, with the same choices, and an MQTT device's discovery configs.
   // Devices by name (their IDs are new on every install), the IDs left out of what's compared
   const realDevs = await ha.ws({ type: 'config/device_registry/list' });
@@ -160,6 +181,9 @@ test('the fake answers like the real Home Assistant', async () => {
   const [twf, twr] = await both({ type: 'functions_board/template_watch' });
   check('contract: what the integration has kept of templates being true has the same parts', Object.keys(twf).sort().join() === Object.keys(twr).sort().join() && typeof twr.now === 'number' && typeof twr.since === 'number'
     && [twr.sensors, twr.autos, twr.dismissed].every((x) => x && typeof x === 'object' && !Array.isArray(x)), { fake: Object.keys(twf), real: Object.keys(twr) });
+  // (0.38.0) the integration's first look at the automations is 10 s after it starts: on a Home Assistant started for
+  // this suite alone, that can be after the question above. Asked again until it has looked (20 s at most)
+  for (let i = 0; i < 40 && !Object.keys(twr.autos).length; i++) { await new Promise((r) => setTimeout(r, 500)); Object.assign(twr, await ha.ws({ type: 'functions_board/template_watch' })); }
   const seen = Object.values(twr.autos)[0];
   check('contract: ... and the real one has noted every automation with when it first saw it', Object.keys(twr.autos).length > 0 && seen && typeof seen.first === 'number' && 'fired' in seen, Object.keys(twr.autos).slice(0, 3));
   const [df, dr] = await both({ type: 'functions_board/template_watch_dismiss', key: 'trigger|automation.contract_one', level: 'week', sig: 'abc', client: 'c1' });

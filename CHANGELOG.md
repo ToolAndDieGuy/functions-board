@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Snapshots are read and taken by the integration.** Your browser used to read every automation, script, scene and
+  helper and send them, in parts, for the integration to keep. The integration now reads them itself, inside Home
+  Assistant, so nothing of your configuration passes through your browser for a snapshot, and a big home is read
+  much faster (each automation, script and scene file once, where it was once per automation). As before, a snapshot
+  is never taken from a read that came up short, and a change it was for isn't made.
+- **The integration takes a snapshot before its own changes**: making a version active, putting back or deleting a
+  parked piece, and making a kept copy again, once for the whole piece of work, whoever asked (the board, or Home
+  Assistant in a later step). So what is changed with no board open can be put back like anything else. Turning
+  automations on or off alone takes none: a snapshot holds no on or off.
+
 ## 0.38.0b1 (2026-12-20)
 
 ### Added

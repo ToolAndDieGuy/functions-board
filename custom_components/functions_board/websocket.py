@@ -663,7 +663,8 @@ def _keep_count(val: Any) -> int:
     return val
 
 
-def _snaps(hass: HomeAssistant) -> Snapshots:
+def snapshots_of(hass: HomeAssistant) -> Snapshots:
+    """The snapshot store, made when it is first asked for."""
     board = _board(hass)
     if board.snapshots is None:
         board.snapshots = Snapshots(hass)
@@ -691,7 +692,7 @@ async def take_snapshot(hass: HomeAssistant, by: str, reason: str, name: str = "
     items, bad = await _home_now(hass)
     if items is None:
         return None, False, bad
-    snaps = _snaps(hass)
+    snaps = snapshots_of(hass)
     meta, stored, why = await snaps.take(by, reason, name, desc, cause, items)
     if why or meta is None:
         if why == "named_full":
@@ -730,7 +731,7 @@ async def ws_snapshot_take(hass: HomeAssistant, connection: websocket_api.Active
 @websocket_api.async_response
 async def ws_snapshots(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Every snapshot kept, oldest first, without its items, along with the retention policy and space use."""
-    snaps = _snaps(hass)
+    snaps = snapshots_of(hass)
     connection.send_result(msg["id"], {"snapshots": await snaps.metas(), **(await snaps.settings())})
 
 
@@ -739,7 +740,7 @@ async def ws_snapshots(hass: HomeAssistant, connection: websocket_api.ActiveConn
 @websocket_api.async_response
 async def ws_snapshot_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """One snapshot and every item in it."""
-    got = await _snaps(hass).get(msg["snapshot_id"])
+    got = await snapshots_of(hass).get(msg["snapshot_id"])
     if got is None:
         connection.send_error(msg["id"], "not_found", "No such snapshot")
         return
@@ -751,7 +752,7 @@ async def ws_snapshot_get(hass: HomeAssistant, connection: websocket_api.ActiveC
 @websocket_api.async_response
 async def ws_snapshot_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Delete one snapshot (named or automatic) and any items nothing holds anymore."""
-    gone = await _snaps(hass).delete(msg["snapshot_id"])
+    gone = await snapshots_of(hass).delete(msg["snapshot_id"])
     if gone is None:
         connection.send_error(msg["id"], "not_written", SNAP_WHY["not_written"])
         return
@@ -772,7 +773,7 @@ async def ws_snapshot_delete(hass: HomeAssistant, connection: websocket_api.Acti
 @websocket_api.async_response
 async def ws_snapshot_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Read or update the automatic snapshot retention policy (keep_open, keep_write)."""
-    snaps = _snaps(hass)
+    snaps = snapshots_of(hass)
     if "keep_open" not in msg and "keep_write" not in msg:
         connection.send_result(msg["id"], await snaps.settings())
         return

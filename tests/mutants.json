@@ -15229,5 +15229,93 @@
   "replace": "        if False:\n            raise Refused(\"no_snapshot\"",
   "suite": "backend",
   "expect": "test_the_engines_own_changes_are_covered_by_a_snapshot"
+ },
+ {
+  "name": "putback: a step changed since it was looked over is carried out (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            if s is None or s[\"how\"] == \"manual\" or step_sig(s) != sig:",
+  "replace": "            if s is None or s[\"how\"] == \"manual\":",
+  "suite": "backend",
+  "expect": "test_what_changed_since_it_was_looked_over_changes_nothing"
+ },
+ {
+  "name": "putback: a step to look at yourself can be ticked (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            if s is None or s[\"how\"] == \"manual\" or step_sig(s) != sig:",
+  "replace": "            if s is None or step_sig(s) != sig:",
+  "suite": "backend",
+  "expect": "test_what_changed_since_it_was_looked_over_changes_nothing"
+ },
+ {
+  "name": "putback: every step planned is carried out, ticked or not (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            s[\"tick\"] = s[\"key\"] in ticks and s[\"how\"] != \"manual\"",
+  "replace": "            s[\"tick\"] = s[\"how\"] != \"manual\"",
+  "suite": "backend",
+  "expect": "test_only_what_is_ticked_is_put_back_after_a_snapshot_of_now"
+ },
+ {
+  "name": "putback: no snapshot of now first (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            async with self.gw.batch(\"snapshot.restore\"):\n                res = await engine.apply(steps, self.gw, ctx)",
+  "replace": "            if True:\n                res = await engine.apply(steps, self.gw, ctx)",
+  "suite": "backend",
+  "expect": "test_only_what_is_ticked_is_put_back_after_a_snapshot_of_now"
+ },
+ {
+  "name": "putback: a write not kept as written is said done (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "        await self._read_back(steps, res)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_write_not_kept_as_written_is_not_done"
+ },
+ {
+  "name": "putback: a read that came up short is planned on (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "        if missed:\n            some = ",
+  "replace": "        if False:\n            some = ",
+  "suite": "backend",
+  "expect": "test_nothing_is_planned_or_changed_on_a_read_that_came_up_short"
+ },
+ {
+  "name": "putback: a config is sent back with the plan (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "        if s[\"kind\"] in REG_KINDS:\n            p[\"target\"]",
+  "replace": "        if True:\n            p[\"target\"]",
+  "suite": "backend",
+  "expect": "test_a_put_back_is_planned_in_words_and_reads_only"
+ },
+ {
+  "name": "putback: what is deleted isn't kept first (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            record=lambda s: self.reader.step_record(s, \"snapshot\", by),",
+  "replace": "            record=None,",
+  "suite": "backend",
+  "expect": "test_only_what_is_ticked_is_put_back_after_a_snapshot_of_now"
+ },
+ {
+  "name": "putback: the board's layouts written without their revisions moved on (0.38.0)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "        for lab in changed:\n            revs[lab] = revs.get(lab, 0) + 1",
+  "replace": "        for lab in []:\n            revs[lab] = revs.get(lab, 0) + 1",
+  "suite": "backend",
+  "expect": "test_the_boards_own_data_is_put_back_by_the_integration"
+ },
+ {
+  "name": "putback: saved checks put back without telling open boards (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            board.notify(self.hass, {\"what\": \"checks\", \"label\": label, \"client\": \"\"})",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_the_boards_own_data_is_put_back_by_the_integration"
+ },
+ {
+  "name": "putback: Check again isn't planned against now (0.38.0)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "        return engine.recheck(rows, await self.plan(sid))",
+  "replace": "        return engine.recheck(rows, [])",
+  "suite": "backend",
+  "expect": "test_a_result_looked_at_again_reads_only"
  }
 ]

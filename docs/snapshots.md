@@ -101,6 +101,11 @@ Everything the board can change:
 
 Each item is kept once, however many snapshots hold it, so a snapshot that changes little takes little room.
 
+The integration reads all of it itself, inside Home Assistant, the way Home Assistant's own pages read it (each
+automation, script and scene file once for the whole home): your browser only asks for a snapshot, and nothing of
+your configuration passes through it. A snapshot is never taken from a read that came up short: if anything couldn't
+be read (a file that isn't valid YAML just then, say), the snapshot isn't taken, and it says what couldn't be read.
+
 ## When snapshots are taken
 
 - **On opening**: a few seconds after the board opens (kept only when something changed since the newest one).
@@ -117,6 +122,11 @@ Each item is kept once, however many snapshots hold it, so a snapshot that chang
 - **When you open Home Assistant's editor** from the board on something made in the UI: in the background, if the
   session has none yet, without making the editor wait.
 - **Named**: when you take one ([below](#taking-a-named-snapshot)).
+- **Before the integration changes anything itself**: when a version is made active, a parked piece is put back or
+  deleted, or a kept copy is made again, the integration takes a snapshot of how things are first, once for the
+  whole piece of work (listed under **Before a change**, by *Functions Board*). It does so whoever asked, the board or
+  Home Assistant, so a change made with no board open can be put back like any other. If it can't be taken, nothing
+  is changed. Turning automations on or off alone takes none: a snapshot holds no on or off.
 - **Before putting one back**: a snapshot of how things are now, so a put-back can be put back too.
 - **Before a big change**: making a version active, Replace, deleting a function with its items, and merging or
   deleting a label each take a snapshot of how things are now before they start, unless the newest one the board took

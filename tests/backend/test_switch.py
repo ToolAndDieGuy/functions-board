@@ -846,7 +846,7 @@ async def test_the_engines_own_changes_are_covered_by_a_snapshot(hass: HomeAssis
     from custom_components.functions_board import websocket as wsmod  # noqa: PLC0415
 
     home = await make_home(hass, tmp_path)
-    snaps = wsmod._snaps(hass)  # noqa: SLF001
+    snaps = wsmod.snapshots_of(hass)
     v = await home.switch.save(home.label, "First")
     await edit_auto(home, "a1", mode="restart")
     await hass.async_block_till_done()

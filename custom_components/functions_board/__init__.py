@@ -41,6 +41,7 @@ from .nodered import NodeRedKept
 from .reader import Reader
 from .snapshots import Snapshots
 from .storage import Kept, remove_all
+from .putback import PutBack
 from .switch import Switch
 from .tplwatch import TemplateWatch
 from .versions import Versions
@@ -126,6 +127,8 @@ class BoardData:
     kept: KeptItems | None = None
     reader: Reader | None = None
     switch: Switch | None = None
+    # (0.38.0) Snapshots' Put back, on the engine (putback.py)
+    putback: PutBack | None = None
 
     def set_layout(self, hass: HomeAssistant, label: str, layout: dict[str, Any] | None) -> int:
         """(0.38.0) One function's layout written by the integration itself (a version made active): saved, its
@@ -142,6 +145,24 @@ class BoardData:
         self.save()
         self.notify(hass, {"what": "layout", "label": label, "rev": rev, "client": ""})
         return rev
+
+    def set_data(self, hass: HomeAssistant, functions: list[str], layouts: dict[str, Any]) -> None:
+        """(0.38.0) The functions list and every layout written by the integration itself (a snapshot put back):
+        saved, the list's revision and each changed layout's moved on, and open boards told, as when a board writes
+        them."""
+        old = self.data.get("layouts") if isinstance(self.data.get("layouts"), dict) else {}
+        layouts = dict(layouts)
+        changed = sorted(lab for lab in set(old) | set(layouts) if old.get(lab) != layouts.get(lab))
+        self.data = {**self.data, "functions": list(dict.fromkeys(functions)), "layouts": layouts}
+        self.fn_rev += 1
+        revs = dict(self.revs)
+        for lab in changed:
+            revs[lab] = revs.get(lab, 0) + 1
+        self.revs = revs
+        self.save()
+        self.notify(hass, {"what": "functions", "client": ""})
+        for lab in changed:
+            self.notify(hass, {"what": "layout", "label": lab, "rev": revs[lab], "client": ""})
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""
@@ -194,6 +215,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     gateway.before = _cover
     board.reader = reader = Reader(hass, lambda: board, gateway)
     board.switch = Switch(hass, lambda: board, gateway, reader, _Keeper(board))
+    board.putback = PutBack(hass, lambda: board, gateway, reader)
     _clear_old_repairs(hass)
     websocket.async_register(hass)
     return True

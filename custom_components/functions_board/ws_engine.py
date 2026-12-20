@@ -20,6 +20,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import EXTRA_CHOICES, MAX_CLIENT_LEN, MAX_LABEL_LEN, MAX_VERSION_TEXT
+from . import putback
 from .gateway import Refused
 
 LABEL = vol.All(str, vol.Length(min=1, max=MAX_LABEL_LEN))
@@ -172,6 +173,36 @@ async def ws_version_settings(hass: HomeAssistant, connection: Any, msg: dict[st
     return {"fn": board.versions.fn_of(msg["label"])}
 
 
+# ---- (0.38.0, step 2) Snapshots' Put back on the engine (putback.py): planned, carried out and looked at again by the
+# integration; the board shows the steps and sends back the ones ticked, each with the fingerprint it was shown
+
+SNAP_ID = vol.All(str, vol.Length(min=1, max=64))
+TICKS = vol.All({vol.All(str, vol.Length(min=1, max=400)): vol.All(str, vol.Length(max=64))}, vol.Length(max=20000))
+
+
+@engine_command({vol.Required("type"): "functions_board/snapshot_plan", vol.Required("snapshot_id"): SNAP_ID})
+async def ws_snapshot_plan(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """The steps from now to a snapshot, in words the board shows: what changed since, what's gone, what was added
+    since, what to look at yourself. Reads only."""
+    return {"steps": putback.public(await board.putback.plan(msg["snapshot_id"]))}
+
+
+@engine_command(
+    {vol.Required("type"): "functions_board/snapshot_apply", vol.Required("snapshot_id"): SNAP_ID, vol.Required("ticks"): TICKS, vol.Optional("client"): CLIENT},
+    changes=True,
+)
+async def ws_snapshot_apply(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """Put back the ticked steps, as looked over. One changed since: nothing is written, and the plan now comes back
+    ({"stale": [names], "steps": …})."""
+    return await board.putback.apply(msg["snapshot_id"], msg["ticks"], by=_by(connection))
+
+
+@engine_command({vol.Required("type"): "functions_board/snapshot_check", vol.Required("snapshot_id"): SNAP_ID, vol.Required("rows"): [dict]})
+async def ws_snapshot_check(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """A put-back's result looked at again, by reading only."""
+    return {"rows": await board.putback.recheck(msg["snapshot_id"], msg["rows"])}
+
+
 @engine_command({vol.Required("type"): "functions_board/parked", vol.Optional("label"): LABEL})
 async def ws_parked(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """Every parked piece (of one function, or of all): which versions hold it, and whether it is running anyway."""
@@ -255,6 +286,9 @@ COMMANDS = (
     ws_kept_drop,
     ws_kept_restore,
     ws_yaml_copy,
+    ws_snapshot_plan,
+    ws_snapshot_apply,
+    ws_snapshot_check,
 )
 
 
