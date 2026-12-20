@@ -130,7 +130,22 @@ export class Recorder {
   // is an entity id as it is; a target is { find(ms), name }. made(): the entity of what this change set made last (a
   // helper, a setup-flow entry), whatever id it has now (Redo makes it again under another); entity(test): the one
   // entity the test picks (a script or automation saved under an id the board chose)
-  entity(test, name = 'what was made') { return { target: true, name, find: (ms) => this.w.find(test, ms) }; }
+  // (0.37.2) found once by the registry's whole list, then looked at by its entity id while it is still the one (one
+  // read, not the whole list for every write to it: a template helper's label and category took long enough that the
+  // studio's save landed after the person had moved on)
+  entity(test, name = 'what was made') {
+    let last = null;
+    const find = async (ms) => {
+      if (last) {
+        const e = await this.link.ask({ type: 'config/entity_registry/get', entity_id: last }, { optional: 'looked at again: it may be gone or renamed', fallback: null }).catch(() => null);
+        if (e && test(e)) return e;
+      }
+      const e = await this.w.find(test, ms);
+      last = e ? e.entity_id : null;
+      return e;
+    };
+    return { target: true, name, find };
+  }
   made(extra, name) {
     const s = [...this.steps].reverse().find((x) => x.who);
     if (!s) return null;
