@@ -1356,6 +1356,7 @@ export const STR = {
     fn_del_part: '{count} of {name} deleted, but the function itself could not be: {e}. It is still on the list. Undo puts the items back.',
     fn_del_items_step: 'Delete {count} of {name}',
     fn_del_cats_left: 'Its categories weren\'t all deleted ({list}).',
+    fn_redo_kept: '{name}\'s checks or layout were changed on another board while it ran, so they\'re kept: Undo brings the function back with them.',
     fn_undo_unresolved: 'Not given back its label or category, as it isn\'t there or something else has its entity ID now: {list}.',
     ver_del_items_step: 'Delete {count} only a deleted version had',
     try_again: 'Try again',

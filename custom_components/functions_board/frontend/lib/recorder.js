@@ -446,6 +446,30 @@ export class Recorder {
     }
     return out;
   }
+  // (0.37.2, a recheck: F2) an entry read again just before a write to it, by who it is: an entity by the entity id it
+  // was last seen under, taken only while it is still the one (its registry id), else found again by its registry id;
+  // a device or an area by its id. null: gone. (The whole lists were read once, and another write could come between:
+  // the label went to whatever had the old entity id by then, and labels given meanwhile were written over)
+  async _fresh(r, rid, guess) {
+    if (r === 'entity') {
+      const e = guess ? await this._entry('entity', { entity_id: guess }, true) : null;
+      if (e && regId(r, e) === rid) return e;
+      return (await this._lists(['entity'])).entity.get(rid) || null;
+    }
+    return this._entry(r, { [ID_KEY[r]]: rid }, true);
+  }
+  // (0.37.2, a recheck: F4) Redo's delete with no answer: read back as the first delete is. Gone, done; still there, the
+  // error (not deleted); not known, noted (s.tried: the next Redo, or the check, takes it as gone when it is)
+  async _redoDeleted(s, run, look, what) {
+    try { return await run(); } catch (e) {
+      if (!unsure(e)) throw e;
+      let now = NOTHING;
+      try { now = await look(); } catch (x) { now = NOTHING; }
+      if (now !== NOTHING && now) throw e;
+      if (now === NOTHING) { s.tried = true; throw Object.assign(new Error(`Home Assistant didn't answer (${errText(e)}), and whether ${what} was deleted couldn't be read: Redo again finishes it.`), { code: 'unknown_outcome', cause: e }); }
+      return undefined;
+    }
+  }
   // (0.37.2, R6) a delete whose answer never came: read back. Still there, not deleted (the error stands, no step);
   // gone, deleted (the step is kept, and it's done); not known, the step is kept and that is said
   async _deleted(s, run, look, what) {
@@ -477,7 +501,9 @@ export class Recorder {
         const lists = await this._lists(['entity', 'device', 'area']);
         for (const r of ['entity', 'device', 'area']) {
           for (const x of had[r]) {
-            const e = lists[r].get(x);
+            const seen = lists[r].get(x);
+            // (0.37.2, F2) read again just before the write, by who it is, and its labels as they are then
+            const e = seen ? await this._fresh(r, x, regKey(r, seen)) : null;
             // (0.37.2, R3) gone, or another thing has its entity id now: left alone, and said
             if (!e) { this.unresolved.push({ what: fields.name || lid, who: r === 'entity' ? had.eid.get(x) || x : x }); continue; }
             if ((e.labels || []).includes(cur())) continue;
@@ -486,14 +512,18 @@ export class Recorder {
         }
       },
       redo: async () => {
+        // (0.37.2, F4) a Redo before sent its delete and heard nothing: gone now, it is done
+        if (s.tried && !(await this._entry('label', { label_id: cur() }, true))) { s.tried = false; s.again = false; return undefined; }
         if (!(await s.check('redo'))) throw Object.assign(new Error(`label "${fields.name || lid}" was changed or given to something else since, so it wasn't deleted`), { code: 'changed_elsewhere' });
         s.again = false;
-        return this.w.registry('label', 'delete', { label_id: cur() });
+        return this._redoDeleted(s, () => this.w.registry('label', 'delete', { label_id: cur() }), () => this._entry('label', { label_id: cur() }), `label "${fields.name || lid}"`);
       },
       // deleted (as this left it): it is still gone, and, to be made again, no label has its name; taken back: it is as
       // Undo made it, and nothing has it that didn't when it was deleted (but what this change set put back itself)
       check: async (dir) => {
         const lab = await this._entry('label', { label_id: cur() });
+        // (0.37.2, F4) a Redo whose delete wasn't answered, and it is gone: as that Redo meant to leave it
+        if (s.back && s.tried && !lab) return true;
         // (an Undo that stopped after making it again: it is there, as made, and the rest of Undo carries on)
         if (!s.back && s.again) return !!lab && JSON.stringify(labelLook(lab)) === JSON.stringify(labelLook(fields));
         if (!s.back) return !lab && (dir !== 'undo' || !(await this._labelNamed(fields.name)));
@@ -534,19 +564,23 @@ export class Recorder {
         // filed again, each still there (by its registry id) and filed nowhere else in that scope meanwhile
         const ents = (await this._lists(['entity'])).entity;
         for (const x of had) {
-          const e = ents.get(x.rid);
+          const seen = ents.get(x.rid);
+          // (0.37.2, F2) read again just before the write, by who it is
+          const e = seen ? await this._fresh('entity', x.rid, seen.entity_id) : null;
           if (!e) { this.unresolved.push({ what: fields.name || cid, who: x.eid }); continue; }
           if ((e.categories || {})[scope]) continue;
           await this.w.registry('entity', 'update', { entity_id: e.entity_id, categories: { [scope]: cur() } });
         }
       },
       redo: async () => {
+        if (s.tried && !(await this._category(scope, cur()))) { s.tried = false; s.again = false; return undefined; }
         if (!(await s.check('redo'))) throw Object.assign(new Error(`a category was changed or had something filed under it since, so it wasn't deleted`), { code: 'changed_elsewhere' });
         s.again = false;
-        return this.w.registry('category', 'delete', { scope, category_id: cur() });
+        return this._redoDeleted(s, () => this.w.registry('category', 'delete', { scope, category_id: cur() }), () => this._entry('category', { scope, category_id: cur() }), `category "${fields.name || cid}"`);
       },
       check: async (dir) => {
         const c = await this._entry('category', { scope, category_id: cur() });
+        if (s.back && s.tried && !c) return true;
         if (!s.back && s.again) return !!c && ['name', 'icon'].every((k) => (c[k] ?? null) === (fields[k] ?? null));
         if (!s.back) return !c && (dir !== 'undo' || !(await named()));
         if (!c || ['name', 'icon'].some((k) => (c[k] ?? null) !== (fields[k] ?? null))) return false;

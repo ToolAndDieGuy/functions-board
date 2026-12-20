@@ -4070,7 +4070,9 @@ export class FunctionsBoard extends HTMLElement {
           await st[dir]();
           // (a step added meanwhile is the newest: this one's other way is gone, as with any new step)
           if ((this._histGen || 0) === gen) to.push(st);
-          this._toast((dir === 'undo' ? T('undone') : T('redone')) + st.text);
+          // (0.37.2) with what the step's own part has to say (st.said, set by it as it ran)
+          this._toast((dir === 'undo' ? T('undone') : T('redone')) + st.text + (st.said ? ' ' + st.said : ''));
+          st.said = null;
         } catch (e) {
           // no snapshot before it: nothing was changed, so the step stays where it was, to try again. (0.36.2, B05) a
           // recorder's step stays too, whatever stopped it: each of its writes knows whether it's been taken back, so
@@ -4727,31 +4729,40 @@ export class FunctionsBoard extends HTMLElement {
       }
       // 4. the board's own data: off now, back with Undo under the label's new id
       const off = () => { const id = cur(); this._takeOff(id); delete this._data.layouts[id]; this._setChecks(id, []); this._save(); };
+      // (0.37.2, a recheck: F3) what is there already (kept by a Redo that found it changed on another board) stays
       const put = () => {
         const id = cur();
-        if (layout) { const L = cleanLayout(layout); if (L.categories) L.categories = Object.fromEntries(Object.entries(L.categories).map(([sc, c]) => [sc, rec.idOf(c)])); this._data.layouts[id] = L; }
-        if (savedChecks.length) this._setChecks(id, savedChecks);
+        if (layout && !this._data.layouts[id]) { const L = cleanLayout(layout); if (L.categories) L.categories = Object.fromEntries(Object.entries(L.categories).map(([sc, c]) => [sc, rec.idOf(c)])); this._data.layouts[id] = L; }
+        if (savedChecks.length && !this._checksOf(id).length) this._setChecks(id, savedChecks);
         if (!this._data.functions.includes(id)) this._data.functions.splice(Math.max(0, pos), 0, id);
         this._data.ui.current = id;
         this._save();
       };
       // (0.37.2, a review: R4) the board's own data, as Undo put it back, is what Redo takes off: a check saved or the
       // layout changed since (on another board) and Redo asks, rather than delete it with the function
-      let restored = null;
-      const ownNow = () => { const id = cur(), L = Object.assign({}, this._data.layouts[id] || {}); delete L.view; return canon({ checks: this._checksOf(id), layout: L }); };
+      let restored = null, boardBack = false;
+      // (its view, and the marks of a label gone a moment, aren't the board's data changing)
+      const ownNow = () => { const id = cur(), L = Object.assign({}, this._data.layouts[id] || {}); delete L.view; delete L.gone; delete L.goneFn; return canon({ checks: this._checksOf(id), layout: L }); };
       rec.note({ check: async (dir) => dir !== 'redo' || restored == null || ownNow() === restored, undo: async () => {}, redo: async () => {} });
       off();
-      this._keep(rec, {
+      const kept = this._keep(rec, {
         label: { get: cur }, text: T('delete', { name }),
         onUndo: async () => {
-          put();
-          restored = ownNow();
+          // (0.37.2, a recheck: F1) put back once: Undo again after part of it stopped finishes the items, and what was
+          // changed on another board meanwhile stays (it put the old checks over a newer one), for Redo to ask about
+          if (!boardBack) { put(); restored = ownNow(); boardBack = true; }
           // (0.37.2, R3) a holder that is gone, or whose entity id another thing has now, is left alone and said
           const left = rec.unresolved.splice(0);
           if (left.length) this._toast(T('fn_undo_unresolved', { list: [...new Set(left.map((x) => x.who))].join(', ') }));
           await this._loadRegistries();
         },
-        onRedo: async () => { off(); await this._loadRegistries(); },
+        // (0.37.2, a recheck: F3) checked again here, after Home Assistant was changed: changed on another board while
+        // Redo ran, the board's own data is kept (the function only leaves the list), said; Undo brings it back with it
+        onRedo: async () => {
+          if (restored != null && ownNow() !== restored) { this._takeOff(cur()); this._save(); if (kept) kept.said = T('fn_redo_kept', { name }); } else off();
+          boardBack = false;
+          await this._loadRegistries();
+        },
       });
       await this._loadRegistries();
       this._renderList();

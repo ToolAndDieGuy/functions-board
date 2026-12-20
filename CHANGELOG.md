@@ -21,6 +21,15 @@
   Undo put back is no longer taken for something new.
 - **Template Studio:** a save that finished after you'd opened the studio again (or left it) took you off the new one,
   back to the board. A save also takes less time to label its new helper.
+- **Undo again, after part of an Undo stopped,** put the function's saved checks and layout back over changes made on
+  another board in between. They're put back once; Undo again only finishes what's missing.
+- **Undo of deleting a function** read Home Assistant's registry once and then wrote labels from that: an automation
+  renamed, or given another label, while it ran got the wrong labels. Each is read again just before its label goes
+  back on.
+- **Redo of deleting a function** could still delete a check saved on another board while it ran. The check and layout
+  are kept, the function leaves the list, and Undo brings it back with them.
+- **Redo of deleting a function whose label delete got no answer** left the function on the board without its label,
+  and Redo couldn't finish. It now reads back whether the label went, as the first delete does.
 
 ## 0.37.1 (2026-12-19)
 
