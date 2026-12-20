@@ -1,7 +1,7 @@
 """Saved versions of functions: snapshots a person names, and makes active.
 
 This module keeps them. Since 0.38.0 the integration reads a function itself (reader.py) and makes a version active
-itself (switch.py, through the write gateway), so a version can be saved and made active with no browser open; a
+itself (switching.py, through the write gateway), so a version can be saved and made active with no browser open; a
 version from before (fmt 1, made by a board from what Home Assistant's own commands returned) stays readable for
 good. A version (fmt 2) keeps everything the function is: its automations', scripts' and scenes' configs, which
 automations are on, its helpers' settings (those set up through a form too), its settings' values, its pieces'

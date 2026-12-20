@@ -31,7 +31,7 @@ def _guest(n: int, pad: str = "") -> dict:
 
 
 # What these tests say the home holds of automations, scripts, scenes and UI helpers: the integration reads the home
-# itself since 0.38.0 (reader.py; tests/backend/test_switch.py and test_engine.py hold that read to Home Assistant's
+# itself since 0.38.0 (reader.py; tests/backend/test_switching.py and test_engine.py hold that read to Home Assistant's
 # own code), so here the read is stood in for, and the rest (what Home Assistant holds in memory, the store) is real.
 HOME: dict = {}
 

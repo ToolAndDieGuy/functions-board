@@ -1,0 +1,198 @@
+# In Home Assistant: devices, entities and actions
+
+[All the documentation](README.md).
+
+Each function is also a **device** in Home Assistant, with entities that say how it stands and do what the board
+does: make a version active, pause it, go back. Put them on a dashboard, use them in automations and scripts, or ask
+a voice assistant. The board itself is a device too. And three **actions** let a script or an automation make a
+version active, save one, or take a snapshot, and answer with what they did.
+
+All of it works with no board open: the integration does the work itself, inside Home Assistant, through the same
+engine the board uses (see [Versions](versions.md#making-a-version-active)).
+
+## A function's device
+
+Under **Settings → Devices & services → Functions Board** each function has a device named as the function. Its link
+(**Visit**) opens the function's board.
+
+| Entity | Kind | What it says | What it does |
+|---|---|---|---|
+| **Version** | select | The version the function was last made from. Its options are the versions you saved. | Choose one to make it active. |
+| **Pause** | switch | On while the board's Pause is in effect. | On pauses the function; off resumes it. |
+| **Go back** | button | | Makes active what the function was before its last switch. |
+| **Status** | sensor | All on, Paused, As saved, Partly on, All off, or No automations. | |
+| **Problem** | binary sensor | On when something its automations or scripts use is gone. | |
+| **Changed since saved** | binary sensor | On when it differs from the version it was last made from. | |
+| **Last run** | sensor | When an automation or script of it last ran, and which. | |
+| **Parked** | sensor | How many of its pieces are parked, and which. | |
+| **Changes** | event | What happened to it, as it happens: see [Changes](#changes). | |
+| **Automations on** | sensor | How many of its automations are on. Off to start. | |
+| **Running** | binary sensor | On while an automation or script of it is running. Off to start. | |
+
+Entity IDs are made from the function's name when its device is made (`select.porch_version`, `switch.porch_pause`).
+Renaming the function renames its device; its entity IDs stay as they are, as with any device in Home Assistant, and
+you can rename them yourself.
+
+A function with Node-RED flows working on its pieces is named so: **Porch (Node-RED hybrid)**. Making a version active
+from Home Assistant changes only the Home Assistant side; the flows aren't switched (see
+[Node-RED and blueprints](versions.md#node-red-and-blueprints)). Its entity IDs still use the plain name.
+
+The devices and entities carry no label, so they're never part of a function themselves.
+
+Their states are what they say: the names of a function's versions, counts, times, and who switched or paused it.
+Home Assistant's recorder keeps them as it keeps every entity's state (exclude them in its settings if you'd rather it
+didn't).
+
+### Version
+
+The options are the versions a person saved, oldest first. An auto-save (one taken before a switch) is among them
+only while it's the version the function was last made from. Two versions with one name show as `Winter` and
+`Winter (2)`. The state is unknown when the function was never made active from a version, or that version was
+deleted. The `version_id` attribute is the version's ID.
+
+Choosing a version makes it active the way the board's **Make active** does, with these differences, since nobody
+reviews it:
+
+- **Whole or refused.** If anything would stop part of it, nothing is changed, and the reason is shown: a piece set
+  up in YAML that differs from the version, a device the version's steps use that is gone (pick its replacement once
+  on the board), an entity ID that something else has now, two things answering to one saved piece, or something that
+  couldn't be read.
+- **What the version doesn't have** gets the function's own setting: **Park** unless you set otherwise on the board.
+  What's shared with another function, or used outside this one, only leaves the function.
+- **What's there now is saved first** as `Auto-save N, before "name"` when it isn't a saved version already, and a
+  snapshot of the whole home is taken first, so either can bring it back.
+- If something still fails part way, Home Assistant shows an error naming what wasn't done, and the Changes event
+  says **Switch failed**.
+
+The integration must be in **Full manager** for this. Choosing the version the function is already on makes it as
+that version has it again.
+
+### Pause
+
+Pause is the board's own: turned on, it turns off every automation of the function that is on, and remembers which;
+turned off, it turns exactly those back on (one that was off before stays off). The switch is on while everything
+Pause turned off is still off. Anyone signed in may use it, in either mode.
+
+### Go back
+
+Makes active what the function was before its last switch, as the Version select would. It's unavailable until a
+switch has been made.
+
+### Status
+
+| State | Means |
+|---|---|
+| All on | Every automation of the function is on. |
+| Paused | The board's Pause is in effect: everything it turned off is still off. |
+| As saved | On and off exactly as the version it's told against has them (the one it was last made from, else the newest). |
+| Partly on | Some on, some off, in no arrangement a version or Pause defined. |
+| All off | Every automation off, not by Pause. |
+| No automations | The function has none. |
+
+It's unknown while none of its automations is on or off (all unavailable).
+
+### Changed since saved
+
+Off when the function is as the version it was last made from has it; on once something a version keeps has changed
+(a step, a setting, a helper's settings, a registry setting, its pieces). Turning automations on and off doesn't count.
+It's unknown when the function was never made active from a version. It's looked at again a little while after
+something changes (15 seconds or so), not at once.
+
+## Changes
+
+The **Changes** event entity fires when something happens to the function, with what it was in its attributes:
+
+| Event type | When | Attributes |
+|---|---|---|
+| `version_made_active` | A version was made active, from the board or from Home Assistant. | `version`, `by`; `onoff_only` when only on and off were set; `nodered_flows`, the flows it didn't switch, and `blueprints_changed`, when there are any |
+| `version_saved` | A version was saved. | `version`, `by`; `auto` for an auto-save |
+| `version_deleted` | A version was deleted on the board. | `version`, `by`; `count` when all of them were |
+| `switch_failed` | A switch was refused, or not all of it was made. | `version`, `by`, `code`, `why` |
+| `paused`, `resumed` | Pause or Resume, on the board or from Home Assistant. | `by`, `count` |
+| `edited` | The function changed, other than by a switch (an automation edited, a helper's settings). | `version`: the one it was made from |
+
+`by` is the person who asked, or **Home Assistant** when an automation or script did.
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.porch_changes
+    attribute: event_type
+    to: switch_failed
+actions:
+  - action: notify.notify
+    data:
+      message: "Porch: {{ trigger.to_state.attributes.why }}"
+```
+
+### Loops
+
+A switch asked for by something its own last switch set off is refused. An automation that reacts to a function's
+Version, Changes or any change a switch made, and asks to switch that same function again, gets an error and nothing
+is changed. Such a refusal fires no event, so it can't set itself off again. Switching another function in reaction is
+fine.
+
+## The board's device
+
+| Entity | Kind | What it says or does |
+|---|---|---|
+| **Functions with a problem** | sensor | How many functions have something their automations or scripts use gone, and which. |
+| **Parked** | sensor | How many pieces are parked, in every function. |
+| **Last snapshot** | sensor | When the newest snapshot of the whole home was taken. |
+| **Mode** | sensor | Organize only or Full manager (set in the integration's options). |
+| **Take a snapshot** | button | Takes a snapshot of the whole home, kept with those taken before a change. |
+
+## Actions
+
+For scripts and automations. Each answers with what it did; in the action's editor, turn on **response variable**
+to use it.
+
+### Make a version active
+
+`functions_board.make_version_active`
+
+| Field | |
+|---|---|
+| `function` | The function, by name or by its label's ID. |
+| `version` | The version, by name or by ID. Two with that name: give the ID. |
+| `not_in_version` | What to do with what's in the function now and not in the version: `park`, `leave` (take it out of the function and leave it as it is) or `delete` (a copy is kept). Left out, the function's own setting. |
+| `on_off_only` | Only turn its automations on and off as the version has them, and change nothing else. Allowed in Organize only. |
+| `dry_run` | Change nothing: answer with what it would do, the auto-save it would take, and why it would be refused. |
+
+```yaml
+action: functions_board.make_version_active
+data:
+  function: Porch
+  version: Winter
+  dry_run: true
+response_variable: plan
+```
+
+The answer: what it would write, make again, put back in, turn on and off, and set; what the version doesn't have and
+what would only leave the function; pieces set up in YAML (left as they are); `refused`, the reason it would be
+refused, or none; the Node-RED flows it wouldn't switch and the blueprints changed since.
+
+Made active, it answers `made_active`, with what was parked and deleted. Refused or failed part way, it's an error,
+as with the Version select.
+
+### Save a version
+
+`functions_board.save_version` with `function`, `name` and an optional `description`: saves the function as it is now
+and notes it as the version the function is. Answers its `version_id`.
+
+### Take a snapshot
+
+`functions_board.take_snapshot` with an optional `name` and `description`. With a name it's kept until you delete it
+(up to 25 named ones); without, it's kept with the snapshots taken before a change (the newest few, as set under
+**Retention…**), and one the same as the newest isn't kept again (`stored: false`). Answers its `snapshot_id`.
+
+## Who may
+
+Administrators and automations (and scripts they run) make versions active, go back, save versions and take
+snapshots. Anyone signed in may pause and resume. A person who isn't an administrator gets an error for the rest.
+
+## Turning it off
+
+In the integration's **Configure**, untick **Show each function in Home Assistant as a device with entities**. The
+devices and their entities are taken away (automations using them will say so); tick it again and they come back,
+their entity IDs made again from each function's name. The actions are there either way.

@@ -1,4 +1,4 @@
-"""Versions on the engine (0.38.0, switch.py with reader.py, engine.py, kept.py), on Home Assistant's own code.
+"""Versions on the engine (0.38.0, switching.py with reader.py, engine.py, kept.py), on Home Assistant's own code.
 
 Until 0.38.0 these rules ran in a browser and were held by cases on a pretend Home Assistant (tests/board/regress:
 0.11.0 to 0.37.2, "Make active …", "versions: …"). The engine is in the integration now, so they are held here, on
@@ -16,7 +16,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import entity_registry as er, label_registry as lr
 
-from custom_components.functions_board import switch as switchmod
+from custom_components.functions_board import switching as switchmod
 from custom_components.functions_board.gateway import Refused
 from custom_components.functions_board.reader import Unread
 

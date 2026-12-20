@@ -103,6 +103,10 @@ values of its settings. What's there now is saved first by itself, and a piece t
 (taken out of the function and turned off), not deleted, so you can always go back. It is done by the integration,
 inside Home Assistant, not by a page left open.
 
+Each function is also a [device in Home Assistant](docs/home-assistant.md): choose a version from its **Version** on a
+dashboard or in an automation to make it active, **Pause** it, **Go back**, and see its **Status**, **Problem**,
+**Changed since saved** and **Changes**. Actions make a version active, save one and take a snapshot from a script.
+
 ![A saved version open in a tab beside Now: a banner counts what changed since, and the Versions panel lists the saved versions, each saying how it differs from now](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/versions.png)
 
 ## What's wrong, found for you
@@ -220,7 +224,7 @@ Copy `custom_components/functions_board` into the `custom_components` folder of 
 
 ### Options
 
-**Settings → Devices & services → Functions Board → Configure** chooses what the board may change (**Organize only** or **Full manager**) and whether the board is available as a dashboard card.
+**Settings → Devices & services → Functions Board → Configure** chooses what the board may change (**Organize only** or **Full manager**), whether the board is available as a dashboard card, and whether each function is a device with entities in Home Assistant (on to start).
 
 ### First run
 
@@ -235,7 +239,7 @@ pieces with no category under one with the function's name); adding or removing 
 the **Labels** tool adds or takes off a label, merges one label into another and deletes a label nothing has;
 **Pause** turns the function's automations off and on (and **Turn off** does it for one quiet automation). It never
 edits or deletes automations, scripts, helpers or devices. It raises a Repair when a function's automations or scripts use something
-that's gone.
+that's gone. Each function is a device of the integration's own, with entities; Pause on it pauses as the board does.
 
 **Full manager**, an option in the integration's settings, also lets the board delete things, edit the wiring, run
 tests that change your home for real, make a saved version active, and save what the Edit panel, the notification builder,

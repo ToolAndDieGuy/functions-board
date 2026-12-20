@@ -4,7 +4,7 @@ It compares what was kept (`target`: a snapshot of the home, a version's pieces,
 there now (`now`, read the same way by reader.py), plans the steps in an order a person can check, and carries out
 the ones ticked, every change through the write gateway (gateway.py). It is the board's restore engine
 (frontend/lib/restore.js, 0.22.0 to 0.37.2), moved here rule for rule so it runs with no browser open: Versions'
-Make active (switch.py), Snapshots' Put back and a deleted item's Undo all use it, and the browser's copy is gone.
+Make active (switching.py), Snapshots' Put back and a deleted item's Undo all use it, and the browser's copy is gone.
 
 Items are keyed as snapshots key them: automation:<entity id>, script:…, scene:…, helper:<domain>:<id>,
 entry:<config entry id>, entity:<entity id>, device:<id>, area:<id>, label:<id>, category:<scope>:<id>, board:data,

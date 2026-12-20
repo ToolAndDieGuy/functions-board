@@ -13,7 +13,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.json import json_bytes
 
 from .const import (
@@ -33,7 +33,7 @@ from .gateway import Refused
 from .nodered import clean_groups
 from .snapshots import Snapshots
 from .sources import async_sources
-from . import tplparse, ws_engine
+from . import changes, tplparse, ws_engine
 from .versions import meta as version_meta
 from .zwave import zwave_values
 
@@ -302,8 +302,11 @@ def ws_set_layout(
     if tsize is None or tsize > MAX_DATA_BYTES:
         connection.send_error(msg["id"], "too_large" if tsize is not None else "invalid_format", "Board data is larger than 2 MB")
         return
+    was = (board.data.get("layouts") or {}).get(label) if isinstance(board.data.get("layouts"), dict) else None
     board.data = trial
     board.revs = {**board.revs, label: current + 1}
+    # (0.38.0, step 3) the board's Pause and Resume, said for Home Assistant with who did it
+    changes.paused_or_resumed(hass, label, was, layout, _user_name(connection))
     board.save()
     board.notify(
         hass,
@@ -569,6 +572,7 @@ async def ws_version_delete(hass: HomeAssistant, connection: websocket_api.Activ
     """Delete one saved version, or (no version_id) every version of a function."""
     if (vs := _versions_or_error(hass, connection, msg["id"])) is None:
         return
+    was = vs.list(msg["label"])
     gone = await vs.remove(msg["label"], msg.get("version_id"))
     if gone is None:
         connection.send_error(msg["id"], "write_failed", "The change couldn't be written to the disk: nothing was deleted")
@@ -577,6 +581,11 @@ async def ws_version_delete(hass: HomeAssistant, connection: websocket_api.Activ
         connection.send_error(msg["id"], "not_found", "No such version")
         return
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
+    # (0.38.0, step 3) said for Home Assistant: the function's Changes event
+    if gone:
+        vid = msg.get("version_id")
+        changes.said(hass, msg["label"], changes.DELETED, by=_user_name(connection) or None,
+                     version=next((v["name"] for v in was if v["id"] == vid), None) if vid else None, count=None if vid else len(was))
     connection.send_result(msg["id"])
 
 
@@ -694,6 +703,8 @@ async def take_snapshot(hass: HomeAssistant, by: str, reason: str, name: str = "
         return None, False, bad
     snaps = snapshots_of(hass)
     meta, stored, why = await snaps.take(by, reason, name, desc, cause, items)
+    if stored:
+        async_dispatcher_send(hass, changes.SIGNAL_SNAPSHOT)
     if why or meta is None:
         if why == "named_full":
             usage = (await snaps.settings())["usage"]
@@ -759,6 +770,7 @@ async def ws_snapshot_delete(hass: HomeAssistant, connection: websocket_api.Acti
     if not gone:
         connection.send_error(msg["id"], "not_found", "No such snapshot")
         return
+    async_dispatcher_send(hass, changes.SIGNAL_SNAPSHOT)
     connection.send_result(msg["id"], {"deleted": msg["snapshot_id"]})
 
 

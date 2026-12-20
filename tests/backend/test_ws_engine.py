@@ -10,7 +10,7 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.functions_board import switch as switchmod
+from custom_components.functions_board import switching as switchmod
 
 from fb_home import auto_cfg, edit_auto, make_home
 

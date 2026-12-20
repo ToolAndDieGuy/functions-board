@@ -76,3 +76,7 @@ The **Show** menu says why it can't read them:
   Versions drawer and the Make active dialog name the flows and say when they have changed since a version was saved
   (the integration keeps a fingerprint of the summary with each version, never the flows). A version that sets the
   helpers a flow reads still changes what the flow does.
+- **In Home Assistant** (0.38.0), such a function's device is named "*Function* (Node-RED hybrid)", and making a version
+  active from there switches the Home Assistant side only, as the board does: the Changes event's
+  `version_made_active` and the `make_version_active` action's answer name the flows that weren't switched
+  ([In Home Assistant](home-assistant.md)).

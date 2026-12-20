@@ -1,0 +1,603 @@
+"""The board in Home Assistant (0.38.0, step 3).
+
+Each function is a device of its own, named as the function (with "(Node-RED hybrid)" after its name while Node-RED
+flows work on its pieces), whose link opens its board, with entities that say how it stands and do what the board
+does:
+
+  select         Version              the version it was last made from; choosing one makes it active
+  switch         Pause                on while the board's Pause is in effect; on pauses, off resumes
+  button         Go back              makes active what it was before its last switch
+  sensor         Status               all on, paused, as saved, partly on, all off, no automations
+  sensor         Last run             its newest automation or script run, and which
+  sensor         Parked               how many of its pieces are parked, and which
+  sensor         Automations on       (disabled to start) how many of its automations are on
+  binary_sensor  Problem              something its automations or scripts use is gone (what missing.py finds)
+  binary_sensor  Changed since saved  it differs from the version it was last made from
+  binary_sensor  Running              (disabled to start) an automation or script of it is running
+  event          Changes              a version made active, saved or deleted; paused, resumed; edited; a switch failed
+
+and one device for the board itself: Functions with a problem, Parked, Last snapshot, Mode, Take a snapshot.
+
+Entity ids are pinned to the function's plain name when they are made (select.porch_version), so a hybrid's tag never
+lands in them; a function renamed renames its device and leaves its entity ids alone, as Home Assistant does.
+
+What they show is worked out here, by the Hub, from what Home Assistant holds (states, registries) and what the
+integration keeps (layouts, versions, what the missing-reference look found): a quick look a moment after anything
+that matters changes, and a slow one (each function read as a version, to tell "changed since saved") a while after
+its configs, helpers or registry settings change. Everything they do goes through the engine (switching.py), and so
+through the write gateway, which also makes every change to the integration's own devices.
+
+Who may: administrators and automations (a call with no person) switch versions, go back and take snapshots; anyone
+signed in may pause and resume. From Home Assistant a switch is whole or refused, as the engine has it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, Platform
+from homeassistant.core import CALLBACK_TYPE, Context, CoreState, Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import (
+    category_registry as cr,
+    device_registry as dr,
+    entity_registry as er,
+    label_registry as lr,
+)
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.event import async_call_later
+from homeassistant.util import dt as dt_util, slugify
+
+from . import changes
+from .const import DOMAIN, PANEL_URL, SIGNAL_UPDATED
+from .gateway import Refused
+from .missing import SIGNAL_MISSING
+from .reader import Unread
+
+_LOGGER = logging.getLogger(__name__)
+
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.EVENT, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
+HYBRID = "{name} (Node-RED hybrid)"
+BOARD_DEVICE = "board"
+BOARD_NAME = "Functions Board"
+# a function's own: its device's identifier, and its entities' unique ids, start so (the board's with "board_")
+FN_PREFIX = "fn_"
+SIGNAL_FN = "functions_board_fn_{}"
+SIGNAL_BOARD = "functions_board_board"
+QUICK_SECONDS = 1.0
+SLOW_SECONDS = 15.0
+SOON_SECONDS = 2.0
+STATUSES = ["all_on", "paused", "as_saved", "partly_on", "all_off", "no_automations"]
+# what Home Assistant calls an asker with no person (an automation, a script it started, Home Assistant itself)
+NOBODY = "Home Assistant"
+# the domains whose state changes can change what a version keeps (a helper's settings, or a setting's value)
+SLOW_DOMAINS = frozenset({"input_boolean", "input_number", "input_text", "input_select", "input_datetime", "input_button", "counter", "timer", "schedule"})
+_REGISTRIES = (
+    er.EVENT_ENTITY_REGISTRY_UPDATED,
+    dr.EVENT_DEVICE_REGISTRY_UPDATED,
+    lr.EVENT_LABEL_REGISTRY_UPDATED,
+    cr.EVENT_CATEGORY_REGISTRY_UPDATED,
+)
+
+
+def status_of(now: dict[str, bool | None], paused: list[str], ref: dict[str, bool] | None) -> str | None:
+    """Where a function's automations stand (the board's onState, lib/home.js): all on; paused (everything the
+    board's Pause turned off is still off); as saved (on and off exactly as the version it is told against, and
+    nothing off that the version doesn't have); all off; else partly on. No automations: none; None: none of them is
+    on or off (all unavailable)."""
+    if not now:
+        return "no_automations"
+    ids = [k for k, x in now.items() if x is not None]
+    if not ids:
+        return None
+    off = [k for k in ids if not now[k]]
+    if not off:
+        return "all_on"
+    back = [k for k in paused if now.get(k) is False]
+    if back and len(back) == len([k for k in paused if k in ids]):
+        return "paused"
+    if ref:
+        shared = [k for k in ids if k in ref]
+        if shared and all(ref[k] == now[k] for k in shared) and all(k in ref for k in off):
+            return "as_saved"
+    return "all_off" if len(off) == len(ids) else "partly_on"
+
+
+def option_names(versions: list[dict[str, Any]], current: str | None) -> dict[str, str]:
+    """The Version select's options, {name: version id}: every version a person saved (an auto-save only while it is
+    the one the function was last made from), oldest first; a name used twice gets its number after it."""
+    out: dict[str, str] = {}
+    for v in versions:
+        if v.get("auto") and v["id"] != current:
+            continue
+        name, n = str(v.get("name") or v["id"]), 2
+        base = name
+        while name in out:
+            name, n = f"{base} ({n})", n + 1
+        out[name] = v["id"]
+    return out
+
+
+@dataclass
+class View:
+    """How one function stands, as its entities say it."""
+
+    label: str
+    name: str = ""
+    hybrid: bool = False
+    autos: list[str] = field(default_factory=list)
+    on: int = 0
+    status: str | None = None
+    paused: list[str] = field(default_factory=list)
+    problems: list[tuple[str, str, str]] = field(default_factory=list)
+    parked: list[str] = field(default_factory=list)
+    last_run: datetime | None = None
+    last_run_of: str | None = None
+    running: list[str] = field(default_factory=list)
+    options: dict[str, str] = field(default_factory=dict)
+    source: dict[str, Any] | None = None
+    prev: str | None = None
+    # from the slow look: changed since the version it was last made from (None: no such version, or not read);
+    # the version on and off are told against, and what it says
+    changed: bool | None = None
+    ref: dict[str, Any] | None = None
+    ref_on: dict[str, bool] | None = None
+    looked: bool = False
+
+    @property
+    def device_name(self) -> str:
+        return HYBRID.format(name=self.name) if self.hybrid else self.name
+
+    @property
+    def current(self) -> str | None:
+        vid = (self.source or {}).get("id")
+        return next((n for n, i in self.options.items() if i == vid), None)
+
+
+class Hub:
+    """The functions as Home Assistant's entities show them: their views, their devices, and what they do."""
+
+    def __init__(self, hass: HomeAssistant, board: Callable[[], Any], entry: ConfigEntry) -> None:
+        self.hass = hass
+        self._board = board
+        self.entry = entry
+        self.views: dict[str, View] = {}
+        self.board_view: dict[str, Any] = {"problems": [], "parked": 0, "last_snapshot": None, "mode": None}
+        self._adders: list[Callable[[list[str]], None]] = []
+        self._unsubs: list[CALLBACK_TYPE] = []
+        self._quick: CALLBACK_TYPE | None = None
+        self._slow: CALLBACK_TYPE | None = None
+        self._slow_due = 0.0
+        self._slow_running = False
+        self._slow_again = False
+        # each function's fingerprint at the last slow look, and the functions switched since (not an edit)
+        self._prints: dict[str, str] = {}
+        self._switched: set[str] = set()
+        # a switch's own context, for what its entities next say (so what reacts to them is known to be its doing)
+        self._ctx_for: dict[str, Context] = {}
+
+    # ---- what it reads
+
+    @property
+    def switch(self) -> Any:
+        return self._board().switch
+
+    @property
+    def reader(self) -> Any:
+        return self._board().reader
+
+    def functions(self) -> list[str]:
+        """The functions shown: the board's list, those whose label is there."""
+        labels = lr.async_get(self.hass)
+        return [f for f in dict.fromkeys(self.reader.functions()) if labels.async_get_label(f) is not None]
+
+    # ---- starting and stopping
+
+    async def async_start(self) -> None:
+        """Look once, then listen while the integration is set up."""
+        hass = self.hass
+        self.refresh()
+        for ev in _REGISTRIES:
+            self._unsubs.append(hass.bus.async_listen(ev, self._registry_changed))
+        self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._state_changed, event_filter=_state_matters))
+        self._unsubs.append(hass.bus.async_listen(EVENT_CALL_SERVICE, self._reloaded, event_filter=_reload_matters))
+        self._unsubs.append(async_dispatcher_connect(hass, SIGNAL_UPDATED, self._board_changed))
+        self._unsubs.append(async_dispatcher_connect(hass, SIGNAL_MISSING, self.soon))
+        self._unsubs.append(async_dispatcher_connect(hass, changes.SIGNAL_SNAPSHOT, self._snapshot_changed))
+        if hass.state is CoreState.running:
+            self.slow_soon(SOON_SECONDS)
+        else:
+            self._unsubs.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, lambda _e: self.slow_soon(SOON_SECONDS)))
+
+    @callback
+    def stop(self) -> None:
+        """Stop listening (the integration unloaded)."""
+        while self._unsubs:
+            self._unsubs.pop()()
+        for later in (self._quick, self._slow):
+            if later:
+                later()
+        self._quick = self._slow = None
+
+    @callback
+    def register(self, add: Callable[[list[str]], None]) -> None:
+        """A platform's adder: called now with every function shown, and later with each new one (and with [] once
+        for the board's own entities)."""
+        self._adders.append(add)
+        add(list(self.views))
+
+    # ---- listening
+
+    @callback
+    def _registry_changed(self, _event: Event) -> None:
+        self.soon()
+        self.slow_soon()
+
+    @callback
+    def _state_changed(self, event: Event) -> None:
+        self.soon()
+        if event.data["entity_id"].split(".", 1)[0] in SLOW_DOMAINS:
+            self.slow_soon()
+
+    @callback
+    def _reloaded(self, _event: Event) -> None:
+        self.slow_soon()
+
+    @callback
+    def _board_changed(self, change: dict[str, Any]) -> None:
+        what, label = change.get("what"), change.get("label")
+        if what == "switch" and isinstance(label, str):
+            self._switched.add(label)
+            if (ctx := self.switch.own_context(label)) is not None:
+                self._ctx_for[label] = ctx
+        self.soon()
+        self.slow_soon(SOON_SECONDS if what in ("versions", "switch", "functions", "all", "nodered") else SLOW_SECONDS)
+
+    @callback
+    def _snapshot_changed(self) -> None:
+        self.hass.async_create_task(self._last_snapshot(), "functions_board last snapshot")
+
+    @callback
+    def soon(self, *_: Any) -> None:
+        """The quick look, a moment from now (what comes in a burst is looked at once)."""
+        if self._quick:
+            self._quick()
+        self._quick = async_call_later(self.hass, QUICK_SECONDS, self._quick_now)
+
+    @callback
+    def _quick_now(self, _now: Any = None) -> None:
+        self._quick = None
+        self.refresh()
+
+    @callback
+    def slow_soon(self, seconds: float = SLOW_SECONDS) -> None:
+        """The slow look, after a while (sooner, never later, when asked again)."""
+        if self._slow_running:
+            self._slow_again = True
+            return
+        due = self.hass.loop.time() + seconds
+        if self._slow is not None:
+            if self._slow_due <= due:
+                return
+            self._slow()
+        self._slow, self._slow_due = async_call_later(self.hass, seconds, self._slow_now), due
+
+    @callback
+    def _slow_now(self, _now: Any = None) -> None:
+        self._slow = None
+        self.hass.async_create_task(self.async_look(), "functions_board slow look")
+
+    # ---- the quick look
+
+    @callback
+    def refresh(self) -> None:
+        """Every function looked at now from what Home Assistant holds; new functions get their entities, gone ones
+        lose their device; every entity told."""
+        labels = self.functions()
+        new = [lab for lab in labels if lab not in self.views]
+        for label in new:
+            self.views[label] = View(label)
+        for label in labels:
+            self._look(label)
+        gone = [lab for lab in self.views if lab not in labels]
+        for label in gone:
+            del self.views[label]
+            self._prints.pop(label, None)
+        self._devices(labels)
+        if new:
+            for add in self._adders:
+                add(new)
+        self._board_look()
+        for label in labels:
+            async_dispatcher_send(self.hass, SIGNAL_FN.format(label), self._ctx_for.pop(label, None))
+        async_dispatcher_send(self.hass, SIGNAL_BOARD)
+
+    def _look(self, label: str) -> None:  # noqa: C901
+        hass, reader = self.hass, self.reader
+        v = self.views[label]
+        reg = er.async_get(hass)
+        lab = lr.async_get(hass).async_get_label(label)
+        v.name = lab.name if lab is not None else label
+        mine = [e for e in er.async_entries_for_label(reg, label) if e.disabled_by is None]
+        autos = sorted(e.entity_id for e in mine if e.domain == "automation")
+        scripts = sorted(e.entity_id for e in mine if e.domain == "script")
+        now = {a: reader.is_on(a) for a in autos}
+        v.autos, v.on = autos, sum(1 for x in now.values() if x)
+        paused = self.switch.paused_list(label)
+        v.paused = paused
+        v.status = status_of(now, paused, v.ref_on)
+        missing = getattr(self._board(), "missing", None)
+        v.problems = list((missing.found if missing is not None else {}).get(label) or [])
+        versions = self._board().versions
+        park = versions.fn_of(label).get("park") if versions is not None else None
+        v.parked = sorted(e.entity_id for e in er.async_entries_for_label(reg, park)) if park else []
+        last, last_of, running = None, None, []
+        for x in [*autos, *scripts]:
+            st = hass.states.get(x)
+            if st is None:
+                continue
+            t = st.attributes.get("last_triggered")
+            if isinstance(t, datetime) and (last is None or t > last):
+                last, last_of = t, x
+            if (x.startswith("automation.") and (st.attributes.get("current") or 0) > 0) or (x.startswith("script.") and st.state == "on"):
+                running.append(x)
+        v.last_run, v.last_run_of, v.running = last, last_of, running
+        v.hybrid = bool(reader.nodered_of({e.entity_id for e in mine}))
+        vs = versions.list(label) if versions is not None else []
+        made = (versions.active.get(label) or {}).get("id") if versions is not None else None
+        v.source = next(({"id": x["id"], "name": x["name"], "auto": bool(x.get("auto"))} for x in vs if x["id"] == made), None)
+        v.options = option_names(vs, made)
+        v.prev = versions.fn_of(label).get("prev") if versions is not None else None
+        v.looked = True
+
+    def _board_look(self) -> None:
+        board = self._board()
+        missing = getattr(board, "missing", None)
+        found = missing.found if missing is not None else {}
+        self.board_view["problems"] = [self.views[lab].name for lab in self.views if found.get(lab)]
+        self.board_view["parked"] = sum(len(v.parked) for v in self.views.values())
+        self.board_view["mode"] = board.mode
+
+    def _devices(self, labels: list[str]) -> None:
+        """Each function's device named as it is now; the devices of what isn't a function any more taken off."""
+        devs = dr.async_get(self.hass)
+        gone = []
+        for dev in dr.async_entries_for_config_entry(devs, self.entry.entry_id):
+            ids = [i for d, i in dev.identifiers if d == DOMAIN]
+            if not ids or ids[0] == BOARD_DEVICE:
+                continue
+            label = ids[0][len(FN_PREFIX):] if ids[0].startswith(FN_PREFIX) else None
+            if label not in self.views:
+                gone.append(dev.id)
+            elif dev.name != (want := self.views[label].device_name):
+                self._board().gateway.own_device_name(dev.id, want)
+        if gone:
+            self._board().gateway.own_devices_drop(self.entry.entry_id, gone)
+
+    # ---- the slow look
+
+    async def async_look(self) -> None:
+        """Each function read as a version: has it changed since the version it was last made from; the version its
+        on and off are told against; an edit said (its fingerprint changed with no switch)."""
+        self._slow_running = True
+        try:
+            for label in list(self.views):
+                await self._look_slowly(label)
+            await self._last_snapshot()
+        finally:
+            self._slow_running = False
+        if self._slow_again:
+            self._slow_again = False
+            self.slow_soon()
+        self.refresh()
+
+    async def _look_slowly(self, label: str) -> None:
+        v = self.views.get(label)
+        if v is None:
+            return
+        try:
+            st = await self.switch.state(label)
+            ref, ref_on = await self.switch.reference_on(label)
+        except (Refused, Unread) as err:
+            _LOGGER.debug("Function %s not read: %s", label, err)
+            v.changed = None
+            return
+        v.changed = bool(st["changed"]) if st["source"] else None
+        v.ref, v.ref_on = ref, ref_on
+        print_ = st["prints"]["2"]
+        was = self._prints.get(label)
+        if was is not None and was != print_ and label not in self._switched:
+            changes.said(self.hass, label, changes.EDITED, version=(st["source"] or {}).get("name"))
+        self._prints[label] = print_
+        self._switched.discard(label)
+
+    async def _last_snapshot(self) -> None:
+        from .websocket import snapshots_of  # noqa: PLC0415 - avoids an import cycle
+
+        try:
+            metas = await snapshots_of(self.hass).metas()
+        except Exception as err:  # noqa: BLE001 - the sensor says unknown
+            _LOGGER.debug("Snapshots not read: %s", err)
+            return
+        at = max((m.get("at") or 0 for m in metas), default=0)
+        self.board_view["last_snapshot"] = dt_util.utc_from_timestamp(at / 1000) if at else None
+        async_dispatcher_send(self.hass, SIGNAL_BOARD)
+
+    # ---- what they do
+
+    async def who(self, context: Context | None, *, admin: bool = True) -> str:
+        """Who asks (asker below)."""
+        return await asker(self.hass, context, admin=admin)
+
+    async def make_active(self, label: str, vid: str, context: Context | None, *, extra: str | None = None, onoff_only: bool = False) -> dict[str, Any]:
+        """A version made active from Home Assistant: whole or refused (the engine's unattended switch)."""
+        by = await self.who(context)
+        res = await self.switch.apply(label, vid, attended=False, by=by, context=context, extra=extra, onoff_only=onoff_only)
+        self.soon()
+        if not res.get("ok"):
+            raise HomeAssistantError(failed_text(res))
+        return res
+
+    async def go_back(self, label: str, context: Context | None) -> dict[str, Any]:
+        """What the function was before its last switch, made active again."""
+        by = await self.who(context)
+        res = await self.switch.go_back(label, by=by, context=context)
+        self.soon()
+        if not res.get("ok"):
+            raise HomeAssistantError(failed_text(res))
+        return res
+
+    async def pause(self, label: str, on: bool, context: Context | None) -> None:
+        """The board's Pause (on) or Resume (off), asked from Home Assistant: anyone signed in may."""
+        by = await self.who(context, admin=False)
+        res = await (self.switch.pause if on else self.switch.resume)(label, by=by, context=context)
+        self.refresh()
+        if res["not"]:
+            names = ", ".join(self.reader.name_of(x) for x in res["not"][:3]) + (" …" if len(res["not"]) > 3 else "")
+            raise HomeAssistantError(f"{len(res['not'])} of the automations didn't turn {'off' if on else 'on'}: {names}")
+
+    async def take_snapshot(self, context: Context | None, name: str = "", desc: str = "") -> dict[str, Any]:
+        """A snapshot of the whole home (snapshot below)."""
+        return await snapshot(self.hass, context, name, desc)
+
+    # ---- devices
+
+    def device_info(self, label: str) -> DeviceInfo:
+        v = self.views[label]
+        return DeviceInfo(
+            identifiers={(DOMAIN, FN_PREFIX + label)},
+            name=v.device_name,
+            entry_type=DeviceEntryType.SERVICE,
+            manufacturer=BOARD_NAME,
+            model="Function",
+            configuration_url=f"homeassistant://{PANEL_URL}/{label}",
+        )
+
+    @staticmethod
+    def board_device_info() -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, BOARD_DEVICE)},
+            name=BOARD_NAME,
+            entry_type=DeviceEntryType.SERVICE,
+            manufacturer=BOARD_NAME,
+            model="Board",
+            configuration_url=f"homeassistant://{PANEL_URL}",
+        )
+
+
+async def asker(hass: HomeAssistant, context: Context | None, *, admin: bool = True) -> str:
+    """Who asks: a person's name, or Home Assistant (an automation, or Home Assistant itself: a call with no person).
+    Refused for a person who isn't an administrator, where one must be."""
+    if context is None or context.user_id is None:
+        return NOBODY
+    user = await hass.auth.async_get_user(context.user_id)
+    if user is None or (admin and not user.is_admin):
+        raise HomeAssistantError("Only an administrator, or an automation, can do this")
+    return user.name or NOBODY
+
+
+async def snapshot(hass: HomeAssistant, context: Context | None, name: str = "", desc: str = "") -> dict[str, Any]:
+    """A snapshot of the whole home, asked from Home Assistant. With a name it is a named one, kept until it's
+    deleted; without, an automatic one, kept with those taken before a change (the newest few, as the board keeps
+    them; one the same as the newest isn't kept again)."""
+    from .websocket import take_snapshot  # noqa: PLC0415 - avoids an import cycle
+
+    by = await asker(hass, context)
+    meta, stored, bad = await take_snapshot(hass, by, "named" if name else "write", name, desc, "" if name else "Taken from Home Assistant")
+    if bad is not None:
+        raise HomeAssistantError(bad[1])
+    return {"snapshot_id": (meta or {}).get("id"), "stored": stored}
+
+
+def failed_text(res: dict[str, Any]) -> str:
+    """A switch that didn't all happen, in words."""
+    bad = [r for r in res.get("rows") or [] if r.get("state") in ("not", "held", "unknown")]
+    name = (res.get("version") or {}).get("name") or "The version"
+    some = "; ".join(f"{r.get('name') or r.get('key')}: {r.get('why') or r.get('code')}" for r in bad[:3]) + (" …" if len(bad) > 3 else "")
+    return f'"{name}" was only partly made active ({len(bad)} not done): {some}. A snapshot taken first holds how things were.'
+
+
+@callback
+def _state_matters(data: Any) -> bool:
+    dom = data["entity_id"].split(".", 1)[0]
+    return dom in ("automation", "script") or dom in SLOW_DOMAINS
+
+
+@callback
+def _reload_matters(data: Any) -> bool:
+    return data.get("service") == "reload" and data.get("domain") in ("automation", "script", "scene")
+
+
+class FunctionEntity(Entity):
+    """One of a function's entities."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    DOMAIN_OF = ""
+
+    def __init__(self, hub: Hub, label: str, key: str) -> None:
+        self.hub, self.label = hub, label
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{FN_PREFIX}{label}_{key}"
+        self._attr_device_info = hub.device_info(label)
+        # pinned to the plain name when it is made (Home Assistant keeps whatever id it has after)
+        self.entity_id = f"{self.DOMAIN_OF}.{slugify(hub.views[label].name) or slugify(label)}_{key}"
+
+    @property
+    def view(self) -> View | None:
+        return self.hub.views.get(self.label)
+
+    @property
+    def available(self) -> bool:
+        return self.view is not None
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_FN.format(self.label), self._updated))
+
+    @callback
+    def _updated(self, context: Context | None = None) -> None:
+        if self.hass is not None and self.entity_id:
+            if context is not None:
+                self.async_set_context(context)
+            self.async_write_ha_state()
+
+
+class BoardEntity(Entity):
+    """One of the board device's entities."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, hub: Hub, key: str) -> None:
+        self.hub = hub
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{BOARD_DEVICE}_{key}"
+        self._attr_device_info = hub.board_device_info()
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_BOARD, self.async_write_ha_state))
+
+
+def hub_of(hass: HomeAssistant) -> Hub:
+    """The entities' hub (made when the config entry is set up with its entities on)."""
+    from . import DATA_KEY  # noqa: PLC0415 - avoids an import cycle
+
+    hub = hass.data[DATA_KEY].hub
+    if hub is None:
+        raise HomeAssistantError("Functions Board's entities are turned off")
+    return hub
+
+
+def setup_platform(hass: HomeAssistant, add_entities: Callable[[list[Entity]], None], per_function: Callable[[Hub, str], list[Entity]], for_board: Callable[[Hub], list[Entity]] | None = None) -> None:
+    """A platform's entities: the board's now, and each function's now and as functions are made."""
+    hub = hub_of(hass)
+    if for_board is not None:
+        add_entities(for_board(hub))
+    hub.register(lambda labels: add_entities([e for lab in labels for e in per_function(hub, lab)]) if labels else None)

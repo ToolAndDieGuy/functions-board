@@ -2,7 +2,7 @@
 what is parked and what is kept.
 
 The board used to read, plan and write all of this itself and only hand the integration snapshots to keep. Now it
-asks: the integration reads the function (reader.py), plans and carries out (switch.py, engine.py), and every change
+asks: the integration reads the function (reader.py), plans and carries out (switching.py, engine.py), and every change
 is made by the write gateway (gateway.py). What a person reviews is the plan these commands hand out; carrying it out
 takes the plan's `sig` back, so anything changed since the review changes nothing and hands back the new plan.
 

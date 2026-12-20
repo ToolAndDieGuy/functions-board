@@ -31,12 +31,14 @@ from homeassistant.helpers import (
     issue_registry as ir,
     label_registry as lr,
 )
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 
 from .const import DOMAIN, SIGNAL_UPDATED
 
 ISSUE_PREFIX = "missing_refs_"
+# (0.38.0, step 3) said after each look, for the Problem entities
+SIGNAL_MISSING = "functions_board_missing"
 DELAY = 10.0  # seconds: changes come in bursts (a reload, an integration starting); look once they settle
 MAX_LINES = 20
 DISMISS_TTL_MS = 86_400_000  # 24 h: matches DISMISS_TTL in frontend/lib/wiring.js
@@ -162,6 +164,8 @@ class MissingRefs:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._start_unsub: CALLBACK_TYPE | None = None
         self._later: CALLBACK_TYPE | None = None
+        # (0.38.0, step 3) what the last look found, for each function's Problem entity (entities.py)
+        self.found: dict[str, list[tuple[str, str, str]]] = {}
 
     @callback
     def start(self) -> None:
@@ -231,6 +235,8 @@ class MissingRefs:
         raw_layouts = data.get("layouts") if isinstance(data, dict) else None
         layouts = raw_layouts if isinstance(raw_layouts, dict) else {}
         found = missing_by_function(hass, fns, layouts)
+        self.found = found
+        async_dispatcher_send(hass, SIGNAL_MISSING)
         labels = lr.async_get(hass)
         for label, rows in found.items():
             lab = labels.async_get_label(label)

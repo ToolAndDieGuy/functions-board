@@ -11,7 +11,7 @@ export const parkedPart = {
        throw away. And the way out of hand-written YAML, which the board never edits: a copy kept, the person takes
        the piece out of their file, and it is made again from the copy in Home Assistant's own storage, the same
        automation as before.
-       All of it is the integration's to do (switch.py); this part asks, through the write gateway, and shows.
+       All of it is the integration's to do (switching.py); this part asks, through the write gateway, and shows.
        Owns _pk (PARTS): { at, parked, kept, room, flight, busy, ask, yaml: { id, fn, busy, err, done } }.
        ====================================================================================================== */
     // what this part plugs into the board (core's _plugs() says what each piece is for)

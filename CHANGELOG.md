@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Each function is a device in Home Assistant**, with entities for dashboards, automations and voice assistants:
+  **Version** (the version it was last made from; choose one to make it active), **Pause** (the board's own Pause:
+  on pauses, off resumes), **Go back** (makes active what was there before the last switch), **Status** (all on,
+  paused, as saved, partly on, all off), **Problem** (something its automations or scripts use is gone), **Changed
+  since saved**, **Last run**, **Parked**, and **Changes**, an event for each version made active, saved or deleted,
+  each pause and resume, each edit and each switch that failed, with who asked. **Automations on** and **Running**
+  are there too, turned off to start. A function with Node-RED flows is named "(Node-RED hybrid)"; entity IDs use
+  the plain name. The board has a device too: Functions with a problem, Parked, Last snapshot, Mode and **Take a
+  snapshot**. Untick it in the integration's **Configure** to take them all away.
+- **Actions for scripts and automations**: `functions_board.make_version_active` (by name or ID, what to do with what
+  the version doesn't have, only which automations are on, and a dry run that answers what it would do),
+  `functions_board.save_version` and `functions_board.take_snapshot`, each answering with what it did.
+- From Home Assistant a switch is **whole or refused**: anything that would leave it in part (a piece set up in YAML
+  that differs, a device that's gone, an entity ID something else has) refuses it with the reason, and nothing
+  changes. What's there is saved first as an auto-save, and a snapshot of the whole home is taken first.
+- A switch asked for by something its own last switch set off is refused, so an automation reacting to a function's
+  Version or Changes can't switch that function round in a loop.
+- Administrators and automations may switch versions, go back, save and take snapshots from Home Assistant; anyone
+  signed in may pause and resume.
+
 ## 0.38.0b2 (2026-12-20)
 
 ### Changed

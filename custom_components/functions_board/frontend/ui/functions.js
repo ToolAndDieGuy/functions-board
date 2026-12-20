@@ -123,7 +123,9 @@ export const functionsPart = {
       try { c = JSON.parse(sessionStorage.getItem(CAPTURE_KEY) || 'null'); sessionStorage.removeItem(CAPTURE_KEY); } catch (e) { c = null; }
       if (!c || !c.label || typeof c.since !== 'number' || Date.now() - c.at > 30 * 60000) return;
       const ents = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });
-      const made = (ents || []).filter((e) => (e.created_at || 0) > c.since).slice(0, 5);
+      // (0.38.0) never the integration's own entities: a function's device and its entities are made by the integration
+      // itself, and those of a function made meanwhile would fill the few looked at before what was made in the editor
+      const made = (ents || []).filter((e) => (e.created_at || 0) > c.since && e.platform !== 'functions_board').slice(0, 5);
       for (const e of made) if (await this._captureMatch(e.entity_id, c, e)) await this._captured(e.entity_id, c);
     },
     // does this new entity belong to what was being created?

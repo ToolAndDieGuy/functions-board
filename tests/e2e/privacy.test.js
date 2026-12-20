@@ -4,7 +4,8 @@
 //   C1  every request the board's page makes during a tour of everything it does goes to this Home Assistant
 //   C2  Home Assistant's process: no outgoing connection or name lookup came from the integration's files
 //       (tests/netguard logs them, with the code behind each; start-ha.sh turns it on)
-//   C3  the marker text the tour gives the board is stored only in the integration's own files, nowhere else
+//   C3  the marker text the tour gives the board is stored only in the integration's own files, nowhere else (a
+//       version's name also as the function's Version state, in Home Assistant's own database)
 //       on disk (not in www/, which Home Assistant serves without a login, nor in the database or the log)
 //   C4  nothing of it can be read without logging in, or by someone who isn't an administrator
 //   and the Diagnostics dialog: a forced choice between anonymised and real names; the files it makes
@@ -160,9 +161,14 @@ test('privacy', async ({ browser }) => {
   // C3: where the marker text is on disk after the tour
   await page.waitForTimeout(3000);
   const after = files(CONFIG), changed = Object.keys(after).filter((p) => !before[p] || before[p][1] !== after[p][1]);
-  const holders = Object.keys(after).filter((p) => { try { const b = fs.readFileSync(path.join(CONFIG, p)); return b.includes(Buffer.from('4321-alarm')) || b.includes(Buffer.from('Bramblewood before winter')); } catch (e) { return false; } });
+  const holding = (text) => Object.keys(after).filter((p) => { try { return fs.readFileSync(path.join(CONFIG, p)).includes(Buffer.from(text)); } catch (e) { return false; } });
+  const ownFile = (p) => /^\.storage[\\/]functions_board(\.(versions(\.[0-9a-f]{16})?|checks|nodered|snapshots(\.items)?))?$/.test(p);
+  const note = holding('4321-alarm'), vname = holding('Bramblewood before winter');
   // (0.22.0: a snapshot holds the board's data too, so the note is in the snapshots' items as well)
-  check('C3 the note and the version\'s name are stored only in the integration\'s own files', holders.length > 0 && holders.every((p) => /^\.storage[\\/]functions_board(\.(versions(\.[0-9a-f]{16})?|checks|nodered|snapshots(\.items)?))?$/.test(p)), holders);
+  check('C3 the note is stored only in the integration\'s own files', note.length > 0 && note.every(ownFile), note);
+  // (0.38.0: a version's name is the function's Version state in Home Assistant, which its recorder keeps as it keeps
+  // any entity's state: there too, and nowhere else)
+  check('C3 the version\'s name is stored in the integration\'s own files, and as the function\'s Version in Home Assistant\'s own database only', vname.some(ownFile) && vname.every((p) => ownFile(p) || /^home-assistant_v2\.db(-wal|-shm)?$/.test(p)), vname);
   check('C3 nothing written where Home Assistant serves files without a login (www/), or to media or share', !changed.some((p) => /^(www|media|share)[\\/]/.test(p)), changed.filter((p) => /^(www|media|share)/.test(p)));
   check('C3 the integration\'s files are only in .storage', Object.keys(after).filter((p) => /functions_board/.test(p) && !/^custom_components[\\/]/.test(p)).every((p) => /^\.storage[\\/]/.test(p)), Object.keys(after).filter((p) => /functions_board/.test(p)));
 

@@ -1,6 +1,6 @@
 // Snapshots of the whole home (0.22.0, class HomeSnapshots in lib/homesnap.js): asking the integration for one, and
 // the write gateway's hook before the first write. Since 0.38.0 the integration reads the home itself (what it reads
-// is held by tests/backend/test_snapshots.py and test_switch.py); nothing of the home is read or sent from here.
+// is held by tests/backend/test_snapshots.py and test_switching.py); nothing of the home is read or sent from here.
 // Run: node --test tests/homesnap.test.js
 const { HomeSnapshots, SNAP_REUSE_MS, SNAP_RETRY_MS, SNAP_REFRESH_MS } = require('./lib/board-lib');
 const { check } = require('./lib/check');

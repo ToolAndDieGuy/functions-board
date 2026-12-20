@@ -11843,10 +11843,10 @@ test('0.37.1 a third review: Replace says what it couldn\'t look through: a scen
 });
 
 // ---- 0.38.0: Versions are the integration's. It reads the function, saves it, plans what making a version active
-// would do, carries it out and reads it back (reader.py, switch.py, engine.py); the board asks, shows the plan in
+// would do, carries it out and reads it back (reader.py, switching.py, engine.py); the board asks, shows the plan in
 // its own words, sends the review's signature and the choices back, and words what comes back. The rules themselves
 // (who a saved piece is, what is held, what is parked, what is read back) are held on Home Assistant's own code in
-// tests/backend/test_switch.py and test_engine.py. Here: the screens.
+// tests/backend/test_switching.py and test_engine.py. Here: the screens.
 test('0.38.0 Make active: the integration\'s plan in the board\'s words; drawn up again when it differs at Go; done in part is a list, Check again asks the integration, and Undo goes to the automatic save', async ({ browser, fake }) => {
   const { ctx, page, garage, LEFT, STOP, edit, fresh, saveVer, resRows, active } = await verSetup(browser, fake);
   const aid = fake.states.get(LEFT).attributes.id, orig = fake.autos[aid].alias;
@@ -12174,6 +12174,24 @@ test('0.38.0 Deleting a function: what is parked for it is said and stays in Hom
   check('0.38.0 Undo: the function is back with its label, the parking label is made again and is on the parked pieces (and not the function\'s label): one step',
     !!parkNow && !!fnNow && labelsOf('automation.fb_extra').join() === parkNow && labelsOf('script.fb_spare').join() === parkNow && await el(page, (b, l) => b._data.functions.includes(l), fnNow), { parkNow, fnNow, a: labelsOf('automation.fb_extra') });
   check('0.38.0 deleting a function with parked pieces: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.38.0 what is made in an editor while the board is away joins the function, whatever the integration made meanwhile', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const g = await openFn(page, /garage/i);
+  const since = await el(page, (b) => (b._ents || []).reduce((m, e) => Math.max(m, e.created_at || 0), 0));
+  // the integration's own entities for a function made meanwhile: more of them than the few looked at
+  const proto = [...fake.entities.values()][0];
+  for (let i = 0; i < 6; i++) fake.entities.set(`sensor.fb38_cap_${i}`, Object.assign({}, proto, { entity_id: `sensor.fb38_cap_${i}`, id: 'fb38cap' + i, unique_id: 'fn_x_' + i, platform: 'functions_board', labels: [], device_id: null, created_at: since + 1 + i }));
+  fake.autos.fb38_cap = { alias: 'FB38 made away', triggers: [], actions: [] };
+  await fake._automationSaved('fb38_cap');
+  const aid = [...fake.entities.values()].find((e) => e.platform === 'automation' && e.unique_id === 'fb38_cap').entity_id;
+  await page.evaluate(([l, s]) => sessionStorage.setItem('functions_board_capture', JSON.stringify({ label: l, kind: 'automation', since: s, at: Date.now() })), [g, since]);
+  await el(page, (b) => b._resumeCapture());
+  const got = await until(() => ((fake.entities.get(aid) || {}).labels || []).includes(g) || null, 8000);
+  check('0.38.0 what is made in an editor while away joins the function, whatever the integration made meanwhile', !!got, fake.entities.get(aid));
+  check('0.38.0 ... and none of the integration\'s own entities does', [...fake.entities.values()].filter((e) => e.platform === 'functions_board' && (e.labels || []).includes(g)).length === 0);
   await ctx.close();
 });
 

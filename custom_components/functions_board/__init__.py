@@ -26,13 +26,14 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv, issue_registry as ir
+from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
-from . import websocket
+from . import changes, services, websocket
+from .entities import PLATFORMS, Hub
 from .checks import Checks
 from .gateway import Gateway, Refused
 from .kept import KeptItems
@@ -42,13 +43,14 @@ from .reader import Reader
 from .snapshots import Snapshots
 from .storage import Kept, remove_all
 from .putback import PutBack
-from .switch import Switch
+from .switching import Switch
 from .tplwatch import TemplateWatch
 from .versions import Versions
 from .const import (
     BOARD_FILE,
     CARD_LOADER_FILE,
     CONF_CARD,
+    CONF_ENTITIES,
     CONF_MODE,
     CONF_ON_DELETE,
     DOMAIN,
@@ -123,18 +125,22 @@ class BoardData:
     version: str | None = None
     # (0.38.0) the Python write gateway: the one place this side changes Home Assistant (gateway.py)
     gateway: Gateway | None = None
-    # (0.38.0) what the engine deletes, it keeps (kept.py); the strict reader (reader.py); versions on the engine (switch.py)
+    # (0.38.0) what the engine deletes, it keeps (kept.py); the strict reader (reader.py); versions on the engine (switching.py)
     kept: KeptItems | None = None
     reader: Reader | None = None
     switch: Switch | None = None
     # (0.38.0) Snapshots' Put back, on the engine (putback.py)
     putback: PutBack | None = None
+    # (0.38.0, step 3) the functions as Home Assistant's devices and entities (entities.py), while the options have them
+    hub: Hub | None = None
 
-    def set_layout(self, hass: HomeAssistant, label: str, layout: dict[str, Any] | None) -> int:
-        """(0.38.0) One function's layout written by the integration itself (a version made active): saved, its
-        revision moved on, and open boards told, as when a board writes one. Its new revision."""
+    def set_layout(self, hass: HomeAssistant, label: str, layout: dict[str, Any] | None, by: str | None = None) -> int:
+        """(0.38.0) One function's layout written by the integration itself (a version made active, Pause or
+        Resume from Home Assistant): saved, its revision moved on, and open boards told, as when a board writes one;
+        a pause begun or let go said (by: who asked). Its new revision."""
         layouts = self.data.get("layouts")
         layouts = dict(layouts) if isinstance(layouts, dict) else {}
+        changes.paused_or_resumed(hass, label, layouts.get(label), layout, by)
         if layout is None:
             layouts.pop(label, None)
         else:
@@ -146,13 +152,15 @@ class BoardData:
         self.notify(hass, {"what": "layout", "label": label, "rev": rev, "client": ""})
         return rev
 
-    def set_data(self, hass: HomeAssistant, functions: list[str], layouts: dict[str, Any]) -> None:
+    def set_data(self, hass: HomeAssistant, functions: list[str], layouts: dict[str, Any], by: str | None = None) -> None:
         """(0.38.0) The functions list and every layout written by the integration itself (a snapshot put back):
         saved, the list's revision and each changed layout's moved on, and open boards told, as when a board writes
         them."""
         old = self.data.get("layouts") if isinstance(self.data.get("layouts"), dict) else {}
         layouts = dict(layouts)
         changed = sorted(lab for lab in set(old) | set(layouts) if old.get(lab) != layouts.get(lab))
+        for lab in changed:
+            changes.paused_or_resumed(hass, lab, old.get(lab), layouts.get(lab), by)
         self.data = {**self.data, "functions": list(dict.fromkeys(functions)), "layouts": layouts}
         self.fn_rev += 1
         revs = dict(self.revs)
@@ -218,6 +226,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     board.putback = PutBack(hass, lambda: board, gateway, reader)
     _clear_old_repairs(hass)
     websocket.async_register(hass)
+    # (0.38.0, step 3) make a version active, save one, take a snapshot: for scripts and automations
+    services.async_register(hass)
     return True
 
 
@@ -342,6 +352,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # (0.38.0) a function renamed has its parking label follow
     if board.switch:
         board.switch.start()
+    # (0.38.0, step 3) each function as a device with its entities, and the board's own; turned off in the options,
+    # the devices it made before are taken off (with their entities)
+    if entry.options.get(CONF_ENTITIES, True):
+        board.hub = hub = Hub(hass, lambda: board, entry)
+        await hub.async_start()
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    elif devices := [d.id for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)]:
+        board.gateway.own_devices_drop(entry.entry_id, devices)
     return True
 
 
@@ -361,9 +379,15 @@ def _apply_card(hass: HomeAssistant, board: BoardData, on: bool) -> None:
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Apply new options in place (no reload, so open boards keep their state) and tell them the mode."""
     board = hass.data[DATA_KEY]
+    # (0.38.0, step 3) the entities turned on or off: set up again, with or without them
+    if bool(entry.options.get(CONF_ENTITIES, True)) != (board.hub is not None):
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        return
     board.mode = entry.options.get(CONF_MODE, MODE_ORGANISE)
     _apply_card(hass, board, bool(entry.options.get(CONF_CARD)))
     board.notify(hass, {"what": "mode", "mode": board.mode, "client": ""})
+    if board.hub is not None:
+        board.hub.refresh()
 
 
 def _clear_old_repairs(hass: HomeAssistant) -> None:
@@ -376,8 +400,13 @@ def _clear_old_repairs(hass: HomeAssistant) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Take the page out of the sidebar."""
+    """Take the page out of the sidebar, and the entities away."""
     board = hass.data[DATA_KEY]
+    if board.hub is not None:
+        if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+            return False
+        board.hub.stop()
+        board.hub = None
     frontend.async_remove_panel(hass, PANEL_URL, warn_if_unknown=False)
     _apply_card(hass, board, False)
     if board.mode != MODE_ORGANISE:

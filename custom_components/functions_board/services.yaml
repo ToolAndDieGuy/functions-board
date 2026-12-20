@@ -1,0 +1,53 @@
+make_version_active:
+  fields:
+    function:
+      required: true
+      example: Porch
+      selector:
+        text:
+    version:
+      required: true
+      example: Winter
+      selector:
+        text:
+    not_in_version:
+      selector:
+        select:
+          translation_key: not_in_version
+          options:
+            - park
+            - leave
+            - delete
+    on_off_only:
+      default: false
+      selector:
+        boolean:
+    dry_run:
+      default: false
+      selector:
+        boolean:
+save_version:
+  fields:
+    function:
+      required: true
+      example: Porch
+      selector:
+        text:
+    name:
+      required: true
+      example: Winter
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+take_snapshot:
+  fields:
+    name:
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true

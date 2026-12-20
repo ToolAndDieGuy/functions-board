@@ -6,7 +6,7 @@ export const versionsPart = {
        _verUrlDone, _verSnaps, _verDelPlan, _verCmp, _verDn, _verDnGen, _verOnDrawn, _verKeyed, _verBusy (PARTS): only its own
        methods use them; the other parts ask its methods.
        (0.38.0) The integration reads a function as a version, plans what making one active would do, carries it out
-       and reads it back (reader.py, switch.py, engine.py). This part asks and shows: it reads no config to decide
+       and reads it back (reader.py, switching.py, engine.py). This part asks and shows: it reads no config to decide
        anything, and writes nothing to Home Assistant itself.
        ====================================================================================================== */
     // what this part plugs into the board (core's _plugs() says what each piece is for)
@@ -494,7 +494,7 @@ export const versionsPart = {
     },
 
     // ---- making a version active (Full manager, 0.38.0): the integration plans it from what is there now, a person
-    // reviews the plan, and the integration carries it out as reviewed and reads it back (switch.py)
+    // reviews the plan, and the integration carries it out as reviewed and reads it back (switching.py)
     async _verRestore(id) {
       if (!this._full()) { this._toast(T('ver_restore_full')); return; }
       const label = this._data.ui.current, m = this._$.modal;
