@@ -98,8 +98,10 @@ sandbox's states. Nothing is sent to your devices.
 
 Save a function before you change it. Each saved [version](docs/versions.md) says how it differs from now; open one in
 a tab beside what's there, read what changed in plain sentences, try it in the sandbox, and make it active again.
-Making a version active shows everything it will write first, puts back which automations were on, and can save
-what's there now first, so you can always go back.
+Making a version active shows everything it will change first and puts back which automations were on and the
+values of its settings. What's there now is saved first by itself, and a piece the version doesn't have is parked
+(taken out of the function and turned off), not deleted, so you can always go back. It is done by the integration,
+inside Home Assistant, not by a page left open.
 
 ![A saved version open in a tab beside Now: a banner counts what changed since, and the Versions panel lists the saved versions, each saying how it differs from now](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/versions.png)
 

@@ -146,6 +146,7 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/kept_get", "kept_id": "0" * 32},
         {"type": "functions_board/kept_drop", "kept_id": "0" * 32},
         {"type": "functions_board/kept_restore", "kept_id": "0" * 32},
+        {"type": "functions_board/yaml_copy", "label": "garage", "entity_id": "automation.x"},
     ):
         tried.add(msg["type"])
         await ws.send_json_auto_id(msg)

@@ -79,6 +79,63 @@ async def test_a_version_planned_and_made_active_as_reviewed(hass: HomeAssistant
     assert bad["error"]["code"] == "not_allowed"
 
 
+async def test_a_function_saved_and_saved_over_from_the_integrations_own_read(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    home = await make_home(hass, tmp_path)
+    ws = await hass_ws_client(hass)
+    # a snapshot of the sender's own making isn't taken any more: the integration reads the function
+    assert not (await _ask(ws, type="version_save", label=home.label, name="Mine", snapshot={"items": {}}))["success"]
+    assert home.versions.list(home.label) == []
+    v = (await _ask(ws, type="version_save", label=home.label, name="First", desc="as built"))["result"]
+    assert v["fmt"] == 2 and v["desc"] == "as built" and "snapshot" not in v
+    kept = (await home.versions.async_get(home.label, v["id"]))["snapshot"]
+    assert kept["members"] and kept["items"]["automation.porch_on"]["cfg"] == auto_cfg(hass, "automation.porch_on")
+    # which version the function is: this one, wiring and layout
+    now = (await _ask(ws, type="version_now", label=home.label))["result"]
+    assert (now["active"], now["wiring"], now["made"]["id"], [x["id"] for x in now["versions"]], now["fn"]) == (v["id"], v["id"], v["id"], [v["id"]], {"extra": "park"})
+    # a box's place left over from one that is gone: a board that says which boxes it has isn't told the layout changed
+    lay = home.board.data["layouts"][home.label]
+    home.board.data = {**home.board.data, "layouts": {home.label: {**lay, "nodes": {**lay["nodes"], "sensor.gone": {"x": 1, "y": 2}}}}}
+    assert (await _ask(ws, type="version_now", label=home.label))["result"]["active"] is None
+    told = (await _ask(ws, type="version_now", label=home.label, keys=["automation.porch_on"]))["result"]
+    assert told["active"] == v["id"] and told["wiring"] == v["id"]
+    plan = (await _ask(ws, type="version_plan", label=home.label, version_id=v["id"], keys=["automation.porch_on"]))["result"]
+    assert plan["is_active"] and plan["auto_n"] is None and (plan["only"], plan["changed"]) == ([], [])
+    assert (await _ask(ws, type="version_plan", label=home.label, version_id=v["id"]))["result"]["auto_n"] == 1
+    # edited: no version's wiring; saved over on purpose, at the version as this board saw it
+    await edit_auto(home, "a1", mode="restart")
+    now = (await _ask(ws, type="version_now", label=home.label, keys=["automation.porch_on"]))["result"]
+    assert (now["active"], now["wiring"], now["made"]["id"]) == (None, None, v["id"])
+    assert (await _ask(ws, type="version_plan", label=home.label, version_id=v["id"]))["result"]["changed"] == ["automation.porch_on"]
+    over = (await _ask(ws, type="version_overwrite", label=home.label, version_id=v["id"], expect_at=v["at"], desc="restarts"))["result"]
+    assert over["at"] > v["at"] and over["desc"] == "restarts"
+    assert (await home.versions.async_get(home.label, v["id"]))["snapshot"]["items"]["automation.porch_on"]["cfg"]["mode"] == "restart"
+    stale = await _ask(ws, type="version_overwrite", label=home.label, version_id=v["id"], expect_at=v["at"])
+    assert stale["error"]["code"] == "stale"
+    # the version a function was last saved as is the one it is made from: a new one, then the first saved over again
+    made = lambda: home.versions.active.get(home.label)["id"]  # noqa: E731
+    second = (await _ask(ws, type="version_save", label=home.label, name="Second"))["result"]
+    assert made() == second["id"]
+    assert (await _ask(ws, type="version_overwrite", label=home.label, version_id=v["id"]))["success"]
+    assert made() == v["id"]
+    # ... but a save made on the way to another version (an automatic one) isn't what the function is made from
+    auto = await home.switch.save(home.label, "", auto=True, before="Second")
+    assert auto["auto"] and made() == v["id"]
+
+
+async def test_a_versions_tab_is_told_what_only_the_version_has(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    home = await make_home(hass, tmp_path)
+    ws = await hass_ws_client(hass)
+    v = await home.switch.save(home.label, "First")
+    # taken out of the function since, and one deleted since: both only the version's
+    home.reg.async_update_entity("automation.porch_off", labels=set())
+    plan = (await _ask(ws, type="version_plan", label=home.label, version_id=v["id"]))["result"]
+    assert plan["only"] == ["automation.porch_off"] and plan["rejoin"] == ["automation.porch_off"]
+    await home.switch._delete_piece("automation.porch_on", home.reader.ent("automation.porch_on"), home.label, "test", "")  # noqa: SLF001
+    await hass.async_block_till_done()
+    plan = (await _ask(ws, type="version_plan", label=home.label, version_id=v["id"]))["result"]
+    assert sorted(plan["only"]) == ["automation.porch_off", "automation.porch_on"] and plan["recreate"] == ["automation.porch_on"]
+
+
 async def test_what_to_do_with_what_a_version_does_not_have_is_the_functions_setting(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
     home = await make_home(hass, tmp_path)
     ws = await hass_ws_client(hass)
@@ -175,7 +232,31 @@ async def test_nothing_is_changed_once_the_integration_is_deleted(hass: HomeAssi
         {"type": "parked_delete", "label": home.label, "entity_id": "automation.porch_on"},
         {"type": "kept_drop", "kept_id": "0" * 32},
         {"type": "kept_restore", "kept_id": "0" * 32},
+        {"type": "yaml_copy", "label": home.label, "entity_id": "automation.porch_on"},
+        {"type": "version_save", "label": home.label, "name": "After"},
+        {"type": "version_overwrite", "label": home.label, "version_id": v["id"]},
     ):
         res = await _ask(ws, **msg)
         assert not res["success"] and res["error"]["code"] == "not_set_up", msg
     assert (await _ask(ws, type="version_plan", label=home.label, version_id=v["id"]))["success"]
+
+
+async def test_a_yaml_piece_copied_to_move_it_over_the_websocket(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    home = await make_home(hass, tmp_path)
+    ws = await hass_ws_client(hass)
+    no_id = await _ask(ws, type="yaml_copy", label=home.label, entity_id="automation.by_hand")
+    assert no_id["error"]["code"] == "no_id" and home.kept.list() == []
+    conf = tmp_path / "configuration.yaml"
+    conf.write_text(conf.read_text() + "automation moved:\n  - id: yaml1\n    alias: Hall light\n    triggers: []\n    actions: []\n")
+    await hass.services.async_call("automation", "reload", blocking=True)
+    await hass.async_block_till_done()
+    got = (await _ask(ws, type="yaml_copy", label=home.label, entity_id="automation.hall_light"))["result"]
+    assert got["id"] == "yaml1" and got["name"] == "Hall light"
+    kept = (await _ask(ws, type="kept", label=home.label))["result"]["kept"]
+    assert [(k["id"], k["cause"]) for k in kept] == [(got["kept"], "yaml")]
+    still = await _ask(ws, type="kept_restore", kept_id=got["kept"])
+    assert still["error"]["code"] == "yaml_there"
+    # Organize only: no copy is taken to move something (making it again would be refused)
+    home.board.mode = "organise"
+    assert (await _ask(ws, type="yaml_copy", label=home.label, entity_id="automation.hall_light"))["error"]["code"] == "not_allowed"
+

@@ -51,7 +51,7 @@ export const homePart = {
     // only once it has been worked out.
     _homeLook() {
       const sum = this._hhSummary(), run = this._hhRunLine(), stale = this._hhStale();
-      const say = { conf: (n) => P('home_n_conf', n), logic: (n) => P('home_n_logic', n), tpl: (n) => P('home_n_tpl', n), gone: (n) => P('home_n_gone', n), orph: (n) => P('home_n_orph', n), cfg: (n) => P('home_n_cfg', n), runs: (n) => P('home_n_runs', n) };
+      const say = { conf: (n) => P('home_n_conf', n), logic: (n) => P('home_n_logic', n), tpl: (n) => P('home_n_tpl', n), gone: (n) => P('home_n_gone', n), orph: (n) => P('home_n_orph', n), cfg: (n) => P('home_n_cfg', n), runs: (n) => P('home_n_runs', n), park: (n) => P('home_n_park', n) };
       // before the traps are read (the light look), the templates not true in a while are counted by themselves
       const early = !!sum && sum.n.tpl == null && sum.n.truth > 0;
       const some = sum ? HEALTH_TABS.filter((k) => sum.n[k] > 0 || (k === 'tpl' && early)) : [];
@@ -69,7 +69,7 @@ export const homePart = {
     // wired to, if any, and a way into any function. Read a moment after Home shows, from the import's own scan of what
     // Home Assistant holds now; kept until what it was made from changes (which automations and scripts there are, whose
     // they are, a config saved) or ten minutes pass. Owns _loose (PARTS): { key, at, list, busy, all, open }.
-    _looseKey() { return this._logicIds().map((id) => id + ':' + this._fnsOfKey(id).join('+')).sort().join('|') + '#' + (this._cfgGen || 0); },
+    _looseKey() { return this._logicIds().map((id) => id + ':' + this._fnsOfKey(id).join('+') + (this._parkedFor(id) ? ':p' : '')).sort().join('|') + '#' + (this._cfgGen || 0); },
     _loosePrime() {
       const L = this._loose, key = this._looseKey();
       if (L && (L.busy || (L.list && L.key === key && Date.now() - L.at < 600000))) return;
@@ -81,7 +81,7 @@ export const homePart = {
         const { ids, roles } = await this._scanRoles((e) => this._ha.quiet(this._liveConfig(e), 'a config that can\'t be read is an automation listed with no wiring known', null));
         const devOf = (k) => (k.startsWith('device:') ? k.slice(7) : (this._entMap.get(k) || {}).device_id || null);
         const sorted = ids.slice().sort((a, b) => String(this._nameOf(a)).localeCompare(String(this._nameOf(b))));
-        job.list = looseItems(sorted, roles, (k) => this._fnsOfKey(k), devOf);
+        job.list = looseItems(sorted, roles, (k) => this._fnsOfKey(k), devOf, (k) => !!this._parkedFor(k));
         // (0.37.0rc3) the list is of what there was when the look began (job.key, from _loosePrime): an automation made
         // while it was being read changes the key, and Home looks again. Taking the key from now, as this did, called a
         // list that lacked it up to date for ten minutes

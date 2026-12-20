@@ -14,6 +14,7 @@ shows one function. [Home](home.md) shows its counts. None of it is an error by 
 - [Helpers nothing uses](#helpers-nothing-uses)
 - [Configuration](#configuration)
 - [Runs](#runs)
+- [Parked and kept](#parked-and-kept)
 - [What it reads](#what-it-reads)
 
 ## Opening it
@@ -206,6 +207,29 @@ From the last few runs Home Assistant keeps of each automation:
 - **Skipped by its mode**: it was started again while it was still running, and its mode skipped some of its last runs
   ("skipped 3 of its last 5 runs"). Often a sign it should be `restart` or `queued`.
 - **Runs too fast**: all its kept runs came within a minute ("ran 5 times in 12 s"), often a loop or a noisy trigger.
+
+## Parked and kept
+
+**Parked.** When a version is made active, a piece it doesn't have is [parked](versions.md#parked-pieces) by default:
+out of its function, an automation turned off, nothing deleted. This tab lists every function's parked pieces, each
+with the saved versions that have it, **Put it back** and **Delete**. Two are marked, and counted on the tab and on
+Home:
+
+- a piece **no saved version has**: nothing will put it back by itself, so decide whether to put it back or delete it;
+- an automation that **is on** while parked: parked means off, so someone turned it on, and it runs outside any
+  function.
+
+**Kept copies.** Before the board deletes anything from Home Assistant (a piece a version didn't have and you chose to
+delete, a parked piece), the integration keeps a copy of it first: its config or settings, its name, labels and
+value, and whether an automation was on. Each copy has:
+
+- **Make it again** (Full manager): made again in Home Assistant from the copy, under the same ID, with what the copy
+  holds. If something is there under its ID again, it isn't put over it.
+- **Throw away**: the copy is let go. It can't be made again after that.
+
+Copies are never thrown away by themselves. There is room for 500 of them, 10 MB in all; when it is full, the board
+refuses to delete rather than delete without a copy. A copy made to
+[move a piece out of YAML](versions.md#a-piece-set-up-in-yaml) is listed here too.
 
 ## What it reads
 

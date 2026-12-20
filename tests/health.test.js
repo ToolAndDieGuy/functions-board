@@ -192,7 +192,7 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const { healthCounts, HEALTH_TABS, HEALTH_ADDR, healthTabOf } = require('./lib/board-lib');
   const res = { conflicts: [1, 2], logicIssues: [1], attr: null, tpl: null, gone: [1, 2, 3], orphans: [1], blueprints: [1, 2], config: [1], broken: [1, 2], runs: [] };
   const n = healthCounts(res);
-  check('0.37.0 counts: one per tab, in the tabs\' order', JSON.stringify(Object.keys(n).slice(0, 7)) === JSON.stringify(HEALTH_TABS) && HEALTH_TABS.length === 7, Object.keys(n));
+  check('0.37.0 counts: one per tab, in the tabs\' order', JSON.stringify(Object.keys(n).slice(0, 8)) === JSON.stringify(HEALTH_TABS) && HEALTH_TABS.length === 8, Object.keys(n));
   check('0.37.0 counts: the templates not true in a while are also counted by themselves, for Home before the traps are read (null until read)',
     n.truth === null && healthCounts(Object.assign({}, res, { truth: { list: [1, 2] } })).truth === 2 && healthCounts(Object.assign({}, res, { truth: { list: [1, 2] } })).tpl === null
     && healthCounts(Object.assign({}, res, { tpl: { list: [1] }, truth: { list: [1, 2] } })).tpl === 3, n);
@@ -200,9 +200,16 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   check('0.37.0 counts: templates not read yet are not counted (null, never 0)', n.tpl === null && healthCounts(Object.assign({}, res, { tpl: { list: [] } })).tpl === 0 && healthCounts(Object.assign({}, res, { tpl: { list: [1, 2] } })).tpl === 2, n);
   check('0.37.0 counts: the attribute findings join what can\'t work as written once the history is read', n.logic === 1 && healthCounts(Object.assign({}, res, { attr: { list: [1, 2] } })).logic === 3, n);
   check('0.37.0 addresses: every section has a word of its own, read back to its section; a word no section has is none (the first with something to say shows)',
-    HEALTH_TABS.every((k) => /^[a-z]+$/.test(HEALTH_ADDR[k]) && healthTabOf(HEALTH_ADDR[k]) === k) && new Set(HEALTH_TABS.map((k) => HEALTH_ADDR[k])).size === 7
+    HEALTH_TABS.every((k) => /^[a-z]+$/.test(HEALTH_ADDR[k]) && healthTabOf(HEALTH_ADDR[k]) === k) && new Set(HEALTH_TABS.map((k) => HEALTH_ADDR[k])).size === 8
     && HEALTH_ADDR.conf === 'conflicts' && HEALTH_ADDR.tpl === 'templates' && healthTabOf('orph') === null && healthTabOf(undefined) === null && healthTabOf(false) === null, HEALTH_ADDR);
-  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0, truth: null }), healthCounts(null));
+  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0, park: null, truth: null }), healthCounts(null));
+  // (0.38.0) parked pieces worth a look: no saved version has it, or an automation that is on while parked
+  const { parkedFlag } = require('./lib/board-lib');
+  const parked = [{ entity_id: 'automation.a', versions: [{ id: 'v' }], running: false }, { entity_id: 'automation.b', versions: [], running: false }, { entity_id: 'automation.c', versions: [{ id: 'v' }], running: true }, { entity_id: 'script.d' }];
+  check('0.38.0 a parked piece is worth a look when no saved version has it (nothing will put it back) or it is on while parked; one a version has, off, isn\'t',
+    JSON.stringify(parked.map(parkedFlag)) === JSON.stringify([null, 'orphan', 'running', 'orphan']) && parkedFlag(null) === null, parked.map(parkedFlag));
+  check('0.38.0 counts: Parked and kept has its own tab and address; it counts the pieces worth a look, and not read yet is not counted (null, never 0)',
+    HEALTH_ADDR.park === 'parked' && healthTabOf('parked') === 'park' && n.park === null && healthCounts(Object.assign({}, res, { parked: { parked, kept: [{}, {}] } })).park === 3 && healthCounts(Object.assign({}, res, { parked: { parked: [], kept: [] } })).park === 0, n);
 }
 
 // (0.37.1, a third review: 28) a trigger, step, branch or sequence turned off (enabled: false) does nothing: no conflict

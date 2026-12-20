@@ -108,3 +108,24 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   check('0.37.0 an automation on in one version and off in the other is said, by itself (its config the same)', off.items.length === 1 && off.items[0].lines.length === 1 && off.items[0].lines[0].text === 'Turned off' && on.items[0].lines[0].text === 'Turned on', { off, on });
   check('0.37.0 ... and nothing is said where a version doesn\'t say (one saved before versions kept it)', diffSnapshots(it(undefined), it(false)).items.length === 0 && diffSnapshots(it(true), it(true)).items.length === 0);
 }
+// (0.38.0) what a version keeps besides configs: a setting's value, what the registry keeps of a piece, scenes, and
+// the saved checks; each said only where both sides say
+{
+  const reg = (more) => Object.assign({ name: null, icon: null, area_id: null, categories: {}, labels: [], hidden_by: null, disabled_by: null, aliases: [] }, more);
+  const snap = (item, more) => Object.assign({ fmt: 2, members: ['input_number.limit'], items: { 'input_number.limit': Object.assign({ dom: 'input_number', id: 'limit', name: 'Limit', cfg: { name: 'Limit', min: 0, max: 10 } }, item) } }, more);
+  const texts = (d) => d.items.flatMap((x) => x.lines.map((l) => l.area + ': ' + l.text));
+  const v = diffSnapshots(snap({ value: '3' }), snap({ value: '7' }));
+  check('0.38.0 a setting whose value differs is said with both values (to the newer, from the older), and one a side doesn\'t keep says nothing',
+    JSON.stringify(texts(v)) === JSON.stringify(['value: Its value is 7 instead of 3']) && diffSnapshots(snap({}), snap({ value: '7' })).items.length === 0 && diffSnapshots(snap({ value: 7 }), snap({ value: '7' })).items.length === 0, texts(v));
+  const r = diffSnapshots(snap({ reg: reg({ name: 'Old', labels: ['a', 'b'], aliases: ['x'] }) }), snap({ reg: reg({ name: 'New', icon: 'mdi:star', area_id: 'kitchen', labels: ['b', 'a', 'c'], hidden_by: 'user', categories: { helpers: 'c1' } }) }));
+  check('0.38.0 what the registry keeps of a piece is said a setting a line: its name, icon, area, category, other labels (in any order), voice names, hidden',
+    JSON.stringify(texts(r)) === JSON.stringify(['reg: Renamed from "Old" to "New"', 'reg: Its icon changed', 'reg: In another area', 'reg: Filed under another category', 'reg: Its other labels changed', 'reg: Its voice names changed', 'reg: Hidden']), texts(r));
+  check('0.38.0 ... nothing where it is the same, or where a version from before doesn\'t keep it', diffSnapshots(snap({ reg: reg({ labels: ['a', 'b'] }) }), snap({ reg: reg({ labels: ['b', 'a'] }) })).items.length === 0 && diffSnapshots(snap({}), snap({ reg: reg({ name: 'New' }) })).items.length === 0);
+  const sc = (entities, name) => ({ fmt: 2, members: ['scene.evening'], items: { 'scene.evening': { dom: 'scene', id: 's1', name: 'Evening', cfg: { id: 's1', name: name || 'Evening', entities } } } });
+  const s = diffSnapshots(sc({ 'light.a': { state: 'on' }, 'light.b': { state: 'on', brightness: 100 } }), sc({ 'light.b': { state: 'on', brightness: 200 }, 'light.c': { state: 'off' } }, 'Late evening'), { name: (k) => ({ 'light.a': 'Lamp A', 'light.b': 'Lamp B', 'light.c': 'Lamp C' }[k] || k) });
+  check('0.38.0 a scene is compared by what it sets: an entity it no longer sets, one it sets differently, one it now sets too, and its name',
+    JSON.stringify(texts(s)) === JSON.stringify(['alias: Renamed from "Evening" to "Late evening"', 'action: No longer sets Lamp A', 'action: Sets Lamp B differently', 'action: Now also sets Lamp C']), texts(s));
+  const c1 = [{ id: 'c1', name: 'Opens', steps: [{ a: 1 }] }];
+  check('0.38.0 saved checks that differ are said (by themselves: no piece changed), only where both versions keep them',
+    diffSnapshots(snap({}, { checks: c1 }), snap({}, { checks: [] })).checksChanged === true && diffSnapshots(snap({}, { checks: c1 }), snap({}, { checks: c1 })).checksChanged === false && diffSnapshots(snap({}), snap({}, { checks: c1 })).checksChanged === false);
+}

@@ -130,6 +130,14 @@ HA_WORDS = frozenset(
 )
 
 
+def _numberish(text: str) -> bool:
+    try:
+        float(text)
+    except ValueError:
+        return False
+    return True
+
+
 class Anonymiser:
     """Replaces what's personal in a value with stand-ins that stay the same within one file."""
 
@@ -227,6 +235,23 @@ class Anonymiser:
         n = self._count[kind] = self._count.get(kind, 0) + 1
         self._map[text] = found = f"{kind}_{n}"
         return found
+
+    def _piece(self, v: dict[str, Any], depth: int) -> dict[str, Any]:
+        """A piece as a version keeps it. Its id is what Home Assistant made of its name (a script's, a helper's; an
+        automation's is a number, which stays): the stand-in its entity id has. A setting's value is someone's words
+        unless it is a number, a time or on/off (a dropdown's option and a text helper's text are whatever the
+        person typed)."""
+        out = {self.key(k) if isinstance(k, str) else k: self.value(x, k if isinstance(k, str) else None, depth + 1) for k, x in v.items() if k != "value"}
+        pid = v.get("id")
+        if isinstance(pid, str) and pid and not pid.isdigit():
+            out["id"] = stand = self.entity(v["dom"], pid).split(".", 1)[1]
+            if isinstance(out.get("cfg"), dict) and isinstance(v.get("cfg"), dict) and v["cfg"].get("id") == pid:
+                out["cfg"]["id"] = stand
+        if "value" in v:
+            held = v["value"]
+            plain = not isinstance(held, str) or held in ("on", "off") or bool(TIMEISH_RE.match(held)) or _numberish(held)
+            out["value"] = held if plain else f"[text, {len(held)} characters]"
+        return out
 
     def entity(self, domain: str, obj: str) -> str:
         """An entity ID's stand-in: its domain kept, the rest numbered."""
@@ -332,10 +357,16 @@ class Anonymiser:
         if isinstance(v, dict):
             if key in ("layouts", "revs", "versions", "checks"):
                 return {self._stand_in(k, "label") if isinstance(k, str) and k else k: self.value(x, None, depth + 1) for k, x in v.items()}
+            # (0.38.0) a piece as a version keeps it
+            if isinstance(v.get("dom"), str) and ("cfg" in v or "reg" in v or v.get("yaml") is True):
+                return self._piece(v, depth)
             return {self.key(k) if isinstance(k, str) else k: self.value(x, k if isinstance(k, str) else None, depth + 1) for k, x in v.items()}
         if isinstance(v, list):
             if key in ("functions", "labels"):
                 return [self._stand_in(x, "label") if isinstance(x, str) and x else self.value(x, key, depth + 1) for x in v]
+            # (0.38.0) what a version keeps of a piece's voice names, and of the Node-RED flows it leans on: names
+            if key in ("aliases", "flows") and v and all(isinstance(x, str) for x in v):
+                return [self._stand_in(x, "name") if x else x for x in v]
             child_key = None if key in ("layouts", "revs", "versions", "checks") else key
             return [self.value(x, child_key, depth + 1) for x in v]
         if key and key.lower() in REDACTED_KEYS and not isinstance(v, (dict, list)):

@@ -307,6 +307,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if board.tplwatch:
         board.tplwatch.stop()
         board.tplwatch.start()
+    # (0.38.0) a function renamed has its parking label follow
+    if board.switch:
+        board.switch.start()
     return True
 
 
@@ -353,6 +356,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.missing = None
     if board.tplwatch:
         board.tplwatch.stop()
+    if board.switch:
+        board.switch.stop()
     return True
 
 

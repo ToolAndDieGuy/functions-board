@@ -302,7 +302,21 @@ export function diffConfigs(before, after, kind, opts = {}) {
     return out;
   }
 
-  // Helpers (input_*, counter, timer, schedule)
+  // (0.38.0) a scene: its name and icon, and what it sets, entity by entity
+  if (kind === 'scene') {
+    if ((a.name || '') !== (b.name || '')) out.push({ kind: 'changed', area: 'alias', text: T('vd_renamed', { old: a.name || T('vd_unnamed'), now: b.name || T('vd_unnamed') }) });
+    if ((a.icon || '') !== (b.icon || '')) out.push({ kind: 'changed', area: 'setting', text: T('vd_reg_icon') });
+    const ea = a.entities && typeof a.entities === 'object' ? a.entities : {}, eb = b.entities && typeof b.entities === 'object' ? b.entities : {};
+    for (const id of [...new Set([...Object.keys(ea), ...Object.keys(eb)])].sort()) {
+      if (!(id in ea)) out.push({ kind: 'added', area: 'action', text: T('vd_scene_added', { name: nm(id) }) });
+      else if (!(id in eb)) out.push({ kind: 'removed', area: 'action', text: T('vd_scene_removed', { name: nm(id) }) });
+      else if (canon(ea[id]) !== canon(eb[id])) out.push({ kind: 'changed', area: 'action', text: T('vd_scene_changed', { name: nm(id) }) });
+    }
+    if (!out.length) out.push({ kind: 'changed', area: 'setting', text: T('vd_other_changed') });
+    return out;
+  }
+
+  // Helpers (input_*, counter, timer, schedule; one set up through a form: its form's answers)
   const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => k !== 'id').sort();
   for (const k of keys) {
     if (canon(a[k]) === canon(b[k])) continue;
@@ -346,10 +360,31 @@ export function diffSnapshots(fromSnap, toSnap, opts = {}) {
       const lines = itA.cfg && itB.cfg && canon(itA.cfg) !== canon(itB.cfg) ? diffConfigs(itA.cfg, itB.cfg, itB.dom || itA.dom || k.split('.')[0], { name: nm }) : [];
       // (0.37.0) an automation on in one and off in the other, where both say
       if (typeof itA.on === 'boolean' && typeof itB.on === 'boolean' && itA.on !== itB.on) lines.push({ kind: 'changed', area: 'on', text: itB.on ? T('vd_on') : T('vd_off') });
+      // (0.38.0) a setting's value, and what Home Assistant's registry keeps of the piece, where both say
+      if (itA.value != null && itB.value != null && String(itA.value) !== String(itB.value)) lines.push({ kind: 'changed', area: 'value', text: T('vd_value', { old: shorten(valText(itA.value), 40), now: shorten(valText(itB.value), 40) }) });
+      if (itA.reg && itB.reg) regLines(itA.reg, itB.reg).forEach((l) => lines.push(l));
       if (lines.length) items.push({ key: k, name: label, status: 'changed', lines });
     }
   }
   const stripView = (L) => { if (!L || typeof L !== 'object') return null; const c = Object.assign({}, L); delete c.view; delete c.dismissed; delete c.checks; return c; };
   const layoutChanged = canon(stripView(fromSnap && fromSnap.layout)) !== canon(stripView(toSnap && toSnap.layout));
-  return { items, layoutChanged };
+  // (0.38.0) the function's saved checks, where both keep them (a version from before 0.38.0 doesn't)
+  const chk = (s2) => (s2 && Array.isArray(s2.checks) ? s2.checks : null), cA = chk(fromSnap), cB = chk(toSnap);
+  const checksChanged = !!(cA && cB) && canon(cA) !== canon(cB);
+  return { items, layoutChanged, checksChanged };
+}
+
+// (0.38.0) what Home Assistant's registry keeps of a piece, one line a setting that differs
+function regLines(a, b) {
+  const out = [], line = (text) => out.push({ kind: 'changed', area: 'reg', text });
+  const list = (x) => canon((x || []).slice().sort());
+  if ((a.name || '') !== (b.name || '')) line(a.name && b.name ? T('vd_renamed', { old: a.name, now: b.name }) : b.name ? T('vd_reg_named', { now: b.name }) : T('vd_reg_unnamed', { old: a.name }));
+  if ((a.icon || '') !== (b.icon || '')) line(T('vd_reg_icon'));
+  if ((a.area_id || '') !== (b.area_id || '')) line(T('vd_reg_area'));
+  if (canon(a.categories || {}) !== canon(b.categories || {})) line(T('vd_reg_cat'));
+  if (list(a.labels) !== list(b.labels)) line(T('vd_reg_labels'));
+  if (list(a.aliases) !== list(b.aliases)) line(T('vd_reg_aliases'));
+  if (!!a.hidden_by !== !!b.hidden_by) line(b.hidden_by ? T('vd_reg_hidden') : T('vd_reg_shown'));
+  if (!!a.disabled_by !== !!b.disabled_by) line(b.disabled_by ? T('vd_reg_disabled') : T('vd_reg_enabled'));
+  return out;
 }

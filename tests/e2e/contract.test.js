@@ -53,6 +53,8 @@ function fits(fake, real, at = '') {
   return out;
 }
 
+const refused2 = async (run) => { try { await run(); return null; } catch (e) { return (e && e.code) || (String(e && e.message).match(/"code":"([a-z_]+)"/) || [])[1] || 'threw'; } };
+
 test('the fake answers like the real Home Assistant', async () => {
   await ha.reset();
   const fake = new FakeHA({ mode: (await ha.ws({ type: 'functions_board/get' })).mode });
@@ -126,7 +128,7 @@ test('the fake answers like the real Home Assistant', async () => {
   check('contract: a layout saved at its revision, then one saved at a stale revision: the same answers', JSON.stringify([s1f, s2f]) === JSON.stringify([s1r, s2r]), { fake: [s1f, s2f], real: [s1r, s2r] });
   const [gf, gr] = await both({ type: 'functions_board/get' });
   check('contract: ... and the same store after it', JSON.stringify(gf.data.layouts[CFN]) === JSON.stringify(gr.data.layouts[CFN]) && gf.revs[CFN] === gr.revs[CFN], { fake: gf.revs, real: gr.revs });
-  const [vf, vr] = await both({ type: 'functions_board/version_save', label: CFN, name: 'Contract v1', desc: 'd', snapshot: { items: {} } });
+  const [vf, vr] = await both({ type: 'functions_board/version_save', label: CFN, name: 'Contract v1', desc: 'd' });
   check('contract: saving a version answers in the same shape', !fits(shape(vf), shape(vr)).length, fits(shape(vf), shape(vr)));
   const [lf, lr] = await both({ type: 'functions_board/versions', label: CFN });
   check('contract: ... and the list of versions too', !fits(shape(lf), shape(lr)).length && lf.versions.length === lr.versions.length, [lf, lr]);
@@ -207,5 +209,98 @@ test('the fake answers like the real Home Assistant', async () => {
   const tfe = [...fake.entities.values()].find((e) => e.config_entry_id === tf.entry);
   check('contract: ... and its entity, found by its entry, has the same id', !!te && !!tfe && te.entity_id === tfe.entity_id, { fake: tfe && tfe.entity_id, real: te && te.entity_id });
   if (tr.entry) await ha.rest('DELETE', `config/config_entries/entry/${tr.entry}`);
+  // (0.38.0) the engine in the integration, which the fake has a stand-in for (tests/board/fake-engine.js): a function
+  // of two of the test home's pieces, saved, changed and made active again, each step asked of both
+  {
+    const A1 = 'automation.garage_left_open', A2 = 'automation.garage_closed_stop_timer', S1 = 'script.close_garage';
+    const lab = await both({ type: 'config/label_registry/create', name: 'Contract engine ' + Date.now().toString(36) });
+    const EFN = lab[1].label_id;
+    try {
+    check('contract: (a label made on both has the same id)', lab[0].label_id === EFN, lab.map((l) => l.label_id));
+    const labelsOf = async (id) => [fake.entities.get(id).labels || [], ((await ha.ws({ type: 'config/entity_registry/get', entity_id: id })) || {}).labels || []];
+    const give = async (id, add, remove = []) => { const [lf, lr] = await labelsOf(id); const to = (l) => l.filter((x) => !remove.includes(x) && !add.includes(x)).concat(add); await fake.ws({ type: 'config/entity_registry/update', entity_id: id, labels: to(lf) }); await ha.ws({ type: 'config/entity_registry/update', entity_id: id, labels: to(lr) }); };
+    await give(A1, [EFN]); await give(S1, [EFN]);
+    const setMode = async (mode) => {
+      fake.store.mode = mode;
+      const entries = await ha.ws({ type: 'config_entries/get', domain: 'functions_board' });
+      const flow = await ha.rest('POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
+      await ha.rest('POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode, card: false });
+    };
+    const deep = (f, r, d = 5) => fits(shape(f, d), shape(r, d));
+    const [n0f, n0r] = await both({ type: 'functions_board/version_now', label: EFN });
+    check('contract: 0.38.0 a function as the engine reads it: the same parts, and each piece with the same fields', !deep(n0f, n0r).length && JSON.stringify(n0f.snapshot.members.slice().sort()) === JSON.stringify(n0r.snapshot.members.slice().sort())
+      && JSON.stringify(Object.keys(n0f.snapshot.items[A1]).sort()) === JSON.stringify(Object.keys(n0r.snapshot.items[A1]).sort()) && JSON.stringify(Object.keys(n0f.snapshot.items[S1]).sort()) === JSON.stringify(Object.keys(n0r.snapshot.items[S1]).sort()),
+      { fits: deep(n0f, n0r), fake: Object.keys(n0f.snapshot.items[A1]), real: Object.keys(n0r.snapshot.items[A1]) });
+    check('contract: 0.38.0 ... the same config, on or off and registry settings for a piece, and the same fingerprints of the function', JSON.stringify(n0f.snapshot.items[A1].cfg) === JSON.stringify(n0r.snapshot.items[A1].cfg) && n0f.snapshot.items[A1].on === n0r.snapshot.items[A1].on
+      && JSON.stringify(n0f.snapshot.items[A1].reg) === JSON.stringify(n0r.snapshot.items[A1].reg) && JSON.stringify(n0f.prints) === JSON.stringify(n0r.prints), { fake: [n0f.snapshot.items[A1].reg, n0f.prints], real: [n0r.snapshot.items[A1].reg, n0r.prints] });
+    const [sf2, sr2] = await both({ type: 'functions_board/version_save', label: EFN, name: 'First', desc: '' });
+    check('contract: 0.38.0 saved by the integration\'s own read: the same row, and the same fingerprint kept', !deep(sf2, sr2).length && sf2.print === sr2.print && sf2.fmt === 2 && sr2.fmt === 2, [sf2, sr2]);
+    // changed since: another piece in the function, and the first automation turned off
+    await give(A2, [EFN]);
+    await fake.service('automation', 'turn_off', { entity_id: A1 }); await ha.ws({ type: 'call_service', domain: 'automation', service: 'turn_off', service_data: { entity_id: A1 } });
+    await new Promise((r) => setTimeout(r, 1200));
+    const plans = [await fake.ws({ type: 'functions_board/version_plan', label: EFN, version_id: sf2.id }), await ha.ws({ type: 'functions_board/version_plan', label: EFN, version_id: sr2.id })];
+    const lists = (pl) => Object.fromEntries(['write', 'recreate', 'same', 'yaml', 'rejoin', 'added', 'missing', 'taken', 'held', 'lost', 'on', 'off', 'values', 'reg', 'unpark', 'entry_gone', 'yaml_differs', 'ambiguous', 'value_left', 'only', 'changed'].map((k) => [k, (pl[k] || []).slice().sort()]));
+    check('contract: 0.38.0 the plan to make it active again: the same lists of what is written, switched, the same already and added since', JSON.stringify(lists(plans[0])) === JSON.stringify(lists(plans[1])), { fake: lists(plans[0]), real: lists(plans[1]) });
+    const strip = (pl) => { const c = Object.assign({}, pl); ['sig', 'version', 'saved_as', 'now', 'names', 'at'].forEach((k) => delete c[k]); return c; };
+    check('contract: 0.38.0 ... every part of the plan the board draws its dialog from is there in both, of the same shape', !deep(plans[0], plans[1]).length && JSON.stringify(Object.keys(plans[0]).sort()) === JSON.stringify(Object.keys(plans[1]).sort())
+      && JSON.stringify([plans[0].kinds, plans[0].allowed, plans[0].extra_default, plans[0].auto_n, plans[0].is_active, plans[0].refuse]) === JSON.stringify([plans[1].kinds, plans[1].allowed, plans[1].extra_default, plans[1].auto_n, plans[1].is_active, plans[1].refuse]),
+      { fits: deep(plans[0], plans[1]), onlyFake: Object.keys(plans[0]).filter((k) => !(k in plans[1])), onlyReal: Object.keys(plans[1]).filter((k) => !(k in plans[0])), fake: strip(plans[0]), real: strip(plans[1]) });
+    // carried out, in Full manager: what the version doesn't have is parked, the automation is on again
+    const refusedIn = [await refused2(() => fake.ws({ type: 'functions_board/version_apply', label: EFN, version_id: sf2.id, sig: plans[0].sig })), await refused2(() => ha.ws({ type: 'functions_board/version_apply', label: EFN, version_id: sr2.id, sig: plans[1].sig }))];
+    check('contract: 0.38.0 in Organize only a version isn\'t made active: refused by both with the same code', refusedIn[0] === 'not_allowed' && refusedIn[1] === 'not_allowed', refusedIn);
+    await setMode('full');
+    const res = [await fake.ws({ type: 'functions_board/version_apply', label: EFN, version_id: sf2.id, sig: plans[0].sig }), await ha.ws({ type: 'functions_board/version_apply', label: EFN, version_id: sr2.id, sig: plans[1].sig })];
+    check('contract: 0.38.0 made active: the same result (all of it done, the version active, the same piece parked, an automatic save made first), in the same shape',
+      !deep(res[0], res[1]).length && JSON.stringify(Object.keys(res[0]).sort()) === JSON.stringify(Object.keys(res[1]).sort()) && res[0].ok === true && res[1].ok === true && res[0].active === true && res[1].active === true
+      && JSON.stringify(res[0].parked) === JSON.stringify(res[1].parked) && JSON.stringify(res[0].parked) === JSON.stringify([A2]) && !!res[0].back && !!res[1].back && res[0].back.auto === true && res[1].back.auto === true && res[0].back.n === res[1].back.n,
+      { fits: deep(res[0], res[1]), fake: res[0], real: res[1] });
+    await new Promise((r) => setTimeout(r, 800));
+    const onNow = [fake.states.get(A1).state, (await ha.rest('GET', 'states/' + A1)).state, fake.states.get(A2).state, (await ha.rest('GET', 'states/' + A2)).state];
+    check('contract: 0.38.0 ... and the home is the same after it: the automation on again, the parked one off', JSON.stringify(onNow) === JSON.stringify(['on', 'on', 'off', 'off']), onNow);
+    const [pf, pr] = await both({ type: 'functions_board/parked', label: EFN });
+    check('contract: 0.38.0 what is parked: the same piece, under a parking label of the same name, held by the automatic save, not running',
+      !deep(pf, pr).length && pf.parked.length === 1 && pr.parked.length === 1 && pf.parked[0].entity_id === pr.parked[0].entity_id && pf.parked[0].parking === pr.parked[0].parking && pf.parked[0].versions.length === 1 && pr.parked[0].versions.length === 1
+      && pf.parked[0].running === false && pr.parked[0].running === false && JSON.stringify(pf.parking) === JSON.stringify(pr.parking), { fake: pf, real: pr });
+    const [l2f, l2r] = await labelsOf(A2);
+    check('contract: 0.38.0 ... its labels the same: the parking label, and not the function\'s', JSON.stringify(l2f.slice().sort()) === JSON.stringify(l2r.slice().sort()) && !l2r.includes(EFN) && l2r.includes(pr.parked[0].parking), { fake: l2f, real: l2r });
+    const [gf2, gr2] = await both({ type: 'functions_board/get' });
+    check('contract: 0.38.0 the board\'s data names the parking labels, the same in both', JSON.stringify(gf2.parking) === JSON.stringify(gr2.parking) && gr2.parking[pr.parked[0].parking] === EFN, { fake: gf2.parking, real: gr2.parking });
+    // deleted from parking: a copy is kept; made again from it
+    const dels = [await fake.ws({ type: 'functions_board/parked_delete', label: EFN, entity_id: A2 }), await ha.ws({ type: 'functions_board/parked_delete', label: EFN, entity_id: A2 })];
+    const [kf, kr] = await both({ type: 'functions_board/kept' });
+    const row = (k) => { const c = Object.assign({}, k); ['id', 'at', 'by', 'size'].forEach((x) => delete c[x]); return c; };
+    check('contract: 0.38.0 a parked piece deleted: both answer with the copy kept, and list it the same (what it is of, why, whose)', !deep(dels[0], dels[1]).length && !!dels[1].kept && !deep(kf, kr).length && kf.kept.length === 1 && kr.kept.length === 1
+      && JSON.stringify(row(kf.kept[0])) === JSON.stringify(row(kr.kept[0])) && JSON.stringify(Object.keys(kf.room).sort()) === JSON.stringify(Object.keys(kr.room).sort()), { fake: [dels[0], kf], real: [dels[1], kr] });
+    const backs = [await fake.ws({ type: 'functions_board/kept_restore', kept_id: kf.kept[0].id }), await ha.ws({ type: 'functions_board/kept_restore', kept_id: kr.kept[0].id })];
+    await new Promise((r) => setTimeout(r, 1500));
+    const [l3f, l3r] = await labelsOf(A2).catch(() => [null, null]);
+    check('contract: 0.38.0 made again from its copy: done in both, parked as it was, the copy let go', backs[0].ok === true && backs[1].ok === true && !deep(backs[0], backs[1]).length && JSON.stringify((l3f || []).slice().sort()) === JSON.stringify((l3r || []).slice().sort())
+      && (l3r || []).includes(pr.parked[0].parking) && !(await fake.ws({ type: 'functions_board/kept' })).kept.length && !(await ha.ws({ type: 'functions_board/kept' })).kept.length, { fake: [backs[0], l3f], real: [backs[1], l3r] });
+    const [ubf, ubr] = await both({ type: 'functions_board/parked_back', label: EFN, entity_id: A2 });
+    const [l4f, l4r] = await labelsOf(A2);
+    check('contract: 0.38.0 put back: in the function again in both, out of parking', JSON.stringify(ubf) === JSON.stringify(ubr) && JSON.stringify(l4f.slice().sort()) === JSON.stringify(l4r.slice().sort()) && l4r.includes(EFN) && !l4r.includes(pr.parked[0].parking), { fake: l4f, real: l4r });
+    const [stf, str] = await both({ type: 'functions_board/version_settings', label: EFN, extra: 'leave' });
+    const fnOf = (x) => x && x.fn && [x.fn.extra, x.fn.auto_n, x.fn.park, Object.keys(x.fn).sort().join()];
+    check('contract: 0.38.0 the function\'s setting for what a version doesn\'t have: the same answer (what it holds of the function, but for the ids of its versions)', JSON.stringify(fnOf(stf)) === JSON.stringify(fnOf(str)) && str.fn.extra === 'leave', [stf, str]);
+    const [ckf, ckr] = [await fake.ws({ type: 'functions_board/version_check', label: EFN, version_id: sf2.id, rows: res[0].rows, skip: res[0].skip, devmap: {}, ids: res[0].ids }), await ha.ws({ type: 'functions_board/version_check', label: EFN, version_id: sr2.id, rows: res[1].rows, skip: res[1].skip, devmap: {}, ids: res[1].ids })];
+    check('contract: 0.38.0 looked at again: the same shape of answer', !deep(ckf, ckr).length && JSON.stringify(Object.keys(ckf).sort()) === JSON.stringify(Object.keys(ckr).sort()), { fake: ckf, real: ckr });
+    } finally {
+      // back as it was, whatever happened above (a copy left kept, or a label, would be found by the next suite)
+      const quiet = (p) => p.catch(() => null);
+      const entries = await ha.ws({ type: 'config_entries/get', domain: 'functions_board' });
+      const flow = await ha.rest('POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
+      await ha.rest('POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode: 'full', card: false });
+      for (const k of ((await quiet(ha.ws({ type: 'functions_board/kept' }))) || { kept: [] }).kept) { await quiet(ha.ws({ type: 'functions_board/kept_restore', kept_id: k.id })); await quiet(ha.ws({ type: 'functions_board/kept_drop', kept_id: k.id })); }
+      const flow2 = await ha.rest('POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
+      await ha.rest('POST', 'config/config_entries/options/flow/' + flow2.flow_id, { mode: 'organise', card: false });
+      fake.store.mode = 'organise';
+      await quiet(ha.ws({ type: 'call_service', domain: 'automation', service: 'turn_on', service_data: { entity_id: [A1, A2] } }));
+      await quiet(fake.service('automation', 'turn_on', { entity_id: [A1, A2] }));
+      await quiet(ha.ws({ type: 'functions_board/version_delete', label: EFN })); await quiet(fake.ws({ type: 'functions_board/version_delete', label: EFN }));
+      const parking = Object.keys(((await quiet(ha.ws({ type: 'functions_board/get' }))) || {}).parking || {}).filter((l) => /^contract_engine_/.test(l));
+      for (const l of [EFN].concat(parking)) { await quiet(ha.ws({ type: 'config/label_registry/delete', label_id: l })); await quiet(fake.ws({ type: 'config/label_registry/delete', label_id: l })); }
+    }
+  }
 });
 test.afterAll(() => done());

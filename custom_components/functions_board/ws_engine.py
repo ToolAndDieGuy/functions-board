@@ -29,6 +29,13 @@ VID = vol.All(str, vol.Match(r"^[0-9a-f]{32}$"))
 ENTITY = vol.All(str, vol.Length(min=3, max=300))
 CHOICES = vol.Schema({ENTITY: vol.In(EXTRA_CHOICES)})
 DEVMAP = vol.Schema({vol.All(str, vol.Length(max=64)): vol.All(str, vol.Length(max=64))})
+# the boxes on the asking board: what "the same layout" is judged on (a place left over from a box that is gone
+# doesn't count)
+KEYS = vol.All([vol.All(str, vol.Length(max=300))], vol.Length(max=5000))
+
+
+def _keys(msg: dict[str, Any]) -> set[str] | None:
+    return set(msg["keys"]) if "keys" in msg else None
 
 
 def _board(hass: HomeAssistant) -> Any:
@@ -70,11 +77,22 @@ def engine_command(schema: dict[Any, Any], *, changes: bool = False) -> Any:
     return deco
 
 
-@engine_command({vol.Required("type"): "functions_board/version_now", vol.Required("label"): LABEL})
+@engine_command({vol.Required("type"): "functions_board/version_now", vol.Required("label"): LABEL, vol.Optional("keys"): KEYS})
 async def ws_version_now(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
-    """The function as it is now, as a version would keep it, with its fingerprint in each format of version."""
+    """The function as it is now, as a version would keep it, with its fingerprint in each format of version; and
+    which saved version it is: `active` (wiring and layout the same), `wiring` (only its wiring), `made` (the one it
+    was last saved as or made from), each an id or None."""
     snap = await board.switch.now(msg["label"])
-    return {"snapshot": snap, "prints": board.switch.prints(snap)}
+    res = await board.switch.resolve(msg["label"], snap, _keys(msg))
+    return {
+        "snapshot": snap,
+        "prints": res["prints"],
+        "versions": res["versions"],
+        "made": res["made"],
+        "active": res["active"]["id"] if res["active"] else None,
+        "wiring": res["wiring"]["id"] if res["wiring"] else None,
+        "fn": board.versions.fn_of(msg["label"]),
+    }
 
 
 @engine_command(
@@ -102,10 +120,10 @@ async def ws_version_overwrite(hass: HomeAssistant, connection: Any, msg: dict[s
     return await board.switch.save_over(msg["label"], msg["version_id"], _by(connection), msg.get("desc"), msg.get("expect_at"))
 
 
-@engine_command({vol.Required("type"): "functions_board/version_plan", vol.Required("label"): LABEL, vol.Required("version_id"): VID})
+@engine_command({vol.Required("type"): "functions_board/version_plan", vol.Required("label"): LABEL, vol.Required("version_id"): VID, vol.Optional("keys"): KEYS})
 async def ws_version_plan(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """What making a version active would do, from what is there now (nothing is changed)."""
-    return board.switch.public(await board.switch.plan(msg["label"], msg["version_id"]))
+    return board.switch.public(await board.switch.plan(msg["label"], msg["version_id"], keys=_keys(msg)))
 
 
 @engine_command(
@@ -116,6 +134,7 @@ async def ws_version_plan(hass: HomeAssistant, connection: Any, msg: dict[str, A
         vol.Required("sig"): vol.All(str, vol.Length(max=64)),
         vol.Optional("choices", default=dict): CHOICES,
         vol.Optional("devmap", default=dict): DEVMAP,
+        vol.Optional("keys"): KEYS,
         vol.Optional("client"): CLIENT,
     },
     changes=True,
@@ -124,7 +143,7 @@ async def ws_version_apply(hass: HomeAssistant, connection: Any, msg: dict[str, 
     """Make a version active, as reviewed: `sig` is the plan the person saw. Changed since: nothing is written and
     the new plan comes back ({"replanned": plan})."""
     return await board.switch.apply(
-        msg["label"], msg["version_id"], sig=msg["sig"], choices=msg["choices"], devmap=msg["devmap"], attended=True, by=_by(connection), context=connection.context(msg)
+        msg["label"], msg["version_id"], sig=msg["sig"], choices=msg["choices"], devmap=msg["devmap"], attended=True, by=_by(connection), context=connection.context(msg), keys=_keys(msg)
     )
 
 
@@ -212,10 +231,18 @@ async def ws_kept_restore(hass: HomeAssistant, connection: Any, msg: dict[str, A
     return out
 
 
-# (ws_version_save and ws_version_overwrite take the place of the commands that kept a board's own snapshot once the
-# board asks the integration to read: until then those stay as they are, in websocket.py)
+@engine_command({vol.Required("type"): "functions_board/yaml_copy", vol.Optional("label"): LABEL, vol.Required("entity_id"): ENTITY, vol.Optional("client"): CLIENT}, changes=True)
+async def ws_yaml_copy(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """Keep a copy of an automation or a script set up in YAML, to move it into Home Assistant's own storage: nothing
+    in Home Assistant is changed (the person takes it out of their YAML; functions_board/kept_restore then makes it
+    again from the copy, under the same id)."""
+    return await board.switch.yaml_copy(msg.get("label"), msg["entity_id"], by=_by(connection))
+
+
 COMMANDS = (
     ws_version_now,
+    ws_version_save,
+    ws_version_overwrite,
     ws_version_plan,
     ws_version_apply,
     ws_version_check,
@@ -227,6 +254,7 @@ COMMANDS = (
     ws_kept_get,
     ws_kept_drop,
     ws_kept_restore,
+    ws_yaml_copy,
 )
 
 

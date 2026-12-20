@@ -57,3 +57,16 @@ check('0.16.2 YAML: ordinary text stays plain', ['open', 'mdi:garage', 'light.ki
   const filled = { members: ['automation.bp'], items: { 'automation.bp': { dom: 'automation', id: 'b1', cfg: { id: 'b1', alias: 'F', use_blueprint: { path: 'motion.yaml' }, triggers: [], actions: [] } } } };
   check('0.36.6 ... a filled-in one is shown as what it makes, as before', !/use_blueprint/.test(sy(filled, {})), sy(filled, {}));
 }
+
+// (0.38.0) a function as the integration reads it now: a scene as scenes.yaml has it, a helper set up through a form
+// named in a comment (it has no YAML), never written as if its form's answers were YAML
+{
+  const { snapshotYaml: sy } = require('./lib/board-lib');
+  const out = sy({ fmt: 2, members: ['scene.evening', 'binary_sensor.door_open', 'input_boolean.guest'], items: {
+    'scene.evening': { dom: 'scene', id: 'evening', name: 'Evening', cfg: { id: 'evening', name: 'Evening', entities: { 'light.porch': { state: 'on' } } }, reg: { name: null } },
+    'binary_sensor.door_open': { dom: 'binary_sensor', id: 'u1', name: 'Door open', kind: 'entry', platform: 'template', entry: { id: 'e1', domain: 'template', title: 'Door open' }, cfg: { template_type: 'binary_sensor', state: '{{ true }}' } },
+    'input_boolean.guest': { dom: 'input_boolean', id: 'guest', name: 'Guest', cfg: { id: 'guest', name: 'Guest' }, value: 'on', reg: { name: null } },
+  } }, {});
+  check('0.38.0 a scene is written as Home Assistant\'s scenes.yaml has it (a list, with its id and what it sets)', /^scene:\n  - id: evening\n    name: Evening\n    entities:\n      light\.porch:\n        state: "?on"?/m.test(out), out);
+  check('0.38.0 a helper set up through a form is named in a comment and has no YAML; a UI helper is as before; a value and registry settings are no YAML', /^# Helpers set up through a form \(no YAML of their own\): Door open \(template\)$/m.test(out) && !/template_type|binary_sensor:/.test(out) && /^input_boolean:\n  guest:\n    name: Guest$/m.test(out) && !/value|reg:/.test(out), out);
+}

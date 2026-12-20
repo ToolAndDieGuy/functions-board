@@ -48,6 +48,7 @@ export class BoardSync {
     // (0.22.2) layouts and checks being written now: another board's copy read meanwhile may be older than this write
     this.flying = new Set();
     this.mode = 'user';      // 'shared' (the integration keeps it) or 'user' (this person's own frontend data)
+    this.parking = {};       // (0.38.0) the integration's parking labels, by id: whose each is
     this.perLayout = false;  // the integration takes one layout per write, with revisions (v0.4)
     this.sepChecks = false;  // saved checks in their own store (0.14.0)
     this.revs = {};
@@ -70,6 +71,8 @@ export class BoardSync {
     this.fnRev = r.fn_rev != null ? r.fn_rev : null;
     // (0.36.9, S1) the integration's version: a page older than it was left open across an update
     this.version = r.version || null;
+    // (0.38.0) the parking labels the integration made: { parking label id: its function's label }
+    this.parking = r.parking || {};
     let shared = (r && r.data) || {}, migrated = false;
     const chRes = await this.link.ask({ type: 'functions_board/checks' }, { optional: 'older integrations keep saved checks inside each layout', fallback: null });
     this.sepChecks = !!(chRes && chRes.checks && typeof chRes.checks === 'object');
@@ -262,6 +265,7 @@ export class BoardSync {
     const r = await this.link.ask({ type: 'functions_board/get' });
     const s2 = (r && r.data) || {}, revs = (r && r.revs) || {};
     if (r && r.version) this.version = r.version;
+    if (r && r.parking) this.parking = r.parking;
     const fns = Array.isArray(s2.functions) ? s2.functions.filter((f) => typeof f === 'string') : [];
     if ((JSON.stringify(d.functions) === this.last.fns && !this.flying.has('fns')) || !this.perLayout) { d.functions = fns; this.last.fns = JSON.stringify(fns); if (r && r.fn_rev != null) this.fnRev = r.fn_rev; }
     const remote = s2.layouts && typeof s2.layouts === 'object' ? s2.layouts : {};

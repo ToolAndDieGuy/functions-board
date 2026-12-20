@@ -12,22 +12,38 @@ changed in plain sentences, try it in the sandbox, and make it active again. [Al
 - [Comparing](#comparing)
 - [Trying a version in the sandbox](#trying-a-version-in-the-sandbox)
 - [Making a version active](#making-a-version-active)
+- [Parked pieces](#parked-pieces)
+- [A piece set up in YAML](#a-piece-set-up-in-yaml)
+- [Node-RED and blueprints](#node-red-and-blueprints)
 - [Renaming and deleting](#renaming-and-deleting)
 - [Versions, snapshots and Undo](#versions-snapshots-and-undo)
 
 ## What a version keeps
 
-A version keeps this function as it is:
+A version keeps everything the function **is**:
 
-- the configs of its automations and scripts;
+- the configs of its automations, scripts and scenes;
 - which of its automations are on and which are off;
-- its helpers' settings;
+- its helpers' settings, those of helpers set up through a form too (template, group, threshold, utility meter and
+  the like);
+- the **values of its settings**: a number, text, dropdown, toggle or date helper that nothing changes by itself (no
+  automation, script, scene or Node-RED flow sets it), so the value is yours to choose;
+- each piece's name, icon, area, category, labels, voice names, and whether it is hidden or disabled;
 - what's in it (which items carry its label);
 - the devices its steps use (so a replaced device can be swapped later);
-- its layout: where boxes sit, frames, notes and sections.
+- its layout: where boxes sit, frames, notes and sections;
+- its saved checks.
+
+It doesn't keep what the function is **doing**: a counter's count, a running timer, or a flag its own automations
+flip. Those belong to the moment, not to the version. Nor does it keep a blueprint's own file, Node-RED flows, or
+YAML you wrote by hand (see [below](#a-piece-set-up-in-yaml)).
 
 Saving one changes nothing in Home Assistant. Versions are kept by the integration (at most 50 per function), shared
-between administrators.
+between administrators. The integration reads the function itself, inside Home Assistant, so a version is the same
+whether it is saved from the board or by Home Assistant.
+
+A version saved before 0.38.0 stays as it was saved and can be made active as ever. It says nothing about what it
+didn't keep (values, names, scenes), so nothing of those is changed for it.
 
 ## Saving a version
 
@@ -63,12 +79,13 @@ your Save is refused and says so, rather than writing over theirs: close it to s
 yours as a copy. A Save writes the version, its description and "the function is made from this" in one go, all on the
 disk before it says saved; a rename or a new description is on the disk before it is shown too.
 
-**Going back to an older board.** Versions saved by this release are kept where 0.37.0 also looks for them, so going
-back to it, renaming a version there and coming back loses nothing. A Save writes the new version in two steps; if the
-disk refuses the second, the Save is undone and says it wasn't saved. Only if the disk then refuses that too does it
-say "Saved, but the disk refused part of the write": the version is kept, and is put in the place 0.37.0 reads when
-Home Assistant next starts. Until that restart, 0.37.0 would open that version with its earlier contents, so restart
-before going back to an older board.
+**Automatic saves.** Before a version is made active, what's there is saved by itself if it isn't a saved version
+already, as "Auto-save 3, before "Winter"": numbered per function (a number is never used twice), named for the
+version it was saved before, and marked **saved on the way**. They are versions like any other, counted with the rest toward a function's
+50; when there is no room for a new automatic save, the oldest automatic ones give way to it.
+
+**Going back to an older board.** A version saved by 0.38.0 or later holds more than an older board reads (scenes,
+values, names). Versions saved before stay as they are; one saved since may not open on a release before 0.38.0.
 
 ## Opening a version
 
@@ -106,42 +123,59 @@ scripts as they were saved, on a copy of your states now, with its automations o
 ## Making a version active
 
 **Make active** (Full manager) makes the function what that version is. The version itself, and every other, stays as it
-was saved.
+was saved. The integration does it, inside Home Assistant: it plans from what is there, the board shows you the plan,
+and the integration carries out what you reviewed and reads it back. Home Assistant itself can ask for the same thing
+(an automation, a dashboard button); the rules are the same either way.
 
 A dialog lists every change first (**What will change**):
 
 - what gets its saved config or settings back;
 - what was deleted since and comes back;
-- what rejoins the function;
+- what rejoins the function, and what comes back out of parking;
 - which automations are turned on and which turned off, to be as the version has them (a version saved before 0.37.0
   doesn't say, so nothing is switched for it);
+- which settings get the value the version has;
+- what gets its name, icon, area or labels back;
 - what's the same already;
-- what's defined in YAML and can't be restored from here;
-- the board's layout comes back too.
+- what's set up in YAML, which stays as it is;
+- the saved checks and the board's layout come back too.
 
 Before anything is written:
 
-- **Saving what's there now.** If it's already a saved version, the dialog says so ("you can go back to it either way").
-  If it isn't (unsaved changes), **Save what's there now as a new version first** is ticked, so nothing is lost unless
-  you untick it.
-- **What was added since** the version was saved: for each automation you choose **Turn off**, **Take it out of the
-  function, and leave it on**, or **Delete from Home Assistant**; other items added since are just taken out of the
-  function (they lose its label). What's shared with another function or used elsewhere is only ever taken out of this
-  function, never turned off or deleted. An automation set up in YAML is turned off instead of deleted.
+- **What's there now is saved.** If it's already a saved version, the dialog says so ("you can go back to it either
+  way"). If it isn't, it is saved first by itself, as an automatic save, and the dialog says under which number. There
+  is nothing to tick, so nothing to forget.
+- **What the version doesn't have** (added since it was saved). For each automation, script, scene or helper you
+  choose:
+  - **Park it** (the default): it leaves the function, an automation is turned off, and it is kept. See
+    [Parked pieces](#parked-pieces).
+  - **Take it out, leave it as it is**: it only loses the function's label.
+  - **Delete it (a copy is kept)**: the integration keeps a copy first, to make it again from
+    ([Home health](home-health.md#parked-and-kept) lists the copies). Something that couldn't come back whole from a
+    copy (set up in YAML, or through a form) isn't offered Delete, and is parked if asked for anyway. With no room
+    left for a copy, nothing is changed.
+
+  Other things added since (a sensor, a light, a device) are just taken out of the function. What's shared with
+  another function or used elsewhere is only ever taken out of this function, never parked, turned off or deleted.
+  Under the list, the Versions drawer has the function's own setting for this, **When Home Assistant makes a version
+  active**: what is done when nobody is there to choose, and what the dialog picks first.
 - **Devices that were replaced**: if a device the version's steps used is gone, pick the one that replaced it (Home
   Assistant's device picker) and its steps are pointed at the new device. Left empty, they keep the old device.
 - **What's shared**: if what it writes back is also in another function or used elsewhere, the dialog warns that it
   changes there too.
+- **A setting something changes now.** A helper's value is put back only while it is still a setting. If an
+  automation, script or flow sets it by now, its value is left, and the dialog says so.
 
 - **Who is who.** A saved automation, script or helper is found by what it is (its ID inside Home Assistant), not by
   its entity ID. So one whose entity ID you changed since gets its config back where it is now, and is put in the
   function and turned on or off there. And if its old entity ID belongs to something else by now, that other thing is
   never written over, labelled or switched: it is listed as added since, like anything else new. An automation set up
   in YAML is found by its `id` the same way (its config isn't written back, but it is put in the function and turned
-  on or off where it is); one with no `id` has only its entity ID to go by.
-- **What was added since is read again just before.** Something you chose to turn off or delete, or that is only
+  on or off where it is); one with no `id` has only its entity ID to go by. If two entities answer to one saved
+  piece, nothing can be made active until only one is left.
+- **What was added since is read again just before.** Something you chose to park or delete, or that is only
   taken out of this function, is changed only while it is still the thing you reviewed: the same entity, in the same
-  functions, its config as it was, and (to turn off or delete) used by nothing outside the function. One that changed
+  functions, its config as it was, and (to park or delete) used by nothing outside the function. One that changed
   in between, or that couldn't be read just then, is left, and the result says why.
 - **An entity ID that's taken.** If something was deleted since and another thing has its entity ID now, it comes back
   under a new entity ID. Anything in the version that names the old ID is left as it is now, rather than saved
@@ -152,20 +186,22 @@ Before anything is written:
   got no answer isn't put in the function or turned on or off, and neither is anything of the version that names it.
   A helper Home Assistant refuses to update holds the configs that name it before they are saved. A name counts
   wherever it is written: a field, a template, `states.input_boolean['guest']` too.
+- **A helper set up through a form** gets its settings back through that form. One that is gone can't be made again
+  from here: it is said, and the version isn't marked active until you have made it again in Home Assistant.
 - **The layout.** The board's layout is put back as the version has it, over the one you reviewed. If a box was moved
   or a frame or note changed after the review, the review is drawn up again; if it changes while Make active runs, the
   layout is left as it is and the result says so. Zooming and panning don't count.
 
-Then it writes, through Home Assistant's own config APIs, as its editors do. Helpers come back first, with their entity
-IDs, then the automations and scripts that name them. If anything fails, it says what, and the
-function isn't marked as made from that version (it was put back only in part). Undo takes it back, and the version
-saved first is always there.
+Then the integration writes, through the code Home Assistant's own editors use. Helpers come back first, with their
+entity IDs, then the automations, scripts and scenes that name them. If anything fails, it says what, and the
+function isn't marked as made from that version (it was put back only in part). **Undo** in the message opens the
+review of the version saved first, which is always there.
 
 ### Checked twice
 
 Two things are checked around the writes, so that what you reviewed is what happens:
 
-- **When you press Make active**, everything is read again. If anything has changed since the list was drawn up (a
+- **When you press Make active**, the integration plans again from fresh reads. If anything has changed since the list was drawn up (a
   config edited, something added to or taken out of the function, an entity ID taken, the version itself saved over,
   even if only which automations are on),
   nothing is written: the list is drawn up again, with a line saying so, for you to look over once more. Each config
@@ -187,8 +223,64 @@ If something couldn't be done, the result opens as a list: **Not done** (with wh
 since it was reviewed", or "didn't come back"), **Not known** (no answer came), **Held back** (it names something that
 didn't come back under its entity ID) and **Done**. **Copy** copies it as text; **Check again** reads what's there now
 and sorts the list again: a row is called done only once what it is about was read back as the version has it, and a
-row held back stays held back. The function isn't marked as made from the version. To go back, make the version saved first
-active, or use Undo.
+row held back stays held back. Check again is a read by the integration; nothing is changed. The function isn't marked as made from the version.
+To go back, make the version saved first active (the result names it), or use Undo.
+
+## Parked pieces
+
+A piece the active version doesn't have is **parked** by default. Parked means:
+
+- it gives up the function's label for the function's own parking label, named "*Function* (parked)", which the
+  board makes on first use;
+- an automation is turned off;
+- nothing else about it changes, and nothing is deleted.
+
+A parked piece is in no function: it isn't on the board, in a count or in a version, and Pause and Resume leave it
+alone. It isn't offered a function under "Not in any function yet" either. A version that has it puts it back by
+itself when it is made active.
+
+Where to see what is parked:
+
+- the function's **Problems** tab, under **Parked**;
+- [Home health](home-health.md#parked-and-kept), for every function at once.
+
+Each row says which saved versions have the piece, with **Put it back** (back into the function as it is; an
+automation stays off until you turn it on) and **Delete** (Full manager; a copy is kept). Two things are marked as
+worth a look: a piece **no saved version has** (nothing will ever put it back), and an automation that **is on** while
+parked (someone turned it on, and it runs outside any function).
+
+The parking label is the board's own. The [Labels](labels.md) page shows whose it is and won't merge or delete it; a
+renamed function's parking label follows, as long as it still has the name the board gave it.
+
+## A piece set up in YAML
+
+The board never edits YAML you wrote by hand. So for an automation or script set up in a YAML file:
+
+- a version keeps its config, to compare;
+- making a version active leaves it as it is. If it differs from the version, the dialog says so. Asked by Home
+  Assistant itself, with nobody to review, such a switch is refused;
+- one that is gone can't come back from here.
+
+To let versions change it, move it into Home Assistant's own storage. Where the dialog says a YAML piece differs,
+**Move … out of YAML** opens three steps:
+
+1. **Keep a copy.** The integration keeps a copy of it as it is now: its config, name, labels, and whether it is on.
+   Nothing is changed.
+2. **Take it out of your YAML file yourself**, then reload (Developer tools, YAML, Automations or Scripts) or restart.
+3. **Make it again.** The integration makes it again from the copy, under the same ID. To Home Assistant, and to
+   every version that has it, it is the same automation as before: same entity, name and labels, and off if it was
+   off. While it is still in your YAML, this step says so and does nothing.
+
+An automation needs an `id` in your YAML for this (a script has one by its name): without one, Home Assistant
+couldn't tell it is the same automation, and the first step says so.
+
+## Node-RED and blueprints
+
+- **Node-RED.** A function can lean on Node-RED flows; a version keeps and changes only the Home Assistant side. The
+  Versions drawer and the Make active dialog name the flows, and say when they have changed since the version was
+  saved. This is still useful: a version that sets the helpers a flow reads changes what the flow does.
+- **Blueprints.** An automation made from a blueprint is kept as its inputs. A version doesn't keep the blueprint's own
+  file, so if the blueprint has changed since, the same inputs may do something else. The dialog says which.
 
 ## Renaming and deleting
 

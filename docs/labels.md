@@ -85,6 +85,11 @@ Undo takes back what was done.
 Every function is a label. **More → Make it a function** on a plain label adds it to the board's list (as the Import
 manager's Labels tab does); **Open the function** opens one that already is.
 
+A label named "*Function* (parked)" is the board's own too: it holds the pieces a version switch
+[parked](versions.md#parked-pieces) for that function, and the board knows them by it. It is tagged **Parked for …**,
+can't be merged or deleted here, and nothing is added to it by hand; taking it off a piece only leaves the piece in
+no function. A function renamed has its parking label follow.
+
 ## What it changes
 
 Labels only: what has a label, and deleting a label (when merging, or one nothing has). Organize only mode allows

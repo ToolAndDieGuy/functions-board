@@ -17,6 +17,9 @@ export function errText(e) {
 
 const WS_WRITE = /^(config\/(area|category|device|entity|floor|label)_registry\/(create|update|delete|remove)|fire_event|[a-z_]+\/(create|update|delete))$/;
 const OWN = /^(functions_board\/|frontend\/set_user_data$)/;
+// (0.38.0) the integration's engine changes Home Assistant when the board asks it to: those of its commands are
+// writes like any other, each with the level it needs (what the integration's own gateway asks for it)
+export const ENGINE_WRITES = { 'functions_board/version_apply': 'full', 'functions_board/parked_back': 'organise', 'functions_board/parked_delete': 'full', 'functions_board/kept_restore': 'full' };
 const FLOW = /^config\/config_entries\/(options\/)?flow(\/[^/]+)?$/;
 
 // Is this call a change to Home Assistant? { ws: msg } | { api: [method, path, body] } | { svc: [domain, service] }.
@@ -24,6 +27,7 @@ const FLOW = /^config\/config_entries\/(options\/)?flow(\/[^/]+)?$/;
 export function isWrite(call) {
   if (call.ws) {
     const t = call.ws.type || '';
+    if (Object.prototype.hasOwnProperty.call(ENGINE_WRITES, t)) return true;
     return !OWN.test(t) && WS_WRITE.test(t);
   }
   if (call.api) {
@@ -148,6 +152,14 @@ export class Writer {
   service(domain, service, data, target, o) {
     const level = ORGANISE_SVC.has(domain + '.' + service) ? 'organise' : 'full';
     return this._do({ kind: domain + '.' + service, level, touches: domain === 'automation' || domain === 'script' ? [] : ['reg'] }, () => this.link.service(domain, service, data || {}, target, o));
+  }
+  // ---- the integration's engine (0.38.0): making a version active, a parked piece put back or deleted, something
+  // deleted made again. The integration reads, plans and writes; the board asks, through here like any other write
+  // (the mode, the hook before it, everything held made stale, the log)
+  engine(type, data, o) {
+    const level = ENGINE_WRITES[type];
+    if (!level) return Promise.reject(Object.assign(new Error(`${type} is not a change the engine makes`), { code: 'not_allowed' }));
+    return this._do({ kind: type.replace('functions_board/', 'engine.'), level, touches: ['cfg:', 'reg'] }, () => this.link.ask(Object.assign({}, data, { type }), o));
   }
   // ---- a test's own steps
   fireEvent(eventType, data, o) {

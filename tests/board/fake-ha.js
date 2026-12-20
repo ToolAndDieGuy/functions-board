@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { TPL_CATALOG, TPL_HA_VERSION } = require('../lib/board-lib');
+const { engine, Engine } = require('./fake-engine');
 const TPL_CORPUS = require('../tpl/corpus.json');
 const TPL_PARSE = require('../tpl/parsed.json');
 // the corpus's templates and the blocks' presets as compiled (block_*), by their text
@@ -67,6 +68,7 @@ class FakeHA {
     this.entries = clone(s.entries);
     this.store = { data: clone((opts.store && opts.store.data) || {}), revs: clone((opts.store && opts.store.revs) || {}), mode: opts.mode || s.mode || 'organise' };
     this.versions = {};
+    this._engine = new Engine(this);
     this.checks = {};
     this.nodered = null;
     this.sources = {};  // what a derived helper reads (functions_board/sources), as a test sets it: id → { entities }
@@ -109,6 +111,17 @@ class FakeHA {
     return Promise.resolve();
   }
   _now() { return Date.now() + this.shift; }
+  // a version put into the store as a test wrote it (a snapshot of its own making, as a board saved one before
+  // 0.38.0, or as the integration keeps one now): what the integration's store would hold. → its row
+  seedVersion(label, o = {}) {
+    const snap = clone(o.snapshot || { members: [], items: {} }), fmt = o.fmt || snap.fmt || 1, prints = this._engine.prints(snap);
+    const v = { id: o.id || crypto.randomBytes(16).toString('hex'), name: o.name || 'Version', desc: o.desc || '', at: o.at != null ? o.at : this._now(), by: o.by || this.owner().name, size: Buffer.byteLength(JSON.stringify(snap)),
+      auto: !!o.auto, print: o.print != null ? o.print : prints[fmt >= 2 ? 2 : 1], fmt, n: o.n != null ? o.n : null, before: o.before != null ? o.before : null, snapshot: snap };
+    (this.versions[label] = this.versions[label] || []).push(v);
+    if (o.active) (this.vactive = this.vactive || {})[label] = { id: v.id, print: v.print };
+    const row = clone(v); delete row.snapshot;
+    return row;
+  }
   _iso() { return new Date(this._now()).toISOString(); }
 
   /* ---------- what the board sees ---------- */
@@ -335,6 +348,9 @@ class FakeHA {
     // a test's own answer for one message type (a value, or a function of the message): fake.answers[type]
     // (a function may wait, or throw: a failure as Home Assistant would send it, { code, message })
     if (this.answers && Object.prototype.hasOwnProperty.call(this.answers, m.type)) { const a = this.answers[m.type]; return clone(typeof a === 'function' ? await a(m) : a); }
+    // (0.38.0) the integration's engine: a function read as a version, saved, planned, made active and read back;
+    // what is parked and what is kept (fake-engine.js)
+    if (/^functions_board\/(version_(now|save|overwrite|plan|apply|check|settings)|parked(_back|_delete)?|kept(_get|_drop|_restore)?|yaml_copy)$/.test(m.type)) return clone(await engine(this, m));
     switch (m.type) {
       // registries
       case 'config/entity_registry/list': return [...this.entities.values()];
@@ -434,7 +450,7 @@ class FakeHA {
       case 'blueprint/list': return m.domain === 'automation' ? clone(BLUEPRINTS) : {};
       case 'blueprint/substitute': if (this.bpSubstitute) return this.bpSubstitute(m); throw new HAError('not_found', 'Blueprint not found');
       // the integration's own commands (websocket.py)
-      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION };
+      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION, parking: this._engine.parking() };
       case 'functions_board/set': {
         this._admin();
         const data = clone(m.data); delete data.revs;
@@ -600,58 +616,8 @@ class FakeHA {
         this._snapPrune();
         return { snapshot: clone(meta), stored: true };
       }
-      case 'functions_board/versions': this._admin(); if (!('label' in m)) return { labels: Object.keys(this.versions || {}).filter((l) => (this.versions[l] || []).length).sort() }; return { versions: (this.versions[m.label] || []).map(meta), active: (this.vactive || {})[m.label] || null };
+      case 'functions_board/versions': this._admin(); if (!('label' in m)) return { labels: Object.keys(this.versions || {}).filter((l) => (this.versions[l] || []).length).sort() }; return { versions: (this.versions[m.label] || []).map(meta), active: (this.vactive || {})[m.label] || null, fn: this._engine.fnOf(m.label) };
       case 'functions_board/version_get': { this._admin(); const v = (this.versions[m.label] || []).find((x) => x.id === m.version_id); if (!v) throw new HAError('not_found', 'No such version'); return clone(v); }
-      case 'functions_board/version_save': {
-        this._admin();
-        const VDOMS = new Set(['automation', 'script', 'input_boolean', 'input_number', 'input_text', 'input_select', 'input_datetime', 'input_button', 'counter', 'timer', 'schedule']);
-        if (m.snapshot && m.snapshot.items && typeof m.snapshot.items === 'object') {
-          for (const [k, it] of Object.entries(m.snapshot.items)) {
-            if (!it || typeof it !== 'object' || (it.dom != null && (!VDOMS.has(it.dom) || (k.includes('.') && k.split('.')[0] !== it.dom)))) {
-              throw new HAError('invalid_format', 'Unsupported item domain in snapshot');
-            }
-          }
-        }
-        const vs = (this.versions[m.label] = this.versions[m.label] || []);
-        const size = Buffer.byteLength(JSON.stringify(m.snapshot));
-        if (size > 1000000) throw new HAError('too_large', 'A snapshot can be at most 1 MB');
-        while (m.auto && vs.length >= 50 && vs.some((v) => v.auto)) vs.splice(vs.findIndex((v) => v.auto), 1);
-        if (vs.length >= 50) throw new HAError('too_many', 'A function can keep at most 50 versions');
-        const v = { id: crypto.randomBytes(16).toString('hex'), name: m.name, desc: m.desc || '', at: this._now(), by: this.owner().name, size, auto: !!m.auto, print: m.print || '', snapshot: clone(m.snapshot) };
-        vs.push(v);
-        if (!m.auto) (this.vactive = this.vactive || {})[m.label] = { id: v.id, print: m.print || '' };
-        await this.notifyStore({ what: 'versions', label: m.label, client: m.client || '' });
-        return meta(v);
-      }
-      // 0.11.3: Save over a version on purpose; which version the function was last made from
-      case 'functions_board/version_overwrite': {
-        this._admin();
-        const VDOMS = new Set(['automation', 'script', 'input_boolean', 'input_number', 'input_text', 'input_select', 'input_datetime', 'input_button', 'counter', 'timer', 'schedule']);
-        if (m.snapshot && m.snapshot.items && typeof m.snapshot.items === 'object') {
-          for (const [k, it] of Object.entries(m.snapshot.items)) {
-            if (!it || typeof it !== 'object' || (it.dom != null && (!VDOMS.has(it.dom) || (k.includes('.') && k.split('.')[0] !== it.dom)))) {
-              throw new HAError('invalid_format', 'Unsupported item domain in snapshot');
-            }
-          }
-        }
-        const v = (this.versions[m.label] || []).find((x) => x.id === m.version_id);
-        if (!v) throw new HAError('not_found', 'No such version');
-        // (0.37.1, a third review: 23) at the version as it was seen; (24) its description with it
-        if (m.expect_at != null && v.at !== m.expect_at) throw new HAError('stale', 'Someone saved over this version since you opened it: nothing was written over theirs');
-        Object.assign(v, { snapshot: clone(m.snapshot), print: m.print, size: Buffer.byteLength(JSON.stringify(m.snapshot)), at: Math.max(this._now(), (v.at || 0) + 1), by: this.owner().name, auto: false }, m.desc != null ? { desc: m.desc } : {});
-        (this.vactive = this.vactive || {})[m.label] = { id: v.id, print: m.print };
-        await this.notifyStore({ what: 'versions', label: m.label, client: m.client || '' });
-        return meta(v);
-      }
-      case 'functions_board/version_active': {
-        this._admin();
-        this.vactive = this.vactive || {};
-        if (m.version_id == null) delete this.vactive[m.label];
-        else if (!(this.versions[m.label] || []).some((x) => x.id === m.version_id)) throw new HAError('not_found', 'No such version');
-        else this.vactive[m.label] = { id: m.version_id, print: m.print || '' };
-        await this.notifyStore({ what: 'versions', label: m.label, client: m.client || '' });
-        return null;
-      }
       case 'functions_board/version_edit': { this._admin(); const v = (this.versions[m.label] || []).find((x) => x.id === m.version_id); if (!v) throw new HAError('not_found', 'No such version'); if (m.name != null) v.name = m.name; if (m.desc != null) v.desc = m.desc; await this.notifyStore({ what: 'versions', label: m.label, client: m.client || '' }); return meta(v); }
       case 'functions_board/version_delete': {
         this._admin();
@@ -841,7 +807,8 @@ class FakeHA {
   }
   async _automationGone(id) {
     const s = [...this.states.values()].find((x) => x.entity_id.startsWith('automation.') && x.attributes.id === id);
-    if (s) { this.states.delete(s.entity_id); this.entities.delete(s.entity_id); }
+    // (its config goes with it: Home Assistant answers automation/config for nothing that isn't there)
+    if (s) { this.states.delete(s.entity_id); this.entities.delete(s.entity_id); delete this.autoByEntity[s.entity_id]; }
     await this.push();
     await this.emit('automation_reloaded', {});
   }
