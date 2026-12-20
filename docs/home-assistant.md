@@ -39,6 +39,10 @@ from Home Assistant changes only the Home Assistant side; the flows aren't switc
 
 The devices and entities carry no label, so they're never part of a function themselves.
 
+Their states are what they say: the names of a function's versions, counts, times, and who switched or paused it.
+Home Assistant's recorder keeps them as it keeps every entity's state (exclude them in its settings if you'd rather it
+didn't).
+
 ### Version
 
 The options are the versions a person saved, oldest first. An auto-save (one taken before a switch) is among them

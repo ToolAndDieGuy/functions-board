@@ -15060,5 +15060,14 @@
   "replace": "        return",
   "suite": "e2e-entities",
   "expect": "makes a version active through the select"
+ },
+ {
+  "name": "capture: the integration's own new entities fill what's looked at (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "(e.created_at || 0) > c.since && e.platform !== 'functions_board')",
+  "replace": "(e.created_at || 0) > c.since)",
+  "suite": "board-regress",
+  "only": "0.38.0 what is made in an editor while the board is away",
+  "expect": "joins the function, whatever the integration made meanwhile"
  }
 ]

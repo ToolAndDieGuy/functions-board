@@ -12177,6 +12177,24 @@ test('0.38.0 Deleting a function: what is parked for it is said and stays in Hom
   await ctx.close();
 });
 
+test('0.38.0 what is made in an editor while the board is away joins the function, whatever the integration made meanwhile', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const g = await openFn(page, /garage/i);
+  const since = await el(page, (b) => (b._ents || []).reduce((m, e) => Math.max(m, e.created_at || 0), 0));
+  // the integration's own entities for a function made meanwhile: more of them than the few looked at
+  const proto = [...fake.entities.values()][0];
+  for (let i = 0; i < 6; i++) fake.entities.set(`sensor.fb38_cap_${i}`, Object.assign({}, proto, { entity_id: `sensor.fb38_cap_${i}`, id: 'fb38cap' + i, unique_id: 'fn_x_' + i, platform: 'functions_board', labels: [], device_id: null, created_at: since + 1 + i }));
+  fake.autos.fb38_cap = { alias: 'FB38 made away', triggers: [], actions: [] };
+  await fake._automationSaved('fb38_cap');
+  const aid = [...fake.entities.values()].find((e) => e.platform === 'automation' && e.unique_id === 'fb38_cap').entity_id;
+  await page.evaluate(([l, s]) => sessionStorage.setItem('functions_board_capture', JSON.stringify({ label: l, kind: 'automation', since: s, at: Date.now() })), [g, since]);
+  await el(page, (b) => b._resumeCapture());
+  const got = await until(() => ((fake.entities.get(aid) || {}).labels || []).includes(g) || null, 8000);
+  check('0.38.0 what is made in an editor while away joins the function, whatever the integration made meanwhile', !!got, fake.entities.get(aid));
+  check('0.38.0 ... and none of the integration\'s own entities does', [...fake.entities.values()].filter((e) => e.platform === 'functions_board' && (e.labels || []).includes(g)).length === 0);
+  await ctx.close();
+});
+
 test('0.38.0 Make active: a device the version\'s steps use that is gone is named, with a picker for what replaced it; the one picked is sent, and the steps put back name it', async ({ browser, fake }) => {
   const { ctx, page, garage, LEFT, aid } = await verSetup(browser, fake);
   const now = (await ws(page, { type: 'functions_board/version_now', label: garage })).snapshot;
