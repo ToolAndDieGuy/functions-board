@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.38.0b2 (2026-12-20)
 
 ### Changed
 
@@ -26,7 +26,17 @@
   Assistant in a later step). So what is changed with no board open can be put back like anything else. Turning
   automations on or off alone takes none: a snapshot holds no on or off.
 
-## 0.38.0b1 (2026-12-20)
+- Make active's choices for what the version doesn't have are **Park it**, **Take it out, leave it as it is** and
+  **Delete it (a copy is kept)**; "Turn off" is gone (parking does that, and takes the piece out of the function, so
+  the function is exactly the version). Shared pieces still only leave the function.
+- Deleting a function says which pieces are parked for it. They stay in Home Assistant, in no function; the
+  function's parking label goes with it, and Undo brings both back.
+- The Labels page shows a function's parking label ("*Function* (parked)") as the board's own: it isn't merged,
+  deleted or added to by hand. A renamed function's parking label follows.
+- "Not in any function yet" on Home leaves out parked pieces.
+- A saved version can be up to 2.5 MB (it was 1 MB), since it holds more.
+- The diagnostics file anonymizes what versions now keep: a piece's ID made from its name, a text setting's value,
+  voice names and flow names.
 
 ### Added
 
@@ -59,20 +69,6 @@
   the flows have changed since the version was saved. The same for an automation whose blueprint has changed since.
 - **When Home Assistant makes a version active** (the Versions drawer, under the list): what is done with a piece the
   version doesn't have when nobody is there to choose. It is also what the dialog picks first.
-
-### Changed
-
-- Make active's choices for what the version doesn't have are **Park it**, **Take it out, leave it as it is** and
-  **Delete it (a copy is kept)**; "Turn off" is gone (parking does that, and takes the piece out of the function, so
-  the function is exactly the version). Shared pieces still only leave the function.
-- Deleting a function says which pieces are parked for it. They stay in Home Assistant, in no function; the
-  function's parking label goes with it, and Undo brings both back.
-- The Labels page shows a function's parking label ("*Function* (parked)") as the board's own: it isn't merged,
-  deleted or added to by hand. A renamed function's parking label follows.
-- "Not in any function yet" on Home leaves out parked pieces.
-- A saved version can be up to 2.5 MB (it was 1 MB), since it holds more.
-- The diagnostics file anonymizes what versions now keep: a piece's ID made from its name, a text setting's value,
-  voice names and flow names.
 
 ### Fixed
 
