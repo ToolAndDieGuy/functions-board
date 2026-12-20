@@ -1,0 +1,44 @@
+{
+  "entity": {
+    "select": {
+      "version": { "default": "mdi:source-branch" }
+    },
+    "switch": {
+      "pause": { "default": "mdi:pause-circle-outline", "state": { "on": "mdi:pause-circle" } }
+    },
+    "button": {
+      "go_back": { "default": "mdi:undo-variant" },
+      "take_snapshot": { "default": "mdi:camera-outline" }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:sitemap-outline",
+        "state": {
+          "all_on": "mdi:check-circle-outline",
+          "paused": "mdi:pause-circle-outline",
+          "as_saved": "mdi:content-save-check-outline",
+          "partly_on": "mdi:circle-half-full",
+          "all_off": "mdi:close-circle-outline",
+          "no_automations": "mdi:circle-off-outline"
+        }
+      },
+      "last_run": { "default": "mdi:play-circle-outline" },
+      "parked": { "default": "mdi:parking" },
+      "automations_on": { "default": "mdi:robot-outline" },
+      "functions_with_a_problem": { "default": "mdi:alert-circle-outline" },
+      "last_snapshot": { "default": "mdi:camera-outline" },
+      "mode": { "default": "mdi:shield-edit-outline" }
+    },
+    "binary_sensor": {
+      "changed": { "default": "mdi:content-save-alert-outline", "state": { "off": "mdi:content-save-check-outline" } }
+    },
+    "event": {
+      "changes": { "default": "mdi:history" }
+    }
+  },
+  "services": {
+    "make_version_active": { "service": "mdi:source-branch-check" },
+    "save_version": { "service": "mdi:content-save-outline" },
+    "take_snapshot": { "service": "mdi:camera-outline" }
+  }
+}

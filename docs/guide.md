@@ -31,6 +31,7 @@ every page, and [Getting started](getting-started.md) is the place to begin.
 - [Big functions: bundles, lookup tables, connectors and sections](#big-functions-bundles-lookup-tables-connectors-and-sections)
 - [Versions](#versions)
 - [Snapshots of your home](#snapshots-of-your-home)
+- [In Home Assistant](#in-home-assistant)
 - [Notifications](#notifications)
 - [Template Studio and recipes](#template-studio-and-recipes)
 - [Sharing a function](#sharing-a-function)
@@ -173,6 +174,13 @@ active again.
 
 Before the board changes anything, it keeps a snapshot of everything it can change; **Put back…** changes only what you
 tick. [Snapshots and Undo](snapshots.md)
+
+## In Home Assistant
+
+Each function is a device with entities: choose a version from its **Version** to make it active, **Pause** it, **Go
+back**, and see its **Status**, **Problem**, **Changed since saved** and **Changes**, on a dashboard or in an
+automation. Actions make a version active, save one or take a snapshot from a script. [Devices, entities and
+actions](home-assistant.md)
 
 ## Notifications
 

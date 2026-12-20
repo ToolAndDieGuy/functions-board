@@ -113,7 +113,7 @@ class PutBack:
             still=self._still,
             record=lambda s: self.reader.step_record(s, "snapshot", by),
             read_config=self.reader.stored,
-            set_board=self._set_board,
+            set_board=lambda d: self._set_board(d, by),
             set_checks=self._set_checks,
             relabel_board=self._relabel_board,
         )
@@ -187,8 +187,8 @@ class PutBack:
 
     # ---------- the board's own data
 
-    async def _set_board(self, d: dict[str, Any]) -> None:
-        self._board().set_data(self.hass, d.get("functions") or [], d.get("layouts") or {})
+    async def _set_board(self, d: dict[str, Any], by: str = "") -> None:
+        self._board().set_data(self.hass, d.get("functions") or [], d.get("layouts") or {}, by)
 
     async def _set_checks(self, by_label: dict[str, Any]) -> None:
         board = self._board()

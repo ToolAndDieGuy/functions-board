@@ -34,6 +34,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.loader import async_get_integration
 
+from .reader import all_devices
 from .const import DOMAIN
 
 # values under these keys are someone's words: anonymised, only their length is kept
@@ -184,12 +185,15 @@ class Anonymiser:
                 self._learn_name(n)
         for st in hass.states.async_all():
             self._learn_name(st.attributes.get("friendly_name"))
-        for d in dr.async_get(hass).devices.values():
+        for d in all_devices(hass):
             self._learn(d.id, "device")
             for n in (d.name, d.name_by_user):
                 self._learn_name(n)
-            for _, ident in d.identifiers:
-                self._learn(str(ident), "hw")
+            # (0.38.0, step 3: the integration's own devices are known by words of its own, "board" and "fn_" with
+            # a label the labels already stand in for; those words are the file's shape, not anyone's)
+            for dom, ident in d.identifiers:
+                if dom != DOMAIN:
+                    self._learn(str(ident), "hw")
             for _, conn in d.connections:
                 self._learn(str(conn), "hw")
         for a in ar.async_get(hass).async_list_areas():

@@ -47,6 +47,11 @@ have installed.
 - [Versions](versions.md): save a function as it is, compare, try and go back.
 - [Snapshots and Undo](snapshots.md): what the board keeps before it changes anything, and how to put it back.
 
+## In Home Assistant
+
+- [Devices, entities and actions](home-assistant.md): each function as a device, with its Version to choose, Pause,
+  Go back, Status, Problem and Changes, for dashboards, automations and voice; and actions for scripts.
+
 ## Templates
 
 - [Template Studio](template-studio.md): build templates from plain questions, and have any template explained

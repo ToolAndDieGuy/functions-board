@@ -657,3 +657,36 @@ class Gateway:
             data[field] = value
         await self.action(dom, service, data, context)
 
+
+    # ---- (0.38.0, step 3) the integration's own devices: one per function, and the board's
+
+    def _own(self, kind: str, run: Callable[[], Any]) -> Any:
+        """A change to what the integration itself shows in Home Assistant (its own devices): no mode and no
+        snapshot, since it is nobody's configuration; noted like any other."""
+        entry: dict[str, Any] = {"at": int(time.time() * 1000), "kind": kind, "level": "own", "ok": False}
+        self.log.append(entry)
+        try:
+            out = run()
+        except Exception as err:
+            entry["error"] = "failed"
+            raise Refused("failed", str(err)) from err
+        entry["ok"] = True
+        return out
+
+    def own_device_name(self, device_id: str, name: str) -> None:
+        """A function's device named as the function is now (renamed, or a Node-RED hybrid now or no longer). The
+        name the integration gives it only: one a person gave it in Home Assistant stays theirs."""
+        self._own("device.name", lambda: dr.async_get(self.hass).async_update_device(device_id, name=name))
+
+    def own_devices_drop(self, entry_id: str, device_ids: list[str]) -> None:
+        """The integration's devices taken off (a function that isn't one any more, or every one when its entities
+        are turned off in the options), with their entities: Home Assistant removes a device that no config entry
+        has, and the entities on it."""
+
+        def run() -> None:
+            reg = dr.async_get(self.hass)
+            for did in device_ids:
+                if reg.async_get(did) is not None:
+                    reg.async_update_device(did, remove_config_entry_id=entry_id)
+
+        self._own("device.drop", run)

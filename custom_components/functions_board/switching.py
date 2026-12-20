@@ -39,13 +39,14 @@ from homeassistant.helpers import (
     area_registry as ar,
     category_registry as cr,
     device_registry as dr,
+    entity_registry as er,
     label_registry as lr,
 )
 
-from . import engine
+from . import changes, engine
 from .const import EXTRA_CHOICES, EXTRA_DELETE, EXTRA_LEAVE, EXTRA_PARK, HELPER_COLLECTIONS
 from .gateway import VALUE_ACTIONS, Gateway, Refused
-from .identity import domain_of, identify, names_id
+from .identity import domain_of, identify, live_id, names_id
 from .kept import KeptItems
 from .prints import as_saved, canon, same, short_hash, swap_devices, ver_print
 from .reader import CONFIG_DOMAINS, Reader, Unread, plain
@@ -116,6 +117,8 @@ class Switch:
         self.kept = kept
         # label → the contexts of its last switches (the loop guard)
         self._ctx: dict[str, deque[str]] = {}
+        # label → the context its last switch made its changes in (what is said of it is said in it too)
+        self._own_ctx: dict[str, Context] = {}
         # label → what the last switch came to, for whoever asks afterwards (the entities)
         self.last: dict[str, dict[str, Any]] = {}
         self._unsubs: list[Any] = []
@@ -214,6 +217,7 @@ class Switch:
         if problem or version is None:
             raise Refused(problem or "failed", _SAVE_WHY.get(problem or "", "The version wasn't saved"))
         self._notify({"what": "versions", "label": label})
+        changes.said(self.hass, label, changes.SAVED, version=name, by=by or None, auto=auto or None)
         return {k: v for k, v in version.items() if k != "snapshot"}
 
     async def save_over(self, label: str, vid: str, by: str = "", desc: str | None = None, expect_at: int | None = None) -> dict[str, Any]:
@@ -223,6 +227,7 @@ class Switch:
         if problem or version is None:
             raise Refused(problem or "failed", _SAVE_WHY.get(problem or "", "The version wasn't saved"))
         self._notify({"what": "versions", "label": label})
+        changes.said(self.hass, label, changes.SAVED, version=version.get("name"), by=by or None)
         return {k: v for k, v in version.items() if k != "snapshot"}
 
     # ---------- parking
@@ -654,6 +659,10 @@ class Switch:
 
     # ---------- making it active
 
+    def own_context(self, label: str) -> Context | None:
+        """The context the function's last switch made its changes in."""
+        return self._own_ctx.get(label)
+
     def looped(self, label: str, context: Context | None) -> bool:
         """Was this asked for by something the function's own last switch set off?"""
         seen = self._ctx.get(label) or ()
@@ -680,9 +689,49 @@ class Switch:
         choices: {entity id: park | leave | delete} for what the version doesn't have; extra: the choice for the rest
           (else the function's own setting).
         attended=False (asked by Home Assistant): whole or refused.
-        onoff_only: only which automations are on, as the version has them (allowed in Organize only)."""
+        onoff_only: only which automations are on, as the version has them (allowed in Organize only).
+        (step 3) What it came to is said for Home Assistant (changes.py): made active, or failed, with who asked, in
+        the switch's own context, so what reacts to it can't switch this function again (the loop guard). One refused
+        as a loop is said nowhere: said, it could set off what asked for it again, for ever.
+        The asker's own context is remembered with the switch's: what else it set off is the switch's doing too
+        (the Version select's own state changing, as Home Assistant writes it in the asker's context)."""
         if self.looped(label, context):
             raise Refused("loop", "This switch was asked for by something the function's last switch set off, so it wasn't made")
+        if context is not None:
+            self._ctx.setdefault(label, deque(maxlen=LOOP_KEPT)).append(context.id)
+        try:
+            out = await self._make_active(label, vid, sig=sig, choices=choices, devmap=devmap, attended=attended, extra=extra, by=by, context=context, onoff_only=onoff_only, keys=keys)
+        except Refused as err:
+            changes.said(self.hass, label, changes.FAILED, by=by or None, version=self._version_name(label, vid), code=err.code, why=str(err), context=self._own_ctx.get(label) or context)
+            raise
+        if "replanned" not in out:
+            name, ctx = (out.get("version") or {}).get("name"), self._own_ctx.get(label) or context
+            if out.get("ok"):
+                changes.said(self.hass, label, changes.MADE_ACTIVE, by=by or None, version=name, onoff_only=onoff_only or None, context=ctx)
+            else:
+                bad = [r for r in out.get("rows") or [] if r.get("state") in ("not", "held", "unknown")]
+                changes.said(self.hass, label, changes.FAILED, by=by or None, version=name, code="partly", why="; ".join(str(r.get("why") or r.get("code")) for r in bad[:5]), count=len(bad), context=ctx)
+        return out
+
+    def _version_name(self, label: str, vid: str) -> str | None:
+        return next((v["name"] for v in self.versions.list(label) if v["id"] == vid), None)
+
+    async def _make_active(  # noqa: C901, PLR0913
+        self,
+        label: str,
+        vid: str,
+        *,
+        sig: str | None,
+        choices: dict[str, str] | None,
+        devmap: dict[str, str] | None,
+        attended: bool,
+        extra: str | None,
+        by: str,
+        context: Context | None,
+        onoff_only: bool,
+        keys: set[str] | None,
+    ) -> dict[str, Any]:
+        self._own_ctx.pop(label, None)
         async with self.gw.lock(label):
             self.gw.ready("organise" if onoff_only else "full")
             plan = await self.plan(label, vid, keys=keys)
@@ -697,6 +746,7 @@ class Switch:
                     raise Refused("refused", self.refusal_text(plan, refuse))
             ctx = Context(user_id=context.user_id if context else None, parent_id=context.id if context else None)
             self._ctx.setdefault(label, deque(maxlen=LOOP_KEPT)).append(ctx.id)
+            self._own_ctx[label] = ctx
             if onoff_only:
                 return await self._onoff(label, plan, ctx)
             async with self.gw.batch("version.restore"):
@@ -1072,7 +1122,7 @@ class Switch:
             if _layout_moved(plan["liveLayout"], live):
                 fail("layout_left", None)
             else:
-                board.set_layout(self.hass, label, {**plain(snap["layout"]), "view": view})
+                board.set_layout(self.hass, label, {**plain(snap["layout"]), "view": view}, by)
         # is the function what the version is, now? Every piece it meant to put back is looked for by who it is and
         # read again; one that never came back, or isn't as the version has it, means it isn't active
         skip = {"yaml": plan["yaml"], "held": plan["held"], "lost": plan["lost"], "entry_gone": plan["entry_gone"], "value_left": plan["value_left"]}
@@ -1394,6 +1444,86 @@ class Switch:
             else:
                 out.append(r)
         return out
+
+    # ---------- Pause and Resume (step 3: the board's own, from Home Assistant too)
+
+    def automations(self, label: str) -> list[str]:
+        """The function's automations: what has its label (a parked one has its parking label instead), not disabled."""
+        reg = er.async_get(self.hass)
+        return sorted(e.entity_id for e in er.async_entries_for_label(reg, label) if e.domain == "automation" and e.disabled_by is None)
+
+    def paused_list(self, label: str) -> list[str]:
+        lay = ((self._board().data or {}).get("layouts") or {}).get(label)
+        paused = lay.get("paused") if isinstance(lay, dict) else None
+        return [x for x in paused if isinstance(x, str)] if isinstance(paused, list) else []
+
+    def _set_paused(self, label: str, ids: list[str], by: str = "") -> None:
+        lay = ((self._board().data or {}).get("layouts") or {}).get(label)
+        lay = dict(lay) if isinstance(lay, dict) else {}
+        if ids:
+            lay["paused"] = ids
+        else:
+            lay.pop("paused", None)
+        self._board().set_layout(self.hass, label, lay, by)
+
+    async def pause(self, label: str, *, by: str = "", context: Context | None = None) -> dict[str, Any]:
+        """The board's Pause: every automation of the function that is on is turned off, and the function's layout
+        remembers which, so Resume turns exactly those back on. What was paused before and is still off stays on
+        the list; what didn't turn off isn't put on it. → {off: turned off now, not: asked and still on}"""
+        async with self.gw.lock(label):
+            self.gw.ready("organise")
+            ids = self.automations(label)
+            back = [x for x in self.paused_list(label) if self.reader.is_on(x) is False]
+            on = [x for x in ids if self.reader.is_on(x) is True]
+            err: Refused | None = None
+            if on:
+                try:
+                    await self.gw.action("automation", "turn_off", {"entity_id": on}, context)
+                except Refused as e:
+                    err = e
+            off = [x for x in on if self.reader.is_on(x) is False]
+            self._set_paused(label, list(dict.fromkeys(back + off)), by)
+            if err is not None and not off:
+                raise err
+            return {"off": off, "not": [x for x in on if x not in off]}
+
+    async def resume(self, label: str, *, by: str = "", context: Context | None = None) -> dict[str, Any]:
+        """The board's Resume: what Pause turned off and is still off is turned back on, and the list is let go
+        (what didn't turn on stays on it). → {on: turned on now, not: asked and still off}"""
+        async with self.gw.lock(label):
+            self.gw.ready("organise")
+            back = [x for x in self.paused_list(label) if self.reader.is_on(x) is False]
+            err: Refused | None = None
+            if back:
+                try:
+                    await self.gw.action("automation", "turn_on", {"entity_id": back}, context)
+                except Refused as e:
+                    err = e
+            done = [x for x in back if self.reader.is_on(x) is True]
+            self._set_paused(label, [x for x in self.paused_list(label) if x not in done and self.reader.is_on(x) is False], by)
+            if err is not None and not done:
+                raise err
+            return {"on": done, "not": [x for x in back if x not in done]}
+
+    async def reference_on(self, label: str) -> tuple[dict[str, Any] | None, dict[str, bool] | None]:
+        """The version a function's on and off are told against (the one it was last made from, else the newest)
+        and which of its automations that version says were on, by their entity ids now ({id: on}); None for either
+        when there's none, or when the version doesn't say (saved before versions kept it). The board's onState."""
+        vs = self.versions.list(label)
+        made = self.versions.active.get(label)
+        ref = next((v for v in vs if made and v["id"] == made["id"]), None) or (vs[-1] if vs else None)
+        if ref is None:
+            return None, None
+        full = await self.versions.async_get(label, ref["id"])
+        items = ((full or {}).get("snapshot") or {}).get("items") or {}
+        ents, has = self.reader.ents(), self.reader.has
+        out: dict[str, bool] = {}
+        for k, it in items.items():
+            if not isinstance(it, dict) or (it.get("dom") or domain_of(k)) != "automation" or not isinstance(it.get("on"), bool):
+                continue
+            if (eid := live_id(self._saved(k, it), ents, has)) is not None:
+                out[eid] = it["on"]
+        return {"id": ref["id"], "name": ref["name"]}, (out or None)
 
     async def go_back(self, label: str, *, by: str = "", context: Context | None = None, attended: bool = False) -> dict[str, Any]:
         """Make active whatever the function was before its last switch."""

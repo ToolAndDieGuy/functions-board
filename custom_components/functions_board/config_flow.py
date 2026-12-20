@@ -22,6 +22,7 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_CARD,
+    CONF_ENTITIES,
     CONF_MODE,
     CONF_ON_DELETE,
     DOMAIN,
@@ -55,8 +56,9 @@ class FunctionsBoardConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class FunctionsBoardOptionsFlow(OptionsFlow):
-    """Organise only or Full manager, whether dashboards can use the card, and (0.37.1b4) whether the board's own data
-    goes when the integration is deleted."""
+    """Organise only or Full manager, whether dashboards can use the card, (0.38.0) whether each function is a
+    device with entities in Home Assistant, and (0.37.1b4) whether the board's own data goes when the integration is
+    deleted."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -78,6 +80,9 @@ class FunctionsBoardOptionsFlow(OptionsFlow):
                 ),
                 vol.Required(
                     CONF_CARD, default=options.get(CONF_CARD, False)
+                ): BooleanSelector(),
+                vol.Required(
+                    CONF_ENTITIES, default=options.get(CONF_ENTITIES, True)
                 ): BooleanSelector(),
                 vol.Required(
                     CONF_ON_DELETE, default=options.get(CONF_ON_DELETE, ON_DELETE_KEEP)

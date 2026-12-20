@@ -10,7 +10,7 @@
 # Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder boardsync frames drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload backend diff tplha | board-smoke board-a11y board-layout board-regress
 # board-snapshots board-leak board-draw board-gallery board-hostile
 # (the board on the fake Home Assistant) | with --ha: apitest e2e-isolation e2e-contract e2e-ui e2e-regress
-# e2e-tools e2e-sync e2e-sandbox e2e-versions e2e-builder e2e-privacy (e2e-size). Exits 1 if anything failed.
+# e2e-tools e2e-sync e2e-sandbox e2e-versions e2e-entities e2e-builder e2e-privacy (e2e-size). Exits 1 if anything failed.
 cd "$(dirname "$0")/.."
 HA=; KEEP=; SIZE=; ONLY=
 while [ $# -gt 0 ]; do
@@ -95,7 +95,7 @@ if [ -n "$HA" ]; then
   # onboarding, the test users and their logins: setup, not a test (it used to be inside apitest.py)
   if ! node tests/e2e/hasetup.js > "$R/hasetup.log" 2>&1; then cat "$R/hasetup.log"; echo "Home Assistant isn't ready (tests/.results/hasetup.log)"; exit 1; fi
   want apitest && run apitest venv314/bin/python tests/e2e/apitest.py
-  SUITES="isolation contract ui regress tools sync sandbox versions builder privacy"
+  SUITES="isolation contract ui regress tools sync sandbox versions entities builder privacy"
   [ -n "$SIZE" ] && SUITES="$SUITES size"
   for s in $SUITES; do
     want "e2e-$s" || continue

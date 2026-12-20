@@ -19,8 +19,10 @@ DOMAIN = "functions_board"
 
 
 async def _settle(hass: HomeAssistant) -> None:
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
-    await hass.async_block_till_done()
+    # (0.38.0, step 3: a function's entities appearing are a change the look waits for too, so twice)
+    for _ in range(2):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+        await hass.async_block_till_done()
 
 
 def _issue(hass: HomeAssistant, label: str):

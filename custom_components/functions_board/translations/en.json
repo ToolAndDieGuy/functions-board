@@ -17,11 +17,13 @@
         "data": {
           "mode": "What the board may change",
           "card": "Make the Functions card available on dashboards",
+          "entities": "Show each function in Home Assistant as a device with entities",
           "on_delete": "When this integration is deleted"
         },
         "data_description": {
           "mode": "Organize only: labels, categories, Pause and Resume, and turning off a quiet automation. Full manager adds: creating and deleting automations, scripts, helpers and functions; editing the wiring in automation and script configs, which rewrites automations.yaml and scripts.yaml the way Home Assistant's own editors do (YAML comments are lost); and test changes such as simulated states, fired events and test runs. Every change is shown before it happens; all but test changes can be undone.",
           "card": "Loads the board on dashboard pages so you can add a custom:functions-board card without adding a resource by hand.",
+          "entities": "Each function gets a device: its Version (choose one to make it active), Pause, Go back, Status, Problem, Changed since saved, Last run, Parked and Changes, for dashboards and automations; and the board gets one too (Take a snapshot, Last snapshot). Turned off, they're taken away. The actions (make a version active, save a version, take a snapshot) are there either way.",
           "on_delete": "What happens to the board's own data when you delete this integration in Settings: its list of functions and their layouts, saved checks, versions and snapshots. Keep it, and adding the integration again picks up where you left off. Delete it, and it's gone for good: this can't be undone. Your automations, scripts, helpers, scenes and labels are Home Assistant's and stay either way."
         }
       }
@@ -39,12 +41,163 @@
         "keep": "Keep the board's data",
         "delete": "Delete the board's data"
       }
+    },
+    "not_in_version": {
+      "options": {
+        "park": "Park it (out of the function, under its parking label; an automation turned off)",
+        "leave": "Take it out of the function and leave it as it is",
+        "delete": "Delete it (a copy is kept, to put back)"
+      }
     }
   },
   "issues": {
     "missing_refs": {
       "title": "{function}: an automation or script uses something that's gone",
       "description": "These automations and scripts in the **{function}** function use something Home Assistant no longer has:\n\n{items}\n\nIt was deleted or renamed, or what made it isn't set up. Change the automation or script to use what's there now, or open the Functions page to see it on the board. Automations that are turned off aren't checked, since they may be off on purpose. This goes away by itself once nothing is missing."
+    }
+  },
+  "entity": {
+    "select": {
+      "version": {
+        "name": "Version"
+      }
+    },
+    "switch": {
+      "pause": {
+        "name": "Pause"
+      }
+    },
+    "button": {
+      "go_back": {
+        "name": "Go back"
+      },
+      "take_snapshot": {
+        "name": "Take a snapshot"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "all_on": "All on",
+          "paused": "Paused",
+          "as_saved": "As saved",
+          "partly_on": "Partly on",
+          "all_off": "All off",
+          "no_automations": "No automations"
+        }
+      },
+      "last_run": {
+        "name": "Last run"
+      },
+      "parked": {
+        "name": "Parked"
+      },
+      "automations_on": {
+        "name": "Automations on"
+      },
+      "functions_with_a_problem": {
+        "name": "Functions with a problem"
+      },
+      "last_snapshot": {
+        "name": "Last snapshot"
+      },
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "organise": "Organize only",
+          "full": "Full manager"
+        }
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      },
+      "changed": {
+        "name": "Changed since saved"
+      },
+      "running": {
+        "name": "Running"
+      }
+    },
+    "event": {
+      "changes": {
+        "name": "Changes",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "version_made_active": "Version made active",
+              "version_saved": "Version saved",
+              "version_deleted": "Version deleted",
+              "paused": "Paused",
+              "resumed": "Resumed",
+              "switch_failed": "Switch failed",
+              "edited": "Edited"
+            }
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "make_version_active": {
+      "name": "Make a version active",
+      "description": "Makes a function as one of its saved versions has it, as the board's Make active does: whole, or refused with nothing changed. What it is now is saved first when it isn't a saved version, and a snapshot of the whole home is taken first.",
+      "fields": {
+        "function": {
+          "name": "Function",
+          "description": "The function: its name, or its label's id."
+        },
+        "version": {
+          "name": "Version",
+          "description": "The version: its name, or its id."
+        },
+        "not_in_version": {
+          "name": "What the version doesn't have",
+          "description": "What to do with what's in the function now and not in the version. Left out, the function's own setting (Park, unless set otherwise on the board). What's shared with another function only leaves this one."
+        },
+        "on_off_only": {
+          "name": "Only which automations are on",
+          "description": "Turn the function's automations on and off as the version has them, and change nothing else (allowed in Organize only)."
+        },
+        "dry_run": {
+          "name": "Dry run",
+          "description": "Change nothing: answer with what it would do, and why it would be refused."
+        }
+      }
+    },
+    "save_version": {
+      "name": "Save a version",
+      "description": "Saves a function as it is now as a new version, and notes it as the one the function is.",
+      "fields": {
+        "function": {
+          "name": "Function",
+          "description": "The function: its name, or its label's id."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The version's name."
+        },
+        "description": {
+          "name": "Description",
+          "description": "What it is for (optional)."
+        }
+      }
+    },
+    "take_snapshot": {
+      "name": "Take a snapshot",
+      "description": "Takes a snapshot of the whole home: everything the board can change, to put back later from the board. With a name it is kept until you delete it; without, it is kept with the snapshots taken before a change (the newest few).",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "A name, to keep it until you delete it (optional)."
+        },
+        "description": {
+          "name": "Description",
+          "description": "What it is for (optional)."
+        }
+      }
     }
   }
 }

@@ -146,7 +146,9 @@ async def main():
         if entry_id:
             async with s.post(BASE + "/api/config/config_entries/options/flow", json={"handler": entry_id}, headers=H) as r:
                 of = await r.json()
-            check("options flow shows the form", of.get("type") == "form" and {x["name"] for x in of.get("data_schema", [])} == {"mode", "card", "on_delete"}, of)
+            check("options flow shows the form", of.get("type") == "form" and {x["name"] for x in of.get("data_schema", [])} == {"mode", "card", "entities", "on_delete"}, of)
+            oe = next((x for x in of.get("data_schema", []) if x.get("name") == "entities"), {})
+            check("0.38.0 options: each function a device with entities, on unless turned off", oe.get("default") is True, oe)
             od = next((x for x in of.get("data_schema", []) if x.get("name") == "on_delete"), {})
             check("0.37.1b4 options: on deleting, Keep the board's data is the default", od.get("default") == "keep" and (od.get("selector") or {}).get("select", {}).get("options") == ["keep", "delete"], od)
             async with s.post(BASE + f"/api/config/config_entries/options/flow/{of.get('flow_id')}", json={"mode": "full", "card": True}, headers=H) as r:

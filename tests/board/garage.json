@@ -3984,6 +3984,90 @@
     "parent_id": null,
     "user_id": null
    }
+  },
+  {
+   "entity_id": "button.functions_board_take_a_snapshot",
+   "state": "unknown",
+   "attributes": {
+    "friendly_name": "Functions Board Take a snapshot"
+   },
+   "last_changed": "2026-12-20T19:49:31.006284+00:00",
+   "last_reported": "2026-12-20T19:49:31.006284+00:00",
+   "last_updated": "2026-12-20T19:49:31.006284+00:00",
+   "context": {
+    "id": "01MAAG137Y0PABAKD6ZQAVJFME",
+    "parent_id": null,
+    "user_id": null
+   }
+  },
+  {
+   "entity_id": "sensor.functions_board_functions_with_a_problem",
+   "state": "0",
+   "attributes": {
+    "state_class": "measurement",
+    "functions": [],
+    "friendly_name": "Functions Board Functions with a problem"
+   },
+   "last_changed": "2026-12-20T19:49:31.007556+00:00",
+   "last_reported": "2026-12-20T19:49:31.007556+00:00",
+   "last_updated": "2026-12-20T19:49:31.007556+00:00",
+   "context": {
+    "id": "01MAAG137Z71J3FY10DRXRVA72",
+    "parent_id": null,
+    "user_id": null
+   }
+  },
+  {
+   "entity_id": "sensor.functions_board_parked",
+   "state": "0",
+   "attributes": {
+    "state_class": "measurement",
+    "friendly_name": "Functions Board Parked"
+   },
+   "last_changed": "2026-12-20T19:49:31.008139+00:00",
+   "last_reported": "2026-12-20T19:49:31.008139+00:00",
+   "last_updated": "2026-12-20T19:49:31.008139+00:00",
+   "context": {
+    "id": "01MAAG1380DZ9NRY8T2TVHZVKG",
+    "parent_id": null,
+    "user_id": null
+   }
+  },
+  {
+   "entity_id": "sensor.functions_board_last_snapshot",
+   "state": "unknown",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Functions Board Last snapshot"
+   },
+   "last_changed": "2026-12-20T19:49:31.008594+00:00",
+   "last_reported": "2026-12-20T19:49:31.008594+00:00",
+   "last_updated": "2026-12-20T19:49:31.008594+00:00",
+   "context": {
+    "id": "01MAAG1380K0E9W91TFMGVWXTR",
+    "parent_id": null,
+    "user_id": null
+   }
+  },
+  {
+   "entity_id": "sensor.functions_board_mode",
+   "state": "organise",
+   "attributes": {
+    "options": [
+     "organise",
+     "full"
+    ],
+    "device_class": "enum",
+    "friendly_name": "Functions Board Mode"
+   },
+   "last_changed": "2026-12-20T19:49:31.009900+00:00",
+   "last_reported": "2026-12-20T19:49:31.009900+00:00",
+   "last_updated": "2026-12-20T19:49:31.009900+00:00",
+   "context": {
+    "id": "01MAAG1381QPYKK91H1GVNV77N",
+    "parent_id": null,
+    "user_id": null
+   }
   }
  ],
  "entities": [
@@ -9966,6 +10050,141 @@
    "platform": "demo",
    "translation_key": null,
    "unique_id": "cover_8"
+  },
+  {
+   "area_id": null,
+   "categories": {},
+   "config_entry_id": "01M80PQ7VVMCVJD34R32444SFM",
+   "config_subentry_id": null,
+   "created_at": 1797796153.780717,
+   "device_id": "3ae8e6538a8bf98c56b2c8967be5a9f3",
+   "disabled_by": null,
+   "entity_category": null,
+   "entity_id": "button.functions_board_take_a_snapshot",
+   "hidden_by": null,
+   "icon": null,
+   "id": "5ff8de6cd7fe30ec7a1ee5558c3781bd",
+   "labels": [],
+   "modified_at": 1797796171.005904,
+   "name": null,
+   "next_name_part": "device",
+   "options": {
+    "conversation": {
+     "should_expose": false
+    }
+   },
+   "original_name": "Take a snapshot",
+   "platform": "functions_board",
+   "translation_key": "take_snapshot",
+   "unique_id": "board_take_snapshot"
+  },
+  {
+   "area_id": null,
+   "categories": {},
+   "config_entry_id": "01M80PQ7VVMCVJD34R32444SFM",
+   "config_subentry_id": null,
+   "created_at": 1797796153.781646,
+   "device_id": "3ae8e6538a8bf98c56b2c8967be5a9f3",
+   "disabled_by": null,
+   "entity_category": null,
+   "entity_id": "sensor.functions_board_functions_with_a_problem",
+   "hidden_by": null,
+   "icon": null,
+   "id": "4837dce0d7e3ea8d034ceca6e68224bc",
+   "labels": [],
+   "modified_at": 1797796171.00727,
+   "name": null,
+   "next_name_part": "device",
+   "options": {
+    "conversation": {
+     "should_expose": false
+    }
+   },
+   "original_name": "Functions with a problem",
+   "platform": "functions_board",
+   "translation_key": "functions_with_a_problem",
+   "unique_id": "board_functions_with_a_problem"
+  },
+  {
+   "area_id": null,
+   "categories": {},
+   "config_entry_id": "01M80PQ7VVMCVJD34R32444SFM",
+   "config_subentry_id": null,
+   "created_at": 1797796153.782007,
+   "device_id": "3ae8e6538a8bf98c56b2c8967be5a9f3",
+   "disabled_by": null,
+   "entity_category": null,
+   "entity_id": "sensor.functions_board_parked",
+   "hidden_by": null,
+   "icon": null,
+   "id": "ac392ede340712c74d1ed3d63d96a27e",
+   "labels": [],
+   "modified_at": 1797796171.007945,
+   "name": null,
+   "next_name_part": "device",
+   "options": {
+    "conversation": {
+     "should_expose": false
+    }
+   },
+   "original_name": "Parked",
+   "platform": "functions_board",
+   "translation_key": "parked",
+   "unique_id": "board_parked"
+  },
+  {
+   "area_id": null,
+   "categories": {},
+   "config_entry_id": "01M80PQ7VVMCVJD34R32444SFM",
+   "config_subentry_id": null,
+   "created_at": 1797796153.782262,
+   "device_id": "3ae8e6538a8bf98c56b2c8967be5a9f3",
+   "disabled_by": null,
+   "entity_category": null,
+   "entity_id": "sensor.functions_board_last_snapshot",
+   "hidden_by": null,
+   "icon": null,
+   "id": "1bb0945e021bc4dce6c3e83dcecbb7bf",
+   "labels": [],
+   "modified_at": 1797796171.008436,
+   "name": null,
+   "next_name_part": "device",
+   "options": {
+    "conversation": {
+     "should_expose": false
+    }
+   },
+   "original_name": "Last snapshot",
+   "platform": "functions_board",
+   "translation_key": "last_snapshot",
+   "unique_id": "board_last_snapshot"
+  },
+  {
+   "area_id": null,
+   "categories": {},
+   "config_entry_id": "01M80PQ7VVMCVJD34R32444SFM",
+   "config_subentry_id": null,
+   "created_at": 1797796153.782503,
+   "device_id": "3ae8e6538a8bf98c56b2c8967be5a9f3",
+   "disabled_by": null,
+   "entity_category": "diagnostic",
+   "entity_id": "sensor.functions_board_mode",
+   "hidden_by": null,
+   "icon": null,
+   "id": "24ac6dcceffc7874fd04cf8fff8dee4a",
+   "labels": [],
+   "modified_at": 1797796171.008981,
+   "name": null,
+   "next_name_part": "device",
+   "options": {
+    "conversation": {
+     "should_expose": false
+    }
+   },
+   "original_name": "Mode",
+   "platform": "functions_board",
+   "translation_key": "mode",
+   "unique_id": "board_mode"
   }
  ],
  "devices": [
@@ -12914,6 +13133,45 @@
    "next_name_part": null,
    "parent_device_id": null,
    "primary_config_entry": "01M80B9F78BPJKN288NBEXACBA",
+   "serial_number": null,
+   "sw_version": null,
+   "via_device_id": null
+  },
+  {
+   "area_id": null,
+   "configuration_url": "homeassistant://functions",
+   "config_entries": [
+    "01M80PQ7VVMCVJD34R32444SFM"
+   ],
+   "config_entries_subentries": {
+    "01M80PQ7VVMCVJD34R32444SFM": [
+     null
+    ]
+   },
+   "config_entry_id": "01M80PQ7VVMCVJD34R32444SFM",
+   "config_subentry_id": null,
+   "connections": [],
+   "created_at": 1797796153.780478,
+   "disabled_by": null,
+   "entry_type": "service",
+   "hw_version": null,
+   "id": "3ae8e6538a8bf98c56b2c8967be5a9f3",
+   "identifiers": [
+    [
+     "functions_board",
+     "board"
+    ]
+   ],
+   "labels": [],
+   "manufacturer": "Functions Board",
+   "model": "Board",
+   "model_id": null,
+   "modified_at": 1797796171.005398,
+   "name_by_user": null,
+   "name": "Functions Board",
+   "next_name_part": null,
+   "parent_device_id": null,
+   "primary_config_entry": "01M80PQ7VVMCVJD34R32444SFM",
    "serial_number": null,
    "sw_version": null,
    "via_device_id": null
@@ -20992,6 +21250,120 @@
        "boolean": {}
       }
      }
+    }
+   }
+  },
+  "functions_board": {
+   "make_version_active": {
+    "fields": {
+     "function": {
+      "required": true,
+      "example": "Porch",
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     },
+     "version": {
+      "required": true,
+      "example": "Winter",
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     },
+     "not_in_version": {
+      "selector": {
+       "select": {
+        "translation_key": "not_in_version",
+        "options": [
+         "park",
+         "leave",
+         "delete"
+        ],
+        "multiple": false,
+        "custom_value": false,
+        "sort": false
+       }
+      }
+     },
+     "on_off_only": {
+      "default": false,
+      "selector": {
+       "boolean": {}
+      }
+     },
+     "dry_run": {
+      "default": false,
+      "selector": {
+       "boolean": {}
+      }
+     }
+    },
+    "response": {
+     "optional": true
+    }
+   },
+   "save_version": {
+    "fields": {
+     "function": {
+      "required": true,
+      "example": "Porch",
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     },
+     "name": {
+      "required": true,
+      "example": "Winter",
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     },
+     "description": {
+      "selector": {
+       "text": {
+        "multiline": true,
+        "multiple": false
+       }
+      }
+     }
+    },
+    "response": {
+     "optional": true
+    }
+   },
+   "take_snapshot": {
+    "fields": {
+     "name": {
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     },
+     "description": {
+      "selector": {
+       "text": {
+        "multiline": true,
+        "multiple": false
+       }
+      }
+     }
+    },
+    "response": {
+     "optional": true
     }
    }
   }

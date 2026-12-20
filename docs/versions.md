@@ -125,7 +125,9 @@ scripts as they were saved, on a copy of your states now, with its automations o
 **Make active** (Full manager) makes the function what that version is. The version itself, and every other, stays as it
 was saved. The integration does it, inside Home Assistant: it plans from what is there, the board shows you the plan,
 and the integration carries out what you reviewed and reads it back. Home Assistant itself can ask for the same thing
-(an automation, a dashboard button); the rules are the same either way.
+(the function's **Version** select on a dashboard, an automation, an action in a script); the rules are the same
+either way, except that from Home Assistant it's whole or refused, since nobody reviews it. See
+[In Home Assistant](home-assistant.md#version).
 
 A dialog lists every change first (**What will change**):
 

@@ -14892,5 +14892,173 @@
   "suite": "board-regress",
   "only": "0\\.37\\.1 a fourth review: an Undo that made",
   "expect": "0.37.1 a fourth review \\(11\\): made again with its labels refused"
+ },
+ {
+  "name": "entities: paused while one Pause turned off is on again (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "    if back and len(back) == len([k for k in paused if k in ids]):",
+  "replace": "    if back:",
+  "suite": "backend",
+  "expect": "test_where_a_functions_automations_stand"
+ },
+ {
+  "name": "entities: as saved with one off the version doesn't know (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if shared and all(ref[k] == now[k] for k in shared) and all(k in ref for k in off):",
+  "replace": "        if shared and all(ref[k] == now[k] for k in shared):",
+  "suite": "backend",
+  "expect": "test_where_a_functions_automations_stand"
+ },
+ {
+  "name": "entities: every auto-save among the Version select's options (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if v.get(\"auto\") and v[\"id\"] != current:",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_the_version_select_makes_a_version_active"
+ },
+ {
+  "name": "entities: a person who isn't an administrator switches (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "    if user is None or (admin and not user.is_admin):",
+  "replace": "    if user is None:",
+  "suite": "backend",
+  "expect": "test_from_home_assistant_whole_or_refused_and_who_may"
+ },
+ {
+  "name": "entities: a function renamed keeps its device's old name (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "            elif dev.name != (want := self.views[label].device_name):",
+  "replace": "            elif False:",
+  "suite": "backend",
+  "expect": "test_a_hybrid_is_named_so_and_its_ids_stay_plain"
+ },
+ {
+  "name": "entities: the device of what isn't a function any more is kept (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "            if label not in self.views:\n                gone.append(dev.id)",
+  "replace": "            if label not in self.views:\n                pass",
+  "suite": "backend",
+  "expect": "test_a_hybrid_is_named_so_and_its_ids_stay_plain"
+ },
+ {
+  "name": "entities: the slow look moved later by a later ask (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "            if self._slow_due <= due:\n                return\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_they_follow_by_themselves"
+ },
+ {
+  "name": "entities: an edit said for a switch's own writes (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if was is not None and was != print_ and label not in self._switched:",
+  "replace": "        if was is not None and was != print_:",
+  "suite": "backend",
+  "expect": "test_the_version_select_makes_a_version_active"
+ },
+ {
+  "name": "entities: an entity id taken from the hybrid's name (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        self.entity_id = f\"{self.DOMAIN_OF}.{slugify(hub.views[label].name) or slugify(label)}_{key}\"",
+  "replace": "        self.entity_id = f\"{self.DOMAIN_OF}.{slugify(hub.views[label].device_name) or slugify(label)}_{key}\"",
+  "suite": "backend",
+  "expect": "test_a_new_function_gets_its_entities"
+ },
+ {
+  "name": "entities: what a switch's entities say isn't in its context (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "                self._ctx_for[label] = ctx",
+  "replace": "                pass",
+  "suite": "backend",
+  "expect": "test_a_switch_set_off_by_the_last_one_is_refused_and_not_said"
+ },
+ {
+  "name": "entities: the Changes event not in the switch's context (0.38.0)",
+  "file": "custom_components/functions_board/event.py",
+  "find": "            self.async_set_context(ctx)",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_a_switch_set_off_by_the_last_one_is_refused_and_not_said"
+ },
+ {
+  "name": "switch: the asker's context not remembered by the loop guard (0.38.0)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        if context is not None:\n            self._ctx.setdefault(label, deque(maxlen=LOOP_KEPT)).append(context.id)\n        try:",
+  "replace": "        try:",
+  "suite": "backend",
+  "expect": "test_a_switch_set_off_by_the_last_one_is_refused_and_not_said"
+ },
+ {
+  "name": "switch: a switch refused as a loop is said (0.38.0)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        if self.looped(label, context):\n            raise Refused(\"loop\", \"This switch was asked for by something the function's last switch set off, so it wasn't made\")\n        if context",
+  "replace": "        if self.looped(label, context):\n            changes.said(self.hass, label, changes.FAILED, code=\"loop\")\n            raise Refused(\"loop\", \"This switch was asked for by something the function's last switch set off, so it wasn't made\")\n        if context",
+  "suite": "backend",
+  "expect": "test_a_switch_set_off_by_the_last_one_is_refused_and_not_said"
+ },
+ {
+  "name": "switch: Pause from Home Assistant forgets who asked (0.38.0)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            self._set_paused(label, list(dict.fromkeys(back + off)), by)",
+  "replace": "            self._set_paused(label, list(dict.fromkeys(back + off)))",
+  "suite": "backend",
+  "expect": "test_pause_is_the_boards_pause"
+ },
+ {
+  "name": "switch: Resume turns on what was off before Pause too (0.38.0)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            back = [x for x in self.paused_list(label) if self.reader.is_on(x) is False]\n            err: Refused | None = None\n            if back:\n                try:\n                    await self.gw.action(\"automation\", \"turn_on\"",
+  "replace": "            back = [x for x in self.automations(label) if self.reader.is_on(x) is False]\n            err: Refused | None = None\n            if back:\n                try:\n                    await self.gw.action(\"automation\", \"turn_on\"",
+  "suite": "backend",
+  "expect": "test_pause_is_the_boards_pause"
+ },
+ {
+  "name": "websocket: a board's Pause not said for Home Assistant (0.38.0)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "    changes.paused_or_resumed(hass, label, was, layout, _user_name(connection))\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_the_boards_own_pause_is_said_too"
+ },
+ {
+  "name": "init: the entities turned off leave their devices (0.38.0)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "        board.gateway.own_devices_drop(entry.entry_id, devices)",
+  "replace": "        pass",
+  "suite": "backend",
+  "expect": "test_the_option_turns_them_all_off_and_on"
+ },
+ {
+  "name": "services: a dry run makes the version active (0.38.0)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    if data[\"dry_run\"]:",
+  "replace": "    if False:",
+  "suite": "backend",
+  "expect": "test_the_actions_answer_with_what_they_did"
+ },
+ {
+  "name": "diagnostics: the integration's own device ids anonymised as a home's (0.38.0)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "                if dom != DOMAIN:",
+  "replace": "                if True:",
+  "suite": "backend",
+  "expect": "test_anonymised_diagnostics_keep_shape_not_names"
+ },
+ {
+  "name": "entities: a function's device links nowhere (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "            configuration_url=f\"homeassistant://{PANEL_URL}/{label}\",",
+  "replace": "            configuration_url=f\"homeassistant://{PANEL_URL}\",",
+  "suite": "e2e-entities",
+  "expect": "its link opens its board"
+ },
+ {
+  "name": "entities: choosing a version from the select does nothing (0.38.0)",
+  "file": "custom_components/functions_board/select.py",
+  "find": "        await self.hub.make_active(self.label, vid, self._context)",
+  "replace": "        return",
+  "suite": "e2e-entities",
+  "expect": "makes a version active through the select"
  }
 ]

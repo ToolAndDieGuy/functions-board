@@ -85,5 +85,7 @@ MODE_FULL: Final = "full"
 CONF_CARD: Final = "card"
 # (0.37.1b4) what happens to the board's own data when the integration is deleted: kept (the default) or deleted
 CONF_ON_DELETE: Final = "on_delete"
+# (0.38.0, step 3) each function as a device with its entities, and the board's own (on unless turned off)
+CONF_ENTITIES: Final = "entities"
 ON_DELETE_KEEP: Final = "keep"
 ON_DELETE_DELETE: Final = "delete"
