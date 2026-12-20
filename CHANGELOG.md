@@ -19,6 +19,8 @@
   with nothing to undo. The board now reads it back: deleted, and it is an undo step like any other.
 - **Redo of deleting a function with an item,** with nothing changed, asked "changed since, somewhere else". The item
   Undo put back is no longer taken for something new.
+- **Template Studio:** a save that finished after you'd opened the studio again (or left it) took you off the new one,
+  back to the board. A save also takes less time to label its new helper.
 
 ## 0.37.1 (2026-12-19)
 

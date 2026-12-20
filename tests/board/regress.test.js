@@ -12302,6 +12302,38 @@ test('0.37.2 a function deleted with an item, undone and redone with nothing cha
   check('0.37.2 (R7) Redo with nothing changed doesn\'t ask (the item Undo put back is its own), and deletes the item once', !/changed since|somewhere else/i.test(told) && !fake.autos['2002'] && dels === 1, { told, dels });
   await ctx.close();
 });
+// (0.37.2) a real Home Assistant's CI: the studio opened again while the last save was still labelling its helper; that
+// save then took the person off the new one (its page went back to the board)
+test('0.37.2 Template Studio: a save that ends after the studio was opened again leaves the new one where it is', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
+  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
+  await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
+  await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
+  await fbq(page, '.twdlg [data-act="tw-state"][data-st="on"]').click();
+  await fbq(page, '.twdlg [data-act="tw-missing"][data-m="unavailable"]').click();
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio late save');
+  // the label's write held until released (as a slow Home Assistant would)
+  let release;
+  fake.gates = { 'config/entity_registry/update': new Promise((ok) => { release = ok; }) };
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => fake.calls.some((c) => c.kind === 'ws' && c.type === 'config/entity_registry/update') || null, 10000);
+  const first = await el(page, (b) => b._tsw);
+  await el(page, (b) => b._twOpen({ goal: 'logic' }));
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
+  release();
+  fake.gates = {};
+  await until(() => el(page, (b) => (b._recs.size === 0 && !b._busy) || null), 10000).catch(() => null);
+  await fake.idle(800);
+  const now = await el(page, (b) => ({ page: b._page && b._page.page, goal: b._tsw && b._tsw.goal, field: !!b._$.page.querySelector('.twdlg') }));
+  const made = fake.labels && [...fake.entities.values()].find((e) => /studio_late_save/.test(e.entity_id));
+  check('0.37.2 Template Studio: a save that ends after the studio was opened again leaves the new one where it is (the helper made and labelled all the same)', now.page === 'studio' && now.goal === 'logic' && now.field && !!made && (made.labels || []).length > 0, { now, made: made && made.labels, first: !!first });
+  await ctx.close();
+});
 test('0.37.1b5 Put back, read back: a look that failed and then differs says it differs', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

@@ -315,7 +315,7 @@ export const wizardPart = {
     // in it, so the column drawn again leaves a field being typed in, a picker and the preview as they are
     _twPage() {
       // (0.37.0) left without saving (Try in sandbox, another page, Back): what was being made is here again
-      const held = !this._tsw && this._twHeld;
+      const held = !this._tsw && this._twHeld && !this._twHeld.saved && this._twHeld;
       if (held) {
         this._twHeld = null;
         this._tsw = held;
@@ -1492,7 +1492,16 @@ export const wizardPart = {
       this._tsw = null;
       if (tw) tw.stopping = tw.pflow || tw.punsub || tw.plock ? this._twPreviewStop(false, tw) : null;
       // (0.37.0) something made and not saved is kept for coming back to (the page again, or the sandbox's back arrow)
-      if (tw && !tw.saved && (tw.mode === 'custom' ? (tw.customState || '').trim() : tw.spec)) this._twHeld = tw;
+      // (0.37.2) not one being saved: it isn't left unsaved (kept, it came back to be saved a second time)
+      if (tw && !tw.saved && !tw.busy && (tw.mode === 'custom' ? (tw.customState || '').trim() : tw.spec)) this._twHeld = tw;
+    },
+    // (0.37.2) a save done: to where the work was for, only while the studio showing is still this one. A save that ends
+    // after the studio was left, or opened again for something else, moves nothing: it took the person off the new
+    // one (a real Home Assistant's CI found it, the studio opened again while a helper was still being labelled)
+    _twDone(tw, label) {
+      tw.saved = true;
+      if (this._tsw === tw) return this._pageDone(label);
+      return null;
     },
 
     // ---- the person's answers
@@ -1997,8 +2006,7 @@ export const wizardPart = {
         }
         const madeEntry = tw.entryId ? null : entryId;
         this._store.changed('reg');
-        tw.saved = true;
-        this._pageDone(label);
+        this._twDone(tw, label);
         if (madeEntry) {
           // (0.22.0: recorded; Redo makes it again from the same answers, labels it and keeps its spec again)
           let madeId = entityId;
@@ -2045,8 +2053,7 @@ export const wizardPart = {
           const rec = this._rec();
           try { await this._bldLabel(found.entity_id, label, rec); } finally { this._keep(rec, { label, text: T('add_to_6', { id: found.entity_id, fnName: this._fnName(label) }) }); }
         }
-        tw.saved = true;
-        this._pageDone(label);
+        this._twDone(tw, label);
         this._toast(tw.yamlEdit ? T('tw_reloaded_ok', { id: found.entity_id }) : T('tw_found', { id: found.entity_id }));
       } catch (e) {
         tw.busy = false;
@@ -2080,8 +2087,7 @@ export const wizardPart = {
         // (0.37.1, N29) a step also when the save's answer never came
         try { await rec.saveConfig(dom, cfgId, cfg, { on: before }); } finally { this._keep(rec, { label, text: T('tw_step_auto', { name: autoName }), onUndo: () => { this._store.changed('cfg:'); }, onRedo: () => { this._store.changed('cfg:'); } }); }
         this._store.changed('cfg:');
-        tw.saved = true;
-        this._pageDone(label);
+        this._twDone(tw, label);
         const said = { condition: T('tw_added_condition', { name: autoName }), trigger: T('tw_added_trigger', { name: autoName }), wait: T('tw_added_wait', { name: autoName }), variable: T('tw_added_variable', { name: autoName, v: where.name }), replace: T('tw_added_replace', { name: autoName }) }[as];
         this._toast(said, [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {

@@ -10496,8 +10496,8 @@
  {
   "name": "studio: a saved helper is kept as if unsaved (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "        this._store.changed('reg');\n        tw.saved = true;\n",
-  "replace": "        this._store.changed('reg');\n",
+  "find": "      if (tw && !tw.saved && !tw.busy && (tw.mode === 'custom'",
+  "replace": "      if (tw && (tw.mode === 'custom'",
   "suite": "board-regress",
   "only": "0.37.0 Template Studio, mended",
   "expect": "a saved studio leaves nothing kept"
@@ -14462,5 +14462,14 @@
   "replace": "    for todo in [list(live.values())]:",
   "suite": "backend",
   "expect": "test_a_version_save_waiting_for_the_lock"
+ },
+ {
+  "name": "studio: a save that ends late moves the person off a studio opened since (0.37.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "      if (this._tsw === tw) return this._pageDone(label);",
+  "replace": "      return this._pageDone(label);",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 Template Studio",
+  "expect": "0.37.2 Template Studio: a save that ends after"
  }
 ]
