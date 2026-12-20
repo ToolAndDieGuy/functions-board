@@ -17,7 +17,7 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 
 # the suites about the engine's own commands: they get the commands as they are
-OWN_READS = {"test_ws_engine", "test_switch"}
+OWN_READS = {"test_ws_engine", "test_switching"}
 
 
 @pytest.fixture(autouse=True)

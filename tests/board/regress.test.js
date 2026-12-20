@@ -11843,10 +11843,10 @@ test('0.37.1 a third review: Replace says what it couldn\'t look through: a scen
 });
 
 // ---- 0.38.0: Versions are the integration's. It reads the function, saves it, plans what making a version active
-// would do, carries it out and reads it back (reader.py, switch.py, engine.py); the board asks, shows the plan in
+// would do, carries it out and reads it back (reader.py, switching.py, engine.py); the board asks, shows the plan in
 // its own words, sends the review's signature and the choices back, and words what comes back. The rules themselves
 // (who a saved piece is, what is held, what is parked, what is read back) are held on Home Assistant's own code in
-// tests/backend/test_switch.py and test_engine.py. Here: the screens.
+// tests/backend/test_switching.py and test_engine.py. Here: the screens.
 test('0.38.0 Make active: the integration\'s plan in the board\'s words; drawn up again when it differs at Go; done in part is a list, Check again asks the integration, and Undo goes to the automatic save', async ({ browser, fake }) => {
   const { ctx, page, garage, LEFT, STOP, edit, fresh, saveVer, resRows, active } = await verSetup(browser, fake);
   const aid = fake.states.get(LEFT).attributes.id, orig = fake.autos[aid].alias;

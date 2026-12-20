@@ -1,7 +1,7 @@
 """The put-back engine (0.38.0, engine.py): what was kept against what is there now as steps, carried out through a
 pretend gateway. It is the board's restore engine (frontend/lib/restore.js, 0.22.0 to 0.37.2) moved into the
 integration; these are its cases (tests/restore.test.js), carried over with it. On Home Assistant's own code the
-engine is held by test_switch.py and test_putback.py."""
+engine is held by test_switching.py and test_putback.py."""
 
 from __future__ import annotations
 

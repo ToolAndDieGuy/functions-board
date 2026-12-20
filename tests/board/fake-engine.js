@@ -1,7 +1,7 @@
 // The integration's engine as the fake Home Assistant answers for it (0.38.0).
 //
-// Since 0.38.0 the integration reads a function as a version itself, plans and makes it active (reader.py, switch.py,
-// engine.py), and the board asks it to. The rules are held on Home Assistant's own code (tests/backend/test_switch.py,
+// Since 0.38.0 the integration reads a function as a version itself, plans and makes it active (reader.py, switching.py,
+// engine.py), and the board asks it to. The rules are held on Home Assistant's own code (tests/backend/test_switching.py,
 // test_engine.py); this is only what a fake needs so the board's screens can be shown and clicked through: the same
 // commands, answers of the same shape (tests/e2e/contract.test.js holds them to the real integration's), and changes
 // made in the fake's own home through the fake's own ways (its config store, registries, helpers and actions), so

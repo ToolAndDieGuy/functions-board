@@ -1876,7 +1876,7 @@
  },
  {
   "name": "versions: Save over doesn't make it active",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "desc, expect_at, active=True)",
   "replace": "desc, expect_at, active=False)",
   "suite": "backend",
@@ -1884,7 +1884,7 @@
  },
  {
   "name": "versions: a backup on the way becomes the active one",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "make_active=not auto, before=before)",
   "replace": "make_active=True, before=before)",
   "suite": "backend",
@@ -13807,7 +13807,7 @@
  },
  {
   "name": "switch: nothing is saved before a switch (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "        if back is None and not plan[\"is_active\"]:",
   "replace": "        if False:",
   "suite": "backend",
@@ -13815,7 +13815,7 @@
  },
  {
   "name": "switch: a plan changed since the review is carried out (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "            if sig is not None and plan[\"sig\"] != sig:",
   "replace": "            if False:",
   "suite": "backend",
@@ -13823,7 +13823,7 @@
  },
  {
   "name": "switch: asked by Home Assistant, a switch that can't be whole is made in part (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "                if refuse:\n                    raise Refused(\"refused\", self.refusal_text(plan, refuse))",
   "replace": "                if False:\n                    raise Refused(\"refused\", self.refusal_text(plan, refuse))",
   "suite": "backend",
@@ -13831,7 +13831,7 @@
  },
  {
   "name": "switch: a switch asked for by what its last switch set off is made (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "        if self.looped(label, context):",
   "replace": "        if False:",
   "suite": "backend",
@@ -13839,7 +13839,7 @@
  },
  {
   "name": "switch: what is shared is parked or deleted like anything added (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "            if why:\n                shared.append({\"k\": k, \"why\": why})\n                continue",
   "replace": "            if False:\n                shared.append({\"k\": k, \"why\": why})\n                continue",
   "suite": "backend",
@@ -13847,7 +13847,7 @@
  },
  {
   "name": "switch: what a version doesn't have is deleted unless asked otherwise (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "        default = extra if extra in EXTRA_CHOICES else plan[\"extra_default\"]",
   "replace": "        default = EXTRA_DELETE",
   "suite": "backend",
@@ -13855,7 +13855,7 @@
  },
  {
   "name": "switch: a parked automation is left on (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "        if entity_id.startswith(\"automation.\") and self.reader.is_on(entity_id) is not False:",
   "replace": "        if False:",
   "suite": "backend",
@@ -13863,7 +13863,7 @@
  },
  {
   "name": "switch: a helper set up through a form is deleted when asked (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "                if act == EXTRA_DELETE and EXTRA_DELETE not in (plan[\"allowed\"].get(k) or ()):",
   "replace": "                if False:",
   "suite": "backend",
@@ -13871,7 +13871,7 @@
  },
  {
   "name": "switch: something added since is deleted though it changed since the review (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "                left, e = await self._extra_still(k, plan[\"extra\"].get(k), True)",
   "replace": "                left, e = None, self.reader.ent(k)",
   "suite": "backend",
@@ -13879,7 +13879,7 @@
  },
  {
   "name": "switch: a version is noted active though not all of it was read back so (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "        failed = [r for r in rows if r[\"state\"] in (\"not\", \"held\", \"unknown\")]",
   "replace": "        failed = []",
   "suite": "backend",
@@ -13887,7 +13887,7 @@
  },
  {
   "name": "switch: read back once, a state that follows a moment later is a failure (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "        for i in range(SETTLE_TRIES if settle else 1):",
   "replace": "        for i in range(1):",
   "suite": "backend",
@@ -13895,7 +13895,7 @@
  },
  {
   "name": "switch: what names an entity id taken since is written (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "                if names:\n                    holds[k] = names",
   "replace": "                if False:\n                    holds[k] = names",
   "suite": "backend",
@@ -13903,7 +13903,7 @@
  },
  {
   "name": "switch: a value is put back on a helper something changes by now (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "            if not uses.complete or uses.changed_by(live):\n                p[\"value_left\"].append(k)",
   "replace": "            if False:\n                p[\"value_left\"].append(k)",
   "suite": "backend",
@@ -13911,7 +13911,7 @@
  },
  {
   "name": "switch: a replaced device isn't swapped in (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "            cfg = swap_devices(it[\"cfg\"], devmap)",
   "replace": "            cfg = it[\"cfg\"]",
   "suite": "backend",
@@ -13919,7 +13919,7 @@
  },
  {
   "name": "switch: a piece set up in YAML is planned to be written (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "            if it.get(\"yaml\") or it.get(\"cfg\") is None or (not it.get(\"id\") and dom in (\"automation\", \"script\")):",
   "replace": "            if it.get(\"cfg\") is None:",
   "suite": "backend",
@@ -13927,7 +13927,7 @@
  },
  {
   "name": "switch: on and off only needs Full manager (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "            self.gw.ready(\"organise\" if onoff_only else \"full\")",
   "replace": "            self.gw.ready(\"full\")",
   "suite": "backend",
@@ -13935,7 +13935,7 @@
  },
  {
   "name": "switch: a kept copy is put over what is there again (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "            if there is not None:\n                raise Refused(\"taken\", \"Something is there under its id again",
   "replace": "            if False:\n                raise Refused(\"taken\", \"Something is there under its id again",
   "suite": "backend",
@@ -13943,7 +13943,7 @@
  },
  {
   "name": "switch: a helper made again from its copy has no value (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "                    if dom in VALUE_ACTIONS and state not in (None, \"unavailable\", \"unknown\"):",
   "replace": "                    if False:",
   "suite": "backend",
@@ -13951,7 +13951,7 @@
  },
  {
   "name": "switch: an automation made again from its copy comes back on (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "                    if dom == \"automation\" and rec.get(\"on\") is False:",
   "replace": "                    if False:",
   "suite": "backend",
@@ -14497,7 +14497,7 @@
  },
  {
   "name": "switch: a place left over from a box that is gone counts as another layout (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "        c[\"nodes\"] = {k: v for k, v in (c.get(\"nodes\") or {}).items() if k in keys or k.startswith(\"tool:\")} if isinstance(c.get(\"nodes\"), dict) else c.get(\"nodes\")\n",
   "replace": "",
   "suite": "backend",
@@ -14505,7 +14505,7 @@
  },
  {
   "name": "switch: the layout isn't part of which version a function is (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "if full is not None and layout_key((full.get(\"snapshot\") or {}).get(\"layout\"), keys) == mine:",
   "replace": "if full is not None:",
   "suite": "backend",
@@ -14521,7 +14521,7 @@
  },
  {
   "name": "switch: the automatic save answers without its number (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "back = {k: saved.get(k) for k in (\"id\", \"name\", \"auto\", \"n\", \"before\")}",
   "replace": "back = {k: saved.get(k) for k in (\"id\", \"name\", \"auto\")}",
   "suite": "backend",
@@ -14529,7 +14529,7 @@
  },
  {
   "name": "switch: a tab isn't told what only its version has (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "            \"only\": only,\n",
   "replace": "            \"only\": [],\n",
   "suite": "backend",
@@ -14537,7 +14537,7 @@
  },
  {
   "name": "switch: a YAML piece with no id is copied to move it (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "            raise Refused(\"no_id\", \"It has no id, so Home Assistant couldn't keep it as the same automation: give it an id in your YAML first\")\n",
   "replace": "            pass\n",
   "suite": "backend",
@@ -14545,7 +14545,7 @@
  },
  {
   "name": "switch: a copy is made again while the YAML one still runs (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "if kind in (\"automation\", \"script\") and rec.get(\"entity_id\") and self.reader.live_config(kind, rec[\"entity_id\"]) is not None:",
   "replace": "if False:",
   "suite": "backend",
@@ -14553,7 +14553,7 @@
  },
  {
   "name": "switch: a renamed function's parking label keeps its old name (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "        if event.data.get(\"action\") != \"update\" or not isinstance(label, str)",
   "replace": "        if True or not isinstance(label, str)",
   "suite": "backend",
@@ -14577,7 +14577,7 @@
  },
  {
   "name": "switch: an automation is turned on before what was saved is what runs (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "        await self._landed(res[\"wrote\"], target)",
   "replace": "        pass",
   "suite": "backend",
@@ -14844,7 +14844,7 @@
  },
  {
   "name": "switch: Undo of a delete puts back the old label ids, not the new (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "                    \"labels\": [x for x in (ids.get(lab, lab) for lab in ent.get(\"labels\") or [])",
   "replace": "                    \"labels\": [x for x in (lab for lab in ent.get(\"labels\") or [])",
   "suite": "backend",
@@ -14852,7 +14852,7 @@
  },
  {
   "name": "switch: a form helper deleted with no copy of its settings (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "        if e.get(\"config_entry_id\") in entries:",
   "replace": "        if False:",
   "suite": "backend",
@@ -14860,7 +14860,7 @@
  },
  {
   "name": "switch: a deleted item made again without its registry settings (0.38.0)",
-  "file": "custom_components/functions_board/switch.py",
+  "file": "custom_components/functions_board/switching.py",
   "find": "                    **{f: ent.get(f) for f in (\"entity_id\", \"platform\", \"unique_id\", \"name\", \"icon\", \"area_id\")},",
   "replace": "                    **{f: ent.get(f) for f in (\"entity_id\", \"platform\", \"unique_id\")},",
   "suite": "backend",

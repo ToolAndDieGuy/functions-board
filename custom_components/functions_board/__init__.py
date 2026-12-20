@@ -42,7 +42,7 @@ from .reader import Reader
 from .snapshots import Snapshots
 from .storage import Kept, remove_all
 from .putback import PutBack
-from .switch import Switch
+from .switching import Switch
 from .tplwatch import TemplateWatch
 from .versions import Versions
 from .const import (
@@ -123,7 +123,7 @@ class BoardData:
     version: str | None = None
     # (0.38.0) the Python write gateway: the one place this side changes Home Assistant (gateway.py)
     gateway: Gateway | None = None
-    # (0.38.0) what the engine deletes, it keeps (kept.py); the strict reader (reader.py); versions on the engine (switch.py)
+    # (0.38.0) what the engine deletes, it keeps (kept.py); the strict reader (reader.py); versions on the engine (switching.py)
     kept: KeptItems | None = None
     reader: Reader | None = None
     switch: Switch | None = None
