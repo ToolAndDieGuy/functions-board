@@ -12302,6 +12302,116 @@ test('0.37.2 a function deleted with an item, undone and redone with nothing cha
   check('0.37.2 (R7) Redo with nothing changed doesn\'t ask (the item Undo put back is its own), and deletes the item once', !/changed since|somewhere else/i.test(told) && !fake.autos['2002'] && dels === 1, { told, dels });
   await ctx.close();
 });
+// (0.37.2, a recheck of the review's fixes) edits from another board or Home Assistant itself while Undo or Redo runs
+const chkNamed = (name) => ({ id: 'c1', name, at: 0, items: [], steps: [{ op: 'next' }], answers: [], start: { 'cover.garage_door': { state: 'closed', attributes: {} } }, expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] });
+test('0.37.2 Undo again after part of it stopped keeps a check changed on another board meanwhile (F1)', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const label = await openFn(page, /garage/i);
+  await fake.ws({ type: 'functions_board/set_checks', label, checks: [chkNamed('Original')], client: 'another' });
+  await until(() => el(page, (b, l) => b._checksOf(l).some((c) => c.name === 'Original') || null, label), 8000);
+  await delGarage(page, label, GLO, true);
+  await until(() => !fake.autos['2002'] || null, 8000);
+  page.allowFail = [/automation\/config/];
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'api' && m.method === 'POST' && m.path === GLO_PATH, times: 1 }];
+  await el(page, (b) => b._undo());
+  await fake.idle(500);
+  fake.faults = [];
+  await new Promise((ok) => setTimeout(ok, 1500));
+  await fake.ws({ type: 'functions_board/set_checks', label, checks: [chkNamed('Second editor')], client: 'another' });
+  await until(() => el(page, (b, l) => b._checksOf(l).some((c) => c.name === 'Second editor') || null, label), 8000);
+  await el(page, (b) => b._undo());
+  await until(() => fake.autos['2002'] || null, 8000);
+  await new Promise((ok) => setTimeout(ok, 2000));
+  const names = await el(page, (b, l) => b._checksOf(l).map((c) => c.name), label);
+  check('0.37.2 (F1) Undo again finishes the item and keeps the check changed on another board between the two (it put the old one back)', !!fake.autos['2002'] && names.join() === 'Second editor' && (fake.checks[label] || []).map((c) => c.name).join() === 'Second editor', { names, stored: fake.checks[label] });
+  await el(page, (b) => b._redo());
+  await new Promise((ok) => setTimeout(ok, 1500));
+  const told = await toastOf(page);
+  check('0.37.2 (F1) ... and Redo after it still sees that change (it asks rather than delete the check)', /changed since|somewhere else/i.test(told) && (fake.checks[label] || []).some((c) => c.name === 'Second editor'), told);
+  await ctx.close();
+});
+for (const how of ['swap', 'add']) test(`0.37.2 Undo of a function's delete, the registry changed while it runs (${how}): the label goes to the one that had it, with what it has then (F2)`, async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const label = await openFn(page, /garage/i);
+  await delGarage(page, label, null, true);
+  await until(() => !fake.labels.some((l) => l.label_id === label) || null, 8000);
+  const old = fake.ws.bind(fake);
+  let made = false, sawList = false, ran = false;
+  fake.ws = async (m) => {
+    if (made && m.type === 'config/entity_registry/list') sawList = true;
+    if (sawList && !ran && m.type === 'config/device_registry/list') {
+      ran = true;
+      if (how === 'swap') {
+        await old({ type: 'config/entity_registry/update', entity_id: GLO, new_entity_id: GLO + '_moved' });
+        await fake.api('POST', 'config/automation/config/other', { alias: 'Garage left open', triggers: [], conditions: [], actions: [] });
+      } else await old({ type: 'config/entity_registry/update', entity_id: GLO, labels: ['morning'] });
+    }
+    const r = await old(m);
+    if (m.type === 'config/label_registry/create') made = true;
+    return r;
+  };
+  await el(page, (b) => b._undo());
+  const back = await until(() => (fake.labels.find((l) => l.name === 'Garage') || {}).label_id || null, 8000);
+  await fake.idle(800);
+  fake.ws = old;
+  if (how === 'swap') {
+    const moved = fake.entities.get(GLO + '_moved') || {}, other = fake.entities.get(GLO) || {};
+    check('0.37.2 (F2) renamed while Undo ran, another made under its old id: the label goes to the one that had it, not the other', ran && (moved.labels || []).includes(back) && !(other.labels || []).includes(back), { ran, moved: moved.labels, other: other.labels });
+  } else {
+    const e = fake.entities.get(GLO) || {};
+    check('0.37.2 (F2) a label given while Undo ran is kept beside the one put back', ran && (e.labels || []).includes(back) && (e.labels || []).includes('morning'), { ran, labels: e.labels });
+  }
+  await ctx.close();
+});
+test('0.37.2 a check saved on another board while Redo runs is kept, and the function only leaves the list (F3)', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const label = await openFn(page, /garage/i);
+  await delGarage(page, label, null, false);
+  await until(() => !fake.labels.some((l) => l.label_id === label) || null, 8000);
+  await el(page, (b) => b._undo());
+  const back = await until(() => (fake.labels.find((l) => l.name === 'Garage') || {}).label_id || null, 8000);
+  await new Promise((ok) => setTimeout(ok, 1800));
+  const old = fake.ws.bind(fake);
+  let active = true;
+  fake.ws = async (m) => {
+    if (active && m.type === 'config/label_registry/delete') {
+      active = false;
+      await old({ type: 'functions_board/set_checks', label: back, checks: [chkNamed('Second editor')], client: 'another' });
+      await new Promise((ok) => setTimeout(ok, 1400));
+    }
+    return old(m);
+  };
+  await el(page, (b) => b._redo());
+  await new Promise((ok) => setTimeout(ok, 2400));
+  fake.ws = old;
+  const st = await tops(page), told = await toastOf(page);
+  check('0.37.2 (F3) Redo done in Home Assistant, the check saved meanwhile kept (stored and on the board), the function off the list, and said', !active && !st.fns.includes(back) && (fake.checks[back] || []).some((c) => c.name === 'Second editor') && /kept/.test(told), { st, told, stored: fake.checks[back] });
+  await el(page, (b) => b._undo());
+  await until(() => el(page, (b, l) => b._data.functions.includes(l) || null, back), 8000).catch(() => null);
+  check('0.37.2 (F3) ... Undo brings the function back with the check kept', (await el(page, (b, l) => b._checksOf(l).map((c) => c.name).join(), back)) === 'Second editor', null);
+  await ctx.close();
+});
+test('0.37.2 Redo of a function\'s delete whose label delete got no answer: read back, done (F4)', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const label = await openFn(page, /garage/i);
+  await delGarage(page, label, null, true);
+  await until(() => !fake.labels.some((l) => l.label_id === label) || null, 8000);
+  await el(page, (b) => b._undo());
+  const back = await until(() => (fake.labels.find((l) => l.name === 'Garage') || {}).label_id || null, 8000);
+  await fake.idle(500);
+  page.allowFail = [/label_registry\/delete/];
+  fake.faults = [{ how: 'lost', on: (k, m) => k === 'ws' && m.type === 'config/label_registry/delete', times: 1 }];
+  await el(page, (b) => b._redo());
+  await fake.idle(800);
+  fake.faults = [];
+  const st = await tops(page);
+  check('0.37.2 (F4) the label\'s delete answered with nothing during Redo, and it is gone: Redo is done (the function off the list, the category gone too, the step back in Undo)', !fake.labels.some((l) => l.label_id === back) && !st.fns.includes(back) && !((fake.categories.automation || []).some((c) => c.name === 'Garage')) && /Delete Garage/.test(st.undo || ''), st);
+  await ctx.close();
+});
 // (0.37.2) a real Home Assistant's CI: the studio opened again while the last save was still labelling its helper; that
 // save then took the person off the new one (its page went back to the board)
 test('0.37.2 Template Studio: a save that ends after the studio was opened again leaves the new one where it is', async ({ browser, fake }) => {

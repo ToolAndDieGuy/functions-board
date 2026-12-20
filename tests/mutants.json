@@ -14471,5 +14471,41 @@
   "suite": "board-regress",
   "only": "0\\.37\\.2 Template Studio",
   "expect": "0.37.2 Template Studio: a save that ends after"
+ },
+ {
+  "name": "board: Undo again takes a newer edit for what it put back (0.37.2, F1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          if (!boardBack) { put(); restored = ownNow(); boardBack = true; }",
+  "replace": "          { put(); restored = ownNow(); boardBack = true; }",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 Undo again after part",
+  "expect": "0.37.2 \\(F1\\) \\.\\.\\. and Redo after it"
+ },
+ {
+  "name": "recorder: a holder written from the list read before, not read again (0.37.2, F2)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "            const e = seen ? await this._fresh(r, x, regKey(r, seen)) : null;",
+  "replace": "            const e = seen;",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 Undo of a function.s delete, the registry",
+  "expect": "0.37.2 \\(F2\\)"
+ },
+ {
+  "name": "board: Redo clears the board's own data changed while it ran (0.37.2, F3)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          if (restored != null && ownNow() !== restored) {",
+  "replace": "          if (false) {",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 a check saved on another board while Redo",
+  "expect": "0.37.2 \\(F3\\) Redo done"
+ },
+ {
+  "name": "recorder: Redo's delete with no answer isn't read back (0.37.2, F4)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "        return this._redoDeleted(s, () => this.w.registry('label', 'delete', { label_id: cur() }), () => this._entry('label', { label_id: cur() }), `label \"${fields.name || lid}\"`);",
+  "replace": "        return this.w.registry('label', 'delete', { label_id: cur() });",
+  "suite": "board-regress",
+  "only": "0\\.37\\.2 Redo of a function.s delete whose",
+  "expect": "0.37.2 \\(F4\\)"
  }
 ]
