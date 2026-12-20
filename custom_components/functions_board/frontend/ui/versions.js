@@ -3,7 +3,7 @@ import { VER_DOMAINS, btn, canon, cleanLayout, dialog, dialogFoot, dialogOpen, d
 export const versionsPart = {
     /* ======================================================================================================
        part: versions: saved versions: the drawer, a version's tab, comparing, making one active. Owns _verPending,
-       _verUrlDone, _verSnaps, _verDelPlan, _verCmp, _verDn, _verDnGen, _verOnDrawn, _verKeyed (PARTS): only its own
+       _verUrlDone, _verSnaps, _verDelPlan, _verCmp, _verDn, _verDnGen, _verOnDrawn, _verKeyed, _verBusy (PARTS): only its own
        methods use them; the other parts ask its methods.
        (0.38.0) The integration reads a function as a version, plans what making one active would do, carries it out
        and reads it back (reader.py, switch.py, engine.py). This part asks and shows: it reads no config to decide
@@ -561,6 +561,8 @@ export const versionsPart = {
     _verRestoreDlg() {
       const p = this._verPending, { v, plan } = p, snap = v.snapshot || {}, m = this._$.modal;
       const raw = (k) => (plan.names && plan.names[k]) || (snap.items && snap.items[k] && snap.items[k].name) || this._boxName(k), nm = (k) => esc(raw(k));
+      // (where a saved piece is now: another entity id since, as the plan says)
+      const liveOf = (k) => (plan.moved && plan.moved[k]) || k;
       const some = (ks) => ks.slice(0, 8).map(nm).join(', ') + (ks.length > 8 ? ' …' : '');
       const line = (ks, text) => (ks.length ? `<li>${text} <span class="muted">${some(ks)}</span></li>` : '');
       const warn = (cls, parts) => { const t = parts.filter(Boolean); return t.length ? `<div class="dwarn ${cls}"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${t.join(' ')}</span></div>` : ''; };
@@ -595,6 +597,8 @@ export const versionsPart = {
           plan.entry_gone.length ? P('ver_p_entry_gone', plan.entry_gone.length, { list: names(plan.entry_gone) }) : '',
           notWhole ? T('ver_p_taken_end') : ''])
         + warn('vyaml', [plan.yaml_differs.length ? P('ver_p_yaml_differs', plan.yaml_differs.length, { list: names(plan.yaml_differs) }) : ''])
+        // (the way out of YAML, for each: a copy kept, the person takes it out of their file, made again from the copy)
+        + (plan.yaml_differs.length ? `<div class="vymoves">${plan.yaml_differs.map((k) => btn({ kind: 'text', act: 'yaml-move', icon: 'mdi:file-move-outline', text: T('ym_offer', { name: raw(k) }), data: { id: liveOf(k), fn: p.label } })).join('')}</div>` : '')
         + warn('vnr', [nr ? esc(T('ver_warn_nodered', { flows: (nr.flows || []).join(', ') })) : '', nr && nr.changed ? T('ver_warn_nodered_changed') : ''])
         + warn('vbp', [bps.length ? P('ver_warn_bp', bps.length, { list: names(bps) }) : ''])
         + (plan.value_left.length ? `<div class="hint vvalleft">${P('ver_p_value_left', plan.value_left.length, { list: names(plan.value_left) })}</div>` : '')
@@ -717,10 +721,6 @@ export const versionsPart = {
       if (!(this._ver && this._ver.label === label)) await this._open(label, true);
       if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions();
       if (d.ok && !d.onoff_only) this._toast(T('ver_switched_elsewhere', { fnName: this._fnName(label) }));
-    },
-    // ... something parked, put back or kept: the lists that show them are read again
-    _parkedHeard(d) {
-      if (this._dw.state && this._dw.state.mode === 'versions' && d && d.label === this._data.ui.current) this._renderVersions(true);
     },
     _restoreFn(lid) {
       if (!this._data.functions.includes(lid)) this._data.functions.push(lid);

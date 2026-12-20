@@ -65,7 +65,7 @@ export const diagnosticsPart = {
       try {
         const msg = { type: 'functions_board/diagnostics', anonymise };
         if (label && (snap || vids.length)) msg.label = label;
-        if (label && snap) msg.snapshot = await this._verSnapshot(label);
+        if (label && snap) msg.snapshot = (await this._verNow(label)).snapshot;
         // for YAML, a helper set up in YAML is read back from its state (the snapshot's own has no settings for one)
         if (yaml) Object.entries(msg.snapshot.items).forEach(([k, it]) => { if (it.yaml && !it.cfg && it.dom !== 'automation' && it.dom !== 'script') { const cfg = helperFromState(it.dom, this._hass.states[k]); if (cfg) it.cfg = cfg; } });
         if (vids.length) msg.version_ids = vids;

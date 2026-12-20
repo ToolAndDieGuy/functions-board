@@ -366,9 +366,12 @@ export function findAttrIssues(refs, seen, ctx) {
 // (`res`, as ui/health.js keeps it). `tpl` is null until the templates have been read (slow: only on the page), and
 // `logic` counts the attribute findings only once the history has been read. Home's card and the page's tabs both
 // count with this, so they can't disagree.
-export const HEALTH_TABS = ['conf', 'logic', 'tpl', 'gone', 'orph', 'cfg', 'runs'];
+export const HEALTH_TABS = ['conf', 'logic', 'tpl', 'gone', 'orph', 'cfg', 'runs', 'park'];
 // each section's word in the page's address (/-/health/conflicts): what a link or a bookmark carries, so never renamed
-export const HEALTH_ADDR = { conf: 'conflicts', logic: 'steps', tpl: 'templates', gone: 'gone', orph: 'unused', cfg: 'configuration', runs: 'runs' };
+export const HEALTH_ADDR = { conf: 'conflicts', logic: 'steps', tpl: 'templates', gone: 'gone', orph: 'unused', cfg: 'configuration', runs: 'runs', park: 'parked' };
+// (0.38.0) a parked piece worth a look: no saved version has it (nothing will put it back), or it is an automation
+// that is on (parked means off: someone turned it on, and it runs outside any function)
+export const parkedFlag = (p) => (!p ? null : !(p.versions || []).length ? 'orphan' : p.running ? 'running' : null);
 export const healthTabOf = (word) => HEALTH_TABS.find((k) => HEALTH_ADDR[k] === word) || null;
 export function healthCounts(res) {
   const r = res || {}, len = (x) => (Array.isArray(x) ? x.length : 0);
@@ -380,6 +383,8 @@ export function healthCounts(res) {
     orph: len(r.orphans) + len(r.blueprints),
     cfg: len(r.config) + len(r.broken),
     runs: len(r.runs),
+    // (0.38.0) parked pieces worth a look; not read yet is not counted (null, never 0)
+    park: r.parked ? len((r.parked.parked || []).filter((p) => parkedFlag(p))) : null,
     // (0.37.0) templates not true in a while, alone: Home's light look counts these before the traps are read
     truth: r.truth ? len(r.truth.list) : null,
   };

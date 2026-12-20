@@ -30,7 +30,7 @@ export const PARTS = {
   functions: {
     owns: ['_watch', '_fnIcon', '_fnColor'],
     offers: ['_captureMatch', '_captured', '_deleteFnDialog', '_deleteGo', '_deleteItemDialog', '_deleteItems',
-      '_endCapture', '_fnModal', '_hideFunction', '_isWatched', '_label', '_labelMany', '_labelNow', '_resumeCapture', '_rewatch',
+      '_endCapture', '_fnModal', '_hideFunction', '_isWatched', '_label', '_labelMany', '_resumeCapture', '_rewatch',
       '_saveFn', '_takeOff'],
   },
   manager: {
@@ -80,9 +80,9 @@ export const PARTS = {
     offers: ['_twClosed', '_twCx', '_twCxRun', '_twFromHelper', '_twOpen', '_twRead'],
   },
   versions: {
-    owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp', '_verDn', '_verDnGen', '_verOnDrawn'],
-    offers: ['_openVersions', '_renderVersions', '_renderVtabs', '_restoreFn', '_verCfg', '_verFromUrl', '_verList',
-      '_verListAll', '_verMembers', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_verSnapshot', '_verWhen',
+    owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp', '_verDn', '_verDnGen', '_verOnDrawn', '_verKeyed', '_verBusy'],
+    offers: ['_engWhy', '_openVersions', '_renderVersions', '_renderVtabs', '_restoreFn', '_switchHeard', '_verCfg', '_verFromUrl', '_verList',
+      '_verListAll', '_verMembers', '_verName', '_verNow', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_verWhen',
       '_vert'],
   },
   nodered: {
@@ -108,8 +108,7 @@ export const PARTS = {
   },
   health: {
     owns: ['_hh', '_hhSum', '_hhSumBusy', '_hhTrueKept', '_hhTrueBusy'],
-    offers: ['_hhPrime', '_hhRunLine', '_hhRunOf', '_hhStale', '_hhSummary', '_hhTruePrime', '_hhTrueProbHtml',
-      '_hhTrueTheirs'],
+    offers: ['_hhDraw', '_hhPrime', '_hhRunLine', '_hhRunOf', '_hhStale', '_hhSummary', '_hhTruePrime', '_hhTrueProbHtml', '_hhTrueTheirs'],
   },
   cause: {
     owns: ['_cz'],
@@ -124,6 +123,10 @@ export const PARTS = {
   labels: {
     owns: ['_lm'],
     offers: [],
+  },
+  parked: {
+    owns: ['_pk'],
+    offers: ['_parkedHealthSec', '_parkedHeard', '_parkedKnown', '_parkedPrime', '_parkedProbHtml', '_parkedRead'],
   },
   home: {
     owns: ['_loose'],
@@ -159,14 +162,14 @@ export const CORE = {
     '_liveConfig', '_liveLayout', '_liveOf', '_loadRegistries', '_logicIds', '_lookedMissed', '_memRow', '_menu',
     '_menuAt', '_mkNode', '_mode', '_modeModal', '_moreInfo', '_nameClash', '_nameOf', '_noLabelWhy', '_nodeActs',
     '_nodeMoreItems', '_onDo', '_onNow', '_onOff', '_onRefDrop', '_open', '_openDrawer', '_openHeight', '_openItem',
-    '_openTraces', '_openWidth', '_ownerCfg', '_pageDone', '_pageRefresh', '_pageSync', '_pageToBoard', '_place',
-    '_placeUndo', '_prefill', '_promise', '_put', '_reachPrep', '_reached', '_readStoredConfig', '_rec',
+    '_openTraces', '_openWidth', '_ownerCfg', '_pageDone', '_pageRefresh', '_pageSync', '_pageToBoard', '_parkedFor',
+    '_place', '_placeUndo', '_prefill', '_promise', '_put', '_reachPrep', '_reached', '_readStoredConfig', '_rec',
     '_refreshStates', '_regNow', '_render', '_renderHeader', '_renderLegend', '_renderNodebar', '_renderRaw',
-    '_resolveTargets', '_runFnDelete', '_runItemDelete', '_save', '_saveTool', '_saveView', '_scopeOf',
-    '_scriptFields', '_select', '_selectFrame', '_setChecks', '_setEmpty', '_setFlt', '_setShow', '_sharedWhy',
-    '_showBox', '_showPage', '_snap', '_snapFresh', '_snapFreshNote', '_stOf', '_stateHints', '_status', '_stepText',
-    '_suggestName', '_syncTools', '_tagOf', '_targetEntities', '_toast', '_undo', '_undoThis', '_usesRead', '_valsOf',
-    '_viewFor', '_visEdges', '_visibleKeys', '_ws', '_yamlWarn'],
+    '_resolveTargets', '_runFnDelete', '_runItemDelete', '_save', '_saveTool', '_saveView', '_savedNow', '_scopeOf',
+    '_scriptFields', '_select', '_selectFrame', '_setChecks', '_setEmpty', '_setFlt', '_setShow', '_sharedNow',
+    '_sharedWhy', '_showBox', '_showPage', '_snap', '_snapFresh', '_snapFreshNote', '_stOf', '_stateHints', '_status',
+    '_stepText', '_suggestName', '_syncTools', '_tagOf', '_targetEntities', '_toast', '_undo', '_undoThis',
+    '_usesRead', '_valsOf', '_viewFor', '_visEdges', '_visibleKeys', '_ws', '_yamlWarn'],
 };
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
@@ -219,6 +222,7 @@ export const USES = {
     manager: ['_pickIcon'],
     nodered: ['_nodered', '_nrBack', '_nrNodes', '_nrState', '_nrTheirs', '_openNodeRed'],
     outline: ['_olApply', '_olFit', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch'],
+    parked: ['_parkedHeard'],
     problems: ['_applyCheckProblems', '_checkCompact', '_checkName', '_checksSoon', '_clearCheckRes', '_noteProblems',
       '_openProblems', '_probChip', '_probCtx', '_probSig', '_probTitle', '_renderChecks', '_scanProblems',
       '_splitProbs'],
@@ -231,8 +235,8 @@ export const USES = {
       '_testConds', '_testCondsSoon', '_testDialog', '_toolHTML', '_toolNodes', '_watchDrawer', '_watchModal',
       '_watching'],
     tune: ['_canTune', '_openTune', '_tuneDraw', '_tuneHolds', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh'],
-    versions: ['_openVersions', '_renderVersions', '_renderVtabs', '_verCfg', '_verFromUrl', '_verListAll',
-      '_verMembers', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_vert'],
+    versions: ['_openVersions', '_renderVersions', '_renderVtabs', '_switchHeard', '_verCfg', '_verFromUrl',
+      '_verListAll', '_verMembers', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_vert'],
     wizard: ['_twClosed'],
   },
   debug: {
@@ -248,7 +252,7 @@ export const USES = {
   diagnostics: {
     core: ['_closeModal', '_full', '_promise', '_toast', '_ws'],
     list: ['_fnName'],
-    versions: ['_verList', '_verSnapshot', '_verWhen'],
+    versions: ['_verList', '_verNow', '_verWhen'],
   },
   explain: {
     core: ['_closeMenu', '_closeModal', '_ensureSelector', '_fetchConfig', '_full', '_nameOf', '_put', '_renderRaw',
@@ -271,12 +275,14 @@ export const USES = {
       '_pageRefresh', '_pageToBoard', '_put', '_reached', '_save', '_showPage', '_toast', '_usesRead', '_ws'],
     explain: ['_txOpen'],
     list: ['_findGo', '_fnName', '_renderList'],
+    parked: ['_parkedHealthSec', '_parkedKnown', '_parkedRead'],
     problems: ['_conflictText', '_openProblems', '_probCtx', '_probText', '_runChecks'],
     snaps: ['_snapWhen'],
   },
   home: {
     core: ['_canLabel', '_checksOf', '_closeMenu', '_countText', '_fnsOfKey', '_liveConfig', '_loadRegistries',
-      '_logicIds', '_menu', '_nameOf', '_onOff', '_open', '_pageRefresh', '_put', '_tagOf', '_toast', '_undo'],
+      '_logicIds', '_menu', '_nameOf', '_onOff', '_open', '_pageRefresh', '_parkedFor', '_put', '_tagOf', '_toast',
+      '_undo'],
     functions: ['_labelMany'],
     health: ['_hhPrime', '_hhRunLine', '_hhRunOf', '_hhStale', '_hhSummary'],
     list: ['_fnName', '_renderList'],
@@ -299,7 +305,7 @@ export const USES = {
       '_nameOf', '_open', '_put', '_rec', '_save', '_showPage', '_snapFresh', '_snapFreshNote', '_toast', '_undo',
       '_usesRead', '_ws'],
     functions: ['_takeOff'],
-    list: ['_renderList'],
+    list: ['_fnName', '_renderList'],
   },
   list: {
     core: ['_centerOn', '_closeDrawer', '_closeMenu', '_closeModal', '_countText', '_full', '_loadRegistries',
@@ -329,6 +335,13 @@ export const USES = {
     inspector: ['_inspFocus', '_inspFollow'],
     problems: ['_probTitle'],
   },
+  parked: {
+    core: ['_client', '_fnsOfKey', '_full', '_nameOf', '_parkedFor', '_put', '_toast', '_ws'],
+    health: ['_hhDraw'],
+    list: ['_fnName'],
+    problems: ['_openProblems'],
+    versions: ['_engWhy', '_verName'],
+  },
   problems: {
     core: ['_applyView', '_boxName', '_centerOn', '_checksOf', '_closeDrawer', '_closeModal', '_drawEdges',
       '_expText', '_fetchConfig', '_fit', '_fitLitbar', '_fmtState', '_fnConflicts', '_followRules', '_haRunning',
@@ -339,6 +352,7 @@ export const USES = {
     inspector: ['_checksDraw', '_checksHtml', '_inspFnBarHtml', '_inspFnRefresh', '_inspWidth'],
     list: ['_fnName', '_renderList'],
     outline: ['_olApply'],
+    parked: ['_parkedPrime', '_parkedProbHtml'],
     sandbox: ['_devIdsIn', '_devOfEnt', '_devTrigs', '_entOfReg', '_openSandbox', '_renderSbx', '_sbxDo', '_sbxOn',
       '_sbxRec', '_sbxTpl', '_sceneCfg', '_zwDevIds', '_zwFor'],
   },
@@ -405,11 +419,11 @@ export const USES = {
     sections: ['_secFrames'],
   },
   versions: {
-    core: ['_api', '_boxName', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_fitLitbar', '_full',
-      '_howDelete', '_identOf', '_impactFor', '_impactRead', '_itemsStep', '_keep', '_layout', '_liveOf',
-      '_loadRegistries', '_menu', '_nameOf', '_onDo', '_onNow', '_onRefDrop', '_open', '_put', '_rec', '_regNow',
-      '_save', '_sharedWhy', '_snapFresh', '_snapFreshNote', '_tagOf', '_toast', '_ws', '_yamlWarn'],
-    functions: ['_deleteItems', '_labelNow', '_takeOff'],
+    core: ['_boxName', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_fitLitbar', '_full', '_howDelete',
+      '_identOf', '_impactFor', '_impactRead', '_itemsStep', '_keep', '_layout', '_liveOf', '_loadRegistries',
+      '_menu', '_onDo', '_onNow', '_onRefDrop', '_open', '_put', '_rec', '_regNow', '_save', '_savedNow',
+      '_sharedNow', '_snapFresh', '_snapFreshNote', '_tagOf', '_toast', '_ws', '_yamlWarn'],
+    functions: ['_deleteItems', '_takeOff'],
     inspector: ['_inspBarRefresh'],
     list: ['_fnName', '_renderList'],
     sandbox: ['_clearLit', '_openSandbox', '_sbxIntro', '_sbxOn'],

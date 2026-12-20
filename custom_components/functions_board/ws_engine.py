@@ -231,6 +231,14 @@ async def ws_kept_restore(hass: HomeAssistant, connection: Any, msg: dict[str, A
     return out
 
 
+@engine_command({vol.Required("type"): "functions_board/yaml_copy", vol.Optional("label"): LABEL, vol.Required("entity_id"): ENTITY, vol.Optional("client"): CLIENT}, changes=True)
+async def ws_yaml_copy(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """Keep a copy of an automation or a script set up in YAML, to move it into Home Assistant's own storage: nothing
+    in Home Assistant is changed (the person takes it out of their YAML; functions_board/kept_restore then makes it
+    again from the copy, under the same id)."""
+    return await board.switch.yaml_copy(msg.get("label"), msg["entity_id"], by=_by(connection))
+
+
 COMMANDS = (
     ws_version_now,
     ws_version_save,
@@ -246,6 +254,7 @@ COMMANDS = (
     ws_kept_get,
     ws_kept_drop,
     ws_kept_restore,
+    ws_yaml_copy,
 )
 
 

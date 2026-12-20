@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import label_registry as lr
@@ -332,6 +333,53 @@ async def test_planned_again_when_it_is_carried_out(hass: HomeAssistant, tmp_pat
     assert res["ok"] and "mode" not in auto_cfg(hass, "automation.porch_off")
 
 
+async def test_the_review_is_of_the_version_and_the_layout_too(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """(0.37.1, N38) The board's layout moved since the review, or the version saved over since: drawn up again,
+    nothing written. The layout moved while it is carried out: left as it is, said, and the version isn't active."""
+    home = await make_home(hass, tmp_path)
+    v = await home.switch.save(home.label, "First")
+    await edit_auto(home, "a1", mode="restart")
+    plan = await home.switch.plan(home.label, v["id"])
+
+    def move(x: int) -> None:
+        lay = home.board.data["layouts"][home.label]
+        home.board.data = {**home.board.data, "layouts": {home.label: {**lay, "nodes": {**lay["nodes"], "automation.porch_on": {"x": x, "y": 1}}}}}
+
+    move(999)
+    res = await home.switch.apply(home.label, v["id"], sig=plan["sig"])
+    assert "replanned" in res and auto_cfg(hass, "automation.porch_on")["mode"] == "restart"
+    plan = res["replanned"]
+    # moved while it runs (as the first config is written): what was reviewed isn't what would be replaced
+    real = home.gw.config_save
+
+    async def save(dom: str, key: str, cfg: dict) -> None:
+        move(555)
+        await real(dom, key, cfg)
+
+    monkeypatch.setattr(home.gw, "config_save", save)
+    res = await home.switch.apply(home.label, v["id"], sig=plan["sig"])
+    assert not res["ok"] and [r["code"] for r in res["rows"] if r["state"] != "done"] == ["layout_left"]
+    assert home.board.data["layouts"][home.label]["nodes"]["automation.porch_on"] == {"x": 555, "y": 1} and "mode" not in auto_cfg(hass, "automation.porch_on")
+    monkeypatch.undo()
+    # the version saved over since the review (it is what's there now): drawn up again, with nothing to write
+    await edit_auto(home, "a1", mode="queued")
+    plan = await home.switch.plan(home.label, v["id"])
+    assert plan["write"] == ["automation.porch_on"]
+    await home.switch.save_over(home.label, v["id"])
+    res = await home.switch.apply(home.label, v["id"], sig=plan["sig"])
+    assert res["replanned"]["write"] == [] and auto_cfg(hass, "automation.porch_on")["mode"] == "queued"
+
+
+async def test_an_automation_neither_on_nor_off_is_asked_to_be_as_the_version_has_it(hass: HomeAssistant, tmp_path: Path) -> None:
+    """(0.37.1) Unavailable isn't "as saved": the version says on, so it is asked to be on."""
+    home = await make_home(hass, tmp_path)
+    v = await home.switch.save(home.label, "First")
+    assert (await home.switch.plan(home.label, v["id"]))["on"] == []
+    hass.states.async_set("automation.porch_off", "unavailable")
+    plan = await home.switch.plan(home.label, v["id"])
+    assert plan["on"] == ["automation.porch_off"] and plan["off"] == []
+
+
 async def test_a_config_edited_in_the_moment_before_it_is_written_is_left(hass: HomeAssistant, tmp_path: Path) -> None:
     """Each write goes only over what the plan read: one edited between the plan and its write is left, said, and
     the version isn't active."""
@@ -434,6 +482,31 @@ async def test_what_a_version_does_not_have_is_parked(hass: HomeAssistant, tmp_p
     assert res["ok"], res["rows"]
     assert home.reg.async_get(added).labels == {home.label} and hass.states.get(added).state == "on" and home.reg.async_get("input_text.note").labels == {home.label}
     assert await home.switch.parked(home.label) == []
+
+
+async def test_a_function_renamed_has_its_parking_label_follow(hass: HomeAssistant, tmp_path: Path) -> None:
+    """Renamed anywhere in Home Assistant, the parking label follows, while it still has the name the board gave it."""
+    home = await make_home(hass, tmp_path)
+    entry = MockConfigEntry(domain="functions_board", title="Functions Board", data={}, options={"mode": "full"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    labels = lr.async_get(hass)
+    lid = await home.switch.parking_label(home.label, create=True)
+    assert labels.async_get_label(lid).name == "Porch (parked)"
+    labels.async_update(home.label, name="Front porch")
+    await hass.async_block_till_done()
+    assert labels.async_get_label(lid).name == "Front porch (parked)"
+    # one a person renamed themselves is theirs to name: left
+    labels.async_update(lid, name="Spare parts")
+    labels.async_update(home.label, name="Porch")
+    await hass.async_block_till_done()
+    assert labels.async_get_label(lid).name == "Spare parts" and home.versions.fn_of(home.label)["park"] == lid
+    # unloaded: it listens no more
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    labels.async_update(lid, name="Porch (parked)")
+    labels.async_update(home.label, name="Back porch")
+    await hass.async_block_till_done()
+    assert labels.async_get_label(lid).name == "Porch (parked)"
 
 
 async def test_taken_out_or_deleted_as_chosen_and_what_is_deleted_is_kept(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -586,6 +659,48 @@ async def test_a_piece_set_up_in_yaml_is_never_edited(hass: HomeAssistant, tmp_p
     gone = {**snap, "items": {**snap["items"], "automation.gone_by_hand": {"dom": "automation", "id": None, "name": "Gone", "cfg": {"alias": "Gone"}, "yaml": True}}}
     gone_v, _ = await home.versions.add(home.label, "Gone", "", "", gone, False, "", make_active=False)
     assert [r["code"] for r in (await home.switch.plan(home.label, gone_v["id"]))["refuse"]] == ["yaml_gone"]
+
+
+async def test_a_yaml_piece_is_moved_by_a_copy_the_person_taking_it_out_and_the_copy_made_again(hass: HomeAssistant, tmp_path: Path) -> None:
+    """Moving an automation out of hand-written YAML into Home Assistant's own storage: the engine keeps a copy and
+    changes nothing; while the YAML one still runs, the copy isn't made again (two under one id); once the person
+    has taken it out, it is made again under the same id, the same entity, labelled and off as it was."""
+    home = await make_home(hass, tmp_path)
+    conf = tmp_path / "configuration.yaml"
+    plain_yaml = conf.read_text()
+    conf.write_text(plain_yaml + "automation moved:\n  - id: yaml1\n    alias: Hall light\n    triggers:\n      - trigger: event\n        event_type: hall\n    actions: []\n")
+    await hass.services.async_call("automation", "reload", blocking=True)
+    await hass.async_block_till_done()
+    eid = "automation.hall_light"
+    home.reg.async_update_entity(eid, labels={home.label}, icon="mdi:lamp")
+    await hass.services.async_call("automation", "turn_off", {"entity_id": eid}, blocking=True)
+    with_yaml = conf.read_text()
+    # one with no id can't be kept as the same automation: said, nothing kept
+    assert (await _refused(home.switch.yaml_copy(home.label, "automation.by_hand"))).code == "no_id"
+    assert (await _refused(home.switch.yaml_copy(home.label, "automation.porch_on"))).code == "invalid"  # (in Home Assistant's storage already)
+    got = await home.switch.yaml_copy(home.label, eid, by="Sam")
+    assert got["id"] == "yaml1" and [(r["cause"], r["entity_id"]) for r in home.kept.list()] == [("yaml", eid)]
+    # nothing was changed: the YAML is as the person wrote it, the automation still runs from it
+    assert conf.read_text() == with_yaml and hass.states.get(eid).state == "off" and await home.reader.stored("automation", "yaml1") is None
+    # a second copy of the same piece replaces the first
+    again = await home.switch.yaml_copy(home.label, eid)
+    assert [r["id"] for r in home.kept.list()] == [again["kept"]] != [got["kept"]]
+    # still in YAML: not made again
+    assert (await _refused(home.switch.restore_kept(again["kept"]))).code == "yaml_there"
+    assert await home.reader.stored("automation", "yaml1") is None and len(home.kept.list()) == 1
+    # the person takes it out and reloads: made again from the copy, the same automation to Home Assistant
+    conf.write_text(plain_yaml)
+    await hass.services.async_call("automation", "reload", blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(eid) is None or hass.states.get(eid).state == "unavailable"
+    res = await home.switch.restore_kept(again["kept"])
+    await hass.async_block_till_done()
+    assert res["ok"] and res["entity_id"] == eid, res
+    stored = await home.reader.stored("automation", "yaml1")
+    assert stored["alias"] == "Hall light" and stored["triggers"] == [{"trigger": "event", "event_type": "hall"}]
+    e = home.reg.async_get(eid)
+    assert e.unique_id == "yaml1" and e.labels == {home.label} and e.icon == "mdi:lamp" and hass.states.get(eid).state == "off"
+    assert home.kept.list() == [] and conf.read_text() == plain_yaml
 
 
 async def test_the_mode_and_only_on_and_off(hass: HomeAssistant, tmp_path: Path) -> None:

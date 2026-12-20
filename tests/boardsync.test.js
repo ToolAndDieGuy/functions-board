@@ -13,7 +13,7 @@ function pretend(o = {}) {
       if (st.fail && /set/.test(m.type)) throw new Error('offline');
       if (st.failOn && st.failOn(m)) throw Object.assign(new Error('connection lost'), { code: 3 });
       switch (m.type) {
-        case 'functions_board/get': if (st.noIntegration) throw new Error('unknown command'); return { data: JSON.parse(JSON.stringify(st.data)), revs: Object.assign({}, st.revs), mode: 'full', fn_rev: st.fnRev || 0 };
+        case 'functions_board/get': if (st.noIntegration) throw new Error('unknown command'); return Object.assign({ data: JSON.parse(JSON.stringify(st.data)), revs: Object.assign({}, st.revs), mode: 'full', fn_rev: st.fnRev || 0 }, st.parking ? { parking: Object.assign({}, st.parking) } : {});
         case 'functions_board/checks': return m.label ? { checks: st.checks[m.label] || [], rev: (st.checkRevs || {})[m.label] || 0 } : { checks: JSON.parse(JSON.stringify(st.checks)), revs: Object.assign({}, st.checkRevs || {}) };
         case 'frontend/get_user_data': return { value: st.user[m.key] || null };
         case 'frontend/set_user_data': st.user[m.key] = m.value; return null;
@@ -83,6 +83,17 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     st.data.layouts.porch = { nodes: {} }; st.revs.porch = 1;
     await sync.takeRemote(d);
     check('takeRemote: another board\'s layouts taken in; one this board changed and hasn\'t written keeps its change', !!d.layouts.porch && !!d.layouts.garage.nodes.mine && !d.layouts.garage.nodes.other, d.layouts);
+  }
+  // (0.38.0) the parking labels the integration made come with the board's data, and follow it
+  {
+    const { st, sync } = pretend({});
+    const none = Object.keys(sync.parking).length;
+    st.parking = { garage_parked: 'garage' };
+    const r = await sync.load(); sync.markSaved(r.data);
+    const first = Object.assign({}, sync.parking);
+    st.parking = { garage_parked: 'garage', porch_parked: 'porch' };
+    await sync.takeRemote(r.data);
+    check('0.38.0 the parking labels (whose each is) come with the board\'s data and are kept up when it is read again', none === 0 && JSON.stringify(first) === '{"garage_parked":"garage"}' && sync.parking.porch_parked === 'porch', { first, now: sync.parking });
   }
   {
     const { sync } = pretend({ checks: { garage: [{ id: 'c1', name: 'Check', at: 1, items: ['automation.a'], steps: [{ op: 'set', id: 'light.a', state: 'on' }], expect: [{ k: 'state', id: 'light.a', state: 'on' }] }] } });

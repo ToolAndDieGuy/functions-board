@@ -33,7 +33,7 @@ from collections import deque
 import time
 from typing import Any
 
-from homeassistant.core import Context, HomeAssistant
+from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.helpers import (
     area_registry as ar,
     category_registry as cr,
@@ -114,6 +114,25 @@ class Switch:
         self._ctx: dict[str, deque[str]] = {}
         # label → what the last switch came to, for whoever asks afterwards (the entities)
         self.last: dict[str, dict[str, Any]] = {}
+        self._unsubs: list[Any] = []
+
+    def start(self) -> None:
+        """Listen while the integration is set up: a function renamed in Home Assistant (wherever: the board, the
+        labels page) has its parking label follow."""
+        self.stop()
+        self._unsubs.append(self.hass.bus.async_listen(lr.EVENT_LABEL_REGISTRY_UPDATED, self._on_label))
+
+    def stop(self) -> None:
+        """Stop listening."""
+        while self._unsubs:
+            self._unsubs.pop()()
+
+    @callback
+    def _on_label(self, event: Event) -> None:
+        label, versions = event.data.get("label_id"), self._board().versions
+        if event.data.get("action") != "update" or not isinstance(label, str) or versions is None or not versions.fn_of(label).get("park"):
+            return
+        self.hass.async_create_task(self.rename_parking(label), "functions_board parking label")
 
     @property
     def versions(self) -> Any:
@@ -1116,6 +1135,42 @@ class Switch:
             return await self.gw.helper_delete(dom, hid, self.reader.record("helper", f"helper:{dom}:{hid}", {"dom": dom, "id": hid, "cfg": cfg, "entity_id": key}, entity_id=key, cause=cause, by=by, label=label))
         raise Refused("invalid", "It can't be deleted here")
 
+    # ---------- a piece set up in YAML, moved into Home Assistant's own storage
+
+    async def yaml_copy(self, label: str | None, entity_id: str, *, by: str = "") -> dict[str, Any]:
+        """The first step of moving an automation or a script set up in YAML into Home Assistant's own storage, where
+        a version can write it: a copy of it kept, as it is now (its config, its registry settings, whether it is on).
+        Nothing is changed and nothing is deleted: the YAML is the person's own to take out, and the board never
+        edits it. Once it is gone from there (reloaded), `restore_kept` makes it again from the copy, under the same
+        id, so it is the same automation to Home Assistant and to every version that holds it."""
+        self.gw.ready("full")
+        dom = domain_of(entity_id)
+        if dom not in ("automation", "script"):
+            raise Refused("invalid", "Only an automation or a script set up in YAML can be moved this way")
+        e = self.reader.ent(entity_id) or {}
+        try:
+            cfg = self.reader.live_config(dom, entity_id)
+        except Unread as err:
+            raise Refused("unreadable", str(err)) from err
+        if cfg is None:
+            raise Refused("not_found", "There is no such automation or script")
+        if dom == "automation":
+            cid = str(cfg["id"]) if cfg.get("id") not in (None, "") else None
+        else:
+            cid = str(e["unique_id"]) if e.get("unique_id") is not None else entity_id.split(".", 1)[1]
+        if cid is None:
+            raise Refused("no_id", "It has no id, so Home Assistant couldn't keep it as the same automation: give it an id in your YAML first")
+        if await self.reader.stored(dom, cid) is not None:
+            raise Refused("invalid", "It is in Home Assistant's own storage already")
+        # (one copy a piece: an older one of it is let go once the new one is kept)
+        older = [r["id"] for r in self.kept.list() if r.get("cause") == "yaml" and r.get("entity_id") == entity_id]
+        item = {"dom": dom, "entity_id": entity_id, "id": cid, "cfg": cfg}
+        kid = await self.kept.add({**self.reader.record(dom, f"{dom}:{entity_id}", item, entity_id=entity_id, cause="yaml", by=by, label=label)})
+        for old in older:
+            await self.kept.drop(old)
+        self._notify({"what": "kept", "label": label})
+        return {"kept": kid, "name": self.reader.name_of(entity_id), "id": cid}
+
     # ---------- what was deleted, made again from its kept copy
 
     async def restore_kept(self, kid: str, *, by: str = "", context: Context | None = None) -> dict[str, Any]:
@@ -1167,6 +1222,10 @@ class Switch:
             there = (await self.reader.stored(dom, item.get("id"))) if kind in CONFIG_DOMAINS else self.reader.helper(dom, item.get("id"))
             if there is not None:
                 raise Refused("taken", "Something is there under its id again, so the copy wasn't put over it")
+            # (a copy made to move it out of YAML: while Home Assistant still runs the YAML one, making it again
+            # would be two automations under one id)
+            if kind in ("automation", "script") and rec.get("entity_id") and self.reader.live_config(kind, rec["entity_id"]) is not None:
+                raise Refused("yaml_there", "It is still set up in YAML: take it out of your YAML file and reload, then make it again from the copy")
             target: dict[str, Any] = {key: item}
             eid, ent = rec.get("entity_id"), rec.get("entity")
             if eid and ent and ent.get("platform") and ent.get("unique_id") is not None:

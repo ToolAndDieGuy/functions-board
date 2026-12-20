@@ -78,12 +78,14 @@ check('worth a look alone is no tag (Problems says it on the function\'s page)',
     && onState(now(false, false, false), null, snapOn({ items: { 'automation.x': { dom: 'automation', on: true } } })).toRef === null);
 }
 
-// (0.38.0) The engine in the integration makes the board's fingerprints itself (prints.py), character for character,
-// so a version saved before still reads as unchanged. One file of cases, tests/shared/prints.json, holds the two to
-// the same answers (tests/backend/test_prints.py). Here: what the file says is what this side writes.
+// (0.38.0) The engine in the integration writes a value as one text and says what makes a config behave exactly as
+// the board does (prints.py), character for character. One file of cases, tests/shared/prints.json, holds the two to
+// the same answers (tests/backend/test_prints.py). Here: what the file says is what this side writes. (A function's
+// fingerprint is the integration's alone now: its cases in that file are what the board wrote when it made them,
+// so a version saved before still reads as unchanged.)
 {
-  const { canon, verPrint, verBehaves } = require('./lib/board-lib');
+  const { canon, verBehaves } = require('./lib/board-lib');
   const shared = require('./shared/prints.json');
-  const wrong = shared.canon.filter((c) => canon(c.v) !== c.expect).concat(shared.behaves.filter((c) => verBehaves(c.cfg) !== c.expect), shared.prints.filter((c) => verPrint(c.snap) !== c.expect));
-  check('0.38.0 the cases shared with the engine: one text for a value, what makes a config behave, a function\'s fingerprint', wrong.length === 0 && shared.canon.length > 25 && shared.prints.length >= 5, wrong);
+  const wrong = shared.canon.filter((c) => canon(c.v) !== c.expect).concat(shared.behaves.filter((c) => verBehaves(c.cfg) !== c.expect));
+  check('0.38.0 the cases shared with the engine: one text for a value, what makes a config behave', wrong.length === 0 && shared.canon.length > 25 && shared.behaves.length >= 5, wrong);
 }

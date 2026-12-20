@@ -142,6 +142,10 @@ export const healthPart = {
       if (!live()) return;
       const blueprints = findUnusedBlueprints(bps, read.logic);
       r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
+      // (0.38.0) what is parked and what is kept: the integration's own lists (a section of their own)
+      await this._ha.quiet(this._parkedRead(), 'without it the section says it could not be read', null);
+      r.res.parked = this._parkedKnown();
+      if (!live()) return;
       r.logic = runs0;
       // Home's light look counts the templates not true in a while too (the listener's times and a week of the sensors'
       // history: a few calls); the traps and the attributes wait for the page
@@ -175,10 +179,11 @@ export const healthPart = {
       else {
         // (0.37.0) Check every function above; then the sections as tabs, one in sight. Every section is drawn (a tab
         // only shows it), so switching is at once and a count never disagrees with its list.
+        r.res.parked = this._parkedKnown() || r.res.parked || null;
         const n = healthCounts(r.res), cur = this._hhTab(n);
         this._hhSum = { at: Date.now(), n, complete: !!r.res.looked.complete, full: true };
-        const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title') };
-        const secs = { conf: this._hhConflictSec(), logic: this._hhLogicSec(), tpl: this._hhTplSec(), gone: this._hhGoneSec(), orph: this._hhOrphanSec(), cfg: this._hhConfigSec(), runs: this._hhRunsSec() };
+        const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title'), park: T('hh_park_title') };
+        const secs = { conf: this._hhConflictSec(), logic: this._hhLogicSec(), tpl: this._hhTplSec(), gone: this._hhGoneSec(), orph: this._hhOrphanSec(), cfg: this._hhConfigSec(), runs: this._hhRunsSec(), park: this._parkedHealthSec(r.res.parked) };
         const panel = (k) => secs[k].replace('<section class="fbsec"', `<section class="fbsec hhpanel" role="tabpanel" aria-label="${esc(unhtml(title[k]))}"${k === cur ? '' : ' hidden'}`);
         body = this._hhRunSec()
           + tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: HEALTH_TABS.map((k) => [k, title[k], n[k]]) })

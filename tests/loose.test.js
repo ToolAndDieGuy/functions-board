@@ -88,5 +88,8 @@ const of = (list, id) => list.find((x) => x.id === id);
   check('a helper or scene only it uses goes along; one another automation uses too, one a function has, and a device\'s entity don\'t',
     of(L, 'automation.one').with.sort().join() === 'input_boolean.mine,scene.movie' && of(L, 'automation.two').with.length === 0, L.map((x) => x.with));
   check('the kinds that go along are helpers and scenes', LOOSE_WITH.includes('timer') && LOOSE_WITH.includes('scene') && !LOOSE_WITH.includes('light') && !LOOSE_WITH.includes('automation'));
-  check('an automation with nothing read of it is still listed, alone', looseItems(['automation.unread'], new Map(), () => [])[0].with.length === 0);
+  check('an automation with nothing read of it is still listed, alone', looseItems(['automation.unread'], new Map(), () => [])[0].with.length === 0);  // (0.38.0) parked for a function: in no function on purpose
+  const P = looseItems([...roles.keys()], roles, fnsOf, undefined, (k) => k === 'automation.two' || k === 'scene.movie');
+  check('0.38.0 a parked automation isn\'t listed as in no function yet, and a parked helper or scene doesn\'t go along with what uses it',
+    P.map((x) => x.id).join() === 'automation.one' && of(P, 'automation.one').with.join() === 'input_boolean.mine', P);
 }

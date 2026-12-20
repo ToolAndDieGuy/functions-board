@@ -9,10 +9,10 @@
 //
 // It is deliberately simple: a saved piece is the entity with its unique id (else its entity id), "shared" is another
 // function's label or an automation or script outside the function that names it, and reading back is planning
-// again. A test that needs the engine to answer something else says so: fake.engine = { plan(plan, m), apply(result, m),
-// fail: { '<entity id>': '<code>' } }.
+// again. A test that needs the engine to answer something else says so: fake.engine = { now(snapshot, label),
+// plan(plan, m), apply(result, m), fail: { '<entity id>': '<code>' } }.
 const crypto = require('crypto');
-const { canon, verPrint, namesId } = require('../lib/board-lib');
+const { canon, namesId } = require('../lib/board-lib');
 
 const HAError = (code, message) => Object.assign(new Error(message || code), { code });
 const clone = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
@@ -21,6 +21,8 @@ const HELPERS = new Set(['input_boolean', 'input_number', 'input_text', 'input_s
 const VALUES = new Set(['input_boolean', 'input_number', 'input_text', 'input_select', 'input_datetime']);
 const EXTRA = ['park', 'leave', 'delete'];
 const dom = (k) => String(k).split('.')[0];
+// a version's fingerprint as versions saved before 0.38.0 have it (the integration's prints.py makes the same one)
+const verPrint = (snap) => hash(canon([[...(snap.members || [])].sort(), Object.keys(snap.items || {}).sort().map((k) => [k, (snap.items[k] || {}).cfg || null])]));
 const hash = (text) => { let h1 = 0x811c9dc5, h2 = 0x01000193; for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); } return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0') + text.length.toString(16); };
 
 class Engine {
@@ -84,7 +86,8 @@ class Engine {
     JSON.stringify(Object.values(items).map((it) => it.cfg || null)).replace(/"device_id":"([0-9a-f]{32})"/g, (x, id) => { const dv = this.f.devices.find((y) => y.id === id); if (dv) devices[id] = { name: dv.name_by_user || dv.name || '', model: dv.model || '', manufacturer: dv.manufacturer || '' }; return x; });
     const L = clone((this.f.store.data.layouts || {})[label] || null);
     if (L) delete L.view;
-    return { fmt: 2, members, items, devices, layout: L, checks: clone(this.f.checks[label] || []), prints: { nodered: null, flows: [] } };
+    const snap = { fmt: 2, members, items, devices, layout: L, checks: clone(this.f.checks[label] || []), prints: { nodered: null, flows: [] } };
+    return this.f.engine && this.f.engine.now ? this.f.engine.now(snap, label) || snap : snap;
   }
   prints(snap) {
     const items = snap.items || {}, keys = Object.keys(items).sort(), members = [...(snap.members || [])].sort();
@@ -92,14 +95,14 @@ class Engine {
       2: '2' + hash(canon([members, keys.map((k) => [k, items[k].cfg || null]), keys.filter((k) => 'value' in items[k]).map((k) => [k, items[k].value]), keys.filter((k) => items[k].reg).map((k) => [k, items[k].reg])])) };
   }
   printFor(prints, v) { return prints[(v.fmt || 1) >= 2 ? 2 : 1]; }
-  layoutKey(L) { const c = Object.assign({}, L || {}); delete c.view; delete c.dismissed; delete c.checks; if (!c.dir) c.dir = 'right'; Object.keys(c).forEach((k) => { const x = c[k]; if (x == null || (Array.isArray(x) ? !x.length : typeof x === 'object' && !Object.keys(x).length)) delete c[k]; }); return canon(c); }
-  resolve(label, now) {
+  layoutKey(L, keys) { const c = Object.assign({}, L || {}); delete c.view; delete c.dismissed; delete c.checks; if (keys) { const has = new Set(keys); c.nodes = Object.fromEntries(Object.entries(c.nodes || {}).filter(([k]) => has.has(k) || k.startsWith('tool:'))); c.builders = Object.fromEntries(Object.entries(c.builders || {}).filter(([k]) => has.has(k))); } if (!c.dir) c.dir = 'right'; Object.keys(c).forEach((k) => { const x = c[k]; if (x == null || (Array.isArray(x) ? !x.length : typeof x === 'object' && !Object.keys(x).length)) delete c[k]; }); return canon(c); }
+  resolve(label, now, keys) {
     const vs = this.f.versions[label] || [], made = (this.f.vactive || {})[label] || null, prints = this.prints(now);
     const from = made && vs.find((v) => v.id === made.id) || null;
     const cands = from && (from.print === this.printFor(prints, from) || Object.values(prints).includes(made.print)) ? [from] : [];
     vs.slice().reverse().forEach((v) => { if (v.print && v.print === this.printFor(prints, v) && !cands.includes(v)) cands.push(v); });
-    const active = cands.find((v) => this.layoutKey((v.snapshot || {}).layout) === this.layoutKey(now.layout)) || null;
-    return { prints, active, made };
+    const active = cands.find((v) => this.layoutKey((v.snapshot || {}).layout, keys) === this.layoutKey(now.layout, keys)) || null;
+    return { prints, active, made, wiring: cands[0] || null };
   }
   meta(v) { const o = clone(v); delete o.snapshot; return o; }
   async save(label, name, desc, o = {}) {
@@ -136,7 +139,7 @@ class Engine {
     const fns = new Set(this.functions()), others = ((this.ent(k) || {}).labels || []).filter((l) => l !== label && fns.has(l));
     if (others.length) return { code: 'also_in', fns: others.map((l) => (this.f.labels.find((x) => x.label_id === l) || {}).name || l) };
     const users = this.usedBy(k, logic, mine);
-    return users.length ? { code: 'used_by', users } : null;
+    return users.length ? { code: 'used_by', users, names: users.map((u) => this.nameOf(u)) } : null;
   }
   regFields(want, e) {
     const cur = this.reg(e), out = {};
@@ -160,7 +163,7 @@ class Engine {
     else if (HELPERS.has(d) && e && e.unique_id != null) out.cfg = canon(await this.helper(d, e.unique_id));
     return out;
   }
-  async plan(label, vid) {
+  async plan(label, vid, keys) {
     const version = (this.f.versions[label] || []).find((x) => x.id === vid);
     if (!version) throw HAError('not_found', 'No such version');
     const snap = version.snapshot || {}, kindOf = (k, it) => (it.kind === 'entry' ? 'entry' : CONFIG.has(it.dom || dom(k)) ? 'config' : HELPERS.has(it.dom || dom(k)) ? 'helper' : null);
@@ -223,13 +226,13 @@ class Engine {
     const now = await this.now(label, logic);
     const refuse = [['ambiguous', 'ambiguous'], ['yaml_differs', 'yaml_differs'], ['yaml_gone', 'lost'], ['entry_gone', 'entry_gone'], ['id_taken', 'taken'], ['held', 'held']].filter(([, f]) => p[f].length).map(([code, f]) => ({ code, items: p[f].slice() }));
     if (p.missing.length) refuse.push({ code: 'device_gone', devices: p.missing.map((d) => ((snap.devices || {})[d] || {}).name || d) });
-    const res = this.resolve(label, now), active = res.active, savedAs = active && active.id !== vid ? active : null;
+    const res = this.resolve(label, now, keys), active = res.active, savedAs = active && active.id !== vid ? active : null;
     const names = Object.fromEntries([...new Set(Object.keys(items).concat(verMembers, cur))].map((k) => [k, (items[k] && items[k].name) || (k.startsWith('device:') ? ((this.f.devices.find((d) => d.id === k.slice(7)) || {}).name || k) : this.nameOf(k))]));
     const checks = 'checks' in snap && canon(snap.checks || []) !== canon(now.checks || []);
     const only = verMembers.filter((k) => !(curSet.has(k) || (liveOf(k) && curSet.has(liveOf(k)))));
-    const out = Object.assign({ version: { id: version.id, name: version.name, at: version.at, fmt: version.fmt || 1, auto: !!version.auto } }, p, {
+    const out = Object.assign({ version: { id: version.id, name: version.name, at: version.at, fmt: version.fmt || 1, auto: !!version.auto, n: version.n || null, before: version.before != null ? version.before : null } }, p, {
       moved, holds, shared, writeShared, unread: false, kinds, allowed, extra_default: this.fnOf(label).extra, addedWho: Object.fromEntries(p.added.map((k) => [k, extra[k] ? extra[k].who : null])), extra, checks, layout: !!snap.layout, refuse, only, changed: [...differs],
-      saved_as: savedAs ? { id: savedAs.id, name: savedAs.name, auto: !!savedAs.auto } : null, is_active: !!(active && active.id === vid), auto_n: savedAs || (active && active.id === vid) ? null : (this.fnOf(label).auto_n || 0) + 1,
+      saved_as: savedAs ? { id: savedAs.id, name: savedAs.name, auto: !!savedAs.auto, n: savedAs.n || null, before: savedAs.before != null ? savedAs.before : null } : null, is_active: !!(active && active.id === vid), auto_n: savedAs || (active && active.id === vid) ? null : (this.fnOf(label).auto_n || 0) + 1,
       warn: { nodered: null, blueprints: [] }, names, now, liveLayout: now.layout });
     out.sig = hash(canon({ ver: canon(snap), at: version.at, live: res.prints, on: Object.fromEntries(Object.entries(now.items).filter(([, it]) => 'on' in it).map(([k, it]) => [k, it.on])), read, who, lists: p, moved, holds, liveLayout: now.layout, shared, extra, saved: savedAs ? savedAs.id : null, allowed, checks, park }));
     const mine = this.f.engine && this.f.engine.plan ? this.f.engine.plan(out, { label, version_id: vid }) || out : out;
@@ -273,7 +276,7 @@ class Engine {
     return rec.id;
   }
   async apply(m) {
-    const label = m.label, plan = await this.plan(label, m.version_id);
+    const label = m.label, plan = await this.plan(label, m.version_id, m.keys);
     if (this.f.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this');
     if (m.sig != null && plan.sig !== m.sig) return { replanned: plan };
     if (plan.ambiguous.length) throw HAError('ambiguous', 'Two entities answer to one saved piece, so nothing was changed');
@@ -281,7 +284,7 @@ class Engine {
     const fail = (code, vk, state = 'not', why = '', data = {}) => rows.push({ key: 'x' + rows.length, name: vk ? name(vk) : null, state, code, why, vk: vk || null, data });
     const forced = (this.f.engine && this.f.engine.fail) || {};
     let back = plan.saved_as;
-    if (!back && !plan.is_active) { const s = await this.save(label, `Auto-save {n}, before "${version.name}"`, '', { auto: true, before: version.name }); back = { id: s.id, name: s.name, auto: true }; }
+    if (!back && !plan.is_active) { const s = await this.save(label, `Auto-save {n}, before "${version.name}"`, '', { auto: true, before: version.name }); back = { id: s.id, name: s.name, auto: true, n: s.n, before: s.before }; }
     const swap = (v) => (Array.isArray(v) ? v.map(swap) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : typeof v === 'string' && devmap[v] ? devmap[v] : v);
     const newIds = {}, done = new Set(), bad = new Set();
     // helpers first, then the configs that may name them
@@ -374,10 +377,26 @@ class Engine {
     }
     return out;
   }
+  // a copy of an automation or script set up in YAML, kept to move it (nothing is changed)
+  async yamlCopy(label, k) {
+    const d = dom(k), e = this.ent(k) || {}, st = this.f.states.get(k);
+    if (d !== 'automation' && d !== 'script') throw HAError('invalid', 'Only an automation or a script set up in YAML can be moved this way');
+    const cfg = await this.liveCfg(d, k);
+    if (!cfg) throw HAError('not_found', 'There is no such automation or script');
+    const cid = d === 'automation' ? (cfg.id != null && cfg.id !== '' ? String(cfg.id) : null) : String(e.unique_id || k.slice(7));
+    if (cid == null) throw HAError('no_id', 'It has no id, so Home Assistant couldn\'t keep it as the same automation: give it an id in your YAML first');
+    if (await this.stored(d, cid)) throw HAError('invalid', 'It is in Home Assistant\'s own storage already');
+    const rec = { id: crypto.randomBytes(16).toString('hex'), at: this.f._now(), by: this.f.owner().name, cause: 'yaml', label: label || null, kind: d, key: d + ':' + k, name: this.nameOf(k), entity_id: k, item: { dom: d, entity_id: k, id: cid, cfg }, entity: clone(e), state: st ? { state: st.state, attributes: clone(st.attributes || {}) } : null, on: d === 'automation' ? this.isOn(k) : null };
+    rec.size = Buffer.byteLength(JSON.stringify(rec));
+    this.f.kept = (this.f.kept || []).filter((r) => !(r.cause === 'yaml' && r.entity_id === k)).concat([rec]);
+    return { kept: rec.id, name: rec.name, id: cid };
+  }
   async restoreKept(kid) {
     const rec = (this.f.kept || []).find((r) => r.id === kid);
     if (!rec) throw HAError('not_found', 'No such copy');
     const it = rec.item, d = it.dom;
+    // (still running from YAML: making it again would be two under one id)
+    if (rec.kind !== 'helper' && rec.entity_id && !(await this.stored(d, it.id)) && await this.liveCfg(d, rec.entity_id)) throw HAError('yaml_there', 'It is still set up in YAML: take it out of your YAML file and reload, then make it again from the copy');
     if (rec.kind === 'helper' ? await this.helper(d, it.id) : await this.stored(d, it.id)) throw HAError('taken', 'Something is there under its id again, so the copy wasn\'t put over it');
     let uid = it.id;
     if (rec.kind === 'helper') uid = String((await this.f.ws(Object.assign({ type: d + '/create' }, it.cfg))).id);
@@ -398,7 +417,7 @@ async function engine(fake, m) {
   const E = fake._engine || (fake._engine = new Engine(fake)), t = String(m.type || '').replace(/^functions_board\//, '');
   const gone = () => { if (fake.removed) throw HAError('not_set_up', 'Functions Board isn\'t set up'); };
   switch (t) {
-    case 'version_now': { fake._admin(); const snap = await E.now(m.label); return { snapshot: snap, prints: E.prints(snap) }; }
+    case 'version_now': { fake._admin(); const snap = await E.now(m.label), r = E.resolve(m.label, snap, m.keys); return { snapshot: snap, prints: r.prints, versions: (fake.versions[m.label] || []).map((v) => E.meta(v)), made: r.made, active: r.active ? r.active.id : null, wiring: r.wiring ? r.wiring.id : null, fn: E.fnOf(m.label) }; }
     case 'version_save': fake._admin(); gone(); return E.save(m.label, m.name, m.desc, { client: m.client });
     case 'version_overwrite': {
       fake._admin(); gone();
@@ -411,7 +430,7 @@ async function engine(fake, m) {
       await fake.notifyStore({ what: 'versions', label: m.label, client: m.client || '' });
       return E.meta(v);
     }
-    case 'version_plan': fake._admin(); return E.plan(m.label, m.version_id);
+    case 'version_plan': fake._admin(); return E.plan(m.label, m.version_id, m.keys);
     case 'version_apply': fake._admin(); gone(); return E.apply(m);
     case 'version_check': {
       fake._admin();
@@ -425,7 +444,8 @@ async function engine(fake, m) {
     case 'kept': fake._admin(); return { kept: (fake.kept || []).filter((r) => m.label == null || r.label === m.label).map((r) => ({ id: r.id, at: r.at, by: r.by, cause: r.cause, label: r.label, kind: r.kind, key: r.key, name: r.name, size: r.size, entity_id: r.entity_id })), room: { count: (fake.kept || []).length, bytes: (fake.kept || []).reduce((n, r) => n + r.size, 0), max_count: 500, max_bytes: 10000000 } };
     case 'kept_get': { fake._admin(); const r = (fake.kept || []).find((x) => x.id === m.kept_id); if (!r) throw HAError('not_found', 'No such copy'); return clone(r); }
     case 'kept_drop': { fake._admin(); gone(); if (!(fake.kept || []).some((x) => x.id === m.kept_id)) throw HAError('not_found', 'No such copy'); fake.kept = fake.kept.filter((x) => x.id !== m.kept_id); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return { ok: true }; }
-    case 'kept_restore': { fake._admin(); gone(); const out = await E.restoreKept(m.kept_id); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return out; }
+    case 'kept_restore': { fake._admin(); gone(); if (fake.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this'); const out = await E.restoreKept(m.kept_id); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return out; }
+    case 'yaml_copy': { fake._admin(); gone(); if (fake.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this'); const out = await E.yamlCopy(m.label, m.entity_id); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return out; }
     default: return undefined;
   }
 }

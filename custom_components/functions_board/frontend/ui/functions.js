@@ -83,22 +83,6 @@ export const functionsPart = {
       }
       return { id, label, add, had: r === null ? add : !add, cat };
     },
-    // (0.37.1b6) the same, written as it is: only for Versions' Make active, which is taken back by the version of what
-    // was there (saved first), not by an undo step
-    async _labelNow(id, label, add) {
-      if (id.startsWith('device:')) {
-        const did = id.slice(7), dev = this._devMap.get(did);
-        const labels = new Set((dev && dev.labels) || []);
-        if (add) labels.add(label); else labels.delete(label);
-        const r = await this._w.registry('device', 'update', { device_id: did, labels: [...labels] });
-        if (r && r.id) this._devMap.set(r.id, r);
-        return;
-      }
-      const reg = await this._ws({ type: 'config/entity_registry/get', entity_id: id });
-      const labels = new Set(reg.labels || []);
-      if (add) labels.add(label); else labels.delete(label);
-      await this._w.registry('entity', 'update', { entity_id: id, labels: [...labels] });
-    },
 
     /* ---------- drawer: native editors, traces, runs ---------- */
     // open Home Assistant's own editor or create dialog in the drawer; whatever it creates joins the function

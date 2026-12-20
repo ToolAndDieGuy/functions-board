@@ -603,7 +603,7 @@ async def ws_diagnostics(hass: HomeAssistant, connection: websocket_api.ActiveCo
             connection.send_error(msg["id"], "invalid_format", "Snapshot is not valid JSON")
             return
         if ssize > MAX_VERSION_BYTES:
-            connection.send_error(msg["id"], "too_large", "A snapshot can be at most 1 MB")
+            connection.send_error(msg["id"], "too_large", "A snapshot can be at most 2.5 MB")
             return
     connection.send_result(
         msg["id"],

@@ -157,7 +157,6 @@ export const VER_HELPERS = new Set(['input_boolean', 'input_number', 'input_text
 export const VER_DOMAINS = new Set(['automation', 'script', ...VER_HELPERS]);
 // what may be clicked on a saved version's board: looking, the sandbox, and the versions themselves
 export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|mode-info|legend|layout-menu|hl|hl-.+|sandbox|sbx-.+|flow-.+|lit-.+|edge|close|back|newtab|modal-.+|ver-.+|vtab.*|versions|about|diag|diag-.+|problems|prob-.+|pquiet-.+|impact|impact-.+|chk-run|chk-replay|hint-x|find-x|find-go|find-in|toast-act|tx-src|tx-copy|tx-fix|tx-hi|tx-back|ts-inspect|nr-open)$/;
-// a short fingerprint of a snapshot's items and members: equal when the function is the same as that version
 // (0.37.1, a second review: H1) what makes an automation or script behave, in one form: its triggers, conditions and
 // steps (a singular key as the plural, one without a list as a list of one, none as an empty list), its mode (none:
 // single), how many runs at once (none: 10), its variables, fields and blueprint. Two configs alike here do the same
@@ -176,33 +175,6 @@ export const verBehaves = (cfg) => {
   });
   return canon(o);
 };
-export const verPrint = (snap) => {
-  const body = JSON.stringify([[...(snap.members || [])].sort(), Object.keys(snap.items || {}).sort().map((k) => [k, (snap.items[k] || {}).cfg || null])]);
-  const str = canon(JSON.parse(body));
-  let h1 = 0x811c9dc5, h2 = 0x01000193;
-  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
-  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0') + str.length.toString(16);
-};
-// a function's layout as versions compare it (0.11.3): what's laid out for the boxes on the board now (a position
-// left over from a box that's gone doesn't count), its frames, notes, direction and tools, the builders' specs of
-// what's there; not where it's scrolled to or which problems were dismissed
-export const verLayoutKey = (L, keys) => {
-  const c = Object.assign({}, L || {});
-  delete c.view; delete c.dismissed; delete c.checks;
-  c.nodes = Object.fromEntries(Object.entries(c.nodes || {}).filter(([k]) => keys.has(k) || k.startsWith('tool:')));
-  c.builders = Object.fromEntries(Object.entries(c.builders || {}).filter(([k]) => keys.has(k)));
-  if (!c.dir) c.dir = 'right';
-  Object.keys(c).forEach((k) => { const x = c[k]; if (x == null || (Array.isArray(x) ? !x.length : typeof x === 'object' && !Object.keys(x).length)) delete c[k]; });
-  return canon(c);
-};
-// every device id a config names, at any depth
-export const devIdsIn = (v, out = new Set()) => {
-  if (Array.isArray(v)) v.forEach((x) => devIdsIn(x, out));
-  else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => { if (k === 'device_id') [].concat(x).forEach((d) => { if (typeof d === 'string' && /^[0-9a-f]{32}$/.test(d)) out.add(d); }); else devIdsIn(x, out); });
-  return out;
-};
-// a config with some device ids swapped for others (a replaced device)
-export const swapDevs = (v, map) => (Array.isArray(v) ? v.map((x) => swapDevs(x, map)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swapDevs(x, map)])) : typeof v === 'string' && map[v] ? map[v] : v);
 export const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => { o[kk] = x[kk]; return o; }, {}) : x));
 // an id such as garage_door.opened as words: "Garage door opened"
 export const humanize = (s) => { const x = String(s).replace('.', ' ').replace(/_/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1); };

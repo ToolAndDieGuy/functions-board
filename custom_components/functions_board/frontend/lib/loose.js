@@ -15,8 +15,10 @@ const RANK = { starts: 0, runs: 1, changes: 2, ran: 3, switched: 4, checks: 5, d
 
 // ids: every automation and script. roles: Map(id -> Map(ref -> Set(role))). fnsOf(key): the functions a piece is in.
 // devOf(key): the device an entity belongs to (or a device's own id), if any.
+// parked(key) (0.38.0): a piece parked for a function. It is in no function on purpose, so it isn't offered one, and
+// it doesn't go along with anything.
 // Returns [{ id, with: [ids], ties: [{ fn, how, via }], suggest: tie | null }], the wired ones first, as given.
-export function looseItems(ids, roles, fnsOf, devOf = () => null) {
+export function looseItems(ids, roles, fnsOf, devOf = () => null, parked = () => false) {
   const inFn = new Map(ids.map((id) => [id, fnsOf(id) || []]));
   const users = new Map();
   ids.forEach((id) => (roles.get(id) || new Map()).forEach((rs, ref) => { if (!users.has(ref)) users.set(ref, new Map()); users.get(ref).set(id, rs); }));
@@ -31,7 +33,7 @@ export function looseItems(ids, roles, fnsOf, devOf = () => null) {
       inFn.get(id).forEach((fn) => { if (!starts.get(d).has(fn)) starts.get(d).set(fn, id); });
     });
   });
-  const out = ids.filter((id) => !inFn.get(id).length).map((id) => {
+  const out = ids.filter((id) => !inFn.get(id).length && !parked(id)).map((id) => {
     const m = roles.get(id) || new Map(), all = [];
     m.forEach((rs, ref) => {
       const how = (OUT.find(([r]) => rs.has(r)) || [])[1];
@@ -44,7 +46,7 @@ export function looseItems(ids, roles, fnsOf, devOf = () => null) {
     const by = new Map();
     all.forEach((t) => { const g = by.get(t.fn) || { n: 0, best: t }; g.n++; if (RANK[t.how] < RANK[g.best.how]) g.best = t; by.set(t.fn, g); });
     const ties = [...by.values()].sort((a, b) => b.n - a.n || RANK[a.best.how] - RANK[b.best.how] || String(a.best.fn).localeCompare(String(b.best.fn))).map((g) => g.best);
-    const w = [...m.keys()].filter((ref) => LOOSE_WITH.includes(ref.split('.')[0]) && ref.indexOf(':') < 0 && !(fnsOf(ref) || []).length && users.get(ref).size === 1);
+    const w = [...m.keys()].filter((ref) => LOOSE_WITH.includes(ref.split('.')[0]) && ref.indexOf(':') < 0 && !(fnsOf(ref) || []).length && !parked(ref) && users.get(ref).size === 1);
     return { id, with: w, ties, suggest: ties[0] || null };
   });
   return out.filter((x) => x.suggest).concat(out.filter((x) => !x.suggest));

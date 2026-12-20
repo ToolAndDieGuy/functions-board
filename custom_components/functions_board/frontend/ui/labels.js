@@ -59,18 +59,20 @@ export const labelsPart = {
     // what every label holds, from the registries the board holds
     _lmUsage() {
       const use = labelUsage(this._labels, [...this._entMap.values()], [...this._devMap.values()], [...((this._areaMap && this._areaMap.values()) || [])], (l) => !!this._lmFnState(l));
-      use.forEach((u) => { u.hid = this._lmFnState(u.label_id) === 'hidden'; });
+      // (0.38.0) a parking label is the board's own too: park is the function it holds the parked pieces of
+      use.forEach((u) => { const st = this._lmFnState(u.label_id); u.hid = st === 'hidden'; u.park = st === 'parked' ? this._sync.parking[u.label_id] : null; });
       return use;
     },
     // (0.36.1, B02) a label is a function's while the board keeps anything of that function's: on the list ('fn'), or
     // hidden with its layout or saved checks kept ('hidden'; versions are read with the check before a merge or delete)
     _lmFnState(lid) {
       if (this._data.functions.includes(lid)) return 'fn';
+      if ((this._sync.parking || {})[lid]) return 'parked';
       const c = this._lm && this._lm.chk;
       if (this._data.layouts[lid] || (this._data.checks && (this._data.checks[lid] || []).length) || (c && c.lid === lid && c.versions)) return 'hidden';
       return null;
     },
-    _lmFnTag(u) { return u.fn ? tag(u.hid ? T('lm_fn_hidden') : T('lm_fn'), 'blue') : ''; },
+    _lmFnTag(u) { return u.park ? tag(esc(T('lm_parked', { fn: this._fnName(u.park) }))) : u.fn ? tag(u.hid ? T('lm_fn_hidden') : T('lm_fn'), 'blue') : ''; },
     // (0.36.1, B01) before a merge or a delete: what refers to the label itself (not what has it), read from every
     // automation's and script's config and every dashboard; and whether everything could be read
     async _lmCheck(lid) {
@@ -98,6 +100,7 @@ export const labelsPart = {
     },
     _lmBlock(u) {
       const c = this._lm.chk;
+      if (u.park) return T('lm_park_no_merge');
       if (this._lmIsFn(u)) return T('lm_fn_no_merge');
       if (!c || c.lid !== u.label_id || c.busy) return T('lm_checking');
       if (c.incomplete) return T('lm_incomplete');
@@ -190,9 +193,10 @@ export const labelsPart = {
       const u = this._lmUsage().find((x) => x.label_id === el.dataset.lid);
       if (!u) return;
       const items = [];
-      items.push(u.fn ? { act: 'lm-merge', icon: 'mdi:call-merge', text: T('lm_merge'), data: { lid: u.label_id }, disabled: true, title: T('lm_fn_no_merge') }
+      items.push(u.fn ? { act: 'lm-merge', icon: 'mdi:call-merge', text: T('lm_merge'), data: { lid: u.label_id }, disabled: true, title: u.park ? T('lm_park_no_merge') : T('lm_fn_no_merge') }
         : { act: 'lm-merge', icon: 'mdi:call-merge', text: T('lm_merge'), data: { lid: u.label_id } });
-      if (!u.hid) items.push(u.fn ? { act: 'lm-fn-open', icon: 'mdi:puzzle-outline', text: T('lm_fn_open'), data: { lid: u.label_id } } : { act: 'lm-fn-make', icon: 'mdi:puzzle-plus-outline', text: T('lm_fn_make'), data: { lid: u.label_id } });
+      if (u.park) { if (this._data.functions.includes(u.park)) items.push({ act: 'lm-fn-open', icon: 'mdi:puzzle-outline', text: T('lm_fn_open'), data: { lid: u.park } }); }
+      else if (!u.hid) items.push(u.fn ? { act: 'lm-fn-open', icon: 'mdi:puzzle-outline', text: T('lm_fn_open'), data: { lid: u.label_id } } : { act: 'lm-fn-make', icon: 'mdi:puzzle-plus-outline', text: T('lm_fn_make'), data: { lid: u.label_id } });
       if (!u.fn && !u.n) items.push({ act: 'lm-del', icon: 'mdi:delete-outline', text: T('lm_delete'), data: { lid: u.label_id } });
       items.push({ sep: true });
       items.push({ act: 'lm-ha', icon: 'mdi:open-in-new', text: T('lm_ha') });
@@ -211,11 +215,12 @@ export const labelsPart = {
           title: esc(name(id)), sub: id.startsWith('device:') || id.startsWith('area:') ? '' : esc(id),
         })).join(''),
       })).join('');
-      const add = section({ key: 'add', title: T('lm_add_title'), body: `<p class="vnote">${T('lm_add_note', { name: esc(u.name) })}</p><div class="selbox lmadd"></div>`
+      // (0.38.0) nothing is given a parking label here: parking is what a version switch does with what it doesn't have
+      const add = u.park ? '' : section({ key: 'add', title: T('lm_add_title'), body: `<p class="vnote">${T('lm_add_note', { name: esc(u.name) })}</p><div class="selbox lmadd"></div>`
         + `<div class="lmaddgo">${btn({ kind: 'secondary', act: 'lm-add', icon: 'mdi:plus', text: T('lm_add_go', { name: u.name }), disabled: !this._lmAddIds().length || g.busy })}</div>` });
       const n = g.sel.size;
       const body = ''
-        + (u.fn ? `<p class="vnote">${T('lm_one_fn', { name: esc(u.name) })} ${T('lm_one_fn_areas')}</p>` : '')
+        + (u.park ? `<p class="vnote">${T('lm_one_park', { fn: esc(this._fnName(u.park)) })}</p>` : u.fn ? `<p class="vnote">${T('lm_one_fn', { name: esc(u.name) })} ${T('lm_one_fn_areas')}</p>` : '')
         + (groups || `<p class="muted hhnone">${T('lm_nothing')}</p>`) + add;
       const foot = dialogFoot({ cancel: false, primary: { act: 'lm-off', icon: 'mdi:label-off-outline', text: n ? P('lm_off_n', n, { name: u.name }) : T('lm_off'), disabled: !n || g.busy }, reason: n ? '' : T('lm_off_why') });
       return { body, foot, title: esc(u.name), lead: esc(this._lmCounts(u)), help: 'labels#a-labels-holders' };
@@ -264,7 +269,8 @@ export const labelsPart = {
     // ---- merge one label into another
     _lmMerge(use) {
       const g = this._lm, u = use.find((x) => x.label_id === g.lid);
-      const others = use.filter((x) => x.label_id !== g.lid).sort((a, b) => a.name.localeCompare(b.name));
+      // (never into a parking label: that would park whatever has the other one)
+      const others = use.filter((x) => x.label_id !== g.lid && !x.park).sort((a, b) => a.name.localeCompare(b.name));
       const into = use.find((x) => x.label_id === g.into);
       const blocked = this._lmBlock(u);
       const pick = field({ label: T('lm_merge_pick'), control: `<select class="lminto"${this._lmIsFn(u) ? ' disabled' : ''}><option value="">${T('lm_merge_choose')}</option>${others.map((x) => `<option value="${esc(x.label_id)}"${x.label_id === g.into ? ' selected' : ''}>${esc(x.name)}${x.fn ? ' ' + esc(T('lm_fn_paren')) : ''}</option>`).join('')}</select>` });

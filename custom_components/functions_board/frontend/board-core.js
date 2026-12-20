@@ -4452,6 +4452,14 @@ export class FunctionsBoard extends HTMLElement {
       return null;
     }
     // (0.27.0) the functions an item is in
+    // (0.38.0) the function a piece is parked for (its label, by the parking label the piece has), or null. A parked
+    // piece gave up the function's label for the function's own parking label: in no function, on purpose
+    _parkedFor(k) {
+      const parking = this._sync.parking || {};
+      const reg = k.startsWith('device:') ? this._devMap.get(k.slice(7)) : this._entMap.get(k);
+      const lid = ((reg && reg.labels) || []).find((l) => parking[l]);
+      return lid ? parking[lid] : null;
+    }
     _fnsOfKey(k) {
       const fset = new Set(this._data.functions);
       const reg = k.startsWith('device:') ? this._devMap.get(k.slice(7)) : this._entMap.get(k);

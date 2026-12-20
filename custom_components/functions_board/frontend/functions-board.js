@@ -39,6 +39,7 @@ import { outlinePart } from './ui/outline.js';
 import { timelinePart } from './ui/timeline.js';
 import { inspectorPart } from './ui/inspector.js';
 import { labelsPart } from './ui/labels.js';
+import { parkedPart } from './ui/parked.js';
 
 const loaded = customElements.get('functions-board');
 if (loaded && !loaded.__fbLoader) {
@@ -69,6 +70,7 @@ if (loaded && !loaded.__fbLoader) {
     ['cause', causePart],
     ['sections', sectionsPart],
     ['labels', labelsPart],
+    ['parked', parkedPart],
     ['home', homePart],
     ['outline', outlinePart],
     ['timeline', timelinePart],

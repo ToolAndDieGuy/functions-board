@@ -11,6 +11,7 @@ you: the automation just stops doing its job. The board looks for that, and more
 - [Ignoring for good](#ignoring-for-good)
 - [Quiet automations](#quiet-automations)
 - [Templates not true in a while](#templates-not-true-in-a-while)
+- [Parked](#parked)
 - [Repairs in Home Assistant](#repairs-in-home-assistant)
 - [Fixing a problem](#fixing-a-problem)
 
@@ -108,6 +109,14 @@ in a week or a month: a template binary sensor that hasn't been on, or an automa
 Worth a look, never an error, and not counted with the function's problems. Each has **Explain** and the same
 dismissal as in [Home health](home-health.md#templates-not-true-in-a-while), where the whole home's are listed and how
 it's worked out is explained. They're read in the background when the list opens, so they can appear a moment after it.
+
+## Parked
+
+Under those, **Parked** lists the pieces the function's active version doesn't have: a version switch took them out of
+the function and turned an automation off, rather than delete them ([Versions](versions.md#parked-pieces)). Each row
+says which saved versions have the piece, with **Put it back** and **Delete** (a copy is kept). A piece no saved
+version has, or an automation that is on while parked, is marked. With nothing parked the section isn't shown.
+[Home health](home-health.md#parked-and-kept) lists every function's, with the kept copies.
 
 ## Repairs in Home Assistant
 

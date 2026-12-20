@@ -227,3 +227,24 @@ async def test_nothing_is_changed_once_the_integration_is_deleted(hass: HomeAssi
         res = await _ask(ws, **msg)
         assert not res["success"] and res["error"]["code"] == "not_set_up", msg
     assert (await _ask(ws, type="version_plan", label=home.label, version_id=v["id"]))["success"]
+
+
+async def test_a_yaml_piece_copied_to_move_it_over_the_websocket(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    home = await make_home(hass, tmp_path)
+    ws = await hass_ws_client(hass)
+    no_id = await _ask(ws, type="yaml_copy", label=home.label, entity_id="automation.by_hand")
+    assert no_id["error"]["code"] == "no_id" and home.kept.list() == []
+    conf = tmp_path / "configuration.yaml"
+    conf.write_text(conf.read_text() + "automation moved:\n  - id: yaml1\n    alias: Hall light\n    triggers: []\n    actions: []\n")
+    await hass.services.async_call("automation", "reload", blocking=True)
+    await hass.async_block_till_done()
+    got = (await _ask(ws, type="yaml_copy", label=home.label, entity_id="automation.hall_light"))["result"]
+    assert got["id"] == "yaml1" and got["name"] == "Hall light"
+    kept = (await _ask(ws, type="kept", label=home.label))["result"]["kept"]
+    assert [(k["id"], k["cause"]) for k in kept] == [(got["kept"], "yaml")]
+    still = await _ask(ws, type="kept_restore", kept_id=got["kept"])
+    assert still["error"]["code"] == "yaml_there"
+    # Organize only: no copy is taken to move something (making it again would be refused)
+    home.board.mode = "organise"
+    assert (await _ask(ws, type="yaml_copy", label=home.label, entity_id="automation.hall_light"))["error"]["code"] == "not_allowed"
+

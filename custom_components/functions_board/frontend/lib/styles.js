@@ -820,6 +820,14 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vers{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto}
 .vers .vnote{padding:var(--fb-s3) var(--fb-s4);font-size:var(--fb-t-md);color:var(--secondary-text-color);border-bottom:1px solid var(--divider-color)}
 .vers .vrow{padding:var(--fb-s3) var(--fb-s4);border-top:1px solid var(--divider-color);font-size:var(--fb-t-md)}
+.vers .vset{padding:var(--fb-s3) var(--fb-s4);border-top:1px solid var(--divider-color);display:flex;flex-direction:column;gap:var(--fb-s3)}
+.vers .vset[hidden]{display:none}
+.vers .vset .dwarn{margin:0}
+.vrdlg .vymoves{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin:0 0 var(--fb-s3)}
+.ppark{margin-top:var(--fb-s4)}.ppark .pqhead{display:flex;align-items:center;gap:var(--fb-s2)}
+.pkrow.flag>ha-icon{color:var(--fb-amber-ink)}
+.hhdlg .kepth{margin:var(--fb-s5) 0 var(--fb-s1);font-size:var(--fb-t-md)}.hhdlg .keptroom{margin-top:var(--fb-s2);font-size:var(--fb-t-sm)}
+.ymdlg .ymsteps{margin:0;padding-left:calc(var(--fb-s1) * 5);display:flex;flex-direction:column;gap:var(--fb-s3)}.ymdlg .ymstep .ymt{display:block;margin-bottom:var(--fb-s1)}
 .vers .vrow.on{box-shadow:inset var(--fb-s1) 0 0 var(--success-color,#43a047)}
 .vers .vrow.view{background:color-mix(in srgb,var(--primary-color) 8%,transparent)}
 .vers .vrow.top{background:color-mix(in srgb,var(--success-color,#43a047) 7%,transparent);border-bottom:1px solid var(--divider-color)}

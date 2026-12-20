@@ -677,12 +677,15 @@ export const problemsPart = {
       // (0.37.0) its templates that haven't been true in a while (Home health's, read in the background when not known)
       const trueSec = !dismissed && !this._ver ? this._hhTrueProbHtml(label) : '';
       if (!dismissed && !this._ver) this._hhTruePrime();
+      // (0.38.0) its parked pieces: what its active version doesn't have (the integration's list, read in the background)
+      const parkSec = !dismissed && !this._ver ? this._parkedProbHtml(label) : '';
+      if (!dismissed && !this._ver) this._parkedPrime();
       const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
       const home = !dismissed && !this._ver ? `<div class="pother"><button class="lnk" data-act="hh-open"><ha-icon icon="mdi:heart-pulse"></ha-icon>${T('prob_home_health')}</button></div>` : '';
       // (0.37.0) Problems is a tab of the function's own panel, under the function's name
       this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : esc(this._fnName(label))}</span>${helpBtn('problems', T('prob_chip_h'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + this._inspFnBarHtml('problems')
-        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${trueSec}${home}</div>`);
+        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${trueSec}${parkSec}${home}</div>`);
       this._fitLitbar && this._fitLitbar();
     },
 

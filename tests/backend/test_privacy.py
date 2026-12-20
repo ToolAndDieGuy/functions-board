@@ -81,8 +81,19 @@ def _snapshot(home: dict[str, str]) -> dict:
                         {"action": "light.turn_off", "target": {"area_id": ["bramblewood_old_shed"]}},
                     ],
                 },
-            }
+                # (0.38.0) what a version keeps of a piece since: its name, voice names and labels in the registry
+                "on": True,
+                "reg": {"name": "Bramblewood left open", "icon": "mdi:garage", "area_id": home["area"], "categories": {}, "labels": [home["label"]], "hidden_by": None, "disabled_by": None, "aliases": ["Bramblewood watcher", "Wilhelmina's door thing"]},
+            },
+            # ... a setting's value (a text helper's text is someone's words; a number is a number) ...
+            "input_text.bramblewood_note": {"dom": "input_text", "id": "bramblewood_note", "name": "Bramblewood note", "cfg": {"name": "Bramblewood note", "max": 100}, "value": "Wilhelmina is at the old shed", "reg": {"name": None, "icon": None, "area_id": None, "categories": {}, "labels": [], "hidden_by": None, "disabled_by": None, "aliases": []}},
+            "input_number.bramblewood_minutes": {"dom": "input_number", "id": "bramblewood_minutes", "name": "Bramblewood minutes", "cfg": {"name": "Bramblewood minutes", "min": 0, "max": 60}, "value": "15.0"},
+            # ... and a helper set up through a form, with its entry's title
+            "binary_sensor.bramblewood_any_open": {"dom": "binary_sensor", "id": "abc123", "name": "Bramblewood any open", "kind": "entry", "platform": "group", "entry": {"id": "01JBRAMBLEWOODENTRY0000000", "domain": "group", "title": "Bramblewood any open"}, "cfg": {"entities": [home["door"]], "all": False}},
         },
+        # ... and the Node-RED flows it leans on, by name
+        "fmt": 2,
+        "prints": {"nodered": "0f0f0f0f0f0f0f0f4", "flows": ["Bramblewood night flow"]},
         "devices": {home["device"]: {"name": "Bramblewood opener", "model": "GD-1", "manufacturer": "Acme"}},
         "layout": {"nodes": {home["door"]: {"x": 0, "y": 0}}},
     }
@@ -170,6 +181,14 @@ async def test_anonymised_diagnostics_keep_shape_not_names(hass: HomeAssistant, 
     lamp = cfg["actions"][2]["target"]["entity_id"]
     assert lamp in cfg["conditions"][0]["value_template"]
     assert len(d["version_snapshots"]) == 1
+    # (0.38.0) what a version keeps since: a text setting's words go and a number stays, voice names and flows are
+    # stand-ins, a form helper's title goes
+    items = d["snapshot_now"]["items"]
+    by_dom = {it["dom"]: it for it in items.values()}
+    assert by_dom["input_text"]["value"] == "[text, 29 characters]" and by_dom["input_number"]["value"] == "15.0", by_dom["input_text"]
+    assert all(a.startswith("name_") or "wilhelmina" not in a.lower() for a in by_dom["automation"]["reg"]["aliases"]) and "wilhelmina" not in dump.lower()
+    assert by_dom["binary_sensor"]["entry"]["title"].startswith("[text, ") and by_dom["binary_sensor"]["platform"] == "group"
+    assert "night flow" not in dump.lower() and len(d["snapshot_now"]["prints"]["flows"]) == 1
     # an area Home Assistant no longer knows is replaced too, in a config and in the board's own names for it
     assert cfg["actions"][4]["target"]["area_id"][0].startswith("area_"), cfg["actions"][4]
     # a dismissed problem keeps what kind it is, with the same stand-in for the thing as everywhere else
