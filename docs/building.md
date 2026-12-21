@@ -186,6 +186,12 @@ what you can do from there:
 
 Each choice is one step for Undo.
 
+They are carried out by the integration, inside Home Assistant, the same way as a function's
+[Pause switch](home-assistant.md#pause) and the pause and resume actions: each automation is turned on or off by who it
+is (one replaced by another under its entity ID is never switched), and Pause's list is written there. Undo asks the
+integration to take it back, and it turns back only what is still as the choice left it: an automation you turned on or
+off yourself since is left as it is now, and Undo says which. Undo is kept until Home Assistant restarts.
+
 Use it while you rework a system, or with [Watch triggers](debugging.md#watch-triggers) for a dry run: you see what
 would fire, and nothing runs. While the sandbox is open, Pause is off (the sandbox never changes your real
 automations, and Pause would).
