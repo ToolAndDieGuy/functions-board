@@ -82,15 +82,16 @@ test('entities', async ({ browser }) => {
   const autos = (await ws(page, { type: 'config/entity_registry/list' })).filter((e) => e.labels.includes(label) && e.entity_id.startsWith('automation.') && !e.disabled_by).map((e) => e.entity_id);
   await svc(page, 'switch', 'turn_on', { entity_id: ids.pause });
   await until(async () => { const s = await state(page, ids.pause); return (s && s.state === 'on') || null; }, 10000);
-  const got = await ws(page, { type: 'functions_board/get' });
+  const pauseNow = async () => (await ws(page, { type: 'functions_board/pause_state' })).functions[label] || { paused: false, waiting: [] };
+  const got = await pauseNow();
   const offNow = await Promise.all(autos.map(async (a) => ((await state(page, a)) || {}).state));
-  check('0.38.0 Pause through the switch: the automations off, remembered in the layout, said as Paused', offNow.every((s) => s !== 'on') && (got.data.layouts[label].paused || []).length > 0 && ((await state(page, ids.status)) || {}).state === 'paused', { offNow, paused: got.data.layouts[label].paused });
+  check('0.38.0 Pause through the switch: the automations off, remembered by the integration, said as Paused', offNow.every((s) => s !== 'on') && got.paused && got.waiting.length > 0 && ((await state(page, ids.status)) || {}).state === 'paused', { offNow, got });
   await until(() => el(page, (b) => b._pauseMode && b._onNow && b._pauseMode(b._onNow()) === 'resume' || null), 10000);
   check('0.38.0 ... and the board\'s own button says Resume', true);
   await svc(page, 'switch', 'turn_off', { entity_id: ids.pause });
   await until(async () => { const s = await state(page, ids.pause); return (s && s.state === 'off') || null; }, 10000);
   const onAgain = await Promise.all(autos.map(async (a) => ((await state(page, a)) || {}).state));
-  check('0.38.0 Resume through the switch turns back on what Pause turned off', ((await state(page, LEFT)) || {}).state === 'on' && !((await ws(page, { type: 'functions_board/get' })).data.layouts[label].paused), onAgain);
+  check('0.38.0 Resume through the switch turns back on what Pause turned off', ((await state(page, LEFT)) || {}).state === 'on' && !(await pauseNow()).paused, onAgain);
 
   await ctx.close();
   done();

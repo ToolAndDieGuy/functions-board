@@ -257,14 +257,20 @@ test('the fake answers like the real Home Assistant', async () => {
       { fits: deep(n0f, n0r), fake: Object.keys(n0f.snapshot.items[A1]), real: Object.keys(n0r.snapshot.items[A1]) });
     check('contract: 0.38.0 ... the same config, on or off and registry settings for a piece, and the same fingerprints of the function', JSON.stringify(n0f.snapshot.items[A1].cfg) === JSON.stringify(n0r.snapshot.items[A1].cfg) && n0f.snapshot.items[A1].on === n0r.snapshot.items[A1].on
       && JSON.stringify(n0f.snapshot.items[A1].reg) === JSON.stringify(n0r.snapshot.items[A1].reg) && JSON.stringify(n0f.prints) === JSON.stringify(n0r.prints), { fake: [n0f.snapshot.items[A1].reg, n0f.prints], real: [n0r.snapshot.items[A1].reg, n0r.prints] });
-    // (0.38.0rc7) the board's Pause by the engine: the same answer, the same Pause list written, the same check, and taken
+    // (0.38.0rc7) the board's Pause by the engine: the same answer, the same pause told, the same check, and taken
     // back the same way (on both, then as it was)
     {
       const [pf, pr] = await both({ type: 'functions_board/fn_onoff', label: EFN, what: 'pause' });
       check('contract: 0.38.0rc7 Pause by the engine: the same answer\'s shape, the same turned off and held', !deep(pf, pr, 3).length && JSON.stringify(pf.off) === JSON.stringify(pr.off) && JSON.stringify(pf.held) === JSON.stringify(pr.held) && pf.off.includes(A1),
         { fits: deep(pf, pr, 3), fake: [pf.off, pf.held], real: [pr.off, pr.held] });
+      // (told for the functions on the board's list only: on it for this, on both)
+      const had = (await both({ type: 'functions_board/get' })).map((x) => ((x.data || {}).functions || []));
+      await fake.ws({ type: 'functions_board/set_functions', functions: had[0].concat([EFN]) }); await ha.ws({ type: 'functions_board/set_functions', functions: had[1].concat([EFN]) });
+      const [vf, vr] = (await both({ type: 'functions_board/pause_state' })).map((x) => x.functions[EFN]);
+      await fake.ws({ type: 'functions_board/set_functions', functions: had[0] }); await ha.ws({ type: 'functions_board/set_functions', functions: had[1] });
+      check('contract: 0.38.0rc11 what a function\'s pause is told as: who holds it, what waits, each automation', !!vf && !!vr && !deep(vf, vr, 4).length && JSON.stringify([vf.paused, vf.holds, vf.held_by, vf.waiting, vf.pending]) === JSON.stringify([vr.paused, vr.holds, vr.held_by, vr.waiting, vr.pending]) && JSON.stringify(vf.members) === JSON.stringify(vr.members), [vf, vr]);
       const [cf, cr] = [await fake.ws({ type: 'functions_board/fn_onoff_check', op: pf.op, dir: 'undo' }), await ha.ws({ type: 'functions_board/fn_onoff_check', op: pr.op, dir: 'undo' })];
-      check('contract: 0.38.0rc7 ... the same check before Undo', JSON.stringify(cf) === JSON.stringify(cr) && cf.n === pf.off.length, [cf, cr]);
+      check('contract: 0.38.0rc7 ... the same check before Undo', JSON.stringify(cf) === JSON.stringify(cr) && cf.n === 1, [cf, cr]);
       const [bf, br] = [await fake.ws({ type: 'functions_board/fn_onoff_back', op: pf.op, dir: 'undo' }), await ha.ws({ type: 'functions_board/fn_onoff_back', op: pr.op, dir: 'undo' })];
       const onNow = async () => [((fake.states.get(A1) || {}).state), ((await ha.rest('GET', 'states/' + A1)) || {}).state];
       check('contract: 0.38.0rc7 ... taken back the same way: the same answer, each automation on again', !deep(bf, br, 3).length && JSON.stringify(bf.done) === JSON.stringify(br.done) && (await onNow()).every((x) => x === 'on'), { fits: deep(bf, br, 3), fake: bf, real: br, on: await onNow() });
