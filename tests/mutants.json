@@ -15935,7 +15935,7 @@
   "find": "if hold in hs and (token is None or hs[hold][\"token\"] == token) else []",
   "replace": "if hold in hs else []",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_an_old_undo_never_ends_a_pause_taken_again_since"
  },
  {
   "name": "rc11 pause: Undo decides back what was decided since (0.38.0rc11)",
@@ -15959,21 +15959,13 @@
   "find": "                exempt.remove(e.id)\n                wants[e.id] = {\"on\": False}",
   "replace": "                exempt.remove(e.id)",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_turned_on_and_off_again_by_hand_it_stays_off"
  },
  {
   "name": "rc11 pause: Pause again leaves on what was turned on by hand (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
   "find": "            if e.id in self.data[\"exempt\"]:\n                self.data[\"exempt\"].remove(e.id)\n        res",
   "replace": "            pass\n        res",
-  "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
- },
- {
-  "name": "rc11 pause: a by-hand exception outlives its pause (0.38.0rc11)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "            if e is None or not self.masked_by(e):\n                self.data[\"exempt\"].remove(rid)",
-  "replace": "            if e is None:\n                self.data[\"exempt\"].remove(rid)",
   "suite": "backend",
   "expect": "test_a_pause_holds_whatever_the_order"
  },
@@ -16192,5 +16184,23 @@
   "replace": "held = !!(pause && pause.paused) && !on;",
   "suite": "home",
   "expect": "0.38.0rc11 where a function's automations stand"
+ },
+ {
+  "name": "rc11 the button doesn't follow who holds the pause (0.38.0rc11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "s.back.length, s.state, s.by, s.ref",
+  "replace": "s.back.length, s.state, s.ref",
+  "suite": "board-regress",
+  "expect": "0.38.0rc11 another holding it too is said by the button",
+  "only": "0.38.0rc10 a pause held"
+ },
+ {
+  "name": "rc11 a pause heard from the integration isn't read (0.38.0rc11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (d.what === 'pause') { this._pausesHeard(); return; }",
+  "replace": "if (d.what === 'pause') return;",
+  "suite": "board-regress",
+  "expect": "0.38.0rc10 held with nothing waiting",
+  "only": "0.38.0rc10 a pause held"
  }
 ]

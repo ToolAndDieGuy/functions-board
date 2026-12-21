@@ -249,3 +249,32 @@ async def test_an_undo_leaves_what_was_switched_by_hand_since(hass, tmp_path):
     assert (await h.switch.board_onoff_back(r["op"], "undo"))["done"] == []
     await settle(hass)
     assert h.reader.is_on(A) is True
+
+
+async def test_turned_on_and_off_again_by_hand_it_stays_off(hass, tmp_path):
+    """While paused: on by hand is left on, off again by hand is the newest word, so Resume leaves it off. And what was
+    left on by hand is remembered no longer than the pause."""
+    h = await _home(hass, tmp_path)
+    for back, after in ((True, False), (False, True)):
+        await _call(hass, "automation", "turn_on", {"entity_id": [A, B]})
+        await h.switch.pause(h.label)
+        await _call(hass, "automation", "turn_on", {"entity_id": A})
+        await settle(hass)
+        assert [h.reader.is_on(x) for x in (A, B)] == [True, False] and len(h.board.pause.data["exempt"]) == 1
+        if back:
+            await _call(hass, "automation", "turn_off", {"entity_id": A})
+        await h.switch.resume(h.label)
+        await settle(hass)
+        assert [h.reader.is_on(x) for x in (A, B)] == [after, True]
+        assert h.board.pause.data["exempt"] == [] and h.board.pause.data["wants"] == {}
+
+
+async def test_an_old_undo_never_ends_a_pause_taken_again_since(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    r = await h.switch.board_onoff(h.label, "pause")
+    await h.switch.resume(h.label)
+    await h.switch.pause(h.label)
+    assert h.switch.board_onoff_check(r["op"], "undo")["paused_changed"]
+    await h.switch.board_onoff_back(r["op"], "undo")
+    await settle(hass)
+    assert h.board.pause.holds(h.label) == [PERSON] and h.reader.is_on(A) is False
