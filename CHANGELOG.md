@@ -1,38 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-
-- **A pause is one thing, kept in one place.** Who pauses a function, and what should be on once nobody does, are now
-  the integration's own few facts; everything else is worked out from them, by one part that switches automations.
-  Before, a pause was a list of automations that each action edited in its own way, and the ways disagreed in rare
-  orders of events. What you'll notice:
-  - Pause always takes, also when nothing is on (a maintenance switch turned on while everything is off now holds what
-    is turned on later).
-  - A function is Paused for as long as somebody pauses it. One automation turned on by hand meanwhile stays on, and
-    the button still says Resume, for the rest.
-  - An automation put in a paused function is held off too; one taken out is let go.
-  - An automation in two paused functions comes on when neither is paused; the newest decision about it counts,
-    whichever function it came from.
-  - One that is unavailable when it should be switched is switched by itself once it's back; one Home Assistant
-    didn't switch is asked again.
-  - Undo of Pause lets go of that pause now, Undo of Resume takes it again now; what you switched in between stays.
-  - Going back to a version, and the save before a switch, go by how the automations should be, not by a pause having
-    them off.
-- The dry run of making a version active adds `wait_for_resume_ids`, and `held_elsewhere` gives entity IDs.
-- A pause in effect is carried over from the version before. Going back to an older pre-release loses a pause taken
-  since: resume first.
-
-### Fixed
-
-- A version made active from Home Assistant is refused when it would load an automation turned on that any function's
-  pause holds, whatever form its `initial_state` is written in, a blueprint's too.
-- Deleting a function ends its pause; pausing by the actions, the switch and the board is said by the board at once,
-  also when only who holds it changed.
-
-
-## 0.38.0rc10 (2026-12-21)
+## 0.38.0rc11 (2026-12-21)
 
 ### Added
 
@@ -114,6 +82,25 @@
 
 ### Changed
 
+- **A pause is one thing, kept in one place.** Who pauses a function, and what should be on once nobody does, are now
+  the integration's own few facts; everything else is worked out from them, by one part that switches automations.
+  Before, a pause was a list of automations that each action edited in its own way, and the ways disagreed in rare
+  orders of events. What you'll notice:
+  - Pause always takes, also when nothing is on (a maintenance switch turned on while everything is off now holds what
+    is turned on later).
+  - A function is Paused for as long as somebody pauses it. One automation turned on by hand meanwhile stays on, and
+    the button still says Resume, for the rest.
+  - An automation put in a paused function is held off too; one taken out is let go.
+  - An automation in two paused functions comes on when neither is paused; the newest decision about it counts,
+    whichever function it came from.
+  - One that is unavailable when it should be switched is switched by itself once it's back; one Home Assistant
+    didn't switch is asked again.
+  - Undo of Pause lets go of that pause now, Undo of Resume takes it again now; what you switched in between stays.
+  - Going back to a version, and the save before a switch, go by how the automations should be, not by a pause having
+    them off.
+- The dry run of making a version active adds `wait_for_resume_ids`, and `held_elsewhere` gives entity IDs.
+- A pause in effect is carried over from the version before. Going back to an older pre-release loses a pause taken
+  since: resume first.
 - **A whole switch that would load an automation turned on while the function is paused is refused**, from Home
   Assistant, before anything is written (one made again, a config with `initial_state: true`, one switched back on in
   Home Assistant's settings): it could run before being turned off again. Resume first, or make the version active
@@ -159,9 +146,6 @@
   Versions already kept under one name stay as they are; in the Version entity they show with the start of their
   IDs (`Winter (3a4b)`), and neither answers to the name alone. Before, the second was `Winter (2)`, and once the
   first was deleted an automation choosing `Winter` got the other one.
-- **The Pause switch is on while Pause still holds anything.** If you turn one paused automation back on by hand, the
-  switch stays on for the rest. Before, it read off, and turning it off again turned the rest on. With nothing held,
-  off does nothing; on with nothing to pause is refused and says so. Its attributes list and count what it holds.
 - **Status: Some unavailable.** A function with an automation that is unavailable is no longer "All on" (or All off,
   or As saved). The attributes count on, off and unavailable.
 - In **Organize only**, the Version entity offers only the version the function is on and Go back is unavailable,
@@ -207,28 +191,21 @@
 
 ### Fixed
 
+- A version made active from Home Assistant is refused when it would load an automation turned on that any function's
+  pause holds, whatever form its `initial_state` is written in, a blueprint's too.
+- Deleting a function ends its pause; pausing by the actions, the switch and the board is said by the board at once,
+  also when only who holds it changed.
 - A version with everything off, made active from Home Assistant while a maintenance switch holds the pause, no
   longer ends that hold: the function stays paused with nothing waiting (the Pause switch on, who holds it said, the
   board's Resume and the Home card too), so the next version's on waits for maintenance's Resume.
 - An old Undo or Redo on the board lets go only of the hold it recorded, never a pause taken again since under the
   same name (by hand, or by a blueprint).
-- An Undo of Pause that leaves an unavailable automation for another hold passes it to that hold, rather than
-  keeping a person's pause no one asked for.
 - A paused automation renamed since is turned on by Resume where it is now.
 - The board's Undo or Redo of Pause, Resume, Turn on or As saved in turns nothing on while another hold keeps the
   pause (a maintenance switch paused it since): those stay off for its Resume, and the board says who holds it.
 - Redo after an Undo that found every automation changed since does nothing, where it switched them all again.
-- An automation that is unavailable when Undo runs stays paused, to be turned on by the next Resume, rather than
-  being let go of.
-- A Resume with its own hold that leaves an unavailable automation paused keeps that hold, so the same Resume turns
-  it on once it's back, and a newer hold isn't ended by it.
 - As saved in, and a version's on and off only from Home Assistant, with an automation unavailable is said as not
   done (Changes: `unavailable`), not as a version made active; the board names it.
-- The board's Undo and Redo of Pause, Resume, **Turn on** and **As saved in**: Redo does again only what Undo did,
-  so an automation you turned back on yourself stays on; Undo leaves an automation that has left the function; an
-  Undo Home Assistant refused stays in Undo to try again, and Pause keeps what it held, one automation at a time.
-- An automation that is unavailable when you resume from the board, or choose **Turn on**, stays paused and is said,
-  rather than left out of the message, or let go of.
 - **As saved in** that Home Assistant refused is said as a failed switch, not as a version made active, so the "tell
   me" blueprint hears it.
 - A version can't be saved or renamed under a name the Version entity shows for one of two older versions sharing a
