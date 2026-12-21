@@ -40,6 +40,9 @@
   "services": {
     "make_version_active": { "service": "mdi:source-branch-check" },
     "save_version": { "service": "mdi:content-save-outline" },
-    "take_snapshot": { "service": "mdi:camera-outline" }
+    "take_snapshot": { "service": "mdi:camera-outline" },
+    "pause": { "service": "mdi:pause-circle-outline" },
+    "resume": { "service": "mdi:play-circle-outline" },
+    "go_back": { "service": "mdi:undo-variant" }
   }
 }

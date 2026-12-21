@@ -236,6 +236,42 @@ under one name keep one.
 **Retention…**), and one the same as a snapshot already kept there isn't kept again (`stored: false`). Answers its
 `snapshot_id`.
 
+### Pause and resume
+
+`functions_board.pause` and `functions_board.resume`, each with `function`: the board's Pause and Resume, exactly as
+the function's [Pause](#pause) switch turned on and off, and there when the entities are turned off too. Anyone
+signed in may use them, in either mode.
+
+- `pause` answers `turned_off` (the automations it turned off now), `paused` (everything Pause holds after) and
+  `paused_count`. With nothing on and nothing held it is refused ("nothing to pause"); while paused already it
+  changes nothing.
+- `resume` answers `turned_on`, `still_paused` (one unavailable waits, to be turned on by a later Resume) and
+  `paused_count`. With nothing held it does nothing.
+
+If some of them didn't turn off or on, it's an error naming them; the ones that did are remembered all the same.
+
+```yaml
+# a vacation hold: pause the function now, resume it when someone is home again
+- action: functions_board.pause
+  data:
+    function: porch
+- wait_for_trigger:
+    - trigger: state
+      entity_id: zone.home
+      from: "0"
+- action: functions_board.resume
+  data:
+    function: porch
+```
+
+### Go back
+
+`functions_board.go_back` with `function`: makes active what the function was before its last switch, as its
+[Go back](#go-back) button does (whole or refused, in Full manager, for an administrator or an automation). With
+`dry_run: true` it changes nothing and answers with the version it would go back to and what that would do, in the
+shape of [Make a version active](#make-a-version-active)'s dry run. Done, it answers the `version` and `version_id`
+it went back to, `made_active`, and what it parked or deleted. With nothing to go back to it is refused.
+
 ## Who may
 
 Administrators and automations (and scripts they run) make versions active, go back, save versions and take

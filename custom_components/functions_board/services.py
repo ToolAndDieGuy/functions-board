@@ -21,11 +21,14 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, label_registry as lr
 
 from .const import DOMAIN, EXTRA_CHOICES, MAX_VERSION_TEXT
-from .entities import asker, failed_text, snapshot
+from .entities import asker, failed_text, go_back_function, pause_function, snapshot
 
 MAKE_ACTIVE = "make_version_active"
 SAVE = "save_version"
 SNAPSHOT = "take_snapshot"
+PAUSE = "pause"
+RESUME = "resume"
+GO_BACK = "go_back"
 
 TEXT = vol.All(cv.string, vol.Length(max=MAX_VERSION_TEXT))
 MAKE_ACTIVE_SCHEMA = vol.Schema(
@@ -38,6 +41,8 @@ MAKE_ACTIVE_SCHEMA = vol.Schema(
     }
 )
 SAVE_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=100)), vol.Optional("description", default=""): TEXT})
+FUNCTION_SCHEMA = vol.Schema({vol.Required("function"): cv.string})
+GO_BACK_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Optional("dry_run", default=False): cv.boolean})
 SNAPSHOT_SCHEMA = vol.Schema({vol.Optional("name", default=""): vol.All(cv.string, vol.Length(max=100)), vol.Optional("description", default=""): TEXT})
 
 
@@ -132,6 +137,12 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
     await board.switch.started()
     label = function_of(hass, board, data["function"])
     version = version_of(board, label, data["version"])
+    return await _switch_to(call, board, label, version, data)
+
+
+async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[str, Any], data: Any) -> dict[str, Any]:
+    """A version made active, or what that would do (dry_run): make_version_active's, and go_back's dry run."""
+    hass = call.hass
     # (rc5, A1) which function and which version it took the words for, by id and by name, in every answer
     which = {"function": label, "function_name": name_of(lr.async_get(hass), label), "version": version["name"], "version_id": version["id"]}
     if data["dry_run"]:
@@ -201,8 +212,54 @@ async def _snapshot(call: ServiceCall) -> ServiceResponse:
     return await snapshot(call.hass, call.context, call.data["name"], call.data["description"])
 
 
+def _which(hass: HomeAssistant, label: str) -> dict[str, Any]:
+    return {"function": label, "function_name": name_of(lr.async_get(hass), label)}
+
+
+async def _pause(call: ServiceCall) -> ServiceResponse:
+    """The board's Pause, as the Pause switch turned on (and with the entities turned off too)."""
+    board = _board(call.hass)
+    label = function_of(call.hass, board, call.data["function"])
+    res = await pause_function(call.hass, board, label, True, call.context)
+    return {**_which(call.hass, label), "turned_off": res["done"], "paused": res["held"], "paused_count": len(res["held"])}
+
+
+async def _resume(call: ServiceCall) -> ServiceResponse:
+    """The board's Resume: what Pause holds is turned back on. With nothing held, nothing happens."""
+    board = _board(call.hass)
+    label = function_of(call.hass, board, call.data["function"])
+    res = await pause_function(call.hass, board, label, False, call.context)
+    return {**_which(call.hass, label), "turned_on": res["done"], "still_paused": res["held"], "paused_count": len(res["held"])}
+
+
+async def _go_back(call: ServiceCall) -> ServiceResponse:
+    """What the function was before its last switch, made active again, as the Go back button; or what that would do."""
+    hass, data = call.hass, call.data
+    board = _board(hass)
+    await board.switch.started()
+    await asker(hass, call.context)  # (who may, before anything is said of the function)
+    label = function_of(hass, board, data["function"])
+    prev = board.versions.fn_of(label).get("prev")
+    version = next((v for v in board.versions.list(label) if v["id"] == prev), None) if prev else None
+    if version is None:
+        raise ServiceValidationError("There is nothing to go back to: no version was made active here yet, or the one before it was deleted")
+    if data["dry_run"]:
+        return await _switch_to(call, board, label, version, {"dry_run": True, "on_off_only": False})
+    res = await go_back_function(hass, board, label, call.context)
+    return {
+        **_which(hass, label), "version": version["name"], "version_id": version["id"],
+        "made_active": bool(res.get("active")),
+        "parked": [_eid(x) for x in res.get("parked") or [] if _eid(x)],
+        "deleted": [_eid(x) for x in res.get("deleted") or [] if _eid(x)],
+        "nodered_flows": ((res.get("warn") or {}).get("nodered") or {}).get("flows") or [],
+    }
+
+
 def async_register(hass: HomeAssistant) -> None:
     """The actions, registered once with the integration."""
     hass.services.async_register(DOMAIN, MAKE_ACTIVE, _make_active, schema=MAKE_ACTIVE_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, SAVE, _save, schema=SAVE_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, SNAPSHOT, _snapshot, schema=SNAPSHOT_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, PAUSE, _pause, schema=FUNCTION_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, RESUME, _resume, schema=FUNCTION_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, GO_BACK, _go_back, schema=GO_BACK_SCHEMA, supports_response=SupportsResponse.OPTIONAL)

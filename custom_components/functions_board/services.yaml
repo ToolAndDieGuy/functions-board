@@ -51,3 +51,28 @@ take_snapshot:
       selector:
         text:
           multiline: true
+pause:
+  fields:
+    function:
+      required: true
+      example: porch
+      selector:
+        label:
+resume:
+  fields:
+    function:
+      required: true
+      example: porch
+      selector:
+        label:
+go_back:
+  fields:
+    function:
+      required: true
+      example: porch
+      selector:
+        label:
+    dry_run:
+      default: false
+      selector:
+        boolean:

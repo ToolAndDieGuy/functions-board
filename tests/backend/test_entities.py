@@ -379,7 +379,11 @@ async def test_the_actions_answer_with_what_they_did(hass: HomeAssistant, tmp_pa
     # (rc4: one with no name the same as an automatic one already kept isn't kept again, wherever that one is in the list)
     assert sorted((m["reason"], m["name"]) for m in metas if m["id"] in (snap["snapshot_id"], plain["snapshot_id"])) == [("named", "Before the party"), ("write", "")]
     await _look(home)
-    assert _st(hass, "sensor.functions_board_last_snapshot").state not in ("unknown", "unavailable")
+    # (0.38.0rc6) ... and it is when the snapshot was taken (it was read as milliseconds: a day in January 1970)
+    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+    taken = dt_util.parse_datetime(_st(hass, "sensor.functions_board_last_snapshot").state)
+    assert taken is not None and abs((dt_util.utcnow() - taken).total_seconds()) < 300, _st(hass, "sensor.functions_board_last_snapshot").state
 
 
 async def test_the_option_turns_them_all_off_and_on(hass: HomeAssistant, tmp_path: Path) -> None:

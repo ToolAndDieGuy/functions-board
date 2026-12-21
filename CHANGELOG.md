@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Actions to pause, resume and go back**: `functions_board.pause`, `functions_board.resume` and
+  `functions_board.go_back` (with a dry run), each answering with what it did. They are the function's Pause switch
+  and Go back button as actions, and work with the entities turned off.
+
+### Fixed
+
+- The board device's **Last snapshot** showed a day in January 1970 ("56 years ago"). It shows when the newest
+  snapshot was taken.
+
 ## 0.38.0rc5 (2026-12-20)
 
 ### Added

@@ -15032,8 +15032,8 @@
  {
   "name": "services: a dry run makes the version active (0.38.0)",
   "file": "custom_components/functions_board/services.py",
-  "find": "    if data[\"dry_run\"]:",
-  "replace": "    if False:",
+  "find": "    if data[\"dry_run\"]:\n        # (rc4, D08)",
+  "replace": "    if False:\n        # (rc4, D08)",
   "suite": "backend",
   "expect": "test_the_actions_answer_with_what_they_did"
  },
@@ -15249,8 +15249,8 @@
  {
   "name": "rc2 R14: what was deleted answered as the engine's rows (0.38.0rc2)",
   "file": "custom_components/functions_board/services.py",
-  "find": "\"deleted\": [_eid(x) for x in res.get(\"deleted\") or [] if _eid(x)],",
-  "replace": "\"deleted\": res.get(\"deleted\") or [],",
+  "find": "        \"deleted\": [_eid(x) for x in res.get(\"deleted\") or [] if _eid(x)],\n        \"nodered_flows\": ((res.get(\"warn\") or {}).get(\"nodered\") or {}).get(\"flows\") or [],\n    }\n\n\nasync def _save",
+  "replace": "        \"deleted\": res.get(\"deleted\") or [],\n        \"nodered_flows\": ((res.get(\"warn\") or {}).get(\"nodered\") or {}).get(\"flows\") or [],\n    }\n\n\nasync def _save",
   "suite": "backend",
   "expect": "test_delete_response"
  },
@@ -15725,8 +15725,8 @@
  {
   "name": "rc5 A3: Pause with nothing on succeeds and springs back (0.38.0rc5)",
   "file": "custom_components/functions_board/entities.py",
-  "find": "        if on and not res[\"off\"] and not res[\"not\"] and not (",
-  "replace": "        if False and not (",
+  "find": "    if on and not res[\"off\"] and not res[\"not\"] and not held:",
+  "replace": "    if False:",
   "suite": "backend",
   "expect": "test_pause_with_nothing_on_says_so"
  },
@@ -15770,5 +15770,53 @@
   "suite": "board-regress",
   "only": "0.38.0rc5 a version isn",
   "expect": "0.38.0rc5 a save under a name the function has is refused in the dialog"
+ },
+ {
+  "name": "actions: the pause action needs the entities turned on (0.38.0rc6)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "    if board.hub is not None:\n        board.hub.refresh()\n    now = sw.paused_now(label)",
+  "replace": "    board.hub.refresh()\n    now = sw.paused_now(label)",
+  "suite": "backend",
+  "expect": "test_pause_and_resume_with_the_entities_turned_off"
+ },
+ {
+  "name": "actions: anyone signed in may go back (0.38.0rc6)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    await asker(hass, call.context)  # (who may, before anything is said of the function)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_the_pause_action_is_the_switchs_own_pause"
+ },
+ {
+  "name": "actions: only an administrator may pause by the action (0.38.0rc6)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "    by = await asker(hass, context, admin=False)\n    res = await (sw.pause if on else sw.resume)",
+  "replace": "    by = await asker(hass, context)\n    res = await (sw.pause if on else sw.resume)",
+  "suite": "backend",
+  "expect": "test_the_pause_action_is_the_switchs_own_pause"
+ },
+ {
+  "name": "actions: go_back's dry run goes back (0.38.0rc6)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    if data[\"dry_run\"]:\n        return await _switch_to(call, board, label, version, {\"dry_run\": True, \"on_off_only\": False})",
+  "replace": "    if False:\n        return await _switch_to(call, board, label, version, {\"dry_run\": True, \"on_off_only\": False})",
+  "suite": "backend",
+  "expect": "test_go_back_as_an_action"
+ },
+ {
+  "name": "actions: resume answers with what Pause turned off (0.38.0rc6)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "    return {\"done\": list(res[\"off\" if on else \"on\"]), \"held\": held}",
+  "replace": "    return {\"done\": list(res.get(\"off\") or []), \"held\": held}",
+  "suite": "backend",
+  "expect": "test_pause_and_resume_with_the_entities_turned_off"
+ },
+ {
+  "name": "entities: a snapshot's time read as milliseconds (0.38.0rc6)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "dt_util.utc_from_timestamp(at) if at else None",
+  "replace": "dt_util.utc_from_timestamp(at / 1000) if at else None",
+  "suite": "backend",
+  "expect": "test_the_actions_answer_with_what_they_did"
  }
 ]
