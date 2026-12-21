@@ -15951,7 +15951,7 @@
   "find": "        if os_ in (\"on\", \"off\") and os_ != ns and not own:\n            self._gen[e.id] = self._gen.get(e.id, 0) + 1\n",
   "replace": "",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_an_undo_leaves_what_was_switched_by_hand_since"
  },
  {
   "name": "rc11 pause: one turned off by hand again comes back at the end (0.38.0rc11)",

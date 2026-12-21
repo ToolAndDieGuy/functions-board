@@ -235,3 +235,17 @@ async def test_undo_leaves_what_was_parked_or_taken_out_since(hass, tmp_path):
     back = await h.switch.board_onoff_back(r["op"], "redo")
     await settle(hass)
     assert back["done"] == [] and [h.reader.is_on(x) for x in (A, B)] == [False, False]
+
+
+async def test_an_undo_leaves_what_was_switched_by_hand_since(hass, tmp_path):
+    """Turned on by the board, off and on again by hand: the last word is the person's, and Undo says it changed."""
+    h = await _home(hass, tmp_path)
+    await _call(hass, "automation", "turn_off", {"entity_id": A})
+    r = await h.switch.board_onoff(h.label, "all")
+    await settle(hass)
+    for way in ("turn_off", "turn_on"):
+        await _call(hass, "automation", way, {"entity_id": A})
+    assert h.switch.board_onoff_check(r["op"], "undo")["changed"] == [A]
+    assert (await h.switch.board_onoff_back(r["op"], "undo"))["done"] == []
+    await settle(hass)
+    assert h.reader.is_on(A) is True

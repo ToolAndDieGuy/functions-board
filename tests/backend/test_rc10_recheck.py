@@ -127,6 +127,9 @@ actions:
         await _apply(h, h.label, v)
     await settle(hass)
     assert "on" not in states and not seen
+    # (a config that is still a blueprint's inputs is filled in before it is asked; one that can't be tells nothing)
+    assert (await h.reader.filled(cfg("x")))["initial_state"] is True and "use_blueprint" in cfg("x")
+    assert await h.reader.filled({"id": "a", "use_blueprint": {"path": "review/gone.yaml", "input": {}}}) is None
 
 
 async def test_one_disabled_and_renamed_since_is_still_refused(hass, tmp_path):

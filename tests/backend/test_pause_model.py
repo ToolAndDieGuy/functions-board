@@ -158,6 +158,14 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
     # same few kinds, which a pick from all of them each time seldom makes)
     kinds = STEPS if rnd.random() < 0.4 else tuple(k for k in STEPS if k in set(rnd.sample(sorted(set(STEPS)), 4)) | {rnd.choice(("pause", "board"))})
     mostly = rnd.choice(("P", "E", "PE", "PE"))
+    # (... and on the same automation, with the same few of the board's choices)
+    one = rnd.choice((A, B, C, None, None))
+    whats = ("pause", "resume", "all", "version", "apply") if kinds is STEPS else tuple(rnd.sample(("pause", "resume", "all", "version", "apply"), 2))
+
+    def some(able) -> str | None:
+        able = sorted(able)
+        return one if one in able else rnd.choice(able) if able else None
+
     trail: list[str] = []
     away: set[str] = set()
     ran: list[str] = []
@@ -231,7 +239,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             only = bool(away) or rnd.random() < 0.5
             name = rnd.choice(("Day", "Night", "Mixed", "Queued", "Loads"))
             v = h.vers[f, name]
-            what = rnd.choice(("pause", "resume", "all", "version", "apply")) if attended else "version"
+            what = rnd.choice(whats) if attended else "version"
             if attended and what != "apply":
                 if away:
                     continue  # (what an unavailable one was before can't be known, so its Undo is its own case)
@@ -283,7 +291,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             await h.switch.board_onoff_back(op["op"], way)
             m.back(op)
         elif kind == "hand":
-            x = rnd.choice([y for y in (A, B, C) if y not in away] or [None])
+            x = some({A, B, C} - away)
             if x is None:
                 continue
             on = rnd.random() < 0.6
@@ -297,13 +305,13 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                     m.by_hand.discard(x)
             await _call(hass, "automation", "turn_on" if on else "turn_off", {"entity_id": h.eid(x)})
         elif kind == "rename":
-            x = rnd.choice([y for y in (A, B, C) if y not in away] or [None])
+            x = some({A, B, C} - away)
             if x is None:
                 continue
             trail.append(f"{x} renamed")
             h.reg.async_update_entity(h.eid(x), new_entity_id=f"automation.renamed_{n}_{x}")
         elif kind == "away":
-            x = rnd.choice((A, B, C))
+            x = some({A, B, C})
             if x in away:
                 trail.append(f"{x} back")
                 away.discard(x)
@@ -318,7 +326,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                 ent._attr_available = False
                 ent.async_write_ha_state()
         elif kind == "label":
-            x = rnd.choice((A, B, C))
+            x = some({A, B, C})
             e = h.reg.async_get(h.eid(x))
             inside = fn in e.labels
             if not inside and any(lab not in h.fns.values() for lab in e.labels):
@@ -330,12 +338,12 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             parked = [e.unique_id for e in h.reg.entities.values() if e.domain == "automation" and e.unique_id in (A, B, C) and f in home_of and home_of[f] in e.labels]
             only_here = [x for x in m.members[f] if not any(x in m.members[g] for g in "PE" if g != f) and x not in away]
             if parked and rnd.random() < 0.6:
-                x = rnd.choice(sorted(parked))
+                x = some(parked)
                 trail.append(f"{x} put back in {f}")
                 await h.switch.unpark(fn, h.eid(x))
                 m.members[f].add(x)
             elif only_here:
-                x = rnd.choice(sorted(only_here))
+                x = some(only_here)
                 trail.append(f"{x} parked")
                 await h.switch.park(fn, h.eid(x), who=h.reader.who(h.eid(x)))
                 m.members[f].discard(x)
@@ -366,6 +374,8 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             assert view["paused"] is bool(m.holds[g]), why
             waits = {h.eid(x) for x in m.members[g] if m.masked(x) and m.want[x] and x not in m.by_hand and x not in away}
             assert {x for x in view["waiting"] if h.reader.is_on(x) is not None} == waits, f"{why} → {g} waits for {view['waiting']}"
+        kept_on = {h.reg.async_get(h.eid(x)).id for x in m.by_hand}
+        assert set(h.board.pause.data["exempt"]) == kept_on, f"{why} → left on by hand: {h.board.pause.data['exempt']}, not {m.by_hand}"
         for rid in h.board.pause.data["wants"]:
             e = h.board.pause._entry(rid)
             assert e is not None and (m.masked(e.unique_id) or e.unique_id in away), f"{why} → kept for {e and e.entity_id}, which nothing holds"
