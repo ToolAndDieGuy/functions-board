@@ -42,6 +42,7 @@ from .missing import MissingRefs
 from .nodered import NodeRedKept
 from .reader import Reader
 from .snapshots import Snapshots
+from .pause import Pause
 from .storage import Kept, remove_all
 from .putback import PutBack
 from .switching import Switch
@@ -130,6 +131,7 @@ class BoardData:
     kept: KeptItems | None = None
     reader: Reader | None = None
     switch: Switch | None = None
+    pause: Pause | None = None
     # (0.38.0) Snapshots' Put back, on the engine (putback.py)
     putback: PutBack | None = None
     # (0.38.0, step 3) the functions as Home Assistant's devices and entities (entities.py), while the options have them
@@ -224,6 +226,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     gateway.before = _cover
     board.reader = reader = Reader(hass, lambda: board, gateway)
     board.switch = Switch(hass, lambda: board, gateway, reader, _Keeper(board))
+    # (rc11) the pause facts and their reconciler; the engine asks it
+    board.pause = board.switch.pauses = Pause(hass, lambda: board, gateway, reader)
+    await _load_pause(hass, board)
     board.putback = PutBack(hass, lambda: board, gateway, reader)
 
     # (rc4, F6) versions saved before identities were kept get them once, when Home Assistant has started (not
@@ -274,6 +279,18 @@ async def _load(hass: HomeAssistant, board: BoardData) -> None:
     board.snapshots = None
     board.kept = kept_items = KeptItems(hass)
     await kept_items.async_load()
+    await _load_pause(hass, board)
+
+
+async def _load_pause(hass: HomeAssistant, board: BoardData) -> None:
+    """(rc11) The pause facts, read; a pause kept the old way (in a function's layout) is carried over once. Called
+    when everything is read (once the engine is there) and when the engine is first made."""
+    if board.pause is None:
+        return
+    await board.pause.async_load()
+    if board.pause.carry_over(board.data.get("layouts")):
+        board.pause._save()  # noqa: SLF001
+        board.save()
 
 
 def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
@@ -367,6 +384,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # (0.38.0) a function renamed has its parking label follow
     if board.switch:
         board.switch.start()
+    if board.pause:
+        board.pause.start()
     # (0.38.0, step 3) each function as a device with its entities, and the board's own; turned off in the options,
     # the devices it made before are taken off (with their entities)
     if entry.options.get(CONF_ENTITIES, True):
@@ -434,6 +453,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.tplwatch.stop()
     if board.switch:
         board.switch.stop()
+    if board.pause:
+        board.pause.stop()
     return True
 
 
@@ -447,6 +468,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         return
     names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch", "kept"]
     names += board.versions.store_names() if board.versions else ["versions"]
+    names.append("pause")
     gone = await remove_all(hass, names)
     await hass.async_add_executor_job(shutil.rmtree, hass.config.cache_path(DOMAIN), True)
     await _load(hass, board)

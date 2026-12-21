@@ -87,17 +87,25 @@ def function_of(hass: HomeAssistant, board: Any, asked: str) -> str:
     raise ServiceValidationError(f'There is no function "{asked}"')
 
 
-def waits_for_pause(board: Any, label: str, w: dict[str, Any], on: list[str] | None = None) -> dict[str, Any]:
-    """(rc9, R8-01) a dry run as the switch would do it: while someone holds the function's pause, what the version
-    has on waits for Resume instead of being turned on; (rc10, R9-04) and one another function's pause holds waits for
-    that one's (`held_elsewhere`: each with that function). on: the entity ids `turn_on` names, in its order."""
-    names = list(w["turn_on"])
-    elsewhere = board.switch.held_elsewhere(label, on or [])
-    far = [names[i] for i, x in enumerate(on or []) if x in elsewhere and i < len(names)]
-    w = {**w, "turn_on": [n for n in names if n not in far], "held_elsewhere": [{"name": names[i], "function": board.reader.name_of_label(elsewhere[x])} for i, x in enumerate(on or []) if x in elsewhere and i < len(names)]}
-    if board.switch.holds(label):
-        return {**w, "turn_on": [], "wait_for_resume": w["turn_on"], "paused_by": board.switch.hold_names(board.switch.holds(label))}
-    return w
+def waits_for_pause(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool]) -> dict[str, Any]:
+    """(rc11) A dry run's on and off, from the same plan the switch is carried out with (pause.preview): what would
+    be turned on and off now, what would wait for this function's Resume, and what another function's pause holds.
+    ons: {entity id as it is now: on}. Entity ids are given beside names where a name alone wouldn't say which.
+    TODO(next): `ons` for a whole switch should come from the one place _apply builds it (today: plan["on"] and
+    plan["off"], so an automation already on that a pause should now hold isn't said)."""
+    pv = board.pause.preview(label, ons, attended=False)
+    name = board.reader.name_of
+    far = pv["elsewhere"]
+    out = {
+        **w,
+        "turn_on": [name(x) for x in pv["turn_on"]],
+        "turn_off": [name(x) for x in pv["turn_off"]],
+        "held_elsewhere": [{"name": name(x), "entity_id": x, "function": board.reader.name_of_label(f)} for x, f in far.items()],
+    }
+    mine = [x for x in pv["waits"] if x not in far]
+    if pv["paused_by"]:
+        out.update(wait_for_resume=[name(x) for x in mine], wait_for_resume_ids=mine, paused_by=board.switch.hold_names(pv["paused_by"]))
+    return out
 
 
 def name_of(labels: Any, label: str) -> str:
@@ -192,7 +200,7 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
                 **which,
                 # (the same shape as a whole switch's: nothing written, parked or deleted)
                 "would": waits_for_pause(board, label, {**{k: [] for k in WOULD_KEYS}, "turn_on": names(sel["on"]), "turn_off": names(sel["off"]),
-                                         "left_alone": [{"name": x["name"], "why": x["why"]} for x in sel["skipped"]]}, sel["on"]),
+                                         "left_alone": [{"name": x["name"], "why": x["why"]} for x in sel["skipped"]]}, dict(sel["want"])),
                 "auto_save": None,
                 "refused": None,
             }
@@ -205,7 +213,8 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
             refused.append(str(no))
         return {
             **which,
-            "would": waits_for_pause(board, label, would(plan, data.get("not_in_version")), list(plan["on"])),
+            "would": waits_for_pause(board, label, would(plan, data.get("not_in_version")),
+                                     {**{(plan.get("moved") or {}).get(k) or k: True for k in plan["on"]}, **{(plan.get("moved") or {}).get(k) or k: False for k in plan["off"]}}),
             "auto_save": f'Auto-save {plan["auto_n"]}, before "{version["name"]}"' if plan.get("auto_n") else None,
             "refused": "; ".join(refused) or None,
             "nodered_flows": ((plan.get("warn") or {}).get("nodered") or {}).get("flows") or [],

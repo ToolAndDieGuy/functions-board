@@ -104,13 +104,11 @@ def status_of(now: dict[str, bool | None], paused: list[str], ref: dict[str, boo
     off = [k for k in ids if not now[k]]
     # (rc10, R9-01) someone holds the pause, with nothing listed too (a version from Home Assistant turned all of it
     # off): paused until their Resume, while nothing it listed is on again (the board's rule)
-    if held and off and not any(now.get(k) is True for k in paused):
+    if held:
+        # (rc11) paused is one fact: the function has a hold (pause.py)
         return "paused"
     if not off:
         return "all_on"
-    back = [k for k in paused if now.get(k) is False]
-    if back and len(back) == len([k for k in paused if k in ids]):
-        return "paused"
     if ref:
         shared = [k for k in ids if k in ref]
         if shared and all(ref[k] == now[k] for k in shared) and all(k in ref for k in off):
@@ -541,9 +539,7 @@ async def pause_function(hass: HomeAssistant, board: Any, label: str, on: bool, 
         board.hub.refresh()
     now = sw.paused_now(label)
     held = [*now["off"], *now["na"]]
-    if on and not res["off"] and not res["not"] and not held and not sw.holds(label):
-        # (rc5, A3) nothing was on and Pause holds nothing: said, rather than a switch that springs back to off
-        raise ServiceValidationError("None of this function's automations is on, so there is nothing to pause")
+    # (rc11) Pause always takes, with nothing on too: the function has a hold, so the switch stays on
     left = [*res["not"], *res.get("waiting", [])]
     if left:
         names = ", ".join(board.reader.name_of(x) for x in left[:3]) + (" …" if len(left) > 3 else "")
