@@ -274,7 +274,7 @@ const WS_OK = new Set(('automation/config blueprint/list blueprint/substitute co
   + 'config/label_registry/update config_entries/get device_automation/trigger/capabilities device_automation/trigger/list extract_from_target fire_event frontend/get_translations frontend/get_user_data '
   + 'frontend/set_user_data functions_board/checks functions_board/diagnostics functions_board/get functions_board/nodered functions_board/nodered_keep '
   + 'functions_board/set functions_board/set_checks functions_board/set_functions functions_board/set_layout functions_board/sources functions_board/subscribe '
-  + 'functions_board/kept functions_board/kept_drop functions_board/parked functions_board/yaml_copy functions_board/version_check functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_now functions_board/version_overwrite functions_board/version_plan functions_board/version_save functions_board/version_settings '
+  + 'functions_board/kept functions_board/kept_drop functions_board/fn_onoff_check functions_board/parked functions_board/yaml_copy functions_board/version_check functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_now functions_board/version_overwrite functions_board/version_plan functions_board/version_save functions_board/version_settings '
   + 'functions_board/item_delete functions_board/snapshot_apply functions_board/snapshot_check functions_board/snapshot_current functions_board/snapshot_delete functions_board/snapshot_get functions_board/snapshot_plan functions_board/snapshot_settings functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_watch functions_board/template_watch_dismiss functions_board/template_watch_marks functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls logbook/get_events manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
   + 'script/config subscribe_events subscribe_trigger supervisor/api template/start_preview test_condition trace/get trace/list validate_config').split(' '));
 // Home Assistant's websocket commands without a slash, so a new one is noticed even though it looks like a word
@@ -366,6 +366,8 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
     _execTest: 'a test button: a run, not a change',
     _logTest: '... its line in the logbook',
     _twReloadFind: 'reloading templates: nothing stored changes',
+    _onDo: "(0.38.0rc7) the toolbar's Pause, Resume, all on and as a version has them, by the integration's engine: what it did is kept by the engine",
+    _onBack: '... taken back, or done again, by the engine: only what is still as it left it, each the same automation',
   };
   const WRITE = /this\._w\.(saveConfig|deleteConfig|helper|registry|service|setState|fireEvent|flowWrite|flowCreate|deleteEntry|engine)\(|this\._w[,)]/g;
   const outside = [], seen = new Set();

@@ -9655,11 +9655,16 @@ test('0.37.1 automations switched: the first half done and the second refused is
   const lid = await openFn(page, /garage/i);
   const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
   const [a, bb] = autos;
+  // (0.38.0rc7: by the engine, so as a saved version has them: a on, bb off; then a off and bb on)
+  await fake.setState(bb, 'off', await el(page, (b, k) => b._hass.states[k].attributes, bb));
+  await holds(page, bb, 'off');
+  const winter = await ws(page, { type: 'functions_board/version_save', label: lid, name: 'Winter', desc: '' });
+  await fake.setState(bb, 'on', await el(page, (b, k) => b._hass.states[k].attributes, bb));
   await fake.setState(a, 'off', await el(page, (b, k) => b._hass.states[k].attributes, a));
   await holds(page, a, 'off');
   const before = await el(page, (b) => b._undoStack.length);
   fake.faults = [{ how: 'refuse', code: 'service_validation_error', message: 'Not now', on: (kind, m) => kind === 'svc' && m.service === 'turn_off' }];
-  await el(page, (b, [on, off]) => b._onDo('ver', { on: [on], off: [off], name: 'Winter' }), [a, bb]);
+  await el(page, (b, id) => b._onDo('ver', { id, name: 'Winter' }), winter.id);
   const toast = await el(page, (b) => { const t = b.shadowRoot.querySelector('.toast:not([hidden])'); return t ? { text: t.textContent, undo: !!t.querySelector('[data-act="toast-act"]') } : null; });
   const st = (k) => el(page, (b, id) => b._hass.states[id].state, k);
   check('0.37.1 turned on, then the turning off refused: what was turned on is on, the other as it was', (await st(a)) === 'on' && (await st(bb)) === 'on', [await st(a), await st(bb)]);
@@ -12393,5 +12398,34 @@ test('0.38.0rc5 a version isn\'t saved or renamed to a name another version of t
   const said2 = (await until(() => el(page, (bd) => { const v = bd._$.modal.querySelector('.aval'); return v && v.textContent ? v.textContent : null; }), 8000)) || '';
   check('0.38.0rc5 a rename to a name another version has is refused in the dialog', /already/.test(said2) && fake.versions[garage].find((v) => v.id === b.id).name === 'Summer' && fake.versions[garage].find((v) => v.id === a.id).name === 'Winter', { said2 });
   check('0.38.0rc5 a name is one version\'s: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.38.0rc7 the toolbar\'s Pause is the integration\'s engine\'s: the board asks it, and its Undo asks the engine to take back only what is still as Pause left it', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key).sort());
+  const [a, bb] = autos;
+  const st = (k) => el(page, (b, id) => b._hass.states[id].state, k);
+  const n0 = fake.calls.length, steps0 = await el(page, (b) => b._undoStack.length);
+  await el(page, (b) => b._onDo('pause'));
+  const asked = fake.calls.slice(n0).filter((c) => c.kind === 'ws' && /^functions_board\/fn_onoff/.test(c.type)).map((c) => c.msg.what);
+  check('0.38.0rc7 Pause asks the engine, and the engine turns them off and writes Pause\'s list', asked.join() === 'pause' && (await st(a)) === 'off' && (await st(bb)) === 'off' && ((fake.store.data.layouts[lid] || {}).paused || []).length === autos.length, { asked, list: (fake.store.data.layouts[lid] || {}).paused });
+  check('0.38.0rc7 ... the board takes the list in at once, and says Paused, with one step to undo', (await el(page, (b, l) => (b._layout(l).paused || []).length, lid)) === autos.length && (await el(page, (b) => b._onNow().state)) === 'paused' && (await el(page, (b) => b._undoStack.length)) === steps0 + 1);
+  // one turned back on by hand since: Undo is told, and changes nothing
+  await fake.service('automation', 'turn_on', {}, { entity_id: a });
+  await holds(page, a, 'on');
+  await el(page, (b) => b._undo());
+  const said = await toastSaid(page, /changed since|somewhere else/);
+  check('0.38.0rc7 Undo with one turned on by hand since: it asks first, and nothing changes', !!said && (await st(bb)) === 'off' && (await el(page, (b) => b._undoStack.length)) === steps0 + 1, { said, b: await st(bb) });
+  // Undo anyway: the other is turned back on; the one changed since is left as it is now, and Pause's list (changed since too) stays
+  await el(page, async (b) => { b._confirmStep = true; try { await b._undo(); } finally { b._confirmStep = false; } });
+  await until(async () => ((await st(bb)) === 'on' ? true : null), 8000).catch(() => null);
+  check('0.38.0rc7 ... Undo anyway turns back on only what is still as Pause left it', (await st(bb)) === 'on' && (await st(a)) === 'on' && (await el(page, (b) => b._redoStack.length)) === 1);
+  // Redo pauses again by the same record
+  await el(page, (b) => b._redo());
+  await until(async () => ((await st(bb)) === 'off' ? true : null), 8000).catch(() => null);
+  check('0.38.0rc7 Redo turns off again what Undo turned on', (await st(bb)) === 'off');
+  check('0.38.0rc7 Pause by the engine: nothing unknown asked, no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
   await ctx.close();
 });
