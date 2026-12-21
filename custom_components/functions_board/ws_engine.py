@@ -22,6 +22,7 @@ from homeassistant.core import HomeAssistant
 from .const import EXTRA_CHOICES, MAX_CLIENT_LEN, MAX_LABEL_LEN, MAX_VERSION_TEXT
 from . import putback
 from .gateway import Refused
+from .reader import Unread
 
 LABEL = vol.All(str, vol.Length(min=1, max=MAX_LABEL_LEN))
 CLIENT = vol.All(str, vol.Length(max=MAX_CLIENT_LEN))
@@ -70,6 +71,10 @@ def engine_command(schema: dict[Any, Any], *, changes: bool = False) -> Any:
                 result = await func(hass, connection, msg, board)
             except Refused as err:
                 connection.send_error(msg["id"], err.code, str(err))
+                return
+            except Unread as err:
+                # (rc4, F9) something couldn't be read: a refusal the board can show, like any other
+                connection.send_error(msg["id"], "unreadable", str(err))
                 return
             connection.send_result(msg["id"], result)
 
@@ -240,7 +245,7 @@ async def ws_parked_delete(hass: HomeAssistant, connection: Any, msg: dict[str, 
     entry = sw.reader.ent(msg["entity_id"])
     if entry is None or not lid or lid not in entry["labels"]:
         raise Refused("not_found", "It isn't parked for this function")
-    async with sw.gw.batch("parked.delete"):
+    async with sw.gw.lock(), sw.gw.batch("parked.delete"):
         kid = await sw._delete_piece(msg["entity_id"], entry, msg["label"], "park", _by(connection))  # noqa: SLF001
     board.notify(hass, {"what": "parking", "label": msg["label"], "client": msg.get("client", "")})
     return {"kept": kid}

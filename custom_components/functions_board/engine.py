@@ -28,7 +28,7 @@ import re
 from typing import Any
 
 from .gateway import Gateway, Refused
-from .identity import domain_of, is_identity, names_id, same_identity
+from .identity import domain_of, is_identity, names_id
 from .prints import same
 
 # the order things are put back in: what others name comes before what names it
@@ -288,10 +288,24 @@ def _depend(steps: list[dict[str, Any]], target: dict[str, Any], now: dict[str, 
         if s["how"] == "make" and s["entity"] and now.get("entity:" + s["entity"]):
             s["idTaken"] = s["entity"]
     moved: dict[str, None] = {}
+    # who each entity was: kept with its registry settings, or (rc4, D04) only as one a config names ("named:all":
+    # an entity with no label has no item of its own in a snapshot, and a config can name it all the same)
+    kept_ids: dict[str, dict[str, Any]] = {}
     for key, t in target.items():
-        if kind_of(key) != "entity" or not isinstance(t, dict) or not t.get("platform") or t.get("unique_id") is None:
-            continue
-        eid, n = key[7:], raw.get(key)
+        if kind_of(key) == "entity" and isinstance(t, dict) and t.get("platform") and t.get("unique_id") is not None:
+            kept_ids[key[7:]] = t
+    named = target.get("named:all")
+    for eid, v in (named.items() if isinstance(named, dict) else ()):
+        if eid not in kept_ids and isinstance(v, dict) and v.get("platform") and v.get("id") is not None:
+            kept_ids[eid] = {"platform": v["platform"], "unique_id": v["id"]}
+    # (the registry looked up by entity id and by identity once: a home has thousands of entities)
+    at = {e.get("entity_id"): e for e in ents} if ents is not None else {}
+    by_ident: dict[tuple[str, Any, str], list[dict[str, Any]]] = {}
+    for e in ents or ():
+        if e.get("unique_id") is not None:
+            by_ident.setdefault((domain_of(e.get("entity_id")), e.get("platform"), str(e["unique_id"])), []).append(e)
+    for eid, t in kept_ids.items():
+        key, n = "entity:" + eid, raw.get("entity:" + eid)
         dom = domain_of(eid)
 
         def it(x: Any, t: dict[str, Any] = t) -> bool:
@@ -300,11 +314,11 @@ def _depend(steps: list[dict[str, Any]], target: dict[str, Any], now: dict[str, 
         if n and it(n) and (not n.get("entity_id") or n["entity_id"] == eid):
             continue
         # (rc2, R01) what holds its entity id now, from the whole registry (one with no label isn't read as now)
-        if n is None and ents is not None and (occ := next((e for e in ents if e.get("entity_id") == eid), None)) is not None and not it(occ):
+        if n is None and ents is not None and (occ := at.get(eid)) is not None and not it(occ):
             moved[eid] = None
             continue
         if ents is not None:
-            elsewhere = [e for e in same_identity(ents, dom, t["platform"], t["unique_id"]) if e["entity_id"] != eid]
+            elsewhere = [e for e in by_ident.get((dom, t["platform"], str(t["unique_id"])), ()) if e["entity_id"] != eid]
         else:
             elsewhere = [k for k in raw if kind_of(k) == "entity" and k != key and domain_of(k[7:]) == dom and it(raw[k])]
         # another thing has its entity id now, or it has another entity id now
@@ -551,7 +565,7 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
                         e = await gw.find(lambda x, dom=dom, uid=uid: x.domain == dom and x.platform == dom and str(x.unique_id) == str(uid), 6)
                         if e is not None and e.entity_id != s["entity"]:
                             try:
-                                await gw.entity_update(e.entity_id, {"new_entity_id": s["entity"]})
+                                await gw.entity_update(e.entity_id, {"new_entity_id": s["entity"]}, who=(dom, uid))
                                 moved[e.entity_id] = s["entity"]
                             except Refused as err:
                                 if err.code in FATAL:
@@ -605,17 +619,21 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
                             c[scope] = None
                     want["categories"] = c
                 msg = {f: want[f] for f in fields if not s.get("now") or not same(want[f], cur[f])}
+                # (rc4) who these settings are meant for: the kept entity (made again, under the id it was made with),
+                # or what was labelled since. Another thing given the entity id meanwhile gets none of them
+                src = t if s.get("target") else (s.get("now") or {})
+                who = (src.get("platform"), made.get(f"{src.get('platform')}:{src.get('unique_id')}") or src.get("unique_id")) if src.get("unique_id") is not None else None
                 # made again with another id: it gets the kept one back (one renamed since keeps the id it has now)
                 if not s.get("now") and eid != item_id and s.get("target") and item_id not in taken:
                     try:
-                        eid = await gw.entity_update(eid, {**msg, "new_entity_id": item_id})
+                        eid = await gw.entity_update(eid, {**msg, "new_entity_id": item_id}, who=who)
                         msg = {}
                     except Refused as err:
                         if err.code in FATAL:
                             raise
                         # (an entity id taken since by another: its settings go back on under the id it has now)
                 if msg:
-                    await gw.entity_update(eid, msg)
+                    await gw.entity_update(eid, msg, who=who)
             elif kind in ("device", "area"):
                 lheld = [k for k in s.get("labelNeeds") or [] if k not in done]
                 if lheld:

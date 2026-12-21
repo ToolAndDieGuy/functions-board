@@ -12333,3 +12333,36 @@ test('0.38.0 a function deleted with its items, undone: each item made again fro
   check('0.38.0 no errors (a function deleted with its items)', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.38.0rc4 the toolbar\'s "as the version has them" goes by who each automation is at the click: the version read before a rename still turns on the one renamed, never what has its old entity id', async ({ browser, fake }) => {
+  const { ctx, page, LEFT, garage, fresh, saveVer } = await verSetup(browser, fake);
+  await saveVer('As it is');
+  await fake.service('automation', 'turn_off', { entity_id: LEFT });
+  // the board reads the version now (some are off): what it says of LEFT is in hand before anything is renamed
+  await until(() => el(page, (b, k) => { const s = b._onNow(); return (s && s.toRef && s.toRef.on.includes(k)) || null; }, LEFT), 15000);
+  const e = fake.entities.get(LEFT), st = fake.states.get(LEFT), NEW = 'automation.garage_left_open_renamed';
+  fake.entities.delete(LEFT); fake.entities.set(NEW, Object.assign({}, e, { entity_id: NEW }));
+  fake.states.delete(LEFT); fake.states.set(NEW, Object.assign({}, st, { entity_id: NEW }));
+  if (fake.autoByEntity[LEFT]) { fake.autoByEntity[NEW] = fake.autoByEntity[LEFT]; delete fake.autoByEntity[LEFT]; }
+  await fake.push();
+  // ... and another automation, in the function and off, has its old entity id
+  await addPiece(page, fake, LEFT, { alias: 'Another one', triggers: [], actions: [] }, [garage]);
+  await fake.service('automation', 'turn_off', { entity_id: LEFT });
+  await fresh();
+  await el(page, (b) => b._loadRegistries());
+  await el(page, (b, l) => b._open(l, true), garage);
+  await until(() => el(page, (b, [old, now, uid]) => {
+    const s = b._onNow(), a = b._entMap.get(now), o = b._entMap.get(old);
+    return s && s.ids.includes(old) && s.ids.includes(now) && a && a.unique_id === uid && o && o.unique_id !== uid && b._onOff(old) === false && b._onOff(now) === false && s.ref && s.ref.on && !b._onRefBusy ? true : null;
+  }, [LEFT, NEW, e.unique_id]), 15000);
+  await fake.idle(300);
+  const planned = await el(page, (b) => b._onNow().toRef);
+  await fbq(page, '[data-act="pause"]').click({ timeout: 5000 });
+  await fbq(page, '.menu [data-act="on-ref"]').click({ timeout: 5000 });
+  await until(() => (fake.states.get(NEW) || {}).state === 'on' || null, 5000).catch(() => null);
+  await fake.idle(300);
+  const got = { planned, original: (fake.states.get(NEW) || {}).state, replacement: (fake.states.get(LEFT) || {}).state };
+  check('0.38.0rc4 only the automation the version means is turned on, where it is now; the one given its entity id stays off', got.original === 'on' && got.replacement === 'off' && !!planned && planned.on.length === 1 && planned.on[0] === NEW, got);
+  check('0.38.0rc4 as the version has them, by who each is: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

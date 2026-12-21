@@ -91,8 +91,22 @@ class PutBack:
 
     async def apply(self, sid: str, ticks: dict[str, str], *, by: str = "") -> dict[str, Any]:
         """Carry out the ticked steps, as looked over: `ticks` is each ticked step's key and fingerprint. One that
-        isn't the same now changes nothing: {"stale": [names], "steps": the plan now}. Else {"rows", "notes"}."""
+        isn't the same now changes nothing: {"stale": [names], "steps": the plan now}. Else {"rows", "notes"}.
+        (rc4) As a task of its own, and one piece of the engine's work at a time (gateway.whole, gateway.lock)."""
+        return await self.gw.whole(self._apply(sid, ticks, by=by), "put back")
+
+    async def _apply(self, sid: str, ticks: dict[str, str], *, by: str = "") -> dict[str, Any]:
         self.gw.ready("full")
+        async with self.gw.lock():
+            return await self._apply_now(sid, ticks, by=by)
+
+    async def _apply_now(self, sid: str, ticks: dict[str, str], *, by: str = "") -> dict[str, Any]:
+        target = await self._target(sid)
+        # (rc4, D04, D06) who each entity the kept configs name was: looked at again before each config is written
+        names = {eid: {"platform": v.get("platform"), "id": v.get("id")} for eid, v in (target.get("named:all") or {}).items() if isinstance(v, dict)}
+        for key, t in target.items():
+            if key.startswith("entity:") and t.get("platform") and t.get("unique_id") is not None:
+                names.setdefault(key[7:], {"platform": t["platform"], "id": str(t["unique_id"])})
         steps = await self.plan(sid)
         by_key = {s["key"]: s for s in steps}
         names = {}
@@ -110,7 +124,7 @@ class PutBack:
             return {"rows": [], "notes": []}
         board = self._board()
         ctx = engine.Context(
-            still=self._still,
+            still=lambda st: self._still(st, names),
             record=lambda s: self.reader.step_record(s, "snapshot", by),
             read_config=self.reader.stored,
             set_board=lambda d: self._set_board(d, by),
@@ -126,10 +140,14 @@ class PutBack:
         board.notify(self.hass, {"what": "putback", "snapshot": sid})
         return {"rows": engine.result(steps, res), "notes": res["notes"]}
 
-    async def _still(self, st: dict[str, Any]) -> bool:
+    async def _still(self, st: dict[str, Any], names: dict[str, Any] | None = None) -> bool:
         """Is what this step writes over still what the plan read? And one found gone, gone still (no config under
-        its id, and no entity made from one)? A read that fails throws: not known is not "unchanged"."""
+        its id, and no entity made from one)? A read that fails throws: not known is not "unchanged".
+        names: who each entity the kept configs name was; a config naming one that isn't that thing at that entity
+        id any more (since the plan was made) isn't written."""
         n, kind = st.get("now"), st["kind"]
+        if kind in engine.CONFIGS and st.get("how") == "save" and self.reader.moved(names, (st.get("target") or {}).get("cfg")):
+            return False
         if not n:
             t = st.get("target") or {}
             if kind not in engine.CONFIGS or t.get("id") is None:

@@ -27,7 +27,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import json
-import re
 from typing import Any
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -46,6 +45,7 @@ from homeassistant.loader import async_get_integration
 
 from .const import HELPER_COLLECTIONS
 from .gateway import VALUE_ACTIONS, Gateway, Refused
+from .identity import ids_named, names_id
 from .prints import canon, device_ids_in, short_hash
 from .uses import Uses, read_uses
 
@@ -93,8 +93,44 @@ def all_devices(hass: HomeAssistant) -> list[dr.DeviceEntry]:
     return [d for d in found if d is not None]
 
 
-# an entity id as configs write it
-_ENTITY_ID = re.compile(r"\b([a-z0-9_]+\.[a-z0-9_]+)\b")
+class Reads:
+    """(rc4, F1) One pass of reading, whether one function or every function: each of Home Assistant's own files
+    read once (its config view reads and parses the whole file for every config asked of it), the helpers set up
+    through a form listed once, and the index of who uses what built once."""
+
+    def __init__(self, reader: Reader) -> None:
+        self.reader = reader
+        self._files: dict[str, dict[str, Any]] = {}
+        self._entries: dict[str, Any] | None = None
+        self._uses: Uses | None = None
+
+    async def stored(self, dom: str, key: Any) -> dict[str, Any] | None:
+        """A config as Home Assistant's own file holds it (None: not there), from this pass's one read of the file."""
+        if key is None or key == "":
+            return None
+        if dom not in self._files:
+            reg = er.async_get(self.reader.hass)
+            plat = "homeassistant" if dom == "scene" else dom
+            keys = sorted({str(e.unique_id) for e in reg.entities.values() if e.domain == dom and e.platform == plat and e.unique_id})
+            try:
+                self._files[dom] = await self.reader.gateway.config_stored_many(dom, keys)
+            except Refused as err:
+                raise Unread(f"The {dom} configs couldn't be read: {err}") from err
+        if str(key) in self._files[dom]:
+            return self._files[dom][str(key)]
+        # (not a registry entry's id: asked for alone, and remembered)
+        got = self._files[dom][str(key)] = await self.reader.stored(dom, str(key))
+        return got
+
+    async def entries(self) -> dict[str, Any]:
+        if self._entries is None:
+            self._entries = await self.reader.helper_entries()
+        return self._entries
+
+    async def uses(self) -> Uses:
+        if self._uses is None:
+            self._uses = await self.reader.uses()
+        return self._uses
 
 
 class Reader:
@@ -281,16 +317,61 @@ class Reader:
 
     # ---- a function, as a version
 
-    async def function(self, label: str, uses: Uses | None = None) -> dict[str, Any]:
+    def reads(self) -> Reads:
+        """A pass of reading, to hand to each `function` read in it."""
+        return Reads(self)
+
+    def who(self, entity_id: str) -> tuple[Any, Any] | None:
+        """Who is at an entity id now, as the gateway is told who a change is meant for: its platform and unique id
+        (None: nothing there with an identity). Only for what was read with nothing awaited since."""
+        e = er.async_get(self.hass).async_get(entity_id)
+        return (e.platform, str(e.unique_id)) if e is not None and e.unique_id is not None else None
+
+    def identities(self, ids: Any) -> dict[str, dict[str, Any]]:
+        """Who each of these entity ids is now: {entity id: {platform, id}}, for those with an identity."""
+        reg = er.async_get(self.hass)
+        out = {}
+        for eid in sorted(set(ids)):
+            if (e := reg.async_get(eid)) is not None and e.unique_id is not None:
+                out[eid] = {"platform": e.platform, "id": str(e.unique_id)}
+        return out
+
+    def names(self, cfg: Any) -> dict[str, dict[str, Any]]:
+        """(rc4) The entities a config names, with who each is now: kept with a version, a snapshot and a kept copy,
+        so a config is never written back naming an entity id that is another thing's by then."""
+        return self.identities(ids_named(cfg))
+
+    def moved(self, names: dict[str, Any] | None, cfg: Any = None) -> list[str]:
+        """Of the entities kept with their identities (`names`), those a config would now point wrongly at: another
+        thing has that entity id, or the thing itself has another one (renamed). One gone altogether isn't among
+        them (a config naming it points at nothing, as it did the moment it went). With `cfg`, only those the
+        config names."""
+        reg = er.async_get(self.hass)
+        out = []
+        for eid, v in (names or {}).items():
+            if not isinstance(v, dict) or v.get("id") is None:
+                continue
+            now = self.who(eid)
+            if now is not None and str(now[1]) == str(v["id"]) and (v.get("platform") is None or now[0] == v["platform"]):
+                continue
+            elsewhere = reg.async_get_entity_id(eid.split(".", 1)[0], v["platform"], str(v["id"])) if v.get("platform") else None
+            if not self.has(eid) and not elsewhere:
+                continue
+            if cfg is None or names_id(cfg, eid):
+                out.append(eid)
+        return out
+
+    async def function(self, label: str, uses: Uses | None = None, reads: Reads | None = None) -> dict[str, Any]:
         """The function as it is now, as a version keeps it (fmt 2). Nothing is changed. Unread when any of it
-        couldn't be read."""
+        couldn't be read. reads: the pass this read is part of (else one of its own)."""
         self.ready()
         reg = er.async_get(self.hass)
         members = self.members(label)
         member_set = set(members)
-        entries = await self.helper_entries()
+        reads = reads or self.reads()
+        entries = await reads.entries()
         if uses is None:
-            uses = await self.uses()
+            uses = await reads.uses()
         items: dict[str, Any] = {}
         for k in members:
             if k.startswith("device:"):
@@ -318,7 +399,7 @@ class Reader:
                     cid = (e["unique_id"] if e and e.get("unique_id") else None) or k[7:]
                 cid = str(cid) if cid is not None else None
                 # only what's in Home Assistant's own file can be written back: its editors say the same
-                own = cid is not None and (await self.stored(dom, cid)) is not None
+                own = cid is not None and (await reads.stored(dom, cid)) is not None
                 item = {"dom": dom, "id": cid, "name": name, "cfg": cfg, "yaml": not own}
                 if dom == "automation" and (on := self.is_on(k)) is not None:
                     item["on"] = on
@@ -327,7 +408,7 @@ class Reader:
                     item["bp"] = bprint
             elif dom == "scene":
                 cid = str(e["unique_id"]) if e and e.get("platform") == "homeassistant" and e.get("unique_id") else None
-                cfg = await self.stored("scene", cid)
+                cfg = await reads.stored("scene", cid)
                 item = {"dom": dom, "id": cid, "name": name, "cfg": cfg, "yaml": False} if cfg is not None else {"dom": dom, "id": cid, "name": name, "yaml": True}
             elif dom in HELPER_COLLECTIONS and (e is None or e.get("platform") == dom):
                 cfg = self.helper(dom, e["unique_id"]) if e and e.get("unique_id") is not None else None
@@ -357,11 +438,8 @@ class Reader:
                 device_ids_in(it["cfg"], ids)
         # (rc2, R01) who each entity is that the function has or its pieces name: a plain member (a light) is kept
         # by its entity id, and an entity id can be another thing's by the time a version is made active
-        named = set(_ENTITY_ID.findall(json.dumps([it.get("cfg") for it in items.values()], default=str)))
-        idents = {}
-        for eid in sorted({k for k in members if not k.startswith("device:")} | named):
-            if (e := reg.async_get(eid)) is not None and e.unique_id is not None:
-                idents[eid] = {"platform": e.platform, "id": str(e.unique_id)}
+        # (rc4, D05) by the one rule for what a config names (identity.ids_named), whichever way a template writes it
+        idents = self.identities({k for k in members if not k.startswith("device:")} | ids_named([it.get("cfg") for it in items.values()]))
         devs = dr.async_get(self.hass)
         devices = {}
         for did in sorted(ids):
@@ -461,6 +539,9 @@ class Reader:
         for scope, by_id in cr.async_get(self.hass).categories.items():
             for cid, c in by_id.items():
                 items[f"category:{scope}:{cid}"] = {"name": c.name, "icon": c.icon}
+        # (rc4, D04) who each entity is that a config names, labelled or not (one with no label has no item of its
+        # own here): Put back never writes a config back naming an entity id that is another thing's by then
+        items["named:all"] = self.names([it.get("cfg") for k, it in items.items() if k.split(":", 1)[0] in CONFIG_DOMAINS])
         board = self._board()
         data = board.data or {}
         items["board:data"] = plain({"functions": list(data.get("functions", [])), "layouts": dict(data.get("layouts", {}))})
@@ -488,6 +569,10 @@ class Reader:
             "cause": cause,
             "by": by,
             "holders": holders,
+            # (rc4, D03) who each entity its config names is, and who each entity holding a label or category is:
+            # made again, it isn't pointed at, or put on, another thing given one of those entity ids since
+            "names": self.names(item.get("cfg")) if kind in CONFIG_DOMAINS else None,
+            "holders_who": self.identities(h for h in holders if ":" not in h) if holders else None,
         }
 
     def holders(self, kind: str, item_id: str) -> list[str]:

@@ -124,7 +124,9 @@ class Gateway:
         self.hass = hass
         self._board = board
         self.log: deque[dict[str, Any]] = deque(maxlen=LOG_KEPT)
-        self._locks: dict[str, asyncio.Lock] = {}
+        # (rc4) one piece of the engine's work at a time, whichever function it is for: an automation can ask for a
+        # switch while a person puts a snapshot back, and two functions can share a piece
+        self._work = asyncio.Lock()
         # before(cause): run before a change is made (the snapshot); what it raises refuses the change
         self.before: Callable[[str], Any] | None = None
         # what keeps what a delete removes (kept.py): add(record) → its id, drop(id)
@@ -152,11 +154,29 @@ class Gateway:
         if not self.can(level):
             raise Refused("not_allowed", "Full manager is needed for this")
 
-    def lock(self, label: str) -> asyncio.Lock:
-        """One piece of work at a time on a function."""
-        if (lock := self._locks.get(label)) is None:
-            lock = self._locks[label] = asyncio.Lock()
-        return lock
+    def lock(self, label: str | None = None) -> asyncio.Lock:
+        """One piece of the engine's work at a time (rc4: in the whole home, not only on one function): a switch, a
+        snapshot put back, a kept copy made again, a delete, Pause and Resume."""
+        return self._work
+
+    async def whole(self, work: Any, name: str) -> Any:
+        """(rc4, F3) A piece of work carried out as a task of its own, and waited for: whoever asked being cancelled
+        (an automation in mode restart triggered again, a script stopped) doesn't stop it half way. Only Home
+        Assistant stopping does."""
+        task = self.hass.async_create_task(work, f"functions_board {name}")
+        return await asyncio.shield(task)
+
+    def meant(self, entity_id: str, who: tuple[Any, Any] | None) -> None:
+        """(rc4) Is what has this entity id who the change is meant for? `who`: its platform and unique id, as they
+        were read when the change was decided (None: it has no identity to go by, and only its entity id says).
+        Looked at with nothing awaited before the change itself: another thing given the entity id meanwhile, or
+        nothing there, refuses it (`moved`)."""
+        if who is None:
+            return
+        entry = er.async_get(self.hass).async_get(entity_id)
+        platform, uid = who
+        if entry is None or (platform is not None and entry.platform != platform) or str(entry.unique_id) != str(uid):
+            raise Refused("moved", f"{entity_id} isn't what it was when this was decided (another thing has that entity id now, or nothing does), so nothing was done to it")
 
     async def _do(self, kind: str, level: str, run: Callable[[], Any], *, cover: bool = True) -> Any:
         """One change: allowed, covered (unless it is one a snapshot holds nothing of), made, and noted either way."""
@@ -213,15 +233,32 @@ class Gateway:
             raise Refused("not_kept", "Nothing is deleted without a copy of it kept")
         return await self.keeper.add(record)
 
-    async def _delete(self, kind: str, record: dict[str, Any] | None, run: Callable[[], Any]) -> str:
-        """A delete: its copy kept first, and let go again if the delete then isn't made. The copy's id."""
+    async def _delete(self, kind: str, record: dict[str, Any] | None, run: Callable[[], Any], there: Callable[[], Any] | None = None) -> str:
+        """A delete: its copy kept first, and let go again if the delete then isn't made. The copy's id.
+        there(): is the thing still there? (rc4, F8) A delete that raised may have gone through all the same (its
+        answer lost, the task asking cancelled after the write): the copy is let go only when the thing is seen to
+        be there still. Gone, or not known: the copy stays."""
 
         async def kept_then_deleted() -> str:
             kid = await self._keep(record)
             try:
                 await run()
-            except BaseException:
-                await self.keeper.drop(kid)
+            except asyncio.CancelledError:
+                raise  # (not known, and nothing more can be asked now: the copy stays)
+            except Exception as err:
+                if isinstance(err, Refused) and err.code != "failed":
+                    # (refused outright: there was nothing to delete, or it wasn't allowed)
+                    await self.keeper.drop(kid)
+                    raise
+                still = None
+                if there is not None:
+                    try:
+                        got = there()
+                        still = bool(await got if hasattr(got, "__await__") else got)
+                    except Exception:  # noqa: BLE001 - not known
+                        still = None
+                if still or (still is None and there is None):
+                    await self.keeper.drop(kid)
                 raise
             return kid
 
@@ -348,7 +385,10 @@ class Gateway:
             if status != 200:
                 raise Refused("failed", f"Home Assistant answered {status} for {dom} {key}")
 
-        return await self._delete(f"{dom}.delete", record, run)
+        async def there() -> bool:
+            return (await self.config_stored(dom, key)) is not None
+
+        return await self._delete(f"{dom}.delete", record, run, there)
 
     # ---- UI helpers (number, text, dropdown, toggle, date and time, button, counter, timer, schedule)
 
@@ -408,7 +448,7 @@ class Gateway:
                 raise Refused("not_found", f"No {dom} helper {item_id}")
             await col.async_delete_item(item_id)
 
-        return await self._delete(f"{dom}.delete", record, run)
+        return await self._delete(f"{dom}.delete", record, run, lambda: any(item.get("id") == item_id for item in self._collection(dom).async_items()))
 
     # ---- helpers set up through a form (a template, a group, a threshold, a utility meter …): their own form
 
@@ -481,25 +521,33 @@ class Gateway:
                 raise Refused("not_found", f"No helper {entry_id}")
             await self.hass.config_entries.async_remove(entry_id)
 
-        return await self._delete("entry.delete", record, run)
+        return await self._delete("entry.delete", record, run, lambda: self.hass.config_entries.async_get_entry(entry_id) is not None)
 
     # ---- actions and labels: Home Assistant's own Python APIs
 
-    async def action(self, domain: str, service: str, data: dict[str, Any] | None = None, context: Context | None = None) -> None:
-        """Call an action (turning automations on or off, a helper's value) and wait for it."""
+    async def action(self, domain: str, service: str, data: dict[str, Any] | None = None, context: Context | None = None, *, who: dict[str, tuple[Any, Any] | None] | None = None) -> None:
+        """Call an action (turning automations on or off, a helper's value) and wait for it.
+        who (rc4): {entity id: (platform, unique id)} for each entity it is for, checked just before the call
+        (`meant`); an entity id with None has no identity to go by."""
         level = "organise" if f"{domain}.{service}" in ORGANISE_ACTIONS else "full"
 
         async def run() -> None:
+            ids = (data or {}).get("entity_id")
+            for eid in [ids] if isinstance(ids, str) else list(ids or ()):
+                if who is not None and eid in who:
+                    self.meant(eid, who[eid])
             await self.hass.services.async_call(domain, service, dict(data or {}), blocking=True, context=context)
 
         # (not covered alone: which automations are on, and a helper's value, are in no snapshot)
         await self._do(f"{domain}.{service}", level, run, cover=False)
 
-    async def relabel(self, kind: str, item_id: str, add: set[str] | None = None, remove: set[str] | None = None) -> set[str]:
-        """Add labels to an entity or a device and take others off, on what it has now; the labels it has after."""
+    async def relabel(self, kind: str, item_id: str, add: set[str] | None = None, remove: set[str] | None = None, *, who: tuple[Any, Any] | None = None) -> set[str]:
+        """Add labels to an entity or a device and take others off, on what it has now; the labels it has after.
+        who (rc4): an entity's platform and unique id, checked just before (`meant`)."""
 
         async def run() -> set[str]:
             if kind == "entity":
+                self.meant(item_id, who)
                 reg = er.async_get(self.hass)
                 if (entry := reg.async_get(item_id)) is None:
                     raise Refused("not_found", f"No entity {item_id}")
@@ -521,14 +569,16 @@ class Gateway:
 
     # ---- the registries: an entity's settings, labels and categories themselves
 
-    async def entity_update(self, entity_id: str, fields: dict[str, Any]) -> str:
-        """An entity's own settings (ENTITY_FIELDS), each as given; the entity id it has after."""
+    async def entity_update(self, entity_id: str, fields: dict[str, Any], *, who: tuple[Any, Any] | None = None) -> str:
+        """An entity's own settings (ENTITY_FIELDS), each as given; the entity id it has after.
+        who (rc4): its platform and unique id, checked just before (`meant`)."""
         bad = set(fields) - ENTITY_FIELDS
         if bad:
             raise Refused("invalid", f"Not an entity setting: {', '.join(sorted(bad))}")
         level = "organise" if set(fields) <= ORGANISE_FIELDS else "full"
 
         async def run() -> str:
+            self.meant(entity_id, who)
             reg = er.async_get(self.hass)
             if (entry := reg.async_get(entity_id)) is None:
                 raise Refused("not_found", f"No entity {entity_id}")
@@ -615,7 +665,7 @@ class Gateway:
                 raise Refused("not_found", f"No label {label_id}")
             reg.async_delete(label_id)
 
-        return await self._delete("label.delete", record, run)
+        return await self._delete("label.delete", record, run, lambda: lr.async_get(self.hass).async_get_label(label_id) is not None)
 
     async def category_create(self, scope: str, fields: dict[str, Any]) -> str:
         """A category made in a scope; its id."""
@@ -648,12 +698,12 @@ class Gateway:
             except Exception as err:
                 raise Refused("not_found" if isinstance(err, KeyError) else "invalid", str(err)) from err
 
-        return await self._delete("category.delete", record, run)
+        return await self._delete("category.delete", record, run, lambda: category_id in (cr.async_get(self.hass).categories.get(scope) or {}))
 
     # ---- a setting's value
 
-    async def set_value(self, entity_id: str, value: Any, context: Context | None = None) -> None:
-        """A number, text, dropdown, toggle or date helper's value, through its own action."""
+    async def set_value(self, entity_id: str, value: Any, context: Context | None = None, *, who: tuple[Any, Any] | None = None) -> None:
+        """A number, text, dropdown, toggle or date helper's value, through its own action (who: see `meant`)."""
         dom = entity_id.split(".", 1)[0]
         if dom not in VALUE_ACTIONS:
             raise Refused("invalid", f"{dom} has no value to set")
@@ -666,7 +716,7 @@ class Gateway:
             data["datetime" if " " in text else "time" if ":" in text else "date"] = text
         else:
             data[field] = value
-        await self.action(dom, service, data, context)
+        await self.action(dom, service, data, context, who={entity_id: who})
 
 
     # ---- (0.38.0, step 3) the integration's own devices: one per function, and the board's

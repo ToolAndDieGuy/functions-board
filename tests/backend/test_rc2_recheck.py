@@ -318,9 +318,9 @@ async def test_a_copy_made_again_waits_for_its_entity_to_load(hass, tmp_path, mo
     calls = []
     original = h.gw.action
 
-    async def action(dom, svc, data=None, context=None):
+    async def action(dom, svc, data=None, context=None, **kw):
         calls.append((svc, hass.states.get(B) is not None))
-        return await original(dom, svc, data, context)
+        return await original(dom, svc, data, context, **kw)
 
     monkeypatch.setattr(h.gw, "action", action)
     _late(monkeypatch, hass, B, 0.4)
@@ -340,9 +340,9 @@ async def test_a_copy_made_again_that_never_loads_keeps_its_copy(hass, tmp_path,
     calls = []
     original = h.gw.action
 
-    async def action(dom, svc, data=None, context=None):
+    async def action(dom, svc, data=None, context=None, **kw):
         calls.append(svc)
-        return await original(dom, svc, data, context)
+        return await original(dom, svc, data, context, **kw)
 
     monkeypatch.setattr(h.gw, "action", action)
     _late(monkeypatch, hass, B, None)
@@ -391,10 +391,10 @@ async def test_a_plain_member_left_out_is_said(hass, tmp_path, monkeypatch):
     h.reg.async_update_entity(LIGHT, labels=set())
     original = h.gw.relabel
 
-    async def relabel(kind, rid, add=None, remove=None):
+    async def relabel(kind, rid, add=None, remove=None, **kw):
         if rid == LIGHT:
             return None
-        return await original(kind, rid, add=add, remove=remove)
+        return await original(kind, rid, add=add, remove=remove, **kw)
 
     monkeypatch.setattr(h.gw, "relabel", relabel)
     plan = await h.switch.plan(h.label, v["id"])

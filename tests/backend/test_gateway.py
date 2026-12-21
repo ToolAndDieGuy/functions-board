@@ -265,9 +265,11 @@ async def test_a_route_home_assistant_no_longer_has_is_refused_not_guessed(hass:
     assert (tmp_path / "automations.yaml").read_text() == before
 
 
-async def test_one_piece_of_work_at_a_time_on_a_function(hass: HomeAssistant, tmp_path: Path) -> None:
+async def test_one_piece_of_the_engines_work_at_a_time(hass: HomeAssistant, tmp_path: Path) -> None:
+    """(rc4) One lock for the whole home, whichever function: two functions can share a piece, and an automation can
+    ask for a switch while a person puts a snapshot back."""
     gw, _ = await _home(hass, tmp_path)
-    assert gw.lock("garage") is gw.lock("garage") and gw.lock("garage") is not gw.lock("porch")
+    assert gw.lock("garage") is gw.lock("garage") and gw.lock("garage") is gw.lock("porch") and gw.lock() is gw.lock("porch")
 
 
 async def test_the_integration_makes_its_gateway_when_it_starts(hass: HomeAssistant) -> None:
