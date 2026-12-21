@@ -18,7 +18,7 @@ Under **Settings → Devices & services → Functions Board** each function has 
 | Entity | Kind | What it says | What it does |
 |---|---|---|---|
 | **Version** | select | The version the function was last made from. Its options are the versions you saved. | Choose one to make it active. |
-| **Pause** | switch | On while Pause still holds an automation it turned off. | On pauses the function; off turns back on what Pause holds. |
+| **Pause** | switch | On while anybody pauses the function. | On pauses the function; off ends the pause, whoever holds it. |
 | **Go back** | button | | Makes active what the function was before its last switch. |
 | **Status** | sensor | All on, Paused, As saved, Partly on, All off, Some unavailable, or No automations. | |
 | **Missing references** | binary sensor | On when something its automations or scripts use is gone. (Its entity ID ends `_problem`.) | |
@@ -93,40 +93,47 @@ that version has it again.
 
 ### Pause
 
-Pause is the board's own: turned on, it turns off every automation of the function that is on, and remembers which;
-turned off, it turns exactly those back on (one that was off before stays off). It remembers who each one was, not
-only its entity ID: one deleted, taken out of the function, or replaced by another automation given its entity ID
-isn't turned on, and one unavailable when it's turned off is left remembered, to turn on when it's back. Anyone signed
-in may use it, in either mode.
+Pause is the board's own: while somebody pauses a function, its automations are held off, and when nobody does any
+more each goes back to how it should be: what was on comes back on, what was off before stays off. Anyone signed in
+may use it, in either mode.
 
-The switch is **on while Pause still holds anything**: an automation it turned off that is still off, or unavailable
-and waiting. Its `paused` attribute lists them and `paused_count` counts them. So if you turn one of them back on by
-hand, the switch stays on for the rest, and turning it off turns those on. With nothing held, turning it off does
-nothing. Turning it on when none of the function's automations is on is refused ("nothing to pause"); turning it on
-again while paused changes nothing.
+The switch is **on while anybody pauses the function**. Turning it on always takes, even when none of the function's
+automations is on: whatever is turned on later is held off too. `held_by` says who pauses it, `paused` lists the
+automations that come back on when it ends, and `paused_count` counts them.
 
-**Who holds it.** A pause remembers who holds it: a person (the board, this switch, or the actions with no `hold`),
-and each automation that paused it with a hold of its own (the [blueprints](#blueprints) give theirs). The
-automations come back on when the last hold is let go. Resume with a hold lets go of that one only, so a maintenance
-switch turned off doesn't end a pause a person, or a vacation, still holds. Resume from the board or this switch is a
-person ending the pause: it lets go of every hold, and the board says which automations' holds it ended. The
-switch's `held_by` attribute names them. An automation deleted while it holds a pause holds it until a person resumes.
-A hold of your own can't start with `@` (that's the board's), and a function holds 49 at most; a person's always fits.
+**Who holds it.** A pause has one hold for each who asked for it: a person (the board, this switch, or the actions
+with no `hold`), and each automation that paused it with a hold of its own (the [blueprints](#blueprints) give
+theirs). The automations come back on when the last hold is let go. Resume with a hold lets go of that one only, so a
+maintenance switch turned off doesn't end a pause a person, or a vacation, still holds. Resume from the board or this
+switch is a person ending the pause: it lets go of every hold, and the board says whose. An automation deleted while
+it holds a pause holds it until a person resumes. A hold of your own can't start with `@` (that's the board's), and a
+function has 49 at most; a person's always fits.
 
-**A version never ends a pause.** Made active from Home Assistant while a function is paused (by anyone), a version's
-configs are written and what it has off is turned off, but what it has on stays off and comes on at the Resume that
-ends the pause; until then Status still says Paused. A version with everything off leaves the pause held with nothing
-waiting: the switch stays on, `held_by` says who, `paused_count` is 0, and that hold's Resume ends it, turning nothing
-on. A whole switch that would have Home Assistant load an automation turned on (one made again, a config with
-`initial_state: true`, one switched back on in Home Assistant's settings) is refused while the function is paused,
-before anything is written, since the automation could run before it is turned off again: resume first, or make the
-version active from the board. An automation in two functions isn't turned on by one while the other's pause holds it:
-it waits for the other's Resume (`held_elsewhere` in the answer and the dry run). An old Undo or Redo on the board only
-ever lets go of the hold it took or let go of then, never one taken again since under the same name. A paused
-automation renamed since is followed by who it is. Made active from the board it's a person's: it ends the pause,
-and says whose holds it ended. A pause is never saved in a version, so making one active never brings back who held a
-pause then. An automation still paused when Resume finds it unavailable keeps that Resume's hold, so the same Resume
-turns it on once it's back.
+**What is held, and what comes back on:**
+
+- Each automation is known by who it is, not by its entity ID: one renamed is still held, and another given its old
+  entity ID isn't taken for it.
+- One put in a paused function is held off like the rest. One taken out is no longer held, and goes back to how it was.
+- One in two functions stays off while either is paused, and comes on when neither is.
+- One you **turn on by hand** while it is held stays on; the rest stay off, and the function is still paused. Pausing
+  again holds it too. One you turn off by hand again is off for good: Resume doesn't turn it on.
+- One that is **unavailable** when it should be switched is switched by itself once it's back. So is one Home
+  Assistant didn't switch when asked: it is asked again, three times, half a minute apart.
+- Deleting the function ends its pause.
+
+**A version made active while paused.** From Home Assistant, a version never ends a pause: its configs are written,
+what it has off is off, and what it has on comes on when the pause ends. The newest decision is the one that counts:
+make another version active before the pause ends, and that one says what comes on. Until then Status says Paused.
+Made active from the board it's a person's: it ends this function's pause, and says whose holds it ended. An
+automation another function's pause holds waits for that one either way (`held_elsewhere` in the answer and the dry
+run). A pause is never saved in a version or put back from a snapshot. **Go back** and the automatic save before a
+switch go by how the automations should be, not by the pause having them off.
+
+**Refused while paused.** Home Assistant turns some automations on by itself as it loads them: one made again, one
+switched back on in its settings, and one whose config has `initial_state` true, in any form Home Assistant reads as
+true, a blueprint's included. A whole switch that would load such a one while a pause holds it is refused before
+anything is written, since it could run before it is turned off again: resume the function named first. That goes for
+any function's pause that holds the automation, not only the one being switched.
 
 Pause is about which automations are turned on. It doesn't stop a script that is running, and says nothing about
 what the lights or doors are doing.
@@ -134,11 +141,11 @@ what the lights or doors are doing.
 The board's own Pause, Resume and choices (**Turn on**, **As saved in**) are the same: carried out by the integration,
 by the same rules, whether asked from the board, this switch or the actions. **As saved in** is said in Changes as a
 version made active, on and off only, when all of it was done, and as a switch that failed (`partly` or `not_done`)
-when it wasn't. **Turn on** and **As saved in** end the pause, every hold with it, but an automation that is
-unavailable stays paused, to be turned on when it's back, and the board says so. The board's Undo of any of them
-turns back only what is still as it was left (the same automation, still in the function); one changed since is left
-and said, Pause's list follows each automation, and Redo does again only what Undo did. An Undo that switched nothing
-stays in Undo to try again.
+when it wasn't. **Turn on** and **As saved in** end the function's pause, every hold with it.
+
+The board's Undo of Pause lets go of the pause it took, now; its Undo of Resume takes it again, now. What was decided
+in between stands: an automation you switched yourself, or a version made active since, isn't put back to before. An
+old Undo never ends a pause somebody has taken again since. Undo is kept until Home Assistant restarts.
 
 ### Go back
 
@@ -151,11 +158,11 @@ there before that switch.
 | State | Means |
 |---|---|
 | All on | Every automation of the function is on. |
-| Paused | The board's Pause is in effect: everything it turned off is still off. (An automation added or turned on since can be on; the `on` attribute counts it.) |
+| Paused | Somebody pauses the function, even with all its automations off anyway. (One turned on by hand since can be on; the `on` attribute counts it.) |
 | As saved | On and off exactly as the version it's told against has them (the one it was last made from, else the newest). |
-| Partly on | Some on, some off, in no arrangement a version or Pause defined. |
-| All off | Every automation off, not by Pause. |
-| Some unavailable | At least one automation is neither on nor off (unavailable: not loaded, or a config Home Assistant couldn't set up) and at least one is. Said before any of the others, so "All on" always means all of them. |
+| Partly on | Some on, some off, in no arrangement a version defined. |
+| All off | Every automation off, and nobody pauses the function. |
+| Some unavailable | At least one automation is neither on nor off (unavailable: not loaded, or a config Home Assistant couldn't set up) and at least one is. Said before any of the others but Paused, so "All on" always means all of them. |
 | No automations | The function has none. |
 
 It's unknown while none of its automations is on or off (all unavailable). Its attributes count them: `automations`,
@@ -250,8 +257,9 @@ function because it's shared; pieces set up in YAML (left as they are); `refused
 none, which includes what the switch itself checks before it starts (the mode, room for the auto-save, room for
 the copies of what it would delete); the Node-RED flows it wouldn't switch and the blueprints changed since. With `on_off_only`, only `turn_on`,
 `turn_off` and `left_alone` (each with why). While the function is paused, what it would turn on is under
-`wait_for_resume` instead, and `paused_by` says who holds the pause. With `on_off_only`, an automation the version has
-that is unavailable fails the call (it couldn't be set); one parked, taken out, disabled or gone is left alone.
+`wait_for_resume` instead (their names; `wait_for_resume_ids` their entity IDs), and `paused_by` says who holds the
+pause. `held_elsewhere` lists what another function's pause would keep off (`name`, `entity_id`, `function`). With `on_off_only`, an automation the version has
+that is unavailable fails the call (it isn't set yet: it is, by itself, once it's back); one parked, taken out, disabled or gone is left alone.
 
 Every answer, a dry run's too, says which function and version it took the words for: `function` (its label's ID),
 `function_name`, `version` (its name) and `version_id`. Done, it also says what waits: `waiting_for_resume` (the automations
@@ -291,12 +299,12 @@ person's. Resume with a hold lets go of that hold only and turns the automations
 none it ends the pause whoever holds it.
 
 - `pause` answers `turned_off` (the automations it turned off now), `paused` (everything Pause holds after),
-  `paused_count` and `held_by`. With nothing on and nothing held it is refused ("nothing to pause"); while paused
-  already it only adds its hold.
-- `resume` answers `turned_on`, `still_paused` (one unavailable waits, to be turned on by a later Resume),
-  `paused_count`, `held_by` (who still holds it) and `let_go`: what it didn't turn on and why (`replaced`: another
-  automation has its entity ID now; `left_the_function`; `held_by`: another function's pause holds it, with that
-  function). With nothing held, or another hold left, it turns nothing on.
+  `paused_count` and `held_by`. It always takes: with nothing on it turns nothing off and is still paused; while
+  paused already it adds its hold.
+- `resume` answers `turned_on`, `still_paused` (what doesn't come on yet: another hold is left, or it is unavailable
+  and comes on by itself once it's back), `paused_count`, `held_by` (who still holds it) and `let_go`: what it didn't
+  turn on because another function's pause holds it (`why: held_by`, with that function). With nothing held, or
+  another hold left, it turns nothing on.
 
 If some of them didn't turn off or on, it's an error naming them; the ones that did are remembered all the same.
 

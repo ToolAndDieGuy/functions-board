@@ -58,7 +58,7 @@ remembered, and only that is turned back on. It works in Organize only.
 It holds the pause as itself: turned off, it lets go of its own hold only, so a function a person paused, or another
 automation still holds, stays paused until they let go too. Two of these on one function (maintenance and vacation,
 say) resume it only when both are off, in either order. Resume on the board or the function's Pause switch ends
-every hold.
+every hold. It pauses a function whose automations are all off too: whatever is made active meanwhile waits.
 
 [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FToolAndDieGuy%2Ffunctions-board%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Ffunctions_board%2Fpause_while_on.yaml) · `https://github.com/ToolAndDieGuy/functions-board/blob/main/blueprints/automation/functions_board/pause_while_on.yaml`
 

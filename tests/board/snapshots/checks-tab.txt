@@ -132,7 +132,7 @@ div.board.m-panel.pc
         button.sec data-act="fn-tune" title="This function's pinned steps and values, from all its parts, to change and try together"
           ha-icon icon="mdi:tune-variant"
           span | Edit
-        button.pause.sec data-act="pause" data-mode="pause" data-sig="pause/4/4/0/on/" title="Turn off the 4 automations that are on now and stop their runs; Resume turns only those back on"
+        button.pause.sec data-act="pause" data-mode="pause" data-sig="pause/4/4/0/on//" title="Turn off the 4 automations that are on now and stop their runs; Resume turns only those back on"
           ha-icon icon="mdi:pause-circle-outline"
           span | Pause
     div.stage

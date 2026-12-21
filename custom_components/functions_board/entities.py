@@ -518,8 +518,8 @@ class Hub:
 async def pause_function(hass: HomeAssistant, board: Any, label: str, on: bool, context: Context | None, hold: str | None = None) -> dict[str, Any]:
     """The board's Pause (on) or Resume (off), asked from Home Assistant: by a function's Pause switch, or by the
     pause and resume actions (which work with the entities turned off too). Anyone signed in may, in either mode.
-    → {done: turned off (or on) now, held: what Pause holds after}. An error when there was nothing to pause, or
-    some of them didn't switch (what did is remembered all the same). (rc8, R7-06) `hold`: who holds the pause (an
+    → {done: turned off (or on) now, held: what waits for the pause's end after}. An error when some of them didn't
+    switch (the pause is taken, or let go, all the same). (rc8, R7-06) `hold`: who holds the pause (an
     automation's own id; none: a person); Resume with a hold lets go of that hold only, and turns the automations on
     when it was the last, and with none lets go of every hold."""
     sw = board.switch

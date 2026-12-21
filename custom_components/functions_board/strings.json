@@ -202,7 +202,7 @@
     },
     "pause": {
       "name": "Pause a function",
-      "description": "Turns off every automation of the function that is on, and remembers which, as the board's Pause and the function's Pause switch do. Anyone signed in may, in either mode. Answers with what it turned off, what Pause holds now and who holds it.",
+      "description": "Holds the function's automations off until every pause on it ends, as the board's Pause and the function's Pause switch do. Anyone signed in may, in either mode. Answers with what it turned off, what Pause holds now and who holds it.",
       "fields": {
         "hold": {
           "name": "Hold",
@@ -216,7 +216,7 @@
     },
     "resume": {
       "name": "Resume a function",
-      "description": "Turns back on what Pause turned off and still holds: only the same automations, still in the function. With nothing held, nothing happens. Answers with what it turned on, what is still held (one unavailable waits) and who still holds it.",
+      "description": "Ends a pause: the automations it held off go back to how they should be. With another hold left, or nothing paused, nothing happens. Answers with what it turned on, what doesn't come on yet and who still holds it.",
       "fields": {
         "hold": {
           "name": "Hold",
