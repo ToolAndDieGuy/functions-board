@@ -101,7 +101,7 @@ class Model:
         taken = [(h, self.take(f, h)) for h, _n in op["released"] if h not in self.holds[f]]
         done = []
         for m, before, after, n in op["decided"]:
-            if self.decided[m] == n:
+            if self.decided[m] == n and m in self.members[f]:
                 self.decide(m, before)
                 done.append((m, after, before, self.decided[m]))
         op.update(took=taken, released=let_go, decided=done, undone=not op["undone"])
@@ -154,6 +154,10 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
     h = await _setup(hass, tmp_path)
     m = Model()
     home_of = {f: await h.switch.parking_label(lab, create=True) for f, lab in h.fns.items()}
+    # (each sequence tries a few kinds of step, mostly on one function: the orders that go wrong are short ones of the
+    # same few kinds, which a pick from all of them each time seldom makes)
+    kinds = STEPS if rnd.random() < 0.4 else tuple(k for k in STEPS if k in set(rnd.sample(sorted(set(STEPS)), 4)) | {rnd.choice(("pause", "board"))})
+    mostly = rnd.choice(("P", "E", "PE", "PE"))
     trail: list[str] = []
     away: set[str] = set()
     ran: list[str] = []
@@ -194,7 +198,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
     for n in range(LEN):
         h.switch._asked.clear()
         h.switch._ctx.clear()
-        kind, f = rnd.choice(STEPS), rnd.choice("PE")
+        kind, f = rnd.choice(kinds), rnd.choice(mostly)
         fn, before = h.fns[f], {x: m.on(x) for x in (A, B, C)}
         ran.clear()
         loaded: set[str] = set()
@@ -216,7 +220,9 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             eid = next(e.entity_id for e in h.reg.entities.values() if e.domain == "switch" and e.unique_id.endswith("pause") and fn in e.unique_id)
             trail.append(f"the Pause switch of {f} {'on' if on else 'off'}")
             await _call(hass, "switch", "turn_on" if on else "turn_off", {"entity_id": eid})
-            if on:
+            if not m.members[f] and not m.holds[f]:
+                pass  # (a function with no automation has no Pause switch to turn, unless something holds it)
+            elif on:
                 m.pause(f, "@person")
             else:
                 m.holds[f] = {}

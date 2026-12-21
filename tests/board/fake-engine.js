@@ -533,17 +533,19 @@ class Engine {
     return { op, on: r.on, off: r.off, not: r.failed, waiting: r.pending, skipped, held: this.waiting(label), version, why: r.why, released: released.map(([h]) => h).filter((h) => h !== '@person'), elsewhere: [] };
   }
   opOf(id, dir) { const op = this.ops().get(id); if (!op || op.undone === (dir === 'undo')) throw HAError('not_found', "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago"); return op; }
+  // (still in the function, and nobody decided about it since)
+  stands(label, rid, gen) { const e = this.byRid(rid); return !!e && (e.labels || []).includes(label) && this.facts.gen[rid] === gen; }
   checkOp(id, dir) {
     const op = this.opOf(id, dir), toks = this.facts.holds[op.label] || {}, gone = op.took.filter(([h, t]) => toks[h] !== t);
     this.seen();
-    const changed = op.decided.filter(([r, , , g]) => this.facts.gen[r] !== g).map(([r]) => (this.byRid(r) || {}).entity_id).filter(Boolean);
+    const changed = op.decided.filter(([r, , , g]) => !this.stands(op.label, r, g)).map(([r]) => (this.byRid(r) || {}).entity_id).filter(Boolean);
     return { changed, paused_changed: !!gone.length, n: op.took.length - gone.length + op.released.filter(([h]) => !(h in toks)).length + op.decided.length - changed.length, held_by: Object.entries(toks).filter(([h, t]) => !op.took.some(([a, b]) => a === h && b === t)).map(([h]) => (h === '@person' ? 'a person' : h)) };
   }
   async backOp(id, dir) {
     const op = this.opOf(id, dir), label = op.label, ending = !!op.took.length;
     this.seen();
     const letGo = op.took.flatMap(([h, t]) => this.release(label, h, t)), taken = op.released.filter(([h]) => !this.holds(label).includes(h)).map(([h]) => [h, this.take(label, h)]), back = [], left = [];
-    op.decided.forEach(([r, before, after, g]) => { const e = this.byRid(r); if (!e || this.facts.gen[r] !== g || before == null) { left.push(r); return; } back.push([r, after, before, this.decide(e.entity_id, before)]); });
+    op.decided.forEach(([r, before, after, g]) => { const e = this.byRid(r); if (before == null || !this.stands(label, r, g)) { left.push(r); return; } back.push([r, after, before, this.decide(e.entity_id, before)]); });
     const r = await this.reconcile(), kept = ending && this.holds(label).length ? this.waiting(label) : [];
     Object.assign(op, { took: taken, released: letGo, decided: back, undone: dir === 'undo' });
     return { done: r.on.concat(r.off), changed: left.map((x) => (this.byRid(x) || {}).entity_id).filter(Boolean), not: r.failed, waiting: r.pending, held: kept, held_by: kept.length ? this.view(label).held_by : [], elsewhere: [], paused_changed: false };

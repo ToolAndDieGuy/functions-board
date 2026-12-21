@@ -15940,8 +15940,8 @@
  {
   "name": "rc11 pause: Undo decides back what was decided since (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "if e is None or self._gen.get(rid, 0) != gen or before is None:",
-  "replace": "if e is None or before is None:",
+  "find": "return e is not None and label in e.labels and self._gen.get(rid, 0) == gen",
+  "replace": "return e is not None and label in e.labels",
   "suite": "backend",
   "expect": "test_a_pause_holds_whatever_the_order"
  },

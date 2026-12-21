@@ -219,3 +219,19 @@ async def test_a_config_that_cant_be_read_is_refused(hass, tmp_path):
     assert ask({"initial_state": True}) == []
     await h.switch.pause(h.label, hold="m")
     assert ask({"initial_state": "maybe"}) == ask(None) == ["unreadable"] and ask({"initial_state": True}) == ["initial_state"] and ask({}) == []
+
+
+async def test_undo_leaves_what_was_parked_or_taken_out_since(hass, tmp_path):
+    """Found by the random suite: Turn on everything, one parked since, Undo and Redo: the parked one was turned on."""
+    h = await _home(hass, tmp_path)
+    await _call(hass, "automation", "turn_off", {"entity_id": [A, B]})
+    r = await h.switch.board_onoff(h.label, "all")
+    await settle(hass)
+    assert [h.reader.is_on(x) for x in (A, B)] == [True, True]
+    await h.switch.board_onoff_back(r["op"], "undo")
+    await h.switch.park(h.label, A, who=h.reader.who(A))
+    h.reg.async_update_entity(B, labels=set())
+    assert sorted(h.switch.board_onoff_check(r["op"], "redo")["changed"]) == sorted([A, B])
+    back = await h.switch.board_onoff_back(r["op"], "redo")
+    await settle(hass)
+    assert back["done"] == [] and [h.reader.is_on(x) for x in (A, B)] == [False, False]

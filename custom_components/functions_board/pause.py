@@ -258,9 +258,11 @@ class Pause:
         return out
 
     def forget(self, entity_ids: list[str]) -> None:
-        """Parked, or taken off the board's hands some other way: no want, no exemption (it stays as it is)."""
+        """Parked, or taken off the board's hands some other way: no want, no exemption (it stays as it is). A
+        decision too: an Undo of one made before leaves it alone."""
         for eid in entity_ids:
             if (rid := self._rid(eid)) is not None:
+                self._gen[rid] = self._gen.get(rid, 0) + 1
                 self.data["wants"].pop(rid, None)
                 if rid in self.data["exempt"]:
                     self.data["exempt"].remove(rid)
@@ -579,6 +581,12 @@ class Pause:
             self._ops.pop(next(iter(self._ops)))
         return op_id
 
+    def _stands(self, label: str, rid: str, gen: int) -> bool:
+        """Is a decision one of the board's choices made still that choice's to take back: the automation is still in
+        the function, and nobody decided about it since (parked or put back, it isn't the choice's any more)."""
+        e = self._entry(rid)
+        return e is not None and label in e.labels and self._gen.get(rid, 0) == gen
+
     def check_op(self, op_id: str, direction: str) -> dict[str, Any]:
         """What taking it back (or doing it again) would find changed since.
         → {n: what it would still change, changed: [entity id] decided again since, gone: [hold] no longer that
@@ -589,7 +597,7 @@ class Pause:
         toks = self.tokens(op["label"])
         give = op["took"]  # (after an Undo the record's roles are swapped, so this is always "what to let go of")
         gone = [k for k, t in give if toks.get(k) != t]
-        changed = [e.entity_id for rid, _b, _a, gen in op["decided"] if self._gen.get(rid, 0) != gen and (e := self._entry(rid)) is not None]
+        changed = [e.entity_id for rid, _b, _a, gen in op["decided"] if not self._stands(op["label"], rid, gen) and (e := self._entry(rid)) is not None]
         n = len(give) - len(gone) + len([k for k, _t in op["released"] if k not in toks]) + len(op["decided"]) - len(changed)
         return {"n": n, "changed": changed, "gone": gone, "held_by": [h for h, t in toks.items() if [h, t] not in give]}
 
@@ -610,8 +618,7 @@ class Pause:
                 taken.append([k, self.take(label, None if k == PERSON else k, by)])
         back, skipped = [], []
         for rid, before, after, gen in op["decided"]:
-            e = self._entry(rid)
-            if e is None or self._gen.get(rid, 0) != gen or before is None:
+            if before is None or not self._stands(label, rid, gen) or (e := self._entry(rid)) is None:
                 skipped.append([rid, before, after, gen])
                 continue
             g = self.decide({e.entity_id: before})[rid]
