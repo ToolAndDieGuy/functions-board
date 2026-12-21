@@ -15697,7 +15697,7 @@
   "replace": "      return true;",
   "suite": "board-regress",
   "only": "0.38.0rc7 the toolbar",
-  "expect": "0.38.0rc7 Undo with one turned on by hand since: it asks first, and nothing changes"
+  "expect": "0.38.0rc11 Undo of a pause ended and taken again since asks first"
  },
  {
   "name": "rc7: why a switch was refused isn't said (0.38.0rc7)",
@@ -15803,7 +15803,7 @@
   "replace": "false ? T('on_waiting'",
   "suite": "board-regress",
   "only": "0.38.0rc8 an Undo",
-  "expect": "0.38.0rc8 Resume with one unavailable: it turns on the other, says the one still paused, and Pause keeps it"
+  "expect": "0.38.0rc8 Resume with one unavailable: it turns on the other, says the one that waits"
  },
  {
   "name": "rc8 R7-06: who holds a pause is left in the diagnostics as it is (0.38.0rc8)",
