@@ -551,6 +551,12 @@ async def ws_version_edit(hass: HomeAssistant, connection: websocket_api.ActiveC
     if v == "write_failed":
         connection.send_error(msg["id"], "write_failed", "The change couldn't be written to the disk: the version is as it was")
         return
+    if v == "name_taken":
+        connection.send_error(msg["id"], "name_taken", f'This function has a version named "{str(msg.get("name")).strip()}" already: give this one another name')
+        return
+    if v == "no_name":
+        connection.send_error(msg["id"], "no_name", "A version needs a name")
+        return
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
     connection.send_result(msg["id"], version_meta(v))
 

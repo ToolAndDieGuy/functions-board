@@ -2,9 +2,9 @@ make_version_active:
   fields:
     function:
       required: true
-      example: Porch
+      example: porch
       selector:
-        text:
+        label:
     version:
       required: true
       example: Winter
@@ -30,9 +30,9 @@ save_version:
   fields:
     function:
       required: true
-      example: Porch
+      example: porch
       selector:
-        text:
+        label:
     name:
       required: true
       example: Winter

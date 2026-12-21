@@ -19,6 +19,7 @@
           "as_saved": "mdi:content-save-check-outline",
           "partly_on": "mdi:circle-half-full",
           "all_off": "mdi:close-circle-outline",
+          "some_unavailable": "mdi:help-circle-outline",
           "no_automations": "mdi:circle-off-outline"
         }
       },

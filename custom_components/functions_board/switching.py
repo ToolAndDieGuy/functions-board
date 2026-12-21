@@ -228,10 +228,12 @@ class Switch:
         if problem == "too_many" and auto:
             # (rc2, R09) no automatic save to let go but the one it is going to: refused before anything is changed
             raise Refused("too_many", "What's there now can't be saved first: this function keeps 50 versions and none can make room. Delete a version, then try again")
+        if problem == "name_taken":
+            raise Refused("name_taken", NAME_TAKEN.format(name=name.strip()))
         if problem or version is None:
             raise Refused(problem or "failed", _SAVE_WHY.get(problem or "", "The version wasn't saved"))
         self._notify({"what": "versions", "label": label})
-        changes.said(self.hass, label, changes.SAVED, version=name, by=by or None, auto=auto or None, context=context)
+        changes.said(self.hass, label, changes.SAVED, version=version["name"], by=by or None, auto=auto or None, context=context)
         return {k: v for k, v in version.items() if k != "snapshot"}
 
     async def save_over(self, label: str, vid: str, by: str = "", desc: str | None = None, expect_at: int | None = None) -> dict[str, Any]:
@@ -1767,6 +1769,10 @@ class Switch:
             waited += LAND_STEP
         return True
 
+    async def landed(self, wrote: dict[str, Any], target: dict[str, Any]) -> None:
+        """(rc5, A6) For Put back too: its "done" is what Home Assistant runs, not only what its file holds."""
+        await self._landed(wrote, target)
+
     async def _landed(self, wrote: dict[str, Any], target: dict[str, Any]) -> None:
         """Wait (`LAND_SECONDS` at most) until each automation or script just saved is the one Home Assistant runs.
         Home Assistant puts the new one in the old one's place a moment after its file is written, on its own time;
@@ -2021,4 +2027,6 @@ _SAVE_WHY = {
     "write_failed": "The version couldn't be written to the disk, so it isn't kept",
     "not_found": "No such version",
     "stale": "Someone saved over this version since: open it again first",
+    "no_name": "A version needs a name",
 }
+NAME_TAKEN = 'This function has a version named "{name}" already: give this one another name, or delete that one first'

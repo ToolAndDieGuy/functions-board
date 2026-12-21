@@ -110,6 +110,9 @@ class Engine {
   async save(label, name, desc, o = {}) {
     const snap = await this.now(label), vs = (this.f.versions[label] = this.f.versions[label] || []);
     while (o.auto && vs.length >= 50 && vs.some((v) => v.auto)) vs.splice(vs.findIndex((v) => v.auto), 1);
+    // (rc5, A2) a name a person gives is one of a kind in its function, as the integration's store holds it
+    const key = (x) => String(x || '').trim().toLowerCase();
+    if (!o.auto && vs.some((v) => key(v.name) === key(name))) throw HAError('name_taken', `This function has a version named "${String(name).trim()}" already: give this one another name, or delete that one first`);
     if (vs.length >= 50) throw HAError('too_many', 'A function can keep at most 50 versions');
     const v = { id: crypto.randomBytes(16).toString('hex'), name, desc: desc || '', at: this.f._now(), by: this.f.owner().name, size: Buffer.byteLength(JSON.stringify(snap)), auto: !!o.auto, print: this.prints(snap)[2], fmt: 2, n: null, before: null, snapshot: snap };
     if (o.auto && o.before != null) { const n = (this.fnOf(label).auto_n || 0) + 1; this.fn[label] = Object.assign(this.fnOf(label), { auto_n: n }); Object.assign(v, { n, before: o.before, name: name.replace('{n}', String(n)) }); }

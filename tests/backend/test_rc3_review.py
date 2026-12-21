@@ -372,6 +372,8 @@ async def test_one_piece_of_the_engines_work_at_a_time_in_the_whole_home(hass, t
         await asyncio.sleep(0.2)
         assert not task.done() and auto_cfg(hass, A).get("mode") == "queued"
     await task
+    # (what was written is what Home Assistant runs a moment after: its reload of the automation lands by itself)
+    await hass.async_block_till_done()
     assert auto_cfg(hass, A).get("mode") is None
 
 

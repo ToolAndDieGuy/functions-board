@@ -20,7 +20,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddCon
 
 
 class PauseSwitch(FunctionEntity, SwitchEntity):
-    """On: the function is paused (the board's Paused)."""
+    """On: the board's Pause holds something (rc5, A3): an automation it turned off that is still off, or unavailable
+    and to be turned on when it's back. Off turns those on again; with nothing held it does nothing. (Before, it was
+    on only while everything Pause turned off was still off: with one turned back on by hand it read off, and off
+    again turned the rest on.) Status says Paused by the board's own rule."""
 
     DOMAIN_OF = "switch"
 
@@ -33,11 +36,11 @@ class PauseSwitch(FunctionEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        return self.view.status == "paused" if self.view else None
+        return bool(self.view.held) if self.view else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"paused": list(self.view.paused)} if self.view else {}
+        return {"paused": list(self.view.held), "paused_count": len(self.view.held)} if self.view else {}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.hub.pause(self.label, True, self._context)
