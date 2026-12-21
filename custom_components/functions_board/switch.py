@@ -40,7 +40,7 @@ class PauseSwitch(FunctionEntity, SwitchEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"paused": list(self.view.held), "paused_count": len(self.view.held)} if self.view else {}
+        return {"paused": list(self.view.held), "paused_count": len(self.view.held), "held_by": list(self.view.held_by)} if self.view else {}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.hub.pause(self.label, True, self._context)

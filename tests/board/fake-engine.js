@@ -415,7 +415,11 @@ class Engine {
   // ---- (0.38.0rc7) the board's Pause, Resume, all on and "as a version has them" (switching.py board_onoff): what
   // each did kept, taken back or done again only while it is as it was left, each the same automation
   ops() { return (this.f.onOps = this.f.onOps || new Map()); }
-  held(label) { const L = (this.f.store.data.layouts || {})[label] || {}; return [Array.isArray(L.paused) ? L.paused.slice() : [], L.pausedIds && typeof L.pausedIds === 'object' ? Object.assign({}, L.pausedIds) : {}]; }
+  held(label) {
+    const L = (this.f.store.data.layouts || {})[label] || {}, list = Array.isArray(L.paused) ? L.paused.slice() : [];
+    // (rc8: who holds it; a list from before holds is a person's)
+    return [list, L.pausedIds && typeof L.pausedIds === 'object' ? Object.assign({}, L.pausedIds) : {}, Array.isArray(L.holds) ? L.holds.slice() : list.length ? ['@person'] : []];
+  }
   autos(label) { return this.ents().filter((e) => dom(e.entity_id) === 'automation' && !e.disabled_by && (e.labels || []).includes(label)).map((e) => e.entity_id).sort(); }
   uid(id) { const e = this.ent(id); return e && e.unique_id != null ? String(e.unique_id) : ''; }
   heldNow(label) {
@@ -428,9 +432,12 @@ class Engine {
     });
     return out;
   }
-  async setHeld(label, list, known) {
+  async setHeld(label, list, known, holds) {
     const L = clone((this.f.store.data.layouts || {})[label]) || {};
-    if (list.length) { L.paused = list; L.pausedIds = Object.fromEntries(list.map((id) => [id, (known || {})[id] || this.uid(id)])); } else { delete L.paused; delete L.pausedIds; }
+    if (list.length) {
+      L.paused = list; L.pausedIds = Object.fromEntries(list.map((id) => [id, (known || {})[id] || this.uid(id)]));
+      if (holds) L.holds = [...new Set(holds)];
+    } else { delete L.paused; delete L.pausedIds; delete L.holds; }
     await this.f.ws({ type: 'functions_board/set_layout', label, layout: L });
   }
   async flip(ids, on) {
@@ -439,23 +446,29 @@ class Engine {
     catch (e) { if (e && ['not_allowed', 'no_snapshot'].includes(e.code)) throw e; return (e && e.message) || String(e); }
     return null;
   }
+  // (as the integration's Switch.board_onoff, rc8: the board's Pause is a person's hold, its Resume and its
+  // "all on" and "as saved" let go of every hold; what is unavailable stays listed and is said)
   async onoff(m) {
     const label = m.label, before = this.held(label), states = Object.fromEntries(this.autos(label).map((x) => [x, this.isOn(x)]));
     const uids = Object.fromEntries(Object.keys(states).map((x) => [x, this.uid(x)]));
-    let askOn = [], askOff = [], on = [], off = [], skipped = [], version = null, why = null;
+    let askOn = [], askOff = [], on = [], off = [], skipped = [], version = null, why = null, waiting = [], released = [];
     if (m.what === 'pause') {
       const now = this.heldNow(label), back = now.off.concat(now.na);
       askOff = Object.keys(states).filter((x) => states[x] === true);
       await this.flip(askOff, false);
       off = askOff.filter((x) => this.isOn(x) === false);
       const was = Object.fromEntries(Object.entries(before[1]).filter(([k]) => back.includes(k) && !off.includes(k)));
-      await this.setHeld(label, [...new Set(back.concat(off))], was);
+      const listed = [...new Set(back.concat(off))];
+      await this.setHeld(label, listed, was, listed.length ? before[2].concat(['@person']) : []);
     } else if (m.what === 'resume') {
       const now = this.heldNow(label);
       askOn = now.off;
       await this.flip(askOn, true);
       on = askOn.filter((x) => this.isOn(x) === true);
-      await this.setHeld(label, before[0].filter((x) => now.na.includes(x) || (askOn.includes(x) && !on.includes(x))), before[1]);
+      const failed = askOn.filter((x) => !on.includes(x));
+      waiting = now.na;
+      await this.setHeld(label, before[0].filter((x) => now.na.includes(x) || failed.includes(x)), before[1], failed.length ? before[2] : []);
+      if (!failed.length) released = before[2];
     } else if (m.what === 'all' || m.what === 'version') {
       if (m.what === 'all') askOn = Object.keys(states).filter((x) => states[x] === false);
       else {
@@ -476,33 +489,64 @@ class Engine {
       why = why1 || why2;
       on = askOn.filter((x) => this.isOn(x) === true);
       off = askOff.filter((x) => this.isOn(x) === false);
-      const now = this.heldNow(label), all = on.length === askOn.length && off.length === askOff.length;
-      const keep = all ? [] : before[0].filter((x) => now.off.includes(x) || now.na.includes(x));
-      if (canon(keep) !== canon(before[0])) await this.setHeld(label, keep, before[1]);
+      const now = this.heldNow(label), failedOn = askOn.filter((x) => !on.includes(x));
+      waiting = before[0].filter((x) => now.na.includes(x));
+      const keep = before[0].filter((x) => waiting.includes(x) || (now.off.includes(x) && failedOn.includes(x)));
+      const holds = keep.some((x) => failedOn.includes(x)) ? before[2] : [];
+      if (canon(keep) !== canon(before[0]) || canon(holds) !== canon(before[2])) { await this.setHeld(label, keep, before[1], holds); released = before[2].filter((h) => !this.held(label)[2].includes(h)); }
     } else throw HAError('not_allowed', `${m.what} isn't something the board turns on and off`);
     const op = crypto.randomBytes(16).toString('hex'), after = this.held(label);
-    this.ops().set(op, { label, switched: on.map((x) => [x, uids[x] || '', false, true]).concat(off.map((x) => [x, uids[x] || '', true, false])), before, after });
+    this.ops().set(op, Object.assign({ label, switched: on.map((x) => [x, uids[x] || '', false, true]).concat(off.map((x) => [x, uids[x] || '', true, false])) }, this.delta(before, after)));
     const asked = askOn.concat(askOff);
-    return { op, on, off, not: asked.filter((x) => !on.includes(x) && !off.includes(x)), skipped, held: after[0], version, why };
+    return { op, on, off, not: asked.filter((x) => !on.includes(x) && !off.includes(x)), waiting, skipped, held: after[0], version, why, released: released.filter((h) => h !== '@person') };
   }
+  delta(before, after) {
+    return {
+      added: Object.fromEntries(after[0].filter((x) => !before[0].includes(x)).map((x) => [x, after[1][x] || ''])),
+      dropped: Object.fromEntries(before[0].filter((x) => !after[0].includes(x)).map((x) => [x, before[1][x] || ''])),
+      holdsAdded: after[2].filter((h) => !before[2].includes(h)), holdsDropped: before[2].filter((h) => !after[2].includes(h)),
+    };
+  }
+  eligible(label, id, uid) { const e = this.ent(id); return !!e && (!uid || this.uid(id) === uid) && !e.disabled_by && (e.labels || []).includes(label); }
   backPlan(op, undo) {
     const todo = [], changed = [];
     op.switched.forEach(([id, uid, from, to]) => {
-      const left = undo ? to : from, target = undo ? from : to, e = this.ent(id);
-      if (!e || (uid && this.uid(id) !== uid) || e.disabled_by || this.isOn(id) !== left) changed.push(id); else todo.push([id, target]);
+      const left = undo ? to : from, target = undo ? from : to;
+      if (!this.eligible(op.label, id, uid) || this.isOn(id) !== left) changed.push(id); else todo.push([id, uid, target]);
     });
-    const want = undo ? op.after : op.before, now = this.held(op.label);
-    return { todo, changed, same: canon(now[0]) === canon(want[0]) };
+    return { todo, changed };
   }
+  // (as the integration's board_onoff_back, rc8: Pause's list changed one automation at a time, and what this did is
+  // what the operation keeps for the next Undo or Redo)
   async onoffBack(m) {
     const op = this.ops().get(m.op);
     if (!op) throw HAError('not_found', "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago");
-    const undo = m.dir === 'undo', { todo, changed, same } = this.backPlan(op, undo);
-    await this.flip(todo.filter((x) => x[1]).map((x) => x[0]), true);
-    await this.flip(todo.filter((x) => !x[1]).map((x) => x[0]), false);
-    const done = todo.filter(([id, t]) => this.isOn(id) === t).map((x) => x[0]);
-    if (same) { const to = undo ? op.before : op.after; if (canon(to[0]) !== canon(this.held(op.label)[0])) await this.setHeld(op.label, to[0], to[1]); }
-    return { done, changed, not: todo.map((x) => x[0]).filter((id) => !done.includes(id)), paused_changed: !same };
+    const undo = m.dir === 'undo', label = op.label, { todo, changed } = this.backPlan(op, undo);
+    await this.flip(todo.filter((x) => x[2]).map((x) => x[0]), true);
+    await this.flip(todo.filter((x) => !x[2]).map((x) => x[0]), false);
+    const done = todo.filter(([id, , t]) => this.isOn(id) === t).map((x) => x[0]), notdone = todo.map((x) => x[0]).filter((id) => !done.includes(id));
+    const switchedIds = op.switched.map((x) => x[0]), [takeOff, putOn] = undo ? [op.added, op.dropped] : [op.dropped, op.added];
+    const cur = this.held(label), lst = cur[0].slice(), ids = Object.assign({}, cur[1]), appliedOff = {}, appliedOn = {};
+    for (const [id, uid] of Object.entries(takeOff)) {
+      const gone = !this.eligible(label, id, uid);
+      if (done.includes(id) || !switchedIds.includes(id) || gone || changed.includes(id)) {
+        if (lst.includes(id)) lst.splice(lst.indexOf(id), 1);
+        if (done.includes(id) || !switchedIds.includes(id)) appliedOff[id] = uid;
+      }
+    }
+    for (const [id, uid] of Object.entries(putOn)) {
+      if ((done.includes(id) || !switchedIds.includes(id)) && this.eligible(label, id, uid) && !lst.includes(id)) { lst.push(id); ids[id] = uid; appliedOn[id] = uid; }
+    }
+    const whole = !notdone.length && !changed.length, [holdOff, holdOn] = undo ? [op.holdsAdded, op.holdsDropped] : [op.holdsDropped, op.holdsAdded];
+    let holds = cur[2].slice();
+    if (whole) holds = holds.filter((h) => !holdOff.includes(h));
+    if (whole || Object.keys(appliedOn).length) holds = holds.concat(holdOn.filter((h) => !holds.includes(h)));
+    if (canon(lst) !== canon(cur[0]) || canon(holds) !== canon(cur[2])) await this.setHeld(label, lst, ids, holds);
+    if (done.length || Object.keys(appliedOff).length || Object.keys(appliedOn).length || whole) {
+      const pick = (o, keep) => Object.fromEntries(Object.entries(o).filter(([k]) => k in keep));
+      Object.assign(op, { switched: op.switched.filter((x) => done.includes(x[0])) }, undo ? { added: pick(op.added, appliedOff), dropped: pick(op.dropped, appliedOn) } : { added: pick(op.added, appliedOn), dropped: pick(op.dropped, appliedOff) });
+    }
+    return { done, changed, not: notdone, paused_changed: false };
   }
 
   async restoreKept(kid, ids = {}) {
@@ -558,7 +602,7 @@ async function engine(fake, m) {
     }
     case 'version_settings': fake._admin(); gone(); if (!EXTRA.includes(m.extra)) throw HAError('invalid_format', 'not a choice'); E.fn[m.label] = Object.assign(E.fnOf(m.label), { extra: m.extra }); await fake.notifyStore({ what: 'versions', label: m.label, client: m.client || '' }); return { fn: E.fnOf(m.label) };
     case 'fn_onoff': fake._admin(); gone(); return E.onoff(m);
-    case 'fn_onoff_check': { fake._admin(); const op = E.ops().get(m.op); if (!op) throw HAError('not_found', "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago"); const r = E.backPlan(op, m.dir === 'undo'); return { changed: r.changed, paused_changed: !r.same, n: r.todo.length }; }
+    case 'fn_onoff_check': { fake._admin(); const op = E.ops().get(m.op); if (!op) throw HAError('not_found', "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago"); const r = E.backPlan(op, m.dir === 'undo'); return { changed: r.changed, paused_changed: false, n: r.todo.length }; }
     case 'fn_onoff_back': fake._admin(); gone(); return E.onoffBack(m);
     case 'parked': fake._admin(); return { parked: await E.parked(m.label), parking: E.parking() };
     case 'parked_back': { fake._admin(); gone(); const lid = await E.parkingLabel(m.label, false); await E.label(m.entity_id, [m.label], lid ? [lid] : []); await fake.notifyStore({ what: 'parking', label: m.label, client: m.client || '' }); return { ok: true }; }

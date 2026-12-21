@@ -43,6 +43,7 @@ mode: queued
 max: 3
 
 variables:
+  control: !input entity
   version_on: !input version_on
   version_off: !input version_off
 
@@ -57,8 +58,15 @@ triggers:
     id: "off"
 
 actions:
+  # (run by hand, there is no trigger: what the entity is now decides; neither on nor off, nothing is done)
+  - variables:
+      now: >-
+        {{ trigger.id if trigger is defined and trigger.id is defined and trigger.id in ['on', 'off']
+           else states(control) }}
+  - condition: template
+    value_template: "{{ now in ['on', 'off'] }}"
   - action: functions_board.make_version_active
     data:
       function: !input function
-      version: "{{ version_on if trigger.id == 'on' else version_off }}"
+      version: "{{ version_on if now == 'on' else version_off }}"
       on_off_only: !input on_off_only

@@ -41,7 +41,8 @@ MAKE_ACTIVE_SCHEMA = vol.Schema(
     }
 )
 SAVE_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=100)), vol.Optional("description", default=""): TEXT})
-FUNCTION_SCHEMA = vol.Schema({vol.Required("function"): cv.string})
+# (rc8, R7-06) Pause and Resume take who holds the pause: an automation's own id (the blueprints give theirs)
+HOLD_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Optional("hold"): vol.All(cv.string, vol.Length(min=1, max=200))})
 GO_BACK_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Optional("dry_run", default=False): cv.boolean})
 SNAPSHOT_SCHEMA = vol.Schema({vol.Optional("name", default=""): vol.All(cv.string, vol.Length(max=100)), vol.Optional("description", default=""): TEXT})
 
@@ -62,7 +63,14 @@ def function_of(hass: HomeAssistant, board: Any, asked: str) -> str:
     fns = board.reader.functions()
     labels = lr.async_get(hass)
     want = asked.strip()
-    hits = [f for f in fns if f == want or ((lab := labels.async_get_label(f)) is not None and lab.name.strip().casefold() == want.casefold())]
+    # (rc8, R7-01) a label's id is that label and nothing else: the label picker (the actions', the blueprints') gives
+    # ids, so an id is never read as another function's name. A function hidden from the board keeps its label, and
+    # another named after that id answered to it, so an automation that picked the hidden one paused the other.
+    if want in fns:
+        return want
+    if (lab := labels.async_get_label(want)) is not None:
+        raise ServiceValidationError(f'The label "{lab.name}" (id {want}) isn\'t a function on the board: nothing was changed')
+    hits = [f for f in fns if (lab := labels.async_get_label(f)) is not None and lab.name.strip().casefold() == want.casefold()]
     if len(hits) == 1:
         return hits[0]
     if hits:
@@ -80,7 +88,10 @@ def version_of(board: Any, label: str, asked: str) -> dict[str, Any]:
     """A saved version of a function, by its id or its name (any case)."""
     vs = board.versions.list(label)
     want = asked.strip()
-    hits = [v for v in vs if v["id"] == want or str(v.get("name") or "").strip().casefold() == want.casefold()]
+    # (rc8) a version's id is that version, whatever another is named
+    if (one := next((v for v in vs if v["id"] == want), None)) is not None:
+        return one
+    hits = [v for v in vs if str(v.get("name") or "").strip().casefold() == want.casefold()]
     if len(hits) == 1:
         return hits[0]
     if hits:
@@ -220,16 +231,16 @@ async def _pause(call: ServiceCall) -> ServiceResponse:
     """The board's Pause, as the Pause switch turned on (and with the entities turned off too)."""
     board = _board(call.hass)
     label = function_of(call.hass, board, call.data["function"])
-    res = await pause_function(call.hass, board, label, True, call.context)
-    return {**_which(call.hass, label), "turned_off": res["done"], "paused": res["held"], "paused_count": len(res["held"])}
+    res = await pause_function(call.hass, board, label, True, call.context, call.data.get("hold"))
+    return {**_which(call.hass, label), "turned_off": res["done"], "paused": res["held"], "paused_count": len(res["held"]), "held_by": res["held_by"]}
 
 
 async def _resume(call: ServiceCall) -> ServiceResponse:
     """The board's Resume: what Pause holds is turned back on. With nothing held, nothing happens."""
     board = _board(call.hass)
     label = function_of(call.hass, board, call.data["function"])
-    res = await pause_function(call.hass, board, label, False, call.context)
-    return {**_which(call.hass, label), "turned_on": res["done"], "still_paused": res["held"], "paused_count": len(res["held"])}
+    res = await pause_function(call.hass, board, label, False, call.context, call.data.get("hold"))
+    return {**_which(call.hass, label), "turned_on": res["done"], "still_paused": res["held"], "paused_count": len(res["held"]), "held_by": res["held_by"]}
 
 
 async def _go_back(call: ServiceCall) -> ServiceResponse:
@@ -260,6 +271,6 @@ def async_register(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, MAKE_ACTIVE, _make_active, schema=MAKE_ACTIVE_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, SAVE, _save, schema=SAVE_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, SNAPSHOT, _snapshot, schema=SNAPSHOT_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
-    hass.services.async_register(DOMAIN, PAUSE, _pause, schema=FUNCTION_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
-    hass.services.async_register(DOMAIN, RESUME, _resume, schema=FUNCTION_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, PAUSE, _pause, schema=HOLD_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, RESUME, _resume, schema=HOLD_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, GO_BACK, _go_back, schema=GO_BACK_SCHEMA, supports_response=SupportsResponse.OPTIONAL)

@@ -123,13 +123,18 @@ def option_names(versions: list[dict[str, Any]], current: str | None) -> dict[st
     shown = [v for v in versions if not v.get("auto") or v["id"] == current]
     names = [str(v.get("name") or v["id"]).strip() for v in shown]
     keys = [n.casefold() for n in names]
+    # (rc8, R7-02) every option is one of a kind, whatever the names: a label made with an id's start is made longer
+    # while it is another version's name or label (a version saved as "Winter (3a4b)" took the option of one of two
+    # older Winters, so two options stood for three versions and an automation's choice moved)
+    taken = {k for k in keys if keys.count(k) == 1}
     out: dict[str, str] = {}
     for v, name, key in zip(shown, names, keys):
         if keys.count(key) > 1:
             n = 4
-            while f"{name} ({v['id'][:n]})" in out and n < len(v["id"]):
+            while f"{name} ({v['id'][:n]})".casefold() in taken and n < len(v["id"]):
                 n += 2
             name = f"{name} ({v['id'][:n]})"
+            taken.add(name.casefold())
         out[name] = v["id"]
     return out
 
@@ -148,6 +153,8 @@ class View:
     # (rc5, A3) what Pause turned off and still holds: the same automations, still off (or unavailable, to turn on
     # when they are back). The Pause switch is on while there is any.
     held: list[str] = field(default_factory=list)
+    # (rc8, R7-06) who holds the pause, in words: a person, and the automations with a hold of their own
+    held_by: list[str] = field(default_factory=list)
     unavailable: int = 0
     mode: str | None = None
     problems: list[tuple[str, str, str]] = field(default_factory=list)
@@ -349,6 +356,7 @@ class Hub:
         v.paused = paused
         holds = self.switch.paused_now(label)
         v.held = [*holds["off"], *holds["na"]]
+        v.held_by = self.switch.hold_names(self.switch.holds(label)) if v.held else []
         v.unavailable = sum(1 for x in now.values() if x is None)
         v.mode = self._board().mode
         v.status = status_of(now, paused, v.ref_on)
@@ -510,15 +518,17 @@ class Hub:
         )
 
 
-async def pause_function(hass: HomeAssistant, board: Any, label: str, on: bool, context: Context | None) -> dict[str, Any]:
+async def pause_function(hass: HomeAssistant, board: Any, label: str, on: bool, context: Context | None, hold: str | None = None) -> dict[str, Any]:
     """The board's Pause (on) or Resume (off), asked from Home Assistant: by a function's Pause switch, or by the
     pause and resume actions (which work with the entities turned off too). Anyone signed in may, in either mode.
     → {done: turned off (or on) now, held: what Pause holds after}. An error when there was nothing to pause, or
-    some of them didn't switch (what did is remembered all the same)."""
+    some of them didn't switch (what did is remembered all the same). (rc8, R7-06) `hold`: who holds the pause (an
+    automation's own id; none: a person); Resume with a hold lets go of that hold only, and turns the automations on
+    when it was the last, and with none lets go of every hold."""
     sw = board.switch
     await sw.started()
     by = await asker(hass, context, admin=False)
-    res = await (sw.pause if on else sw.resume)(label, by=by, context=context)
+    res = await (sw.pause if on else sw.resume)(label, hold=hold, by=by, context=context)
     if board.hub is not None:
         board.hub.refresh()
     now = sw.paused_now(label)
@@ -526,10 +536,11 @@ async def pause_function(hass: HomeAssistant, board: Any, label: str, on: bool, 
     if on and not res["off"] and not res["not"] and not held:
         # (rc5, A3) nothing was on and Pause holds nothing: said, rather than a switch that springs back to off
         raise ServiceValidationError("None of this function's automations is on, so there is nothing to pause")
-    if res["not"]:
-        names = ", ".join(board.reader.name_of(x) for x in res["not"][:3]) + (" …" if len(res["not"]) > 3 else "")
-        raise HomeAssistantError(f"{len(res['not'])} of the automations didn't turn {'off' if on else 'on'}: {names}")
-    return {"done": list(res["off" if on else "on"]), "held": held}
+    left = [*res["not"], *res.get("waiting", [])]
+    if left:
+        names = ", ".join(board.reader.name_of(x) for x in left[:3]) + (" …" if len(left) > 3 else "")
+        raise HomeAssistantError(f"{len(left)} of the automations didn't turn {'off' if on else 'on'} (still paused): {names}")
+    return {"done": list(res["off" if on else "on"]), "held": held, "held_by": sw.hold_names(sw.holds(label))}
 
 
 async def go_back_function(hass: HomeAssistant, board: Any, label: str, context: Context | None) -> dict[str, Any]:

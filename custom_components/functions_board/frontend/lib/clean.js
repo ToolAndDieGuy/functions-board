@@ -46,6 +46,8 @@ export function cleanLayout(L) {
   if (src.panel != null) { const pn = cleanPanel(src.panel); if (pn) out.panel = pn; else delete out.panel; }
   if (src.keep != null) out.keep = Array.isArray(src.keep) ? src.keep.filter((k) => typeof k === 'string' && k.length < 300).slice(0, 2000) : [];
   if (out.paused != null) out.paused = Array.isArray(out.paused) ? out.paused.filter((x) => typeof x === 'string') : null;
+  // (0.38.0rc8) who holds the pause: a person, or an automation's own hold
+  if (out.holds != null) out.holds = Array.isArray(out.holds) ? out.holds.filter((x) => typeof x === 'string' && x.length < 300).slice(0, 50) : null;
   // (0.38.0rc2) who each was when Pause turned it off: { entity id: unique id }
   if (out.pausedIds != null) out.pausedIds = out.pausedIds && typeof out.pausedIds === 'object' && !Array.isArray(out.pausedIds) ? Object.fromEntries(Object.entries(out.pausedIds).filter(([k, v]) => typeof k === 'string' && typeof v === 'string').slice(0, 2000)) : null;
   if (out.categories != null && typeof out.categories !== 'object') out.categories = null;

@@ -22,6 +22,8 @@ class VersionSelect(FunctionEntity, SelectEntity):
     (none: it was never made active, or that version was deleted)."""
 
     DOMAIN_OF = "select"
+    # (the list of every option's id changes with each save: not worth a row in the history each time)
+    _unrecorded_attributes = frozenset({"version_ids"})
 
     def __init__(self, hub: Hub, label: str) -> None:
         super().__init__(hub, label, "version")
@@ -44,7 +46,11 @@ class VersionSelect(FunctionEntity, SelectEntity):
     @property
     def extra_state_attributes(self) -> dict[str, object]:
         v = self.view
-        return {"version_id": (v.source or {}).get("id"), "auto_save": bool((v.source or {}).get("auto"))} if v else {}
+        if v is None:
+            return {}
+        # (rc8, R7-02) each option's version id: a name is the version named so now (one deleted and another saved
+        # under its name is that one), so an automation that must always mean one version takes its id from here
+        return {"version_id": (v.source or {}).get("id"), "auto_save": bool((v.source or {}).get("auto")), "version_ids": {o: v.options[o] for o in self.options if o in v.options}}
 
     async def async_select_option(self, option: str) -> None:
         vid = self.view.options.get(option) if self.view else None

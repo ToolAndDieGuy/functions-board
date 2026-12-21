@@ -17,11 +17,19 @@ address filled in (it asks which Home Assistant if you have several). Or, in Hom
 & scenes → Blueprints → Import blueprint**, and paste the address shown. Then **Create automation** from it.
 
 A blueprint imported once keeps working when the integration is updated. To take a newer one, re-import it from
-its address (Home Assistant's blueprint list offers this under the blueprint's menu).
+its address (Home Assistant's blueprint list offers this under the blueprint's menu). **Re-import any you took before
+0.38.0rc8**: the newer ones keep their own hold on a pause (below) and do nothing when run by hand with their entity
+neither on nor off.
 
-A blueprint asks for a function as a label: pick the function's label. It asks for a version by its name, typed as
-you saved it (capitals don't matter), or its ID: Home Assistant has no picker for versions. A name is one version's
-in a function, so a name always means the same version.
+A blueprint asks for a function as a label: pick the function's label (a label that isn't a function on the board,
+such as one hidden from it, is refused and nothing changes). It asks for a version by its name, typed as you saved it
+(capitals don't matter), or its ID: Home Assistant has no picker for versions. A name is the version named so now:
+two versions of a function can't share a name, but a deleted version's name can be given to a new one, which the
+blueprint then makes active. To always mean one version, give its ID (the function's Version entity lists them in its
+`version_ids` attribute).
+
+Run by hand (**Run actions** in Home Assistant), each does what fits now: the entity's state, or who is home. With
+the entity unavailable, or nobody known to be home or away, it does nothing.
 
 ## A version while something is on
 
@@ -42,6 +50,11 @@ Pauses functions while an entity is on, and resumes them when it is off: a maint
 guest mode, a vacation switch. It is the board's own [Pause](home-assistant.md#pause): what was on is turned off and
 remembered, and only that is turned back on. It works in Organize only.
 
+It holds the pause as itself: turned off, it lets go of its own hold only, so a function a person paused, or another
+automation still holds, stays paused until they let go too. Two of these on one function (maintenance and vacation,
+say) resume it only when both are off, in either order. Resume on the board or the function's Pause switch ends
+every hold.
+
 [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FToolAndDieGuy%2Ffunctions-board%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Ffunctions_board%2Fpause_while_on.yaml) · `https://github.com/ToolAndDieGuy/functions-board/blob/main/blueprints/automation/functions_board/pause_while_on.yaml`
 
 ## Home and away
@@ -60,6 +73,8 @@ functions, applied at once. Functions can also be paused while away and resumed 
   first. One that fails doesn't stop the rest; its function's Changes entity says why, and
   [Tell me](#tell-me-when-a-switch-fails-or-something-goes-missing) can send it to your phone.
 - A function both switched and paused while away is switched, then paused. Coming home, it is resumed, then switched.
+  Its pause is held as this automation's own: coming home never ends a pause a person, or a maintenance switch,
+  still holds.
 - Arriving while the away set is still being applied stops it there and applies the home set (a switch already under
   way finishes first).
 - Run the automation by hand to apply whichever set fits now.

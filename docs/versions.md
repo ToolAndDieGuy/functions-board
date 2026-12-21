@@ -132,7 +132,9 @@ scripts as they were saved, on a copy of your states now, with its automations o
 was saved. The integration does it, inside Home Assistant: it plans from what is there, the board shows you the plan,
 and the integration carries out what you reviewed and reads it back. Home Assistant itself can ask for the same thing
 (the function's **Version** select on a dashboard, an automation, an action in a script); the rules are the same
-either way, except that from Home Assistant it's whole or refused, since nobody reviews it. See
+either way, except that from Home Assistant it's refused unless it can be made whole, since nobody reviews it. A
+write Home Assistant itself refuses part way through still leaves the switch done in part: that is said (the
+function's Changes and the action's answer), and the snapshot taken before it puts it back. See
 [In Home Assistant](home-assistant.md#version).
 
 A dialog lists every change first (**What will change**):

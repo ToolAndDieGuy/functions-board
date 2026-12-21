@@ -25,6 +25,12 @@ blueprint:
 mode: queued
 max: 3
 
+variables:
+  control: !input entity
+  # (this automation's own hold: its pause is let go only by its own Resume, so a pause a person or another
+  # automation holds stays while theirs does)
+  hold: "{{ this.attributes.id | default(this.entity_id, true) }}"
+
 triggers:
   - trigger: state
     entity_id: !input entity
@@ -36,11 +42,19 @@ triggers:
     id: "off"
 
 actions:
+  # (run by hand, there is no trigger: what the entity is now decides; neither on nor off, nothing is done)
+  - variables:
+      now: >-
+        {{ trigger.id if trigger is defined and trigger.id is defined and trigger.id in ['on', 'off']
+           else states(control) }}
+  - condition: template
+    value_template: "{{ now in ['on', 'off'] }}"
   - repeat:
       for_each: !input functions
       sequence:
         # (a function with nothing on to pause, or nothing to resume, is no reason to stop the rest)
-        - action: "{{ 'functions_board.pause' if trigger.id == 'on' else 'functions_board.resume' }}"
+        - action: "{{ 'functions_board.pause' if now == 'on' else 'functions_board.resume' }}"
           continue_on_error: true
           data:
             function: "{{ repeat.item }}"
+            hold: "{{ hold }}"

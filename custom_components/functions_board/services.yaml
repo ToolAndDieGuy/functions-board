@@ -58,6 +58,10 @@ pause:
       example: porch
       selector:
         label:
+    hold:
+      example: maintenance
+      selector:
+        text:
 resume:
   fields:
     function:
@@ -65,6 +69,10 @@ resume:
       example: porch
       selector:
         label:
+    hold:
+      example: maintenance
+      selector:
+        text:
 go_back:
   fields:
     function:

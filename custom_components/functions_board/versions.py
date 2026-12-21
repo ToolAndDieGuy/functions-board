@@ -28,6 +28,7 @@ a save that failed leaves nothing for a later write to publish. One lock holds e
 from __future__ import annotations
 
 import hashlib
+import re
 import time
 import uuid
 from typing import Any
@@ -73,6 +74,24 @@ def _pkey(version: dict[str, Any]) -> str:
 def name_key(name: Any) -> str:
     """A version's name as it is compared: capitals and the spaces round it aside."""
     return str(name or "").strip().casefold()
+
+
+MADE_LABEL = re.compile(r"(.*) \(([0-9a-f]{4,})\)", re.IGNORECASE)
+
+
+def name_free(name: Any, vs: list[dict[str, Any]], vid: str | None = None) -> bool:
+    """May a version (`vid`, or a new one) be named so? Not with a name another version of the function has, nor
+    (rc8, R7-02) with what the Version select shows for one of two kept under one name from before rc5, "Winter (3a4b)":
+    saved so, the option an automation chose moved to the new version."""
+    key = name_key(name)
+    others = [x for x in vs if x["id"] != vid]
+    if any(name_key(x.get("name")) == key for x in others):
+        return False
+    if (m := MADE_LABEL.fullmatch(str(name or "").strip())) is not None:
+        alike = [x for x in vs if name_key(x.get("name")) == name_key(m.group(1))]
+        if len(alike) > 1 and any(str(x["id"]).lower().startswith(m.group(2).lower()) for x in alike):
+            return False
+    return True
 
 
 def snapshot_problem(snapshot: Any) -> str | None:
@@ -343,7 +362,7 @@ class Versions:
             # (rc5, A2) a name a person gives is one of a kind in its function (capitals and the spaces round it
             # aside), looked at under the lock the list is written under: two saves asked at once can't both take
             # it. An automatic save's name carries its own number. Versions kept from before stay as they are.
-            if not auto and any(name_key(v.get("name")) == name_key(name) for v in was):
+            if not auto and not name_free(name, was):
                 return None, "name_taken"
             vs = list(was)
             # versions saved by the board itself before a restore make room for themselves: the oldest of those go
@@ -528,7 +547,7 @@ class Versions:
                 if not name:
                     return "no_name"
                 # (rc5, A2) renamed to a name another version of the function has: refused, as a save is
-                if name_key(name) != name_key(v.get("name")) and any(x["id"] != vid and name_key(x.get("name")) == name_key(name) for x in self.by_label.get(label, [])):
+                if name_key(name) != name_key(v.get("name")) and not name_free(name, self.by_label.get(label, []), vid):
                     return "name_taken"
             new = {**v, **({"name": name} if name is not None else {}), **({"desc": desc} if desc is not None else {})}
             by_label = {**self.by_label, label: [new if x["id"] == vid else x for x in self.by_label[label]]}

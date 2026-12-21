@@ -99,13 +99,15 @@ async def test_go_back_as_an_action(hass, tmp_path):
     assert auto_cfg(hass, A).get("mode") is None
 
 
-async def test_the_actions_refuse_text_that_could_be_two_functions(hass, tmp_path):
+async def test_the_actions_take_a_label_id_as_that_function(hass, tmp_path):
+    """(rc8, R7-01) the picker's id is that function, whatever another is named; a label that isn't a function on
+    the board (hidden from it) is refused, never read as another's name, and nothing is switched."""
     h = await _home(hass, tmp_path)
     labels = lr.async_get(hass)
     labels.async_update(h.label, name="Driveway")
     other = labels.async_create("porch")
-    h.board.data = {**h.board.data, "functions": [h.label, other.label_id]}
+    h.board.data = {**h.board.data, "functions": [other.label_id]}  # Driveway hidden from the board
     for act in ("pause", "resume", "go_back"):
-        with pytest.raises(ServiceValidationError, match="more than one function"):
+        with pytest.raises(ServiceValidationError, match="isn't a function on the board"):
             await _call(hass, DOM, act, {"function": "porch"})
     assert h.reader.is_on(A) and h.reader.is_on(B)
