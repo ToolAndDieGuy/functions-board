@@ -1,20 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-
-- **The board's Pause, Resume, "Turn on" and "As saved in" are carried out by the integration**, by the same rules as
-  a function's Pause switch and the pause and resume actions: one way of doing them, not two. Each automation is
-  turned on or off by who it is, and one replaced by another under its entity ID is never switched.
-- **Their Undo asks the integration to take them back**, and it turns back only what is still as the choice left it:
-  an automation you switched yourself since is left as it is now, and Undo says which. Undo of these is kept until Home
-  Assistant restarts.
-- "As saved in" from the board is said in the function's Changes as a version made active (on and off only), as it
-  is from Home Assistant.
-- When some automations didn't switch, the message says why.
-
-## 0.38.0rc6 (2026-12-21)
+## 0.38.0rc7 (2026-12-21)
 
 ### Added
 
@@ -82,6 +68,15 @@
 
 ### Changed
 
+- **The board's Pause, Resume, "Turn on" and "As saved in" are carried out by the integration**, by the same rules as
+  a function's Pause switch and the pause and resume actions: one way of doing them, not two. Each automation is
+  turned on or off by who it is, and one replaced by another under its entity ID is never switched.
+- **Their Undo asks the integration to take them back**, and it turns back only what is still as the choice left it:
+  an automation you switched yourself since is left as it is now, and Undo says which. Undo of these is kept until Home
+  Assistant restarts.
+- "As saved in" from the board is said in the function's Changes as a version made active (on and off only), as it
+  is from Home Assistant.
+- When some automations didn't switch, the message says why.
 - The setup and options text is short enough to read on a phone.
 - A function's **Parked** entity is under Diagnostic (it is 0 for almost every function).
 - **A version's name is one of a kind in its function.** Saving or renaming to a name another version has is refused,
@@ -248,7 +243,6 @@
 - **Make active** could leave an automation off that the version has on (or on, that it has off) when the automation's
   config was changed by the same switch: Home Assistant puts a saved automation in the old one's place a moment later,
   and one turned on in that moment wasn't turned on. The switch now waits for what it saved to be what runs.
-
 
 ## 0.37.2 (2026-12-19)
 
