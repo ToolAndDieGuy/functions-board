@@ -11606,15 +11606,19 @@ test('0.37.1 a third review: a new template helper registered late never gives i
 test('0.37.1 a third review: a lost answer to turning some on still turns the rest off, and success is every one as asked', async ({ browser, fake }) => {
   fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
-  await openFn(page, /garage/i);
+  const lid = await openFn(page, /garage/i);
   const A = 'automation.garage_left_open', B = 'automation.garage_closed_stop_timer';
   const svc = (s) => (k, m) => k === 'svc' && m.domain === 'automation' && m.service === s;
+  // (0.38.0rc7: by the engine, as a saved version has them: A on, B off)
+  await fake.setState(A, 'on'); await fake.setState(B, 'off');
+  await holds(page, A, 'on'); await holds(page, B, 'off');
+  const example = await ws(page, { type: 'functions_board/version_save', label: lid, name: 'Example', desc: '' });
   const run = async (how) => {
     await fake.setState(A, 'off'); await fake.setState(B, 'on');
     await holds(page, A, 'off'); await holds(page, B, 'on');
     fake.faults = [{ how, on: svc('turn_on'), times: 1 }];
     const n = fake.calls.length;
-    await el(page, (b, [a, bb]) => b._onDo('ver', { on: [a], off: [bb], name: 'Example' }), [A, B]);
+    await el(page, (b, id) => b._onDo('ver', { id, name: 'Example' }), example.id);
     const toast = await el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent));
     return { offSent: fake.calls.slice(n).some((c) => c.kind === 'svc' && c.service === 'turn_off'), a: fake.states.get(A).state, b: fake.states.get(B).state, toast };
   };

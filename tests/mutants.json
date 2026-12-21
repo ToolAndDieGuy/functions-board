@@ -15908,5 +15908,13 @@
   "suite": "board-regress",
   "only": "0.37.1 automations switched",
   "expect": "0.37.1 ... and said: how many switched, which didn't, with Undo"
+ },
+ {
+  "name": "rc7: a refused half of the board's on and off stops the other (0.38.0rc7)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                        why = why or str(err)\n",
+  "replace": "                        why = why or str(err)\n                        break\n",
+  "suite": "backend",
+  "expect": "test_one_half_refused_the_other_is_still_sent"
  }
 ]

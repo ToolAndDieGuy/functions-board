@@ -268,7 +268,7 @@ test('the fake answers like the real Home Assistant', async () => {
       const [bf, br] = [await fake.ws({ type: 'functions_board/fn_onoff_back', op: pf.op, dir: 'undo' }), await ha.ws({ type: 'functions_board/fn_onoff_back', op: pr.op, dir: 'undo' })];
       const onNow = async () => [((fake.states.get(A1) || {}).state), ((await ha.rest('GET', 'states/' + A1)) || {}).state];
       check('contract: 0.38.0rc7 ... taken back the same way: the same answer, each automation on again', !deep(bf, br, 3).length && JSON.stringify(bf.done) === JSON.stringify(br.done) && (await onNow()).every((x) => x === 'on'), { fits: deep(bf, br, 3), fake: bf, real: br, on: await onNow() });
-      const [gf, gr] = await Promise.all([fake.ws({ type: 'functions_board/fn_onoff_back', op: 'nope', dir: 'undo' }).then(() => 'ok', (e) => e.code), ha.ws({ type: 'functions_board/fn_onoff_back', op: 'nope', dir: 'undo' }).then(() => 'ok', (e) => e.code)]);
+      const [gf, gr] = await Promise.all([fake.ws({ type: 'functions_board/fn_onoff_back', op: 'nope', dir: 'undo' }).then(() => 'ok', (e) => e.code), ha.ws({ type: 'functions_board/fn_onoff_back', op: 'nope', dir: 'undo' }).then(() => 'ok', (e) => (/"code":"([a-z_]+)"/.exec(String(e && e.message)) || [])[1])]);
       check('contract: 0.38.0rc7 ... an operation not kept is refused the same way', gf === 'not_found' && gr === 'not_found', [gf, gr]);
     }
     const [sf2, sr2] = await both({ type: 'functions_board/version_save', label: EFN, name: 'First', desc: '' });

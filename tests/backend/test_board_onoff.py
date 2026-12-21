@@ -147,3 +147,22 @@ async def test_a_refusal_is_said(hass, tmp_path, hass_ws_client, monkeypatch):
     monkeypatch.setattr(h.gw, "action", refuse)
     r = (await ws(hass, c, type="functions_board/fn_onoff", label=h.label, what="all"))["result"]
     assert r["on"] == [] and sorted(r["not"]) == sorted([A, B]) and r["why"] == "Not now"
+
+
+async def test_one_half_refused_the_other_is_still_sent(hass, tmp_path, hass_ws_client, monkeypatch):
+    h = await make_home(hass, tmp_path)
+    c = await hass_ws_client(hass)
+    await h.gw.action("automation", "turn_off", {"entity_id": B})
+    v = await h.switch.save(h.label, "A on, B off")
+    await h.gw.action("automation", "turn_on", {"entity_id": B})
+    await h.gw.action("automation", "turn_off", {"entity_id": A})
+    real = h.gw.action
+
+    async def refuse(dom, svc, *a, **k):
+        if svc == "turn_on":
+            raise Refused("failed", "Not now")
+        return await real(dom, svc, *a, **k)
+
+    monkeypatch.setattr(h.gw, "action", refuse)
+    r = (await ws(hass, c, type="functions_board/fn_onoff", label=h.label, what="version", version_id=v["id"]))["result"]
+    assert (r["on"], r["off"], r["not"], r["why"]) == ([], [B], [A], "Not now") and h.reader.is_on(B) is False

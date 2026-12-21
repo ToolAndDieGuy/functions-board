@@ -471,7 +471,9 @@ class Engine {
           else if (this.isOn(id) !== it.on) { (it.on ? askOn : askOff).push(id); uids[id] = this.uid(id); }
         }
       }
-      why = (await this.flip(askOn, true)) || (await this.flip(askOff, false));
+      // (each half sent whatever became of the other, as the integration does)
+      const why1 = await this.flip(askOn, true), why2 = await this.flip(askOff, false);
+      why = why1 || why2;
       on = askOn.filter((x) => this.isOn(x) === true);
       off = askOff.filter((x) => this.isOn(x) === false);
       const now = this.heldNow(label), all = on.length === askOn.length && off.length === askOff.length;
