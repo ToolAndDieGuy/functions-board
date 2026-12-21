@@ -7,7 +7,8 @@
 - **Each function is a device in Home Assistant**, with entities for dashboards, automations and voice assistants:
   **Version** (the version it was last made from; choose one to make it active), **Pause** (the board's own Pause:
   on pauses, off resumes), **Go back** (makes active what was there before the last switch), **Status** (all on,
-  paused, as saved, partly on, all off), **Problem** (something its automations or scripts use is gone), **Changed
+  paused, as saved, partly on, all off, some unavailable), **Missing references** (something its automations or
+  scripts use is gone), **Changed
   since saved**, **Last run**, **Parked**, and **Changes**, an event for each version made active, saved or deleted,
   each pause and resume, each edit and each switch that failed, with who asked. **Automations on** and **Running**
   are there too, turned off to start. A function with Node-RED flows is named "(Node-RED hybrid)"; entity IDs use
