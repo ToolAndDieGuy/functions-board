@@ -101,6 +101,10 @@ export const PARTS = {
     owns: ['_snr', '_snres'],
     offers: ['_resultOpen', '_snapWhen'],
   },
+  blueprints: {
+    owns: ['_bp'],
+    offers: [],
+  },
   tune: {
     owns: ['_tune'],
     offers: ['_canTune', '_openFnTune', '_openTune', '_tuneDraw', '_tuneHolds', '_tunePins', '_tunePresetCancel',
@@ -189,6 +193,9 @@ export const USES = {
       '_stateHints', '_toast', '_undo', '_ws', '_yamlWarn'],
     nodered: ['_nrSet', '_openNodeRed'],
     tools: ['_mountFields'],
+  },
+  blueprints: {
+    core: ['_put', '_showPage', '_toast'],
   },
   builders: {
     core: ['_applyWhy', '_boxName', '_closeMenu', '_closeModal', '_ensureSelector', '_fetchConfig', '_full',
@@ -443,6 +450,7 @@ export const USES = {
 };
 export const LIBS = {
   'attrs': [],
+  'blueprints': [],
   'boardsync': ['clean', 'sandbox'],
   'builders': ['constants', 'i18n'],
   'bundles': [],
@@ -462,12 +470,12 @@ export const LIBS = {
   'i18n': [],
   'identity': [],
   'impact': [],
-  'index': ['attrs', 'boardsync', 'builders', 'bundles', 'cause', 'change', 'clean', 'clock', 'connectors',
-    'constants', 'draw', 'drawer', 'frames', 'geometry', 'health', 'home', 'homesnap', 'i18n', 'identity', 'impact',
-    'inspector', 'kit', 'labels', 'laywork', 'link', 'loose', 'offload', 'outline', 'recorder', 'replace', 'router',
-    'runtime', 'sandbox', 'sections', 'setting', 'snapshot_yaml', 'states', 'steps', 'store', 'styles', 'timeline',
-    'tpl/blocks', 'tpl/catalog', 'tpl/explain', 'tpl/fields', 'tpl/helper', 'tpl/lint', 'tpl/probe', 'tpl/words',
-    'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring', 'writer'],
+  'index': ['attrs', 'blueprints', 'boardsync', 'builders', 'bundles', 'cause', 'change', 'clean', 'clock',
+    'connectors', 'constants', 'draw', 'drawer', 'frames', 'geometry', 'health', 'home', 'homesnap', 'i18n',
+    'identity', 'impact', 'inspector', 'kit', 'labels', 'laywork', 'link', 'loose', 'offload', 'outline', 'recorder',
+    'replace', 'router', 'runtime', 'sandbox', 'sections', 'setting', 'snapshot_yaml', 'states', 'steps', 'store',
+    'styles', 'timeline', 'tpl/blocks', 'tpl/catalog', 'tpl/explain', 'tpl/fields', 'tpl/helper', 'tpl/lint',
+    'tpl/probe', 'tpl/words', 'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring', 'writer'],
   'inspector': [],
   'kit': ['constants', 'i18n'],
   'labels': ['constants'],

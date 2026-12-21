@@ -15019,8 +15019,8 @@
  {
   "name": "switch: the flows a switch didn't switch not said (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                             nodered_flows=((warn.get(\"nodered\") or {}).get(\"flows\")) or None, blueprints_changed=warn.get(\"blueprints\") or None)",
-  "replace": "                             blueprints_changed=warn.get(\"blueprints\") or None)",
+  "find": "waiting_for_resume=len(out.get(\"waits\") or []) or None, nodered_flows=((warn.get(\"nodered\") or {}).get(\"flows\")) or None, blueprints_changed=",
+  "replace": "waiting_for_resume=len(out.get(\"waits\") or []) or None, blueprints_changed=",
   "suite": "backend",
   "expect": "test_the_version_select_makes_a_version_active"
  },
@@ -15813,8 +15813,8 @@
  {
   "name": "rc7: Undo of the board's on and off switches what changed since (0.38.0rc7)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            if not self._eligible(op[\"label\"], eid, uid) or self.reader.is_on(eid) is not left:",
-  "replace": "            if not self._eligible(op[\"label\"], eid, uid):",
+  "find": "            elif now is not left:\n                changed.append(eid)",
+  "replace": "            elif False:\n                changed.append(eid)",
   "suite": "backend",
   "expect": "test_undo_leaves_what_changed_since_and_never_switches_another_automation"
  },
@@ -15944,7 +15944,7 @@
  {
   "name": "rc8 R7-03: Redo does again what Undo left alone (0.38.0rc8)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            if done or applied_off or applied_on or whole:\n                keep_sw",
+  "find": "            if done or applied_off or applied_on or not notdone:\n                keep_sw",
   "replace": "            if False:\n                keep_sw",
   "suite": "backend",
   "expect": "test_redo_after_an_undo_that_left_one_alone_leaves_it_alone"
@@ -16048,8 +16048,8 @@
  {
   "name": "rc8 R7-08: a refusal with nothing switched is said as partly (0.38.0rc8)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "code=\"partly\" if on or off else \"not_done\"",
-  "replace": "code=\"partly\"",
+  "find": "code = \"partly\" if on or off else \"unavailable\" if na_skipped and not bad else \"not_done\"",
+  "replace": "code = \"partly\"",
   "suite": "backend",
   "expect": "test_a_refused_as_saved_is_said_as_a_failure"
  },
@@ -16078,5 +16078,168 @@
   "replace": "\"tabLabel\", \"svc\"})",
   "suite": "backend",
   "expect": "test_who_holds_a_pause_is_anonymised_in_the_diagnostics"
+ },
+ {
+  "name": "rc9 R8-01: a whole switch from Home Assistant turns on what a held pause keeps off (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            if defer and it[\"on\"]:\n                waits.append(eid)\n                continue",
+  "replace": "            if False:\n                waits.append(eid)\n                continue",
+  "suite": "backend",
+  "expect": "test_coming_home_to_a_function_maintenance_holds_leaves_it_off"
+ },
+ {
+  "name": "rc9 R8-01: on and off only from Home Assistant turns on what a held pause keeps off (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "for ids, svc, want in (([] if held_by else sel[\"on\"], \"turn_on\", True),",
+  "replace": "for ids, svc, want in ((sel[\"on\"], \"turn_on\", True),",
+  "suite": "backend",
+  "expect": "test_a_version_from_home_assistant_while_paused_waits_for_resume_and_its_dry_run_says_so"
+ },
+ {
+  "name": "rc9 R8-01: the dry run says nothing waits for a held pause (0.38.0rc9)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    if board.switch.holds(label):\n        return {**w, \"turn_on\": []",
+  "replace": "    if False:\n        return {**w, \"turn_on\": []",
+  "suite": "backend",
+  "expect": "test_a_version_from_home_assistant_while_paused_waits_for_resume_and_its_dry_run_says_so"
+ },
+ {
+  "name": "rc9 R8-01: the board's Make active keeps the holds it ended (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        holds = [PERSON] if lst else []\n        if lst != cur or holds != held_by:",
+  "replace": "        holds = held_by\n        if lst != cur or holds != held_by:",
+  "suite": "backend",
+  "expect": "test_the_boards_make_active_ends_the_pause_and_says_whose"
+ },
+ {
+  "name": "rc9 R8-06: a version saves the pause with its layout (0.38.0rc9)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "            for k in (\"view\", *PAUSE_KEYS):\n                layout.pop(k, None)",
+  "replace": "            for k in (\"view\",):\n                layout.pop(k, None)",
+  "suite": "backend",
+  "expect": "test_a_version_saved_while_paused_brings_back_no_ones_hold"
+ },
+ {
+  "name": "rc9 R8-06: a version from before puts its pause back (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "{**{k: v for k, v in plain(snap[\"layout\"]).items() if k not in PAUSE_KEYS}, \"view\": view, **pause}",
+  "replace": "{**pause, **plain(snap[\"layout\"]), \"view\": view}",
+  "suite": "backend",
+  "expect": "test_a_version_from_before_with_a_pause_in_its_layout_doesnt_put_it_back"
+ },
+ {
+  "name": "rc9 R8-02: an Undo turns on what a later hold keeps off (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            held = [eid for eid, _uid, t in todo if t and others]",
+  "replace": "            held = []",
+  "suite": "backend",
+  "expect": "test_an_undo_of_pause_leaves_off_what_a_later_hold_keeps"
+ },
+ {
+  "name": "rc9 R8-03: text written as a label id falls through to a name (0.38.0rc9)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    if ID_SHAPE.fullmatch(want):",
+  "replace": "    if False:",
+  "suite": "backend",
+  "expect": "test_a_deleted_labels_id_is_refused_never_read_as_a_name"
+ },
+ {
+  "name": "rc9 R8-03: text written as a version id falls through to a name (0.38.0rc9)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    if VERSION_ID_SHAPE.fullmatch(want.lower()):",
+  "replace": "    if False:",
+  "suite": "backend",
+  "expect": "test_a_deleted_versions_id_is_refused_and_no_version_can_be_named_like_one"
+ },
+ {
+  "name": "rc9 R8-03: a version can be named like a version id (0.38.0rc9)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "    if like_id(name):\n        return False",
+  "replace": "    if False:\n        return False",
+  "suite": "backend",
+  "expect": "test_a_deleted_versions_id_is_refused_and_no_version_can_be_named_like_one"
+ },
+ {
+  "name": "rc9 R8-04: an Undo that found all changed keeps what it would redo (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            if done or applied_off or applied_on or not notdone:\n                keep_sw",
+  "replace": "            if done or applied_off or applied_on:\n                keep_sw",
+  "suite": "backend",
+  "expect": "test_redo_after_an_undo_that_found_all_changed_does_nothing"
+ },
+ {
+  "name": "rc9 R8-05: an unavailable one in an Undo counts as changed (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            elif (now := self.reader.is_on(eid)) is None:",
+  "replace": "            elif (now := self.reader.is_on(eid)) is None and False:",
+  "suite": "backend",
+  "expect": "test_an_undo_with_one_unavailable_keeps_it_waiting"
+ },
+ {
+  "name": "rc9 R8-05: a Resume with one still waiting lets go of its hold (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        holds = ([hold] if hold is not None else [PERSON]) if keep else []",
+  "replace": "        holds = []",
+  "suite": "backend",
+  "expect": "test_the_same_hold_resumes_again_once_its_unavailable_one_is_back"
+ },
+ {
+  "name": "rc9 R8-07: a hold may have no room (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "sum(1 for h in cur_holds if h != PERSON) >= HOLDS_KEPT - 1:",
+  "replace": "sum(1 for h in cur_holds if h != PERSON) >= HOLDS_KEPT + 100:",
+  "suite": "backend",
+  "expect": "test_holds_have_room_and_a_persons_always_fits"
+ },
+ {
+  "name": "rc9 R8-07: Resume takes the board's own hold (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        if hold is not None and (not hold or hold.startswith(\"@\")):\n            raise Refused(\"bad_hold\", \"A hold can't start with @: that is the board's own\")\n        cur = self.holds(label)",
+  "replace": "        cur = self.holds(label)",
+  "suite": "backend",
+  "expect": "test_a_hold_can_never_be_the_boards_own"
+ },
+ {
+  "name": "rc9 R8-08: as saved with an unavailable one is all done (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                done_all = len(on) == len(asked_on) and len(off) == len(asked_off) and not na_skipped",
+  "replace": "                done_all = len(on) == len(asked_on) and len(off) == len(asked_off)",
+  "suite": "backend",
+  "expect": "test_as_saved_with_every_one_unavailable_is_said_as_not_done"
+ },
+ {
+  "name": "rc9 R8-08: on and off only from Home Assistant with an unavailable one succeeds (0.38.0rc9)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "\"state\": \"not\" if x[\"why\"] == \"unavailable\" else \"skipped\"",
+  "replace": "\"state\": \"skipped\"",
+  "suite": "backend",
+  "expect": "test_as_saved_with_every_one_unavailable_is_said_as_not_done"
+ },
+ {
+  "name": "rc9 R8-02: the board doesn't say who still holds what Undo left off (0.38.0rc9)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "held.length ? T('on_back_held'",
+  "replace": "false ? T('on_back_held'",
+  "suite": "board-regress",
+  "only": "0.38.0rc9 an Undo of Pause",
+  "expect": "0.38.0rc9 an Undo of Pause while another holds it leaves them off and says who holds it"
+ },
+ {
+  "name": "rc9 blueprints: Import doesn't give Home Assistant the blueprint's address (0.38.0rc9)",
+  "file": "custom_components/functions_board/frontend/ui/blueprints.js",
+  "find": "encodeURIComponent(`${REPO_URL}/blob/v${VERSION}/blueprints/automation/functions_board/${b.file}`)",
+  "replace": "encodeURIComponent(b.file)",
+  "suite": "board-regress",
+  "only": "0.38.0rc9 the Blueprints page",
+  "expect": "0.38.0rc9 Import opens Home Assistant's own import with the blueprint's address at the version installed"
+ },
+ {
+  "name": "rc9 blueprints: Show the YAML shows nothing (0.38.0rc9)",
+  "file": "custom_components/functions_board/frontend/ui/blueprints.js",
+  "find": "+ (open ? html`<pre",
+  "replace": "+ (false ? html`<pre",
+  "suite": "board-regress",
+  "only": "0.38.0rc9 the Blueprints page",
+  "expect": "0.38.0rc9 Show the YAML shows the blueprint's YAML, and Hide takes it away"
  }
 ]

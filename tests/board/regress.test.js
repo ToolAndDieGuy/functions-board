@@ -12435,6 +12435,48 @@ test('0.38.0rc7 the toolbar\'s Pause is the integration\'s engine\'s: the board 
   await ctx.close();
 });
 
+test('0.38.0rc9 an Undo of Pause while another holds the pause leaves them off', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key).sort());
+  const st = (k) => el(page, (b, id) => b._hass.states[id].state, k);
+  await el(page, (b) => b._onDo('pause'));
+  await holds(page, autos[1], 'off');
+  const held = ((fake.store.data.layouts[lid] || {}).paused || []).slice();
+  // (a maintenance switch's own pause, from Home Assistant, after the board's)
+  fake.store.data.layouts[lid].holds = ['@person', 'maintenance'];
+  await el(page, (b) => b._undo());
+  const said = await toastSaid(page, /Still paused by maintenance/);
+  check('0.38.0rc9 an Undo of Pause while another holds it leaves them off and says who holds it', !!said && (await Promise.all(held.map(st))).every((x) => x === 'off') && JSON.stringify(fake.store.data.layouts[lid].holds) === '["maintenance"]', { said, holds: fake.store.data.layouts[lid].holds });
+  await ctx.close();
+});
+
+test('0.38.0rc9 the Blueprints page: each blueprint, its YAML, a download and Home Assistant\'s import', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await page.evaluate(() => { window.__fbOpened = []; window.open = (u) => { window.__fbOpened.push(u); return null; }; });
+  await fbq(page, '.lnav [data-act="bp-open"]').click();
+  await fbq(page, '.page .bplist .fbsec').first().waitFor({ timeout: 8000 });
+  const shown = await el(page, (b) => [...b._$.page.querySelectorAll('.bplist .fbsec')].map((x) => ({ name: x.querySelector('h4').textContent, say: x.querySelector('.bpsay').textContent.length, acts: [...x.querySelectorAll('[data-act]')].map((y) => y.dataset.act) })));
+  check('0.38.0rc9 the Blueprints page lists every blueprint with what it does and its three actions, Home and away first, from the column',
+    shown.length === 5 && shown[0].name === 'Home and away' && shown.every((x) => x.say > 80 && x.acts.join() === 'bp-import,bp-save,bp-yaml') && (await el(page, () => location.pathname.endsWith('/-/blueprints'))), shown);
+  await fbq(page, '.page .bplist .fbsec[data-key="home_away.yaml"] [data-act="bp-yaml"]').click();
+  const yaml = await until(() => el(page, (b) => { const pre = b._$.page.querySelector('.fbsec[data-key="home_away.yaml"] pre.yprev'); return pre && pre.textContent; }), 5000).catch(() => null);
+  await fbq(page, '.page .bplist .fbsec[data-key="home_away.yaml"] [data-act="bp-yaml"]').click();
+  const gone = await until(() => el(page, (b) => !b._$.page.querySelector('.fbsec[data-key="home_away.yaml"] pre.yprev') || null), 5000).catch(() => null);
+  check('0.38.0rc9 Show the YAML shows the blueprint\'s YAML, and Hide takes it away', !!yaml && /^blueprint:\n  name: "Functions Board: home and away"/.test(yaml) && /functions_board\.pause/.test(yaml) && !!gone, { yaml: yaml && yaml.slice(0, 80), gone });
+  const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+  await fbq(page, '.page .bplist .fbsec[data-key="tell_me.yaml"] [data-act="bp-save"]').click();
+  const d = await dl;
+  check('0.38.0rc9 Download saves the blueprint\'s file, and says so', !!d && d.suggestedFilename() === 'functions_board_tell_me.yaml' && !!(await toastSaid(page, /saved on this device/)), d && d.suggestedFilename());
+  await fbq(page, '.page .bplist .fbsec[data-key="home_away.yaml"] [data-act="bp-import"]').click();
+  const opened = await el(page, () => window.__fbOpened.slice());
+  const version = await el(page, (b) => b.constructor.VERSION || null);
+  check('0.38.0rc9 Import opens Home Assistant\'s own import with the blueprint\'s address at the version installed', opened.length === 1 && opened[0].startsWith('/config/blueprint/dashboard/import?blueprint_url=')
+    && /^https:\/\/github\.com\/ToolAndDieGuy\/functions-board\/blob\/v[0-9][^/]*\/blueprints\/automation\/functions_board\/home_away\.yaml$/.test(decodeURIComponent(opened[0].split('blueprint_url=')[1])), { opened, version });
+  check('0.38.0rc9 the Blueprints page: nothing unknown asked, no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});
+
 test('0.38.0rc8 an Undo of Pause that switched nothing stays in Undo to try again, and Resume says what is unavailable and still paused', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);

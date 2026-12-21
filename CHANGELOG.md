@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Blueprints in the board.** A Blueprints entry in the left column, beside Template Studio, lists the project's
+  blueprints, each with what it does: **Import into Home Assistant** opens Home Assistant's own import with the
+  blueprint as it is for the version installed, **Download** saves it, **Show the YAML** shows it.
+- The dry run of making a version active says what would wait for Resume (`wait_for_resume`) and who holds the pause
+  (`paused_by`).
+
+### Changed
+
+- **A version never ends a pause someone holds.** Made active from Home Assistant (the actions, the Version entity,
+  Go back, the blueprints) while a function is paused, its configs are written and what it has off is turned off, but
+  what it has on stays off and comes on at the Resume that ends the pause. So coming home to a function a
+  maintenance switch still holds leaves it paused. From the board, Make active is a person ending the pause, and says
+  whose holds it ended.
+- **A pause is never part of a version.** A version saved while paused doesn't keep the pause, and making one active
+  never brings back who held a pause then. (Before, a version saved while paused brought the pause back.)
+- **Text written as an ID is only ever an ID.** In the actions, a function given as lowercase letters, digits and
+  underscores is a label's ID (one deleted is refused, never read as the name of another function), and a version
+  given as 32 letters and digits is a version's ID. Write a name with its capitals or spaces, or pick the label. A
+  version can't be named like a version's ID.
+- A hold of your own can't start with `@`, and a function holds 49 at most (a person's always fits).
+- Re-import Pause while on and Home and away for their new explanations (nothing they do has changed).
+
+### Fixed
+
+- The board's Undo or Redo of Pause, Resume, Turn on or As saved in turns nothing on while another hold keeps the
+  pause (a maintenance switch paused it since): those stay off for its Resume, and the board says who holds it.
+- Redo after an Undo that found every automation changed since does nothing, where it switched them all again.
+- An automation that is unavailable when Undo runs stays paused, to be turned on by the next Resume, rather than
+  being let go of.
+- A Resume with its own hold that leaves an unavailable automation paused keeps that hold, so the same Resume turns
+  it on once it's back, and a newer hold isn't ended by it.
+- As saved in, and a version's on and off only from Home Assistant, with an automation unavailable is said as not
+  done (Changes: `unavailable`), not as a version made active; the board names it.
+
 ## 0.38.0rc8 (2026-12-21)
 
 ### Added

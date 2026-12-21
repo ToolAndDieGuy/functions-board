@@ -30,6 +30,7 @@ import { noderedPart } from './ui/nodered.js';
 import { diagnosticsPart } from './ui/diagnostics.js';
 import { replacePart } from './ui/replace.js';
 import { snapsPart } from './ui/snaps.js';
+import { blueprintsPart } from './ui/blueprints.js';
 import { tunePart } from './ui/tune.js';
 import { healthPart } from './ui/health.js';
 import { causePart } from './ui/cause.js';
@@ -65,6 +66,7 @@ if (loaded && !loaded.__fbLoader) {
     ['diagnostics', diagnosticsPart],
     ['replace', replacePart],
     ['snaps', snapsPart],
+    ['blueprints', blueprintsPart],
     ['tune', tunePart],
     ['health', healthPart],
     ['cause', causePart],

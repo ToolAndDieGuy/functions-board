@@ -43,7 +43,7 @@ from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.json import json_bytes
 from homeassistant.loader import async_get_integration
 
-from .const import HELPER_COLLECTIONS
+from .const import HELPER_COLLECTIONS, PAUSE_KEYS
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import ids_named, names_id
 from .prints import canon, device_ids_in, short_hash
@@ -449,7 +449,8 @@ class Reader:
         layouts = (board.data or {}).get("layouts")
         layout = plain(layouts[label]) if isinstance(layouts, dict) and isinstance(layouts.get(label), dict) else None
         if layout is not None:
-            layout.pop("view", None)
+            for k in ("view", *PAUSE_KEYS):
+                layout.pop(k, None)
         checks = plain(board.checks.get(label)) if getattr(board, "checks", None) is not None else []
         flows = self.nodered_of({k for k in member_set if not k.startswith("device:")})
         return {

@@ -76,6 +76,12 @@ def name_key(name: Any) -> str:
     return str(name or "").strip().casefold()
 
 
+def like_id(name: Any) -> bool:
+    """(rc9, R8-03) a name written as a version's id is (32 hex digits): never given, so an action given a deleted
+    version's id refuses rather than finding a version named so."""
+    return re.fullmatch(r"[0-9a-f]{32}", name_key(name)) is not None
+
+
 MADE_LABEL = re.compile(r"(.*) \(([0-9a-f]{4,})\)", re.IGNORECASE)
 
 
@@ -84,6 +90,8 @@ def name_free(name: Any, vs: list[dict[str, Any]], vid: str | None = None) -> bo
     (rc8, R7-02) with what the Version select shows for one of two kept under one name from before rc5, "Winter (3a4b)":
     saved so, the option an automation chose moved to the new version."""
     key = name_key(name)
+    if like_id(name):
+        return False
     others = [x for x in vs if x["id"] != vid]
     if any(name_key(x.get("name")) == key for x in others):
         return False
@@ -363,7 +371,7 @@ class Versions:
             # aside), looked at under the lock the list is written under: two saves asked at once can't both take
             # it. An automatic save's name carries its own number. Versions kept from before stay as they are.
             if not auto and not name_free(name, was):
-                return None, "name_taken"
+                return None, "name_like_id" if like_id(name) else "name_taken"
             vs = list(was)
             # versions saved by the board itself before a restore make room for themselves: the oldest of those go
             # first (decided on a copy: a version that can't be kept takes nothing with it)
@@ -548,7 +556,7 @@ class Versions:
                     return "no_name"
                 # (rc5, A2) renamed to a name another version of the function has: refused, as a save is
                 if name_key(name) != name_key(v.get("name")) and not name_free(name, self.by_label.get(label, []), vid):
-                    return "name_taken"
+                    return "name_like_id" if like_id(name) else "name_taken"
             new = {**v, **({"name": name} if name is not None else {}), **({"desc": desc} if desc is not None else {})}
             by_label = {**self.by_label, label: [new if x["id"] == vid else x for x in self.by_label[label]]}
             # (0.37.1, a third review: 24) on the disk before it is said (it was written a second later: a restart read

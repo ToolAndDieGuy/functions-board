@@ -54,9 +54,14 @@ async def test_text_that_could_be_two_functions_is_refused(hass, tmp_path):
         assert services.function_of(hass, h.board, asked) == h.label
     # (an id is never written with capitals, so "Porch" is only a name)
     assert services.function_of(hass, h.board, other.label_id) == other.label_id == services.function_of(hass, h.board, "Porch")
-    assert services.function_of(hass, h.board, "driveway ") == h.label
-    with pytest.raises(ServiceValidationError, match="no function"):
+    assert services.function_of(hass, h.board, "Driveway ") == h.label
+    # (rc9, R8-03: text written as an id is is only ever an id; the function named so is said with its id)
+    with pytest.raises(ServiceValidationError, match="has the id porch"):
+        services.function_of(hass, h.board, "driveway")
+    with pytest.raises(ServiceValidationError, match="(?i)no function"):
         services.function_of(hass, h.board, "garage")
+    with pytest.raises(ServiceValidationError, match="no function"):
+        services.function_of(hass, h.board, "The Garage")
     # (two labels can't be named alike: Home Assistant refuses it, so a name is one function's)
 
 

@@ -703,7 +703,8 @@ export const versionsPart = {
       this._onRefDrop(label);
       const rows = (res.rows || []).map((r) => this._verRowSay(r)), failed = rows.filter((r) => r.state !== 'done'), back = res.back && res.back.id && res.back.id !== v.id ? res.back : null;
       const notes = (res.notes || []).map((n) => (n.why === 'parked_not_deleted' ? T('ver_note_parked', { name: n.name || '' }) : n.why === 'value_left' ? T('ver_note_value', { name: n.name || '' }) : '')).filter(Boolean);
-      const more = [(res.parked || []).length ? P('ver_restored_parked', res.parked.length) : '', (res.deleted || []).length ? P('ver_restored_deleted', res.deleted.length) : ''].concat(notes.slice(0, 2), res.ok && !res.noted ? [T('ver_not_noted')] : []);
+      // (rc9) a person's Make active ends the pause: whose holds it ended is said
+      const more = [(res.parked || []).length ? P('ver_restored_parked', res.parked.length) : '', (res.deleted || []).length ? P('ver_restored_deleted', res.deleted.length) : ''].concat(notes.slice(0, 2), res.ok && !res.noted ? [T('ver_not_noted')] : [], (res.released || []).length ? [T('on_released', { names: res.released.join(', ') })] : []);
       const list = failed.slice(0, 3).map((r) => (r.why ? r.name + ': ' + r.why : r.name)).join('; ');
       const undo = back ? [{ text: T('undo'), fn: () => this._verRestore(back.id) }] : [];
       this._toast([res.ok ? T('ver_restored', { name }) + (more.filter(Boolean).length || snapSaid ? '.' : '') : T('ver_restored_part', { name, n: failed.length, list }) + ' ' + T('ver_not_active')].concat(more, [snapSaid]).filter(Boolean).join(' '), undo);

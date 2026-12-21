@@ -12,7 +12,9 @@ the whole home above them and what no function has yet below.
 ## Getting there
 
 The board opens on Home when you open it from Home Assistant's sidebar. **Home** at the top of the left column goes
-back to it from anywhere. A link or bookmark to a function still opens that function.
+back to it from anywhere. A link or bookmark to a function still opens that function. Below Home, the column has the
+whole-home tools: Sort into functions, Home health, Labels, Snapshots, Replace, Template Studio, and
+[Blueprints](blueprints.md), the project's blueprints to import into Home Assistant.
 
 With no functions yet there is no Home: the board shows the welcome, and [Import](import.md) is the way in.
 

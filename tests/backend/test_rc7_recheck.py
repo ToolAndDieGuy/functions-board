@@ -113,7 +113,7 @@ async def test_redo_after_an_undo_that_left_one_alone_leaves_it_alone(hass, tmp_
     await h.gw.action("automation", "turn_on", {"entity_id": A})  # a person turns one back on
     u = await h.switch.board_onoff_back(r["op"], "undo")
     assert u["changed"] == [A] and u["done"] == [B]
-    assert h.switch.board_onoff_check(r["op"], "redo") == {"changed": [], "paused_changed": False, "n": 1}
+    assert h.switch.board_onoff_check(r["op"], "redo") == {"changed": [], "paused_changed": False, "n": 1, "held_by": []}
     redo = await h.switch.board_onoff_back(r["op"], "redo")
     assert redo["done"] == [B] and h.reader.is_on(A) and not h.reader.is_on(B)
     assert h.switch.paused_list(h.label) == [B] and h.switch.holds(h.label) == [switching.PERSON]
@@ -322,7 +322,8 @@ async def test_all_on_keeps_what_is_unavailable(hass, tmp_path):
     await h.switch.board_onoff(h.label, "pause")
     hass.states.async_set(B, "unavailable")
     r = await h.switch.board_onoff(h.label, "all")
-    assert r["on"] == [A] and r["waiting"] == [B] and h.switch.paused_list(h.label) == [B] and h.switch.holds(h.label) == []
+    # (rc9: what waits is held by a person, so another's Resume doesn't end it)
+    assert r["on"] == [A] and r["waiting"] == [B] and h.switch.paused_list(h.label) == [B] and h.switch.holds(h.label) == [switching.PERSON]
 
 
 async def test_a_refused_as_saved_is_said_as_a_failure(hass, tmp_path, monkeypatch):

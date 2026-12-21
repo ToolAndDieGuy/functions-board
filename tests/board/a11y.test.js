@@ -293,6 +293,10 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'snapshots: put back', found);
     await el(page, (b) => b._repOpen({ from: 'cover.garage_door' })); await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 }); await page.waitForTimeout(400);
     await audit(page, 'replace', found);
+    // 0.38.0rc9: the Blueprints page, one blueprint's YAML open
+    await el(page, (b) => b._showPage({ page: 'blueprints', parts: [] })); await fbq(page, '.page .bplist .fbsec').first().waitFor({ timeout: 8000 });
+    await fbq(page, '.page .bplist [data-act="bp-yaml"]').first().click(); await fbq(page, '.page .bplist pre.yprev').waitFor({ timeout: 5000 });
+    await audit(page, 'blueprints', found);
     await el(page, (b) => b._pageToBoard());
     // 0.26.0: Why?, with a chain from a change back to a person, a run among it
     { const now = Date.now() / 1000, fake = current.fake;
