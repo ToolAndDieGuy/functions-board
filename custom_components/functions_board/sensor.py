@@ -43,7 +43,9 @@ class StatusSensor(FunctionEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         v = self.view
-        return {"automations": len(v.autos), "on": v.on, "told_against": (v.ref or {}).get("name")} if v else {}
+        if v is None:
+            return {}
+        return {"automations": len(v.autos), "on": v.on, "off": len(v.autos) - v.on - v.unavailable, "unavailable": v.unavailable, "told_against": (v.ref or {}).get("name")}
 
 
 class LastRunSensor(FunctionEntity, SensorEntity):

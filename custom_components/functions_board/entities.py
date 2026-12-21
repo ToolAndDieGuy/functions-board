@@ -42,7 +42,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, Platform
 from homeassistant.core import CALLBACK_TYPE, Context, CoreState, Event, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import (
     category_registry as cr,
     device_registry as dr,
@@ -74,7 +74,7 @@ SIGNAL_BOARD = "functions_board_board"
 QUICK_SECONDS = 1.0
 SLOW_SECONDS = 15.0
 SOON_SECONDS = 2.0
-STATUSES = ["all_on", "paused", "as_saved", "partly_on", "all_off", "no_automations"]
+STATUSES = ["all_on", "paused", "as_saved", "partly_on", "all_off", "some_unavailable", "no_automations"]
 # what Home Assistant calls an asker with no person (an automation, a script it started, Home Assistant itself)
 NOBODY = "Home Assistant"
 # the domains whose state changes can change what a version keeps (a helper's settings, or a setting's value)
@@ -91,12 +91,16 @@ def status_of(now: dict[str, bool | None], paused: list[str], ref: dict[str, boo
     """Where a function's automations stand (the board's onState, lib/home.js): all on; paused (everything the
     board's Pause turned off is still off); as saved (on and off exactly as the version it is told against, and
     nothing off that the version doesn't have); all off; else partly on. No automations: none; None: none of them is
-    on or off (all unavailable)."""
+    on or off (all unavailable). (rc5, A4) Some unavailable (neither on nor off: not loaded, a config Home Assistant
+    couldn't set up) and some not: said as that, before anything else. "All on" with one of two unknown told a
+    dashboard or an automation that all was well just when it wasn't."""
     if not now:
         return "no_automations"
     ids = [k for k, x in now.items() if x is not None]
     if not ids:
         return None
+    if len(ids) != len(now):
+        return "some_unavailable"
     off = [k for k in ids if not now[k]]
     if not off:
         return "all_on"
@@ -112,15 +116,20 @@ def status_of(now: dict[str, bool | None], paused: list[str], ref: dict[str, boo
 
 def option_names(versions: list[dict[str, Any]], current: str | None) -> dict[str, str]:
     """The Version select's options, {name: version id}: every version a person saved (an auto-save only while it is
-    the one the function was last made from), oldest first; a name used twice gets its number after it."""
+    the one the function was last made from), oldest first. (rc5, A2) A name two of them share (kept from before a
+    name had to be one of a kind) is shown for each with the start of its own id, "Winter (3a4b)", and for neither
+    alone: a number by its place in the list moved to another version when the first was deleted, so an automation
+    choosing "Winter" got the other one. With one of them gone, the one left is "Winter", the only version named so."""
+    shown = [v for v in versions if not v.get("auto") or v["id"] == current]
+    names = [str(v.get("name") or v["id"]).strip() for v in shown]
+    keys = [n.casefold() for n in names]
     out: dict[str, str] = {}
-    for v in versions:
-        if v.get("auto") and v["id"] != current:
-            continue
-        name, n = str(v.get("name") or v["id"]), 2
-        base = name
-        while name in out:
-            name, n = f"{base} ({n})", n + 1
+    for v, name, key in zip(shown, names, keys):
+        if keys.count(key) > 1:
+            n = 4
+            while f"{name} ({v['id'][:n]})" in out and n < len(v["id"]):
+                n += 2
+            name = f"{name} ({v['id'][:n]})"
         out[name] = v["id"]
     return out
 
@@ -136,6 +145,11 @@ class View:
     on: int = 0
     status: str | None = None
     paused: list[str] = field(default_factory=list)
+    # (rc5, A3) what Pause turned off and still holds: the same automations, still off (or unavailable, to turn on
+    # when they are back). The Pause switch is on while there is any.
+    held: list[str] = field(default_factory=list)
+    unavailable: int = 0
+    mode: str | None = None
     problems: list[tuple[str, str, str]] = field(default_factory=list)
     parked: list[str] = field(default_factory=list)
     last_run: datetime | None = None
@@ -333,6 +347,10 @@ class Hub:
         v.autos, v.on = autos, sum(1 for x in now.values() if x)
         paused = self.switch.paused_list(label)
         v.paused = paused
+        holds = self.switch.paused_now(label)
+        v.held = [*holds["off"], *holds["na"]]
+        v.unavailable = sum(1 for x in now.values() if x is None)
+        v.mode = self._board().mode
         v.status = status_of(now, paused, v.ref_on)
         missing = getattr(self._board(), "missing", None)
         v.problems = list((missing.found if missing is not None else {}).get(label) or [])
@@ -472,6 +490,9 @@ class Hub:
         by = await self.who(context, admin=False)
         res = await (self.switch.pause if on else self.switch.resume)(label, by=by, context=context)
         self.refresh()
+        if on and not res["off"] and not res["not"] and not (self.views[label].held if label in self.views else True):
+            # (rc5, A3) nothing was on and Pause holds nothing: said, rather than a switch that springs back to off
+            raise ServiceValidationError("None of this function's automations is on, so there is nothing to pause")
         if res["not"]:
             names = ", ".join(self.reader.name_of(x) for x in res["not"][:3]) + (" …" if len(res["not"]) > 3 else "")
             raise HomeAssistantError(f"{len(res['not'])} of the automations didn't turn {'off' if on else 'on'}: {names}")

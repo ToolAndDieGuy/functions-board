@@ -2389,8 +2389,8 @@
  {
   "name": "versions: backend accepts non-allowlisted domain in snapshot",
   "file": "custom_components/functions_board/versions.py",
-  "find": "        if snapshot_problem(snapshot):\n            return None, \"invalid_format\"\n        size = len(json_bytes(snapshot))\n        if size > MAX_VERSION_BYTES:\n            return None, \"too_large\"\n        async with self.store.lock:\n            have = await self.async_ensure_blobs(label)\n            was =",
-  "replace": "        size = len(json_bytes(snapshot))\n        if size > MAX_VERSION_BYTES:\n            return None, \"too_large\"\n        async with self.store.lock:\n            have = await self.async_ensure_blobs(label)\n            was =",
+  "find": "        if snapshot_problem(snapshot):\n            return None, \"invalid_format\"\n        size = len(json_bytes(snapshot))\n        if size > MAX_VERSION_BYTES:\n            return None, \"too_large\"\n        if not auto:",
+  "replace": "        size = len(json_bytes(snapshot))\n        if size > MAX_VERSION_BYTES:\n            return None, \"too_large\"\n        if not auto:",
   "suite": "backend",
   "expect": "test_versions_domain_allowlist"
  },
@@ -14912,8 +14912,8 @@
  {
   "name": "entities: every auto-save among the Version select's options (0.38.0)",
   "file": "custom_components/functions_board/entities.py",
-  "find": "        if v.get(\"auto\") and v[\"id\"] != current:",
-  "replace": "        if False:",
+  "find": "    shown = [v for v in versions if not v.get(\"auto\") or v[\"id\"] == current]",
+  "replace": "    shown = list(versions)",
   "suite": "backend",
   "expect": "test_the_version_select_makes_a_version_active"
  },
@@ -15657,5 +15657,118 @@
   "suite": "board-regress",
   "only": "0.38.0rc4 the toolbar",
   "expect": "0.38.0rc4 only the automation the version means is turned on"
+ },
+ {
+  "name": "rc5 A1: a function's id wins over another's name without a word (0.38.0rc5)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    hits = [f for f in fns if f == want or ((lab := labels.async_get_label(f)) is not None and lab.name.strip().casefold() == want.casefold())]",
+  "replace": "    if want in fns:\n        return want\n    hits = [f for f in fns if f == want or ((lab := labels.async_get_label(f)) is not None and lab.name.strip().casefold() == want.casefold())]",
+  "suite": "backend",
+  "expect": "test_text_that_could_be_two_functions_is_refused"
+ },
+ {
+  "name": "rc5 A1: a version's id wins over another's name without a word (0.38.0rc5)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    hits = [v for v in vs if v[\"id\"] == want or str(v.get(\"name\") or \"\").strip().casefold() == want.casefold()]",
+  "replace": "    if hit := next((v for v in vs if v[\"id\"] == want), None):\n        return hit\n    hits = [v for v in vs if v[\"id\"] == want or str(v.get(\"name\") or \"\").strip().casefold() == want.casefold()]",
+  "suite": "backend",
+  "expect": "test_a_version_is_found_by_id_or_name_and_must_be_one"
+ },
+ {
+  "name": "rc5 A1: an action's answer doesn't say which version by id (0.38.0rc5)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "\"version\": version[\"name\"], \"version_id\": version[\"id\"]}",
+  "replace": "\"version\": version[\"name\"]}",
+  "suite": "backend",
+  "expect": "test_an_action_for_one_function_never_changes_the_other"
+ },
+ {
+  "name": "rc5 A2: a save's name isn't looked at under the store's lock (0.38.0rc5)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            if not auto and any(name_key(v.get(\"name\")) == name_key(name) for v in was):",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_two_saves_at_once_under_one_name_keep_one"
+ },
+ {
+  "name": "rc5 A2: a version is renamed to a name another has (0.38.0rc5)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "                if name_key(name) != name_key(v.get(\"name\")) and any(",
+  "replace": "                if False and any(",
+  "suite": "backend",
+  "expect": "test_a_version_isnt_saved_or_renamed_to_a_name_another_has"
+ },
+ {
+  "name": "rc5 A2: a version renamed to nothing but spaces (0.38.0rc5)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "                if not name:\n                    return \"no_name\"",
+  "replace": "                if False:\n                    return \"no_name\"",
+  "suite": "backend",
+  "expect": "test_a_version_isnt_saved_or_renamed_to_a_name_another_has"
+ },
+ {
+  "name": "rc5 A2: of two kept under one name, the first answers to the name alone (0.38.0rc5)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if keys.count(key) > 1:",
+  "replace": "        if keys.count(key) > 1 and name in out:",
+  "suite": "backend",
+  "expect": "test_the_options_of_versions_named_alike"
+ },
+ {
+  "name": "rc5 A3: the Pause switch is on only while everything Pause turned off is still off (0.38.0rc5)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "        return bool(self.view.held) if self.view else None",
+  "replace": "        return self.view.status == \"paused\" if self.view else None",
+  "suite": "backend",
+  "expect": "test_pause_is_on_while_it_holds_anything_and_off_again_is_harmless"
+ },
+ {
+  "name": "rc5 A3: Pause with nothing on succeeds and springs back (0.38.0rc5)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if on and not res[\"off\"] and not res[\"not\"] and not (",
+  "replace": "        if False and not (",
+  "suite": "backend",
+  "expect": "test_pause_with_nothing_on_says_so"
+ },
+ {
+  "name": "rc5 A4: all on is said with one unavailable (0.38.0rc5)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "    if len(ids) != len(now):\n        return \"some_unavailable\"",
+  "replace": "    if False:\n        return \"some_unavailable\"",
+  "suite": "backend",
+  "expect": "test_all_on_is_never_said_with_one_unavailable"
+ },
+ {
+  "name": "rc5 A5: in Organize only the Version entity offers every version (0.38.0rc5)",
+  "file": "custom_components/functions_board/select.py",
+  "find": "        if v.mode != \"full\":",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_organize_only_offers_no_version_to_choose_and_no_going_back"
+ },
+ {
+  "name": "rc5 A5: Go back is offered in Organize only (0.38.0rc5)",
+  "file": "custom_components/functions_board/button.py",
+  "find": "bool(self.view.prev) and self.view.mode == \"full\"",
+  "replace": "bool(self.view.prev)",
+  "suite": "backend",
+  "expect": "test_organize_only_offers_no_version_to_choose_and_no_going_back"
+ },
+ {
+  "name": "rc5 A6: Put back doesn't wait for what it wrote to be what runs (0.38.0rc5)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "            await board.switch.landed(res[\"wrote\"], target)",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_put_back_waits_for_what_it_wrote_to_be_what_runs"
+ },
+ {
+  "name": "rc5 A2: after a save is refused for its name the dialog's Save stays off (0.38.0rc5)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      } catch (e) { val.textContent = T('ver_not_saved', { e: this._engWhy(e) }); goBtn.disabled = false; return; }",
+  "replace": "      } catch (e) { val.textContent = T('ver_not_saved', { e: this._engWhy(e) }); return; }",
+  "suite": "board-regress",
+  "only": "0.38.0rc5 a version isn",
+  "expect": "0.38.0rc5 a save under a name the function has is refused in the dialog"
  }
 ]

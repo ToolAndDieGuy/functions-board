@@ -136,6 +136,10 @@ class PutBack:
                 res = await engine.apply(steps, self.gw, ctx)
         except Unread as err:
             raise Refused("unreadable", str(err)) from err
+        # (rc5, A6) what was written is waited for until Home Assistant runs it (a few seconds at most), as a switch
+        # waits: a row said done while the automation was for a moment still the old one, or not there at all
+        if board.switch is not None and res.get("wrote"):
+            await board.switch.landed(res["wrote"], target)
         await self._read_back(steps, res)
         board.notify(self.hass, {"what": "putback", "snapshot": sid})
         return {"rows": engine.result(steps, res), "notes": res["notes"]}

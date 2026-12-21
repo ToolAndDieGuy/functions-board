@@ -18,10 +18,10 @@ Under **Settings → Devices & services → Functions Board** each function has 
 | Entity | Kind | What it says | What it does |
 |---|---|---|---|
 | **Version** | select | The version the function was last made from. Its options are the versions you saved. | Choose one to make it active. |
-| **Pause** | switch | On while the board's Pause is in effect. | On pauses the function; off resumes it. |
+| **Pause** | switch | On while Pause still holds an automation it turned off. | On pauses the function; off turns back on what Pause holds. |
 | **Go back** | button | | Makes active what the function was before its last switch. |
-| **Status** | sensor | All on, Paused, As saved, Partly on, All off, or No automations. | |
-| **Problem** | binary sensor | On when something its automations or scripts use is gone. | |
+| **Status** | sensor | All on, Paused, As saved, Partly on, All off, Some unavailable, or No automations. | |
+| **Missing references** | binary sensor | On when something its automations or scripts use is gone. (Its entity ID ends `_problem`.) | |
 | **Changed since saved** | binary sensor | On when it differs from the version it was last made from. | |
 | **Last run** | sensor | When an automation or script of it last ran, and which. | |
 | **Parked** | sensor | How many of its pieces are parked, and which. | |
@@ -46,9 +46,15 @@ didn't).
 ### Version
 
 The options are the versions a person saved, oldest first. An auto-save (one taken before a switch) is among them
-only while it's the version the function was last made from. Two versions with one name show as `Winter` and
-`Winter (2)`. The state is unknown when the function was never made active from a version, or that version was
-deleted. The `version_id` attribute is the version's ID.
+only while it's the version the function was last made from. The state is unknown when the function was never made
+active from a version, or that version was deleted. The `version_id` attribute is the version's ID.
+
+A name is one version's in its function (a save or a rename to a name another has is refused), so an option always
+means the same version. Two kept under one name from before that rule show with the start of their IDs, `Winter (3a4b)`
+and `Winter (9c1d)`, and neither answers to `Winter` alone; rename or delete one and the other is `Winter`.
+
+In **Organize only** a version can't be made active, so the only option is the version the function is on, and Go
+back is unavailable. Pause, Status and the rest work in either mode.
 
 Choosing a version makes it active the way the board's **Make active** does, with these differences, since nobody
 reviews it:
@@ -85,8 +91,17 @@ that version has it again.
 Pause is the board's own: turned on, it turns off every automation of the function that is on, and remembers which;
 turned off, it turns exactly those back on (one that was off before stays off). It remembers who each one was, not
 only its entity ID: one deleted, taken out of the function, or replaced by another automation given its entity ID
-isn't turned on, and one unavailable when it's turned off is left remembered, to turn on when it's back. The switch is
-on while everything Pause turned off is still off. Anyone signed in may use it, in either mode.
+isn't turned on, and one unavailable when it's turned off is left remembered, to turn on when it's back. Anyone signed
+in may use it, in either mode.
+
+The switch is **on while Pause still holds anything**: an automation it turned off that is still off, or unavailable
+and waiting. Its `paused` attribute lists them and `paused_count` counts them. So if you turn one of them back on by
+hand, the switch stays on for the rest, and turning it off turns those on. With nothing held, turning it off does
+nothing. Turning it on when none of the function's automations is on is refused ("nothing to pause"); turning it on
+again while paused changes nothing.
+
+Pause is about which automations are turned on. It doesn't stop a script that is running, and says nothing about
+what the lights or doors are doing.
 
 ### Go back
 
@@ -99,13 +114,15 @@ there before that switch.
 | State | Means |
 |---|---|
 | All on | Every automation of the function is on. |
-| Paused | The board's Pause is in effect: everything it turned off is still off. |
+| Paused | The board's Pause is in effect: everything it turned off is still off. (An automation added or turned on since can be on; the `on` attribute counts it.) |
 | As saved | On and off exactly as the version it's told against has them (the one it was last made from, else the newest). |
 | Partly on | Some on, some off, in no arrangement a version or Pause defined. |
 | All off | Every automation off, not by Pause. |
+| Some unavailable | At least one automation is neither on nor off (unavailable: not loaded, or a config Home Assistant couldn't set up) and at least one is. Said before any of the others, so "All on" always means all of them. |
 | No automations | The function has none. |
 
-It's unknown while none of its automations is on or off (all unavailable).
+It's unknown while none of its automations is on or off (all unavailable). Its attributes count them: `automations`,
+`on`, `off` and `unavailable`.
 
 ### Changed since saved
 
@@ -174,8 +191,8 @@ to use it.
 
 | Field | |
 |---|---|
-| `function` | The function, by name or by its label's ID. |
-| `version` | The version, by name or by ID. Two with that name: give the ID. |
+| `function` | The function: pick its label in the action's editor (that gives its ID), or write its name or its label's ID. Text that could mean two functions is refused, naming both with their IDs (a function renamed keeps its label's first ID, so a newer one can be named the same as that ID). |
+| `version` | The version, by name or by ID. A name is one version's in a function; two kept under one name from before that rule: give the ID. |
 | `not_in_version` | What to do with what's in the function now and not in the version: `park`, `leave` (take it out of the function and leave it as it is) or `delete` (a copy is kept). Left out, the function's own setting. |
 | `on_off_only` | Only turn its automations on and off as the version has them, and change nothing else: no auto-save, no snapshot of what's written, and the version isn't noted as active. An automation parked, taken out of the function, turned off in the registry, gone or unavailable is left as it is and listed. Allowed in Organize only. |
 | `dry_run` | Change nothing: answer with what it would do, the auto-save it would take, and why it would be refused. |
@@ -197,6 +214,9 @@ none, which includes what the switch itself checks before it starts (the mode, r
 the copies of what it would delete); the Node-RED flows it wouldn't switch and the blueprints changed since. With `on_off_only`, only `turn_on`,
 `turn_off` and `left_alone` (each with why).
 
+Every answer, a dry run's too, says which function and version it took the words for: `function` (its label's ID),
+`function_name`, `version` (its name) and `version_id`.
+
 Done, it answers `made_active` (false for `on_off_only`, which never makes a version active), the entity IDs parked
 and deleted, `left_alone`, and `warning` when everything was done but which version the function is now couldn't be
 written. Refused or failed part way, it's an error, as with the Version select; so is that warning from the Version
@@ -206,7 +226,8 @@ select and Go back.
 
 `functions_board.save_version` with `function`, `name` and an optional `description`: saves the function as it is now
 and notes it as the version the function is. Answers its `version_id`. A name one of the function's versions has
-already is refused (capitals and spaces at the ends aside), since `make_version_active` finds a version by its name.
+already is refused (capitals and spaces at the ends aside), as it is on the board: two saves asked at the same moment
+under one name keep one.
 
 ### Take a snapshot
 

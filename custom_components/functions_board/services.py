@@ -51,25 +51,31 @@ def _board(hass: HomeAssistant) -> Any:
 
 
 def function_of(hass: HomeAssistant, board: Any, asked: str) -> str:
-    """A function, by its label's id or its name (any case)."""
+    """A function, by its label's id or its name (any case). (rc5, A1) Whatever the text could mean is gathered
+    first, as an id and as a name, and it must be one function: a function renamed keeps its label's id, so another
+    one named after that id later answered to the same text, and the id won without a word."""
     fns = board.reader.functions()
-    if asked in fns:
-        return asked
     labels = lr.async_get(hass)
-    hits = [f for f in fns if (lab := labels.async_get_label(f)) is not None and lab.name.casefold() == asked.strip().casefold()]
+    want = asked.strip()
+    hits = [f for f in fns if f == want or ((lab := labels.async_get_label(f)) is not None and lab.name.strip().casefold() == want.casefold())]
     if len(hits) == 1:
         return hits[0]
     if hits:
-        raise ServiceValidationError(f'Two functions are named "{asked}": give its label\'s id instead')
+        said = ", ".join(f'{name_of(labels, f)} (id {f})' for f in hits)
+        raise ServiceValidationError(f'"{asked}" could be more than one function: {said}. Give the id of the one you mean')
     raise ServiceValidationError(f'There is no function "{asked}"')
+
+
+def name_of(labels: Any, label: str) -> str:
+    lab = labels.async_get_label(label)
+    return lab.name if lab is not None else label
 
 
 def version_of(board: Any, label: str, asked: str) -> dict[str, Any]:
     """A saved version of a function, by its id or its name (any case)."""
     vs = board.versions.list(label)
-    if hit := next((v for v in vs if v["id"] == asked), None):
-        return hit
-    hits = [v for v in vs if str(v.get("name") or "").casefold() == asked.strip().casefold()]
+    want = asked.strip()
+    hits = [v for v in vs if v["id"] == want or str(v.get("name") or "").strip().casefold() == want.casefold()]
     if len(hits) == 1:
         return hits[0]
     if hits:
@@ -126,6 +132,8 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
     await board.switch.started()
     label = function_of(hass, board, data["function"])
     version = version_of(board, label, data["version"])
+    # (rc5, A1) which function and which version it took the words for, by id and by name, in every answer
+    which = {"function": label, "function_name": name_of(lr.async_get(hass), label), "version": version["name"], "version_id": version["id"]}
     if data["dry_run"]:
         # (rc4, D08) who asks, as the switch itself would be told: a kept copy holds their name, so its size does too
         by = await asker(hass, call.context)
@@ -134,8 +142,7 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
             sel = await board.switch.onoff_plan(label, version["id"])
             names = lambda ids: [board.reader.name_of(x) for x in ids]  # noqa: E731
             return {
-                "function": label,
-                "version": version["name"],
+                **which,
                 # (the same shape as a whole switch's: nothing written, parked or deleted)
                 "would": {**{k: [] for k in WOULD_KEYS}, "turn_on": names(sel["on"]), "turn_off": names(sel["off"]),
                           "left_alone": [{"name": x["name"], "why": x["why"]} for x in sel["skipped"]]},
@@ -150,8 +157,7 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
         if no is not None:
             refused.append(str(no))
         return {
-            "function": label,
-            "version": version["name"],
+            **which,
             "would": would(plan, data.get("not_in_version")),
             "auto_save": f'Auto-save {plan["auto_n"]}, before "{version["name"]}"' if plan.get("auto_n") else None,
             "refused": "; ".join(refused) or None,
@@ -163,8 +169,7 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
     if not res.get("ok"):
         raise HomeAssistantError(failed_text(res))
     return {
-        "function": label,
-        "version": version["name"],
+        **which,
         # (rc2, R03) only a whole switch makes a version active; on and off only says what it switched and left
         "made_active": bool(res.get("active")),
         "on_off_only": bool(res.get("onoff_only")),
@@ -188,7 +193,7 @@ async def _save(call: ServiceCall) -> ServiceResponse:
     if any(str(v.get("name") or "").casefold() == data["name"].strip().casefold() for v in board.versions.list(label)):
         raise ServiceValidationError(f'This function has a version named "{data["name"]}" already: give this one another name, or delete that one first')
     version = await board.switch.save(label, data["name"], data["description"], by)
-    return {"function": label, "version_id": version["id"], "name": version["name"]}
+    return {"function": label, "function_name": name_of(lr.async_get(hass), label), "version_id": version["id"], "name": version["name"]}
 
 
 async def _snapshot(call: ServiceCall) -> ServiceResponse:

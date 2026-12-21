@@ -28,7 +28,14 @@ class VersionSelect(FunctionEntity, SelectEntity):
 
     @property
     def options(self) -> list[str]:
-        return list(self.view.options) if self.view else []
+        v = self.view
+        if v is None:
+            return []
+        # (rc5, A5) in Organize only a version can't be made active: the one it is on is shown, with nothing else
+        # to choose (rather than choices that each answer "Full manager is needed")
+        if v.mode != "full":
+            return [v.current] if v.current else []
+        return list(v.options)
 
     @property
     def current_option(self) -> str | None:

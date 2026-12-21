@@ -164,7 +164,11 @@ def test_where_a_functions_automations_stand() -> None:
     a, b, c = "automation.a", "automation.b", "automation.c"
     assert status_of({}, [], None) == "no_automations"
     assert status_of({a: None}, [], None) is None
-    assert status_of({a: True, b: True, c: None}, [], None) == "all_on"
+    assert status_of({a: True, b: True}, [], None) == "all_on"
+    # (rc5, A4) one of them neither on nor off (unavailable): said as that, never as all on, all off or as saved
+    assert status_of({a: True, b: True, c: None}, [], None) == "some_unavailable"
+    assert status_of({a: False, b: None}, [a], None) == "some_unavailable"
+    assert status_of({a: True, b: None}, [], {a: True}) == "some_unavailable"
     # everything Pause turned off still off; one of them turned on by hand is no longer paused
     assert status_of({a: False, b: False}, [a, b], None) == "paused"
     assert status_of({a: True, b: False}, [a, b], None) == "partly_on"
@@ -266,6 +270,8 @@ async def test_from_home_assistant_whole_or_refused_and_who_may(hass: HomeAssist
     writes = len(home.gw.log)
     with pytest.raises(HomeAssistantError, match="never edits YAML"):
         await _call(hass, "select", "select_option", {"entity_id": "select.porch_version", "option": "Differs"})
+    # (the call raised, so nothing waited for what it set going: the refusal's event is on its way)
+    await hass.async_block_till_done()
     assert len(home.gw.log) == writes and heard[-1][0] == "switch_failed" and heard[-1][1]["code"] == "refused"
     # someone who isn't an administrator may not switch, go back or take a snapshot
     pat = Context(user_id=(await _someone(hass)).id)
@@ -359,7 +365,11 @@ async def test_the_actions_answer_with_what_they_did(hass: HomeAssistant, tmp_pa
     # names that don't say which
     with pytest.raises(HomeAssistantError, match='no function "Garage"'):
         await _call(hass, DOMAIN, "make_version_active", {"function": "Garage", "version": "Winter"})
-    await home.switch.save(home.label, "Winter")
+    # (two kept under one name, as could be before rc5: a second save by that name is refused now)
+    with pytest.raises(HomeAssistantError, match="already"):
+        await home.switch.save(home.label, " winter")
+    other = await home.switch.save(home.label, "Winter too")
+    home.versions.by_label[home.label] = [{**v, "name": "Winter"} if v["id"] == other["id"] else v for v in home.versions.by_label[home.label]]
     with pytest.raises(HomeAssistantError, match="Two versions"):
         await _call(hass, DOMAIN, "make_version_active", {"function": "Porch", "version": "Winter"})
     snap = await _call(hass, DOMAIN, "take_snapshot", {"name": "Before the party"}, response=True)

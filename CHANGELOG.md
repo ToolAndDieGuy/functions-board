@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **A version's name is one of a kind in its function.** Saving or renaming to a name another version has is refused,
+  on the board and from Home Assistant alike, and two saves asked at the same moment under one name keep one.
+  Versions already kept under one name stay as they are; in the Version entity they show with the start of their
+  IDs (`Winter (3a4b)`), and neither answers to the name alone. Before, the second was `Winter (2)`, and once the
+  first was deleted an automation choosing `Winter` got the other one.
+- **The Pause switch is on while Pause still holds anything.** If you turn one paused automation back on by hand, the
+  switch stays on for the rest. Before, it read off, and turning it off again turned the rest on. With nothing held,
+  off does nothing; on with nothing to pause is refused and says so. Its attributes list and count what it holds.
+- **Status: Some unavailable.** A function with an automation that is unavailable is no longer "All on" (or All off,
+  or As saved). The attributes count on, off and unavailable.
+- In **Organize only**, the Version entity offers only the version the function is on and Go back is unavailable,
+  instead of choices that each answered "Full manager is needed".
+- The **Problem** entity is named **Missing references**, which is what it reports. Its entity ID is unchanged.
+- The actions' `function` field is Home Assistant's label picker. Every answer names the function and version it
+  took the words for, by ID and by name.
+- The setup and options text no longer says every change is reviewed first: a change Home Assistant asks for is made
+  with no review, whole or refused. What deleting the integration's data removes is listed in full.
+
+### Fixed
+
+- **Text that could mean two functions is refused.** A function renamed keeps its label's first ID; another function
+  later named after that ID answered to the same text, and the action changed the renamed one without a word. Both
+  are named in the refusal, with their IDs.
+- **Put back says done when Home Assistant runs it.** A row could say done while the automation was, for a moment,
+  still the old one or not loaded.
+
 ## 0.38.0rc4 (2026-12-20)
 
 ### Added

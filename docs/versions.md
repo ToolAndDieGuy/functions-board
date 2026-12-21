@@ -52,6 +52,12 @@ sensor") and an optional description of what's different about it.
 
 Save one before you change things. A saved version changes only when you save over it on purpose.
 
+**A name is one version's in its function.** Saving under a name another version has (capitals and spaces at the ends
+aside) is refused, and the dialog says so: Home Assistant's Version entity and its actions find a version by its
+name, and a name that two share would mean one today and the other once the first is deleted. Save over the version
+instead (**Save** on its row), or give this one another name. Versions already kept under one name stay; an
+automatic save names itself.
+
 A version is on the disk when the board says it is saved. If Home Assistant couldn't write it (the disk full or
 read-only), the board says so and nothing is kept; a version you were saving over is then still as it was, name,
 contents and all.
@@ -306,7 +312,8 @@ couldn't tell it is the same automation, and the first step says so.
 
 ## Renaming and deleting
 
-- **Rename or describe** (under a row's **⋮**): only the saved version's name and description change.
+- **Rename or describe** (under a row's **⋮**): only the saved version's name and description change. A name
+  another version of the function has is refused, as when saving.
 - **Delete** (under **⋮**): only the saved version is deleted, and nothing in Home Assistant changes, unless you tick
   something below. The dialog lists what **only this version has**: items still in Home Assistant but in no function,
   no other version (of any function: every label with a saved version is looked through, including ones the board no

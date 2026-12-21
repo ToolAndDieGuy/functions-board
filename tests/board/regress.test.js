@@ -12366,3 +12366,32 @@ test('0.38.0rc4 the toolbar\'s "as the version has them" goes by who each automa
   check('0.38.0rc4 as the version has them, by who each is: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.38.0rc5 a version isn\'t saved or renamed to a name another version of the function has: the dialog says so, stays open, and nothing is kept or renamed', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer } = await verSetup(browser, fake);
+  const a = await saveVer('Winter');
+  const b = await saveVer('Summer');
+  page.allowFail = [/^functions_board\/version_(save|edit)$/]; // (the two refusals below are what is asked for)
+  await el(page, (bd) => bd._openVersions());
+  await until(() => el(page, (bd) => !!bd._$.drawer.querySelector('[data-act="ver-new"]') || null), 10000);
+  // saved as a copy under a name it has, in other capitals
+  await fbq(page, '.drawer [data-act="ver-new"]').click();
+  await until(() => el(page, (bd) => !!bd._$.modal.querySelector('input[name="vname"]') || null), 8000);
+  await fbq(page, '.modal input[name="vname"]').fill('  winter ');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  const said = (await until(() => el(page, (bd) => { const v = bd._$.modal.querySelector('.aval'); return v && v.textContent ? v.textContent : null; }), 8000)) || '';
+  check('0.38.0rc5 a save under a name the function has is refused in the dialog, which stays open', /named "winter" already/.test(said) && (fake.versions[garage] || []).length === 2 && await el(page, (bd) => !bd._$.modal.hidden && !bd._$.modal.querySelector('[data-act="ver-save"]').disabled), { said, n: (fake.versions[garage] || []).length });
+  await fbq(page, '.modal input[name="vname"]').fill('Spring');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  await until(() => (fake.versions[garage] || []).length === 3 || null, 8000);
+  check('0.38.0rc5 ... and under another name it is saved', (fake.versions[garage] || []).map((v) => v.name).join() === 'Winter,Summer,Spring', (fake.versions[garage] || []).map((v) => v.name));
+  // renamed to a name another has
+  await until(() => el(page, (bd) => bd._$.modal.hidden || null), 8000);
+  await el(page, (bd, id) => bd._verEditDlg(id), b.id);
+  await fbq(page, '.modal input[name="vname"]').fill('WINTER');
+  await fbq(page, '.modal [data-act="ver-edit-save"]').click();
+  const said2 = (await until(() => el(page, (bd) => { const v = bd._$.modal.querySelector('.aval'); return v && v.textContent ? v.textContent : null; }), 8000)) || '';
+  check('0.38.0rc5 a rename to a name another version has is refused in the dialog', /already/.test(said2) && fake.versions[garage].find((v) => v.id === b.id).name === 'Summer' && fake.versions[garage].find((v) => v.id === a.id).name === 'Winter', { said2 });
+  check('0.38.0rc5 a name is one version\'s: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

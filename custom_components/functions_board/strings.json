@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Functions Board",
-        "description": "Adds a Functions page to the sidebar for administrators: one whiteboard per function, showing its automations, scripts, helpers and devices wired together.\n\nIt starts in Organize only mode. A function is a Home Assistant label; the board adds and removes labels and categories, and Pause turns a function's automations off until you resume them (Turn off does the same for one quiet automation in the problems list). It doesn't create, edit or delete your automations, scripts or helpers.\n\nIn the integration's options you can switch to Full manager, which also creates and deletes automations, scripts, helpers and functions, edits the wiring in automation and script configs, and runs test changes. The board shows every change before it happens, and you can undo everything except test changes."
+        "description": "Adds a Functions page to the sidebar for administrators: one whiteboard per function, showing its automations, scripts, helpers and devices wired together.\n\nIt starts in Organize only mode. A function is a Home Assistant label; the board adds and removes labels and categories, Pause turns a function's automations off until you resume them (Turn off does the same for one quiet automation in the problems list), and automations can be turned on and off as a saved version has them. It doesn't create, edit or delete your automations, scripts or helpers.\n\nIn the integration's options you can switch to Full manager, which also creates and deletes automations, scripts, helpers and functions, edits the wiring in automation and script configs, and runs test changes. On the board, every change is shown before it is made and can be undone, except test changes. A change Home Assistant itself asks for (a function's Version entity, the actions) is made with no review: it is made whole or refused, and what was there is saved first as a version.\n\nEach function is also shown in Home Assistant as a device with entities (its Version, Pause, Status and more). You can turn that off in the integration's options."
       }
     },
     "abort": {
@@ -17,14 +17,14 @@
         "data": {
           "mode": "What the board may change",
           "card": "Make the Functions card available on dashboards",
-          "entities": "Show each function in Home Assistant as a device with entities",
+          "entities": "Show the board and every function in Home Assistant as devices with entities",
           "on_delete": "When this integration is deleted"
         },
         "data_description": {
-          "mode": "Organize only: labels, categories, Pause and Resume, and turning off a quiet automation. Full manager adds: creating and deleting automations, scripts, helpers and functions; editing the wiring in automation and script configs, which rewrites automations.yaml and scripts.yaml the way Home Assistant's own editors do (YAML comments are lost); and test changes such as simulated states, fired events and test runs. Every change is shown before it happens; all but test changes can be undone.",
+          "mode": "Organize only: labels, categories, Pause and Resume, turning off a quiet automation, and turning automations on and off as a saved version has them. Full manager adds: creating and deleting automations, scripts, helpers and functions; making a saved version active; editing the wiring in automation and script configs, which rewrites automations.yaml and scripts.yaml the way Home Assistant's own editors do (YAML comments are lost); and test changes such as simulated states, fired events and test runs. On the board, every change is shown before it is made, and all but test changes can be undone. A change Home Assistant itself asks for (a function's Version entity, the actions) is made with no review: whole or refused, with what was there saved first as a version and a snapshot taken.",
           "card": "Loads the board on dashboard pages so you can add a custom:functions-board card without adding a resource by hand.",
-          "entities": "Each function gets a device: its Version (choose one to make it active), Pause, Go back, Status, Problem, Changed since saved, Last run, Parked and Changes, for dashboards and automations; and the board gets one too (Take a snapshot, Last snapshot). Turned off, they're taken away. The actions (make a version active, save a version, take a snapshot) are there either way.",
-          "on_delete": "What happens to the board's own data when you delete this integration in Settings: its list of functions and their layouts, saved checks, versions and snapshots. Keep it, and adding the integration again picks up where you left off. Delete it, and it's gone for good: this can't be undone. Your automations, scripts, helpers, scenes and labels are Home Assistant's and stay either way."
+          "entities": "Each function gets a device: its Version (choose one to make it active), Pause, Go back, Status, Missing references, Changed since saved, Last run, Parked and Changes, for dashboards and automations; and the board gets one too (Take a snapshot, Last snapshot). Turning this off removes those entities. The actions (make a version active, save a version, take a snapshot) are there either way.",
+          "on_delete": "What happens to the board's own data when you delete this integration in Settings: its list of functions and their layouts, saved checks, versions, snapshots, the copies it kept of what was deleted, its summary of your Node-RED flows and when your templates were last true. Keep it, and adding the integration again picks up where you left off. Delete it, and it's gone for good: this can't be undone. Your automations, scripts, helpers, scenes and labels are Home Assistant's and stay either way."
         }
       }
     }
@@ -84,6 +84,7 @@
           "as_saved": "As saved",
           "partly_on": "Partly on",
           "all_off": "All off",
+          "some_unavailable": "Some unavailable",
           "no_automations": "No automations"
         }
       },
@@ -112,7 +113,7 @@
     },
     "binary_sensor": {
       "problem": {
-        "name": "Problem"
+        "name": "Missing references"
       },
       "changed": {
         "name": "Changed since saved"
@@ -147,11 +148,11 @@
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function: its name, or its label's id."
+          "description": "The function: pick its label, or give its name or its label's id. Text that could mean two functions is refused."
         },
         "version": {
           "name": "Version",
-          "description": "The version: its name, or its id."
+          "description": "The version: its name, or its id (the function's Version entity shows it as version_id)."
         },
         "not_in_version": {
           "name": "What the version doesn't have",
@@ -173,11 +174,11 @@
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function: its name, or its label's id."
+          "description": "The function: pick its label, or give its name or its label's id. Text that could mean two functions is refused."
         },
         "name": {
           "name": "Name",
-          "description": "The version's name."
+          "description": "The version's name. One the function has already is refused."
         },
         "description": {
           "name": "Description",

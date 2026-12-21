@@ -70,6 +70,11 @@ def _pkey(version: dict[str, Any]) -> str:
     return version.get("p") or version["id"]
 
 
+def name_key(name: Any) -> str:
+    """A version's name as it is compared: capitals and the spaces round it aside."""
+    return str(name or "").strip().casefold()
+
+
 def snapshot_problem(snapshot: Any) -> str | None:
     """Validate that every item in a snapshot uses an allowlisted domain, or return why not."""
     if not isinstance(snapshot, dict):
@@ -328,9 +333,18 @@ class Versions:
         size = len(json_bytes(snapshot))
         if size > MAX_VERSION_BYTES:
             return None, "too_large"
+        if not auto:
+            name = str(name).strip()
+            if not name:
+                return None, "no_name"
         async with self.store.lock:
             have = await self.async_ensure_blobs(label)
             was = self.by_label.get(label, [])
+            # (rc5, A2) a name a person gives is one of a kind in its function (capitals and the spaces round it
+            # aside), looked at under the lock the list is written under: two saves asked at once can't both take
+            # it. An automatic save's name carries its own number. Versions kept from before stay as they are.
+            if not auto and any(name_key(v.get("name")) == name_key(name) for v in was):
+                return None, "name_taken"
             vs = list(was)
             # versions saved by the board itself before a restore make room for themselves: the oldest of those go
             # first (decided on a copy: a version that can't be kept takes nothing with it)
@@ -509,6 +523,13 @@ class Versions:
             v = self._meta(label, vid)
             if v is None:
                 return None
+            if name is not None:
+                name = str(name).strip()
+                if not name:
+                    return "no_name"
+                # (rc5, A2) renamed to a name another version of the function has: refused, as a save is
+                if name_key(name) != name_key(v.get("name")) and any(x["id"] != vid and name_key(x.get("name")) == name_key(name) for x in self.by_label.get(label, [])):
+                    return "name_taken"
             new = {**v, **({"name": name} if name is not None else {}), **({"desc": desc} if desc is not None else {})}
             by_label = {**self.by_label, label: [new if x["id"] == vid else x for x in self.by_label[label]]}
             # (0.37.1, a third review: 24) on the disk before it is said (it was written a second later: a restart read
