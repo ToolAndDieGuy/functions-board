@@ -4000,8 +4000,8 @@
  {
   "name": "snapshots: write deduped against open instead of its own category (0.23.0)",
   "file": "custom_components/functions_board/snapshots.py",
-  "find": "            last_same = next((s for s in reversed(snaps) if s[\"reason\"] == reason), None)",
-  "replace": "            last_same = snaps[-1] if snaps else None",
+  "find": "            last_same = next((s for s in reversed(snaps) if s[\"reason\"] == reason and s.get(\"print\") == print_), None)",
+  "replace": "            last_same = next((s for s in reversed(snaps) if s.get(\"print\") == print_), None)",
   "suite": "backend",
   "expect": "test_same_automatic_snapshot_not_kept_twice_and_items_kept_once"
  },
@@ -13432,10 +13432,10 @@
  {
   "name": "gateway: a lock of its own for every asker (0.38.0)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "            lock = self._locks[label] = asyncio.Lock()",
-  "replace": "            lock = asyncio.Lock()",
+  "find": "        return self._work\n",
+  "replace": "        return asyncio.Lock()\n",
   "suite": "backend",
-  "expect": "test_one_piece_of_work"
+  "expect": "test_one_piece_of_the_engines_work_at_a_time"
  },
  {
   "name": "gateway: why a change was refused not noted (0.38.0)",
@@ -13608,10 +13608,10 @@
  {
   "name": "gateway: a copy stays kept though its delete wasn't made (0.38.0)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "            except BaseException:\n                await self.keeper.drop(kid)\n                raise",
-  "replace": "            except BaseException:\n                raise",
+  "find": "                if still or (still is None and there is None):",
+  "replace": "                if False:",
   "suite": "backend",
-  "expect": "test_what_is_deleted_is_kept_first"
+  "expect": "test_a_delete_that_went_through_and_raised_keeps_its_copy"
  },
  {
   "name": "gateway: every change in a batch is covered again (0.38.0)",
@@ -14984,16 +14984,16 @@
  {
   "name": "switch: the asker's context not remembered by the loop guard (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "        if context is not None:\n            self._ctx.setdefault(label, deque(maxlen=LOOP_KEPT)).append(context.id)\n        try:",
+  "find": "        if context is not None:\n            self._seen(label, context.id, \"asker\")\n        try:",
   "replace": "        try:",
   "suite": "backend",
-  "expect": "test_a_switch_set_off_by_the_last_one_is_refused_and_not_said"
+  "expect": "test_a_switch_started_by_the_askers_own_change_is_still_refused"
  },
  {
   "name": "switch: a switch refused as a loop is said (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "        if self.looped(label, context):\n            raise Refused(\"loop\", \"This switch was asked for by something the function's last switch set off, so it wasn't made\")\n        if context",
-  "replace": "        if self.looped(label, context):\n            changes.said(self.hass, label, changes.FAILED, code=\"loop\")\n            raise Refused(\"loop\", \"This switch was asked for by something the function's last switch set off, so it wasn't made\")\n        if context",
+  "find": "        if self.looped(label, context):\n            raise Refused(\"loop\", \"This switch was asked for by something the function's last switch set off, so it wasn't made\")\n        if not attended",
+  "replace": "        if self.looped(label, context):\n            changes.said(self.hass, label, changes.FAILED, code=\"loop\")\n            raise Refused(\"loop\", \"This switch was asked for by something the function's last switch set off, so it wasn't made\")\n        if not attended",
   "suite": "backend",
   "expect": "test_a_switch_set_off_by_the_last_one_is_refused_and_not_said"
  },
@@ -15153,8 +15153,8 @@
  {
   "name": "rc2 R03, R13: on and off only's dry run is the whole switch's (0.38.0rc2)",
   "file": "custom_components/functions_board/services.py",
-  "find": "        await asker(hass, call.context)\n        if data[\"on_off_only\"]:",
-  "replace": "        await asker(hass, call.context)\n        if False:",
+  "find": "        by = await asker(hass, call.context)\n        if data[\"on_off_only\"]:",
+  "replace": "        by = await asker(hass, call.context)\n        if False:",
   "suite": "backend",
   "expect": "test_on_off_preview"
  },
@@ -15395,7 +15395,7 @@
  {
   "name": "rc3 C09: an automation enabled again isn't loaded before it is turned on (0.38.0rc3)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                await self.gw.action(dom, \"reload\", None, ctx)",
+  "find": "                await self.gw.action(dom, \"reload\", None, ctx, who=None)",
   "replace": "                pass",
   "suite": "backend",
   "expect": "test_enabled_over_disabled"
@@ -15408,5 +15408,254 @@
   "suite": "board-regress",
   "only": "0.38.0rc2 Pause remembers",
   "expect": "0.38.0rc3 a fresh Pause keeps who it turns off now"
+ },
+ {
+  "name": "rc4: the gateway acts on whatever has the entity id (0.38.0rc4)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        if who is None:\n            return\n        entry = er",
+  "replace": "        if True:\n            return\n        entry = er",
+  "suite": "backend",
+  "expect": "test_put_back_gives_registry_settings_only_to_who_they_were_kept_for"
+ },
+ {
+  "name": "rc4 D05: a template's subscript form isn't among what a config names (0.38.0rc4)",
+  "file": "custom_components/functions_board/identity.py",
+  "find": "        for m in _SUBSCRIPT.finditer(v):\n            out.add(f\"{m.group(1)}.{m.group(3)}\")\n\n    def walk",
+  "replace": "        for m in ():\n            out.add(f\"{m.group(1)}.{m.group(3)}\")\n\n    def walk",
+  "suite": "backend",
+  "expect": "test_what_a_config_names_however_a_template_writes_it"
+ },
+ {
+  "name": "rc4 D05: only a whole id is among what a config names, not one inside a dotted run (0.38.0rc4)",
+  "file": "custom_components/functions_board/identity.py",
+  "find": "            for a, b in zip(parts, parts[1:]):",
+  "replace": "            for a, b in zip(parts[:1], parts[1:2]):",
+  "suite": "backend",
+  "expect": "test_outside_template"
+ },
+ {
+  "name": "rc4 D06: a config is written though what it names moved since the plan (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            if kind == \"config\" and self.reader.moved(plan.get(\"_idents\"), (st.get(\"target\") or {}).get(\"cfg\")):",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_changes_during_snapshot"
+ },
+ {
+  "name": "rc4 D04: Put back writes a config though what it names moved (0.38.0rc4)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "st.get(\"how\") == \"save\" and self.reader.moved(names, ",
+  "replace": "st.get(\"how\") == \"save\" and False and self.reader.moved(names, ",
+  "suite": "backend",
+  "expect": "test_put_back_holds_a_config_whose_light_moved_while_it_ran"
+ },
+ {
+  "name": "rc4 D04: what a snapshot's configs name isn't kept with who each is (0.38.0rc4)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "        items[\"named:all\"] = self.names(",
+  "replace": "        items[\"named:none\"] = self.names(",
+  "suite": "backend",
+  "expect": "test_plain_external"
+ },
+ {
+  "name": "rc4 D04: a put-back plan doesn't hold a config whose named entity is another thing now (0.38.0rc4)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "    named = target.get(\"named:all\")\n",
+  "replace": "    named = None\n",
+  "suite": "backend",
+  "expect": "test_a_put_back_plan_holds_a_config_that_names_a_light_with_no_labels_that_moved"
+ },
+ {
+  "name": "rc4 D02: a config written isn't waited for before its automation is switched (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "and not (reg_by.get(eid) or {}).get(\"disabled_by\"):\n                loading[k] = (eid, str(meant[eid][1]))",
+  "replace": "and not (reg_by.get(eid) or {}).get(\"disabled_by\"):\n                pass",
+  "suite": "backend",
+  "expect": "test_an_automation_not_loaded_in_time_after_its_config_is_written_is_not_switched"
+ },
+ {
+  "name": "rc4 D07: on and off as the version has them isn't looked at again after the configs are written (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            if self.reader.is_on(eid) is it[\"on\"] or (reg_by.get(eid) or {}).get(\"disabled_by\"):\n                continue",
+  "replace": "            if not planned or self.reader.is_on(eid) is it[\"on\"] or (reg_by.get(eid) or {}).get(\"disabled_by\"):\n                continue",
+  "suite": "backend",
+  "expect": "test_saved_off_rewrite"
+ },
+ {
+  "name": "rc4 D03: a copy is made again though what it names moved (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                if away := self.reader.moved(rec.get(\"names\"), item.get(\"cfg\")):",
+  "replace": "                if away := []:",
+  "suite": "backend",
+  "expect": "test_undo_dependent"
+ },
+ {
+  "name": "rc4 D08: a dry run doesn't say who asks, so a copy's size is short by their name (0.38.0rc4)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "extra=data.get(\"not_in_version\"), by=by)",
+  "replace": "extra=data.get(\"not_in_version\"))",
+  "suite": "backend",
+  "expect": "test_preview_size"
+ },
+ {
+  "name": "rc4 F1: the slow look reads Home Assistant's files once for every function (0.38.0rc4)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "                await self._look_slowly(label, reads)",
+  "replace": "                await self._look_slowly(label, None)",
+  "suite": "backend",
+  "expect": "test_the_slow_look_reads_each_file_once"
+ },
+ {
+  "name": "rc4 F1: one function read reads the file once for every piece (0.38.0rc4)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "                own = cid is not None and (await reads.stored(dom, cid)) is not None",
+  "replace": "                own = cid is not None and (await self.stored(dom, cid)) is not None",
+  "suite": "backend",
+  "expect": "test_the_slow_look_reads_each_file_once"
+ },
+ {
+  "name": "rc4 F2: the asker's own next switch is refused as a loop (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        return context.id in own or (",
+  "replace": "        return context.id in {cid for cid, _ in recent} or (",
+  "suite": "backend",
+  "expect": "test_a_script_makes_one_version_active_and_then_another"
+ },
+ {
+  "name": "rc4 F2: nothing stops Home Assistant switching a function round and round (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        if not attended and self._too_often(label):",
+  "replace": "        if False and self._too_often(label):",
+  "suite": "backend",
+  "expect": "test_a_loop_by_way_of_something_else_is_stopped_by_how_often"
+ },
+ {
+  "name": "rc4 F2: a person at the board is counted among Home Assistant's switches (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        if not attended and self._too_often(label):",
+  "replace": "        if self._too_often(label):",
+  "suite": "backend",
+  "expect": "test_a_loop_by_way_of_something_else_is_stopped_by_how_often"
+ },
+ {
+  "name": "rc4 F3: a switch stops half way when whoever asked is cancelled (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        return await self.gw.whole(self._switch(label, vid, **how), \"switch\")",
+  "replace": "        return await self._switch(label, vid, **how)",
+  "suite": "backend",
+  "expect": "test_a_switch_whose_asker_is_cancelled_is_carried_out_whole"
+ },
+ {
+  "name": "rc4 F4: an automatic snapshot is kept again unless the same as the newest (0.38.0rc4)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            last_same = next((s for s in reversed(snaps) if s[\"reason\"] == reason and s.get(\"print\") == print_), None)",
+  "replace": "            last_same = next((s for s in reversed(snaps) if s[\"reason\"] == reason), None)",
+  "suite": "backend",
+  "expect": "test_switching_back_and_forth_keeps_two_snapshots_not_twenty"
+ },
+ {
+  "name": "rc4 F5: after a switch that failed part way, Go back has nothing to go back to (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            await self.versions.set_fn(label, prev=back[\"id\"])\n        if not failed:",
+  "replace": "            pass\n        if not failed:",
+  "suite": "backend",
+  "expect": "test_go_back_after_a_switch_that_failed_part_way"
+ },
+ {
+  "name": "rc4 F6: a version from before isn't given identities when it is planned (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            await self.stamp(label)\n            version = ",
+  "replace": "            version = ",
+  "suite": "backend",
+  "expect": "test_a_version_from_before_is_given_identities_when_first_planned"
+ },
+ {
+  "name": "rc4 F6: versions from before aren't given identities when Home Assistant has started (0.38.0rc4)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "        hass.async_create_task(_stamp(), \"functions_board stamp versions\")",
+  "replace": "        pass",
+  "suite": "backend",
+  "expect": "test_what_0_37_kept_is_made_active_and_put_back_by_the_engine"
+ },
+ {
+  "name": "rc4 F7: every change puts the quick look off again (0.38.0rc4)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if self._quick is None:\n            self._quick = async_call_later(self.hass, QUICK_SECONDS, self._quick_now)",
+  "replace": "        if self._quick is not None:\n            self._quick()\n        self._quick = async_call_later(self.hass, QUICK_SECONDS, self._quick_now)",
+  "suite": "backend",
+  "expect": "test_the_quick_look_runs_while_things_keep_changing"
+ },
+ {
+  "name": "rc4 F8: a delete that raised lets its copy go though the thing is gone (0.38.0rc4)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "                if still or (still is None and there is None):",
+  "replace": "                if True:",
+  "suite": "backend",
+  "expect": "test_a_delete_that_went_through_and_raised_keeps_its_copy"
+ },
+ {
+  "name": "rc4 F9: a read that fails inside an engine command isn't answered as a refusal (0.38.0rc4)",
+  "file": "custom_components/functions_board/ws_engine.py",
+  "find": "            except Unread as err:\n",
+  "replace": "            except ZeroDivisionError as err:\n",
+  "suite": "backend",
+  "expect": "test_an_engine_command_answers_unreadable"
+ },
+ {
+  "name": "rc4: a label made again goes back on whatever has a holder's entity id (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            return (w.get(\"platform\"), w.get(\"id\")) if isinstance(w, dict) and w.get(\"id\") is not None else None",
+  "replace": "            return None",
+  "suite": "backend",
+  "expect": "test_a_label_made_again_goes_back_only_on_who_had_it"
+ },
+ {
+  "name": "rc4: Put back gives registry settings to whatever has the entity id (0.38.0rc4)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "                    await gw.entity_update(eid, msg, who=who)",
+  "replace": "                    await gw.entity_update(eid, msg, who=None)",
+  "suite": "backend",
+  "expect": "test_put_back_gives_registry_settings_only_to_who_they_were_kept_for"
+ },
+ {
+  "name": "rc4: Put back takes a lock of its own (0.38.0rc4)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "        async with self.gw.lock():",
+  "replace": "        async with asyncio.Lock():",
+  "suite": "backend",
+  "expect": "test_one_piece_of_the_engines_work_at_a_time_in_the_whole_home"
+ },
+ {
+  "name": "rc4: asked while Home Assistant starts, a switch doesn't wait (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        if self.hass.state is not CoreState.starting:\n            return",
+  "replace": "        if True:\n            return",
+  "suite": "backend",
+  "expect": "test_asked_while_home_assistant_starts_it_waits_for_it"
+ },
+ {
+  "name": "rc4: the save action takes a name the function has (0.38.0rc4)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    if any(str(v.get(\"name\") or \"\").casefold() == data[\"name\"].strip().casefold()",
+  "replace": "    if False and any(str(v.get(\"name\") or \"\").casefold() == data[\"name\"].strip().casefold()",
+  "suite": "backend",
+  "expect": "test_save_version_refuses_a_name_the_function_has"
+ },
+ {
+  "name": "rc4: an engine change to an entity that names nobody (0.38.0rc4)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "{\"entity_id\": eid}, ctx, who={eid: meant.get(eid)})",
+  "replace": "{\"entity_id\": eid}, ctx)",
+  "suite": "static",
+  "expect": "names who it is meant for"
+ },
+ {
+  "name": "rc4 D01: who the reference version means is kept from when it was read (0.38.0rc4)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (ref && ref.snap) ref.on = snapOn(ref.snap, (k, it) => this._liveOf(k, it));",
+  "replace": "      if (ref && ref.snap && !ref.on) ref.on = snapOn(ref.snap, (k, it) => this._liveOf(k, it));",
+  "suite": "board-regress",
+  "only": "0.38.0rc4 the toolbar",
+  "expect": "0.38.0rc4 only the automation the version means is turned on"
  }
 ]

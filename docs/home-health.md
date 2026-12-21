@@ -228,6 +228,9 @@ value, and whether an automation was on. Each copy has:
   it was, are set once Home Assistant has loaded what it made (it waits a few seconds for that). The copy goes only
   once all of it is back: if part couldn't be put back, the copy stays and the result says what, and **Make it
   again** later only does what's left.
+  A copy keeps who each thing its steps name was. If one of them is renamed since, or another thing has its entity ID
+  now, the copy isn't made again (its steps would act on the wrong thing): it says which, and stays kept. A label
+  or category made again goes back only on what had it, by who each was, not on whatever has that entity ID now.
 - **Throw away**: the copy is let go. It can't be made again after that.
 
 Copies are never thrown away by themselves. There is room for 500 of them, 10 MB in all; when it is full, the board

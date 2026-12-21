@@ -103,10 +103,10 @@ class PutBack:
     async def _apply_now(self, sid: str, ticks: dict[str, str], *, by: str = "") -> dict[str, Any]:
         target = await self._target(sid)
         # (rc4, D04, D06) who each entity the kept configs name was: looked at again before each config is written
-        names = {eid: {"platform": v.get("platform"), "id": v.get("id")} for eid, v in (target.get("named:all") or {}).items() if isinstance(v, dict)}
+        named = {eid: {"platform": v.get("platform"), "id": v.get("id")} for eid, v in (target.get("named:all") or {}).items() if isinstance(v, dict)}
         for key, t in target.items():
             if key.startswith("entity:") and t.get("platform") and t.get("unique_id") is not None:
-                names.setdefault(key[7:], {"platform": t["platform"], "id": str(t["unique_id"])})
+                named.setdefault(key[7:], {"platform": t["platform"], "id": str(t["unique_id"])})
         steps = await self.plan(sid)
         by_key = {s["key"]: s for s in steps}
         names = {}
@@ -124,7 +124,7 @@ class PutBack:
             return {"rows": [], "notes": []}
         board = self._board()
         ctx = engine.Context(
-            still=lambda st: self._still(st, names),
+            still=lambda st: self._still(st, named),
             record=lambda s: self.reader.step_record(s, "snapshot", by),
             read_config=self.reader.stored,
             set_board=lambda d: self._set_board(d, by),

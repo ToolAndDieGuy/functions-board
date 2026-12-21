@@ -404,3 +404,62 @@ def test_what_a_config_names_however_a_template_writes_it():
     for eid in ("light.gate", "light.hall", "light.porch", "light.den", "light.key", "light.listed"):
         assert eid in got and names_id(cfg, eid), eid
     assert "light.gat" not in got and "light.porch_2" not in ids_named("light.porch_2x")
+
+
+async def test_put_back_holds_a_config_whose_light_moved_while_it_ran(hass, tmp_path, monkeypatch):
+    """Both automations name the light. It is replaced while the first is written: the second isn't written (its
+    steps would act on the other light), and says so."""
+    from test_putback import _snap, _ticks, pbmod
+
+    h = await make_home(hass, tmp_path)
+    sid = await _snap(h)
+    await edit_auto(h, "a1", mode="queued")
+    await edit_auto(h, "a2", mode="queued")
+    real = h.gw.config_save
+    wrote = []
+
+    async def save(dom, key, cfg):
+        await real(dom, key, cfg)
+        wrote.append(key)
+        if len(wrote) == 1:
+            await replace_light(h)
+
+    monkeypatch.setattr(h.gw, "config_save", save)
+    pb = h.board.putback
+    steps = pbmod.public(await pb.plan(sid))
+    r = await pb.apply(sid, _ticks(steps, [f"automation:{A}", f"automation:{B}"]))
+    rows = {x["key"]: x["state"] for x in r["rows"]}
+    assert len(wrote) == 1 and sorted(auto_cfg(hass, x).get("mode") or "" for x in (A, B)) == ["", "queued"], (wrote, rows)
+    assert sorted(rows.values()) != ["done", "done"], rows
+
+
+async def test_an_automation_not_loaded_in_time_after_its_config_is_written_is_not_switched(hass, tmp_path, monkeypatch):
+    h = await make_home(hass, tmp_path)
+    v = await h.switch.save(h.label, "Winter")
+    await edit_auto(h, "a1", mode="queued")
+    await h.gw.action("automation", "turn_off", {"entity_id": A})
+    asked = []
+
+    async def never(eid, uid, dom):
+        asked.append(eid)
+        return "timeout"
+
+    monkeypatch.setattr(h.switch, "_ready", never)
+    plan = await h.switch.plan(h.label, v["id"])
+    r = await h.switch.apply(h.label, v["id"], sig=plan["sig"])
+    await hass.async_block_till_done()
+    assert asked == [A] and not r["ok"] and h.reader.is_on(A) is False, (asked, r["ok"], r.get("failed"))
+    assert auto_cfg(hass, A).get("mode") is None  # (its config was written; only its switch was left)
+
+
+async def test_a_put_back_plan_holds_a_config_that_names_a_light_with_no_labels_that_moved(hass, tmp_path):
+    """The review says so before anything is ticked: the step is to look at, not one to put back."""
+    from test_putback import _snap, pbmod
+
+    h = await make_home(hass, tmp_path)
+    h.reg.async_update_entity(LIGHT, labels=set())  # (nothing of the light is kept but who it is, as the configs name it)
+    sid = await _snap(h)
+    await edit_auto(h, "a1", mode="queued")
+    await replace_light(h)
+    steps = {s["key"]: s for s in pbmod.public(await h.board.putback.plan(sid))}
+    assert f"entity:{LIGHT}" not in steps and steps[f"automation:{A}"]["how"] == "manual" and not steps[f"automation:{A}"]["tick"], steps[f"automation:{A}"]
