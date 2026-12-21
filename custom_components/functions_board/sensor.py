@@ -67,10 +67,12 @@ class LastRunSensor(FunctionEntity, SensorEntity):
 
 
 class ParkedSensor(FunctionEntity, SensorEntity):
-    """How many of its pieces are parked (under its parking label), and which."""
+    """How many of its pieces are parked (under its parking label), and which. (0.38.0rc6) A diagnostic: it is 0 for
+    almost every function, and Home Assistant shows it lower and leaves it off the dashboards it makes."""
 
     DOMAIN_OF = "sensor"
     _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, hub: Hub, label: str) -> None:
         super().__init__(hub, label, "parked")

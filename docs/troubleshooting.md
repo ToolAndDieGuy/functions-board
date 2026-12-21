@@ -175,8 +175,9 @@ You must choose, every time (nothing is ticked to start):
 - **With real names and IDs**, as they are in Home Assistant. Configs can hold addresses, phone names or keys typed into
   them: look through the file before you post it anywhere public.
 
-It always has the board's settings, layouts, notes and tests, the list of saved versions, the Node-RED flow summary, and
-the errors the board met (only their kind and code). You can add **a snapshot of the open function** as it is now
+It always has the board's settings, layouts, notes and tests, the list of saved versions, the Node-RED flow summary,
+the errors the board met (only their kind and code), and the integration's own last 100 operations and each
+function's last switch (what kind, done or refused and why, never what on or who asked). You can add **a snapshot of the open function** as it is now
 (its automations' and scripts' configs, helpers and devices) and any of its **saved versions**. Home snapshots are never
 in it.
 

@@ -50,7 +50,9 @@ have installed.
 ## In Home Assistant
 
 - [Devices, entities and actions](home-assistant.md): each function as a device, with its Version to choose, Pause,
-  Go back, Status, Problem and Changes, for dashboards, automations and voice; and actions for scripts.
+  Go back, Status, Missing references and Changes, for dashboards, automations and voice; and actions for scripts.
+- [Blueprints](blueprints.md): a version while something is on, pause while something is on, home and away, tell me
+  when a switch fails, a snapshot every night.
 
 ## Templates
 

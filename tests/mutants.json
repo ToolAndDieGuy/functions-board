@@ -15818,5 +15818,93 @@
   "replace": "dt_util.utc_from_timestamp(at / 1000) if at else None",
   "suite": "backend",
   "expect": "test_the_actions_answer_with_what_they_did"
+ },
+ {
+  "name": "rc6: Parked among a function's main sensors (0.38.0rc6)",
+  "file": "custom_components/functions_board/sensor.py",
+  "find": "    _attr_state_class = SensorStateClass.MEASUREMENT\n    _attr_entity_category = EntityCategory.DIAGNOSTIC",
+  "replace": "    _attr_state_class = SensorStateClass.MEASUREMENT",
+  "suite": "backend",
+  "expect": "test_parked_is_a_diagnostic"
+ },
+ {
+  "name": "rc6: no engine log in the diagnostics (0.38.0rc6)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "        \"engine\": _engine(board),",
+  "replace": "        \"engine\": None,",
+  "suite": "backend",
+  "expect": "test_the_engines_log_is_in_the_diagnostics_file_and_says_no_names"
+ },
+ {
+  "name": "blueprints: home and away stops at the first function refused (0.38.0rc6)",
+  "file": "blueprints/automation/functions_board/home_away.yaml",
+  "find": "          for_each: \"{{ away_versions }}\"\n          sequence:\n            - action: functions_board.make_version_active\n              continue_on_error: true\n",
+  "replace": "          for_each: \"{{ away_versions }}\"\n          sequence:\n            - action: functions_board.make_version_active\n",
+  "suite": "backend",
+  "expect": "test_home_and_away_across_functions"
+ },
+ {
+  "name": "blueprints: home and away takes home for away (0.38.0rc6)",
+  "file": "blueprints/automation/functions_board/home_away.yaml",
+  "find": "        value_template: \"{{ which == 'away' }}\"",
+  "replace": "        value_template: \"{{ which == 'home' }}\"",
+  "suite": "backend",
+  "expect": "test_home_and_away_across_functions"
+ },
+ {
+  "name": "blueprints: home and away never pauses (0.38.0rc6)",
+  "file": "blueprints/automation/functions_board/home_away.yaml",
+  "find": "          for_each: \"{{ pause_away }}\"\n          sequence:\n            - action: functions_board.pause",
+  "replace": "          for_each: \"{{ [] }}\"\n          sequence:\n            - action: functions_board.pause",
+  "suite": "backend",
+  "expect": "test_home_and_away_pauses_while_away_and_resumes"
+ },
+ {
+  "name": "blueprints: a zone with people in it is away (0.38.0rc6)",
+  "file": "blueprints/automation/functions_board/home_away.yaml",
+  "find": "    value_template: >-\n      {% set s = states(presence) %}\n      {{ s in ['home', 'on'] or (presence.startswith('zone.') and s | int(0) > 0) }}\n    for: !input home_after",
+  "replace": "    value_template: >-\n      {% set s = states(presence) %}\n      {{ s in ['home', 'on'] }}\n    for: !input home_after",
+  "suite": "backend",
+  "expect": "test_home_and_away_pauses_while_away_and_resumes"
+ },
+ {
+  "name": "blueprints: a version while on takes the off one (0.38.0rc6)",
+  "file": "blueprints/automation/functions_board/version_while_on.yaml",
+  "find": "{{ version_on if trigger.id == 'on' else version_off }}",
+  "replace": "{{ version_off if trigger.id == 'on' else version_on }}",
+  "suite": "backend",
+  "expect": "test_a_version_while_something_is_on"
+ },
+ {
+  "name": "blueprints: pause while on stops at a function with nothing on (0.38.0rc6)",
+  "file": "blueprints/automation/functions_board/pause_while_on.yaml",
+  "find": "          continue_on_error: true\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_pause_functions_while_something_is_on"
+ },
+ {
+  "name": "blueprints: tell me tells of every change (0.38.0rc6)",
+  "file": "blueprints/automation/functions_board/tell_me.yaml",
+  "find": "\n           and trigger.to_state.attributes.event_type == 'switch_failed' }}",
+  "replace": " }}",
+  "suite": "backend",
+  "expect": "test_tell_me_when_a_switch_fails"
+ },
+ {
+  "name": "blueprints: tell me tells of what went missing at the first look after a restart (0.38.0rc6)",
+  "file": "blueprints/automation/functions_board/tell_me.yaml",
+  "find": "        {{ trigger.from_state.last_changed < now() - timedelta(minutes=5) }}",
+  "replace": "        {{ true }}",
+  "suite": "backend",
+  "expect": "test_tell_me_when_something_goes_missing_but_not_at_the_first_look"
+ },
+ {
+  "name": "blueprints: the nightly snapshot isn't said as such (0.38.0rc6)",
+  "file": "blueprints/automation/functions_board/nightly_snapshot.yaml",
+  "find": "    data:\n      description: Taken every night\n",
+  "replace": "    data: {}\n",
+  "suite": "backend",
+  "expect": "test_a_snapshot_every_night"
  }
 ]

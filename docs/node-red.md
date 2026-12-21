@@ -63,6 +63,28 @@ The **Show** menu says why it can't read them:
 - the Node-RED app has no page in Home Assistant (ingress);
 - no Node-RED app is installed, or this Home Assistant has no apps (add-ons) at all.
 
+## A flow that follows a function's version
+
+Making a version active switches only the Home Assistant side of a function: its automations, scripts, helpers and
+scenes. A function with flows working on its pieces is named "(Node-RED hybrid)" in Home Assistant for that reason
+(see [Node-RED and blueprints](versions.md#node-red-and-blueprints)). Its flows can follow the switch themselves, by
+reading which version the function is on:
+
+1. **An events: state node** on the function's Version entity (`select.porch_version`). Its payload is the version's
+   name each time one is made active, from the board or from Home Assistant. Untick **Output on connect** if the flow
+   shouldn't run when Node-RED starts.
+2. **A switch node** on `msg.payload`, one output per version name (`Winter`, `Summer`), each wired to that version's
+   part of the flow: a change node setting the flow's own values, or a gate turned open or shut.
+3. Where a part of the flow should only run in one version, **a current state node** on the same entity before it,
+   with its **If state** set to the version's name, stops it in the others.
+
+For a flow that should stop while the function is paused, the same with the function's **Pause** switch
+(`switch.porch_pause`): on while Pause holds anything.
+
+A version can also be made active from a flow: an action node calling `functions_board.make_version_active` with the
+function and the version. It is whole or refused, as any switch from Home Assistant, and refused while the flow is
+reacting to that same function's last switch (see [Loops](home-assistant.md#loops)).
+
 ## What it reads, and what it keeps
 
 - It reads your Node-RED app's flows in your browser, only while the switch is on. The board never signs itself in to

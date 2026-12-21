@@ -7,6 +7,19 @@
 - **Actions to pause, resume and go back**: `functions_board.pause`, `functions_board.resume` and
   `functions_board.go_back` (with a dry run), each answering with what it did. They are the function's Pause switch
   and Go back button as actions, and work with the entities turned off.
+- **Five blueprints** (import them from the [Blueprints](docs/blueprints.md) page): a version while something is on
+  (a schedule, a workday sensor, a toggle); pause functions while something is on; **home and away**, a set of
+  versions across functions for each, applied together, with functions paused while away; tell me when a switch
+  fails or something goes missing; a snapshot every night.
+- **A flow that follows a function's version**: how a Node-RED flow reads which version a function is on (the
+  [Node-RED](docs/node-red.md#a-flow-that-follows-a-functions-version) page).
+- The diagnostics file has the integration's last 100 operations and each function's last switch: what kind, done
+  or refused and why, never on what or who asked.
+
+### Changed
+
+- The setup and options text is short enough to read on a phone.
+- A function's **Parked** entity is under Diagnostic (it is 0 for almost every function).
 
 ### Fixed
 
