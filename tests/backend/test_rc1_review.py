@@ -421,7 +421,8 @@ async def test_paused_unavailable(hass, tmp_path):
     assert A in h.switch.paused_list(h.label)
     hass.states.async_set(A, "unavailable")
     result = await h.switch.resume(h.label)
-    assert A in h.switch.paused_list(h.label) and A in result["not"], (result, h.switch.paused_list(h.label))
+    # (rc8, R7-07: said as waiting, apart from what was asked and didn't switch)
+    assert A in h.switch.paused_list(h.label) and A in result["waiting"] and A not in result["not"], (result, h.switch.paused_list(h.label))
 
 
 # ---------- rc2: more cases for the fixes above

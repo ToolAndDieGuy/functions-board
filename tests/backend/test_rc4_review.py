@@ -46,16 +46,18 @@ def same_name(h, vid, name):
 
 
 async def test_text_that_could_be_two_functions_is_refused(hass, tmp_path):
+    """(rc8, R7-01: was refused in rc5) a label's id is that function, whatever another is named: the label picker
+    gives ids. Text that is no label's id is a name, and two functions named alike are refused."""
     h = await _home(hass, tmp_path)
     other = await two_porches(hass, h)
-    for asked in ("porch", " porch "):  # the new one's name, and the renamed one's id
-        with pytest.raises(ServiceValidationError, match="more than one function"):
-            services.function_of(hass, h.board, asked)
-    # each is still said without doubt: one by its id, the other by its name (an id is never written with capitals)
+    for asked in ("porch", " porch "):  # the renamed one's id (and the new one's name): the id is the one meant
+        assert services.function_of(hass, h.board, asked) == h.label
+    # (an id is never written with capitals, so "Porch" is only a name)
     assert services.function_of(hass, h.board, other.label_id) == other.label_id == services.function_of(hass, h.board, "Porch")
     assert services.function_of(hass, h.board, "driveway ") == h.label
     with pytest.raises(ServiceValidationError, match="no function"):
         services.function_of(hass, h.board, "garage")
+    # (two labels can't be named alike: Home Assistant refuses it, so a name is one function's)
 
 
 async def test_an_action_for_one_function_never_changes_the_other(hass, tmp_path):
@@ -63,15 +65,10 @@ async def test_an_action_for_one_function_never_changes_the_other(hass, tmp_path
     other = await two_porches(hass, h)
     await h.switch.save(h.label, "Winter")
     await h.switch.save(other.label_id, "Winter")
-    await edit_auto(h, "a1", mode="queued")
-    writes, had = len(h.gw.log), len(h.versions.list(h.label))
-    for act, data in (("make_version_active", {"function": "porch", "version": "Winter"}), ("make_version_active", {"function": "porch", "version": "Winter", "dry_run": True}), ("save_version", {"function": "porch", "name": "Spring"})):
-        with pytest.raises(HomeAssistantError, match="more than one function"):
-            await _call(hass, "functions_board", act, data, response=True)
-    assert auto_cfg(hass, A).get("mode") == "queued" and len(h.gw.log) == writes and len(h.versions.list(h.label)) == had
-    # by its id it is the one meant, and the answer says which by id and by name
-    res = await _call(hass, "functions_board", "make_version_active", {"function": "Driveway", "version": "winter", "dry_run": True}, response=True)
-    assert (res["function"], res["function_name"], res["version"]) == (h.label, "Driveway", "Winter") and res["version_id"] == h.versions.list(h.label)[0]["id"]
+    # by its id, or by its name, it is the one meant, and the answer says which by id and by name
+    for asked, meant, name in (("porch", h.label, "Driveway"), ("Driveway", h.label, "Driveway"), ("Porch", other.label_id, "porch")):
+        res = await _call(hass, "functions_board", "make_version_active", {"function": asked, "version": "winter", "dry_run": True}, response=True)
+        assert (res["function"], res["function_name"], res["version"]) == (meant, name, "Winter") and res["version_id"] == h.versions.list(meant)[0]["id"]
 
 
 async def test_a_version_is_found_by_id_or_name_and_must_be_one(hass, tmp_path):
@@ -79,9 +76,11 @@ async def test_a_version_is_found_by_id_or_name_and_must_be_one(hass, tmp_path):
     a = await h.switch.save(h.label, "Winter")
     b = await h.switch.save(h.label, "Summer")
     assert services.version_of(h.board, h.label, a["id"])["id"] == a["id"] and services.version_of(h.board, h.label, " summer")["id"] == b["id"]
-    same_name(h, b["id"], a["id"])  # (a name that is another version's id: never one silently over the other)
+    same_name(h, b["id"], a["id"])  # (rc8: a name that is another version's id: the id is that version, as a label's)
+    assert services.version_of(h.board, h.label, a["id"])["id"] == a["id"]
+    same_name(h, b["id"], "Winter")  # (two kept under one name from before rc5: refused by the name)
     with pytest.raises(ServiceValidationError, match="Two versions"):
-        services.version_of(h.board, h.label, a["id"])
+        services.version_of(h.board, h.label, "winter")
 
 
 def test_the_actions_function_field_is_home_assistants_label_picker():

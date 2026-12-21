@@ -21,7 +21,7 @@
           "on_delete": "When this integration is deleted"
         },
         "data_description": {
-          "mode": "Organize only: labels, categories, Pause and Resume. Full manager also creates, edits and deletes automations, scripts and helpers, and makes versions active (YAML comments are lost). The board shows each change first and can undo it; what Home Assistant asks for is made whole or refused.",
+          "mode": "Organize only: labels, categories, Pause and Resume. Full manager also creates, edits and deletes automations, scripts and helpers, and makes versions active (YAML comments are lost). The board shows each change first and can undo it. A switch Home Assistant asks for is refused if it can't be made whole; one that fails part way says so, and the snapshot taken first puts it back.",
           "card": "Loads the board on dashboard pages so you can add a custom:functions-board card without adding a resource by hand.",
           "entities": "A device for each function (Version, Pause, Go back, Status and more) and one for the board. Turning this off removes them; the actions stay.",
           "on_delete": "Keep: adding the integration again picks up where you left off. Delete: its functions, layouts, checks, versions, snapshots and kept copies are gone for good. Your automations, scripts, helpers, scenes and labels stay either way."
@@ -148,7 +148,7 @@
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function: pick its label, or give its name or its label's id. Text that could mean two functions is refused."
+          "description": "The function: pick its label, or give its label's id or its name. A label's id is always that label's function, and a label that isn't a function on the board is refused."
         },
         "version": {
           "name": "Version",
@@ -174,7 +174,7 @@
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function: pick its label, or give its name or its label's id. Text that could mean two functions is refused."
+          "description": "The function: pick its label, or give its label's id or its name. A label's id is always that label's function, and a label that isn't a function on the board is refused."
         },
         "name": {
           "name": "Name",
@@ -202,21 +202,29 @@
     },
     "pause": {
       "name": "Pause a function",
-      "description": "Turns off every automation of the function that is on, and remembers which, as the board's Pause and the function's Pause switch do. Anyone signed in may, in either mode. Answers with what it turned off and what Pause holds now.",
+      "description": "Turns off every automation of the function that is on, and remembers which, as the board's Pause and the function's Pause switch do. Anyone signed in may, in either mode. Answers with what it turned off, what Pause holds now and who holds it.",
       "fields": {
+        "hold": {
+          "name": "Hold",
+          "description": "Who holds the pause, as a name of your own, such as this automation's ID. Resume with the same hold lets go of it, and the automations come back on only when no other hold is left. Leave it out to pause as a person does."
+        },
         "function": {
           "name": "Function",
-          "description": "The function: pick its label, or give its name or its label's id. Text that could mean two functions is refused."
+          "description": "The function: pick its label, or give its label's id or its name. A label's id is always that label's function, and a label that isn't a function on the board is refused."
         }
       }
     },
     "resume": {
       "name": "Resume a function",
-      "description": "Turns back on what Pause turned off and still holds: only the same automations, still in the function. With nothing held, nothing happens. Answers with what it turned on and what is still held (one unavailable waits).",
+      "description": "Turns back on what Pause turned off and still holds: only the same automations, still in the function. With nothing held, nothing happens. Answers with what it turned on, what is still held (one unavailable waits) and who still holds it.",
       "fields": {
+        "hold": {
+          "name": "Hold",
+          "description": "The hold to let go of, as Pause was given it: the automations come back on only when no other hold is left. Leave it out to end the pause whoever holds it, as the board and the Pause switch do."
+        },
         "function": {
           "name": "Function",
-          "description": "The function: pick its label, or give its name or its label's id. Text that could mean two functions is refused."
+          "description": "The function: pick its label, or give its label's id or its name. A label's id is always that label's function, and a label that isn't a function on the board is refused."
         }
       }
     },
@@ -226,7 +234,7 @@
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function: pick its label, or give its name or its label's id. Text that could mean two functions is refused."
+          "description": "The function: pick its label, or give its label's id or its name. A label's id is always that label's function, and a label that isn't a function on the board is refused."
         },
         "dry_run": {
           "name": "Dry run",

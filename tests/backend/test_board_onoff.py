@@ -52,7 +52,8 @@ async def test_undo_leaves_what_changed_since_and_never_switches_another_automat
     await h.gw.action("automation", "turn_on", {"entity_id": A})
     h.reg.async_update_entity(B, new_entity_id="automation.porch_off_old")
     await hass.async_block_till_done()
-    other = await _add_auto(h, "zz", {"id": "zz", "alias": "Porch off", "initial_state": False, "triggers": [], "actions": []}, label=False)
+    # (rc8: given the function's label too, so only who it is tells it apart)
+    other = await _add_auto(h, "zz", {"id": "zz", "alias": "Porch off", "initial_state": False, "triggers": [], "actions": []})
     assert other == B and h.reader.is_on(B) is False
     chk = (await ws(hass, c, type="functions_board/fn_onoff_check", op=res["op"], dir="undo"))["result"]
     assert sorted(chk["changed"]) == sorted([A, B]) and chk["paused_changed"] is False

@@ -117,6 +117,9 @@ variables:
   home_versions: !input home_versions
   pause_away: !input pause_away
   on_off_only: !input on_off_only
+  # (this automation's own hold: coming home lets go of the pause it began, never of one a person or another
+  # automation holds)
+  hold: "{{ this.attributes.id | default(this.entity_id, true) }}"
   # (run by hand: whichever set fits now; nobody known to be either way, nothing)
   now_home: >-
     {% set s = states(presence) %}
@@ -131,6 +134,10 @@ conditions:
     value_template: "{{ which in ['home', 'away'] }}"
 
 actions:
+  # (here as well as above: run by hand, Home Assistant skips the conditions, and nobody known to be either way must
+  # do nothing)
+  - condition: template
+    value_template: "{{ which in ['home', 'away'] }}"
   - if:
       - condition: template
         value_template: "{{ which == 'away' }}"
@@ -151,6 +158,7 @@ actions:
               continue_on_error: true
               data:
                 function: "{{ repeat.item }}"
+                hold: "{{ hold }}"
     else:
       - repeat:
           for_each: "{{ pause_away }}"
@@ -159,6 +167,7 @@ actions:
               continue_on_error: true
               data:
                 function: "{{ repeat.item }}"
+                hold: "{{ hold }}"
       - repeat:
           for_each: "{{ home_versions }}"
           sequence:

@@ -47,11 +47,16 @@ didn't).
 
 The options are the versions a person saved, oldest first. An auto-save (one taken before a switch) is among them
 only while it's the version the function was last made from. The state is unknown when the function was never made
-active from a version, or that version was deleted. The `version_id` attribute is the version's ID.
+active from a version, or that version was deleted. The `version_id` attribute is the version's ID, and
+`version_ids` gives each option's version ID (it isn't kept in the history).
 
-A name is one version's in its function (a save or a rename to a name another has is refused), so an option always
-means the same version. Two kept under one name from before that rule show with the start of their IDs, `Winter (3a4b)`
-and `Winter (9c1d)`, and neither answers to `Winter` alone; rename or delete one and the other is `Winter`.
+An option is the version **named so now**. Two versions of a function can't share a name (a save or a rename to a
+name another has is refused), but a name can be used again once its version is deleted, and then it's the new
+version's: an automation that chooses `Winter` gets whichever version is called Winter when it runs. To always mean
+one version, use its ID (from `version_ids`) with the [Make a version active](#make-a-version-active) action, which
+refuses an ID whose version is gone rather than take another. Two kept under one name from before that rule show with
+the start of their IDs, `Winter (3a4b)` and `Winter (9c1d)`, and neither answers to `Winter` alone; rename or delete
+one and the other is `Winter`. Such a label can't be given to another version as its name.
 
 In **Organize only** a version can't be made active, so the only option is the version the function is on, and Go
 back is unavailable. Pause, Status and the rest work in either mode.
@@ -100,12 +105,24 @@ hand, the switch stays on for the rest, and turning it off turns those on. With 
 nothing. Turning it on when none of the function's automations is on is refused ("nothing to pause"); turning it on
 again while paused changes nothing.
 
+**Who holds it.** A pause remembers who holds it: a person (the board, this switch, or the actions with no `hold`),
+and each automation that paused it with a hold of its own (the [blueprints](#blueprints) give theirs). The
+automations come back on when the last hold is let go. Resume with a hold lets go of that one only, so a maintenance
+switch turned off doesn't end a pause a person, or a vacation, still holds. Resume from the board or this switch is a
+person ending the pause: it lets go of every hold, and the board says which automations' holds it ended. The
+switch's `held_by` attribute names them. An automation deleted while it holds a pause holds it until a person resumes.
+
 Pause is about which automations are turned on. It doesn't stop a script that is running, and says nothing about
 what the lights or doors are doing.
 
 The board's own Pause, Resume and choices (**Turn on**, **As saved in**) are the same: carried out by the integration,
 by the same rules, whether asked from the board, this switch or the actions. **As saved in** is said in Changes as a
-version made active, on and off only.
+version made active, on and off only, when all of it was done, and as a switch that failed (`partly` or `not_done`)
+when it wasn't. **Turn on** and **As saved in** end the pause, every hold with it, but an automation that is
+unavailable stays paused, to be turned on when it's back, and the board says so. The board's Undo of any of them
+turns back only what is still as it was left (the same automation, still in the function); one changed since is left
+and said, Pause's list follows each automation, and Redo does again only what Undo did. An Undo that switched nothing
+stays in Undo to try again.
 
 ### Go back
 
@@ -195,8 +212,8 @@ to use it.
 
 | Field | |
 |---|---|
-| `function` | The function: pick its label in the action's editor (that gives its ID), or write its name or its label's ID. Text that could mean two functions is refused, naming both with their IDs (a function renamed keeps its label's first ID, so a newer one can be named the same as that ID). |
-| `version` | The version, by name or by ID. A name is one version's in a function; two kept under one name from before that rule: give the ID. |
+| `function` | The function: pick its label in the action's editor (that gives its ID), or write its label's ID or its name. A label's ID is always that label's function, even when another function is named the same as it (a function renamed keeps its label's first ID); a label that isn't a function on the board, such as one hidden from it, is refused and nothing changes. |
+| `version` | The version, by ID or by name. An ID is always that version; a name is the version named so now (see [Version](#version)). Two kept under one name from before that rule: give the ID. |
 | `not_in_version` | What to do with what's in the function now and not in the version: `park`, `leave` (take it out of the function and leave it as it is) or `delete` (a copy is kept). Left out, the function's own setting. |
 | `on_off_only` | Only turn its automations on and off as the version has them, and change nothing else: no auto-save, no snapshot of what's written, and the version isn't noted as active. An automation parked, taken out of the function, turned off in the registry, gone or unavailable is left as it is and listed. Allowed in Organize only. |
 | `dry_run` | Change nothing: answer with what it would do, the auto-save it would take, and why it would be refused. |
@@ -242,23 +259,28 @@ under one name keep one.
 
 ### Pause and resume
 
-`functions_board.pause` and `functions_board.resume`, each with `function`: the board's Pause and Resume, exactly as
-the function's [Pause](#pause) switch turned on and off, and there when the entities are turned off too. Anyone
-signed in may use them, in either mode.
+`functions_board.pause` and `functions_board.resume`, each with `function` and an optional `hold`: the board's Pause
+and Resume, exactly as the function's [Pause](#pause) switch turned on and off, and there when the entities are turned
+off too. Anyone signed in may use them, in either mode.
 
-- `pause` answers `turned_off` (the automations it turned off now), `paused` (everything Pause holds after) and
-  `paused_count`. With nothing on and nothing held it is refused ("nothing to pause"); while paused already it
-  changes nothing.
-- `resume` answers `turned_on`, `still_paused` (one unavailable waits, to be turned on by a later Resume) and
-  `paused_count`. With nothing held it does nothing.
+`hold` is who holds the pause, as a name of your own (the blueprints give their automation's ID). Left out, it's a
+person's. Resume with a hold lets go of that hold only and turns the automations on when no other hold is left; with
+none it ends the pause whoever holds it.
+
+- `pause` answers `turned_off` (the automations it turned off now), `paused` (everything Pause holds after),
+  `paused_count` and `held_by`. With nothing on and nothing held it is refused ("nothing to pause"); while paused
+  already it only adds its hold.
+- `resume` answers `turned_on`, `still_paused` (one unavailable waits, to be turned on by a later Resume),
+  `paused_count` and `held_by` (who still holds it). With nothing held, or another hold left, it turns nothing on.
 
 If some of them didn't turn off or on, it's an error naming them; the ones that did are remembered all the same.
 
 ```yaml
-# a vacation hold: pause the function now, resume it when someone is home again
+# a vacation hold: pause the function now, resume it when someone is home again (a pause a person holds stays)
 - action: functions_board.pause
   data:
     function: porch
+    hold: vacation
 - wait_for_trigger:
     - trigger: state
       entity_id: zone.home
@@ -266,6 +288,7 @@ If some of them didn't turn off or on, it's an error naming them; the ones that 
 - action: functions_board.resume
   data:
     function: porch
+    hold: vacation
 ```
 
 ### Go back

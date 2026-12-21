@@ -12429,7 +12429,39 @@ test('0.38.0rc7 the toolbar\'s Pause is the integration\'s engine\'s: the board 
   // Redo pauses again by the same record
   await el(page, (b) => b._redo());
   await until(async () => ((await st(bb)) === 'off' ? true : null), 8000).catch(() => null);
-  check('0.38.0rc7 Redo turns off again what Undo turned on', (await st(bb)) === 'off');
+  // (rc8, R7-03) Redo does again only what Undo did: the one turned on by hand stays on
+  check('0.38.0rc8 Redo turns off again only what Undo turned on, and leaves the one turned on by hand', (await st(bb)) === 'off' && (await st(a)) === 'on' && ((fake.store.data.layouts[lid] || {}).paused || []).includes(bb) && !((fake.store.data.layouts[lid] || {}).paused || []).includes(a), { a: await st(a), b: await st(bb), paused: (fake.store.data.layouts[lid] || {}).paused });
   check('0.38.0rc7 Pause by the engine: nothing unknown asked, no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});
+
+test('0.38.0rc8 an Undo of Pause that switched nothing stays in Undo to try again, and Resume says what is unavailable and still paused', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key).sort());
+  const [a, bb] = autos;
+  const st = (k) => el(page, (b, id) => b._hass.states[id].state, k);
+  const paused = () => ((fake.store.data.layouts[lid] || {}).paused || []).slice().sort();
+  await el(page, (b) => b._onDo('pause'));
+  await holds(page, bb, 'off');
+  const held = paused(), steps = await el(page, (b) => b._undoStack.length);
+  // (R7-04) Home Assistant refuses turning them back on: nothing changes, the step stays in Undo, and it says to try again
+  fake.faults = [{ how: 'refuse', code: 'service_validation_error', message: 'Not now', on: (kind, m) => kind === 'svc' && m.service === 'turn_on' }];
+  page.allowFail = true;
+  await el(page, (b) => b._undo().catch(() => null));
+  const said = await toastSaid(page, /Undo again to try once more/);
+  check('0.38.0rc8 an Undo that switched nothing stays in Undo, Pause still holds them, and says so', !!said && (await st(a)) === 'off' && (await st(bb)) === 'off' && held.length > 1 && paused().join() === held.join() && (await el(page, (b) => [b._undoStack.length, b._redoStack.length].join())) === steps + ',0', { said, paused: paused(), held, stacks: await el(page, (b) => [b._undoStack.length, b._redoStack.length].join()) });
+  fake.faults = [];
+  await el(page, (b) => b._undo());
+  await holds(page, bb, 'on');
+  check('0.38.0rc8 ... and Undo again takes it back', (await st(a)) === 'on' && (await st(bb)) === 'on' && paused().length === 0);
+  // (R7-07) paused again, one unavailable: Resume turns on the other, and says the unavailable one is still paused
+  await el(page, (b) => b._redo());
+  await holds(page, bb, 'off');
+  await fake.setState(bb, 'unavailable');
+  await holds(page, bb, 'unavailable');
+  await el(page, (b) => b._onDo('back'));
+  const said2 = await toastSaid(page, /Unavailable, so still paused/);
+  check('0.38.0rc8 Resume with one unavailable: it turns on the other, says the one still paused, and Pause keeps it', !!said2 && (await st(a)) === 'on' && paused().join() === bb, { said2, paused: paused() });
   await ctx.close();
 });

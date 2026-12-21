@@ -2481,8 +2481,11 @@ export class FunctionsBoard extends HTMLElement {
       catch (e) { this._toast(T('on_not_done', { e: errText(e) })); delete this._$.pause.dataset.sig; this._renderPause(); return; }
       await this._sharedNow(label);
       const kept = this._onStep(r.op, label, text);
-      if (!r.not.length) this._toast(said(r));
-      else this._toast(this._switchSaid({ n: r.on.length + r.off.length, not: r.not, why: r.why }), kept ? [{ text: T('undo'), fn: () => this._undoThis(kept) }] : undefined);
+      // (rc8, R7-07) what is unavailable stays paused, and a pause an automation held is ended too: both said
+      const waiting = r.waiting || [], released = r.released || [];
+      const more = [waiting.length ? T('on_waiting', { names: this._onNames(waiting) }) : '', released.length ? T('on_released', { names: released.join(', ') }) : ''].filter(Boolean);
+      if (!r.not.length && !waiting.length) this._toast([said(r)].concat(more).join(' '));
+      else this._toast([r.not.length ? this._switchSaid({ n: r.on.length + r.off.length, not: r.not, why: r.why }) : said(r)].concat(more).join(' '), kept ? [{ text: T('undo'), fn: () => this._undoThis(kept) }] : undefined);
       delete this._$.pause.dataset.sig; this._renderPause();
     }
     // ... as an undo step: what the engine kept of it, taken back or done again by the engine, each only while it is as
@@ -2502,10 +2505,13 @@ export class FunctionsBoard extends HTMLElement {
     async _onBack(op, dir, label, def) {
       const r = await this._w.engine('functions_board/fn_onoff_back', { op, dir });
       await this._sharedNow(label);
-      const left = r.changed.concat(r.not);
-      if (left.length && def.say) def.say(T('on_back_left', { names: left.slice(0, 3).map((id) => this._nameOf(id)).join(', ') + (left.length > 3 ? ' …' : '') }));
       delete this._$.pause.dataset.sig; this._renderPause();
+      // (rc8, R7-04) nothing switched and some didn't: the step stays where it is, so Undo (or Redo) again tries again
+      if (!r.done.length && r.not.length) throw new Error(T('on_back_none', { names: this._onNames(r.not) }));
+      const said = [r.changed.length ? T('on_back_left', { names: this._onNames(r.changed) }) : '', r.not.length ? T('on_back_not', { names: this._onNames(r.not) }) : ''].filter(Boolean);
+      if (said.length && def.say) def.say(said.join(' '));
     }
+    _onNames(ids) { return ids.slice(0, 3).map((id) => this._nameOf(id)).join(', ') + (ids.length > 3 ? ' …' : ''); }
     // ... in words, when it wasn't all of them
     _switchSaid(sw) {
       const first = sw.not.slice(0, 3).map((id) => this._nameOf(id)).join(', '), names = sw.not.length > 3 ? T('and_more_2', { names: first, n: sw.not.length - 3 }) : first;
