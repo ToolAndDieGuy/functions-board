@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.38.0rc6 (2026-12-21)
 
 ### Added
 
@@ -15,21 +15,6 @@
   [Node-RED](docs/node-red.md#a-flow-that-follows-a-functions-version) page).
 - The diagnostics file has the integration's last 100 operations and each function's last switch: what kind, done
   or refused and why, never on what or who asked.
-
-### Changed
-
-- The setup and options text is short enough to read on a phone.
-- A function's **Parked** entity is under Diagnostic (it is 0 for almost every function).
-
-### Fixed
-
-- The board device's **Last snapshot** showed a day in January 1970 ("56 years ago"). It shows when the newest
-  snapshot was taken.
-
-## 0.38.0rc5 (2026-12-20)
-
-### Added
-
 - **Each function is a device in Home Assistant**, with entities for dashboards, automations and voice assistants:
   **Version** (the version it was last made from; choose one to make it active), **Pause** (the board's own Pause:
   on pauses, off resumes), **Go back** (makes active what was there before the last switch), **Status** (all on,
@@ -83,6 +68,8 @@
 
 ### Changed
 
+- The setup and options text is short enough to read on a phone.
+- A function's **Parked** entity is under Diagnostic (it is 0 for almost every function).
 - **A version's name is one of a kind in its function.** Saving or renaming to a name another version has is refused,
   on the board and from Home Assistant alike, and two saves asked at the same moment under one name keep one.
   Versions already kept under one name stay as they are; in the Version entity they show with the start of their
@@ -136,6 +123,8 @@
 
 ### Fixed
 
+- The board device's **Last snapshot** showed a day in January 1970 ("56 years ago"). It shows when the newest
+  snapshot was taken.
 - **Text that could mean two functions is refused.** A function renamed keeps its label's first ID; another function
   later named after that ID answered to the same text, and the action changed the renamed one without a word. Both
   are named in the refusal, with their IDs.
@@ -245,6 +234,7 @@
 - **Make active** could leave an automation off that the version has on (or on, that it has off) when the automation's
   config was changed by the same switch: Home Assistant puts a saved automation in the old one's place a moment later,
   and one turned on in that moment wasn't turned on. The switch now waits for what it saved to be what runs.
+
 
 ## 0.37.2 (2026-12-19)
 
