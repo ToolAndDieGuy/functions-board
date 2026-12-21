@@ -295,7 +295,41 @@ async def ws_yaml_copy(hass: HomeAssistant, connection: Any, msg: dict[str, Any]
     return await board.switch.yaml_copy(msg.get("label"), msg["entity_id"], by=_by(connection))
 
 
+OP = vol.All(str, vol.Length(min=1, max=64))
+
+
+@engine_command(
+    {
+        vol.Required("type"): "functions_board/fn_onoff",
+        vol.Required("label"): LABEL,
+        vol.Required("what"): vol.In(("pause", "resume", "all", "version")),
+        vol.Optional("version_id"): VID,
+        vol.Optional("client"): CLIENT,
+    },
+    changes=True,
+)
+async def ws_fn_onoff(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """(rc7) The board's Pause, Resume, all on and "as a version has them", by the engine; what it did is kept so the
+    board's Undo can ask for it to be taken back."""
+    return await board.switch.board_onoff(msg["label"], msg["what"], vid=msg.get("version_id"), by=_by(connection))
+
+
+@engine_command({vol.Required("type"): "functions_board/fn_onoff_check", vol.Required("op"): OP, vol.Required("dir"): vol.In(("undo", "redo"))})
+async def ws_fn_onoff_check(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """Whether everything an operation switched is still as it left it (undo) or found it (redo). Nothing changes."""
+    return board.switch.board_onoff_check(msg["op"], msg["dir"])
+
+
+@engine_command({vol.Required("type"): "functions_board/fn_onoff_back", vol.Required("op"): OP, vol.Required("dir"): vol.In(("undo", "redo"))}, changes=True)
+async def ws_fn_onoff_back(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """An operation taken back, or done again: only what is still as it left it, each the same automation."""
+    return await board.switch.board_onoff_back(msg["op"], msg["dir"], by=_by(connection))
+
+
 COMMANDS = (
+    ws_fn_onoff,
+    ws_fn_onoff_check,
+    ws_fn_onoff_back,
     ws_version_now,
     ws_version_save,
     ws_version_overwrite,

@@ -412,6 +412,99 @@ class Engine {
     this.f.kept = (this.f.kept || []).filter((r) => !(r.cause === 'yaml' && r.entity_id === k)).concat([rec]);
     return { kept: rec.id, name: rec.name, id: cid };
   }
+  // ---- (0.38.0rc7) the board's Pause, Resume, all on and "as a version has them" (switching.py board_onoff): what
+  // each did kept, taken back or done again only while it is as it was left, each the same automation
+  ops() { return (this.f.onOps = this.f.onOps || new Map()); }
+  held(label) { const L = (this.f.store.data.layouts || {})[label] || {}; return [Array.isArray(L.paused) ? L.paused.slice() : [], L.pausedIds && typeof L.pausedIds === 'object' ? Object.assign({}, L.pausedIds) : {}]; }
+  autos(label) { return this.ents().filter((e) => dom(e.entity_id) === 'automation' && !e.disabled_by && (e.labels || []).includes(label)).map((e) => e.entity_id).sort(); }
+  uid(id) { const e = this.ent(id); return e && e.unique_id != null ? String(e.unique_id) : ''; }
+  heldNow(label) {
+    const [list, ids] = this.held(label), out = { off: [], on: [], na: [], replaced: [], removed: [] };
+    list.forEach((id) => {
+      const e = this.ent(id);
+      if (!e || e.disabled_by || !(e.labels || []).includes(label)) out.removed.push(id);
+      else if (ids[id] && ids[id] !== this.uid(id)) out.replaced.push(id);
+      else { const v = this.isOn(id); out[v == null ? 'na' : v ? 'on' : 'off'].push(id); }
+    });
+    return out;
+  }
+  async setHeld(label, list, known) {
+    const L = clone((this.f.store.data.layouts || {})[label]) || {};
+    if (list.length) { L.paused = list; L.pausedIds = Object.fromEntries(list.map((id) => [id, (known || {})[id] || this.uid(id)])); } else { delete L.paused; delete L.pausedIds; }
+    await this.f.ws({ type: 'functions_board/set_layout', label, layout: L });
+  }
+  async flip(ids, on) {
+    if (!ids.length) return null;
+    try { await this.call('svc', { domain: 'automation', service: on ? 'turn_on' : 'turn_off', data: {}, target: { entity_id: ids } }); }
+    catch (e) { if (e && ['not_allowed', 'no_snapshot'].includes(e.code)) throw e; return (e && e.message) || String(e); }
+    return null;
+  }
+  async onoff(m) {
+    const label = m.label, before = this.held(label), states = Object.fromEntries(this.autos(label).map((x) => [x, this.isOn(x)]));
+    const uids = Object.fromEntries(Object.keys(states).map((x) => [x, this.uid(x)]));
+    let askOn = [], askOff = [], on = [], off = [], skipped = [], version = null, why = null;
+    if (m.what === 'pause') {
+      const now = this.heldNow(label), back = now.off.concat(now.na);
+      askOff = Object.keys(states).filter((x) => states[x] === true);
+      await this.flip(askOff, false);
+      off = askOff.filter((x) => this.isOn(x) === false);
+      const was = Object.fromEntries(Object.entries(before[1]).filter(([k]) => back.includes(k) && !off.includes(k)));
+      await this.setHeld(label, [...new Set(back.concat(off))], was);
+    } else if (m.what === 'resume') {
+      const now = this.heldNow(label);
+      askOn = now.off;
+      await this.flip(askOn, true);
+      on = askOn.filter((x) => this.isOn(x) === true);
+      await this.setHeld(label, before[0].filter((x) => now.na.includes(x) || (askOn.includes(x) && !on.includes(x))), before[1]);
+    } else if (m.what === 'all' || m.what === 'version') {
+      if (m.what === 'all') askOn = Object.keys(states).filter((x) => states[x] === false);
+      else {
+        const v = (this.f.versions[label] || []).find((x) => x.id === m.version_id);
+        if (!v) throw HAError('not_found', 'No such version');
+        version = { id: v.id, name: v.name, auto: !!v.auto };
+        const park = this.fnOf(label).park;
+        for (const [k, it] of Object.entries(((v.snapshot || {}).items) || {})) {
+          if (!it || (it.dom || dom(k)) !== 'automation' || typeof it.on !== 'boolean') continue;
+          const w = this.who(k, it), id = ['same', 'renamed', 'byname'].includes(w.state) ? w.id : null, e = id && this.ent(id);
+          const why = w.state === 'ambiguous' ? 'ambiguous' : !e ? 'missing' : e.disabled_by ? 'disabled' : park && (e.labels || []).includes(park) ? 'parked' : !(e.labels || []).includes(label) ? 'outside' : this.isOn(id) == null ? 'unavailable' : null;
+          if (why) skipped.push({ k, name: it.name || k, why });
+          else if (this.isOn(id) !== it.on) { (it.on ? askOn : askOff).push(id); uids[id] = this.uid(id); }
+        }
+      }
+      // (each half sent whatever became of the other, as the integration does)
+      const why1 = await this.flip(askOn, true), why2 = await this.flip(askOff, false);
+      why = why1 || why2;
+      on = askOn.filter((x) => this.isOn(x) === true);
+      off = askOff.filter((x) => this.isOn(x) === false);
+      const now = this.heldNow(label), all = on.length === askOn.length && off.length === askOff.length;
+      const keep = all ? [] : before[0].filter((x) => now.off.includes(x) || now.na.includes(x));
+      if (canon(keep) !== canon(before[0])) await this.setHeld(label, keep, before[1]);
+    } else throw HAError('not_allowed', `${m.what} isn't something the board turns on and off`);
+    const op = crypto.randomBytes(16).toString('hex'), after = this.held(label);
+    this.ops().set(op, { label, switched: on.map((x) => [x, uids[x] || '', false, true]).concat(off.map((x) => [x, uids[x] || '', true, false])), before, after });
+    const asked = askOn.concat(askOff);
+    return { op, on, off, not: asked.filter((x) => !on.includes(x) && !off.includes(x)), skipped, held: after[0], version, why };
+  }
+  backPlan(op, undo) {
+    const todo = [], changed = [];
+    op.switched.forEach(([id, uid, from, to]) => {
+      const left = undo ? to : from, target = undo ? from : to, e = this.ent(id);
+      if (!e || (uid && this.uid(id) !== uid) || e.disabled_by || this.isOn(id) !== left) changed.push(id); else todo.push([id, target]);
+    });
+    const want = undo ? op.after : op.before, now = this.held(op.label);
+    return { todo, changed, same: canon(now[0]) === canon(want[0]) };
+  }
+  async onoffBack(m) {
+    const op = this.ops().get(m.op);
+    if (!op) throw HAError('not_found', "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago");
+    const undo = m.dir === 'undo', { todo, changed, same } = this.backPlan(op, undo);
+    await this.flip(todo.filter((x) => x[1]).map((x) => x[0]), true);
+    await this.flip(todo.filter((x) => !x[1]).map((x) => x[0]), false);
+    const done = todo.filter(([id, t]) => this.isOn(id) === t).map((x) => x[0]);
+    if (same) { const to = undo ? op.before : op.after; if (canon(to[0]) !== canon(this.held(op.label)[0])) await this.setHeld(op.label, to[0], to[1]); }
+    return { done, changed, not: todo.map((x) => x[0]).filter((id) => !done.includes(id)), paused_changed: !same };
+  }
+
   async restoreKept(kid, ids = {}) {
     const rec = (this.f.kept || []).find((r) => r.id === kid);
     if (!rec) throw HAError('not_found', 'No such copy');
@@ -464,6 +557,9 @@ async function engine(fake, m) {
       return { rows: (m.rows || []).map((r) => (r.state === 'done' || r.state === 'held' || !r.vk || r.code === 'stale_item' ? r : bad.has(r.vk) ? Object.assign({}, r, { state: 'not', code: 'verify_' + bad.get(r.vk), why: '', checked: true }) : ok.has(r.vk) ? Object.assign({}, r, { state: 'done', code: '', why: '', checked: true }) : r)) };
     }
     case 'version_settings': fake._admin(); gone(); if (!EXTRA.includes(m.extra)) throw HAError('invalid_format', 'not a choice'); E.fn[m.label] = Object.assign(E.fnOf(m.label), { extra: m.extra }); await fake.notifyStore({ what: 'versions', label: m.label, client: m.client || '' }); return { fn: E.fnOf(m.label) };
+    case 'fn_onoff': fake._admin(); gone(); return E.onoff(m);
+    case 'fn_onoff_check': { fake._admin(); const op = E.ops().get(m.op); if (!op) throw HAError('not_found', "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago"); const r = E.backPlan(op, m.dir === 'undo'); return { changed: r.changed, paused_changed: !r.same, n: r.todo.length }; }
+    case 'fn_onoff_back': fake._admin(); gone(); return E.onoffBack(m);
     case 'parked': fake._admin(); return { parked: await E.parked(m.label), parking: E.parking() };
     case 'parked_back': { fake._admin(); gone(); const lid = await E.parkingLabel(m.label, false); await E.label(m.entity_id, [m.label], lid ? [lid] : []); await fake.notifyStore({ what: 'parking', label: m.label, client: m.client || '' }); return { ok: true }; }
     case 'parked_delete': { fake._admin(); gone(); const lid = await E.parkingLabel(m.label, false), e = E.ent(m.entity_id); if (!e || !lid || !(e.labels || []).includes(lid)) throw HAError('not_found', 'It isn\'t parked for this function'); const kept = await E.keep(m.entity_id, m.label, 'park'); await fake.notifyStore({ what: 'parking', label: m.label, client: m.client || '' }); return { kept }; }

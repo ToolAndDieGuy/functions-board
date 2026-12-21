@@ -10359,15 +10359,6 @@
   "expect": "one turned off by hand, with no version saved"
  },
  {
-  "name": "pause: as in the version turns everything on (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "on = s.toRef.on; off = s.toRef.off;",
-  "replace": "on = offNow; off = [];",
-  "suite": "board-regress",
-  "only": "0.37.0 Pause and Resume stand",
-  "expect": "as saved in the version: only what differs is switched"
- },
- {
   "name": "versions: on and off isn't said in a comparison (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
   "find": "if (typeof itA.on === 'boolean' && typeof itB.on === 'boolean' && itA.on !== itB.on) lines.push(",
@@ -10946,33 +10937,6 @@
   "suite": "board-regress",
   "only": "0.37.1 the net",
   "expect": "0.37.1 ... and recorded by its caller after all, the caller's step takes its place"
- },
- {
-  "name": "on and off: a half done is no step (0.37.1, N30)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      const kept = this._keep(rec, { label, text, onUndo: () => set(was), onRedo: () => set(all ? paused : now) });",
-  "replace": "      const kept = !err && this._keep(rec, { label, text, onUndo: () => set(was), onRedo: () => set(all ? paused : now) });",
-  "suite": "board-regress",
-  "only": "0.37.1 automations switched",
-  "expect": "0.37.1 ... it is an undo step"
- },
- {
-  "name": "on and off: a half done is said as done (0.37.1, N40)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (all) this._toast(done);\n      else this._toast(this._switchSaid(sw, err), kept",
-  "replace": "      if (all || sw.n) this._toast(done);\n      else this._toast(this._switchSaid(sw, err), kept",
-  "suite": "board-regress",
-  "only": "0.37.1 automations switched",
-  "expect": "0.37.1 ... and said: how many switched, which didn't, with Undo"
- },
- {
-  "name": "on and off: every automation switched and no answer is said to be in doubt (0.37.1)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "const all = !miss.length && !unsent.length && (!err || err.code === 'unknown_outcome');",
-  "replace": "const all = !miss.length && !unsent.length && !err;",
-  "suite": "board-regress",
-  "only": "0.37.1 automations switched",
-  "expect": "0.37.1 Pause with its answer lost and every automation off: paused, a step, said as done"
  },
  {
   "name": "change: a write not known to be made is called failed, not unsure (0.37.1, N29)",
@@ -12212,24 +12176,6 @@
   "replace": "        return []",
   "suite": "backend",
   "expect": "every_label_with_a_saved_version"
- },
- {
-  "name": "on and off: a lost answer to the first half skips the second (0.37.1, a third review: 06)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        if (err && ['no_snapshot', 'not_allowed'].includes(err.code)) { unsent.push(...ids); return; }",
-  "replace": "        if (err) { unsent.push(...ids); return; }",
-  "suite": "board-regress",
-  "only": "a third review: a lost answer",
-  "expect": "\\(06\\): turning A on answered nothing"
- },
- {
-  "name": "on and off: done is told from the calls made, not from all that was asked (0.37.1, a third review: 06)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      const miss = on.filter((id) => stateOf(id) === 'off').concat(off.filter((id) => stateOf(id) === 'on'));",
-  "replace": "      const miss = [];",
-  "suite": "board-regress",
-  "only": "a third review: a lost answer",
-  "expect": "\\(06\\): ... turning A on never arrived"
  },
  {
   "name": "replace: only the board's own layout changed is no step (0.37.1, a third review: 02)",
@@ -15000,16 +14946,16 @@
  {
   "name": "switch: Pause from Home Assistant forgets who asked (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            self._set_paused(label, list(dict.fromkeys(back + off)), by, was)",
-  "replace": "            self._set_paused(label, list(dict.fromkeys(back + off)), \"\", was)",
+  "find": "        self._set_paused(label, list(dict.fromkeys(back + off)), by, was)",
+  "replace": "        self._set_paused(label, list(dict.fromkeys(back + off)), \"\", was)",
   "suite": "backend",
   "expect": "test_pause_is_the_boards_pause"
  },
  {
   "name": "switch: Resume turns on what was off before Pause too (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            back = now[\"off\"]\n",
-  "replace": "            back = [x for x in self.automations(label) if self.reader.is_on(x) is False]\n",
+  "find": "        back = now[\"off\"]\n        err",
+  "replace": "        back = [x for x in self.automations(label) if self.reader.is_on(x) is False]\n        err",
   "suite": "backend",
   "expect": "test_pause_is_the_boards_pause"
  },
@@ -15271,24 +15217,6 @@
   "expect": "test_review_rechecks_saved_checks"
  },
  {
-  "name": "rc2 R02: the board's Resume turns on another automation given a paused one's entity id (0.38.0rc2)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "on = s.back.filter(same); text = T('resume'",
-  "replace": "on = s.back; text = T('resume'",
-  "suite": "board-regress",
-  "only": "0.38.0rc2 Pause remembers",
-  "expect": "0.38.0rc2 Resume turns back on the same automations, never the one that took an entity id since"
- },
- {
-  "name": "rc2 R02: the board's Pause doesn't keep who it turned off (0.38.0rc2)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "L.paused = v; L.pausedIds = Object.fromEntries(v.map((id) => [id, (!fresh.has(id) && ids0[id]) || uidOf(id)]));",
-  "replace": "L.paused = v;",
-  "suite": "board-regress",
-  "only": "0.38.0rc2 Pause remembers",
-  "expect": "0.38.0rc2 Pause keeps who each automation it turned off was"
- },
- {
   "name": "rc3 C01: a light renamed with its old entity id another's isn't a conflict (0.38.0rc3)",
   "file": "custom_components/functions_board/switching.py",
   "find": "if w[\"state\"] == \"reused\" or (w[\"state\"] == \"renamed\" and w[\"holder\"]):",
@@ -15399,15 +15327,6 @@
   "replace": "                pass",
   "suite": "backend",
   "expect": "test_enabled_over_disabled"
- },
- {
-  "name": "rc3 C07: the board's fresh Pause keeps the id kept for another automation before (0.38.0rc3)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "L.pausedIds = Object.fromEntries(v.map((id) => [id, (!fresh.has(id) && ids0[id]) || uidOf(id)]));",
-  "replace": "L.pausedIds = Object.fromEntries(v.map((id) => [id, ids0[id] || uidOf(id)]));",
-  "suite": "board-regress",
-  "only": "0.38.0rc2 Pause remembers",
-  "expect": "0.38.0rc3 a fresh Pause keeps who it turns off now"
  },
  {
   "name": "rc4: the gateway acts on whatever has the entity id (0.38.0rc4)",
@@ -15906,5 +15825,96 @@
   "replace": "    data: {}\n",
   "suite": "backend",
   "expect": "test_a_snapshot_every_night"
+ },
+ {
+  "name": "rc7: Undo of the board's on and off switches what changed since (0.38.0rc7)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "or e.disabled_by is not None or self.reader.is_on(eid) is not left:",
+  "replace": "or e.disabled_by is not None:",
+  "suite": "backend",
+  "expect": "test_undo_leaves_what_changed_since_and_never_switches_another_automation"
+ },
+ {
+  "name": "rc7: Undo of the board's on and off switches another automation given the entity id (0.38.0rc7)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            if e is None or (uid and str(e.unique_id) != uid) or e.disabled_by",
+  "replace": "            if e is None or e.disabled_by",
+  "suite": "backend",
+  "expect": "test_undo_leaves_what_changed_since_and_never_switches_another_automation"
+ },
+ {
+  "name": "rc7: Undo of the board's on and off leaves Pause's list (0.38.0rc7)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            if same:\n                to = op[\"before\"] if undo else op[\"after\"]",
+  "replace": "            if False:\n                to = op[\"before\"] if undo else op[\"after\"]",
+  "suite": "backend",
+  "expect": "test_pause_by_the_engine_and_back"
+ },
+ {
+  "name": "rc7: what the board's on and off did isn't kept (0.38.0rc7)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            self._ops[op] = {",
+  "replace": "            {",
+  "suite": "backend",
+  "expect": "test_pause_by_the_engine_and_back"
+ },
+ {
+  "name": "rc7: all on leaves the Pause it ended (0.38.0rc7)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                keep = [] if done_all else [",
+  "replace": "                keep = before[0] if done_all else [",
+  "suite": "backend",
+  "expect": "test_all_on_clears_a_pause_and_undo_puts_the_pause_back"
+ },
+ {
+  "name": "rc7: as a version has them isn't said as a version made active (0.38.0rc7)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                if what == \"version\" and version is not None:\n                    changes.said(",
+  "replace": "                if False:\n                    changes.said(",
+  "suite": "backend",
+  "expect": "test_all_on_and_as_a_version_has_them"
+ },
+ {
+  "name": "rc7: the board's on and off says nothing of why (0.38.0rc7)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                        why = why or str(err)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_refusal_is_said"
+ },
+ {
+  "name": "rc7: the toolbar's Pause is no undo step (0.38.0rc7)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (!op) return null;\n      const def = { label, text, check:",
+  "replace": "      if (op) return null;\n      const def = { label, text, check:",
+  "suite": "board-regress",
+  "only": "0.38.0rc7 the toolbar",
+  "expect": "0.38.0rc7 ... the board takes the list in at once, and says Paused, with one step to undo"
+ },
+ {
+  "name": "rc7: the toolbar's Undo doesn't ask the engine first (0.38.0rc7)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      return !r || (!r.changed.length && !r.paused_changed);",
+  "replace": "      return true;",
+  "suite": "board-regress",
+  "only": "0.38.0rc7 the toolbar",
+  "expect": "0.38.0rc7 Undo with one turned on by hand since: it asks first, and nothing changes"
+ },
+ {
+  "name": "rc7: why a switch was refused isn't said (0.38.0rc7)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": ", sw.why || ''].filter(Boolean).join(' ');",
+  "replace": "].filter(Boolean).join(' ');",
+  "suite": "board-regress",
+  "only": "0.37.1 automations switched",
+  "expect": "0.37.1 ... and said: how many switched, which didn't, with Undo"
+ },
+ {
+  "name": "rc7: a refused half of the board's on and off stops the other (0.38.0rc7)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                        why = why or str(err)\n",
+  "replace": "                        why = why or str(err)\n                        break\n",
+  "suite": "backend",
+  "expect": "test_one_half_refused_the_other_is_still_sent"
  }
 ]

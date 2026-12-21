@@ -19,7 +19,7 @@ const WS_WRITE = /^(config\/(area|category|device|entity|floor|label)_registry\/
 const OWN = /^(functions_board\/|frontend\/set_user_data$)/;
 // (0.38.0) the integration's engine changes Home Assistant when the board asks it to: those of its commands are
 // writes like any other, each with the level it needs (what the integration's own gateway asks for it)
-export const ENGINE_WRITES = { 'functions_board/version_apply': 'full', 'functions_board/parked_back': 'organise', 'functions_board/parked_delete': 'full', 'functions_board/kept_restore': 'full', 'functions_board/snapshot_apply': 'full', 'functions_board/item_delete': 'full' };
+export const ENGINE_WRITES = { 'functions_board/fn_onoff': 'organise', 'functions_board/fn_onoff_back': 'organise', 'functions_board/version_apply': 'full', 'functions_board/parked_back': 'organise', 'functions_board/parked_delete': 'full', 'functions_board/kept_restore': 'full', 'functions_board/snapshot_apply': 'full', 'functions_board/item_delete': 'full' };
 const FLOW = /^config\/config_entries\/(options\/)?flow(\/[^/]+)?$/;
 
 // Is this call a change to Home Assistant? { ws: msg } | { api: [method, path, body] } | { svc: [domain, service] }.

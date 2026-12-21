@@ -2454,76 +2454,62 @@ export class FunctionsBoard extends HTMLElement {
       if (s.state !== 'saved') items.push({ sep: true }, { act: 'on-save', icon: 'mdi:content-save-outline', text: T('on_m_save') });
       this._menu(b, items, T('on_menu', { on: s.on, n: s.n }));
     }
+    // (0.38.0rc7) The toolbar's Pause, Resume, all on and "as a version has them" are the integration's engine's (one
+    // implementation, the same as Home Assistant's Pause switch and the pause and resume actions): the board asks, and
+    // the engine turns each automation on or off by who it is, writes Pause's list, and keeps what it did. Undo asks
+    // the engine to take that back (only what is still as it left it). Before, the board did this itself through the
+    // Recorder, with its own copy of the rules (rc4's D01 was a fault in that copy).
     async _onDo(what, to) {
       this._closeMenu();
       const s = this._onNow(), label = s && s.label;
       if (!s) return;
       if (what === 'save') { this._openVersions(); return; }
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
-      const name = this._fnName(label), L0 = this._layout(label), was = Array.isArray(L0.paused) ? L0.paused.slice() : null;
-      const onNow = s.ids.filter((id) => this._isOn(id)), offNow = s.ids.filter((id) => !this._isOn(id));
-      // (0.38.0rc2, R02) who each was when Pause turned it off: Resume turns on only the same automation (another one given
-      // its entity id since is never turned on); one Pause turns off now is remembered as it is now
-      const ids0 = L0.pausedIds && typeof L0.pausedIds === 'object' ? L0.pausedIds : {};
-      const uidOf = (id) => String((this._entMap.get(id) || {}).unique_id || '');
-      const same = (id) => !(id in ids0) || ids0[id] === uidOf(id);
-      // (0.38.0rc3, C07) what Pause turns off now is remembered as it is now, never under an id kept for another one before
-      let on = [], off = [], paused = null, text = '', done = '', fresh = new Set();
-      if (what === 'all') { on = offNow; text = T('on_all_step', { name }); done = T('turned_on', { total: P('n_automations', on.length) }); }
-      else if (what === 'ref' && s.toRef) { on = s.toRef.on; off = s.toRef.off; text = T('on_ref_step', { name, version: s.ref.name }); done = T('on_ref_done', { version: s.ref.name }); }
+      const name = this._fnName(label);
+      let ask = null, text = '', said = null;
+      if (what === 'all') { ask = { what: 'all' }; text = T('on_all_step', { name }); said = (r) => T('turned_on', { total: P('n_automations', r.on.length) }); }
+      else if (what === 'ref' && s.ref && s.ref.id) { ask = { what: 'version', version_id: s.ref.id }; text = T('on_ref_step', { name, version: s.ref.name }); said = () => T('on_ref_done', { version: s.ref.name }); }
       // (0.37.0rc3) as a version named by the Versions panel has them (the active one, whose on and off alone differ)
-      else if (what === 'ver' && to) { on = to.on; off = to.off; text = T('on_ref_step', { name, version: to.name }); done = T('on_ref_done', { version: to.name }); }
-      else if (what === 'back') { on = s.back.filter(same); text = T('resume', { name }); done = T('resumed_back_on', { count: P('n_automations', on.length) }); }
-      else if (what === 'pause') { off = onNow; fresh = new Set(onNow); paused = [...new Set(s.back.filter(same).concat(onNow))]; text = T('pause_2', { name }); done = T('paused_off_until_you_resume', { count: P('n_automations', off.length) }); }
+      else if (what === 'ver' && to && to.id) { ask = { what: 'version', version_id: to.id }; text = T('on_ref_step', { name, version: to.name }); said = () => T('on_ref_done', { version: to.name }); }
+      else if (what === 'back') { ask = { what: 'resume' }; text = T('resume', { name }); said = (r) => T('resumed_back_on', { count: P('n_automations', r.on.length) }); }
+      else if (what === 'pause') { ask = { what: 'pause' }; text = T('pause_2', { name }); said = (r) => T('paused_off_until_you_resume', { count: P('n_automations', r.off.length) }); }
       else return;
-      const set = (v) => {
-        const L = this._liveLayout(label);
-        if (v && v.length) { L.paused = v; L.pausedIds = Object.fromEntries(v.map((id) => [id, (!fresh.has(id) && ids0[id]) || uidOf(id)])); } else { delete L.paused; delete L.pausedIds; }
-        this._save();
-      };
-      // (recorded by the gateway: Undo turns back on and off only what this changed)
-      // (0.37.1, N30, N40) what is kept and said is what each automation did. The first half done and the second
-      // refused, an answer that never came, one of a group that didn't switch: each is a step with its Undo, and the
-      // list of what Pause turned off is what was in fact turned off. Before, the step was recorded only when both
-      // calls had answered, so a half done had no Undo and the button could say Paused for automations still on.
-      const rec = this._rec();
-      let err = null;
-      const unsent = [];
-      // (0.37.1, a third review: 06) each half is sent whatever became of the other (a lost answer to turning some on
-      // skipped turning the rest off), unless nothing may be written at all (no snapshot, the mode)
-      const run = async (svc, ids) => {
-        if (!ids.length) return;
-        if (err && ['no_snapshot', 'not_allowed'].includes(err.code)) { unsent.push(...ids); return; }
-        try { await rec.service('automation', svc, {}, { entity_id: ids }); } catch (e) { if (!err) err = e; }
-      };
-      await run('turn_on', on);
-      await run('turn_off', off);
-      // (all of them switched is all of it done, whether or not the answer came: their states say so) and it is told
-      // from the whole of what was asked, each automation as it is now: one never sent, or not switched, is not done
-      const stateOf = (id) => (this._hass.states[id] || {}).state;
-      const miss = on.filter((id) => stateOf(id) === 'off').concat(off.filter((id) => stateOf(id) === 'on'));
-      const sw = this._switchDid(rec);
-      sw.not = [...new Set(sw.not.concat(miss))];
-      const all = !miss.length && !unsent.length && (!err || err.code === 'unknown_outcome');
-      const now = what === 'pause' ? [...new Set(s.back.concat(off.filter((id) => stateOf(id) === 'off')))] : all ? null : (was || []).filter((id) => !this._isOn(id));
-      set(now);
-      const kept = this._keep(rec, { label, text, onUndo: () => set(was), onRedo: () => set(all ? paused : now) });
-      if (all) this._toast(done);
-      else this._toast(this._switchSaid(sw, err), kept ? [{ text: T('undo'), fn: () => this._undoThis(kept) }] : undefined);
+      // (what this board hasn't written of the function's layout yet goes first: the engine writes Pause's list into it)
+      await this._savedNow();
+      let r = null;
+      try { r = await this._w.engine('functions_board/fn_onoff', Object.assign({ label, client: this._client() }, ask)); }
+      catch (e) { this._toast(T('on_not_done', { e: errText(e) })); delete this._$.pause.dataset.sig; this._renderPause(); return; }
+      await this._sharedNow(label);
+      const kept = this._onStep(r.op, label, text);
+      if (!r.not.length) this._toast(said(r));
+      else this._toast(this._switchSaid({ n: r.on.length + r.off.length, not: r.not, why: r.why }), kept ? [{ text: T('undo'), fn: () => this._undoThis(kept) }] : undefined);
       delete this._$.pause.dataset.sig; this._renderPause();
     }
-    // (0.37.1) what a change set's switching of automations came to: which were turned on, which off, which were
-    // asked and didn't switch (rec.switches, from the Recorder looking at each one's state afterwards)
-    _switchDid(rec) {
-      const on = [], off = [], not = [];
-      rec.switches.forEach((x) => { (x.to === 'on' ? on : off).push(...x.switched); not.push(...x.not); });
-      return { on, off, not: [...new Set(not)], n: on.length + off.length };
+    // ... as an undo step: what the engine kept of it, taken back or done again by the engine, each only while it is as
+    // this left it (the check asks first, nothing changed; Undo anyway does what still is)
+    _onStep(op, label, text) {
+      if (!op) return null;
+      const def = { label, text, check: (dir) => this._onCheck(op, dir), undo: () => this._onBack(op, 'undo', label, def), redo: () => this._onBack(op, 'redo', label, def) };
+      this._history(this._rec().wrap(def));
+      // (the step this made, for the message's own Undo: the last in history, unless a version tab kept it out)
+      const top = this._undoStack[this._undoStack.length - 1];
+      return top && top.text === text && top.label === label ? top : null;
+    }
+    async _onCheck(op, dir) {
+      const r = await this._ws({ type: 'functions_board/fn_onoff_check', op, dir }, { optional: 'gone after a restart: Undo itself says so', fallback: null });
+      return !r || (!r.changed.length && !r.paused_changed);
+    }
+    async _onBack(op, dir, label, def) {
+      const r = await this._w.engine('functions_board/fn_onoff_back', { op, dir });
+      await this._sharedNow(label);
+      const left = r.changed.concat(r.not);
+      if (left.length && def.say) def.say(T('on_back_left', { names: left.slice(0, 3).map((id) => this._nameOf(id)).join(', ') + (left.length > 3 ? ' …' : '') }));
+      delete this._$.pause.dataset.sig; this._renderPause();
     }
     // ... in words, when it wasn't all of them
-    _switchSaid(sw, err) {
+    _switchSaid(sw) {
       const first = sw.not.slice(0, 3).map((id) => this._nameOf(id)).join(', '), names = sw.not.length > 3 ? T('and_more_2', { names: first, n: sw.not.length - 3 }) : first;
-      const unsure = !!err && err.code === 'unknown_outcome';
-      return [P('on_part', sw.n, { total: sw.n + sw.not.length }), sw.not.length ? T('on_part_not', { names }) : '', unsure ? T('on_part_unsure') : err ? errText(err.cause || err) : ''].filter(Boolean).join(' ');
+      return [P('on_part', sw.n, { total: sw.n + sw.not.length }), sw.not.length ? T('on_part_not', { names }) : '', sw.why || ''].filter(Boolean).join(' ');
     }
     _pause(b) {
       const s = this._onNow();

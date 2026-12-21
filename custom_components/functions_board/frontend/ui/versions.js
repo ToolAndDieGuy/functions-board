@@ -101,7 +101,7 @@ export const versionsPart = {
       if (!v) return;
       const ref = snapOn(await this._verSnapOf(label, v), (k, it) => this._liveOf(k, it)) || {}, ids = Object.keys(ref).filter((k) => this._hass.states[k]);
       const isOn = (k) => this._hass.states[k].state === 'on';
-      await this._onDo('ver', { on: ids.filter((k) => ref[k] && !isOn(k)), off: ids.filter((k) => !ref[k] && isOn(k)), name: v.name });
+      await this._onDo('ver', { id: v.id, on: ids.filter((k) => ref[k] && !isOn(k)), off: ids.filter((k) => !ref[k] && isOn(k)), name: v.name });
     },
     _verOnSig() { const s = this._onNow(); return s ? s.ids.filter((id) => this._hass.states[id].state === 'on').sort().join() : ''; },
     _verOnFollow() {

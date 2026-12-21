@@ -257,6 +257,20 @@ test('the fake answers like the real Home Assistant', async () => {
       { fits: deep(n0f, n0r), fake: Object.keys(n0f.snapshot.items[A1]), real: Object.keys(n0r.snapshot.items[A1]) });
     check('contract: 0.38.0 ... the same config, on or off and registry settings for a piece, and the same fingerprints of the function', JSON.stringify(n0f.snapshot.items[A1].cfg) === JSON.stringify(n0r.snapshot.items[A1].cfg) && n0f.snapshot.items[A1].on === n0r.snapshot.items[A1].on
       && JSON.stringify(n0f.snapshot.items[A1].reg) === JSON.stringify(n0r.snapshot.items[A1].reg) && JSON.stringify(n0f.prints) === JSON.stringify(n0r.prints), { fake: [n0f.snapshot.items[A1].reg, n0f.prints], real: [n0r.snapshot.items[A1].reg, n0r.prints] });
+    // (0.38.0rc7) the board's Pause by the engine: the same answer, the same Pause list written, the same check, and taken
+    // back the same way (on both, then as it was)
+    {
+      const [pf, pr] = await both({ type: 'functions_board/fn_onoff', label: EFN, what: 'pause' });
+      check('contract: 0.38.0rc7 Pause by the engine: the same answer\'s shape, the same turned off and held', !deep(pf, pr, 3).length && JSON.stringify(pf.off) === JSON.stringify(pr.off) && JSON.stringify(pf.held) === JSON.stringify(pr.held) && pf.off.includes(A1),
+        { fits: deep(pf, pr, 3), fake: [pf.off, pf.held], real: [pr.off, pr.held] });
+      const [cf, cr] = [await fake.ws({ type: 'functions_board/fn_onoff_check', op: pf.op, dir: 'undo' }), await ha.ws({ type: 'functions_board/fn_onoff_check', op: pr.op, dir: 'undo' })];
+      check('contract: 0.38.0rc7 ... the same check before Undo', JSON.stringify(cf) === JSON.stringify(cr) && cf.n === pf.off.length, [cf, cr]);
+      const [bf, br] = [await fake.ws({ type: 'functions_board/fn_onoff_back', op: pf.op, dir: 'undo' }), await ha.ws({ type: 'functions_board/fn_onoff_back', op: pr.op, dir: 'undo' })];
+      const onNow = async () => [((fake.states.get(A1) || {}).state), ((await ha.rest('GET', 'states/' + A1)) || {}).state];
+      check('contract: 0.38.0rc7 ... taken back the same way: the same answer, each automation on again', !deep(bf, br, 3).length && JSON.stringify(bf.done) === JSON.stringify(br.done) && (await onNow()).every((x) => x === 'on'), { fits: deep(bf, br, 3), fake: bf, real: br, on: await onNow() });
+      const [gf, gr] = await Promise.all([fake.ws({ type: 'functions_board/fn_onoff_back', op: 'nope', dir: 'undo' }).then(() => 'ok', (e) => e.code), ha.ws({ type: 'functions_board/fn_onoff_back', op: 'nope', dir: 'undo' }).then(() => 'ok', (e) => (/"code":"([a-z_]+)"/.exec(String(e && e.message)) || [])[1])]);
+      check('contract: 0.38.0rc7 ... an operation not kept is refused the same way', gf === 'not_found' && gr === 'not_found', [gf, gr]);
+    }
     const [sf2, sr2] = await both({ type: 'functions_board/version_save', label: EFN, name: 'First', desc: '' });
     check('contract: 0.38.0 saved by the integration\'s own read: the same row, and the same fingerprint kept', !deep(sf2, sr2).length && sf2.print === sr2.print && sf2.fmt === 2 && sr2.fmt === 2, [sf2, sr2]);
     // changed since: another piece in the function, and the first automation turned off

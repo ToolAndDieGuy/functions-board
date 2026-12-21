@@ -103,6 +103,10 @@ again while paused changes nothing.
 Pause is about which automations are turned on. It doesn't stop a script that is running, and says nothing about
 what the lights or doors are doing.
 
+The board's own Pause, Resume and choices (**Turn on**, **As saved in**) are the same: carried out by the integration,
+by the same rules, whether asked from the board, this switch or the actions. **As saved in** is said in Changes as a
+version made active, on and off only.
+
 ### Go back
 
 Makes active what the function was before its last switch, as the Version select would. It's unavailable until a
