@@ -86,7 +86,7 @@ async def test_a_version_is_found_by_id_or_name_and_must_be_one(hass, tmp_path):
 
 def test_the_actions_function_field_is_home_assistants_label_picker():
     text = (Path(switching.__file__).parent / "services.yaml").read_text()
-    assert text.count("    function:\n      required: true\n      example: porch\n      selector:\n        label:\n") == 2
+    assert text.count("    function:\n      required: true\n      example: porch\n      selector:\n        label:\n") == 5  # (every action that takes a function)
 
 
 # ---------- A2: a name is one version's in its function

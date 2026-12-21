@@ -199,6 +199,40 @@
           "description": "What it is for (optional)."
         }
       }
+    },
+    "pause": {
+      "name": "Pause a function",
+      "description": "Turns off every automation of the function that is on, and remembers which, as the board's Pause and the function's Pause switch do. Anyone signed in may, in either mode. Answers with what it turned off and what Pause holds now.",
+      "fields": {
+        "function": {
+          "name": "Function",
+          "description": "The function: pick its label, or give its name or its label's id. Text that could mean two functions is refused."
+        }
+      }
+    },
+    "resume": {
+      "name": "Resume a function",
+      "description": "Turns back on what Pause turned off and still holds: only the same automations, still in the function. With nothing held, nothing happens. Answers with what it turned on and what is still held (one unavailable waits).",
+      "fields": {
+        "function": {
+          "name": "Function",
+          "description": "The function: pick its label, or give its name or its label's id. Text that could mean two functions is refused."
+        }
+      }
+    },
+    "go_back": {
+      "name": "Go back to the version before",
+      "description": "Makes active what the function was before its last switch, as its Go back button does: whole or refused, in Full manager, for an administrator or an automation.",
+      "fields": {
+        "function": {
+          "name": "Function",
+          "description": "The function: pick its label, or give its name or its label's id. Text that could mean two functions is refused."
+        },
+        "dry_run": {
+          "name": "Dry run",
+          "description": "Change nothing: answer with the version it would go back to and what that would do."
+        }
+      }
     }
   }
 }

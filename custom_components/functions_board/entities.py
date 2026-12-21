@@ -451,7 +451,8 @@ class Hub:
             _LOGGER.debug("Snapshots not read: %s", err)
             return
         at = max((m.get("at") or 0 for m in metas), default=0)
-        self.board_view["last_snapshot"] = dt_util.utc_from_timestamp(at / 1000) if at else None
+        # (a snapshot's time is kept in seconds; read as milliseconds it was shown as a day in January 1970)
+        self.board_view["last_snapshot"] = dt_util.utc_from_timestamp(at) if at else None
         async_dispatcher_send(self.hass, SIGNAL_BOARD)
 
     # ---- what they do
@@ -473,29 +474,12 @@ class Hub:
         return res
 
     async def go_back(self, label: str, context: Context | None) -> dict[str, Any]:
-        """What the function was before its last switch, made active again."""
-        await self.switch.started()
-        by = await self.who(context)
-        res = await self.switch.go_back(label, by=by, context=context)
-        self.soon()
-        if not res.get("ok"):
-            raise HomeAssistantError(failed_text(res))
-        if res.get("warning"):
-            raise HomeAssistantError(res["warning"])
-        return res
+        """What the function was before its last switch, made active again (go_back_function below)."""
+        return await go_back_function(self.hass, self._board(), label, context)
 
     async def pause(self, label: str, on: bool, context: Context | None) -> None:
-        """The board's Pause (on) or Resume (off), asked from Home Assistant: anyone signed in may."""
-        await self.switch.started()
-        by = await self.who(context, admin=False)
-        res = await (self.switch.pause if on else self.switch.resume)(label, by=by, context=context)
-        self.refresh()
-        if on and not res["off"] and not res["not"] and not (self.views[label].held if label in self.views else True):
-            # (rc5, A3) nothing was on and Pause holds nothing: said, rather than a switch that springs back to off
-            raise ServiceValidationError("None of this function's automations is on, so there is nothing to pause")
-        if res["not"]:
-            names = ", ".join(self.reader.name_of(x) for x in res["not"][:3]) + (" …" if len(res["not"]) > 3 else "")
-            raise HomeAssistantError(f"{len(res['not'])} of the automations didn't turn {'off' if on else 'on'}: {names}")
+        """The board's Pause (on) or Resume (off), asked from Home Assistant (pause_function below)."""
+        await pause_function(self.hass, self._board(), label, on, context)
 
     async def take_snapshot(self, context: Context | None, name: str = "", desc: str = "") -> dict[str, Any]:
         """A snapshot of the whole home (snapshot below)."""
@@ -524,6 +508,44 @@ class Hub:
             model="Board",
             configuration_url=f"homeassistant://{PANEL_URL}",
         )
+
+
+async def pause_function(hass: HomeAssistant, board: Any, label: str, on: bool, context: Context | None) -> dict[str, Any]:
+    """The board's Pause (on) or Resume (off), asked from Home Assistant: by a function's Pause switch, or by the
+    pause and resume actions (which work with the entities turned off too). Anyone signed in may, in either mode.
+    → {done: turned off (or on) now, held: what Pause holds after}. An error when there was nothing to pause, or
+    some of them didn't switch (what did is remembered all the same)."""
+    sw = board.switch
+    await sw.started()
+    by = await asker(hass, context, admin=False)
+    res = await (sw.pause if on else sw.resume)(label, by=by, context=context)
+    if board.hub is not None:
+        board.hub.refresh()
+    now = sw.paused_now(label)
+    held = [*now["off"], *now["na"]]
+    if on and not res["off"] and not res["not"] and not held:
+        # (rc5, A3) nothing was on and Pause holds nothing: said, rather than a switch that springs back to off
+        raise ServiceValidationError("None of this function's automations is on, so there is nothing to pause")
+    if res["not"]:
+        names = ", ".join(board.reader.name_of(x) for x in res["not"][:3]) + (" …" if len(res["not"]) > 3 else "")
+        raise HomeAssistantError(f"{len(res['not'])} of the automations didn't turn {'off' if on else 'on'}: {names}")
+    return {"done": list(res["off" if on else "on"]), "held": held}
+
+
+async def go_back_function(hass: HomeAssistant, board: Any, label: str, context: Context | None) -> dict[str, Any]:
+    """What the function was before its last switch, made active again: by its Go back button or the go_back action.
+    An administrator or an automation, in Full manager; whole or refused, as any switch from Home Assistant."""
+    sw = board.switch
+    await sw.started()
+    by = await asker(hass, context)
+    res = await sw.go_back(label, by=by, context=context)
+    if board.hub is not None:
+        board.hub.soon()
+    if not res.get("ok"):
+        raise HomeAssistantError(failed_text(res))
+    if res.get("warning"):
+        raise HomeAssistantError(res["warning"])
+    return res
 
 
 async def asker(hass: HomeAssistant, context: Context | None, *, admin: bool = True) -> str:
