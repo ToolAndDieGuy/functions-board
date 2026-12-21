@@ -654,7 +654,7 @@ export const versionsPart = {
         added_moved: () => [n, T('ver_added_moved')], added_relabelled: () => [n, T('ver_added_relabelled')], added_edited: () => [n, T('ver_added_edited')],
         added_shared_now: () => [n, T('ver_added_shared_now', { why: this._verWhy(d.shared) })],
         onoff_fail: () => [T('ver_onoff_fail', { e }), ''], value_fail: () => [n, T('ver_value_fail', { e })], reg_fail: () => [n, T('ver_reg_fail', { e })],
-        checks_fail: () => [T('ver_checks_fail', { e }), ''], layout_left: () => [T('ver_layout_left'), ''],
+        checks_fail: () => [T('ver_checks_fail', { e }), ''], checks_left: () => [T('ver_checks_left'), ''], layout_left: () => [T('ver_layout_left'), ''],
       }[r.code];
       const [name, why] = say ? say() : [n || r.key, e];
       return Object.assign({}, r, { name, why }, !say && Array.isArray(d.needs) ? { needs: d.needs } : {});

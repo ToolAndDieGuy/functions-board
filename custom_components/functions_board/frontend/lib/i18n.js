@@ -2579,6 +2579,7 @@ export const STR = {
     ver_added_edited: 'was edited since it was reviewed, so it was left',
     ver_added_shared_now: 'is used elsewhere now ({why}), so it was left',
     ver_layout_left: 'The board\'s layout was changed since this was reviewed, so it was left as it is now',
+    ver_checks_left: 'The saved checks were changed since this was reviewed, so they were left as they are now',
     ver_yaml_lost: '{name} is set up in YAML and isn\'t there under its ID any more ({id} is something else\'s now, or nothing\'s), so nothing was done to it',
     ver_verify_switch: 'isn\'t on or off as the version has it',
     snap_rs_manual: 'Not put back here',

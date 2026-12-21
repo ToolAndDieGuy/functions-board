@@ -140,12 +140,18 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
                 "refused": None,
             }
         plan = await board.switch.plan(label, version["id"])
+        # (rc3, C08) what the switch itself would refuse for besides the plan's own: the mode, and room for the
+        # automatic save and for the copies of what it would delete
+        no = await board.switch.preflight(label, plan, extra=data.get("not_in_version"))
+        refused = [board.switch.refusal_text(plan, plan["refuse"])] if plan["refuse"] else []
+        if no is not None:
+            refused.append(str(no))
         return {
             "function": label,
             "version": version["name"],
             "would": would(plan, data.get("not_in_version")),
             "auto_save": f'Auto-save {plan["auto_n"]}, before "{version["name"]}"' if plan.get("auto_n") else None,
-            "refused": board.switch.refusal_text(plan, plan["refuse"]) if plan["refuse"] else None,
+            "refused": "; ".join(refused) or None,
             "nodered_flows": ((plan.get("warn") or {}).get("nodered") or {}).get("flows") or [],
             "blueprints_changed": (plan.get("warn") or {}).get("blueprints") or [],
         }

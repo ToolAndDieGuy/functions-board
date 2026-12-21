@@ -55,9 +55,10 @@ reviews it:
 
 - **Whole or refused.** If anything would stop part of it, nothing is changed, and the reason is shown: a piece set
   up in YAML that differs from the version, a device the version's steps use that is gone (pick its replacement once
-  on the board), an entity ID that something else has now (a light of the function's, too, deleted and its entity ID
-  given to a new one: the version's steps would point at the new one), two things answering to one saved piece, no
-  room to keep a copy of what it would delete, or something that couldn't be read.
+  on the board), an entity ID that something else has now (a light of the function's, too, deleted or renamed and
+  its entity ID given to a new one: the version's steps would point at the new one), a step naming a light renamed
+  since (it would point at nothing), two things answering to one saved piece, no room to keep a copy of what it
+  would delete (by their size, not only how many), or something that couldn't be read.
 - **What the version doesn't have** gets the function's own setting: **Park** unless you set otherwise on the board.
   What's shared with another function, or used outside this one, only leaves the function.
 - **What's there now is saved first** as `Auto-save N, before "name"` when it isn't a saved version already (which
@@ -179,7 +180,8 @@ The answer: what it would write, make again, put back in, turn on and off, and s
 split as it would be carried out (`park`, `take_out`, `delete`: what can't come back whole from a copy is parked
 instead of deleted, and what isn't an automation, script, scene or helper only leaves); what would only leave the
 function because it's shared; pieces set up in YAML (left as they are); `refused`, the reason it would be refused, or
-none; the Node-RED flows it wouldn't switch and the blueprints changed since. With `on_off_only`, only `turn_on`,
+none, which includes what the switch itself checks before it starts (the mode, room for the auto-save, room for
+the copies of what it would delete); the Node-RED flows it wouldn't switch and the blueprints changed since. With `on_off_only`, only `turn_on`,
 `turn_off` and `left_alone` (each with why).
 
 Done, it answers `made_active` (false for `on_off_only`, which never makes a version active), the entity IDs parked

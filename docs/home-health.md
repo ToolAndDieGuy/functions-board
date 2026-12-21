@@ -224,9 +224,10 @@ delete, a parked piece, what was added since a snapshot you put back, anything y
 value, and whether an automation was on. Each copy has:
 
 - **Make it again** (Full manager): made again in Home Assistant from the copy, under the same ID, with what the copy
-  holds. If something is there under its ID again, it isn't put over it. The copy goes only once all of it is back
-  (its value, and an automation off if it was off): if part couldn't be put back, the copy stays and the result says
-  what, and **Make it again** later only does what's left.
+  holds. If something is there under its ID again, it isn't put over it. Its value, and an automation on or off as
+  it was, are set once Home Assistant has loaded what it made (it waits a few seconds for that). The copy goes only
+  once all of it is back: if part couldn't be put back, the copy stays and the result says what, and **Make it
+  again** later only does what's left.
 - **Throw away**: the copy is let go. It can't be made again after that.
 
 Copies are never thrown away by themselves. There is room for 500 of them, 10 MB in all; when it is full, the board

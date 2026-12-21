@@ -454,6 +454,12 @@ class Versions:
         self._save_blobs(label)
         return True
 
+    def auto_room(self, label: str, keep: set[str] | None = None) -> bool:
+        """(rc3, C08) Would an automatic save find room among the function's versions (letting go of an automatic one
+        not in `keep`), as `add` decides? Asked before a switch writes anything."""
+        vs = self.by_label.get(label, [])
+        return len(vs) < MAX_VERSIONS or any(v.get("auto") and v["id"] not in (keep or set()) for v in vs)
+
     async def set_active(self, label: str, vid: str | None, print_: str = "", prev: str | None = None) -> bool | None:
         """Note which version the function was last made from (vid None: none); None when it couldn't be written.
         Under the list's lock (0.37.1): a save in hand writes the list it began with, and a note made beside it would be

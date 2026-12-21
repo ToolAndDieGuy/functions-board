@@ -12196,6 +12196,22 @@ test('0.38.0rc2 Pause remembers who each automation was, and Resume never turns 
   const st = (k) => el(page, (b, x) => b._hass.states[x].state, k);
   await until(async () => ((await st(autos[1])) === 'on' ? true : null), 8000).catch(() => null);
   check('0.38.0rc2 Resume turns back on the same automations, never the one that took an entity id since', (await st(a)) === 'off' && (await Promise.all(autos.slice(1).map(st))).every((x) => x === 'on'), await Promise.all(autos.map(st)));
+  // (0.38.0rc3, C07) the replacement turned on and paused afresh is remembered as itself, so Resume turns it back on
+  await fake.setState(a, 'on', await el(page, (b, x) => b._hass.states[x].attributes, a));
+  await until(async () => ((await st(a)) === 'on' ? true : null), 8000).catch(() => null);
+  await el(page, (b) => b._onDo('pause'));
+  // ... and replaced once more while paused, the new one on: Pause again remembers the new one, not the one it had
+  fake.entities.set(a, Object.assign({}, fake.entities.get(a), { unique_id: 'fb_rc3_third', id: 'fbrc3third' }));
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await fake.setState(a, 'on', await el(page, (b, x) => b._hass.states[x].attributes, a));
+  await until(async () => ((await st(a)) === 'on' ? true : null), 8000).catch(() => null);
+  await el(page, (b) => b._onDo('pause'));
+  const L2 = await el(page, (b, l) => b._layout(l), lid);
+  check('0.38.0rc3 a fresh Pause keeps who it turns off now, not who had that entity id before', !!L2.pausedIds && L2.pausedIds[a] === 'fb_rc3_third', L2.pausedIds);
+  await el(page, (b) => b._onDo('back'));
+  await until(async () => ((await st(a)) === 'on' ? true : null), 8000).catch(() => null);
+  check('0.38.0rc3 ... and Resume turns that one back on', (await st(a)) === 'on', await st(a));
   await ctx.close();
 });
 
