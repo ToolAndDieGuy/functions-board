@@ -359,7 +359,7 @@ class Anonymiser:
         if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):
             return "[redacted]"
         if isinstance(v, dict):
-            if key in ("layouts", "revs", "versions", "checks"):
+            if key in ("layouts", "revs", "versions", "checks", "switches"):
                 return {self._stand_in(k, "label") if isinstance(k, str) and k else k: self.value(x, None, depth + 1) for k, x in v.items()}
             # (0.38.0) a piece as a version keeps it
             if isinstance(v.get("dom"), str) and ("cfg" in v or "reg" in v or v.get("yaml") is True):
@@ -371,7 +371,7 @@ class Anonymiser:
             # (0.38.0) what a version keeps of a piece's voice names, and of the Node-RED flows it leans on: names
             if key in ("aliases", "flows") and v and all(isinstance(x, str) for x in v):
                 return [self._stand_in(x, "name") if x else x for x in v]
-            child_key = None if key in ("layouts", "revs", "versions", "checks") else key
+            child_key = None if key in ("layouts", "revs", "versions", "checks", "switches") else key
             return [self.value(x, child_key, depth + 1) for x in v]
         if key and key.lower() in REDACTED_KEYS and not isinstance(v, (dict, list)):
             if v is None or isinstance(v, bool):
@@ -397,6 +397,22 @@ class Anonymiser:
         """Compile regex and anonymise a diagnostics tree (safe to run in an executor thread)."""
         self._ensure_re()
         return self.value(v)
+
+
+ENGINE_LOG_KEPT = 100
+
+
+def _engine(board: Any) -> dict[str, Any] | None:
+    gw, sw = getattr(board, "gateway", None), getattr(board, "switch", None)
+    if gw is None:
+        return None
+    log = [{k: e[k] for k in ("at", "kind", "level", "ok", "error") if k in e} for e in list(gw.log)[-ENGINE_LOG_KEPT:]]
+    last = getattr(sw, "last", None) or {}
+    switches = {
+        label: {k: v for k, v in (("at", x.get("at")), ("ok", x.get("ok")), ("active", bool(x.get("active"))), ("onoff_only", bool(x.get("onoff_only"))), ("failed", x.get("failed"))) if v is not None}
+        for label, x in last.items() if isinstance(label, str) and isinstance(x, dict)
+    }
+    return {"log": log, "switches": switches}
 
 
 async def async_build(
@@ -436,6 +452,9 @@ async def async_build(
         "template_watch": board.tplwatch.counts() if board.tplwatch else None,
         # (0.38.0) what the engine deleted and kept (kept.py): how many copies and how big, never what
         "kept": board.kept.counts() if getattr(board, "kept", None) else None,
+        # (0.38.0rc6) what the engine did, for an issue report: the last of its operations (what kind, allowed or
+        # refused, and why, never on what) and each function's last switch (how it went, never which version or who)
+        "engine": _engine(board),
     }
     if label is not None:
         out["function"] = label
@@ -458,7 +477,7 @@ async def async_build(
         raw_fns = data.get("functions")
         raw_lays = data.get("layouts")
         # (whatever the store holds: functions_board/set takes any data, so only strings are labels)
-        found: list[Any] = [*(raw_lays if isinstance(raw_lays, dict) else ()), *(raw_fns if isinstance(raw_fns, list) else ()), *board.revs, *(versions.by_label if versions else ()), *(checks.by_label if checks else ()), label]
+        found: list[Any] = [*(raw_lays if isinstance(raw_lays, dict) else ()), *(raw_fns if isinstance(raw_fns, list) else ()), *board.revs, *(versions.by_label if versions else ()), *(checks.by_label if checks else ()), *((getattr(board.switch, "last", None) or {}) if board.switch is not None else ()), label]
         labels = {x for x in found if isinstance(x, str) and x}
         anonymiser = Anonymiser(hass, await hass.auth.async_get_users(), labels)
         out = await hass.async_add_executor_job(anonymiser.anonymise, out)

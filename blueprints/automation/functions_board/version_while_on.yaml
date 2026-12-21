@@ -1,0 +1,64 @@
+blueprint:
+  name: "Functions Board: a version while something is on"
+  description: >-
+    Makes one saved version of a function active while an entity is on, and another while it is off: a schedule
+    helper (summer and winter, weekday and weekend), a workday sensor, a guest-mode toggle. Each switch is whole or
+    refused, as from the function's Version entity, and what was there is saved first. With "Only turn automations
+    on and off" nothing else changes: no auto-save, and the version isn't noted as active.
+
+    The integration must be in Full manager mode (unless only on and off are turned).
+  domain: automation
+  source_url: https://github.com/ToolAndDieGuy/functions-board/blob/main/blueprints/automation/functions_board/version_while_on.yaml
+  input:
+    function:
+      name: Function
+      description: The function to switch (its label).
+      selector:
+        label: {}
+    entity:
+      name: While this is on
+      description: A schedule, a toggle, a workday sensor or anything else that is on or off.
+      selector:
+        entity:
+          filter:
+            - domain: [schedule, input_boolean, binary_sensor, switch]
+    version_on:
+      name: Version while it is on
+      description: The saved version's name (or its id).
+      selector:
+        text: {}
+    version_off:
+      name: Version while it is off
+      description: The saved version's name (or its id).
+      selector:
+        text: {}
+    on_off_only:
+      name: Only turn automations on and off
+      description: Turn the function's automations on and off as each version has them, and change nothing else.
+      default: false
+      selector:
+        boolean: {}
+
+mode: queued
+max: 3
+
+variables:
+  version_on: !input version_on
+  version_off: !input version_off
+
+triggers:
+  - trigger: state
+    entity_id: !input entity
+    to: "on"
+    id: "on"
+  - trigger: state
+    entity_id: !input entity
+    to: "off"
+    id: "off"
+
+actions:
+  - action: functions_board.make_version_active
+    data:
+      function: !input function
+      version: "{{ version_on if trigger.id == 'on' else version_off }}"
+      on_off_only: !input on_off_only

@@ -24,7 +24,7 @@ Under **Settings → Devices & services → Functions Board** each function has 
 | **Missing references** | binary sensor | On when something its automations or scripts use is gone. (Its entity ID ends `_problem`.) | |
 | **Changed since saved** | binary sensor | On when it differs from the version it was last made from. | |
 | **Last run** | sensor | When an automation or script of it last ran, and which. | |
-| **Parked** | sensor | How many of its pieces are parked, and which. | |
+| **Parked** | sensor | How many of its pieces are parked, and which. Under Diagnostic. | |
 | **Changes** | event | What happened to it, as it happens: see [Changes](#changes). | |
 | **Automations on** | sensor | How many of its automations are on. Off to start. | |
 | **Running** | binary sensor | On while an automation or script of it is running. Off to start. | |
@@ -271,6 +271,12 @@ If some of them didn't turn off or on, it's an error naming them; the ones that 
 `dry_run: true` it changes nothing and answers with the version it would go back to and what that would do, in the
 shape of [Make a version active](#make-a-version-active)'s dry run. Done, it answers the `version` and `version_id`
 it went back to, `made_active`, and what it parked or deleted. With nothing to go back to it is refused.
+
+### Blueprints
+
+Five [blueprints](blueprints.md) use these actions and entities without writing an automation: a version while
+something is on, pause functions while something is on, home and away, tell me when a switch fails or something
+goes missing, and a snapshot every night.
 
 ## Who may
 
