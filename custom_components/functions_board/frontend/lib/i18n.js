@@ -377,7 +377,7 @@ export const STR = {
     resume_2: 'Resume',
     pause: 'Pause',
     n_automations: { one: '{n} automation', other: '{n} automations' },
-    turn_back_on_the_that: 'Turn back on the {count} that were on when you paused',
+    turn_back_on_the_that: 'End the pause: turns on {count}.',
     turn_off_the_that_are: 'Turn off the {on} that are on now and stop their runs; Resume turns only those back on',
     turn_on_2: 'Turn on {count}? Paused by {by}',
     resume: 'Resume {name}',

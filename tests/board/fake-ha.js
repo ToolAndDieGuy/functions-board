@@ -212,6 +212,10 @@ class FakeHA {
     await this.emit('entity_registry_updated', { action: 'update', entity_id: entityId, changes: { created_at: e.created_at } });
   }
   // as the integration does (__init__.py notify): to functions_board/subscribe only, no event on the bus
+  // (0.38.0rc11) a pause from Home Assistant: a hold taken (an automation's, or a person's) or let go of; and the Pause switch
+  async hold(label, hold, on = true) { const E = this._engine || (this._engine = new Engine(this)); E.seen(); if (on) E.take(label, hold); else E.release(label, hold); await E.reconcile(); }
+  async onoff(label, what) { const E = this._engine || (this._engine = new Engine(this)); return E.onoff({ label, what }); }
+
   async notifyStore(change) { await this._deliver((m) => m.type === 'functions_board/subscribe', change); }
 
   // Wait until the board has asked nothing for `quiet` ms (it has finished what the last change set off): the
@@ -234,6 +238,8 @@ class FakeHA {
     this.states.set(id, s);
     const tell = async () => { await this.push(); await this.emit('state_changed', { entity_id: id, old_state: old || null, new_state: s }); };
     if (lag) setTimeout(() => tell().catch(() => {}), lag); else await tell();
+    // (0.38.0rc11) one switched by hand while a pause holds it: the integration hears it, and tells every board
+    if (id.startsWith('automation.') && this._engine && !this._engine.facts.own && this._engine.seen()) await this.notifyStore({ what: 'pause' });
   }
   async removeState(id) { this.states.delete(id); await this.push(); }
 
@@ -375,7 +381,7 @@ class FakeHA {
     if (this.answers && Object.prototype.hasOwnProperty.call(this.answers, m.type)) { const a = this.answers[m.type]; return clone(typeof a === 'function' ? await a(m) : a); }
     // (0.38.0) the integration's engine: a function read as a version, saved, planned, made active and read back;
     // what is parked and what is kept (fake-engine.js)
-    if (/^functions_board\/(version_(now|save|overwrite|plan|apply|check|settings)|parked(_back|_delete)?|kept(_get|_drop|_restore)?|yaml_copy|item_delete|fn_onoff(_check|_back)?)$/.test(m.type)) return clone(await engine(this, m));
+    if (/^functions_board\/(version_(now|save|overwrite|plan|apply|check|settings)|parked(_back|_delete)?|kept(_get|_drop|_restore)?|yaml_copy|item_delete|pause_state|fn_onoff(_check|_back)?)$/.test(m.type)) return clone(await engine(this, m));
     // (0.38.0, step 2) Snapshots' Put back, planned and carried out by the integration (fake-putback.js)
     if (/^functions_board\/snapshot_(plan|apply|check)$/.test(m.type)) return clone(await putback(this, m));
     switch (m.type) {

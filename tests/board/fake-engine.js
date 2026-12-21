@@ -417,22 +417,62 @@ class Engine {
     this.f.kept = (this.f.kept || []).filter((r) => !(r.cause === 'yaml' && r.entity_id === k)).concat([rec]);
     return { kept: rec.id, name: rec.name, id: cid };
   }
+  async restoreKept(kid, ids = {}) {
+    const rec = (this.f.kept || []).find((r) => r.id === kid);
+    if (!rec) throw HAError('not_found', 'No such copy');
+    if (rec.kind === 'entry') throw HAError('manual', 'A helper set up through a form can\'t be made again here: its settings are in the copy, to set it up again in Home Assistant');
+    const it = rec.item, d = it.dom;
+    // (still running from YAML: making it again would be two under one id)
+    if (rec.kind !== 'helper' && rec.entity_id && !(await this.stored(d, it.id)) && await this.liveCfg(d, rec.entity_id)) throw HAError('yaml_there', 'It is still set up in YAML: take it out of your YAML file and reload, then make it again from the copy');
+    if (rec.kind === 'helper' ? await this.helper(d, it.id) : await this.stored(d, it.id)) throw HAError('taken', 'Something is there under its id again, so the copy wasn\'t put over it');
+    let uid = it.id;
+    if (rec.kind === 'helper') uid = String((await this.call('ws', Object.assign({ type: d + '/create' }, it.cfg))).id);
+    else await this.call('api', { method: 'POST', path: `config/${d}/config/${encodeURIComponent(it.id)}`, body: it.cfg });
+    const e = this.ents().find((x) => dom(x.entity_id) === d && String(x.unique_id) === String(uid));
+    let id = e ? e.entity_id : null;
+    if (id && rec.entity_id && id !== rec.entity_id && !this.has(rec.entity_id)) { await this.f.ws({ type: 'config/entity_registry/update', entity_id: id, new_entity_id: rec.entity_id }); id = rec.entity_id; }
+    // (its labels and categories: one made again under a new id since, the new one; one that is gone, left off)
+    const cats = Object.fromEntries(Object.entries((rec.entity && rec.entity.categories) || {}).map(([sc, c]) => [sc, ids[c] || c]).filter(([sc, c]) => (this.f.categories[sc] || []).some((x) => x.category_id === c)));
+    // (its settings refused: it is back all the same, said in a row, and the copy stays kept, as the integration does)
+    const rows = [];
+    if (id && rec.entity) await this.call('ws', Object.assign({ type: 'config/entity_registry/update', entity_id: id, name: rec.entity.name || null, icon: rec.entity.icon || null, area_id: rec.entity.area_id || null, labels: (rec.entity.labels || []).map((l) => ids[l] || l).filter((l) => this.f.labels.some((x) => x.label_id === l)) }, Object.keys(cats).length ? { categories: cats } : {})).catch((e) => { rows.push({ key: 'entity:' + id, name: rec.name, kind: 'entity', state: 'not', why: (e && e.message) || String(e), code: (e && e.code) || null, note: '', needs: [], id: null, now: null }); });
+    if (id && rec.state && VALUES.has(d)) await this.f.setState(id, rec.state.state, (this.f.states.get(id) || {}).attributes);
+    // (0.38.0rc11: on or off as it was is a decision; held by a pause, it waits)
+    if (id && d === 'automation' && typeof rec.on === 'boolean') await this.decided(rec.label || '', { [id]: rec.on }, false);
+    if (id && !rows.length) this.f.kept = this.f.kept.filter((r) => r.id !== kid);
+    return { ok: !!id && !rows.length, entity_id: id, was: rec.entity_id, rows, notes: [] };
+  }
   // ---- (0.38.0rc11) a pause (the integration's pause.py): who holds each function, what each held automation should be
   // once nothing holds it, and what was turned on by hand meanwhile; everything else is worked out, and reconcile() is
   // the only thing that switches. No tokens' worth of difference is left out: Undo lets go of the taking it recorded.
-  get facts() { return (this.f.pauses = this.f.pauses || { holds: {}, wants: {}, exempt: [], gen: {}, own: false }); }
+  get facts() { return (this.f.pauses = this.f.pauses || { holds: {}, wants: {}, exempt: [], gen: {}, own: 0 }); }
   ops() { return (this.f.onOps = this.f.onOps || new Map()); }
   rid(id) { const e = this.ent(id); return e ? e.id || e.platform + ':' + e.unique_id : ''; }
   byRid(rid) { return this.ents().find((e) => dom(e.entity_id) === 'automation' && this.rid(e.entity_id) === rid) || null; }
   autos(label) { return this.ents().filter((e) => dom(e.entity_id) === 'automation' && !e.disabled_by && (e.labels || []).includes(label)).map((e) => e.entity_id).sort(); }
   holds(label) { return Object.keys(this.facts.holds[label] || {}); }
   masked(id) { const e = this.ent(id); return e && !e.disabled_by ? Object.keys(this.facts.holds).filter((l) => this.holds(l).length && this.f.labels.some((x) => x.label_id === l) && (e.labels || []).includes(l)) : []; }
-  // a held one that is on was turned on by hand (the integration hears it; here it is seen when next looked at)
-  seen() { const F = this.facts; Object.keys(F.holds).forEach((l) => this.autos(l).forEach((id) => { const r = this.rid(id); if (r in F.wants && this.isOn(id) === true && !F.exempt.includes(r)) { F.exempt.push(r); F.wants[r] = true; F.gen[r] = (F.gen[r] || 0) + 1; } })); }
+  // a held one that is on was turned on by hand; one of those off again, turned off by hand (fake-ha.js asks at every
+  // automation switched, as the integration listens). True when that changed the facts
+  seen() {
+    const F = this.facts;
+    let n = 0;
+    Object.keys(F.holds).forEach((l) => this.autos(l).forEach((id) => {
+      const r = this.rid(id), on = this.isOn(id), ex = F.exempt.includes(r);
+      if (!(r in F.wants) || on == null || on === ex) return;
+      F.exempt = on ? F.exempt.concat([r]) : F.exempt.filter((x) => x !== r);
+      F.wants[r] = on; F.gen[r] = (F.gen[r] || 0) + 1; n++;
+    }));
+    return n > 0;
+  }
   take(label, hold) { const F = this.facts; this.autos(label).forEach((id) => { const r = this.rid(id); if (!(r in F.wants)) F.wants[r] = this.isOn(id); }); const h = (F.holds[label] = F.holds[label] || {}); return (h[hold] = h[hold] || crypto.randomBytes(6).toString('hex')); }
   release(label, hold, token) { const h = this.facts.holds[label] || {}, out = (hold == null ? Object.keys(h) : h[hold] && (!token || h[hold] === token) ? [hold] : []).map((k) => { const t = h[k]; delete h[k]; return [k, t]; }); if (!Object.keys(h).length) delete this.facts.holds[label]; return out; }
   decide(id, on) { const F = this.facts, r = this.rid(id); F.wants[r] = on; if (!on) F.exempt = F.exempt.filter((x) => x !== r); return (F.gen[r] = (F.gen[r] || 0) + 1); }
   async reconcile() {
+    this.facts.own = (this.facts.own || 0) + 1;
+    try { return await this._reconcile(); } finally { this.facts.own--; }
+  }
+  async _reconcile() {
     const F = this.facts, out = { on: [], off: [], failed: [], pending: [], why: null };
     Object.keys(F.holds).forEach((l) => this.autos(l).forEach((id) => { const r = this.rid(id); if (F.wants[r] == null) F.wants[r] = this.isOn(id); }));
     const rows = [...new Set(Object.keys(F.wants).map((r) => (this.byRid(r) || {}).entity_id).filter(Boolean))].map((id) => { const r = this.rid(id), held = this.masked(id).length && !F.exempt.includes(r); return { id, should: held ? false : F.wants[r] }; });
