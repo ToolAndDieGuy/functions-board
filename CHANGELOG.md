@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The answer of making a version active says what waits: `waiting_for_resume`, `paused_by` and `held_elsewhere`. The
+  resume action's answer says what it let go and why (`let_go`).
+
+### Changed
+
+- **A whole switch that would load an automation turned on while the function is paused is refused**, from Home
+  Assistant, before anything is written (one made again, a config with `initial_state: true`, one switched back on in
+  Home Assistant's settings): it could run before being turned off again. Resume first, or make the version active
+  from the board. Its dry run says so.
+- **One automation in two functions** isn't turned on by one function's version, Resume or Undo while the other's
+  pause holds it: it waits for the other's Resume.
+- The Blueprints page shows what each blueprint is for first, the rest under **More about it**.
+
+### Fixed
+
+- A version with everything off, made active from Home Assistant while a maintenance switch holds the pause, no
+  longer ends that hold: the function stays paused with nothing waiting (the Pause switch on, who holds it said, the
+  board's Resume and the Home card too), so the next version's on waits for maintenance's Resume.
+- An old Undo or Redo on the board lets go only of the hold it recorded, never a pause taken again since under the
+  same name (by hand, or by a blueprint).
+- An Undo of Pause that leaves an unavailable automation for another hold passes it to that hold, rather than
+  keeping a person's pause no one asked for.
+- A paused automation renamed since is turned on by Resume where it is now.
+
 ## 0.38.0rc9 (2026-12-21)
 
 ### Added

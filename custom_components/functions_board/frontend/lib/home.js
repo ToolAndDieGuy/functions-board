@@ -18,8 +18,10 @@ export const HOME_TAGS = ['problem', 'check', 'paused', 'off'];
 // offered for those, but the function isn't called paused.
 // (0.37.2, N46) isOn(id): true, false, or null when it is neither on nor off (unavailable, unknown, gone): such a one
 // says nothing either way and is left out.
-export function homePaused(list, isOn) {
+export function homePaused(list, isOn, holds) {
   const known = Array.isArray(list) ? list.filter((id) => isOn(id) != null) : [];
+  // (0.38.0rc10) someone holds the pause, with nothing listed too (a version from Home Assistant turned all of it off)
+  if (Array.isArray(holds) && holds.length) return known.every((id) => isOn(id) === false);
   return known.length > 0 && known.every((id) => isOn(id) === false);
 }
 
@@ -63,7 +65,7 @@ export function snapOn(snap, liveOf) {
 // being off is no arrangement it defined.
 // → { state: 'on' | 'paused' | 'saved' | 'partly', n, on, off, na,
 //     back: the ones Pause turned off that are still off, toRef: { on: [...], off: [...] } to be as the version, or null }
-export function onState(now, paused, ref) {
+export function onState(now, paused, ref, holds) {
   const all = Object.keys(now || {}), ids = all.filter((k) => now[k] === true || now[k] === false);
   const off = ids.filter((k) => !now[k]), on = ids.length - off.length;
   const back = (Array.isArray(paused) ? paused : []).filter((k) => now && now[k] === false);
@@ -71,7 +73,10 @@ export function onState(now, paused, ref) {
   const toRef = shared.length ? { on: shared.filter((k) => ref[k] && !now[k]), off: shared.filter((k) => !ref[k] && now[k]) } : null;
   const asRef = !!toRef && !toRef.on.length && !toRef.off.length && off.every((k) => k in ref);
   // paused as the Home card says it (homePaused): everything Pause turned off is still off
-  const state = !off.length ? 'on' : back.length && back.length === paused.filter((k) => ids.includes(k)).length ? 'paused' : asRef ? 'saved' : 'partly';
+  // (0.38.0rc10) or held with nothing on again of what it listed (nothing listed too: a version turned it all off)
+  const listed = Array.isArray(paused) ? paused.filter((k) => ids.includes(k)) : [];
+  const held = Array.isArray(holds) && holds.length > 0 && listed.every((k) => now[k] === false);
+  const state = !off.length ? 'on' : held || (back.length && back.length === listed.length) ? 'paused' : asRef ? 'saved' : 'partly';
   // (0.37.3, N04) and how many are new since the version (it doesn't have them): as saved, the membership changed
   return { state, n: ids.length, on, off: off.length, na: all.length - ids.length, back, toRef, added: ref ? ids.filter((k) => !(k in ref)).length : 0 };
 }

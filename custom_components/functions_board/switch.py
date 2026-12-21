@@ -36,7 +36,7 @@ class PauseSwitch(FunctionEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        return bool(self.view.held) if self.view else None
+        return bool(self.view.held or self.view.holding) if self.view else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

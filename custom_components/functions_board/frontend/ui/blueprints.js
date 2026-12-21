@@ -15,6 +15,7 @@ export const blueprintsPart = {
         actions: {
           'bp-open': () => { this._showPage({ page: 'blueprints', parts: [] }); },
           'bp-yaml': (el) => { this._bpYaml(el.dataset.f); },
+          'bp-more': (el) => { this._bpMore(el.dataset.f); },
           'bp-save': (el) => { this._bpSave(el.dataset.f); },
           'bp-import': (el) => { this._bpImport(el.dataset.f); },
         },
@@ -22,19 +23,29 @@ export const blueprintsPart = {
       };
     },
     _bpPage() {
-      if (!this._bp) this._bp = { open: [] };
+      if (!this._bp) this._bp = { open: [], more: [] };
       const cards = BLUEPRINTS.map((b) => {
-        const open = this._bp.open.includes(b.file);
-        const say = b.description.split('\n').filter(Boolean).map((p) => html`<p>${p}</p>`).join('');
+        const open = this._bp.open.includes(b.file), more = this._bp.more.includes(b.file);
+        // (rc10) what it is for, in its first sentence; the rest of its description under More about it, so a phone
+        // shows every blueprint's purpose and its buttons without scrolling past a long one
+        const cut = b.description.search(/\.\s+(?=[A-Z])/), lead = cut > 0 ? b.description.slice(0, cut + 1) : b.description, rest = cut > 0 ? b.description.slice(cut + 1).trim() : '';
+        const say = html`<p>${lead}</p>` + (rest && more ? rest.split('\n').filter(Boolean).map((p) => html`<p>${p}</p>`).join('') : '');
         const acts = [
           btn({ kind: 'secondary', act: 'bp-import', text: T('bp_import'), icon: 'mdi:import', data: { f: b.file }, title: T('bp_import_t') }),
           btn({ kind: 'text', act: 'bp-save', text: T('bp_save'), icon: 'mdi:file-download-outline', data: { f: b.file } }),
           btn({ kind: 'text', act: 'bp-yaml', text: open ? T('bp_yaml_hide') : T('bp_yaml_show'), icon: open ? 'mdi:chevron-up' : 'mdi:code-tags', data: { f: b.file } }),
         ].join('');
-        return section({ key: b.file, title: html`${b.name}`, body: html`<div class="bpsay">${raw(say)}</div><div class="bpacts">${raw(acts)}</div>`
+        const moreBtn = rest ? btn({ kind: 'text', act: 'bp-more', text: more ? T('bp_less') : T('bp_more'), icon: more ? 'mdi:chevron-up' : 'mdi:chevron-down', data: { f: b.file } }).replace('<button ', `<button aria-expanded="${more ? 'true' : 'false'}" `) : '';
+        return section({ key: b.file, title: html`${b.name}`, body: html`<div class="bpsay">${raw(say)}${raw(moreBtn)}</div><div class="bpacts">${raw(acts)}</div>`
           + (open ? html`<pre class="yprev" tabindex="0" role="region" aria-label="${T('bp_yaml_of', { name: b.name })}">${b.text}</pre>` : '') });
       }).join('');
       this._put(this._$.page, page({ cls: 'bplist', title: T('bp_title'), lead: T('bp_lead'), help: 'blueprints', body: cards }));
+    },
+    _bpMore(file) {
+      if (!this._bp || !this._bpOf(file)) return;
+      const o = this._bp.more;
+      this._bp.more = o.includes(file) ? o.filter((f) => f !== file) : o.concat([file]);
+      this._bpPage();
     },
     _bpOf(file) { return BLUEPRINTS.find((b) => b.file === file) || null; },
     _bpYaml(file) {

@@ -2355,8 +2355,10 @@ export class FunctionsBoard extends HTMLElement {
       if (!m) return null;
       const ids = [...m.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key);
       const L = this._layout(m.label), paused = Array.isArray(L.paused) ? L.paused : null;
+      // (0.38.0rc10) who holds the pause (a list from before holds is a person's)
+      const holds = Array.isArray(L.holds) ? L.holds : paused && paused.length ? ['@person'] : [];
       if (!ids.length && !paused) return null;
-      return { ids, total: ids.length, on: ids.filter((id) => this._isOn(id)).length, paused };
+      return { ids, total: ids.length, on: ids.filter((id) => this._isOn(id)).length, paused: paused || [], holds };
     }
     // (0.37.0b8) How many of the open function's automations are off, beside its name, in the words its Home card uses:
     // a count, never "paused" (that word is the board's own Pause, which the toolbar's button says). Only automations
@@ -2380,7 +2382,7 @@ export class FunctionsBoard extends HTMLElement {
       if (ref && ref.snap) ref.on = snapOn(ref.snap, (k, it) => this._liveOf(k, it));
       p.ids.forEach((id) => { if (this._hass.states[id]) now[id] = this._onOff(id); });
       // (ids: the ones on or off, what Pause, Resume and the choices act on; one unavailable is left alone)
-      return Object.assign(onState(now, p.paused, ref && ref.on), { ids: Object.keys(now).filter((k) => now[k] != null), ref, label });
+      return Object.assign(onState(now, p.paused, ref && ref.on, p.holds), { ids: Object.keys(now).filter((k) => now[k] != null), ref, label, holds: p.holds });
     }
     // ... that version, read once it's needed (some are off) and again after a version is saved, made active or deleted
     async _onRefLoad(label) {
@@ -2440,7 +2442,7 @@ export class FunctionsBoard extends HTMLElement {
       b.innerHTML = `<ha-icon icon="${icon}"></ha-icon><span>${mode === 'resume' ? T('resume_2') : mode === 'pause' ? T('pause') : s.on ? T('on_partly') : T('on_none')}</span>`;
       if (mode === 'menu') b.setAttribute('aria-haspopup', 'menu'); else b.removeAttribute('aria-haspopup');
       b.dataset.mode = mode;
-      b.title = mode === 'resume' ? T('turn_back_on_the_that', { count: P('n_automations', s.back.length) })
+      b.title = mode === 'resume' ? (s.back.length ? T('turn_back_on_the_that', { count: P('n_automations', s.back.length) }) : T('end_pause_t')) + ' ' + T('paused_by', { by: this._holdNames(s.holds) })
         : mode === 'menu' ? (s.on ? T('on_partly_t', { on: s.on, n: s.n }) : T('on_none_t'))
           : T('turn_off_the_that_are', { on: P('n_automations', s.on) });
     }
@@ -2482,10 +2484,11 @@ export class FunctionsBoard extends HTMLElement {
       await this._sharedNow(label);
       const kept = this._onStep(r.op, label, text);
       // (rc8, R7-07) what is unavailable stays paused, and a pause an automation held is ended too: both said
-      const waiting = r.waiting || [], released = r.released || [], na = (r.skipped || []).filter((x) => x.why === 'unavailable').map((x) => x.name);
+      const waiting = r.waiting || [], released = r.released || [], na = (r.skipped || []).filter((x) => x.why === 'unavailable').map((x) => x.name), far = r.elsewhere || [];
       // (rc9, R8-08) one the version has that is unavailable is said, as a version not all made
-      const more = [waiting.length ? T('on_waiting', { names: this._onNames(waiting) }) : '', na.length ? T('on_skipped_na', { names: na.slice(0, 3).join(', ') + (na.length > 3 ? ' …' : '') }) : '', released.length ? T('on_released', { names: released.join(', ') }) : ''].filter(Boolean);
-      if (!r.not.length && !waiting.length && !na.length) this._toast([said(r)].concat(more).join(' '));
+      // (rc10, R9-04) what another function's pause holds waits for its Resume
+      const more = [far.length ? T('on_held_elsewhere', { names: far.map((x) => x.name).join(', '), by: [...new Set(far.map((x) => x.by))].join(', ') }) : '', waiting.length ? T('on_waiting', { names: this._onNames(waiting) }) : '', na.length ? T('on_skipped_na', { names: na.slice(0, 3).join(', ') + (na.length > 3 ? ' …' : '') }) : '', released.length ? T('on_released', { names: released.join(', ') }) : ''].filter(Boolean);
+      if (!r.not.length && !waiting.length && !na.length && !far.length) this._toast([said(r)].concat(more).join(' '));
       else this._toast([r.not.length ? this._switchSaid({ n: r.on.length + r.off.length, not: r.not, why: r.why }) : said(r)].concat(more).join(' '), kept ? [{ text: T('undo'), fn: () => this._undoThis(kept) }] : undefined);
       delete this._$.pause.dataset.sig; this._renderPause();
     }
@@ -2510,11 +2513,20 @@ export class FunctionsBoard extends HTMLElement {
       // (rc8, R7-04) nothing switched and some didn't: the step stays where it is, so Undo (or Redo) again tries again
       if (!r.done.length && r.not.length) throw new Error(T('on_back_none', { names: this._onNames(r.not) }));
       // (rc9) another's hold keeps off what this would turn on; what is unavailable waits; all changed since: nothing to do
-      const held = r.held || [], waiting = r.waiting || [];
+      const held = r.held || [], waiting = r.waiting || [], far = r.elsewhere || [];
       const said = [r.changed.length ? T('on_back_left', { names: this._onNames(r.changed) }) : '', r.not.length ? T('on_back_not', { names: this._onNames(r.not) }) : '',
         held.length ? T('on_back_held', { by: (r.held_by || []).join(', '), names: this._onNames(held) }) : '', waiting.length ? T('on_back_waiting', { names: this._onNames(waiting) }) : '',
-        !r.done.length && !r.not.length && !r.changed.length && !held.length && !waiting.length ? T('on_back_nothing') : ''].filter(Boolean);
+        far.length ? T('on_held_elsewhere', { names: far.map((x) => x.name).join(', '), by: [...new Set(far.map((x) => x.by))].join(', ') }) : '',
+        !r.done.length && !r.not.length && !r.changed.length && !held.length && !waiting.length && !far.length ? T('on_back_nothing') : ''].filter(Boolean);
       if (said.length && def.say) def.say(said.join(' '));
+    }
+    // who holds a pause, in words: a person, else an automation by its name (a hold is its config's id), else the hold
+    _holdNames(holds) {
+      return (holds || []).map((h) => {
+        if (h === '@person') return T('a_person');
+        const e = (this._ents || []).find((x) => x.platform === 'automation' && String(x.unique_id) === h);
+        return e ? this._nameOf(e.entity_id) : h;
+      }).join(', ');
     }
     _onNames(ids) { return ids.slice(0, 3).map((id) => this._nameOf(id)).join(', ') + (ids.length > 3 ? ' …' : ''); }
     // ... in words, when it wasn't all of them
@@ -2529,7 +2541,7 @@ export class FunctionsBoard extends HTMLElement {
       if (mode === 'menu') { this._onMenu(b, s); return; }
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
       // (0.37.1) both are _onDo's: one way to switch a function's automations, recorded as what each did
-      if (mode === 'resume') this._twoStep(b, T('turn_on_2', { count: P('n_automations', s.back.length) }), () => this._onDo('back'));
+      if (mode === 'resume') this._twoStep(b, s.back.length ? T('turn_on_2', { count: P('n_automations', s.back.length) }) : T('end_pause_2'), () => this._onDo('back'));
       else this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', s.ids.filter((id) => this._isOn(id)).length) }), () => this._onDo('pause'));
     }
 

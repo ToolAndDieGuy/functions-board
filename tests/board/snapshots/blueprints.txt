@@ -402,9 +402,10 @@ Related, not in this function. Select it to add it."
             section.fbsec data-key="home_away.yaml"
               h4 | Home and away
               div.bpsay
-                p | Puts your functions into their away versions when everyone has left, and back into their home versions when someone is home: a set of saved versions across functions for each, applied together. Functions can also be paused while away and resumed on return.
-                p | Presence is zone.home (away when nobody is in it), a person or a group of people (away when not home), or a toggle or binary sensor (away when off). Each version is made active as from the function's Version entity, with what was there saved first; one that fails doesn't stop the rest (the function's Changes entity says why). The pause is held as this automation's own: coming home never ends a pause a person or another automation (a maintenance switch, say) still holds, and while one does, what a home version turns on waits for its Resume. Run the automation by hand to apply whichever set fits now.
-                p | Full manager mode is needed to make versions active (unless only on and off are turned); pausing works in either mode.
+                p | Puts your functions into their away versions when everyone has left, and back into their home versions when someone is home: a set of saved versions across functions for each, applied together.
+                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="home_away.yaml" type="button"
+                  ha-icon icon="mdi:chevron-down"
+                  span | More about it
               div.bpacts
                 button.fbb.fbb-secondary data-act="bp-import" data-f="home_away.yaml" title="Opens Home Assistant's own import, in a new tab, with this blueprint as it is for the version of the board installed" type="button"
                   ha-icon icon="mdi:import"
@@ -418,7 +419,10 @@ Related, not in this function. Select it to add it."
             section.fbsec data-key="pause_while_on.yaml"
               h4 | Pause functions while something is on
               div.bpsay
-                p | Pauses functions while an entity is on, and resumes them when it is off: a maintenance toggle, a guest mode, a vacation switch. Pause is the board's own: every automation of the function that is on is turned off and remembered, and Resume turns exactly those back on (one turned off for another reason stays off). The pause is held as this automation's own, so turning the entity off never ends a pause a person or another automation still holds. Works in Organize only mode too.
+                p | Pauses functions while an entity is on, and resumes them when it is off: a maintenance toggle, a guest mode, a vacation switch.
+                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="pause_while_on.yaml" type="button"
+                  ha-icon icon="mdi:chevron-down"
+                  span | More about it
               div.bpacts
                 button.fbb.fbb-secondary data-act="bp-import" data-f="pause_while_on.yaml" title="Opens Home Assistant's own import, in a new tab, with this blueprint as it is for the version of the board installed" type="button"
                   ha-icon icon="mdi:import"
@@ -432,8 +436,10 @@ Related, not in this function. Select it to add it."
             section.fbsec data-key="version_while_on.yaml"
               h4 | A version while something is on
               div.bpsay
-                p | Makes one saved version of a function active while an entity is on, and another while it is off: a schedule helper (summer and winter, weekday and weekend), a workday sensor, a guest-mode toggle. Each switch is whole or refused, as from the function's Version entity, and what was there is saved first. With "Only turn automations on and off" nothing else changes: no auto-save, and the version isn't noted as active.
-                p | The integration must be in Full manager mode (unless only on and off are turned).
+                p | Makes one saved version of a function active while an entity is on, and another while it is off: a schedule helper (summer and winter, weekday and weekend), a workday sensor, a guest-mode toggle.
+                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="version_while_on.yaml" type="button"
+                  ha-icon icon="mdi:chevron-down"
+                  span | More about it
               div.bpacts
                 button.fbb.fbb-secondary data-act="bp-import" data-f="version_while_on.yaml" title="Opens Home Assistant's own import, in a new tab, with this blueprint as it is for the version of the board installed" type="button"
                   ha-icon icon="mdi:import"
@@ -447,7 +453,10 @@ Related, not in this function. Select it to add it."
             section.fbsec data-key="tell_me.yaml"
               h4 | Tell me when a switch fails or something goes missing
               div.bpsay
-                p | Tells you when making a version active fails (from the board, a dashboard, a voice command or an automation) and when a function's automations or scripts start using something that is gone. Pick the functions' Changes entities, and their Missing references entities if you want those too. By default it makes a persistent notification; change what it does to send one to your phone. What it does can use the variables title and message.
+                p | Tells you when making a version active fails (from the board, a dashboard, a voice command or an automation) and when a function's automations or scripts start using something that is gone.
+                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="tell_me.yaml" type="button"
+                  ha-icon icon="mdi:chevron-down"
+                  span | More about it
               div.bpacts
                 button.fbb.fbb-secondary data-act="bp-import" data-f="tell_me.yaml" title="Opens Home Assistant's own import, in a new tab, with this blueprint as it is for the version of the board installed" type="button"
                   ha-icon icon="mdi:import"
@@ -461,7 +470,10 @@ Related, not in this function. Select it to add it."
             section.fbsec data-key="nightly_snapshot.yaml"
               h4 | A snapshot every night
               div.bpsay
-                p | Takes a snapshot of the whole home every night: every automation, script, scene and helper the board can change, their labels and registry settings, and the board's own data. The board takes one before each change it makes itself; this one also catches what was changed in Home Assistant's own editors. It is kept with the snapshots taken before a change (the newest few, as set in the board's Snapshots), and a night with nothing changed keeps none. Put one back from the board's Snapshots page.
+                p | Takes a snapshot of the whole home every night: every automation, script, scene and helper the board can change, their labels and registry settings, and the board's own data.
+                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="nightly_snapshot.yaml" type="button"
+                  ha-icon icon="mdi:chevron-down"
+                  span | More about it
               div.bpacts
                 button.fbb.fbb-secondary data-act="bp-import" data-f="nightly_snapshot.yaml" title="Opens Home Assistant's own import, in a new tab, with this blueprint as it is for the version of the board installed" type="button"
                   ha-icon icon="mdi:import"

@@ -89,3 +89,14 @@ check('worth a look alone is no tag (Problems says it on the function\'s page)',
   const wrong = shared.canon.filter((c) => canon(c.v) !== c.expect).concat(shared.behaves.filter((c) => verBehaves(c.cfg) !== c.expect));
   check('0.38.0 the cases shared with the engine: one text for a value, what makes a config behave', wrong.length === 0 && shared.canon.length > 25 && shared.behaves.length >= 5, wrong);
 }
+
+{
+  // (0.38.0rc10, R9-01) a pause someone holds with nothing waiting (a version from Home Assistant turned it all off) is
+  // paused, on the Home card and for the toolbar, until its Resume; one listed and on again is not
+  const isOn = (id) => ({ 'automation.a': false, 'automation.b': false, 'automation.c': true })[id];
+  check('0.38.0rc10 held with nothing listed is paused on the Home card', homePaused([], isOn, ['maintenance']) === true && homePaused(undefined, isOn, ['maintenance']) === true);
+  check('0.38.0rc10 ... held, and one it listed on again, is not', homePaused(['automation.c'], isOn, ['maintenance']) === false);
+  check('0.38.0rc10 ... and no holds: as before', homePaused([], isOn, []) === false);
+  const now = { 'automation.a': false, 'automation.b': false };
+  check('0.38.0rc10 the toolbar: held with nothing listed is paused, so Resume ends it', onState(now, [], null, ['maintenance']).state === 'paused' && onState(now, [], null, []).state !== 'paused');
+}

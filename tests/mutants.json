@@ -8885,7 +8885,7 @@
  {
   "name": "phone: a function with one of its paused automations on again is still called paused (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "paused: homePaused(L && L.paused, (id) => this._onOff(id)),",
+  "find": "paused: homePaused(L && L.paused, (id) => this._onOff(id), L && L.holds),",
   "replace": "paused: !!(L && Array.isArray(L.paused)),",
   "suite": "board-regress",
   "expect": "0.37.0 a function with an automation off is not called paused",
@@ -10336,8 +10336,8 @@
  {
   "name": "pause: paused whenever a Pause is remembered (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "back.length && back.length === paused.filter((k) => ids.includes(k)).length ? 'paused'",
-  "replace": "Array.isArray(paused) && paused.length ? 'paused'",
+  "find": "held || (back.length && back.length === listed.length) ? 'paused'",
+  "replace": "held || (Array.isArray(paused) && paused.length) ? 'paused'",
   "suite": "home",
   "expect": "one turned back on by hand since"
  },
@@ -14954,8 +14954,8 @@
  {
   "name": "switch: Resume turns on what was off before Pause too (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "        back = now[\"off\"]\n        err",
-  "replace": "        back = [x for x in self.automations(label) if self.reader.is_on(x) is False]\n        err",
+  "find": "        back = [x for x in now[\"off\"] if x not in elsewhere]",
+  "replace": "        back = [x for x in self.automations(label) if self.reader.is_on(x) is False]",
   "suite": "backend",
   "expect": "test_pause_is_the_boards_pause"
  },
@@ -15059,8 +15059,8 @@
  {
   "name": "rc2 R02: Resume turns on another automation given a paused one's entity id (0.38.0rc2)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "elif eid in known and known[eid] != e.unique_id:",
-  "replace": "elif False:",
+  "find": "            elif known.get(eid0) and known[eid0] != e.unique_id:",
+  "replace": "            elif False:",
   "suite": "backend",
   "expect": "test_resume_reused_id_given_the_label"
  },
@@ -15395,8 +15395,8 @@
  {
   "name": "rc4 D07: on and off as the version has them isn't looked at again after the configs are written (0.38.0rc4)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            if self.reader.is_on(eid) is it[\"on\"] or (reg_by.get(eid) or {}).get(\"disabled_by\"):\n                continue",
-  "replace": "            if not planned or self.reader.is_on(eid) is it[\"on\"] or (reg_by.get(eid) or {}).get(\"disabled_by\"):\n                continue",
+  "find": "            elif self.reader.is_on(eid) is it[\"on\"]:\n                continue",
+  "replace": "            elif not planned or self.reader.is_on(eid) is it[\"on\"]:\n                continue",
   "suite": "backend",
   "expect": "test_saved_off_rewrite"
  },
@@ -15411,8 +15411,8 @@
  {
   "name": "rc4 D08: a dry run doesn't say who asks, so a copy's size is short by their name (0.38.0rc4)",
   "file": "custom_components/functions_board/services.py",
-  "find": "extra=data.get(\"not_in_version\"), by=by)",
-  "replace": "extra=data.get(\"not_in_version\"))",
+  "find": "extra=data.get(\"not_in_version\"), by=by, attended=False)",
+  "replace": "extra=data.get(\"not_in_version\"), attended=False)",
   "suite": "backend",
   "expect": "test_preview_size"
  },
@@ -15620,7 +15620,7 @@
  {
   "name": "rc5 A3: the Pause switch is on only while everything Pause turned off is still off (0.38.0rc5)",
   "file": "custom_components/functions_board/switch.py",
-  "find": "        return bool(self.view.held) if self.view else None",
+  "find": "        return bool(self.view.held or self.view.holding) if self.view else None",
   "replace": "        return self.view.status == \"paused\" if self.view else None",
   "suite": "backend",
   "expect": "test_pause_is_on_while_it_holds_anything_and_off_again_is_harmless"
@@ -15628,7 +15628,7 @@
  {
   "name": "rc5 A3: Pause with nothing on succeeds and springs back (0.38.0rc5)",
   "file": "custom_components/functions_board/entities.py",
-  "find": "    if on and not res[\"off\"] and not res[\"not\"] and not held:",
+  "find": "    if on and not res[\"off\"] and not res[\"not\"] and not held and not sw.holds(label):",
   "replace": "    if False:",
   "suite": "backend",
   "expect": "test_pause_with_nothing_on_says_so"
@@ -15829,8 +15829,8 @@
  {
   "name": "rc7: Undo of the board's on and off leaves Pause's list (0.38.0rc7)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            if lst != cur[\"list\"] or holds != cur[\"holds\"]:\n                self._set_paused(label, lst, by, ids, holds)",
-  "replace": "            if False:\n                self._set_paused(label, lst, by, ids, holds)",
+  "find": "            if lst != cur[\"list\"] or holds != cur[\"holds\"]:\n                self._set_paused(label, lst, by, ids, holds, back_toks)",
+  "replace": "            if False:\n                self._set_paused(label, lst, by, ids, holds, back_toks)",
   "suite": "backend",
   "expect": "test_pause_by_the_engine_and_back"
  },
@@ -16082,16 +16082,16 @@
  {
   "name": "rc9 R8-01: a whole switch from Home Assistant turns on what a held pause keeps off (0.38.0rc9)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            if defer and it[\"on\"]:\n                waits.append(eid)\n                continue",
-  "replace": "            if False:\n                waits.append(eid)\n                continue",
+  "find": "                waits.append(eid)\n                if self.reader.is_on(eid) is not True:",
+  "replace": "                if self.reader.is_on(eid) is not True:",
   "suite": "backend",
-  "expect": "test_coming_home_to_a_function_maintenance_holds_leaves_it_off"
+  "expect": "test_a_rewrite_that_loads_off_while_paused_is_made_and_waits"
  },
  {
   "name": "rc9 R8-01: on and off only from Home Assistant turns on what a held pause keeps off (0.38.0rc9)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "for ids, svc, want in (([] if held_by else sel[\"on\"], \"turn_on\", True),",
-  "replace": "for ids, svc, want in ((sel[\"on\"], \"turn_on\", True),",
+  "find": "for ids, svc, want in (([] if held_by else on_ids, \"turn_on\", True),",
+  "replace": "for ids, svc, want in ((on_ids, \"turn_on\", True),",
   "suite": "backend",
   "expect": "test_a_version_from_home_assistant_while_paused_waits_for_resume_and_its_dry_run_says_so"
  },
@@ -16241,5 +16241,158 @@
   "suite": "board-regress",
   "only": "0.38.0rc9 the Blueprints page",
   "expect": "0.38.0rc9 Show the YAML shows the blueprint's YAML, and Hide takes it away"
+ },
+ {
+  "name": "rc10 R9-01: a hold ends when nothing is listed (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "hs = list(dict.fromkeys(holds))[:HOLDS_KEPT] if holds is not None else (self.holds(label) if ids else [])",
+  "replace": "hs = (list(dict.fromkeys(holds))[:HOLDS_KEPT] if holds is not None else self.holds(label)) if ids else []",
+  "suite": "backend",
+  "expect": "test_an_all_off_version_keeps_the_hold_and_shows_it"
+ },
+ {
+  "name": "rc10 R9-01: a pause held with nothing listed is ended by another's pause (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "holds = [*cur_holds, hold or PERSON] if listed or cur_holds else []",
+  "replace": "holds = [*cur_holds, hold or PERSON] if listed else []",
+  "suite": "backend",
+  "expect": "test_a_hold_with_nothing_waiting_ends_with_its_resume_and_survives_a_reload"
+ },
+ {
+  "name": "rc10 R9-01: the Pause switch is off while held with nothing listed (0.38.0rc10)",
+  "file": "custom_components/functions_board/switch.py",
+  "find": "return bool(self.view.held or self.view.holding)",
+  "replace": "return bool(self.view.held)",
+  "suite": "backend",
+  "expect": "test_an_all_off_version_keeps_the_hold_and_shows_it"
+ },
+ {
+  "name": "rc10 R9-01: Status isn't paused while held with nothing listed (0.38.0rc10)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "    if held and off and not any(now.get(k) is True for k in paused):",
+  "replace": "    if False:",
+  "suite": "backend",
+  "expect": "test_an_all_off_version_keeps_the_hold_and_shows_it"
+ },
+ {
+  "name": "rc10 R9-01: who holds it isn't said with nothing listed (0.38.0rc10)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "v.held_by = self.switch.hold_names(hs) if v.held or hs else []",
+  "replace": "v.held_by = self.switch.hold_names(hs) if v.held else []",
+  "suite": "backend",
+  "expect": "test_an_all_off_version_keeps_the_hold_and_shows_it"
+ },
+ {
+  "name": "rc10 R9-02: a switch that would load one on while paused is made (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        if not attended and self.holds(label) and (risky := await self._risky_while_held(label, plan)):",
+  "replace": "        if False and (risky := await self._risky_while_held(label, plan)):",
+  "suite": "backend",
+  "expect": "test_a_switch_that_would_load_one_on_while_paused_is_refused_before_anything"
+ },
+ {
+  "name": "rc10 R9-02: a config with initial_state isn't counted as loading on (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "(k in plan[\"write\"] and cfg.get(\"initial_state\") is True)",
+  "replace": "(False)",
+  "suite": "backend",
+  "expect": "test_no_action_runs_while_paused_when_a_version_is_refused"
+ },
+ {
+  "name": "rc10 R9-02: the dry run doesn't ask as Home Assistant would (0.38.0rc10)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "by=by, attended=False)",
+  "replace": "by=by)",
+  "suite": "backend",
+  "expect": "test_a_switch_that_would_load_one_on_while_paused_is_refused_before_anything"
+ },
+ {
+  "name": "rc10 R9-03: an old Undo lets go of any hold of its name (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        mine = {h for h, t in releasing if toks.get(h) == t}",
+  "replace": "        mine = {h for h, t in releasing}",
+  "suite": "backend",
+  "expect": "test_an_old_undo_leaves_a_pause_taken_again_by_hand"
+ },
+ {
+  "name": "rc10 R9-03: pausing again with a hold makes it new (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "toks = {**{k: v for k, v in had.items() if k in hs},",
+  "replace": "toks = {**{k: v for k, v in {}.items() if k in hs},",
+  "suite": "backend",
+  "expect": "test_pausing_again_with_a_hold_it_has_keeps_its_token"
+ },
+ {
+  "name": "rc10 R9-03: an old Redo lets go of a hold taken again (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if not any(h == k and cur[\"tokens\"].get(h) == t for k, t in hold_off)]",
+  "replace": "if h not in [k for k, _t in hold_off]]",
+  "suite": "backend",
+  "expect": "test_an_old_redo_leaves_a_hold_taken_again_by_name"
+ },
+ {
+  "name": "rc10 R9-04: a whole switch turns on what another function's pause holds (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            if it[\"on\"] and (fn := self.held_elsewhere(label, [eid])):",
+  "replace": "            if False and (fn := self.held_elsewhere(label, [eid])):",
+  "suite": "backend",
+  "expect": "test_another_functions_version_leaves_off_what_this_ones_pause_holds"
+ },
+ {
+  "name": "rc10 R9-04: on and off only turns on what another function's pause holds (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        elsewhere = self.held_elsewhere(label, sel[\"on\"])",
+  "replace": "        elsewhere = {}",
+  "suite": "backend",
+  "expect": "test_another_functions_version_leaves_off_what_this_ones_pause_holds"
+ },
+ {
+  "name": "rc10 R9-04: Undo turns on what another function's pause holds (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            elsewhere = self.held_elsewhere(label, [eid for eid, _uid, t in todo if t and eid not in held])",
+  "replace": "            elsewhere = {}",
+  "suite": "backend",
+  "expect": "test_resume_and_undo_leave_off_what_another_functions_pause_holds"
+ },
+ {
+  "name": "rc10 R9-05: an Undo keeps its own hold while another holds what waits (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            if whole or others or not lst:",
+  "replace": "            if whole or not lst:",
+  "suite": "backend",
+  "expect": "test_an_undo_passes_what_waits_to_the_hold_that_is_left"
+ },
+ {
+  "name": "rc10 R9-06: a paused automation renamed isn't followed (0.38.0rc10)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        now = reg.async_get_entity_id(\"automation\", \"automation\", str(uid))\n        return now if now and now != eid else None",
+  "replace": "        return None",
+  "suite": "backend",
+  "expect": "test_a_paused_automation_renamed_is_resumed_where_it_is"
+ },
+ {
+  "name": "rc10 R9-01: the toolbar isn't paused while held with nothing listed (0.38.0rc10)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "held || (back.length && back.length === listed.length) ? 'paused'",
+  "replace": "(back.length && back.length === listed.length) ? 'paused'",
+  "suite": "home",
+  "expect": "0.38.0rc10 the toolbar: held with nothing listed is paused, so Resume ends it"
+ },
+ {
+  "name": "rc10 R9-01: the Home card isn't paused while held with nothing listed (0.38.0rc10)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  if (Array.isArray(holds) && holds.length) return known.every((id) => isOn(id) === false);\n",
+  "replace": "",
+  "suite": "home",
+  "expect": "0.38.0rc10 held with nothing listed is paused on the Home card"
+ },
+ {
+  "name": "rc10 blueprints: More about it shows nothing more (0.38.0rc10)",
+  "file": "custom_components/functions_board/frontend/ui/blueprints.js",
+  "find": "(rest && more ? rest.split",
+  "replace": "(false ? rest.split",
+  "suite": "board-regress",
+  "only": "0.38.0rc9 the Blueprints page",
+  "expect": "0.38.0rc10 each blueprint shows its purpose, and More about it shows the rest of what it does"
  }
 ]

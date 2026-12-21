@@ -34,7 +34,7 @@ export const homePart = {
       return {
         label: lid, name: l.name || lid, icon: l.icon || 'mdi:puzzle-outline', color: l.color,
         what: [this._countText(mem.map((e) => e.entity_id)), devs ? P('n_devices', devs) : ''].filter(Boolean).join(' · '),
-        probs: this._probCount(lid), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: homePaused(L && L.paused, (id) => this._onOff(id)), autos: autos.n, off: autos.off, na: autos.na,
+        probs: this._probCount(lid), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: homePaused(L && L.paused, (id) => this._onOff(id), L && L.holds), autos: autos.n, off: autos.off, na: autos.na,
         ran: runs.length ? Math.max(...runs) : null, checks: this._checksOf(lid).length,
       };
     },
