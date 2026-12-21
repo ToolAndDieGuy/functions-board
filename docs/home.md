@@ -39,9 +39,8 @@ A card for each function: its name and icon, what's in it, when it last ran, how
   still starting, nothing is counted (integrations being set up have no entities or actions yet); the count comes as
   soon as it has started.
 - **N checks to look at** (amber): a saved check failed, was unsure or couldn't run.
-- **Paused** (amber): the board's own **Pause** turned its automations off, and they are all still off. A function
-  with some automations off for your own reasons is not called paused, and once one that Pause turned off is on again
-  the tag goes (the toolbar then says **Partly on**, with the way to turn the rest back on).
+- **Paused** (amber): you, or an automation, paused it with [Pause](building.md#pause-and-resume), and nobody has
+  resumed it yet. A function with some automations off for your own reasons is not called paused.
 - **3 of 10 automations off** (gray): how many of its automations are turned off right now, whoever turned them off.
   It is a count, not a warning: one may be off for the season, or left off after trying something. An automation
   that is unavailable (neither on nor off) isn't counted as off: it is said apart (**1 unavailable**). All of them off

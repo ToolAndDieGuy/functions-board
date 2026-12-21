@@ -300,6 +300,20 @@ class Reader:
         except Exception:  # noqa: BLE001 - a blueprint that can't be read says nothing of whether it changed
             return None
 
+    async def filled(self, cfg: Any) -> Any:
+        """An automation's config as Home Assistant runs it: one made from a blueprint filled in, by Home Assistant's
+        own blueprints (None: it can't be, so nothing can be told from it). Any other as it is."""
+        if not isinstance(cfg, dict) or "use_blueprint" not in cfg:
+            return cfg
+        store = self.hass.data.get("automation_blueprints")
+        if store is None:
+            return None
+        try:
+            inputs = await store.async_inputs_from_config(plain(cfg))
+            return dict(inputs.async_substitute())
+        except Exception:  # noqa: BLE001 - a blueprint that is gone or can't be filled in says nothing
+            return None
+
     def nodered(self) -> dict[str, Any] | None:
         """The Node-RED flow summary the integration keeps (None: never read)."""
         kept = getattr(getattr(self._board(), "nodered", None), "kept", None)

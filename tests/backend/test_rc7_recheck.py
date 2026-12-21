@@ -10,7 +10,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from custom_components.functions_board import changes, switching
 from custom_components.functions_board.entities import option_names
 from custom_components.functions_board.gateway import Refused
-from fb_home import auto_cfg, edit_auto
+from fb_home import auto_cfg, edit_auto, waiting, soon
 from test_blueprints import settle, with_blueprint
 from test_entities import _call, _home, _look
 from test_rc4_review import same_name, two_porches
@@ -107,19 +107,19 @@ async def test_a_name_a_select_option_shows_is_refused_and_options_never_collide
 # ---------- R7-03, R7-04: the board's Undo and Redo
 
 
-async def test_redo_after_an_undo_that_left_one_alone_leaves_it_alone(hass, tmp_path):
+async def test_redo_after_an_undo_pauses_all_of_it_again(hass, tmp_path):
     h = await _home(hass, tmp_path)
     r = await h.switch.board_onoff(h.label, "pause")
     await h.gw.action("automation", "turn_on", {"entity_id": A})  # a person turns one back on
     u = await h.switch.board_onoff_back(r["op"], "undo")
-    assert u["changed"] == [A] and u["done"] == [B]
+    assert u["done"] == [B] and h.reader.is_on(A)
     assert h.switch.board_onoff_check(r["op"], "redo") == {"changed": [], "paused_changed": False, "n": 1, "held_by": []}
+    # (rc11, choice 3) Redo of Pause is "pause it again now": all of it, A too, and Undo lets go of that pause
     redo = await h.switch.board_onoff_back(r["op"], "redo")
-    assert redo["done"] == [B] and h.reader.is_on(A) and not h.reader.is_on(B)
-    assert h.switch.paused_list(h.label) == [B] and h.switch.holds(h.label) == [switching.PERSON]
-    # and again: only B goes back and forth
+    assert sorted(redo["done"]) == sorted([A, B]) and not h.reader.is_on(A) and not h.reader.is_on(B)
+    assert h.switch.holds(h.label) == [switching.PERSON]
     await h.switch.board_onoff_back(r["op"], "undo")
-    assert h.reader.is_on(A) and h.reader.is_on(B) and h.switch.paused_list(h.label) == []
+    assert h.reader.is_on(A) and h.reader.is_on(B) and waiting(h, h.label) == []
 
 
 async def test_undo_still_works_whole(hass, tmp_path):
@@ -129,7 +129,7 @@ async def test_undo_still_works_whole(hass, tmp_path):
         for direction, state in (("undo", True), ("redo", False)):
             result = await h.switch.board_onoff_back(r["op"], direction)
             assert set(result["done"]) == {A, B} and h.reader.is_on(A) is state and h.reader.is_on(B) is state
-            assert sorted(h.switch.paused_list(h.label)) == ([] if state else sorted([A, B]))
+            assert sorted(waiting(h, h.label)) == ([] if state else sorted([A, B]))
 
 
 async def test_undo_leaves_one_that_left_the_function_alone(hass, tmp_path):
@@ -137,25 +137,28 @@ async def test_undo_leaves_one_that_left_the_function_alone(hass, tmp_path):
     r = await h.switch.board_onoff(h.label, "pause")
     h.reg.async_update_entity(A, labels=set())
     await _look(h)
-    assert h.switch.board_onoff_check(r["op"], "undo")["changed"] == [A]
+    # (rc11, choice 5) no longer held once it is out, so back to what was wanted; what a person does to it then stays
+    await soon(h)
+    assert h.reader.is_on(A)
+    await h.gw.action("automation", "turn_off", {"entity_id": A})
     u = await h.switch.board_onoff_back(r["op"], "undo")
-    assert u["changed"] == [A] and u["done"] == [B] and not h.reader.is_on(A)
-    assert h.switch.paused_list(h.label) == []  # (let go of: no longer the function's, never switched)
+    assert u["done"] == [B] and not h.reader.is_on(A) and waiting(h, h.label) == []
 
 
-async def test_an_undo_refused_keeps_the_pause_and_can_be_tried_again(hass, tmp_path, monkeypatch):
+async def test_an_undo_refused_is_said_and_tried_again_by_itself(hass, tmp_path, monkeypatch):
     h = await _home(hass, tmp_path)
     r = await h.switch.board_onoff(h.label, "pause")
     with monkeypatch.context() as m:
         refusing(m, h)
         u = await h.switch.board_onoff_back(r["op"], "undo")
     assert set(u["not"]) == {A, B} and not u["done"]
-    assert sorted(h.switch.paused_list(h.label)) == sorted([A, B]) and h.switch.holds(h.label) == [switching.PERSON]
-    u = await h.switch.board_onoff_back(r["op"], "undo")
-    assert set(u["done"]) == {A, B} and h.reader.is_on(A) and h.reader.is_on(B) and h.switch.paused_list(h.label) == []
+    # (rc11) the pause is let go; what didn't switch is still wanted on, and is asked again a while later
+    assert h.switch.holds(h.label) == [] and h.board.pause.view(h.label)["pending"]
+    await soon(h)
+    assert h.reader.is_on(A) and h.reader.is_on(B) and not h.board.pause.data["wants"]
 
 
-async def test_a_half_done_undo_keeps_what_didnt_switch_for_resume(hass, tmp_path, monkeypatch):
+async def test_a_half_done_undo_finishes_by_itself(hass, tmp_path, monkeypatch):
     h = await _home(hass, tmp_path)
     r = await h.switch.board_onoff(h.label, "pause")
     real = h.gw.action
@@ -167,9 +170,9 @@ async def test_a_half_done_undo_keeps_what_didnt_switch_for_resume(hass, tmp_pat
     with monkeypatch.context() as m:
         m.setattr(h.gw, "action", only_a)
         u = await h.switch.board_onoff_back(r["op"], "undo")
-    assert u["done"] == [A] and u["not"] == [B] and h.switch.paused_list(h.label) == [B]
-    res = await h.switch.resume(h.label)
-    assert res["on"] == [B] and h.reader.is_on(B) and h.switch.paused_list(h.label) == []
+    assert u["done"] == [A] and u["not"] == [B]
+    await soon(h)
+    assert h.reader.is_on(B) and not h.board.pause.data["wants"]
 
 
 # ---------- R7-06: holds of their own
@@ -214,7 +217,7 @@ async def test_holds_by_the_action_let_go_in_either_order_and_a_person_ends_them
         res = await _call(hass, "functions_board", "resume", {"function": h.label, "hold": first}, response=True)
         assert res["turned_on"] == [] and not h.reader.is_on(A) and h.switch.holds(h.label) == [second]
         res = await _call(hass, "functions_board", "resume", {"function": h.label, "hold": second}, response=True)
-        assert sorted(res["turned_on"]) == sorted([A, B]) and h.switch.holds(h.label) == [] and h.switch.paused_list(h.label) == []
+        assert sorted(res["turned_on"]) == sorted([A, B]) and h.switch.holds(h.label) == [] and waiting(h, h.label) == []
     # a hold that isn't there changes nothing; Resume with none (a person, the board, the switch) ends every hold
     await _call(hass, "functions_board", "pause", {"function": h.label, "hold": "m"})
     res = await _call(hass, "functions_board", "resume", {"function": h.label, "hold": "x"}, response=True)
@@ -241,9 +244,10 @@ async def test_home_and_away_never_ends_a_pause_a_person_holds(hass, tmp_path):
 async def test_a_list_from_before_holds_is_a_persons(hass, tmp_path):
     h = await _home(hass, tmp_path)
     await h.switch.pause(h.label)
-    lay = dict(h.switch._layout_of(h.label))
-    lay.pop("holds")
-    h.board.set_layout(hass, h.label, lay, "")
+    # (rc11) as a layout from before kept it: carried over once, then out of the layout
+    h.board.pause.data = {"holds": {}, "wants": {}, "exempt": []}
+    lay = {**h.switch._layout_of(h.label), "paused": [A, B]}
+    assert h.board.pause.carry_over({h.label: lay}) and "paused" not in lay and sorted(waiting(h)) == sorted([A, B])
     assert h.switch.holds(h.label) == [switching.PERSON]
     res = await h.switch.resume(h.label, hold="m")
     assert res["on"] == [] and not h.reader.is_on(A)
@@ -311,10 +315,11 @@ async def test_resume_from_the_board_says_what_is_unavailable_and_keeps_it(hass,
     await h.switch.board_onoff(h.label, "pause")
     hass.states.async_set(B, "unavailable")
     r = await h.switch.board_onoff(h.label, "resume")
-    assert r["on"] == [A] and r["waiting"] == [B] and h.switch.paused_list(h.label) == [B]
+    assert r["on"] == [A] and r["waiting"] == [B]
+    # (rc11) it comes on by itself once it is back: no second Resume
     hass.states.async_set(B, "off")
-    r = await h.switch.board_onoff(h.label, "resume")
-    assert r["on"] == [B] and h.switch.paused_list(h.label) == []
+    await soon(h)
+    assert h.reader.is_on(B)
 
 
 async def test_all_on_keeps_what_is_unavailable(hass, tmp_path):
@@ -322,8 +327,10 @@ async def test_all_on_keeps_what_is_unavailable(hass, tmp_path):
     await h.switch.board_onoff(h.label, "pause")
     hass.states.async_set(B, "unavailable")
     r = await h.switch.board_onoff(h.label, "all")
-    # (rc9: what waits is held by a person, so another's Resume doesn't end it)
-    assert r["on"] == [A] and r["waiting"] == [B] and h.switch.paused_list(h.label) == [B] and h.switch.holds(h.label) == [switching.PERSON]
+    assert r["on"] == [A] and r["waiting"] == [B] and h.switch.holds(h.label) == []
+    hass.states.async_set(B, "off")
+    await soon(h)
+    assert h.reader.is_on(B)
 
 
 async def test_a_refused_as_saved_is_said_as_a_failure(hass, tmp_path, monkeypatch):
@@ -370,6 +377,6 @@ async def test_who_holds_a_pause_is_anonymised_in_the_diagnostics(hass, tmp_path
     await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": True})
     res = await ws.receive_json()
     assert res["success"], res
-    holds = next(iter(res["result"]["board"]["layouts"].values()))["holds"]
+    holds = next(iter(res["result"]["pause_facts"]["functions"].values()))["holds"]
     import re as _re  # noqa: PLC0415
     assert len(holds) == 1 and "bramblewood" not in str(res["result"]).lower(), (holds, [m.group(0) for m in _re.finditer(r".{0,80}ramblewood.{0,20}", str(res["result"]))][:3])

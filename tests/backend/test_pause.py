@@ -1,0 +1,280 @@
+"""(0.38.0rc11) pause.py by itself: what is kept made sound, how Home Assistant reads `initial_state`, holds and their
+tokens, the plan, Undo as its own inverse, a pause from before carried over, and what loading on while held comes to.
+The orders of steps are test_pause_model.py's."""
+
+from __future__ import annotations
+
+from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er, label_registry as lr
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+import pytest
+
+from custom_components.functions_board import changes, pause, switching
+from custom_components.functions_board.gateway import Refused
+from custom_components.functions_board.pause import PERSON, _clean, loads_on
+
+from fb_home import edit_auto, soon, waiting
+from test_blueprints import settle
+from test_entities import _call, _home, _look
+from test_switching import _add_auto
+
+A, B = "automation.porch_on", "automation.porch_off"
+
+
+@pytest.fixture(autouse=True)
+def fast(monkeypatch):
+    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+
+
+def test_what_is_kept_is_made_sound() -> None:
+    assert _clean(None) == _clean([]) == _clean({"holds": 3, "wants": [], "exempt": "x"}) == {"holds": {}, "wants": {}, "exempt": []}
+    got = _clean({"holds": {"porch": {"m": {"token": "t1", "at": 5, "by": "Pat"}, "": {}, "n": 3}, "x": {}, 4: {}}, "wants": {"r1": {"on": True}, "r2": {"on": "yes"}, "r3": 1}, "exempt": ["r1", "r1", 2]})
+    assert got == {"holds": {"porch": {"m": {"token": "t1", "at": 5, "by": "Pat"}}}, "wants": {"r1": {"on": True}, "r2": {"on": None}}, "exempt": ["r1"]}
+    # a hold kept with no token gets one
+    assert len(_clean({"holds": {"porch": {"m": {}}}})["holds"]["porch"]["m"]["token"]) == 12
+
+
+@pytest.mark.parametrize(("cfg", "want"), [
+    ({}, False), ({"initial_state": None}, False), ({"initial_state": False}, False), ({"initial_state": "off"}, False), ({"initial_state": "false"}, False), ({"initial_state": 0}, False),
+    ({"initial_state": True}, True), ({"initial_state": "on"}, True), ({"initial_state": "true"}, True), ({"initial_state": "yes"}, True), ({"initial_state": 1}, True),
+    ({"initial_state": "maybe"}, None), ({"initial_state": []}, None), (None, None), ("x", None),
+])
+def test_initial_state_is_read_as_home_assistant_reads_it(cfg, want) -> None:
+    assert loads_on(cfg) is want
+
+
+async def test_a_hold_keeps_its_token_and_only_that_token_lets_it_go(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    p = h.board.pause
+    t = p.take(h.label, "m")
+    assert p.take(h.label, "m") == t and p.release(h.label, "m", "another") == [] and p.holds(h.label) == ["m"]
+    assert p.release(h.label, "m", t) == [["m", t]] and p.holds(h.label) == [] and p.take(h.label, "m") != t
+
+
+async def test_the_plan_is_worked_out_from_the_facts(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    p = h.board.pause
+    a, b = h.reg.async_get(A).id, h.reg.async_get(B).id
+    held = {h.label: {"m": {"token": "t", "at": 0, "by": ""}}}
+    do = lambda facts: {r["entity_id"]: r["do"] for r in p.plan({"holds": {}, "wants": {}, "exempt": [], **facts})}  # noqa: E731
+    assert do({}) == {}
+    assert do({"holds": held}) == {A: "turn_off", B: "turn_off"}
+    assert do({"holds": held, "wants": {a: {"on": True}}, "exempt": [a]}) == {A: None, B: "turn_off"}
+    assert do({"wants": {a: {"on": False}, b: {"on": True}}}) == {A: "turn_off", B: None}
+    assert do({"wants": {a: {"on": None}}}) == {A: None}
+    # a hold of a label that is gone holds nothing; and a plan changes nothing
+    assert do({"holds": {"gone": held[h.label]}}) == {} and p.data["holds"] == {} and h.reader.is_on(A)
+
+
+async def test_undo_is_its_own_inverse(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    p = h.board.pause
+    await h.switch.pause(h.label, hold="m")
+    op = (await h.switch.board_onoff(h.label, "all"))["op"]
+    for held, way in ((True, "undo"), (False, "redo"), (True, "undo"), (False, "redo")):
+        with pytest.raises(Refused):
+            await h.switch.board_onoff_back(op, "redo" if way == "undo" else "undo")
+        await h.switch.board_onoff_back(op, way)
+        assert p.holds(h.label) == (["m"] if held else []) and h.reader.is_on(A) is not held and h.reader.is_on(B) is not held
+
+
+async def test_a_pause_from_before_is_carried_over_once(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    p = h.board.pause
+    await h.gw.action("automation", "turn_off", {"entity_id": [A, B]})
+    h.reg.async_update_entity(A, new_entity_id="automation.renamed")
+    await hass.async_block_till_done()
+    lay = {"nodes": {}, "paused": [A, B], "pausedIds": {A: "a1", B: "a2"}, "holds": ["m", PERSON], "holdTokens": {"m": "tok"}}
+    assert p.carry_over({h.label: lay, "x": None}) and lay == {"nodes": {}}
+    assert p.holds(h.label) == ["m", PERSON] and p.tokens(h.label)["m"] == "tok" and sorted(waiting(h)) == ["automation.porch_off", "automation.renamed"]
+    assert not p.carry_over({h.label: lay})
+    await h.switch.resume(h.label)
+    assert h.reader.is_on("automation.renamed") and h.reader.is_on(B)
+
+
+async def test_deleting_a_function_ends_its_pause(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    await h.switch.pause(h.label, hold="m")
+    lr.async_get(hass).async_delete(h.label)
+    await hass.async_block_till_done()
+    await soon(h)
+    assert h.reader.is_on(A) and h.reader.is_on(B) and h.board.pause.data == {"holds": {}, "wants": {}, "exempt": []}
+
+
+async def test_one_home_assistant_loads_on_while_held_is_turned_off_and_said(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    await h.switch.pause(h.label, hold="m")
+    said = []
+    async_dispatcher_connect(hass, changes.SIGNAL_CHANGE, said.append)
+    await edit_auto(h, "a1", initial_state=True)  # (saved in Home Assistant's own editor, say)
+    await soon(h)
+    assert not h.reader.is_on(A) and [(x["kind"], "loaded turned on" in (x.get("why") or "")) for x in said] == [(changes.PAUSED, True)], said
+    await h.switch.resume(h.label, hold="m")
+    assert h.reader.is_on(A)
+
+
+async def test_disabled_and_enabled_while_held_it_comes_back_with_the_rest(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    await h.switch.pause(h.label, hold="m")
+    h.reg.async_update_entity(A, disabled_by=er.RegistryEntryDisabler.USER)
+    await hass.async_block_till_done()
+    await soon(h)
+    h.reg.async_update_entity(A, disabled_by=None)
+    await _call(hass, "automation", "reload", {})
+    await settle(hass)
+    await soon(h)
+    assert not h.reader.is_on(A)
+    await h.switch.resume(h.label, hold="m")
+    assert h.reader.is_on(A)
+
+
+async def test_go_back_while_paused_goes_back_to_what_was_wanted(hass, tmp_path):
+    """The way back from a switch is the function but for its pause: not the pause's "all off"."""
+    h = await _home(hass, tmp_path)
+    await h.gw.action("automation", "turn_off", {"entity_id": [A, B]})
+    night = await h.switch.save(h.label, "Night")
+    await h.gw.action("automation", "turn_on", {"entity_id": [A, B]})
+    day = await h.switch.save(h.label, "Day")
+    await h.switch.pause(h.label, hold="m")
+    r = await h.switch.apply(h.label, night["id"], attended=False)
+    assert r["ok"] and r["back"]["id"] == day["id"], r["back"]
+    assert (await h.switch.go_back(h.label))["ok"] and not h.reader.is_on(A)
+    await h.switch.resume(h.label, hold="m")
+    assert h.reader.is_on(A) and h.reader.is_on(B)
+    # not a saved version: what is saved first has what is wanted, too
+    await edit_auto(h, "a1", mode="queued")
+    await h.switch.pause(h.label, hold="m")
+    r = await h.switch.apply(h.label, night["id"], attended=False)
+    auto = await h.versions.async_get(h.label, r["back"]["id"])
+    assert auto["auto"] and auto["snapshot"]["items"][A]["on"] is True
+
+
+async def test_a_copy_made_again_into_a_paused_function_waits(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    kid = (await h.switch.delete_item(A, cause="item", label=h.label))["kept"]
+    await hass.async_block_till_done()
+    await h.switch.pause(h.label, hold="m")
+    r = await h.switch.restore_kept(kid)
+    await soon(h)
+    assert r["ok"] and not h.reader.is_on(A) and A in waiting(h), r["rows"]
+    await h.switch.resume(h.label, hold="m")
+    assert h.reader.is_on(A)
+
+
+async def test_the_board_is_told_what_is_so(hass, tmp_path, hass_ws_client):
+    h = await _home(hass, tmp_path)
+    ws = await hass_ws_client(hass)
+
+    async def ask() -> dict:
+        await ws.send_json_auto_id({"type": "functions_board/pause_state"})
+        return (await ws.receive_json())["result"]["functions"]
+
+    assert await ask() == {}
+    told = []
+    h.board.notify = lambda _hass, change: told.append(change["what"])
+    await h.switch.pause(h.label, hold="m")
+    got = (await ask())[h.label]
+    assert (got["paused"], got["holds"], got["held_by"], sorted(got["waiting"])) == (True, ["m"], ["m"], sorted([A, B])) and "pause" in told
+    await h.switch.resume(h.label, hold="m")
+    assert await ask() == {}
+
+
+async def test_what_is_refused_for_one_is_still_done_for_the_rest(hass, tmp_path, monkeypatch):
+    h = await _home(hass, tmp_path)
+    real = h.gw.action
+
+    async def one_moved(dom, svc, data, *a, **k):
+        if A in data["entity_id"]:
+            raise Refused("moved", "Another thing has its entity id now")
+        return await real(dom, svc, data, *a, **k)
+
+    monkeypatch.setattr(h.gw, "action", one_moved)
+    r = await h.switch.pause(h.label)
+    assert (r["off"], r["not"], r["why"]) == ([B], [A], "Another thing has its entity id now")
+
+
+async def test_it_is_asked_again_three_times_and_no_more(hass, tmp_path, monkeypatch):
+    h = await _home(hass, tmp_path)
+
+    async def refuse(*a, **k):
+        raise Refused("failed", "Not now")
+
+    monkeypatch.setattr(h.gw, "action", refuse)
+    await h.switch.pause(h.label)
+    n = 0
+    while h.board.pause._later is not None and n < 9:
+        n += 1
+        h.board.pause._later()
+        h.board.pause._later = None
+        await h.board.pause._reconcile_alone()
+    assert n == pause.RETRIES
+
+
+async def test_a_config_that_cant_be_read_is_refused(hass, tmp_path):
+    """What can't be told is treated as loading on (a blueprint that is gone, a value Home Assistant refuses)."""
+    h = await _home(hass, tmp_path)
+    p = h.board.pause
+    ask = lambda cfg: [r["why"] for r in p.load_risks(h.label, attended=False, written={A: cfg}, made=[], enabled=[])]  # noqa: E731
+    assert ask({"initial_state": True}) == []
+    await h.switch.pause(h.label, hold="m")
+    assert ask({"initial_state": "maybe"}) == ask(None) == ["unreadable"] and ask({"initial_state": True}) == ["initial_state"] and ask({}) == []
+
+
+async def test_undo_leaves_what_was_parked_or_taken_out_since(hass, tmp_path):
+    """Found by the random suite: Turn on everything, one parked since, Undo and Redo: the parked one was turned on."""
+    h = await _home(hass, tmp_path)
+    await _call(hass, "automation", "turn_off", {"entity_id": [A, B]})
+    r = await h.switch.board_onoff(h.label, "all")
+    await settle(hass)
+    assert [h.reader.is_on(x) for x in (A, B)] == [True, True]
+    await h.switch.board_onoff_back(r["op"], "undo")
+    await h.switch.park(h.label, A, who=h.reader.who(A))
+    h.reg.async_update_entity(B, labels=set())
+    assert sorted(h.switch.board_onoff_check(r["op"], "redo")["changed"]) == sorted([A, B])
+    back = await h.switch.board_onoff_back(r["op"], "redo")
+    await settle(hass)
+    assert back["done"] == [] and [h.reader.is_on(x) for x in (A, B)] == [False, False]
+
+
+async def test_an_undo_leaves_what_was_switched_by_hand_since(hass, tmp_path):
+    """Turned on by the board, off and on again by hand: the last word is the person's, and Undo says it changed."""
+    h = await _home(hass, tmp_path)
+    await _call(hass, "automation", "turn_off", {"entity_id": A})
+    r = await h.switch.board_onoff(h.label, "all")
+    await settle(hass)
+    for way in ("turn_off", "turn_on"):
+        await _call(hass, "automation", way, {"entity_id": A})
+    assert h.switch.board_onoff_check(r["op"], "undo")["changed"] == [A]
+    assert (await h.switch.board_onoff_back(r["op"], "undo"))["done"] == []
+    await settle(hass)
+    assert h.reader.is_on(A) is True
+
+
+async def test_turned_on_and_off_again_by_hand_it_stays_off(hass, tmp_path):
+    """While paused: on by hand is left on, off again by hand is the newest word, so Resume leaves it off. And what was
+    left on by hand is remembered no longer than the pause."""
+    h = await _home(hass, tmp_path)
+    for back, after in ((True, False), (False, True)):
+        await _call(hass, "automation", "turn_on", {"entity_id": [A, B]})
+        await h.switch.pause(h.label)
+        await _call(hass, "automation", "turn_on", {"entity_id": A})
+        await settle(hass)
+        assert [h.reader.is_on(x) for x in (A, B)] == [True, False] and len(h.board.pause.data["exempt"]) == 1
+        if back:
+            await _call(hass, "automation", "turn_off", {"entity_id": A})
+        await h.switch.resume(h.label)
+        await settle(hass)
+        assert [h.reader.is_on(x) for x in (A, B)] == [after, True]
+        assert h.board.pause.data["exempt"] == [] and h.board.pause.data["wants"] == {}
+
+
+async def test_an_old_undo_never_ends_a_pause_taken_again_since(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    r = await h.switch.board_onoff(h.label, "pause")
+    await h.switch.resume(h.label)
+    await h.switch.pause(h.label)
+    assert h.switch.board_onoff_check(r["op"], "undo")["paused_changed"]
+    await h.switch.board_onoff_back(r["op"], "undo")
+    await settle(hass)
+    assert h.board.pause.holds(h.label) == [PERSON] and h.reader.is_on(A) is False

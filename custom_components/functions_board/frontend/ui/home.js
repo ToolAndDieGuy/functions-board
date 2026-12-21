@@ -1,4 +1,4 @@
-import { ago, btn, cssColor, errText, esc, HEALTH_TABS, helpBtn, homeOff, homeOrder, homePaused, homeTag, html, looseItems, offWords, P, raw, row, T, tag } from '../lib/index.js';
+import { ago, btn, cssColor, errText, esc, HEALTH_TABS, helpBtn, homeOff, homeOrder, homeTag, html, looseItems, offWords, P, raw, row, T, tag } from '../lib/index.js';
 
 /* The Home page.
 
@@ -28,13 +28,13 @@ export const homePart = {
       const runs = mem.filter((e) => /^(automation|script)\./.test(e.entity_id))
         .map((e) => { const st = this._hass.states[e.entity_id]; return st && st.attributes ? Date.parse(st.attributes.last_triggered || '') : NaN; })
         .filter((t) => isFinite(t));
-      const L = this._data.layouts[lid], got = this._checksOf(lid).length ? this._hhRunOf(lid) : null;
+      const got = this._checksOf(lid).length ? this._hhRunOf(lid) : null;
       // its automations Home Assistant has a state for (one disabled in the registry has none, and isn't counted)
       const autos = homeOff(mem.map((e) => e.entity_id).filter((id) => id.startsWith('automation.') && this._hass.states[id]), (id) => this._onOff(id));
       return {
         label: lid, name: l.name || lid, icon: l.icon || 'mdi:puzzle-outline', color: l.color,
         what: [this._countText(mem.map((e) => e.entity_id)), devs ? P('n_devices', devs) : ''].filter(Boolean).join(' · '),
-        probs: this._probCount(lid), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: homePaused(L && L.paused, (id) => this._onOff(id), L && L.holds), autos: autos.n, off: autos.off, na: autos.na,
+        probs: this._probCount(lid), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: this._pauseOf(lid).paused, autos: autos.n, off: autos.off, na: autos.na,
         ran: runs.length ? Math.max(...runs) : null, checks: this._checksOf(lid).length,
       };
     },

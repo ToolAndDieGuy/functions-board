@@ -312,6 +312,7 @@ def _late(monkeypatch, hass, eid, seconds):
 async def test_a_copy_made_again_waits_for_its_entity_to_load(hass, tmp_path, monkeypatch):
     """C03: made again, its off is set only once Home Assistant has loaded it, and read back; then the copy goes."""
     h = await make_home(hass, tmp_path)
+    await edit_auto(h, "a2", initial_state=True)  # (it comes up on, so its off has to be set)
     await h.gw.action("automation", "turn_off", {"entity_id": B})
     kid = (await h.switch.delete_item(B, cause="item", label=h.label))["kept"]
     await hass.async_block_till_done()

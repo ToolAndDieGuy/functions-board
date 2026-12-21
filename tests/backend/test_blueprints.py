@@ -13,7 +13,7 @@ from homeassistant.helpers import label_registry as lr
 from homeassistant.util.yaml import load_yaml
 
 from custom_components.functions_board import switching
-from fb_home import auto_cfg, edit_auto
+from fb_home import auto_cfg, edit_auto, waiting
 from test_entities import _call, _home, _look
 from test_switching import _add_auto
 
@@ -98,7 +98,7 @@ async def test_pause_functions_while_something_is_on(hass, tmp_path):
     await with_blueprint(h, "bp2", "pause_while_on.yaml", {"functions": ["yard", h.label], "entity": "input_boolean.maintenance"})
     hass.states.async_set("input_boolean.maintenance", "on")
     await settle(hass)
-    assert h.reader.is_on(A) is False and h.reader.is_on(B) is False and sorted(h.board.data["layouts"][h.label]["paused"]) == sorted([A, B])
+    assert h.reader.is_on(A) is False and h.reader.is_on(B) is False and sorted(waiting(h)) == sorted([A, B])
     hass.states.async_set("input_boolean.maintenance", "off")
     await settle(hass)
     assert h.reader.is_on(A) and h.reader.is_on(B) and h.reader.is_on(yard) is False
@@ -201,7 +201,7 @@ async def test_home_and_away_pauses_while_away_and_resumes(hass, tmp_path):
     assert h.reader.is_on(A) is False and h.reader.is_on(B) is False
     hass.states.async_set("zone.home", "2")
     await settle(hass)
-    assert h.reader.is_on(A) and h.reader.is_on(B) and "paused" not in h.board.data["layouts"][h.label]
+    assert h.reader.is_on(A) and h.reader.is_on(B) and not h.switch.holds(h.label)
 
 
 async def test_tell_me_when_something_goes_missing_but_not_at_the_first_look(hass, tmp_path):

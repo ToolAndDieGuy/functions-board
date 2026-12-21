@@ -21,7 +21,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er, 
 from custom_components.functions_board import switching as switchmod
 from custom_components.functions_board.const import DOMAIN
 
-from fb_home import auto_cfg, edit_auto, make_home
+from fb_home import auto_cfg, edit_auto, make_home, waiting
 
 ENTITIES = {
     "select.porch_version", "switch.porch_pause", "button.porch_go_back", "sensor.porch_status", "sensor.porch_last_run",
@@ -162,20 +162,21 @@ def test_where_a_functions_automations_stand() -> None:
     from custom_components.functions_board.entities import status_of  # noqa: PLC0415
 
     a, b, c = "automation.a", "automation.b", "automation.c"
-    assert status_of({}, [], None) == "no_automations"
-    assert status_of({a: None}, [], None) is None
-    assert status_of({a: True, b: True}, [], None) == "all_on"
+    assert status_of({}, None) == "no_automations"
+    assert status_of({a: None}, None) is None
+    assert status_of({a: True, b: True}, None) == "all_on"
     # (rc5, A4) one of them neither on nor off (unavailable): said as that, never as all on, all off or as saved
-    assert status_of({a: True, b: True, c: None}, [], None) == "some_unavailable"
-    assert status_of({a: False, b: None}, [a], None) == "some_unavailable"
-    assert status_of({a: True, b: None}, [], {a: True}) == "some_unavailable"
-    # everything Pause turned off still off; one of them turned on by hand is no longer paused
-    assert status_of({a: False, b: False}, [a, b], None) == "paused"
-    assert status_of({a: True, b: False}, [a, b], None) == "partly_on"
+    assert status_of({a: True, b: True, c: None}, None) == "some_unavailable"
+    assert status_of({a: False, b: None}, None, True) == "some_unavailable"
+    assert status_of({a: True, b: None}, {a: True}) == "some_unavailable"
+    # (rc11) paused is one fact: the function has a hold, whatever is on
+    assert status_of({a: False, b: False}, None, True) == "paused"
+    assert status_of({a: True, b: False}, None, True) == "paused"
+    assert status_of({a: True, b: False}, None) == "partly_on"
     # as the version has them, nothing off that the version doesn't know
-    assert status_of({a: True, b: False}, [], {a: True, b: False}) == "as_saved"
-    assert status_of({a: True, b: False, c: False}, [], {a: True, b: False}) == "partly_on"
-    assert status_of({a: False, b: False}, [], {a: True, b: False}) == "all_off"
+    assert status_of({a: True, b: False}, {a: True, b: False}) == "as_saved"
+    assert status_of({a: True, b: False, c: False}, {a: True, b: False}) == "partly_on"
+    assert status_of({a: False, b: False}, {a: True, b: False}) == "all_off"
 
 
 # ---------- Pause and Resume
@@ -191,24 +192,29 @@ async def test_pause_is_the_boards_pause(hass: HomeAssistant, tmp_path: Path) ->
     someone = await _someone(hass)
     pat = Context(user_id=someone.id)
     await _call(hass, "switch", "turn_on", {"entity_id": "switch.porch_pause"}, pat)
-    assert _st(hass, "automation.porch_on").state == "off" and home.board.data["layouts"][home.label]["paused"] == ["automation.porch_on"]
+    assert _st(hass, "automation.porch_on").state == "off" and waiting(home) == ["automation.porch_on"]
     assert _st(hass, "switch.porch_pause").state == "on" and _st(hass, "sensor.porch_status").state == "paused"
     assert [(k, a.get("by")) for k, a, _ in heard] == [("paused", "Pat")]
     await _call(hass, "switch", "turn_off", {"entity_id": "switch.porch_pause"}, pat)
     # (the one that was off before stays off)
     assert (_st(hass, "automation.porch_on").state, _st(hass, "automation.porch_off").state) == ("on", "off")
-    assert "paused" not in home.board.data["layouts"][home.label] and _st(hass, "switch.porch_pause").state == "off"
+    assert not home.switch.holds(home.label) and _st(hass, "switch.porch_pause").state == "off"
     assert [k for k, _, _ in heard] == ["paused", "resumed"]
 
 
 async def test_the_boards_own_pause_is_said_too(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
-    """A board's Pause writes its layout: the switch follows, and the Changes event says who."""
+    """A board's Pause is the engine's: the switch follows, and the Changes event says who. (rc11) A layout an older
+    board writes with a pause in it brings none, and isn't kept with it."""
     home = await _home(hass, tmp_path)
     heard = _heard(hass)
     ws = await hass_ws_client(hass)
-    await home.gw.action("automation", "turn_off", {"entity_id": ["automation.porch_on", "automation.porch_off"]})
     lay = {**home.board.data["layouts"][home.label], "paused": ["automation.porch_on", "automation.porch_off"]}
     await ws.send_json_auto_id({"type": "functions_board/set_layout", "label": home.label, "layout": lay})
+    assert (await ws.receive_json())["success"]
+    home.hub.refresh()
+    await hass.async_block_till_done()
+    assert _st(hass, "switch.porch_pause").state == "off" and not heard and "paused" not in home.board.data["layouts"][home.label]
+    await ws.send_json_auto_id({"type": "functions_board/fn_onoff", "label": home.label, "what": "pause"})
     assert (await ws.receive_json())["success"]
     home.hub.refresh()
     await hass.async_block_till_done()

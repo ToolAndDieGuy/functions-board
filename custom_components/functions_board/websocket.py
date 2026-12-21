@@ -27,6 +27,7 @@ from .const import (
     MAX_VERSION_TEXT,
     MIN_SNAP_KEEP,
     SIGNAL_UPDATED,
+    PAUSE_KEYS,
 )
 from .diagnostics import async_build as async_build_diagnostics
 from .gateway import Refused
@@ -109,6 +110,11 @@ def _json_len(obj: Any) -> int | None:
         return len(json_bytes(obj))
     except (TypeError, ValueError, RecursionError):
         return None
+
+
+def _no_pause(layout: Any) -> Any:
+    """(rc11) A layout without the pause older boards kept in it (pause.py keeps it now)."""
+    return {k: v for k, v in layout.items() if k not in PAUSE_KEYS} if isinstance(layout, dict) else layout
 
 
 def _layout_problem(layout: dict[str, Any]) -> str | None:
@@ -207,6 +213,8 @@ async def ws_set(
     if board.checks is not None and isinstance(raw_layouts, dict):
         # (0.37.1, a third review: 10) written to the checks' own file before they leave the layouts
         await board.checks.async_migrate_from_layouts(raw_layouts)
+    if isinstance(raw_layouts, dict):
+        raw_layouts = data["layouts"] = {label: _no_pause(lay) for label, lay in raw_layouts.items()}
     board.data = data
     layouts = raw_layouts if isinstance(raw_layouts, dict) else {}
     # (0.37.1, N42) everything this replaces counts as saved again: every layout there was or is (one that's gone
@@ -294,7 +302,7 @@ def ws_set_layout(
             code = "too_large" if problem == "too_large" else "invalid_format"
             connection.send_error(msg["id"], code, f"Layout not stored: {problem}")
             return
-        layouts = {**layouts, label: layout}
+        layouts = {**layouts, label: _no_pause(layout)}
     else:
         layouts = {k: v for k, v in layouts.items() if k != label}
     trial = {**board.data, "layouts": layouts}
@@ -302,11 +310,8 @@ def ws_set_layout(
     if tsize is None or tsize > MAX_DATA_BYTES:
         connection.send_error(msg["id"], "too_large" if tsize is not None else "invalid_format", "Board data is larger than 2 MB")
         return
-    was = (board.data.get("layouts") or {}).get(label) if isinstance(board.data.get("layouts"), dict) else None
     board.data = trial
     board.revs = {**board.revs, label: current + 1}
-    # (0.38.0, step 3) the board's Pause and Resume, said for Home Assistant with who did it
-    changes.paused_or_resumed(hass, label, was, layout, _user_name(connection))
     board.save()
     board.notify(
         hass,

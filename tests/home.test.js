@@ -1,6 +1,6 @@
 // The Home page's rules (0.37.0, lib/home.js). Run: node --test tests/home.test.js
 //   one tag a card, the most pressing; the cards' order
-const { homeTag, homeOrder, homePaused, homeOff, offWords, snapOn, onState } = require('./lib/board-lib');
+const { homeTag, homeOrder, homeOff, offWords, snapOn, onState } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 const c = (name, o = {}) => Object.assign({ label: name.toLowerCase(), name, probs: null, checkBad: 0, paused: false, ran: null }, o);
 
@@ -19,15 +19,6 @@ check('worth a look alone is no tag (Problems says it on the function\'s page)',
   const got = homeOrder([c('Zed', { ran: 5 }), c('Alpha', { ran: 5 }), c('Mid', { probs: { e: 1, w: 0 } }), c('Also', { probs: { e: 3, w: 0 } })]).map((x) => x.name).join(' ');
   check('within one urgency and one run time, by name', got === 'Also Mid Alpha Zed', got);
   check('nothing handed in is an empty list', homeOrder(null).length === 0 && homeOrder([]).length === 0);
-}
-
-{
-  // (0.37.0) paused is the board's own Pause still in effect, not automations that happen to be off
-  const on = new Set(['automation.b']), isOn = (id) => on.has(id);
-  check('a function the board\'s Pause turned off, all of it still off, is paused', homePaused(['automation.a', 'automation.c'], isOn) === true);
-  check('once one of those is on again it is running, not paused (Resume is still offered for the rest)', homePaused(['automation.a', 'automation.b'], isOn) === false);
-  check('never paused by the board, it isn\'t paused, whatever is off', homePaused(null, isOn) === false && homePaused(undefined, () => false) === false);
-  check('a Pause that turned nothing off is no pause', homePaused([], () => false) === false);
 }
 
 // 0.37.0 (b8): how many of a function's automations are off. A count, not a judgment
@@ -62,14 +53,9 @@ check('worth a look alone is no tag (Problems says it on the function\'s page)',
   // (0.37.2, N46) one neither on nor off (unavailable) is left out of on and off and counted apart
   const na = onState({ 'automation.a': true, 'automation.b': null }, null, null);
   check('0.37.2 N46 an unavailable automation isn\'t counted as off: all the others on is on, and it is counted as na', na.state === 'on' && na.n === 1 && na.off === 0 && na.na === 1, na);
-  check('0.37.2 N46 ... nor as still paused: a Pause is in effect while the ones known are off', onState({ 'automation.a': false, 'automation.b': null }, ['automation.a', 'automation.b'], null).state === 'paused' && homePaused(['automation.a', 'automation.b'], (k) => ({ 'automation.a': false, 'automation.b': null })[k]) && !homePaused(['automation.b'], () => null), onState({ 'automation.a': false, 'automation.b': null }, ['automation.a', 'automation.b'], null));
   const ho = homeOff(['automation.a', 'automation.b', 'automation.c'], (k) => ({ 'automation.a': false, 'automation.b': null, 'automation.c': true })[k]);
   check('0.37.2 N46 ... and the Home card counts it apart and says it, with a tag', ho.n === 2 && ho.off === 1 && ho.na === 1 && offWords(ho.off, ho.n, ho.na) === '1 of 2 automations off · 1 unavailable' && offWords(0, 2, 1) === '1 unavailable' && homeTag({ autos: 2, off: 0, na: 1 }) === 'off', [ho, offWords(ho.off, ho.n, ho.na)]);
-  check('0.37.0 all on is on, whatever a version says', onState(now(true, true, true), null, ref).state === 'on' && onState(now(true, true, true), ['automation.a'], null).state === 'on');
-  const paused = onState(now(false, false, false), ['automation.a', 'automation.c'], ref);
-  check('0.37.0 paused is the board\'s own Pause still as it left things: all off, and what it turned off still off', paused.state === 'paused' && paused.back.join() === 'automation.a,automation.c', paused);
-  const stale = onState(now(true, false, false), ['automation.a', 'automation.c'], null);
-  check('0.37.0 one turned back on by hand since: no longer paused, but partly on, with what Pause turned off still to bring back', stale.state === 'partly' && stale.back.join() === 'automation.c' && stale.on === 1 && stale.off === 2, stale);
+  check('0.37.0 all on is on, whatever a version says', onState(now(true, true, true), null, ref).state === 'on');
   const saved = onState(now(true, false, true), null, ref), part = onState(now(false, false, true), null, ref);
   check('0.37.0 some off as a saved version has them is that version\'s arrangement; otherwise partly on, with what it takes to be as the version',
     saved.state === 'saved' && saved.toRef.on.length === 0 && part.state === 'partly' && part.toRef.on.join() === 'automation.a' && part.toRef.off.length === 0
@@ -91,12 +77,12 @@ check('worth a look alone is no tag (Problems says it on the function\'s page)',
 }
 
 {
-  // (0.38.0rc10, R9-01) a pause someone holds with nothing waiting (a version from Home Assistant turned it all off) is
-  // paused, on the Home card and for the toolbar, until its Resume; one listed and on again is not
-  const isOn = (id) => ({ 'automation.a': false, 'automation.b': false, 'automation.c': true })[id];
-  check('0.38.0rc10 held with nothing listed is paused on the Home card', homePaused([], isOn, ['maintenance']) === true && homePaused(undefined, isOn, ['maintenance']) === true);
-  check('0.38.0rc10 ... held, and one it listed on again, is not', homePaused(['automation.c'], isOn, ['maintenance']) === false);
-  check('0.38.0rc10 ... and no holds: as before', homePaused([], isOn, []) === false);
-  const now = { 'automation.a': false, 'automation.b': false };
-  check('0.38.0rc10 the toolbar: held with nothing listed is paused, so Resume ends it', onState(now, [], null, ['maintenance']).state === 'paused' && onState(now, [], null, []).state !== 'paused');
+  // (0.38.0rc11) one rule in two languages: what the toolbar and the Home card say and what the Status entity says are
+  // held to one table (tests/backend/test_status.py holds the integration's side)
+  const { cases } = require('./shared/status.json');
+  const wrong = cases.filter((x) => onState(x.now, { paused: x.held, waiting: [] }, x.ref).state !== x.board).map((x) => [x.name, onState(x.now, { paused: x.held, waiting: [] }, x.ref).state]);
+  check('0.38.0rc11 where a function\'s automations stand, as the table shared with the integration has it', !wrong.length && cases.length > 12, wrong);
+  const r = onState({ 'automation.a': false, 'automation.b': true, 'automation.c': null }, { paused: true, waiting: ['automation.a', 'automation.c'] }, null);
+  check('0.38.0rc11 paused: what its Resume turns on is what the integration says waits and is off', r.state === 'paused' && r.back.join() === 'automation.a', r);
+  check('0.38.0rc11 ... and not paused, nothing is its Resume\'s, whatever waits', onState({ 'automation.a': false }, { paused: false, waiting: ['automation.a'] }, null).back.length === 0);
 }

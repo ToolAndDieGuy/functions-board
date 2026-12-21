@@ -458,6 +458,10 @@ async def async_build(
         # (0.38.0rc6) what the engine did, for an issue report: the last of its operations (what kind, allowed or
         # refused, and why, never on what) and each function's last switch (how it went, never which version or who)
         "engine": _engine(board),
+        # (0.38.0rc11) the pause facts (pause.py): who holds each function, and how many automations wait or were
+        # turned on by hand meanwhile, never which
+        # (not "pause": that is the Pause switch's own name, which the anonymiser replaces wherever it stands)
+        "pause_facts": board.pause.counts() if getattr(board, "pause", None) else None,
     }
     if label is not None:
         out["function"] = label

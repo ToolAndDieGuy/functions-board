@@ -181,17 +181,6 @@ export function replaceInLayout(layout, entityMap, deviceMap) {
     out.keep = nextKeep;
   }
 
-  if (Array.isArray(out.paused)) {
-    const nextPaused = [], seenPaused = new Set();
-    out.paused.forEach((k) => {
-      const nk = em[k] || k;
-      if (nk !== k) changed = true;
-      if (!seenPaused.has(nk)) { seenPaused.add(nk); nextPaused.push(nk); }
-      else changed = true;
-    });
-    out.paused = nextPaused;
-  }
-
   if (out.builders && typeof out.builders === 'object') {
     const nextBuilders = {};
     Object.entries(out.builders).forEach(([k, spec]) => {

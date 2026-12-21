@@ -8,7 +8,7 @@ from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 from custom_components.functions_board import kept, switching
 from custom_components.functions_board.gateway import Refused
-from fb_home import make_home, edit_auto, auto_cfg
+from fb_home import make_home, edit_auto, auto_cfg, waiting, soon
 from test_entities import _home, _call, _look, _heard
 from test_switching import _add_auto
 
@@ -66,6 +66,11 @@ async def test_resume_does_not_reactivate_removed_member(hass, tmp_path):
     assert not h.reader.is_on(A)
     h.reg.async_update_entity(A, labels=set())
     await _look(h)
+    # (rc11, choice 5) one taken out of the function is no longer held: it goes back to what was wanted of it then,
+    # and Resume has nothing to do with it
+    await soon(h)
+    assert h.reader.is_on(A) and not h.reader.is_on(B)
+    await h.gw.action("automation", "turn_off", {"entity_id": A})
     await _call(hass, "switch", "turn_off", {"entity_id": "switch.porch_pause"})
     assert h.reader.is_on(B)
     assert h.reader.is_on(A) is False
@@ -418,11 +423,15 @@ async def test_undo_hidden(hass, tmp_path):
 async def test_paused_unavailable(hass, tmp_path):
     h = await _home(hass, tmp_path)
     await _call(hass, "switch", "turn_on", {"entity_id": "switch.porch_pause"})
-    assert A in h.switch.paused_list(h.label)
+    assert A in waiting(h, h.label)
     hass.states.async_set(A, "unavailable")
     result = await h.switch.resume(h.label)
     # (rc8, R7-07: said as waiting, apart from what was asked and didn't switch)
-    assert A in h.switch.paused_list(h.label) and A in result["waiting"] and A not in result["not"], (result, h.switch.paused_list(h.label))
+    assert A in result["waiting"] and A not in result["not"] and h.switch.holds(h.label) == [], result
+    # (rc11) nothing is held for it: back, it goes to what is wanted by itself
+    hass.states.async_set(A, "off")
+    await soon(h)
+    assert h.reader.is_on(A)
 
 
 # ---------- rc2: more cases for the fixes above

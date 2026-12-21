@@ -9,9 +9,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from custom_components.functions_board import changes, switching
+from custom_components.functions_board import changes, switching, pause
 from custom_components.functions_board.gateway import Refused
-from fb_home import auto_cfg, edit_auto
+from fb_home import auto_cfg, edit_auto, waiting, soon
 from test_blueprints import settle, with_blueprint
 from test_entities import _call, _home, _look
 from test_rc4_review import two_porches
@@ -63,7 +63,7 @@ async def test_coming_home_with_only_its_own_hold_makes_the_home_set(hass, tmp_p
     assert not h.reader.is_on(A) and not h.reader.is_on(B)
     hass.states.async_set("zone.home", "1")
     await settle(hass)
-    assert h.reader.is_on(A) and not h.reader.is_on(B) and not h.switch.holds(h.label) and not h.switch.paused_list(h.label)
+    assert h.reader.is_on(A) and not h.reader.is_on(B) and not h.switch.holds(h.label) and not waiting(h, h.label)
 
 
 @pytest.mark.parametrize("only", [True, False])
@@ -79,7 +79,7 @@ async def test_a_version_from_home_assistant_while_paused_waits_for_resume_and_i
     async_dispatcher_connect(hass, changes.SIGNAL_CHANGE, said.append)
     await _call(hass, "functions_board", "make_version_active", {"function": h.label, "version": v["id"], "on_off_only": only}, response=True)
     await settle(hass)
-    assert not h.reader.is_on(A) and not h.reader.is_on(B) and h.switch.paused_list(h.label) == [A] and h.switch.holds(h.label) == ["maintenance"]
+    assert not h.reader.is_on(A) and not h.reader.is_on(B) and waiting(h, h.label) == [A] and h.switch.holds(h.label) == ["maintenance"]
     if not only:
         assert [(x["kind"], x.get("waiting_for_resume")) for x in said if x["kind"] == changes.MADE_ACTIVE] == [(changes.MADE_ACTIVE, 1)], said
     await h.switch.resume(h.label, hold="maintenance")
@@ -92,7 +92,7 @@ async def test_the_boards_make_active_ends_the_pause_and_says_whose(hass, tmp_pa
     await h.switch.pause(h.label, hold="maintenance")
     res = await h.switch.apply(h.label, v["id"], attended=True)
     assert res["ok"] and res["released"] == ["maintenance"] and h.reader.is_on(A) and h.reader.is_on(B)
-    assert h.switch.holds(h.label) == [] and h.switch.paused_list(h.label) == []
+    assert h.switch.holds(h.label) == [] and waiting(h, h.label) == []
 
 
 # ---------- R8-06: a version never carries a pause
@@ -107,7 +107,7 @@ async def test_a_version_saved_while_paused_brings_back_no_ones_hold(hass, tmp_p
     await h.switch.resume(h.label, hold="vacation")
     assert not h.switch.holds(h.label)
     result = await h.switch.apply(h.label, v["id"], attended=False)
-    assert result["ok"] and "vacation" not in h.switch.holds(h.label) and not h.switch.paused_list(h.label)
+    assert result["ok"] and "vacation" not in h.switch.holds(h.label) and not waiting(h, h.label)
     assert not h.reader.is_on(A) and not h.reader.is_on(B)  # (off as the version has them)
 
 
@@ -117,7 +117,7 @@ async def test_a_version_from_before_with_a_pause_in_its_layout_doesnt_put_it_ba
     snap = (await h.versions.async_get(h.label, v["id"]))["snapshot"]
     snap["layout"] = {**(snap["layout"] or {}), "paused": [A], "pausedIds": {A: "a1"}, "holds": ["vacation"]}
     result = await h.switch.apply(h.label, v["id"], attended=False)
-    assert result["ok"] and h.switch.holds(h.label) == [] and h.switch.paused_list(h.label) == []
+    assert result["ok"] and h.switch.holds(h.label) == [] and waiting(h, h.label) == []
 
 
 # ---------- R8-02: an old Undo and a later hold
@@ -182,15 +182,15 @@ async def test_a_deleted_versions_id_is_refused_and_no_version_can_be_named_like
 # ---------- R8-04: Redo after an Undo that switched nothing
 
 
-async def test_redo_after_an_undo_that_found_all_changed_does_nothing(hass, tmp_path):
+async def test_an_undo_that_found_all_on_again_switches_nothing_and_redo_pauses(hass, tmp_path):
     h = await _home(hass, tmp_path)
     op = (await h.switch.board_onoff(h.label, "pause"))["op"]
     await h.gw.action("automation", "turn_on", {"entity_id": [A, B]})
     u = await h.switch.board_onoff_back(op, "undo")
-    assert not u["done"] and not u["not"] and set(u["changed"]) == {A, B}
-    assert h.switch.board_onoff_check(op, "redo")["n"] == 0
+    assert not u["done"] and not u["not"] and h.switch.holds(h.label) == [] and h.reader.is_on(A) and h.reader.is_on(B)
+    # (rc11, choice 3) and Redo pauses it again, now
     redo = await h.switch.board_onoff_back(op, "redo")
-    assert not redo["done"] and not redo["changed"] and h.reader.is_on(A) and h.reader.is_on(B)
+    assert set(redo["done"]) == {A, B} and h.switch.holds(h.label) == [switching.PERSON]
 
 
 # ---------- R8-05: unavailable
@@ -201,21 +201,20 @@ async def test_an_undo_with_one_unavailable_keeps_it_waiting(hass, tmp_path):
     op = (await h.switch.board_onoff(h.label, "pause"))["op"]
     hass.states.async_set(B, "unavailable")
     result = await h.switch.board_onoff_back(op, "undo")
-    assert result["done"] == [A] and result["waiting"] == [B] and h.switch.paused_list(h.label) == [B] and h.switch.holds(h.label)
+    assert result["done"] == [A] and result["waiting"] == [B] and h.switch.holds(h.label) == []
     hass.states.async_set(B, "off")
-    res = await h.switch.resume(h.label)
-    assert res["on"] == [B] and h.switch.paused_list(h.label) == []
+    await soon(h)
+    assert h.reader.is_on(B)
 
 
-async def test_the_same_hold_resumes_again_once_its_unavailable_one_is_back(hass, tmp_path):
+async def test_a_resume_with_one_unavailable_is_done_and_a_newer_hold_holds_it(hass, tmp_path):
     h = await _home(hass, tmp_path)
     data = {"function": h.label, "hold": "maintenance"}
     await _call(hass, "functions_board", "pause", data)
     hass.states.async_set(B, "unavailable")
-    with pytest.raises(HomeAssistantError, match="still paused"):
-        await _call(hass, "functions_board", "resume", data)
-    assert h.reader.is_on(A) and h.switch.holds(h.label) == ["maintenance"]
-    # a newer hold meanwhile: the old one's retry doesn't end it
+    result = await _call(hass, "functions_board", "resume", data, response=True)
+    assert result["turned_on"] == [A] and result["still_paused"] == [B] and h.switch.holds(h.label) == []
+    # a newer hold meanwhile: the old one's Resume again doesn't end it, and B waits for the newer one
     await h.switch.pause(h.label, hold="vacation")
     hass.states.async_set(B, "off")
     result = await _call(hass, "functions_board", "resume", data, response=True)
@@ -240,7 +239,7 @@ async def test_a_hold_can_never_be_the_boards_own(hass, tmp_path):
 
 async def test_holds_have_room_and_a_persons_always_fits(hass, tmp_path):
     h = await _home(hass, tmp_path)
-    for i in range(switching.HOLDS_KEPT - 1):
+    for i in range(pause.HOLDS_KEPT - 1):
         await h.switch.pause(h.label, hold=f"other_{i}")
     writes = len(h.gw.log)
     with pytest.raises(Refused, match="held by 49"):
@@ -248,8 +247,8 @@ async def test_holds_have_room_and_a_persons_always_fits(hass, tmp_path):
     assert len(h.gw.log) == writes and "one_more" not in h.switch.holds(h.label)
     await h.switch.pause(h.label, hold="other_0")  # (one it has: fine)
     r = await _call(hass, "functions_board", "pause", {"function": h.label}, response=True)
-    assert switching.PERSON in h.switch.holds(h.label) and len(r["held_by"]) == switching.HOLDS_KEPT
-    for i in range(switching.HOLDS_KEPT - 1):
+    assert switching.PERSON in h.switch.holds(h.label) and len(r["held_by"]) == pause.HOLDS_KEPT
+    for i in range(pause.HOLDS_KEPT - 1):
         await h.switch.resume(h.label, hold=f"other_{i}")
     assert not h.reader.is_on(A) and not h.reader.is_on(B) and h.switch.holds(h.label) == [switching.PERSON]
 

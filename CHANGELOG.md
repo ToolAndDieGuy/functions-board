@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **A pause is one thing, kept in one place.** Who pauses a function, and what should be on once nobody does, are now
+  the integration's own few facts; everything else is worked out from them, by one part that switches automations.
+  Before, a pause was a list of automations that each action edited in its own way, and the ways disagreed in rare
+  orders of events. What you'll notice:
+  - Pause always takes, also when nothing is on (a maintenance switch turned on while everything is off now holds what
+    is turned on later).
+  - A function is Paused for as long as somebody pauses it. One automation turned on by hand meanwhile stays on, and
+    the button still says Resume, for the rest.
+  - An automation put in a paused function is held off too; one taken out is let go.
+  - An automation in two paused functions comes on when neither is paused; the newest decision about it counts,
+    whichever function it came from.
+  - One that is unavailable when it should be switched is switched by itself once it's back; one Home Assistant
+    didn't switch is asked again.
+  - Undo of Pause lets go of that pause now, Undo of Resume takes it again now; what you switched in between stays.
+  - Going back to a version, and the save before a switch, go by how the automations should be, not by a pause having
+    them off.
+- The dry run of making a version active adds `wait_for_resume_ids`, and `held_elsewhere` gives entity IDs.
+- A pause in effect is carried over from the version before. Going back to an older pre-release loses a pause taken
+  since: resume first.
+
+### Fixed
+
+- A version made active from Home Assistant is refused when it would load an automation turned on that any function's
+  pause holds, whatever form its `initial_state` is written in, a blueprint's too.
+- Deleting a function ends its pause; pausing by the actions, the switch and the board is said by the board at once,
+  also when only who holds it changed.
+
+
 ## 0.38.0rc10 (2026-12-21)
 
 ### Added

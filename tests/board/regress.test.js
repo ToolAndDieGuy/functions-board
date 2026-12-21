@@ -18,6 +18,8 @@ async function imported(browser, opts) {
   return s;
 }
 const el = (page, fn, arg) => board(page).evaluate(fn, arg);
+// (0.38.0rc11) a function's pause as the integration tells it (functions_board/pause_state; nothing of it is in the layout)
+const pauseOf = async (page, lid) => (await ws(page, { type: 'functions_board/pause_state' })).functions[lid] || { paused: false, holds: [], held_by: [], waiting: [], pending: [], members: [] };
 // (0.37.0) a narrow board opens on the list: a test about the canvas there asks for the board, as a person would
 const onBoard = (page) => el(page, (b) => b._olSet('board'));
 // (0.36.11) a person presses Undo after the board says a change is done, never before it has heard the answer: a test
@@ -162,27 +164,25 @@ test('1.1 Resume leaves off what was off before Pause', async ({ browser }) => {
   await pause.click();
   await fbq(page, '.menu [data-act="on-pause"]').click();
   await until(async () => Object.values(await states(page, GARAGE)).every((x) => x === 'off'), 5000);
-  await until(async () => ((await store(page)).layouts[lid] || {}).paused, 4000);
-  const L = (await store(page)).layouts[lid];
-  check('1.1 Pause saves the list of what was on', L && JSON.stringify((L.paused || []).sort()) === JSON.stringify(GARAGE.slice(0, 2).sort()), L && L.paused);
+  await until(async () => (await pauseOf(page, lid)).paused, 4000);
+  const L = await pauseOf(page, lid);
+  check('1.1 Pause remembers what was on', L.waiting.slice().sort().join() === GARAGE.slice(0, 2).sort().join(), L.waiting);
   // (the button follows the states, which the board takes in once a second)
   await until(async () => /Resume/.test(await pause.textContent()) || null, 5000).catch(() => null);
   check('1.1 button says Resume while paused', /Resume/.test(await pause.textContent()), await pause.textContent());
   await svc(page, 'automation', 'turn_on', {}, { entity_id: GARAGE[0] });  // someone turns one back on by hand
   await page.waitForTimeout(1500);
-  // (0.37.0) Resume stands for the Pause as it left things: with one of those on again, the function is partly on, and
-  // what Pause turned off and is still off is one of the choices
-  check('1.1 one switched back on by hand: no longer Resume, but Partly on', /Partly on/.test(await pause.textContent()), await pause.textContent());
-  await pause.click();
-  await fbq(page, '.menu [data-act="on-back"]').click();
+  // (0.38.0rc11) a function somebody holds is paused, whatever was turned on by hand since: the button is Resume, for the rest
+  check('1.1 one switched back on by hand: still paused, and Resume is for the other', /Resume/.test(await pause.textContent()) && (await pauseOf(page, lid)).waiting.join() === GARAGE[1], [await pause.textContent(), await pauseOf(page, lid)]);
+  await pause.click(); await page.waitForTimeout(250); await pause.click();
   await page.waitForTimeout(2500);
   const st = await states(page, GARAGE);
   check('1.1 Resume turns on only those it turned off', st[GARAGE[0]] === 'on' && st[GARAGE[1]] === 'on' && st[GARAGE[2]] === 'off', st);
-  check('1.1 paused list cleared after Resume', !((await store(page)).layouts[lid] || {}).paused);
+  check('1.1 no longer paused after Resume', !(await pauseOf(page, lid)).paused);
   await fbq(page, '[data-act="undo"]').click();
   await until(async () => (await states(page, GARAGE))[GARAGE[1]] === 'off', 5000);
-  await until(async () => ((await store(page)).layouts[lid] || {}).paused, 4000);
-  check('1.1 Undo of Resume pauses again', (await states(page, GARAGE))[GARAGE[1]] === 'off' && !!((await store(page)).layouts[lid] || {}).paused);
+  await until(async () => (await pauseOf(page, lid)).paused, 4000);
+  check('1.1 Undo of Resume pauses again', (await states(page, GARAGE))[GARAGE[1]] === 'off' && (await pauseOf(page, lid)).paused);
   await svc(page, 'automation', 'turn_on', {}, { entity_id: GARAGE });
   check('1.1 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -6874,7 +6874,7 @@ test('0.37.0 the board opens on Home: a card per function, what needs you first;
   check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSum.full === false && b._hhSum.n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
   // what needs you first: a paused function goes ahead of the quiet ones, wearing its tag
   const last = home.cards[home.cards.length - 1];
-  await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); const auto = b._ents.find((e) => (e.labels || []).includes(lid) && e.entity_id.startsWith('automation.')).entity_id, isOn = b._isOn.bind(b), onOff = b._onOff.bind(b); b._isOn = (id) => id !== auto && isOn(id); b._onOff = (id) => (id === auto ? false : onOff(id)); b._data.layouts[lid] = Object.assign({}, b._data.layouts[lid], { paused: [auto] }); b._renderList(); }, last);
+  await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); const auto = b._ents.find((e) => (e.labels || []).includes(lid) && e.entity_id.startsWith('automation.')).entity_id, isOn = b._isOn.bind(b), onOff = b._onOff.bind(b); b._isOn = (id) => id !== auto && isOn(id); b._onOff = (id) => (id === auto ? false : onOff(id)); b._pauses = { [lid]: { paused: true, holds: ['@person'], held_by: [], waiting: [auto], pending: [], members: [] } }; b._renderList(); }, last);
   const first = await el(page, (b) => { const c = b._$.page.querySelector('.hcard'); return { name: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent }; });
   check('0.37.0 a paused function\'s card (the board\'s Pause turned its automation off, and it still is) comes first, tagged Paused', first.name === last && first.tag === 'Paused', { first, last });
   // a card opens its function, at its address; Back is Home again, Forward the function
@@ -8581,21 +8581,21 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   await el(page, (b) => b._closeDrawer());
   // paused: only the board's own Pause, still in effect
   const pz = await el(page, (b, l) => {
-    const autos = [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key), L = b._layout(l), was = L.paused, isOn = b._isOn.bind(b), onOff = b._onOff.bind(b);
+    const autos = [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key), was = b._pauses, isOn = b._isOn.bind(b), onOff = b._onOff.bind(b);
     const tagOf = () => b._homeTagHtml(b._homeCard(l)).replace(/<[^>]+>/g, '');
     // (0.37.2: on, off or neither, _onOff, is what Home and the count go by)
     const off = new Set(); b._isOn = (id) => !off.has(id) && isOn(id); b._onOff = (id) => (off.has(id) ? false : onOff(id));
     const r = {};
     r.n = autos.filter((id) => b._hass.states[id]).length; r.none = tagOf();
-    off.add(autos[0]); delete L.paused; r.someOff = tagOf();
-    L.paused = autos.slice(0, 2); off.add(autos[1]); r.paused = tagOf();
+    off.add(autos[0]); b._pauses = {}; r.someOff = tagOf();
+    b._pauses = { [l]: { paused: true, holds: ['@person'], held_by: [], waiting: autos.slice(0, 2), pending: [], members: [] } }; off.add(autos[1]); r.paused = tagOf();
     off.delete(autos[1]); r.oneBack = tagOf();
-    delete L.paused; autos.forEach((id) => off.add(id)); r.all = tagOf();
-    b._isOn = isOn; delete b._onOff; if (was === undefined) delete L.paused; else L.paused = was;
+    b._pauses = {}; autos.forEach((id) => off.add(id)); r.all = tagOf();
+    b._isOn = isOn; delete b._onOff; b._pauses = was;
     return r;
   }, garage);
-  check('0.37.0 a function with an automation off is not called paused: its card says how many are off; one the board\'s Pause turned off is Paused; one of those on again, it is a count again',
-    pz.n >= 2 && pz.none === '' && pz.someOff === `1 of ${pz.n} automations off` && pz.paused === 'Paused' && pz.oneBack === `1 of ${pz.n} automations off`, pz);
+  check('0.37.0 a function with an automation off is not called paused: its card says how many are off; one somebody paused is Paused, with one of them on again by hand too (0.38.0rc11: a hold is what says so)',
+    pz.n >= 2 && pz.none === '' && pz.someOff === `1 of ${pz.n} automations off` && pz.paused === 'Paused' && pz.oneBack === 'Paused', pz);
   check('0.37.0 ... and all of them off (not by the board\'s Pause) is said so, still not as paused', pz.all === `All ${pz.n} automations off`, pz);
   check('0.37.0 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -8618,7 +8618,7 @@ test('0.37.0 How many automations are off: a count beside the function\'s name, 
   check('0.37.0 ... kept in step with the Pause button as states change, without the header being drawn again', step.two === `2 of ${autos.length} automations off` && step.back === one && step.drawn === 0, step);
   const inVer = await el(page, (b) => { const v = b._ver; b._ver = { label: '-' }; const r = b._offState(); b._ver = v; return r; });
   check('0.37.0 a version tab says nothing of it (it shows what was saved, not what is on now)', inVer === null, inVer);
-  const pb = await el(page, (b) => ({ text: b._$.pause.textContent.trim(), paused: !!b._layout(b._data.ui.current).paused }));
+  const pb = await el(page, (b) => ({ text: b._$.pause.textContent.trim(), paused: b._pauseOf(b._data.ui.current).paused }));
   check('0.37.0 ... the toolbar doesn\'t call the function paused: it is partly on, in no arrangement paused or saved', pb.text === 'Partly on' && !pb.paused, pb);
   await fbq(page, '.title [data-act="off-list"]').click();
   const menu = await until(() => el(page, (b) => (b._menuEl ? { title: (b._menuEl.querySelector('.mtitle') || {}).textContent, items: [...b._menuEl.querySelectorAll('[data-act="off-pick"]')].map((x) => x.dataset.k), names: [...b._menuEl.querySelectorAll('[data-act="off-pick"]')].map((x) => x.textContent.trim()) } : null)), 5000);
@@ -9172,7 +9172,7 @@ test('0.37.0 Pause and Resume stand on something defined: all on, the board\'s o
   const { ctx, page } = await imported(browser);
   const garage = await el(page, (b) => b._data.ui.current);
   const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
-  const btnNow = () => el(page, (b) => ({ text: b._$.pause.textContent.trim(), menu: b._$.pause.getAttribute('aria-haspopup'), title: b._$.pause.title, paused: b._layout(b._data.ui.current).paused || null }));
+  const btnNow = () => el(page, (b) => ({ text: b._$.pause.textContent.trim(), menu: b._$.pause.getAttribute('aria-haspopup'), title: b._$.pause.title, paused: b._pauseOf(b._data.ui.current).paused, waiting: b._pauseOf(b._data.ui.current).waiting.slice().sort() }));
   const says = async (re) => (await until(async () => { const x = await btnNow(); return re.test(x.text) ? x : null; }, 10000).catch(() => null)) || btnNow();
   const menuNow = async () => { await fbq(page, '[data-act="pause"]').click(); return until(() => el(page, (b) => (b._menuEl ? { title: (b._menuEl.querySelector('.mtitle') || {}).textContent, acts: [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act), words: [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.textContent.trim()) } : null)), 5000); };
   const onOff = async () => { const st = await states(page, autos); return autos.map((id) => (st[id] === 'on' ? 1 : 0)).join(''); };
@@ -9198,21 +9198,20 @@ test('0.37.0 Pause and Resume stand on something defined: all on, the board\'s o
   const pause = fbq(page, '[data-act="pause"]');
   await pause.click(); await page.waitForTimeout(250); await pause.click();
   const res = await says(/^Resume$/);
-  check('0.37.0 Pause turns off the two that were on and remembers them: Resume', res.text === 'Resume' && JSON.stringify((res.paused || []).slice().sort()) === JSON.stringify(autos.slice(1).sort()) && (await onOff()) === '000', res);
+  check('0.37.0 Pause turns off the two that were on and remembers them: Resume', res.text === 'Resume' && res.paused && res.waiting.join() === autos.slice(1).sort().join() && (await onOff()) === '000', res);
   await fake.setState(autos[1], 'on');
-  await says(/Partly on/);
-  const m2 = await menuNow();
-  check('0.37.0 one of those on again: partly on, with the way back to the version and to what Pause turned off', m2.acts.join() === 'on-all,on-ref,on-back,on-pause,on-save' && m2.words[1] === 'As saved in "Winter": turn on 1' && m2.words[2] === 'Turn back on the one Pause turned off', m2);
-  await fbq(page, '.menu [data-act="on-ref"]').click();
-  await says(/^Pause$/);
-  // (the button follows the states at once; what Pause turned off is let go once each switch is seen: under jitter later)
+  const one = await until(async () => { const x = await btnNow(); return x.waiting.length === 1 ? x : null; }, 10000).catch(() => null) || await btnNow();
+  check('0.38.0rc11 one of those on again by hand: still paused (somebody holds it), and Resume is for the other', one.text === 'Resume' && one.paused && one.waiting.join() === autos[2] && /1 automation/.test(one.title), one);
+  await el(page, (b, l) => b._onDo('ver', { id: b._onRef.id, name: 'Winter' }), garage);
   const asRef = (await until(async () => { const x = await btnNow(); return x.text === 'Pause' && !x.paused ? x : null; }, 10000).catch(() => null)) || await btnNow();
   check('0.37.0 ... as saved in the version: only what differs is switched, and the Pause is over', (await onOff()) === '011' && !asRef.paused && asRef.text === 'Pause', { asRef, st: await onOff() });
   await fbq(page, '[data-act="undo"]').click();
-  const undone = await says(/Partly on/);
-  check('0.37.0 ... one step, which Undo takes back (the Pause remembered again)', (await onOff()) === '010' && Array.isArray(undone.paused) && undone.paused.length === 2, { undone, st: await onOff() });
-  // all off with no Pause is not "paused" either (no Pause: nothing listed and nobody holding it, rc10)
-  await el(page, (b) => { const L = b._liveLayout(b._data.ui.current); for (const k of ['paused', 'pausedIds', 'holds', 'holdTokens']) delete L[k]; b._save(); });
+  const undone = await says(/^Resume$/);
+  check('0.37.0 ... one step, which Undo takes back (paused again, what was on by hand held too: 0.38.0rc11, decisions made since stand)', (await until(async () => ((await onOff()) === '000' ? true : null), 8000).catch(() => null)) && undone.paused, { undone, st: await onOff() });
+  // all off with nobody holding it is not "paused" either
+  await fbq(page, '[data-act="pause"]').click(); await page.waitForTimeout(250); await fbq(page, '[data-act="pause"]').click();
+  await says(/^Pause$/);
+  await fake.setState(autos[2], 'off');
   await fake.setState(autos[1], 'off');
   const none = await says(/All off/);
   check('0.37.0 all off with no Pause to resume says All off, with the choices', none.text === 'All off' && none.menu === 'menu', none);
@@ -9677,7 +9676,7 @@ test('0.37.1 automations switched: the first half done and the second refused is
   const n1 = await el(page, (b) => b._undoStack.length);
   fake.faults = [{ how: 'lost', on: (kind, m) => kind === 'svc' && m.service === 'turn_off', times: 1 }];
   await el(page, (b) => b._onDo('pause'));
-  const paused = await el(page, (b, l) => ({ list: (b._layout(l).paused || []).length, state: b._onNow().state, steps: b._undoStack.length, toast: (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '' }), lid);
+  const paused = await el(page, (b, l) => ({ list: b._pauseOf(l).waiting.length, state: b._onNow().state, steps: b._undoStack.length, toast: (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '' }), lid);
   check('0.37.1 Pause with its answer lost and every automation off: paused, a step, said as done', paused.state === 'paused' && paused.list >= 1 && paused.steps === n1 + 1 && !/may still switch/.test(paused.toast), paused);
   check('0.37.1 nothing unknown asked (automations switched)', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
@@ -12193,9 +12192,8 @@ test('0.38.0rc2 Pause remembers who each automation was, and Resume never turns 
   for (const k of autos) await fake.setState(k, 'on', await el(page, (b, x) => b._hass.states[x].attributes, k));
   await until(() => el(page, (b, ks) => ks.every((k) => b._hass.states[k].state === 'on') || null, autos), 8000);
   await el(page, (b) => b._onDo('pause'));
-  const L = await el(page, (b, l) => b._layout(l), lid);
-  const uid = (k) => fake.entities.get(k).unique_id;
-  check('0.38.0rc2 Pause keeps who each automation it turned off was (its unique id)', autos.every((k) => (L.paused || []).includes(k) && !!L.pausedIds && L.pausedIds[k] === uid(k)), L.pausedIds);
+  const L = await pauseOf(page, lid);
+  check('0.38.0rc2 Pause keeps each automation it turned off, to come back on', L.waiting.slice().sort().join() === autos.slice().sort().join(), L.waiting);
   // the first one replaced: another automation now has its entity id (and the function's label)
   const [a] = autos;
   fake.entities.set(a, Object.assign({}, fake.entities.get(a), { unique_id: 'fb_rc2_other', id: 'fbrc2other' }));
@@ -12216,8 +12214,8 @@ test('0.38.0rc2 Pause remembers who each automation was, and Resume never turns 
   await fake.setState(a, 'on', await el(page, (b, x) => b._hass.states[x].attributes, a));
   await until(async () => ((await st(a)) === 'on' ? true : null), 8000).catch(() => null);
   await el(page, (b) => b._onDo('pause'));
-  const L2 = await el(page, (b, l) => b._layout(l), lid);
-  check('0.38.0rc3 a fresh Pause keeps who it turns off now, not who had that entity id before', !!L2.pausedIds && L2.pausedIds[a] === 'fb_rc3_third', L2.pausedIds);
+  const L2 = await pauseOf(page, lid), a3 = L2.members.find((x) => x.entity_id === a);
+  check('0.38.0rc3 a fresh Pause keeps who it turns off now, not who had that entity id before', L2.waiting.includes(a) && a3 && a3.want === true && !a3.exempt, a3);
   await el(page, (b) => b._onDo('back'));
   await until(async () => ((await st(a)) === 'on' ? true : null), 8000).catch(() => null);
   check('0.38.0rc3 ... and Resume turns that one back on', (await st(a)) === 'on', await st(a));
@@ -12414,23 +12412,25 @@ test('0.38.0rc7 the toolbar\'s Pause is the integration\'s engine\'s: the board 
   const n0 = fake.calls.length, steps0 = await el(page, (b) => b._undoStack.length);
   await el(page, (b) => b._onDo('pause'));
   const asked = fake.calls.slice(n0).filter((c) => c.kind === 'ws' && /^functions_board\/fn_onoff/.test(c.type)).map((c) => c.msg.what);
-  check('0.38.0rc7 Pause asks the engine, and the engine turns them off and writes Pause\'s list', asked.join() === 'pause' && (await st(a)) === 'off' && (await st(bb)) === 'off' && ((fake.store.data.layouts[lid] || {}).paused || []).length === autos.length, { asked, list: (fake.store.data.layouts[lid] || {}).paused });
-  check('0.38.0rc7 ... the board takes the list in at once, and says Paused, with one step to undo', (await el(page, (b, l) => (b._layout(l).paused || []).length, lid)) === autos.length && (await el(page, (b) => b._onNow().state)) === 'paused' && (await el(page, (b) => b._undoStack.length)) === steps0 + 1);
-  // one turned back on by hand since: Undo is told, and changes nothing
+  check('0.38.0rc7 Pause asks the engine, and the engine turns them off and keeps what waits (its own fact, nothing in the layout)', asked.join() === 'pause' && (await st(a)) === 'off' && (await st(bb)) === 'off' && (await pauseOf(page, lid)).waiting.length === autos.length && !('paused' in (fake.store.data.layouts[lid] || {})), { asked, pause: await pauseOf(page, lid) });
+  check('0.38.0rc7 ... the board takes the list in at once, and says Paused, with one step to undo', (await el(page, (b, l) => b._pauseOf(l).waiting.length, lid)) === autos.length && (await el(page, (b) => b._onNow().state)) === 'paused' && (await el(page, (b) => b._undoStack.length)) === steps0 + 1);
+  // one turned back on by hand since. (0.38.0rc11) Undo of Pause is letting go of that pause now: the pause is still the
+  // one it took, so there is nothing to ask; the other comes back on, and the one turned on by hand stays as it is
   await fake.service('automation', 'turn_on', {}, { entity_id: a });
   await holds(page, a, 'on');
   await el(page, (b) => b._undo());
-  const said = await toastSaid(page, /changed since|somewhere else/);
-  check('0.38.0rc7 Undo with one turned on by hand since: it asks first, and nothing changes', !!said && (await st(bb)) === 'off' && (await el(page, (b) => b._undoStack.length)) === steps0 + 1, { said, b: await st(bb) });
-  // Undo anyway: the other is turned back on; the one changed since is left as it is now, and Pause's list (changed since too) stays
-  await el(page, async (b) => { b._confirmStep = true; try { await b._undo(); } finally { b._confirmStep = false; } });
   await until(async () => ((await st(bb)) === 'on' ? true : null), 8000).catch(() => null);
-  check('0.38.0rc7 ... Undo anyway turns back on only what is still as Pause left it', (await st(bb)) === 'on' && (await st(a)) === 'on' && (await el(page, (b) => b._redoStack.length)) === 1);
-  // Redo pauses again by the same record
+  check('0.38.0rc7 Undo with one turned on by hand since: the pause is let go, the other back on, that one as it is', (await st(bb)) === 'on' && (await st(a)) === 'on' && !(await pauseOf(page, lid)).paused && (await el(page, (b) => [b._undoStack.length, b._redoStack.length].join())) === steps0 + ',1', { a: await st(a), b: await st(bb) });
+  // Redo takes the pause again now: everything in the function is held, as any pause
   await el(page, (b) => b._redo());
   await until(async () => ((await st(bb)) === 'off' ? true : null), 8000).catch(() => null);
-  // (rc8, R7-03) Redo does again only what Undo did: the one turned on by hand stays on
-  check('0.38.0rc8 Redo turns off again only what Undo turned on, and leaves the one turned on by hand', (await st(bb)) === 'off' && (await st(a)) === 'on' && ((fake.store.data.layouts[lid] || {}).paused || []).includes(bb) && !((fake.store.data.layouts[lid] || {}).paused || []).includes(a), { a: await st(a), b: await st(bb), paused: (fake.store.data.layouts[lid] || {}).paused });
+  check('0.38.0rc11 Redo pauses it again: all of it off, all of it to come back', (await st(bb)) === 'off' && (await st(a)) === 'off' && (await pauseOf(page, lid)).waiting.length === autos.length, await pauseOf(page, lid));
+  // the pause ended and taken again since (by the Pause switch): the old Undo asks first, and anyway lets go of nothing of it
+  await fake.onoff(lid, 'resume'); await fake.onoff(lid, 'pause');
+  await el(page, (b) => b._undo());
+  const said = await toastSaid(page, /changed since|somewhere else/);
+  await el(page, async (b) => { b._confirmStep = true; try { await b._undo(); } finally { b._confirmStep = false; } });
+  check('0.38.0rc11 Undo of a pause ended and taken again since asks first, and never ends the new one', !!said && (await st(a)) === 'off' && (await st(bb)) === 'off' && (await pauseOf(page, lid)).paused, { said, p: await pauseOf(page, lid) });
   check('0.38.0rc7 Pause by the engine: nothing unknown asked, no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
   await ctx.close();
 });
@@ -12442,12 +12442,12 @@ test('0.38.0rc9 an Undo of Pause while another holds the pause leaves them off',
   const st = (k) => el(page, (b, id) => b._hass.states[id].state, k);
   await el(page, (b) => b._onDo('pause'));
   await holds(page, autos[1], 'off');
-  const held = ((fake.store.data.layouts[lid] || {}).paused || []).slice();
+  const held = (await pauseOf(page, lid)).waiting.slice();
   // (a maintenance switch's own pause, from Home Assistant, after the board's)
-  fake.store.data.layouts[lid].holds = ['@person', 'maintenance'];
+  await fake.hold(lid, 'maintenance');
   await el(page, (b) => b._undo());
   const said = await toastSaid(page, /Still paused by maintenance/);
-  check('0.38.0rc9 an Undo of Pause while another holds it leaves them off and says who holds it', !!said && (await Promise.all(held.map(st))).every((x) => x === 'off') && JSON.stringify(fake.store.data.layouts[lid].holds) === '["maintenance"]', { said, holds: fake.store.data.layouts[lid].holds });
+  check('0.38.0rc9 an Undo of Pause while another holds it leaves them off and says who holds it', !!said && (await Promise.all(held.map(st))).every((x) => x === 'off') && (await pauseOf(page, lid)).holds.join() === 'maintenance', { said, p: await pauseOf(page, lid) });
   await ctx.close();
 });
 
@@ -12490,44 +12490,51 @@ test('0.38.0rc10 a pause held with nothing waiting is shown as paused, and Resum
   // (a version from Home Assistant turned all of it off while maintenance holds it: held, nothing listed)
   for (const id of autos) await fake.service('automation', 'turn_off', {}, { entity_id: id });
   await holds(page, autos[autos.length - 1], 'off');
-  fake.store.data.layouts[lid].holds = ['maintenance'];
-  delete fake.store.data.layouts[lid].paused;
-  await el(page, (b) => { b._data.layouts[b._model.label].holds = ['maintenance']; delete b._data.layouts[b._model.label].paused; delete b._$.pause.dataset.sig; b._renderPause(); });
-  const shown = await el(page, (b) => ({ mode: b._$.pause.dataset.mode, title: b._$.pause.title, text: b._$.pause.textContent }));
+  await fake.hold(lid, 'maintenance');
+  const btn = () => el(page, (b) => ({ mode: b._$.pause.dataset.mode, title: b._$.pause.title, text: b._$.pause.textContent }));
+  const shown = await until(async () => { const x = await btn(); return x.mode === 'resume' ? x : null; }, 8000).catch(() => null) || await btn();
   check('0.38.0rc10 held with nothing waiting: the toolbar offers Resume, saying nothing waits and who holds it', shown.mode === 'resume' && /nothing is waiting/.test(shown.title) && /Paused by maintenance/.test(shown.title), shown);
+  // (0.38.0rc11, R10-06) only who holds it changes: the button's words follow, with no switch and no state heard
+  await fake.hold(lid, 'vacation');
+  const both = await until(async () => { const x = await btn(); return /vacation/.test(x.title) ? x : null; }, 8000).catch(() => null) || await btn();
+  check('0.38.0rc11 another holding it too is said by the button at once, nothing else having changed', /Paused by maintenance, vacation/.test(both.title) && both.mode === 'resume', both);
+  await fake.hold(lid, 'maintenance', false);
+  const left = await until(async () => { const x = await btn(); return !/maintenance/.test(x.title) ? x : null; }, 8000).catch(() => null) || await btn();
+  check('0.38.0rc11 ... and one letting go of it', /Paused by vacation/.test(left.title) && left.mode === 'resume', left);
   await el(page, (b) => b._onDo('back'));
-  await until(() => (!fake.store.data.layouts[lid].holds ? true : null), 8000).catch(() => null);
-  check('0.38.0rc10 ... and Resume ends the hold, turning on nothing that wasn\'t waiting', !fake.store.data.layouts[lid].holds && (await el(page, (b, ids) => ids.every((id) => b._hass.states[id].state === 'off'), autos)), fake.store.data.layouts[lid]);
+  await until(async () => (!(await pauseOf(page, lid)).paused ? true : null), 8000).catch(() => null);
+  check('0.38.0rc10 ... and Resume ends the hold, turning on nothing that wasn\'t waiting', !(await pauseOf(page, lid)).paused && (await el(page, (b, ids) => ids.every((id) => b._hass.states[id].state === 'off'), autos)), await pauseOf(page, lid));
   await ctx.close();
 });
 
-test('0.38.0rc8 an Undo of Pause that switched nothing stays in Undo to try again, and Resume says what is unavailable and still paused', async ({ browser, fake }) => {
+test('0.38.0rc8 an Undo of Pause Home Assistant refuses is said, and asked again; Resume says what is unavailable, turned on once it is back', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key).sort());
   const [a, bb] = autos;
   const st = (k) => el(page, (b, id) => b._hass.states[id].state, k);
-  const paused = () => ((fake.store.data.layouts[lid] || {}).paused || []).slice().sort();
   await el(page, (b) => b._onDo('pause'));
   await holds(page, bb, 'off');
-  const held = paused(), steps = await el(page, (b) => b._undoStack.length);
-  // (R7-04) Home Assistant refuses turning them back on: nothing changes, the step stays in Undo, and it says to try again
+  const held = (await pauseOf(page, lid)).waiting.length;
+  // (R7-04; 0.38.0rc11) Home Assistant refuses turning them back on: the pause is let go all the same, each still wanted on,
+  // and the integration asks again itself (here: when it next looks)
   fake.faults = [{ how: 'refuse', code: 'service_validation_error', message: 'Not now', on: (kind, m) => kind === 'svc' && m.service === 'turn_on' }];
-  page.allowFail = true;
+  page.allowFail = [/fn_onoff/, /turn_on/];
   await el(page, (b) => b._undo().catch(() => null));
-  const said = await toastSaid(page, /Undo again to try once more/);
-  check('0.38.0rc8 an Undo that switched nothing stays in Undo, Pause still holds them, and says so', !!said && (await st(a)) === 'off' && (await st(bb)) === 'off' && held.length > 1 && paused().join() === held.join() && (await el(page, (b) => [b._undoStack.length, b._redoStack.length].join())) === steps + ',0', { said, paused: paused(), held, stacks: await el(page, (b) => [b._undoStack.length, b._redoStack.length].join()) });
+  const said = await toastSaid(page, /will be tried again/);
+  const p1 = await pauseOf(page, lid);
+  check('0.38.0rc11 an Undo of Pause that Home Assistant refuses says so and that it will be asked again: no longer paused, each still to come on', !!said && (await st(a)) === 'off' && (await st(bb)) === 'off' && held > 1 && !p1.paused && p1.pending.length === held, { said, p1 });
   fake.faults = [];
-  await el(page, (b) => b._undo());
+  await fake._engine.reconcile();
   await holds(page, bb, 'on');
-  check('0.38.0rc8 ... and Undo again takes it back', (await st(a)) === 'on' && (await st(bb)) === 'on' && paused().length === 0);
-  // (R7-07) paused again, one unavailable: Resume turns on the other, and says the unavailable one is still paused
+  check('0.38.0rc11 ... and asked again, they are on, with nothing left to do', (await st(a)) === 'on' && (await st(bb)) === 'on' && !(await pauseOf(page, lid)).pending.length);
+  // (R7-07) paused again, one unavailable: Resume turns on the other, and says the unavailable one comes on once it is back
   await el(page, (b) => b._redo());
   await holds(page, bb, 'off');
   await fake.setState(bb, 'unavailable');
   await holds(page, bb, 'unavailable');
   await el(page, (b) => b._onDo('back'));
-  const said2 = await toastSaid(page, /Unavailable, so still paused/);
-  check('0.38.0rc8 Resume with one unavailable: it turns on the other, says the one still paused, and Pause keeps it', !!said2 && (await st(a)) === 'on' && paused().join() === bb, { said2, paused: paused() });
+  const said2 = await toastSaid(page, /Unavailable just now/), p2 = await pauseOf(page, lid);
+  check('0.38.0rc8 Resume with one unavailable: it turns on the other, says the one that waits, and the pause is over', !!said2 && (await st(a)) === 'on' && !p2.paused && p2.pending.join() === bb, { said2, p2 });
   await ctx.close();
 });

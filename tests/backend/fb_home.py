@@ -149,3 +149,20 @@ async def edit_auto(home: SimpleNamespace, key: str, **changes: Any) -> None:
     cfg = await home.gw.config_stored("automation", key)
     await home.gw.config_save("automation", key, {**cfg, **changes})
     await home.hass.async_block_till_done()
+
+
+async def soon(home: SimpleNamespace) -> None:
+    """What the reconciler does a moment after something changed outside it, done now."""
+    p = home.board.pause
+    for _ in range(6):
+        if p._later is None:
+            break
+        p._later()
+        p._later = None
+        await p._reconcile_alone()
+        await home.hass.async_block_till_done()
+
+
+def waiting(home: SimpleNamespace, label: str | None = None) -> list[str]:
+    """What waits for a function's pause to end (entity ids)."""
+    return home.board.pause.view(label or home.label)["waiting"]

@@ -161,25 +161,24 @@ saying the builder made it, and **Edit** on its box opens the builder again unti
 
 ## Pause and Resume
 
-**Pause** in the toolbar turns off every automation in the function that's on now, and stops their runs. **Resume**
-turns only those back on, so one you had off on purpose stays off. It works in either mode, and Undo takes it back.
+**Pause** in the toolbar turns off every automation in the function that's on now, stops their runs, and holds the
+function off until you **Resume**: what was on comes back on, and one you had off on purpose stays off. It works in
+either mode, and Undo takes it back.
 
 The button goes by where the function's automations stand against something defined:
 
 | The automations are | The button |
 |---|---|
 | all on | **Pause** |
-| off because Pause turned them off, and still off | **Resume**: turns back on what Pause turned off |
+| paused, by you or by an automation | **Resume**: ends the pause and turns on what it holds off |
 | on and off as the [version](versions.md) the function was last saved as or made from has them | **Pause** (the count beside the function's name says "as saved") |
-| anything else: some off, in no arrangement you paused or saved | **Partly on** (or **All off**): opens the choices |
+| anything else: some off, in no arrangement you saved | **Partly on** (or **All off**): opens the choices |
 
-**Resume** only shows while it has something definite to mean. Once you turn one of the paused automations back on
-yourself, or with some automations off and no version that says so, the function is **Partly on**, and the button opens
-what you can do from there:
+With some automations off, nobody pausing the function and no version that says so, it is **Partly on**, and the
+button opens what you can do from there:
 
 - **Turn on** the ones that are off;
 - **As saved in** the version: turn on and off only what differs from it;
-- **Turn back on** what Pause turned off and is still off;
 - **Pause** the ones that are on (Resume then brings those back);
 - **Save this as a version…**, which makes how they are now the defined arrangement: with one automation off for the
   season, save a version and the button is plain **Pause** again.
@@ -187,19 +186,22 @@ what you can do from there:
 Each choice is one step for Undo.
 
 They are carried out by the integration, inside Home Assistant, the same way as a function's
-[Pause switch](home-assistant.md#pause) and the pause and resume actions: each automation is turned on or off by who it
-is (one replaced by another under its entity ID is never switched), and Pause's list is written there. Undo asks the
-integration to take it back, and it turns back only what is still as the choice left it (the same automation, still in
-the function): an automation you turned on or off yourself since is left as it is now, and Undo says which. Redo does
-again only what Undo did, so one you turned back on yourself stays on. An Undo Home Assistant refused, switching
-nothing, stays in Undo to try again; Pause still holds what it held. Undo is kept until Home Assistant restarts.
+[Pause switch](home-assistant.md#pause) and the pause and resume actions, and the pause is kept there: it holds with
+no board open and through a restart. While a function is paused:
 
-An automation that is unavailable when you resume (or choose **Turn on** or **As saved in**) stays paused, to be
-turned on by the next Resume once it's back, and the message says so. A pause can also be held by automations (a
-[blueprint](blueprints.md#pause-functions-while-something-is-on) for a maintenance switch, say): **Resume** on the board
-is you ending the pause, so it lets go of their holds too, and says whose. A pause can be held with nothing waiting
-(a version made active from Home Assistant turned everything off): the button still says **Resume**, its tooltip says
-who holds it, and Resume ends the pause without turning anything on.
+- An automation you turn on by hand stays on; the rest stay off, and the button still says **Resume**, for them.
+- One you add to the function is held off too; one you take out goes back to how it was.
+- One in two functions stays off until neither is paused.
+- One that is unavailable when it should come on comes on by itself once it's back, and the message says so.
+
+A pause can also be held by automations (a [blueprint](blueprints.md#pause-functions-while-something-is-on) for a
+maintenance switch, say): **Resume** on the board is you ending the pause, so it lets go of their holds too, and says
+whose. The button's tooltip says who holds it, also when nothing is waiting to be turned on.
+
+Undo of Pause lets go of that pause now, and Undo of Resume pauses the function again now. An automation you switched
+yourself in between, or a version made active since, stays as you decided; an Undo never ends a pause somebody has
+taken again since (it says that something changed and asks first). If another pause still holds the function, Undo
+says who. Undo is kept until Home Assistant restarts.
 
 Use it while you rework a system, or with [Watch triggers](debugging.md#watch-triggers) for a dry run: you see what
 would fire, and nothing runs. While the sandbox is open, Pause is off (the sandbox never changes your real

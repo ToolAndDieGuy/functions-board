@@ -87,17 +87,24 @@ def function_of(hass: HomeAssistant, board: Any, asked: str) -> str:
     raise ServiceValidationError(f'There is no function "{asked}"')
 
 
-def waits_for_pause(board: Any, label: str, w: dict[str, Any], on: list[str] | None = None) -> dict[str, Any]:
-    """(rc9, R8-01) a dry run as the switch would do it: while someone holds the function's pause, what the version
-    has on waits for Resume instead of being turned on; (rc10, R9-04) and one another function's pause holds waits for
-    that one's (`held_elsewhere`: each with that function). on: the entity ids `turn_on` names, in its order."""
-    names = list(w["turn_on"])
-    elsewhere = board.switch.held_elsewhere(label, on or [])
-    far = [names[i] for i, x in enumerate(on or []) if x in elsewhere and i < len(names)]
-    w = {**w, "turn_on": [n for n in names if n not in far], "held_elsewhere": [{"name": names[i], "function": board.reader.name_of_label(elsewhere[x])} for i, x in enumerate(on or []) if x in elsewhere and i < len(names)]}
-    if board.switch.holds(label):
-        return {**w, "turn_on": [], "wait_for_resume": w["turn_on"], "paused_by": board.switch.hold_names(board.switch.holds(label))}
-    return w
+def on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[str] | None = None) -> dict[str, Any]:
+    """(rc11) A dry run's on and off, from the plan the switch is carried out with (pause.preview): what would be
+    turned on and off now, what would wait for this function's Resume, and what another function's pause holds.
+    ons: {entity id as it is now: on}; again: what would be made again (nothing is there yet, so by its name only).
+    An entity id is given beside each name where one name could be two automations'."""
+    pv = board.pause.preview(label, ons, attended=False)
+    name = board.reader.name_of
+    far = pv["elsewhere"]
+    names = {f: set(w.get(f) or []) for f in ("turn_on", "turn_off")}
+    out = {
+        **w,
+        **{f: [name(x) for x in pv[f]] + [n for n in again or [] if n in names[f]] for f in ("turn_on", "turn_off")},
+        "held_elsewhere": [{"name": name(x), "entity_id": x, "function": board.reader.name_of_label(f)} for x, f in far.items()],
+    }
+    if pv["paused_by"]:
+        mine = [x for x in pv["waits"] if x not in far]
+        out.update(wait_for_resume=[name(x) for x in mine], wait_for_resume_ids=mine, paused_by=board.switch.hold_names(pv["paused_by"]))
+    return out
 
 
 def name_of(labels: Any, label: str) -> str:
@@ -191,8 +198,8 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
             return {
                 **which,
                 # (the same shape as a whole switch's: nothing written, parked or deleted)
-                "would": waits_for_pause(board, label, {**{k: [] for k in WOULD_KEYS}, "turn_on": names(sel["on"]), "turn_off": names(sel["off"]),
-                                         "left_alone": [{"name": x["name"], "why": x["why"]} for x in sel["skipped"]]}, sel["on"]),
+                "would": on_and_off(board, label, {**{k: [] for k in WOULD_KEYS}, "turn_on": names(sel["on"]), "turn_off": names(sel["off"]),
+                                         "left_alone": [{"name": x["name"], "why": x["why"]} for x in sel["skipped"]]}, dict(sel["want"])),
                 "auto_save": None,
                 "refused": None,
             }
@@ -200,12 +207,13 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
         # (rc3, C08) what the switch itself would refuse for besides the plan's own: the mode, and room for the
         # automatic save and for the copies of what it would delete
         no = await board.switch.preflight(label, plan, extra=data.get("not_in_version"), by=by, attended=False)
+        ons, again = await board.switch.would_decide(label, plan)
         refused = [board.switch.refusal_text(plan, plan["refuse"])] if plan["refuse"] else []
         if no is not None:
             refused.append(str(no))
         return {
             **which,
-            "would": waits_for_pause(board, label, would(plan, data.get("not_in_version")), list(plan["on"])),
+            "would": on_and_off(board, label, would(plan, data.get("not_in_version")), ons, [str(plan["names"].get(k) or k) for k in again]),
             "auto_save": f'Auto-save {plan["auto_n"]}, before "{version["name"]}"' if plan.get("auto_n") else None,
             "refused": "; ".join(refused) or None,
             "nodered_flows": ((plan.get("warn") or {}).get("nodered") or {}).get("flows") or [],
@@ -269,7 +277,7 @@ async def _resume(call: ServiceCall) -> ServiceResponse:
     board = _board(call.hass)
     label = function_of(call.hass, board, call.data["function"])
     res = await pause_function(call.hass, board, label, False, call.context, call.data.get("hold"))
-    return {**_which(call.hass, label), "turned_on": res["done"], "still_paused": res["held"], "paused_count": len(res["held"]), "held_by": res["held_by"], "let_go": res["let_go"]}
+    return {**_which(call.hass, label), "turned_on": res["done"], "still_paused": [*res["held"], *res["waiting"]], "paused_count": len(res["held"]), "held_by": res["held_by"], "let_go": res["let_go"]}
 
 
 async def _go_back(call: ServiceCall) -> ServiceResponse:

@@ -6940,8 +6940,8 @@
  {
   "name": "Python: the template watch keeps listening after it is unloaded (0.37.0)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "    if board.tplwatch:\n        board.tplwatch.stop()\n    if board.switch:\n        board.switch.stop()\n    return True",
-  "replace": "    if board.switch:\n        board.switch.stop()\n    return True",
+  "find": "    if board.tplwatch:\n        board.tplwatch.stop()\n    if board.switch:\n        board.switch.stop()\n",
+  "replace": "    if board.switch:\n        board.switch.stop()\n",
   "suite": "backend",
   "expect": "test_stops_listening_when_unloaded"
  },
@@ -8883,31 +8883,6 @@
   "only": "0.37.0 On a phone"
  },
  {
-  "name": "phone: a function with one of its paused automations on again is still called paused (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "paused: homePaused(L && L.paused, (id) => this._onOff(id), L && L.holds),",
-  "replace": "paused: !!(L && Array.isArray(L.paused)),",
-  "suite": "board-regress",
-  "expect": "0.37.0 a function with an automation off is not called paused",
-  "only": "0.37.0 On a phone"
- },
- {
-  "name": "phone: paused whatever is on again (0.37.0)",
-  "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "  return known.length > 0 && known.every((id) => isOn(id) === false);",
-  "replace": "  return known.length > 0;",
-  "suite": "home",
-  "expect": "once one of those is on again"
- },
- {
-  "name": "phone: a Pause that turned nothing off is a pause (0.37.0)",
-  "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "  return known.length > 0 && known.every(",
-  "replace": "  return known.every(",
-  "suite": "home",
-  "expect": "a Pause that turned nothing off is no pause"
- },
- {
   "name": "phone: the header is squeezed onto one line (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/styles.js",
   "find": ".board.compact .bar .title{display:contents}",
@@ -9496,8 +9471,8 @@
  {
   "name": "off: the header's count isn't kept in step (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      this._renderOff();\n      if (!s || !s.n) { b.hidden = true; return; }",
-  "replace": "      if (!s || !s.n) { b.hidden = true; return; }",
+  "find": "      this._renderOff();\n      if (!s || (!s.n",
+  "replace": "      if (!s || (!s.n",
   "suite": "board-regress",
   "only": "0.37.0 How many automations are off",
   "expect": "kept in step with the Pause button as states change"
@@ -10332,14 +10307,6 @@
   "suite": "e2e-regress",
   "only": "0.37.0 Template Studio on the real one",
   "expect": "the result type follows what it gives"
- },
- {
-  "name": "pause: paused whenever a Pause is remembered (0.37.0)",
-  "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "held || (back.length && back.length === listed.length) ? 'paused'",
-  "replace": "held || (Array.isArray(paused) && paused.length) ? 'paused'",
-  "suite": "home",
-  "expect": "one turned back on by hand since"
  },
  {
   "name": "pause: as a version has them is not told from partly on (0.37.0)",
@@ -11591,14 +11558,6 @@
   "file": "custom_components/functions_board/frontend/lib/home.js",
   "find": "known = ids.filter((id) => isOn(id) != null);",
   "replace": "known = ids;",
-  "suite": "home",
-  "expect": "N46"
- },
- {
-  "name": "home: an unavailable one is still paused (0.37.2, N46)",
-  "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "const known = Array.isArray(list) ? list.filter((id) => isOn(id) != null) : [];",
-  "replace": "const known = Array.isArray(list) ? list : [];",
   "suite": "home",
   "expect": "N46"
  },
@@ -14840,14 +14799,6 @@
   "expect": "0.37.1 a fourth review \\(11\\): made again with its labels refused"
  },
  {
-  "name": "entities: paused while one Pause turned off is on again (0.38.0)",
-  "file": "custom_components/functions_board/entities.py",
-  "find": "    if back and len(back) == len([k for k in paused if k in ids]):",
-  "replace": "    if back:",
-  "suite": "backend",
-  "expect": "test_where_a_functions_automations_stand"
- },
- {
   "name": "entities: as saved with one off the version doesn't know (0.38.0)",
   "file": "custom_components/functions_board/entities.py",
   "find": "        if shared and all(ref[k] == now[k] for k in shared) and all(k in ref for k in off):",
@@ -14930,8 +14881,8 @@
  {
   "name": "switch: the asker's context not remembered by the loop guard (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "        if context is not None:\n            self._seen(label, context.id, \"asker\")\n        try:",
-  "replace": "        try:",
+  "find": "        if context is not None:\n            self._seen(label, context.id, \"asker\")\n",
+  "replace": "",
   "suite": "backend",
   "expect": "test_a_switch_started_by_the_askers_own_change_is_still_refused"
  },
@@ -14942,30 +14893,6 @@
   "replace": "        if self.looped(label, context):\n            changes.said(self.hass, label, changes.FAILED, code=\"loop\")\n            raise Refused(\"loop\", \"This switch was asked for by something the function's last switch set off, so it wasn't made\")\n        if not attended",
   "suite": "backend",
   "expect": "test_a_switch_set_off_by_the_last_one_is_refused_and_not_said"
- },
- {
-  "name": "switch: Pause from Home Assistant forgets who asked (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "        self._set_paused(label, listed, by, was, holds)",
-  "replace": "        self._set_paused(label, listed, \"\", was, holds)",
-  "suite": "backend",
-  "expect": "test_pause_is_the_boards_pause"
- },
- {
-  "name": "switch: Resume turns on what was off before Pause too (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "        back = [x for x in now[\"off\"] if x not in elsewhere]",
-  "replace": "        back = [x for x in self.automations(label) if self.reader.is_on(x) is False]",
-  "suite": "backend",
-  "expect": "test_pause_is_the_boards_pause"
- },
- {
-  "name": "websocket: a board's Pause not said for Home Assistant (0.38.0)",
-  "file": "custom_components/functions_board/websocket.py",
-  "find": "    changes.paused_or_resumed(hass, label, was, layout, _user_name(connection))\n",
-  "replace": "",
-  "suite": "backend",
-  "expect": "test_the_boards_own_pause_is_said_too"
  },
  {
   "name": "init: the entities turned off leave their devices (0.38.0)",
@@ -15055,30 +14982,6 @@
   "replace": "if t and not same(t or {}, n or {}):",
   "suite": "backend",
   "expect": "test_empty_checks_restore"
- },
- {
-  "name": "rc2 R02: Resume turns on another automation given a paused one's entity id (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            elif known.get(eid0) and known[eid0] != e.unique_id:",
-  "replace": "            elif False:",
-  "suite": "backend",
-  "expect": "test_resume_reused_id_given_the_label"
- },
- {
-  "name": "rc2 R02: Resume turns on an automation no longer in the function (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "e.disabled_by is not None or label not in e.labels:",
-  "replace": "e.disabled_by is not None:",
-  "suite": "backend",
-  "expect": "test_resume_does_not_reactivate_removed_member"
- },
- {
-  "name": "rc2 R02: an unavailable paused automation forgotten by Resume (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "out[\"na\" if on is None else \"on\" if on else \"off\"].append(eid)",
-  "replace": "out[\"on\" if on else \"off\"].append(eid)",
-  "suite": "backend",
-  "expect": "test_paused_unavailable"
  },
  {
   "name": "rc2 R03: on and off only turns on an automation parked or taken out of the function (0.38.0rc2)",
@@ -15179,8 +15082,8 @@
  {
   "name": "rc2 R11: a config the same but for a device replaced isn't written (0.38.0rc2)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "        mapped = [k for k in plan[\"same\"] if devmap and",
-  "replace": "        mapped = [k for k in plan[\"same\"] if False and",
+  "find": "return [k for k in plan[\"same\"] if devmap and",
+  "replace": "return [k for k in plan[\"same\"] if False and",
   "suite": "backend",
   "expect": "test_replace_without_unrelated_edit"
  },
@@ -15297,14 +15200,6 @@
   "expect": "test_separate_task_launched_during_batch"
  },
  {
-  "name": "rc3 C07: a fresh Pause keeps the id kept for another automation before (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "was = {k: v for k, v in self.paused_ids(label).items() if k in back and k not in off}",
-  "replace": "was = self.paused_ids(label)",
-  "suite": "backend",
-  "expect": "test_pause_replacement_again"
- },
- {
   "name": "rc3 C08: the dry run leaves out what the switch itself would refuse for (0.38.0rc3)",
   "file": "custom_components/functions_board/services.py",
   "find": "        if no is not None:\n            refused.append(str(no))",
@@ -15391,14 +15286,6 @@
   "replace": "and not (reg_by.get(eid) or {}).get(\"disabled_by\"):\n                pass",
   "suite": "backend",
   "expect": "test_an_automation_not_loaded_in_time_after_its_config_is_written_is_not_switched"
- },
- {
-  "name": "rc4 D07: on and off as the version has them isn't looked at again after the configs are written (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            elif self.reader.is_on(eid) is it[\"on\"]:\n                continue",
-  "replace": "            elif not planned or self.reader.is_on(eid) is it[\"on\"]:\n                continue",
-  "suite": "backend",
-  "expect": "test_saved_off_rewrite"
  },
  {
   "name": "rc4 D03: a copy is made again though what it names moved (0.38.0rc4)",
@@ -15563,8 +15450,8 @@
  {
   "name": "rc4: an engine change to an entity that names nobody (0.38.0rc4)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "{\"entity_id\": eid}, ctx, who={eid: meant.get(eid)})",
-  "replace": "{\"entity_id\": eid}, ctx)",
+  "find": "await self.gw.set_value(eid, items[k][\"value\"], ctx, who=meant.get(eid))",
+  "replace": "await self.gw.set_value(eid, items[k][\"value\"], ctx)",
   "suite": "static",
   "expect": "names who it is meant for"
  },
@@ -15618,22 +15505,6 @@
   "expect": "test_the_options_of_versions_named_alike"
  },
  {
-  "name": "rc5 A3: the Pause switch is on only while everything Pause turned off is still off (0.38.0rc5)",
-  "file": "custom_components/functions_board/switch.py",
-  "find": "        return bool(self.view.held or self.view.holding) if self.view else None",
-  "replace": "        return self.view.status == \"paused\" if self.view else None",
-  "suite": "backend",
-  "expect": "test_pause_is_on_while_it_holds_anything_and_off_again_is_harmless"
- },
- {
-  "name": "rc5 A3: Pause with nothing on succeeds and springs back (0.38.0rc5)",
-  "file": "custom_components/functions_board/entities.py",
-  "find": "    if on and not res[\"off\"] and not res[\"not\"] and not held and not sw.holds(label):",
-  "replace": "    if False:",
-  "suite": "backend",
-  "expect": "test_pause_with_nothing_on_says_so"
- },
- {
   "name": "rc5 A4: all on is said with one unavailable (0.38.0rc5)",
   "file": "custom_components/functions_board/entities.py",
   "find": "    if len(ids) != len(now):\n        return \"some_unavailable\"",
@@ -15677,8 +15548,8 @@
  {
   "name": "actions: the pause action needs the entities turned on (0.38.0rc6)",
   "file": "custom_components/functions_board/entities.py",
-  "find": "    if board.hub is not None:\n        board.hub.refresh()\n    now = sw.paused_now(label)",
-  "replace": "    board.hub.refresh()\n    now = sw.paused_now(label)",
+  "find": "    if board.hub is not None:\n        board.hub.refresh()\n    held = board.pause",
+  "replace": "    board.hub.refresh()\n    held = board.pause",
   "suite": "backend",
   "expect": "test_pause_and_resume_with_the_entities_turned_off"
  },
@@ -15811,62 +15682,6 @@
   "expect": "test_a_snapshot_every_night"
  },
  {
-  "name": "rc7: Undo of the board's on and off switches what changed since (0.38.0rc7)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            elif now is not left:\n                changed.append(eid)",
-  "replace": "            elif False:\n                changed.append(eid)",
-  "suite": "backend",
-  "expect": "test_undo_leaves_what_changed_since_and_never_switches_another_automation"
- },
- {
-  "name": "rc7: Undo of the board's on and off switches another automation given the entity id (0.38.0rc7)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "        return e is not None and (not uid or str(e.unique_id) == uid) and e.disabled_by",
-  "replace": "        return e is not None and e.disabled_by",
-  "suite": "backend",
-  "expect": "test_undo_leaves_what_changed_since_and_never_switches_another_automation"
- },
- {
-  "name": "rc7: Undo of the board's on and off leaves Pause's list (0.38.0rc7)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            if lst != cur[\"list\"] or holds != cur[\"holds\"]:\n                self._set_paused(label, lst, by, ids, holds, back_toks)",
-  "replace": "            if False:\n                self._set_paused(label, lst, by, ids, holds, back_toks)",
-  "suite": "backend",
-  "expect": "test_pause_by_the_engine_and_back"
- },
- {
-  "name": "rc7: what the board's on and off did isn't kept (0.38.0rc7)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            self._ops[op] = {",
-  "replace": "            {",
-  "suite": "backend",
-  "expect": "test_pause_by_the_engine_and_back"
- },
- {
-  "name": "rc7: all on leaves the Pause it ended (0.38.0rc7)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                keep = [x for x in before[\"list\"] if x in waiting or (x in held[\"off\"] and x in failed_on)]",
-  "replace": "                keep = list(before[\"list\"])",
-  "suite": "backend",
-  "expect": "test_all_on_clears_a_pause_and_undo_puts_the_pause_back"
- },
- {
-  "name": "rc7: as a version has them isn't said as a version made active (0.38.0rc7)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                    if done_all:\n                        changes.said(self.hass, label, changes.MADE_ACTIVE",
-  "replace": "                    if False:\n                        changes.said(self.hass, label, changes.MADE_ACTIVE",
-  "suite": "backend",
-  "expect": "test_all_on_and_as_a_version_has_them"
- },
- {
-  "name": "rc7: the board's on and off says nothing of why (0.38.0rc7)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                        why = why or str(err)\n",
-  "replace": "",
-  "suite": "backend",
-  "expect": "test_a_refusal_is_said"
- },
- {
   "name": "rc7: the toolbar's Pause is no undo step (0.38.0rc7)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      if (!op) return null;\n      const def = { label, text, check:",
@@ -15882,7 +15697,7 @@
   "replace": "      return true;",
   "suite": "board-regress",
   "only": "0.38.0rc7 the toolbar",
-  "expect": "0.38.0rc7 Undo with one turned on by hand since: it asks first, and nothing changes"
+  "expect": "0.38.0rc11 Undo of a pause ended and taken again since asks first"
  },
  {
   "name": "rc7: why a switch was refused isn't said (0.38.0rc7)",
@@ -15892,14 +15707,6 @@
   "suite": "board-regress",
   "only": "0.37.1 automations switched",
   "expect": "0.37.1 ... and said: how many switched, which didn't, with Undo"
- },
- {
-  "name": "rc7: a refused half of the board's on and off stops the other (0.38.0rc7)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                        why = why or str(err)\n",
-  "replace": "                        why = why or str(err)\n                        break\n",
-  "suite": "backend",
-  "expect": "test_one_half_refused_the_other_is_still_sent"
  },
  {
   "name": "rc8 R7-01: a label's id that isn't a function falls through to another's name (0.38.0rc8)",
@@ -15940,38 +15747,6 @@
   "replace": "\"version_ids\": {}",
   "suite": "backend",
   "expect": "test_a_name_is_the_version_named_so_now_and_an_id_stays_one"
- },
- {
-  "name": "rc8 R7-03: Redo does again what Undo left alone (0.38.0rc8)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            if done or applied_off or applied_on or not notdone:\n                keep_sw",
-  "replace": "            if False:\n                keep_sw",
-  "suite": "backend",
-  "expect": "test_redo_after_an_undo_that_left_one_alone_leaves_it_alone"
- },
- {
-  "name": "rc8 R7-04: Undo switches one no longer in the function (0.38.0rc8)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "e.disabled_by is None and label in e.labels",
-  "replace": "e.disabled_by is None",
-  "suite": "backend",
-  "expect": "test_undo_leaves_one_that_left_the_function_alone"
- },
- {
-  "name": "rc8 R7-04: an Undo refused lets go of Pause's list (0.38.0rc8)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                if eid in done or eid not in switched_ids or gone or (eid in changed and not gone):",
-  "replace": "                if True:",
-  "suite": "backend",
-  "expect": "test_an_undo_refused_keeps_the_pause_and_can_be_tried_again"
- },
- {
-  "name": "rc8 R7-06: Resume with a hold turns them on while another holds it (0.38.0rc8)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            if hold not in cur or rest:",
-  "replace": "            if hold not in cur:",
-  "suite": "backend",
-  "expect": "test_holds_by_the_action_let_go_in_either_order_and_a_person_ends_them_all"
  },
  {
   "name": "rc8 R7-06: Pause while on gives no hold of its own (0.38.0rc8)",
@@ -16022,54 +15797,13 @@
   "expect": "test_home_and_away_run_by_hand_with_nobody_known_does_nothing"
  },
  {
-  "name": "rc8 R7-07: all on lets go of what is unavailable (0.38.0rc8)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                waiting = [x for x in before[\"list\"] if x in held[\"na\"]]",
-  "replace": "                waiting = []",
-  "suite": "backend",
-  "expect": "test_all_on_keeps_what_is_unavailable"
- },
- {
-  "name": "rc8 R7-07: Resume doesn't say what is unavailable (0.38.0rc8)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "return {\"on\": done, \"not\": failed, \"waiting\": now[\"na\"]",
-  "replace": "return {\"on\": done, \"not\": failed, \"waiting\": []",
-  "suite": "backend",
-  "expect": "test_resume_from_the_board_says_what_is_unavailable_and_keeps_it"
- },
- {
-  "name": "rc8 R7-08: as a version has them is said as made active when refused (0.38.0rc8)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                    if done_all:\n                        changes.said(self.hass, label, changes.MADE_ACTIVE",
-  "replace": "                    if True:\n                        changes.said(self.hass, label, changes.MADE_ACTIVE",
-  "suite": "backend",
-  "expect": "test_a_refused_as_saved_is_said_as_a_failure"
- },
- {
-  "name": "rc8 R7-08: a refusal with nothing switched is said as partly (0.38.0rc8)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "code = \"partly\" if on or off else \"unavailable\" if na_skipped and not bad else \"not_done\"",
-  "replace": "code = \"partly\"",
-  "suite": "backend",
-  "expect": "test_a_refused_as_saved_is_said_as_a_failure"
- },
- {
-  "name": "rc8 R7-04: an Undo that switched nothing leaves Undo (0.38.0rc8)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (!r.done.length && r.not.length) throw new Error(T('on_back_none'",
-  "replace": "      if (false) throw new Error(T('on_back_none'",
-  "suite": "board-regress",
-  "only": "0.38.0rc8 an Undo",
-  "expect": "0.38.0rc8 an Undo that switched nothing stays in Undo, Pause still holds them, and says so"
- },
- {
   "name": "rc8 R7-07: Resume doesn't say what is unavailable and still paused (0.38.0rc8)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "waiting.length ? T('on_waiting'",
   "replace": "false ? T('on_waiting'",
   "suite": "board-regress",
   "only": "0.38.0rc8 an Undo",
-  "expect": "0.38.0rc8 Resume with one unavailable: it turns on the other, says the one still paused, and Pause keeps it"
+  "expect": "0.38.0rc8 Resume with one unavailable: it turns on the other, says the one that waits"
  },
  {
   "name": "rc8 R7-06: who holds a pause is left in the diagnostics as it is (0.38.0rc8)",
@@ -16080,60 +15814,12 @@
   "expect": "test_who_holds_a_pause_is_anonymised_in_the_diagnostics"
  },
  {
-  "name": "rc9 R8-01: a whole switch from Home Assistant turns on what a held pause keeps off (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                waits.append(eid)\n                if self.reader.is_on(eid) is not True:",
-  "replace": "                if self.reader.is_on(eid) is not True:",
-  "suite": "backend",
-  "expect": "test_a_rewrite_that_loads_off_while_paused_is_made_and_waits"
- },
- {
-  "name": "rc9 R8-01: on and off only from Home Assistant turns on what a held pause keeps off (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "for ids, svc, want in (([] if held_by else on_ids, \"turn_on\", True),",
-  "replace": "for ids, svc, want in ((on_ids, \"turn_on\", True),",
-  "suite": "backend",
-  "expect": "test_a_version_from_home_assistant_while_paused_waits_for_resume_and_its_dry_run_says_so"
- },
- {
-  "name": "rc9 R8-01: the dry run says nothing waits for a held pause (0.38.0rc9)",
-  "file": "custom_components/functions_board/services.py",
-  "find": "    if board.switch.holds(label):\n        return {**w, \"turn_on\": []",
-  "replace": "    if False:\n        return {**w, \"turn_on\": []",
-  "suite": "backend",
-  "expect": "test_a_version_from_home_assistant_while_paused_waits_for_resume_and_its_dry_run_says_so"
- },
- {
-  "name": "rc9 R8-01: the board's Make active keeps the holds it ended (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "        holds = [PERSON] if lst else []\n        if lst != cur or holds != held_by:",
-  "replace": "        holds = held_by\n        if lst != cur or holds != held_by:",
-  "suite": "backend",
-  "expect": "test_the_boards_make_active_ends_the_pause_and_says_whose"
- },
- {
   "name": "rc9 R8-06: a version saves the pause with its layout (0.38.0rc9)",
   "file": "custom_components/functions_board/reader.py",
   "find": "            for k in (\"view\", *PAUSE_KEYS):\n                layout.pop(k, None)",
   "replace": "            for k in (\"view\",):\n                layout.pop(k, None)",
   "suite": "backend",
   "expect": "test_a_version_saved_while_paused_brings_back_no_ones_hold"
- },
- {
-  "name": "rc9 R8-06: a version from before puts its pause back (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "{**{k: v for k, v in plain(snap[\"layout\"]).items() if k not in PAUSE_KEYS}, \"view\": view, **pause}",
-  "replace": "{**pause, **plain(snap[\"layout\"]), \"view\": view}",
-  "suite": "backend",
-  "expect": "test_a_version_from_before_with_a_pause_in_its_layout_doesnt_put_it_back"
- },
- {
-  "name": "rc9 R8-02: an Undo turns on what a later hold keeps off (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            held = [eid for eid, _uid, t in todo if t and others]",
-  "replace": "            held = []",
-  "suite": "backend",
-  "expect": "test_an_undo_of_pause_leaves_off_what_a_later_hold_keeps"
  },
  {
   "name": "rc9 R8-03: text written as a label id falls through to a name (0.38.0rc9)",
@@ -16158,54 +15844,6 @@
   "replace": "    if False:\n        return False",
   "suite": "backend",
   "expect": "test_a_deleted_versions_id_is_refused_and_no_version_can_be_named_like_one"
- },
- {
-  "name": "rc9 R8-04: an Undo that found all changed keeps what it would redo (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            if done or applied_off or applied_on or not notdone:\n                keep_sw",
-  "replace": "            if done or applied_off or applied_on:\n                keep_sw",
-  "suite": "backend",
-  "expect": "test_redo_after_an_undo_that_found_all_changed_does_nothing"
- },
- {
-  "name": "rc9 R8-05: an unavailable one in an Undo counts as changed (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            elif (now := self.reader.is_on(eid)) is None:",
-  "replace": "            elif (now := self.reader.is_on(eid)) is None and False:",
-  "suite": "backend",
-  "expect": "test_an_undo_with_one_unavailable_keeps_it_waiting"
- },
- {
-  "name": "rc9 R8-05: a Resume with one still waiting lets go of its hold (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "        holds = ([hold] if hold is not None else [PERSON]) if keep else []",
-  "replace": "        holds = []",
-  "suite": "backend",
-  "expect": "test_the_same_hold_resumes_again_once_its_unavailable_one_is_back"
- },
- {
-  "name": "rc9 R8-07: a hold may have no room (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "sum(1 for h in cur_holds if h != PERSON) >= HOLDS_KEPT - 1:",
-  "replace": "sum(1 for h in cur_holds if h != PERSON) >= HOLDS_KEPT + 100:",
-  "suite": "backend",
-  "expect": "test_holds_have_room_and_a_persons_always_fits"
- },
- {
-  "name": "rc9 R8-07: Resume takes the board's own hold (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "        if hold is not None and (not hold or hold.startswith(\"@\")):\n            raise Refused(\"bad_hold\", \"A hold can't start with @: that is the board's own\")\n        cur = self.holds(label)",
-  "replace": "        cur = self.holds(label)",
-  "suite": "backend",
-  "expect": "test_a_hold_can_never_be_the_boards_own"
- },
- {
-  "name": "rc9 R8-08: as saved with an unavailable one is all done (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                done_all = len(on) == len(asked_on) and len(off) == len(asked_off) and not na_skipped",
-  "replace": "                done_all = len(on) == len(asked_on) and len(off) == len(asked_off)",
-  "suite": "backend",
-  "expect": "test_as_saved_with_every_one_unavailable_is_said_as_not_done"
  },
  {
   "name": "rc9 R8-08: on and off only from Home Assistant with an unavailable one succeeds (0.38.0rc9)",
@@ -16243,148 +15881,12 @@
   "expect": "0.38.0rc9 Show the YAML shows the blueprint's YAML, and Hide takes it away"
  },
  {
-  "name": "rc10 R9-01: a hold ends when nothing is listed (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "hs = list(dict.fromkeys(holds))[:HOLDS_KEPT] if holds is not None else (self.holds(label) if ids else [])",
-  "replace": "hs = (list(dict.fromkeys(holds))[:HOLDS_KEPT] if holds is not None else self.holds(label)) if ids else []",
-  "suite": "backend",
-  "expect": "test_an_all_off_version_keeps_the_hold_and_shows_it"
- },
- {
-  "name": "rc10 R9-01: a pause held with nothing listed is ended by another's pause (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "holds = [*cur_holds, hold or PERSON] if listed or cur_holds else []",
-  "replace": "holds = [*cur_holds, hold or PERSON] if listed else []",
-  "suite": "backend",
-  "expect": "test_a_hold_with_nothing_waiting_ends_with_its_resume_and_survives_a_reload"
- },
- {
-  "name": "rc10 R9-01: the Pause switch is off while held with nothing listed (0.38.0rc10)",
-  "file": "custom_components/functions_board/switch.py",
-  "find": "return bool(self.view.held or self.view.holding)",
-  "replace": "return bool(self.view.held)",
-  "suite": "backend",
-  "expect": "test_an_all_off_version_keeps_the_hold_and_shows_it"
- },
- {
-  "name": "rc10 R9-01: Status isn't paused while held with nothing listed (0.38.0rc10)",
-  "file": "custom_components/functions_board/entities.py",
-  "find": "    if held and off and not any(now.get(k) is True for k in paused):",
-  "replace": "    if False:",
-  "suite": "backend",
-  "expect": "test_an_all_off_version_keeps_the_hold_and_shows_it"
- },
- {
-  "name": "rc10 R9-01: who holds it isn't said with nothing listed (0.38.0rc10)",
-  "file": "custom_components/functions_board/entities.py",
-  "find": "v.held_by = self.switch.hold_names(hs) if v.held or hs else []",
-  "replace": "v.held_by = self.switch.hold_names(hs) if v.held else []",
-  "suite": "backend",
-  "expect": "test_an_all_off_version_keeps_the_hold_and_shows_it"
- },
- {
-  "name": "rc10 R9-02: a switch that would load one on while paused is made (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "        if not attended and self.holds(label) and (risky := await self._risky_while_held(label, plan)):",
-  "replace": "        if False and (risky := await self._risky_while_held(label, plan)):",
-  "suite": "backend",
-  "expect": "test_a_switch_that_would_load_one_on_while_paused_is_refused_before_anything"
- },
- {
-  "name": "rc10 R9-02: a config with initial_state isn't counted as loading on (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "(k in plan[\"write\"] and cfg.get(\"initial_state\") is True)",
-  "replace": "(False)",
-  "suite": "backend",
-  "expect": "test_no_action_runs_while_paused_when_a_version_is_refused"
- },
- {
   "name": "rc10 R9-02: the dry run doesn't ask as Home Assistant would (0.38.0rc10)",
   "file": "custom_components/functions_board/services.py",
   "find": "by=by, attended=False)",
   "replace": "by=by)",
   "suite": "backend",
   "expect": "test_a_switch_that_would_load_one_on_while_paused_is_refused_before_anything"
- },
- {
-  "name": "rc10 R9-03: an old Undo lets go of any hold of its name (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "        mine = {h for h, t in releasing if toks.get(h) == t}",
-  "replace": "        mine = {h for h, t in releasing}",
-  "suite": "backend",
-  "expect": "test_an_old_undo_leaves_a_pause_taken_again_by_hand"
- },
- {
-  "name": "rc10 R9-03: pausing again with a hold makes it new (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "toks = {**{k: v for k, v in had.items() if k in hs},",
-  "replace": "toks = {**{k: v for k, v in {}.items() if k in hs},",
-  "suite": "backend",
-  "expect": "test_pausing_again_with_a_hold_it_has_keeps_its_token"
- },
- {
-  "name": "rc10 R9-03: an old Redo lets go of a hold taken again (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "if not any(h == k and cur[\"tokens\"].get(h) == t for k, t in hold_off)]",
-  "replace": "if h not in [k for k, _t in hold_off]]",
-  "suite": "backend",
-  "expect": "test_an_old_redo_leaves_a_hold_taken_again_by_name"
- },
- {
-  "name": "rc10 R9-04: a whole switch turns on what another function's pause holds (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            if it[\"on\"] and (fn := self.held_elsewhere(label, [eid])):",
-  "replace": "            if False and (fn := self.held_elsewhere(label, [eid])):",
-  "suite": "backend",
-  "expect": "test_another_functions_version_leaves_off_what_this_ones_pause_holds"
- },
- {
-  "name": "rc10 R9-04: on and off only turns on what another function's pause holds (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "        elsewhere = self.held_elsewhere(label, sel[\"on\"])",
-  "replace": "        elsewhere = {}",
-  "suite": "backend",
-  "expect": "test_another_functions_version_leaves_off_what_this_ones_pause_holds"
- },
- {
-  "name": "rc10 R9-04: Undo turns on what another function's pause holds (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            elsewhere = self.held_elsewhere(label, [eid for eid, _uid, t in todo if t and eid not in held])",
-  "replace": "            elsewhere = {}",
-  "suite": "backend",
-  "expect": "test_resume_and_undo_leave_off_what_another_functions_pause_holds"
- },
- {
-  "name": "rc10 R9-05: an Undo keeps its own hold while another holds what waits (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            if whole or others or not lst:",
-  "replace": "            if whole or not lst:",
-  "suite": "backend",
-  "expect": "test_an_undo_passes_what_waits_to_the_hold_that_is_left"
- },
- {
-  "name": "rc10 R9-06: a paused automation renamed isn't followed (0.38.0rc10)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "        now = reg.async_get_entity_id(\"automation\", \"automation\", str(uid))\n        return now if now and now != eid else None",
-  "replace": "        return None",
-  "suite": "backend",
-  "expect": "test_a_paused_automation_renamed_is_resumed_where_it_is"
- },
- {
-  "name": "rc10 R9-01: the toolbar isn't paused while held with nothing listed (0.38.0rc10)",
-  "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "held || (back.length && back.length === listed.length) ? 'paused'",
-  "replace": "(back.length && back.length === listed.length) ? 'paused'",
-  "suite": "home",
-  "expect": "0.38.0rc10 the toolbar: held with nothing listed is paused, so Resume ends it"
- },
- {
-  "name": "rc10 R9-01: the Home card isn't paused while held with nothing listed (0.38.0rc10)",
-  "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "  if (Array.isArray(holds) && holds.length) return known.every((id) => isOn(id) === false);\n",
-  "replace": "",
-  "suite": "home",
-  "expect": "0.38.0rc10 held with nothing listed is paused on the Home card"
  },
  {
   "name": "rc10 blueprints: More about it shows nothing more (0.38.0rc10)",
@@ -16394,5 +15896,311 @@
   "suite": "board-regress",
   "only": "0.38.0rc9 the Blueprints page",
   "expect": "0.38.0rc10 each blueprint shows its purpose, and More about it shows the rest of what it does"
+ },
+ {
+  "name": "rc11 pause: one turned on by hand while held is turned off again (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        if masked and entry.id not in self.data[\"exempt\"]:\n            return False\n        return self.want",
+  "replace": "        if masked:\n            return False\n        return self.want",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: another function's pause doesn't hold (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        return [f for f in self.held() if f in entry.labels or f == joining]",
+  "replace": "        return [f for f in self.held() if (f in entry.labels or f == joining) and f == min(entry.labels)]",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: a newer decision doesn't replace what waited (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            self.data[\"wants\"][rid] = {\"on\": bool(on)}",
+  "replace": "            self.data[\"wants\"].setdefault(rid, {\"on\": bool(on)})",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: what is settled is kept (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            if w is None or now is w:\n                self._drop(rid)",
+  "replace": "            if w is None:\n                self._drop(rid)",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: Undo lets go of a hold taken again since (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "if hold in hs and (token is None or hs[hold][\"token\"] == token) else []",
+  "replace": "if hold in hs else []",
+  "suite": "backend",
+  "expect": "test_an_old_undo_never_ends_a_pause_taken_again_since"
+ },
+ {
+  "name": "rc11 pause: Undo decides back what was decided since (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "return e is not None and label in e.labels and self._gen.get(rid, 0) == gen",
+  "replace": "return e is not None and label in e.labels",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: a switch by hand isn't a decision (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        if os_ in (\"on\", \"off\") and os_ != ns and not own:\n            self._gen[e.id] = self._gen.get(e.id, 0) + 1\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_an_undo_leaves_what_was_switched_by_hand_since"
+ },
+ {
+  "name": "rc11 pause: one turned off by hand again comes back at the end (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                exempt.remove(e.id)\n                wants[e.id] = {\"on\": False}",
+  "replace": "                exempt.remove(e.id)",
+  "suite": "backend",
+  "expect": "test_turned_on_and_off_again_by_hand_it_stays_off"
+ },
+ {
+  "name": "rc11 pause: Pause again leaves on what was turned on by hand (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            if e.id in self.data[\"exempt\"]:\n                self.data[\"exempt\"].remove(e.id)\n        res",
+  "replace": "            pass\n        res",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: a switch from Home Assistant ends the pause (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "released = self.release(label, None) if attended else []",
+  "replace": "released = self.release(label, None)",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: the board's switch leaves the pause (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "released = self.release(label, None) if attended else []",
+  "replace": "released = []",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: put in or taken out of a paused function, nothing happens (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        if self.data[\"holds\"] or self.data[\"wants\"]:\n            self.soon()",
+  "replace": "        return",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: one that was unavailable isn't switched once back (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                self.soon()  # a decision that waited",
+  "replace": "                pass  # a decision that waited",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: one Home Assistant loads on stays on (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                self._loaded.append(e.id)\n                self.soon()",
+  "replace": "                self._loaded.append(e.id)",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: what loads on is asked of this function's pause only (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "held = [*own, *(f for f in self.held() if f in e.labels and f != label)]",
+  "replace": "held = [*own]",
+  "suite": "backend",
+  "expect": "test_nothing_is_loaded_on_while_any_pause_holds_it"
+ },
+ {
+  "name": "rc11 pause: only a literal true counts as loading on (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        return bool(cv.boolean(cfg[\"initial_state\"]))",
+  "replace": "        return cfg[\"initial_state\"] is True",
+  "suite": "backend",
+  "expect": "test_initial_state_is_read_as_home_assistant_reads_it"
+ },
+ {
+  "name": "rc11 pause: an initial_state that can't be read is taken for off (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "\"unreadable\" if on is None else None",
+  "replace": "None",
+  "suite": "backend",
+  "expect": "test_a_config_that_cant_be_read_is_refused"
+ },
+ {
+  "name": "rc11 pause: the dry run doesn't know what a version puts in the function (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "joining = {rid: label for eid in ons if (rid := self._rid(eid)) is not None}",
+  "replace": "joining = {}",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: a dry run changes the facts (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        finally:\n            self.data = kept",
+  "replace": "        finally:\n            pass",
+  "suite": "backend",
+  "expect": "test_the_plan_is_worked_out_from_the_facts"
+ },
+ {
+  "name": "rc11 pause: a deleted function's hold is kept (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            if labels.async_get_label(f) is None or not self.data[\"holds\"][f]:",
+  "replace": "            if not self.data[\"holds\"][f]:",
+  "suite": "backend",
+  "expect": "test_deleting_a_function_ends_its_pause"
+ },
+ {
+  "name": "rc11 pause: asked again for ever (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        if 0 < self._tries <= RETRIES:",
+  "replace": "        if 0 < self._tries:",
+  "suite": "backend",
+  "expect": "test_it_is_asked_again_three_times_and_no_more"
+ },
+ {
+  "name": "rc11 pause: one refused stops the rest (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                    if err.code != \"moved\":\n                        break",
+  "replace": "                    break",
+  "suite": "backend",
+  "expect": "test_what_is_refused_for_one_is_still_done_for_the_rest"
+ },
+ {
+  "name": "rc11 pause: a restart keeps no pause (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        self.data = await self.store.load(_clean)\n",
+  "replace": "        self.data = _clean(None)\n",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 pause: a pause from before isn't found by who it was (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "(reg.async_get(reg.async_get_entity_id(\"automation\", \"automation\", uid) or \"\") if uid else None) or",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_pause_from_before_is_carried_over_once"
+ },
+ {
+  "name": "rc11 pause: disabled while held, it doesn't come back (0.38.0rc11)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                if not self._held_label(e):\n                    self._drop(rid)",
+  "replace": "                self._drop(rid)",
+  "suite": "backend",
+  "expect": "test_disabled_and_enabled_while_held_it_comes_back_with_the_rest"
+ },
+ {
+  "name": "rc11 switch: a parked automation comes back on (0.38.0rc11)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        self.pauses.forget([entity_id])\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 switch: on and off only leaves what an unavailable one waited for (0.38.0rc11)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                want[eid] = it[\"on\"]\n                if cur is None:",
+  "replace": "                if cur is not None:\n                    want[eid] = it[\"on\"]\n                if cur is None:",
+  "suite": "backend",
+  "expect": "test_a_pause_holds_whatever_the_order"
+ },
+ {
+  "name": "rc11 switch: Go back while paused goes back to all off (0.38.0rc11)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        if auto:\n            snap = self._as_wanted(snap)",
+  "replace": "        if False:\n            snap = self._as_wanted(snap)",
+  "suite": "backend",
+  "expect": "test_go_back_while_paused_goes_back_to_what_was_wanted"
+ },
+ {
+  "name": "rc11 switch: a paused function is never its saved version (0.38.0rc11)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "self._recovers(self._as_wanted(now), (",
+  "replace": "self._recovers(now, (",
+  "suite": "backend",
+  "expect": "test_go_back_while_paused_goes_back_to_what_was_wanted"
+ },
+ {
+  "name": "rc11 switch: a copy made again runs in a paused function (0.38.0rc11)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "dec = await self.pauses.decided(rec.get(\"label\") or \"\", {now_id: want_on}, attended=False,",
+  "replace": "dec = await self.pauses.decided(rec.get(\"label\") or \"\", {now_id: want_on}, attended=True,",
+  "suite": "backend",
+  "expect": "test_a_copy_made_again_into_a_paused_function_waits"
+ },
+ {
+  "name": "rc11 switch: a blueprint's initial_state isn't looked at (0.38.0rc11)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "        if not isinstance(cfg, dict) or \"use_blueprint\" not in cfg:",
+  "replace": "        if True:",
+  "suite": "backend",
+  "expect": "test_a_blueprint_that_comes_up_on_is_refused_while_held"
+ },
+ {
+  "name": "rc11 switch: one renamed is looked for by its old entity id (0.38.0rc11)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            live = moved.get(k) or k\n            e = reg.async_get(live)",
+  "replace": "            live = k\n            e = reg.async_get(live)",
+  "suite": "backend",
+  "expect": "test_one_disabled_and_renamed_since_is_still_refused"
+ },
+ {
+  "name": "rc11 prints: a config that only lost its initial_state is taken for landed (0.38.0rc11)",
+  "file": "custom_components/functions_board/prints.py",
+  "find": "    \"initial_state\": (\"initial_state\",),\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_what_makes_it_behave_is_the_boards"
+ },
+ {
+  "name": "rc11 Status isn't paused while the function has a hold (0.38.0rc11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "    if held:\n        return \"paused\"\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_where_automations_stand"
+ },
+ {
+  "name": "rc11 a layout brings a pause from an older board (0.38.0rc11)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "layouts = {**layouts, label: _no_pause(layout)}",
+  "replace": "layouts = {**layouts, label: layout}",
+  "suite": "backend",
+  "expect": "test_the_boards_own_pause_is_said_too"
+ },
+ {
+  "name": "rc11 the toolbar works out for itself whether it is paused (0.38.0rc11)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "held = !!(pause && pause.paused);",
+  "replace": "held = !!(pause && pause.paused) && !on;",
+  "suite": "home",
+  "expect": "0.38.0rc11 where a function's automations stand"
+ },
+ {
+  "name": "rc11 the button doesn't follow who holds the pause (0.38.0rc11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "s.back.length, s.state, s.by, s.ref",
+  "replace": "s.back.length, s.state, s.ref",
+  "suite": "board-regress",
+  "expect": "0.38.0rc11 another holding it too is said by the button",
+  "only": "0.38.0rc10 a pause held"
+ },
+ {
+  "name": "rc11 a pause heard from the integration isn't read (0.38.0rc11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (d.what === 'pause') { this._pausesHeard(); return; }",
+  "replace": "if (d.what === 'pause') return;",
+  "suite": "board-regress",
+  "expect": "0.38.0rc10 held with nothing waiting",
+  "only": "0.38.0rc10 a pause held"
  }
 ]
