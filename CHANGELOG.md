@@ -1,61 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-Found by two reviews of 0.38.0rc3.
-
-- **Every change goes to the thing it was planned for.** Turning an automation on or off, labelling, renaming,
-  parking and setting a value now look at who has that entity ID at the moment the change is made. Another
-  automation or light given the ID in between (a rename, a reload) is left alone and listed. Before, a few paths
-  checked this and others didn't.
-- The toolbar's **as "version" has them** turned on whatever had an automation's old entity ID when the automation
-  was renamed after the board had read the version. It goes by who each automation is at the click.
-- An automation whose config a switch wrote is waited for until Home Assistant has loaded it. One not loaded in time,
-  or replaced by another meanwhile, is listed as not done and not switched.
-- An automation the version has **off** could come back on after a whole switch rewrote its config. On and off are
-  compared with the version once more after the configs are written.
-- **What a step names is found however it is written**: `states.light.porch.state` and `states.light['porch']` count
-  as naming the light, as a target or `states('light.porch')` did. So a version, a snapshot or a kept copy whose
-  template names something that has moved since is held, not written.
-- **Snapshots keep who each named entity is**, labelled or not. Put back no longer writes a config that names a
-  light with no labels whose entity ID is another light's now.
-- **Make it again** refuses a copy whose steps name something renamed or replaced since, saying which, and keeps the
-  copy. A label or category made again goes back only on what had it.
-- A config is not written when something it names moved between the review and the write.
-- A dry run of `functions_board.make_version_active` counts the room a kept copy needs with the asker's name in it,
-  as the switch itself does.
-- **Large homes: the entities keep up.** The check the integration makes of every function every few minutes read
-  Home Assistant's automation file once for every automation (59 seconds for 800 automations in 41 functions on a
-  test machine). It reads each file once. Reading one function, saving a version and reviewing one are quicker by
-  the same change.
-- A function's Status, Pause and the other entities could lag for as long as anything in the home kept changing
-  every second. They are looked at within a second of the first change.
-- **A script may switch versions more than once.** One that makes a version active, waits and makes another active
-  had its second switch refused as a loop. Only something started by the switch's own changes is refused, for a
-  minute. A loop that goes round by way of something else is stopped by a new limit: Home Assistant may switch one
-  function six times in a minute.
-- **A switch is carried out whole** when the script or automation that asked is stopped part way (restart mode, a
-  script turned off). Before, it could stop between two configs with nothing said.
-- **After a switch that failed part way, Go back works**, and the error names the auto-save it returns to.
-- Automatic snapshots: one the same as any kept one of its kind isn't kept again, so an automation switching between
-  two versions no longer pushes out the snapshots taken before your own edits.
-- **Versions saved before 0.38.0rc2** are given who each piece is, once, when Home Assistant has started, so the
-  protections above cover them too. Before, another light given a piece's entity ID was labelled into the function
-  when such a version was made active.
-- A delete whose answer never came keeps its copy when the thing is in fact gone.
-- A read that fails during Check again, Put it back and the other engine commands is shown as a refusal instead of
-  an unknown error.
-- A switch, Put back, Make it again, a delete, Pause and Resume take turns across the whole home, not only within one
-  function, so a snapshot put back can't cross a version being made active.
-- Asked while Home Assistant is starting, a switch, Go back, Pause, `save_version` and `take_snapshot` wait until it
-  has started instead of being refused.
-- `functions_board.save_version` refuses a name the function already has a version by.
-- Upgrading from 0.37.2 is now tested on the files that release wrote: its versions are made active, its snapshots
-  put back and what its Pause turned off turned on again.
-
-## 0.38.0rc3 (2026-12-20)
+## 0.38.0rc4 (2026-12-20)
 
 ### Added
 
@@ -147,6 +92,54 @@ Found by two reviews of 0.38.0rc3.
 
 ### Fixed
 
+- **Every change goes to the thing it was planned for.** Turning an automation on or off, labelling, renaming,
+  parking and setting a value now look at who has that entity ID at the moment the change is made. Another
+  automation or light given the ID in between (a rename, a reload) is left alone and listed. Before, a few paths
+  checked this and others didn't.
+- The toolbar's **as "version" has them** turned on whatever had an automation's old entity ID when the automation
+  was renamed after the board had read the version. It goes by who each automation is at the click.
+- An automation whose config a switch wrote is waited for until Home Assistant has loaded it. One not loaded in time,
+  or replaced by another meanwhile, is listed as not done and not switched.
+- An automation the version has **off** could come back on after a whole switch rewrote its config. On and off are
+  compared with the version once more after the configs are written.
+- **What a step names is found however it is written**: `states.light.porch.state` and `states.light['porch']` count
+  as naming the light, as a target or `states('light.porch')` did. So a version, a snapshot or a kept copy whose
+  template names something that has moved since is held, not written.
+- **Snapshots keep who each named entity is**, labelled or not. Put back no longer writes a config that names a
+  light with no labels whose entity ID is another light's now.
+- **Make it again** refuses a copy whose steps name something renamed or replaced since, saying which, and keeps the
+  copy. A label or category made again goes back only on what had it.
+- A config is not written when something it names moved between the review and the write.
+- A dry run of `functions_board.make_version_active` counts the room a kept copy needs with the asker's name in it,
+  as the switch itself does.
+- **Large homes: the entities keep up.** The check the integration makes of every function every few minutes read
+  Home Assistant's automation file once for every automation (59 seconds for 800 automations in 41 functions on a
+  test machine). It reads each file once. Reading one function, saving a version and reviewing one are quicker by
+  the same change.
+- A function's Status, Pause and the other entities could lag for as long as anything in the home kept changing
+  every second. They are looked at within a second of the first change.
+- **A script may switch versions more than once.** One that makes a version active, waits and makes another active
+  had its second switch refused as a loop. Only something started by the switch's own changes is refused, for a
+  minute. A loop that goes round by way of something else is stopped by a new limit: Home Assistant may switch one
+  function six times in a minute.
+- **A switch is carried out whole** when the script or automation that asked is stopped part way (restart mode, a
+  script turned off). Before, it could stop between two configs with nothing said.
+- **After a switch that failed part way, Go back works**, and the error names the auto-save it returns to.
+- Automatic snapshots: one the same as any kept one of its kind isn't kept again, so an automation switching between
+  two versions no longer pushes out the snapshots taken before your own edits.
+- **Versions saved before 0.38.0rc2** are given who each piece is, once, when Home Assistant has started, so the
+  protections above cover them too. Before, another light given a piece's entity ID was labelled into the function
+  when such a version was made active.
+- A delete whose answer never came keeps its copy when the thing is in fact gone.
+- A read that fails during Check again, Put it back and the other engine commands is shown as a refusal instead of
+  an unknown error.
+- A switch, Put back, Make it again, a delete, Pause and Resume take turns across the whole home, not only within one
+  function, so a snapshot put back can't cross a version being made active.
+- Asked while Home Assistant is starting, a switch, Go back, Pause, `save_version` and `take_snapshot` wait until it
+  has started instead of being refused.
+- `functions_board.save_version` refuses a name the function already has a version by.
+- Upgrading from 0.37.2 is now tested on the files that release wrote: its versions are made active, its snapshots
+  put back and what its Pause turned off turned on again.
 - **A light renamed since a version, its old entity ID given to another light, is never put in the function in its
   place.** Making the version active from Home Assistant is refused; on the board the renamed light rejoins the
   function where it is now, the other is left alone, and whatever names the old entity ID is held (renamed with
