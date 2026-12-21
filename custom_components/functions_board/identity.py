@@ -111,3 +111,39 @@ def names_id(cfg: Any, entity_id: Any) -> bool:
         return False
 
     return walk(cfg)
+
+
+_CHAIN = re.compile(r"(?a)[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+")
+_SUBSCRIPT = re.compile(r"(?a)states\.([A-Za-z0-9_]+)\[\s*(['\"])([A-Za-z0-9_]+)\2\s*\]")
+
+
+def ids_named(cfg: Any) -> set[str]:
+    """(rc4) Every entity id a config may name, as text: one rule for what a version, a snapshot and a kept copy
+    keep the identity of, and for what is looked at again before a config is written. The other side of `names_id`:
+    whatever that would find for an entity id is among these. A whole id wherever it is written (a target, a
+    trigger, a key, inside a template), each neighbouring pair of a dotted run (`states.light.gate.state` gives
+    states.light, light.gate and gate.state: the caller keeps those that are entities), and a template's subscript
+    form, states.light['gate']. What a template builds as it runs (`'light.' ~ name`) can't be known from its text."""
+    out: set[str] = set()
+
+    def text(v: str) -> None:
+        for run in _CHAIN.findall(v):
+            parts = run.split(".")
+            for a, b in zip(parts, parts[1:]):
+                out.add(f"{a}.{b}")
+        for m in _SUBSCRIPT.finditer(v):
+            out.add(f"{m.group(1)}.{m.group(3)}")
+
+    def walk(v: Any) -> None:
+        if isinstance(v, str):
+            text(v)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                text(str(k))
+                walk(x)
+
+    walk(cfg)
+    return out

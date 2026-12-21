@@ -183,8 +183,18 @@ Before anything is written:
   piece, nothing can be made active until only one is left. A light, sensor or other plain piece of the function, and
   anything its steps name, is kept by who it is too (from 0.38.0rc2): one deleted or renamed since whose entity ID
   is another thing's now is left out, and what names it is held. One renamed since is put back in the function where
-  it is now, and what names its old entity ID is held too (it would point at nothing). A version saved before has
-  only their entity IDs.
+  it is now, and what names its old entity ID is held too (it would point at nothing). A version saved before had
+  only their entity IDs: it is given who each is once, as they are when Home Assistant first starts on 0.38.0rc4 (or
+  when the version is next reviewed), so that from then on it is protected the same way. What a step names counts
+  however it is written: a target, a trigger, `states('light.porch')`, `states.light.porch.state` or
+  `states.light['porch']`. An entity ID a template only builds as it runs (`'light.' ~ room`) can't be known from
+  its text.
+- **Each change is made to the thing it was planned for.** Turning an automation on or off, labelling, renaming
+  and setting a value each look once more at who has that entity ID at the moment they are made. A config whose
+  steps name something that moved since the review isn't written; an automation whose config was written is waited
+  for until Home Assistant has loaded it, and one not loaded in time, or replaced meanwhile, is listed as not done
+  and not switched. Which automations are on is compared with the version once more after the configs are written,
+  so one the version has off that came back on with its new config is turned off again.
 - **What was added since is read again just before.** Something you chose to park or delete, or that is only
   taken out of this function, is changed only while it is still the thing you reviewed: the same entity, in the same
   functions, its config as it was, and (to park or delete) used by nothing outside the function. One that changed

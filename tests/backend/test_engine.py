@@ -93,7 +93,7 @@ class Pretend:
         self._do("entry_delete", entry_id, record)
         return "kept-entry"
 
-    async def entity_update(self, entity_id: str, fields: dict) -> str:
+    async def entity_update(self, entity_id: str, fields: dict, who=None) -> str:
         if fields.get("new_entity_id") in self.taken:
             self.calls.append(("entity_update_refused", entity_id, fields))
             raise Refused("invalid", "entity id taken")

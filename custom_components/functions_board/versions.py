@@ -454,6 +454,23 @@ class Versions:
         self._save_blobs(label)
         return True
 
+    async def stamp(self, label: str, who: Any) -> int:
+        """(rc4, F6) Each of a function's versions that keeps no identities (saved before 0.38.0rc2) is given them:
+        who(snapshot) → {entity id: {platform, id}} for what is there now. Its fingerprint, its time and everything
+        else of it stay. How many got them."""
+        async with self.store.lock:
+            snaps = await self.async_ensure_blobs(label)
+            n = 0
+            for v in self.by_label.get(label, []):
+                snap = snaps.get(_pkey(v))
+                if isinstance(snap, dict) and "idents" not in snap:
+                    snap["idents"] = who(snap)
+                    snap["idents_at"] = int(time.time() * 1000)
+                    n += 1
+            if n:
+                self._save_blobs(label)
+            return n
+
     def auto_room(self, label: str, keep: set[str] | None = None) -> bool:
         """(rc3, C08) Would an automatic save find room among the function's versions (letting go of an automatic one
         not in `keep`), as `add` decides? Asked before a switch writes anything."""

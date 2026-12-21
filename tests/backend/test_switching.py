@@ -84,7 +84,11 @@ async def test_a_read_that_failed_is_never_not_there(hass: HomeAssistant, tmp_pa
     async def broken(dom: str, key: str):
         raise Refused("failed", "the file couldn't be read")
 
+    async def broken_many(dom: str, keys: list):
+        raise Refused("failed", "the file couldn't be read")
+
     monkeypatch.setattr(home.gw, "config_stored", broken)
+    monkeypatch.setattr(home.gw, "config_stored_many", broken_many)  # (rc4: a function's file is read once, whole)
     assert (await _refused(home.switch.save(home.label, "Second"))).code == "unreadable"
     assert (await _refused(home.switch.plan(home.label, v["id"]))).code == "unreadable"
     assert [x["name"] for x in home.versions.list(home.label)] == ["First"]
@@ -759,7 +763,7 @@ async def test_a_switch_asked_for_by_what_its_own_last_switch_set_off_is_refused
     second = await home.switch.save(home.label, "Second")
     asked = Context()
     await home.switch.apply(home.label, first["id"], attended=False, context=asked)
-    mine = home.switch._ctx[home.label][-1]  # noqa: SLF001
+    mine = home.switch._ctx[home.label][-1][0]  # noqa: SLF001
     # an automation started by a change this switch made asks for another: refused
     assert (await _refused(home.switch.apply(home.label, second["id"], attended=False, context=Context(parent_id=mine)))).code == "loop"
     assert home.versions.active[home.label]["id"] == first["id"]

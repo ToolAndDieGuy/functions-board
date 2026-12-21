@@ -68,7 +68,14 @@ reviews it:
 - A device it uses that is gone, whose replacement was picked on the board, is replaced each time without asking
   again.
 - If something still fails part way, Home Assistant shows an error naming what wasn't done, and the Changes event
-  says **Switch failed**.
+  says **Switch failed**. What was there before is the auto-save taken first: the error names it, and **Go back**
+  returns to it.
+- It is carried out whole whatever becomes of whoever asked: a script stopped, or an automation in restart mode
+  triggered again, doesn't stop a switch half way.
+- Asked while Home Assistant is still starting (an automation that runs at start), it waits until Home Assistant has
+  started.
+- Each thing it turns on or off, labels or renames is still the thing the plan was made for at the moment it is
+  changed: another automation or light given that entity ID meanwhile is left alone, and the switch says so.
 
 The integration must be in **Full manager** for this. Choosing the version the function is already on makes it as
 that version has it again.
@@ -84,7 +91,8 @@ on while everything Pause turned off is still off. Anyone signed in may use it, 
 ### Go back
 
 Makes active what the function was before its last switch, as the Version select would. It's unavailable until a
-switch has been made, and once that version is deleted.
+switch has been made, and once that version is deleted. After a switch that failed part way it returns to what was
+there before that switch.
 
 ### Status
 
@@ -136,9 +144,14 @@ actions:
 ### Loops
 
 A switch asked for by something its own last switch set off is refused. An automation that reacts to a function's
-Version, Changes or any change a switch made, and asks to switch that same function again, gets an error and nothing
-is changed. Such a refusal fires no event, so it can't set itself off again. Switching another function in reaction is
-fine.
+Version, Changes or any change a switch made, and asks to switch that same function again within a minute, gets an
+error and nothing is changed. Such a refusal fires no event, so it can't set itself off again. Switching another
+function in reaction is fine, and so is one script that makes a version active, waits, and makes another active: its
+own next step is not a reaction.
+
+A loop that goes round by way of something else (a helper one automation flips and another hears) has no such tie to
+the last switch, so there is a second limit: Home Assistant may switch one function six times in a minute. The next
+one is refused, saying so. Switches you make on the board aren't counted.
 
 ## The board's device
 
@@ -192,13 +205,15 @@ select and Go back.
 ### Save a version
 
 `functions_board.save_version` with `function`, `name` and an optional `description`: saves the function as it is now
-and notes it as the version the function is. Answers its `version_id`.
+and notes it as the version the function is. Answers its `version_id`. A name one of the function's versions has
+already is refused (capitals and spaces at the ends aside), since `make_version_active` finds a version by its name.
 
 ### Take a snapshot
 
 `functions_board.take_snapshot` with an optional `name` and `description`. With a name it's kept until you delete it
 (up to 25 named ones); without, it's kept with the snapshots taken before a change (the newest few, as set under
-**Retention…**), and one the same as the newest isn't kept again (`stored: false`). Answers its `snapshot_id`.
+**Retention…**), and one the same as a snapshot already kept there isn't kept again (`stored: false`). Answers its
+`snapshot_id`.
 
 ## Who may
 

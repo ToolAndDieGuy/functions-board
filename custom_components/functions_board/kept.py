@@ -99,6 +99,8 @@ class KeptItems:
             "state": record.get("state") if isinstance(record.get("state"), dict) else None,
             "on": record.get("on") if isinstance(record.get("on"), bool) else None,
             "holders": record.get("holders") if isinstance(record.get("holders"), list) else None,
+            "names": record.get("names") if isinstance(record.get("names"), dict) else None,
+            "holders_who": record.get("holders_who") if isinstance(record.get("holders_who"), dict) else None,
         }
 
     @classmethod

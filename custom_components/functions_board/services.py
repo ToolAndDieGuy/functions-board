@@ -122,10 +122,13 @@ def would(plan: dict[str, Any], extra: str | None = None) -> dict[str, Any]:
 async def _make_active(call: ServiceCall) -> ServiceResponse:
     hass, data = call.hass, call.data
     board = _board(hass)
+    # (rc4) asked while Home Assistant starts (an automation triggered by its start): once it has started
+    await board.switch.started()
     label = function_of(hass, board, data["function"])
     version = version_of(board, label, data["version"])
     if data["dry_run"]:
-        await asker(hass, call.context)
+        # (rc4, D08) who asks, as the switch itself would be told: a kept copy holds their name, so its size does too
+        by = await asker(hass, call.context)
         if data["on_off_only"]:
             # (rc2, R13) what on and off only would do: the same selection it is carried out with
             sel = await board.switch.onoff_plan(label, version["id"])
@@ -142,7 +145,7 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
         plan = await board.switch.plan(label, version["id"])
         # (rc3, C08) what the switch itself would refuse for besides the plan's own: the mode, and room for the
         # automatic save and for the copies of what it would delete
-        no = await board.switch.preflight(label, plan, extra=data.get("not_in_version"))
+        no = await board.switch.preflight(label, plan, extra=data.get("not_in_version"), by=by)
         refused = [board.switch.refusal_text(plan, plan["refuse"])] if plan["refuse"] else []
         if no is not None:
             refused.append(str(no))
@@ -177,14 +180,19 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
 async def _save(call: ServiceCall) -> ServiceResponse:
     hass, data = call.hass, call.data
     board = _board(hass)
+    await board.switch.started()
     label = function_of(hass, board, data["function"])
     by = await asker(hass, call.context)
+    # (rc4) a name a version of this function has already is refused here: an automation that makes a version active
+    # by its name would find two, and the Version entity's option for the first would mean the other once it is deleted
+    if any(str(v.get("name") or "").casefold() == data["name"].strip().casefold() for v in board.versions.list(label)):
+        raise ServiceValidationError(f'This function has a version named "{data["name"]}" already: give this one another name, or delete that one first')
     version = await board.switch.save(label, data["name"], data["description"], by)
     return {"function": label, "version_id": version["id"], "name": version["name"]}
 
 
 async def _snapshot(call: ServiceCall) -> ServiceResponse:
-    _board(call.hass)
+    await _board(call.hass).switch.started()
     return await snapshot(call.hass, call.context, call.data["name"], call.data["description"])
 
 

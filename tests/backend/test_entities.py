@@ -366,7 +366,8 @@ async def test_the_actions_answer_with_what_they_did(hass: HomeAssistant, tmp_pa
     assert snap["stored"] and snap["snapshot_id"]
     plain = await _call(hass, DOMAIN, "take_snapshot", {}, response=True)
     metas = await home.board.snapshots.metas() if home.board.snapshots else []
-    assert [(m["reason"], m["name"]) for m in metas if m["id"] in (snap["snapshot_id"], plain["snapshot_id"])] == [("named", "Before the party"), ("write", "")]
+    # (rc4: one with no name the same as an automatic one already kept isn't kept again, wherever that one is in the list)
+    assert sorted((m["reason"], m["name"]) for m in metas if m["id"] in (snap["snapshot_id"], plain["snapshot_id"])) == [("named", "Before the party"), ("write", "")]
     await _look(home)
     assert _st(hass, "sensor.functions_board_last_snapshot").state not in ("unknown", "unavailable")
 

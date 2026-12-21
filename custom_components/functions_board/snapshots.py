@@ -209,12 +209,16 @@ class Snapshots:
         kinds: dict[str, int] = {}
         for k in hmap:
             kind = k.split(":", 1)[0]
-            kinds[kind] = kinds.get(kind, 0) + 1
+            if kind != "named":  # (rc4: who the configs' entities are, kept beside the items: not one of them)
+                kinds[kind] = kinds.get(kind, 0) + 1
         async with self.index.lock:
             index, blobs = await self._load()
             snaps = index["snapshots"]
             # (0.23.0) dedupe per automatic category: an On opening snapshot the same as the newest On opening isn't kept
-            last_same = next((s for s in reversed(snaps) if s["reason"] == reason), None)
+            # (rc4, F4) nor one the same as any kept in its category: a home switched between two versions by an
+            # automation is the same two homes over and over, and each "before a change" snapshot of them pushed out
+            # one taken before a person's own edit
+            last_same = next((s for s in reversed(snaps) if s["reason"] == reason and s.get("print") == print_), None)
             if reason != "named" and last_same and last_same.get("print") == print_:
                 # (0.24.0) not kept again, but marked as looked at, so the dialog shows the home was checked and unchanged
                 last_same["checked"] = time.time()
@@ -227,7 +231,7 @@ class Snapshots:
                 if h not in blobs["items"]:
                     blobs["items"][h] = json.loads(canon[k])
             blobs["maps"][sid] = hmap
-            meta = {"id": sid, "at": time.time(), "reason": reason, "name": name, "desc": desc, "by": by, "print": print_, "count": len(hmap), "kinds": kinds, "cause": cause}
+            meta = {"id": sid, "at": time.time(), "reason": reason, "name": name, "desc": desc, "by": by, "print": print_, "count": sum(kinds.values()), "kinds": kinds, "cause": cause}
             # (0.37.1, a third review: 22) worked out on a copy of the list, which is what's there only once it is on the
             # disk: a reader asking meanwhile (the Snapshots page, another board) never sees one that may not be kept
             was = list(snaps)

@@ -472,6 +472,19 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   check('Python: Repairs are raised and cleared only for missing references (and 0.16.0\'s cleared once at start)', repairs.length > 0 && repairs.every((r) => /^missing\.py (create|delete)$|^__init__\.py delete$/.test(r)), repairs);
   check('Python: no service called, state set, or registry, config or helper changed outside the write gateway', acts.length > 0 && acts.every((a) => a.startsWith('gateway.py ')), acts.filter((a) => !a.startsWith('gateway.py ')));
   check('Python: Home Assistant\'s own routes and collections are reached for in the write gateway only', reach.length > 0 && reach.every((a) => a.startsWith('gateway.py ')), reach.filter((a) => !a.startsWith('gateway.py ')));
+  // (0.38.0rc4) Whatever the engine does to an entity it says who it is meant for: an action, an entity's labels, its
+  // registry settings and a helper's value each name `who=` (its platform and unique id as read when the change was
+  // decided, or None for one with nothing to go by), and the gateway looks once more just before the change. Three
+  // rounds of review found the same mistake in new places (a thing found by its entity id, acted on after a wait);
+  // the rule is held here so the next place can't forget it.
+  const blind = [];
+  for (const { f, t } of py) {
+    if (f === 'gateway.py') continue;
+    t.split('\n').forEach((line, i) => {
+      if (/\b(?:gw|gateway)\.(?:action|entity_update|set_value)\(|\b(?:gw|gateway)\.relabel\(\s*"entity"/.test(line) && !/\bwho=/.test(line)) blind.push(f + ':' + (i + 1));
+    });
+  }
+  check('Python: every action, label, registry setting and value the engine gives an entity names who it is meant for (who=)', blind.length === 0, blind);
   // (0.22.0: every store is made through storage.py's Kept, under functions_board.<name>; the board's own first
   // store, BoardStore with its migrations, is the one other)
   check('Python: storage only under the integration\'s own name, every store made in one place',

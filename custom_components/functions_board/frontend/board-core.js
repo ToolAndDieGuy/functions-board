@@ -2375,6 +2375,9 @@ export class FunctionsBoard extends HTMLElement {
       const p = this._ver ? null : this._pauseState();
       if (!p) return null;
       const now = {}, label = this._model.label, ref = this._onRef && this._onRef.label === label ? this._onRef : null;
+      // (0.38.0rc4, D01) which automations the version means is worked out on the registry held now, never kept from when
+      // the version was read: one renamed since is found where it is, and another given its entity id is no part of it
+      if (ref && ref.snap) ref.on = snapOn(ref.snap, (k, it) => this._liveOf(k, it));
       p.ids.forEach((id) => { if (this._hass.states[id]) now[id] = this._onOff(id); });
       // (ids: the ones on or off, what Pause, Resume and the choices act on; one unavailable is left alone)
       return Object.assign(onState(now, p.paused, ref && ref.on), { ids: Object.keys(now).filter((k) => now[k] != null), ref, label });
@@ -2387,7 +2390,8 @@ export class FunctionsBoard extends HTMLElement {
       try {
         const { vs, made } = await this._verListAll(label), v = (made && vs.find((x) => x.id === made.id)) || vs[vs.length - 1] || null;
         // (0.37.1, N35) by the entity ids they have now: one renamed since is still the version's
-        if (v) Object.assign(ref, { id: v.id, name: v.name, on: snapOn(await this._verSnapOf(label, v), (k, it) => this._liveOf(k, it)) });
+        // (0.38.0rc4, D01: the version is kept, and who it means is asked of the registry each time, in _onNow)
+        if (v) Object.assign(ref, { id: v.id, name: v.name, snap: await this._verSnapOf(label, v) });
       } catch (e) { /* its calls reported their own failure: there is no version to go by */ }
       this._onRefBusy = null;
       this._onRef = ref;

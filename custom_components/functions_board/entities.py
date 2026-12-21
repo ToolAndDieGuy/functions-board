@@ -266,10 +266,11 @@ class Hub:
 
     @callback
     def soon(self, *_: Any) -> None:
-        """The quick look, a moment from now (what comes in a burst is looked at once)."""
-        if self._quick:
-            self._quick()
-        self._quick = async_call_later(self.hass, QUICK_SECONDS, self._quick_now)
+        """The quick look, a moment from now (what comes in a burst is looked at once). (rc4, F7) Within that
+        moment of the first change, never put off by the next: a home where some automation or script changes state
+        every second had no quiet moment, and its entities never caught up."""
+        if self._quick is None:
+            self._quick = async_call_later(self.hass, QUICK_SECONDS, self._quick_now)
 
     @callback
     def _quick_now(self, _now: Any = None) -> None:
@@ -390,8 +391,11 @@ class Hub:
         on and off are told against; an edit said (its fingerprint changed with no switch)."""
         self._slow_running = True
         try:
+            # (rc4, F1) one pass: each of Home Assistant's files read once, the uses index built once, for every
+            # function (each function asking for itself read the whole automations file once per automation)
+            reads = self.reader.reads()
             for label in list(self.views):
-                await self._look_slowly(label)
+                await self._look_slowly(label, reads)
             await self._last_snapshot()
         finally:
             self._slow_running = False
@@ -400,12 +404,12 @@ class Hub:
             self.slow_soon()
         self.refresh()
 
-    async def _look_slowly(self, label: str) -> None:
+    async def _look_slowly(self, label: str, reads: Any = None) -> None:
         v = self.views.get(label)
         if v is None:
             return
         try:
-            st = await self.switch.state(label)
+            st = await self.switch.state(label, reads)
             ref, ref_on = await self.switch.reference_on(label)
         except (Refused, Unread) as err:
             _LOGGER.debug("Function %s not read: %s", label, err)
@@ -440,6 +444,7 @@ class Hub:
 
     async def make_active(self, label: str, vid: str, context: Context | None, *, extra: str | None = None, onoff_only: bool = False) -> dict[str, Any]:
         """A version made active from Home Assistant: whole or refused (the engine's unattended switch)."""
+        await self.switch.started()
         by = await self.who(context)
         res = await self.switch.apply(label, vid, attended=False, by=by, context=context, extra=extra, onoff_only=onoff_only)
         self.soon()
@@ -451,6 +456,7 @@ class Hub:
 
     async def go_back(self, label: str, context: Context | None) -> dict[str, Any]:
         """What the function was before its last switch, made active again."""
+        await self.switch.started()
         by = await self.who(context)
         res = await self.switch.go_back(label, by=by, context=context)
         self.soon()
@@ -462,6 +468,7 @@ class Hub:
 
     async def pause(self, label: str, on: bool, context: Context | None) -> None:
         """The board's Pause (on) or Resume (off), asked from Home Assistant: anyone signed in may."""
+        await self.switch.started()
         by = await self.who(context, admin=False)
         res = await (self.switch.pause if on else self.switch.resume)(label, by=by, context=context)
         self.refresh()
@@ -530,7 +537,10 @@ def failed_text(res: dict[str, Any]) -> str:
     if res.get("onoff_only"):
         # (rc2, R03: switching on and off takes no snapshot first, so none is offered)
         return f'Not all of "{name}"\'s automations are on or off as it has them ({len(bad)} not done): {some}.'
-    return f'"{name}" was only partly made active ({len(bad)} not done): {some}. A snapshot taken first holds how things were.'
+    # (rc4, F5) the way back from Home Assistant itself: the version what was there was saved as, which Go back makes active
+    back = (res.get("back") or {}).get("name")
+    way = f' Go back returns to "{back}", saved first; a snapshot taken first holds how things were too.' if back else " A snapshot taken first holds how things were."
+    return f'"{name}" was only partly made active ({len(bad)} not done): {some}.{way}'
 
 
 @callback

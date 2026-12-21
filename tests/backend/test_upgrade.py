@@ -77,3 +77,63 @@ async def test_the_files_0_36_wrote_are_read_and_stay_whole(hass: HomeAssistant,
     assert set(got["items"]) == {"automation:automation.garage_left_open", "label:garage"}
     _, blobs = await sn._load()
     assert set(blobs["items"]) == {"h2", "h3"}, "the deleted one's own item is gone, the shared one stays"
+
+
+OLD37 = json.loads((Path(__file__).parent / "fixtures" / "storage_0_37.json").read_text())
+
+
+async def test_what_0_37_kept_is_made_active_and_put_back_by_the_engine(hass: HomeAssistant, tmp_path, hass_storage, monkeypatch) -> None:
+    """(0.38.0rc4) The engine on what the release before kept: its version (format 1) is given identities and made
+    active, its snapshot put back, and what its Pause turned off is turned on again."""
+    from custom_components.functions_board import putback as pbmod, switching  # noqa: PLC0415
+    from fb_home import auto_cfg, edit_auto, make_home  # noqa: PLC0415
+
+    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    hass_storage.update(json.loads(json.dumps(OLD37)))
+    h = await make_home(hass, tmp_path)
+    a, b = "automation.porch_on", "automation.porch_off"
+    # as that release left the home: one automation off, in the layout's Pause list with nothing saying who it is
+    h.board.data = {**h.board.data, "layouts": {h.label: {**h.board.data["layouts"][h.label], "paused": [b]}}}
+    await h.gw.action("automation", "turn_off", {"entity_id": b})
+    await hass.async_block_till_done()
+    [old] = h.versions.list(h.label)
+    assert old["name"] == "As 0.37.2 saved it" and h.versions.active[h.label]["id"] == old["id"]
+    [snap_meta] = [m for m in await h.board.snapshots.metas() if m["reason"] == "named"]
+    assert snap_meta["name"] == "Before the holidays" and snap_meta["kinds"]["automation"] == 2
+
+    # who each piece is was added once, when the integration started on a Home Assistant already running (otherwise
+    # when it has started); the version is otherwise as it was kept
+    assert await h.switch.stamp() == 0
+    kept = (await h.versions.async_get(h.label, old["id"]))["snapshot"]
+    assert kept["fmt"] == 1 and kept["idents"]["light.porch"] == {"platform": "demo", "id": "porch"} and kept["idents"][a] == {"platform": "automation", "id": "a1"}
+    assert h.versions.list(h.label)[0]["print"] == "p037" and "scene.evening" not in kept["items"]
+
+    # Resume turns on what that release's Pause turned off
+    await h.switch.resume(h.label)
+    await hass.async_block_till_done()
+    assert hass.states.get(b).state == "on" and "paused" not in h.board.data["layouts"][h.label]
+
+    # changed since; the old version made active: configs as it has them, on and off too, the scene (which a version
+    # kept nothing of then) left alone and in the function
+    await edit_auto(h, "a1", mode="queued")
+    await h.gw.helper_update("input_number", h.minutes_id, {"name": "Minutes", "min": 0, "max": 90, "step": 1, "mode": "slider"})
+    plan = await h.switch.plan(h.label, old["id"])
+    res = await h.switch.apply(h.label, old["id"], sig=plan["sig"])
+    await hass.async_block_till_done()
+    assert res["ok"], res
+    assert auto_cfg(hass, a).get("mode") is None and hass.states.get(a).state == "on" and hass.states.get(b).state == "off"
+    assert hass.states.get("input_number.minutes").attributes["max"] == 60 and h.label in h.reg.async_get("scene.evening").labels
+    assert h.versions.active[h.label]["id"] == old["id"]
+
+    # ... and the old snapshot put back over a later edit
+    await edit_auto(h, "a2", mode="restart")
+    h.reg.async_update_entity("light.porch", labels=set())
+    pb = h.board.putback
+    steps = pbmod.public(await pb.plan(snap_meta["id"]))
+    keys = {s["key"] for s in steps if s["tick"]}
+    assert f"automation:{b}" in keys and "entity:light.porch" in keys, keys
+    done = await pb.apply(snap_meta["id"], {s["key"]: s["sig"] for s in steps if s["tick"]})
+    await hass.async_block_till_done()
+    assert not [r for r in done["rows"] if r["state"] not in ("done", "same")], done["rows"]
+    assert auto_cfg(hass, b).get("mode") is None and h.label in h.reg.async_get("light.porch").labels
+

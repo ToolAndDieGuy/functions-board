@@ -162,7 +162,9 @@ groups, newest first:
 
 Each row has its time, its size, **Put back…**, and a delete button, which asks in the row itself ("Delete *Before
 rewiring the garage*? It can't be undone. Nothing in Home Assistant changes."). An automatic snapshot that would be the
-same as the newest in its group isn't kept again: that row says *unchanged when checked* with the time instead.
+same as one already kept in its group isn't kept again: that row says *unchanged when checked* with the time instead.
+(So an automation that switches a function between two versions all day keeps two snapshots, not a new one each
+time, and doesn't push out the ones taken before your own edits.)
 
 At the foot: how much room they use ("Using 12 MB of 80 MB. Named snapshots use 2 MB of their 50 MB; the rest is kept
 for automatic ones").
@@ -257,7 +259,9 @@ A few things to know:
 **What was renamed since is never mistaken for something else.** An item of the snapshot that is under another
 entity ID now (renamed, while its old ID is another thing's, or moved along a chain of renames) is listed to look at,
 never offered to delete as something added since. A config that names an entity ID that is another thing's now, or
-no longer there, is listed to look at rather than saved, however the snapshot of now was taken.
+no longer there, is listed to look at rather than saved, however the snapshot of now was taken. From 0.38.0rc4 a
+snapshot keeps who every entity its configs name is, labelled or not (a light an automation turns on that is in no
+function), so this holds for those too; a snapshot taken before knows it only for what had labels or settings kept.
 
 **While it runs.** Each automation, script, scene and helper is read again just before it is written: if someone
 changed it since the put-back began (in Home Assistant's editor, on another board), it is left as they made it, and

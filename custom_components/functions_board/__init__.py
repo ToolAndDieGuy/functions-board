@@ -25,7 +25,8 @@ from typing import Any
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
@@ -224,6 +225,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     board.reader = reader = Reader(hass, lambda: board, gateway)
     board.switch = Switch(hass, lambda: board, gateway, reader, _Keeper(board))
     board.putback = PutBack(hass, lambda: board, gateway, reader)
+
+    # (rc4, F6) versions saved before identities were kept get them once, when Home Assistant has started (not
+    # before: not everything is in the registry yet)
+    async def _stamp(_event: Any = None) -> None:
+        try:
+            if board.switch is not None and board.versions is not None and not board.removed:
+                await board.switch.stamp()
+        except Exception as err:  # noqa: BLE001 - they are stamped when first planned, then
+            _LOGGER.debug("Functions Board: older versions weren't given identities yet: %s", err)
+
+    if hass.state is CoreState.running:
+        hass.async_create_task(_stamp(), "functions_board stamp versions")
+    else:
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _stamp)
     _clear_old_repairs(hass)
     websocket.async_register(hass)
     # (0.38.0, step 3) make a version active, save one, take a snapshot: for scripts and automations
