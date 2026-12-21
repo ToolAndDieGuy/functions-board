@@ -81,11 +81,10 @@ class KeptItems:
         """How much is kept and how much may be."""
         return {"count": len(self.items), "bytes": self._total(), "max_count": MAX_KEPT, "max_bytes": MAX_KEPT_BYTES}
 
-    async def add(self, record: dict[str, Any]) -> str:
-        """Keep a copy, on the disk before this returns; its id. Refused when it can't be kept."""
-        if record.get("kind") not in KINDS or not isinstance(record.get("item"), dict) or not isinstance(record.get("key"), str):
-            raise Refused("not_kept", "What is deleted is kept whole: this copy isn't one")
-        rec = {
+    @staticmethod
+    def _normal(record: dict[str, Any]) -> dict[str, Any]:
+        """A copy as it is kept (what `add` writes, its size aside)."""
+        return {
             "id": uuid.uuid4().hex,
             "at": int(time.time() * 1000),
             "by": str(record.get("by") or ""),
@@ -101,6 +100,17 @@ class KeptItems:
             "on": record.get("on") if isinstance(record.get("on"), bool) else None,
             "holders": record.get("holders") if isinstance(record.get("holders"), list) else None,
         }
+
+    @classmethod
+    def size_of(cls, record: dict[str, Any]) -> int:
+        """(rc3, C05) How many bytes a copy of this would take, before it is made (-1: it can't be kept)."""
+        return _size(cls._normal(record))
+
+    async def add(self, record: dict[str, Any]) -> str:
+        """Keep a copy, on the disk before this returns; its id. Refused when it can't be kept."""
+        if record.get("kind") not in KINDS or not isinstance(record.get("item"), dict) or not isinstance(record.get("key"), str):
+            raise Refused("not_kept", "What is deleted is kept whole: this copy isn't one")
+        rec = self._normal(record)
         size = _size(rec)
         if size < 0 or size > MAX_KEPT_ITEM_BYTES:
             raise Refused("not_kept", "It is too big to keep a copy of, so it isn't deleted")
@@ -144,9 +154,11 @@ class KeptItems:
             self.items = items
             return True
 
-    def fits(self, n: int, size: int = 0) -> bool:
-        """(rc2, R08) Is there room for n more copies (and about `size` bytes more)?"""
-        return len(self.items) + n <= MAX_KEPT and self._total() + size <= MAX_KEPT_BYTES
+    def fits(self, sizes: list[int]) -> bool:
+        """(rc2, R08; rc3, C05) Is there room for these copies, by their sizes (`size_of`): each one keepable, and all
+        of them together in what's left?"""
+        return (len(self.items) + len(sizes) <= MAX_KEPT and all(0 <= z <= MAX_KEPT_ITEM_BYTES for z in sizes)
+                and self._total() + sum(sizes) <= MAX_KEPT_BYTES)
 
     def counts(self) -> dict[str, int]:
         """How many copies and how big, for diagnostics (no content)."""

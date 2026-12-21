@@ -2463,17 +2463,18 @@ export class FunctionsBoard extends HTMLElement {
       const ids0 = L0.pausedIds && typeof L0.pausedIds === 'object' ? L0.pausedIds : {};
       const uidOf = (id) => String((this._entMap.get(id) || {}).unique_id || '');
       const same = (id) => !(id in ids0) || ids0[id] === uidOf(id);
-      let on = [], off = [], paused = null, text = '', done = '';
+      // (0.38.0rc3, C07) what Pause turns off now is remembered as it is now, never under an id kept for another one before
+      let on = [], off = [], paused = null, text = '', done = '', fresh = new Set();
       if (what === 'all') { on = offNow; text = T('on_all_step', { name }); done = T('turned_on', { total: P('n_automations', on.length) }); }
       else if (what === 'ref' && s.toRef) { on = s.toRef.on; off = s.toRef.off; text = T('on_ref_step', { name, version: s.ref.name }); done = T('on_ref_done', { version: s.ref.name }); }
       // (0.37.0rc3) as a version named by the Versions panel has them (the active one, whose on and off alone differ)
       else if (what === 'ver' && to) { on = to.on; off = to.off; text = T('on_ref_step', { name, version: to.name }); done = T('on_ref_done', { version: to.name }); }
       else if (what === 'back') { on = s.back.filter(same); text = T('resume', { name }); done = T('resumed_back_on', { count: P('n_automations', on.length) }); }
-      else if (what === 'pause') { off = onNow; paused = [...new Set(s.back.concat(onNow))]; text = T('pause_2', { name }); done = T('paused_off_until_you_resume', { count: P('n_automations', off.length) }); }
+      else if (what === 'pause') { off = onNow; fresh = new Set(onNow); paused = [...new Set(s.back.filter(same).concat(onNow))]; text = T('pause_2', { name }); done = T('paused_off_until_you_resume', { count: P('n_automations', off.length) }); }
       else return;
       const set = (v) => {
         const L = this._liveLayout(label);
-        if (v && v.length) { L.paused = v; L.pausedIds = Object.fromEntries(v.map((id) => [id, ids0[id] || uidOf(id)])); } else { delete L.paused; delete L.pausedIds; }
+        if (v && v.length) { L.paused = v; L.pausedIds = Object.fromEntries(v.map((id) => [id, (!fresh.has(id) && ids0[id]) || uidOf(id)])); } else { delete L.paused; delete L.pausedIds; }
         this._save();
       };
       // (recorded by the gateway: Undo turns back on and off only what this changed)

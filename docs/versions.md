@@ -140,7 +140,11 @@ A dialog lists every change first (**What will change**):
 - what gets its name, icon, area or labels back;
 - what's the same already;
 - what's set up in YAML, which stays as it is;
-- the saved checks and the board's layout come back too.
+- the saved checks and the board's layout come back too (saved checks changed by someone while it runs are left
+  as they are, and the result says so);
+- an automation or script switched off in Home Assistant's settings that the version has switched on is switched
+  back on first and loaded (Home Assistant reloads automations, or scripts, to do it), then turned on or off as the
+  version has it.
 
 Before anything is written:
 
@@ -177,8 +181,10 @@ Before anything is written:
   in YAML is found by its `id` the same way (its config isn't written back, but it is put in the function and turned
   on or off where it is); one with no `id` has only its entity ID to go by. If two entities answer to one saved
   piece, nothing can be made active until only one is left. A light, sensor or other plain piece of the function, and
-  anything its steps name, is kept by who it is too (from 0.38.0rc2): one deleted since whose entity ID is another
-  thing's now is left out, and what names it is held. A version saved before has only their entity IDs.
+  anything its steps name, is kept by who it is too (from 0.38.0rc2): one deleted or renamed since whose entity ID
+  is another thing's now is left out, and what names it is held. One renamed since is put back in the function where
+  it is now, and what names its old entity ID is held too (it would point at nothing). A version saved before has
+  only their entity IDs.
 - **What was added since is read again just before.** Something you chose to park or delete, or that is only
   taken out of this function, is changed only while it is still the thing you reviewed: the same entity, in the same
   functions, its config as it was, and (to park or delete) used by nothing outside the function. One that changed

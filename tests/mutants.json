@@ -13616,7 +13616,7 @@
  {
   "name": "gateway: every change in a batch is covered again (0.38.0)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "            if cover and self._depth.get() == 0 and self.before is not None:",
+  "find": "            if cover and self._depth_now() == 0 and self.before is not None:",
   "replace": "            if cover and self.before is not None:",
   "suite": "backend",
   "expect": "test_a_batch_is_covered_once_and_a_change_alone_each_time"
@@ -13952,8 +13952,8 @@
  {
   "name": "switch: an automation made again from its copy comes back on (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                want_off = dom == \"automation\" and rec.get(\"on\") is False",
-  "replace": "                want_off = False",
+  "find": "want_on = rec.get(\"on\") if dom == \"automation\" and isinstance(rec.get(\"on\"), bool) else None",
+  "replace": "want_on = None",
   "suite": "backend",
   "expect": "test_parked_pieces_put_back_or_deleted_and_what_is_deleted_made_again"
  },
@@ -15000,8 +15000,8 @@
  {
   "name": "switch: Pause from Home Assistant forgets who asked (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            self._set_paused(label, list(dict.fromkeys(back + off)), by, self.paused_ids(label))",
-  "replace": "            self._set_paused(label, list(dict.fromkeys(back + off)), \"\", self.paused_ids(label))",
+  "find": "            self._set_paused(label, list(dict.fromkeys(back + off)), by, was)",
+  "replace": "            self._set_paused(label, list(dict.fromkeys(back + off)), \"\", was)",
   "suite": "backend",
   "expect": "test_pause_is_the_boards_pause"
  },
@@ -15081,8 +15081,8 @@
  {
   "name": "rc2 R01: a plain member whose entity id is another thing's now isn't held (0.38.0rc2)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "if plain_who(k)[\"state\"] == \"reused\":",
-  "replace": "if False:",
+  "find": "if w[\"state\"] == \"reused\" or (w[\"state\"] == \"renamed\" and w[\"holder\"]):",
+  "replace": "if w[\"state\"] == \"renamed\" and w[\"holder\"]:",
   "suite": "backend",
   "expect": "test_reused_plain_member"
  },
@@ -15193,8 +15193,8 @@
  {
   "name": "rc2 R08: a switch that deletes starts with no room to keep the copies (0.38.0rc2)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "if deletes and not self.kept.fits(len(deletes)):",
-  "replace": "if False:",
+  "find": "        if sizes and not self.kept.fits(sizes):",
+  "replace": "        if False:",
   "suite": "backend",
   "expect": "test_kept_capacity"
  },
@@ -15282,10 +15282,131 @@
  {
   "name": "rc2 R02: the board's Pause doesn't keep who it turned off (0.38.0rc2)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "L.paused = v; L.pausedIds = Object.fromEntries(v.map((id) => [id, ids0[id] || uidOf(id)]));",
+  "find": "L.paused = v; L.pausedIds = Object.fromEntries(v.map((id) => [id, (!fresh.has(id) && ids0[id]) || uidOf(id)]));",
   "replace": "L.paused = v;",
   "suite": "board-regress",
   "only": "0.38.0rc2 Pause remembers",
   "expect": "0.38.0rc2 Pause keeps who each automation it turned off was"
+ },
+ {
+  "name": "rc3 C01: a light renamed with its old entity id another's isn't a conflict (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if w[\"state\"] == \"reused\" or (w[\"state\"] == \"renamed\" and w[\"holder\"]):",
+  "replace": "if w[\"state\"] == \"reused\":",
+  "suite": "backend",
+  "expect": "test_rename_on_the_board_labels_the_light_where_it_is"
+ },
+ {
+  "name": "rc3 C01: what names a renamed light's old entity id written (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                p[\"taken\"].append(k)\n            if w[\"state\"] == \"renamed\":\n                moved[k] = w[\"id\"]",
+  "replace": "                p[\"taken\"].append(k)\n            if False:\n                moved[k] = w[\"id\"]",
+  "suite": "backend",
+  "expect": "test_rename_without_reuse"
+ },
+ {
+  "name": "rc3 C01: a plain member labelled by its entity id, not by who it was (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "saved = self._saved(k, it, plan.get(\"_idents\"))",
+  "replace": "saved = self._saved(k, it)",
+  "suite": "backend",
+  "expect": "test_rename_on_the_board_labels_the_light_where_it_is"
+ },
+ {
+  "name": "rc3 C01: a plain member left out of the function not read back (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if r[\"state\"] in (\"same\", \"renamed\") and r[\"id\"] not in cur:",
+  "replace": "if False:",
+  "suite": "backend",
+  "expect": "test_a_plain_member_left_out_is_said"
+ },
+ {
+  "name": "rc3 C02: an automation kept on comes back as its initial_state says (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "want_on = rec.get(\"on\") if dom == \"automation\" and isinstance(rec.get(\"on\"), bool) else None",
+  "replace": "want_on = False if dom == \"automation\" and rec.get(\"on\") is False else None",
+  "suite": "backend",
+  "expect": "test_saved_on_restore"
+ },
+ {
+  "name": "rc3 C03: a copy made again is set before Home Assistant has loaded it (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "ready = await self._ready(now_id, str((made or {}).get(\"unique_id\")), dom) if (want_value or want_on is not None) else \"ok\"",
+  "replace": "ready = \"ok\"",
+  "suite": "backend",
+  "expect": "test_a_copy_made_again_waits_for_its_entity_to_load"
+ },
+ {
+  "name": "rc3 C03: a copy made again that never loaded is set anyway (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                    if ready == \"timeout\":",
+  "replace": "                    if False:",
+  "suite": "backend",
+  "expect": "test_a_copy_made_again_that_never_loads_keeps_its_copy"
+ },
+ {
+  "name": "rc3 C04: saved checks changed while a switch runs written over (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if board.checks.rev(label) != plan.get(\"_checks_rev\"):",
+  "replace": "if False:",
+  "suite": "backend",
+  "expect": "test_checks_after_review"
+ },
+ {
+  "name": "rc3 C05: the copies' room counted, not their sizes (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "sizes.append(self.kept.size_of(record))",
+  "replace": "sizes.append(0)",
+  "suite": "backend",
+  "expect": "test_room_for_one_of_two_copies"
+ },
+ {
+  "name": "rc3 C06: a task started inside a batch rides on its snapshot (0.38.0rc3)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "return depth if owner is not None and owner is asyncio.current_task() else 0",
+  "replace": "return depth",
+  "suite": "backend",
+  "expect": "test_separate_task_launched_during_batch"
+ },
+ {
+  "name": "rc3 C07: a fresh Pause keeps the id kept for another automation before (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "was = {k: v for k, v in self.paused_ids(label).items() if k in back and k not in off}",
+  "replace": "was = self.paused_ids(label)",
+  "suite": "backend",
+  "expect": "test_pause_replacement_again"
+ },
+ {
+  "name": "rc3 C08: the dry run leaves out what the switch itself would refuse for (0.38.0rc3)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "        if no is not None:\n            refused.append(str(no))",
+  "replace": "        if False:\n            refused.append(str(no))",
+  "suite": "backend",
+  "expect": "test_dry_run_mode"
+ },
+ {
+  "name": "rc3 C08: no room for the automatic save found only once the switch starts (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "and not self.versions.auto_room(label, keep={vid}):",
+  "replace": "and False:",
+  "suite": "backend",
+  "expect": "test_dry_run_no_room_for_the_auto_save"
+ },
+ {
+  "name": "rc3 C09: an automation enabled again isn't loaded before it is turned on (0.38.0rc3)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                await self.gw.action(dom, \"reload\", None, ctx)",
+  "replace": "                pass",
+  "suite": "backend",
+  "expect": "test_enabled_over_disabled"
+ },
+ {
+  "name": "rc3 C07: the board's fresh Pause keeps the id kept for another automation before (0.38.0rc3)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "L.pausedIds = Object.fromEntries(v.map((id) => [id, (!fresh.has(id) && ids0[id]) || uidOf(id)]));",
+  "replace": "L.pausedIds = Object.fromEntries(v.map((id) => [id, ids0[id] || uidOf(id)]));",
+  "suite": "board-regress",
+  "only": "0.38.0rc2 Pause remembers",
+  "expect": "0.38.0rc3 a fresh Pause keeps who it turns off now"
  }
 ]
