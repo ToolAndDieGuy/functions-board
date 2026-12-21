@@ -1,29 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- **A light renamed since a version, its old entity ID given to another light, is never put in the function in its
-  place.** Making the version active from Home Assistant is refused; on the board the renamed light rejoins the
-  function where it is now, the other is left alone, and whatever names the old entity ID is held (renamed with
-  nothing taking its place too, since it would point at nothing). The read-back checks each plain piece is back in
-  the function, by who it is.
-- **An automation made again from its copy comes back on if it was on**, whatever its `initial_state` says. Its on,
-  off or value is set only once Home Assistant has loaded it (it waits a few seconds), never on something else given
-  its entity ID meanwhile; if it isn't loaded in time the copy stays, and trying again finishes it. This was the
-  backend test that failed now and then when moving an automation out of YAML.
-- Saved checks changed by someone while a version is made active are left as they are, and the result says so.
-- A switch that would delete is refused before it starts when the copies wouldn't fit by size, not only by count.
-- Two pieces of work, one started from inside the other, are each covered by a snapshot of their own.
-- Pause again after an automation was replaced by another under its entity ID remembers the new one, so Resume
-  turns it back on.
-- `make_version_active`'s dry run says what the switch itself would refuse for: not in Full manager, no room for the
-  auto-save, no room for the copies.
-- A version that has an automation or script switched on, made active while Home Assistant's settings have it
-  switched off, switches it back on and loads it before turning it on or off.
-
-## 0.38.0rc2 (2026-12-20)
+## 0.38.0rc3 (2026-12-20)
 
 ### Added
 
@@ -115,6 +92,24 @@
 
 ### Fixed
 
+- **A light renamed since a version, its old entity ID given to another light, is never put in the function in its
+  place.** Making the version active from Home Assistant is refused; on the board the renamed light rejoins the
+  function where it is now, the other is left alone, and whatever names the old entity ID is held (renamed with
+  nothing taking its place too, since it would point at nothing). The read-back checks each plain piece is back in
+  the function, by who it is.
+- **An automation made again from its copy comes back on if it was on**, whatever its `initial_state` says. Its on,
+  off or value is set only once Home Assistant has loaded it (it waits a few seconds), never on something else given
+  its entity ID meanwhile; if it isn't loaded in time the copy stays, and trying again finishes it. This was the
+  backend test that failed now and then when moving an automation out of YAML.
+- Saved checks changed by someone while a version is made active are left as they are, and the result says so.
+- A switch that would delete is refused before it starts when the copies wouldn't fit by size, not only by count.
+- Two pieces of work, one started from inside the other, are each covered by a snapshot of their own.
+- Pause again after an automation was replaced by another under its entity ID remembers the new one, so Resume
+  turns it back on.
+- `make_version_active`'s dry run says what the switch itself would refuse for: not in Full manager, no room for the
+  auto-save, no room for the copies.
+- A version that has an automation or script switched on, made active while Home Assistant's settings have it
+  switched off, switches it back on and loads it before turning it on or off.
 - **Making a version active never points it at something else given an entity ID since.** A light or other plain
   piece of the function is now saved with who it is, not only its entity ID: deleted and its entity ID given to a new
   one, the switch is refused from Home Assistant and, on the board, the new one is left out and whatever names it is
