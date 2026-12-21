@@ -138,12 +138,10 @@ class BoardData:
     hub: Hub | None = None
 
     def set_layout(self, hass: HomeAssistant, label: str, layout: dict[str, Any] | None, by: str | None = None) -> int:
-        """(0.38.0) One function's layout written by the integration itself (a version made active, Pause or
-        Resume from Home Assistant): saved, its revision moved on, and open boards told, as when a board writes one;
-        a pause begun or let go said (by: who asked). Its new revision."""
+        """(0.38.0) One function's layout written by the integration itself (a version made active): saved, its
+        revision moved on, and open boards told, as when a board writes one. Its new revision."""
         layouts = self.data.get("layouts")
         layouts = dict(layouts) if isinstance(layouts, dict) else {}
-        changes.paused_or_resumed(hass, label, layouts.get(label), layout, by)
         if layout is None:
             layouts.pop(label, None)
         else:
@@ -162,8 +160,6 @@ class BoardData:
         old = self.data.get("layouts") if isinstance(self.data.get("layouts"), dict) else {}
         layouts = dict(layouts)
         changed = sorted(lab for lab in set(old) | set(layouts) if old.get(lab) != layouts.get(lab))
-        for lab in changed:
-            changes.paused_or_resumed(hass, lab, old.get(lab), layouts.get(lab), by)
         self.data = {**self.data, "functions": list(dict.fromkeys(functions)), "layouts": layouts}
         self.fn_rev += 1
         revs = dict(self.revs)
@@ -227,7 +223,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     board.reader = reader = Reader(hass, lambda: board, gateway)
     board.switch = Switch(hass, lambda: board, gateway, reader, _Keeper(board))
     # (rc11) the pause facts and their reconciler; the engine asks it
-    board.pause = board.switch.pauses = Pause(hass, lambda: board, gateway, reader)
+    board.pause = board.switch.pauses
     await _load_pause(hass, board)
     board.putback = PutBack(hass, lambda: board, gateway, reader)
 

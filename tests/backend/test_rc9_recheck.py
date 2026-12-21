@@ -9,7 +9,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import label_registry as lr
 
 from custom_components.functions_board import switching
-from fb_home import edit_auto
+from fb_home import edit_auto, waiting
 from test_blueprints import settle, with_blueprint
 from test_entities import _call, _home, _look
 
@@ -45,12 +45,12 @@ async def test_an_all_off_version_keeps_the_hold_and_shows_it(hass, tmp_path, on
     await apply_ha(h, night, only)
     await _look(h)
     # between the two: held, nothing waiting, and Home Assistant says so
-    assert h.switch.holds(h.label) == ["maintenance"] and h.switch.paused_list(h.label) == []
+    assert h.switch.holds(h.label) == ["maintenance"] and waiting(h, h.label) == []
     p = hass.states.get(P)
     assert p.state == "on" and p.attributes["held_by"] == ["maintenance"] and p.attributes["paused_count"] == 0 and hass.states.get(S).state == "paused"
     await apply_ha(h, day, only)
     await _look(h)
-    assert not h.reader.is_on(A) and not h.reader.is_on(B) and sorted(h.switch.paused_list(h.label)) == sorted([A, B])
+    assert not h.reader.is_on(A) and not h.reader.is_on(B) and sorted(waiting(h, h.label)) == sorted([A, B])
     await h.switch.resume(h.label, hold="maintenance")
     assert h.reader.is_on(A) and h.reader.is_on(B) and h.switch.holds(h.label) == []
 
@@ -190,12 +190,12 @@ async def test_an_old_redo_leaves_a_hold_taken_again_by_name(hass, tmp_path):
 async def test_pausing_again_with_a_hold_it_has_keeps_its_token(hass, tmp_path):
     h = await _home(hass, tmp_path)
     await h.switch.pause(h.label, hold="maintenance")
-    t = h.switch.hold_tokens(h.label)["maintenance"]
+    t = h.board.pause.tokens(h.label)["maintenance"]
     await h.switch.pause(h.label, hold="maintenance")
-    assert h.switch.hold_tokens(h.label)["maintenance"] == t
+    assert h.board.pause.tokens(h.label)["maintenance"] == t
     await h.switch.resume(h.label, hold="maintenance")
     await h.switch.pause(h.label, hold="maintenance")
-    assert h.switch.hold_tokens(h.label)["maintenance"] != t
+    assert h.board.pause.tokens(h.label)["maintenance"] != t
 
 
 # ---------- R9-04: one automation in two functions
@@ -211,10 +211,10 @@ async def test_another_functions_version_leaves_off_what_this_ones_pause_holds(h
     v = await h.switch.save(other, "Lights")
     await h.switch.pause(h.label, hold="maintenance")
     dry = await _call(hass, "functions_board", "make_version_active", {"function": other, "version": v["id"], "on_off_only": only, "dry_run": True}, response=True)
-    assert dry["would"]["held_elsewhere"] == [{"name": "Porch on", "function": "Porch"}] and "Porch on" not in dry["would"]["turn_on"], dry["would"]
+    assert dry["would"]["held_elsewhere"] == [{"name": "Porch on", "entity_id": A, "function": "Porch"}] and "Porch on" not in dry["would"]["turn_on"], dry["would"]
     res = await _call(hass, "functions_board", "make_version_active", {"function": other, "version": v["id"], "on_off_only": only}, response=True)
     assert res["held_elsewhere"] == [{"entity_id": A, "function": "Porch"}]
-    assert not h.reader.is_on(A) and A in h.switch.paused_list(h.label)
+    assert not h.reader.is_on(A) and A in waiting(h, h.label)
     await h.switch.resume(h.label, hold="maintenance")
     assert h.reader.is_on(A)
 
@@ -228,10 +228,10 @@ async def test_resume_and_undo_leave_off_what_another_functions_pause_holds(hass
     op = (await h.switch.board_onoff(h.label, "pause"))["op"]
     await h.gw.action("automation", "turn_on", {"entity_id": A})
     await h.switch.pause(other, hold="maintenance")  # (Exterior's pause: A off again, held by it)
-    assert not h.reader.is_on(A) and h.switch.paused_list(other) == [A]
+    assert not h.reader.is_on(A) and waiting(h, other) == [A]
     res = await h.switch.board_onoff_back(op, "undo")
     assert [x["id"] for x in res["elsewhere"]] == [A] and not h.reader.is_on(A) and h.reader.is_on(B)
-    assert A in h.switch.paused_list(other)
+    assert A in waiting(h, other)
     await h.switch.resume(other, hold="maintenance")
     assert h.reader.is_on(A)
 

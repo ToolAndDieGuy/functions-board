@@ -433,11 +433,11 @@ export const problemsPart = {
     /* ---------- problems (0.9.0) ---------- */
     _probCtx(label) {
       // no label: automations outside any function (Home health), with no layout of their own
-      const L = label ? this._layout(label) : {}, svcs = this._hass.services || {};
+      const svcs = this._hass.services || {};
       return {
         state: (id) => this._hass.states[id], ent: (id) => this._entMap.get(id), dev: (id) => this._devMap.get(id),
         area: (id) => this._areaMap && this._areaMap.get(id), floor: (id) => this._floorMap && this._floorMap.get(id), label: (id) => this._labelMap.get(id),
-        service: (d, s) => !!(svcs[d] && svcs[d][s]), paused: Array.isArray(L.paused) && L.paused.length > 0,
+        service: (d, s) => !!(svcs[d] && svcs[d][s]), paused: !!label && this._pauseOf(label).paused,
       };
     },
     // a function's problems, without the ones dismissed; keeps the dismissals' bookkeeping (and saves it)

@@ -1,0 +1,195 @@
+{
+ "about": "Where a function's automations stand (0.38.0rc11): one rule in two languages, the Status entity's (entities.py status_of: status) and the board's toolbar and Home card (lib/home.js onState: board). now: each automation on, off or neither; held: the function has a hold; ref: which were on in the version it is told against. tests/backend/test_status.py and tests/home.test.js are held to it. The words differ (the board has no \"all off\": it says partly, with none on), and Status says some unavailable before anything else.",
+ "cases": [
+  {
+   "name": "all on",
+   "now": {
+    "automation.a": true,
+    "automation.b": true
+   },
+   "held": false,
+   "ref": null,
+   "status": "all_on",
+   "board": "on"
+  },
+  {
+   "name": "some off, nothing defined",
+   "now": {
+    "automation.a": true,
+    "automation.b": false
+   },
+   "held": false,
+   "ref": null,
+   "status": "partly_on",
+   "board": "partly"
+  },
+  {
+   "name": "all off, nothing defined",
+   "now": {
+    "automation.a": false,
+    "automation.b": false
+   },
+   "held": false,
+   "ref": null,
+   "status": "all_off",
+   "board": "partly"
+  },
+  {
+   "name": "paused, all off",
+   "now": {
+    "automation.a": false,
+    "automation.b": false
+   },
+   "held": true,
+   "ref": null,
+   "status": "paused",
+   "board": "paused"
+  },
+  {
+   "name": "paused, one turned on by hand (rc11: one fact)",
+   "now": {
+    "automation.a": true,
+    "automation.b": false
+   },
+   "held": true,
+   "ref": null,
+   "status": "paused",
+   "board": "paused"
+  },
+  {
+   "name": "paused with everything on by hand",
+   "now": {
+    "automation.a": true,
+    "automation.b": true
+   },
+   "held": true,
+   "ref": null,
+   "status": "paused",
+   "board": "paused"
+  },
+  {
+   "name": "paused, off as a version has them (R9-01)",
+   "now": {
+    "automation.a": false,
+    "automation.b": false
+   },
+   "held": true,
+   "ref": {
+    "automation.a": false,
+    "automation.b": false
+   },
+   "status": "paused",
+   "board": "paused"
+  },
+  {
+   "name": "as the version has them",
+   "now": {
+    "automation.a": true,
+    "automation.b": false
+   },
+   "held": false,
+   "ref": {
+    "automation.a": true,
+    "automation.b": false
+   },
+   "status": "as_saved",
+   "board": "saved"
+  },
+  {
+   "name": "all off as the version has them",
+   "now": {
+    "automation.a": false,
+    "automation.b": false
+   },
+   "held": false,
+   "ref": {
+    "automation.a": false,
+    "automation.b": false
+   },
+   "status": "as_saved",
+   "board": "saved"
+  },
+  {
+   "name": "one off the version doesn't know",
+   "now": {
+    "automation.a": true,
+    "automation.b": false,
+    "automation.c": false
+   },
+   "held": false,
+   "ref": {
+    "automation.a": true,
+    "automation.b": false
+   },
+   "status": "partly_on",
+   "board": "partly"
+  },
+  {
+   "name": "one on the version doesn't know",
+   "now": {
+    "automation.a": true,
+    "automation.b": false,
+    "automation.c": true
+   },
+   "held": false,
+   "ref": {
+    "automation.a": true,
+    "automation.b": false
+   },
+   "status": "as_saved",
+   "board": "saved"
+  },
+  {
+   "name": "the version knows none of them",
+   "now": {
+    "automation.a": false
+   },
+   "held": false,
+   "ref": {
+    "automation.z": true
+   },
+   "status": "all_off",
+   "board": "partly"
+  },
+  {
+   "name": "one unavailable (Status says so first)",
+   "now": {
+    "automation.a": true,
+    "automation.b": null
+   },
+   "held": false,
+   "ref": null,
+   "status": "some_unavailable",
+   "board": "on"
+  },
+  {
+   "name": "paused with one unavailable",
+   "now": {
+    "automation.a": false,
+    "automation.b": null
+   },
+   "held": true,
+   "ref": null,
+   "status": "some_unavailable",
+   "board": "paused"
+  },
+  {
+   "name": "none known",
+   "now": {
+    "automation.a": null
+   },
+   "held": false,
+   "ref": null,
+   "status": null,
+   "board": "on"
+  },
+  {
+   "name": "no automations",
+   "now": {},
+   "held": false,
+   "ref": null,
+   "status": "no_automations",
+   "board": "on"
+  }
+ ]
+}

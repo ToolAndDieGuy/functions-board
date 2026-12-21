@@ -142,6 +142,9 @@ _BEHAVE = {
     "trigger_variables": ("trigger_variables",),
     "fields": ("fields",),
     "use_blueprint": ("use_blueprint",),
+    # (rc11) whether it comes up on: a config that only lost its `initial_state` was taken for landed before Home
+    # Assistant had loaded it, so what was switched just after was switched on the automation it replaced
+    "initial_state": ("initial_state",),
 }
 _LISTS = frozenset({"triggers", "conditions", "actions", "sequence"})
 

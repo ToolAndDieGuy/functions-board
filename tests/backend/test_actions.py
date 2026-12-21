@@ -7,7 +7,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import label_registry as lr
 
 from custom_components.functions_board import switching
-from fb_home import auto_cfg, edit_auto
+from fb_home import auto_cfg, edit_auto, waiting
 from test_entities import _call, _home, _look, _someone
 
 A = "automation.porch_on"
@@ -34,22 +34,24 @@ async def test_pause_and_resume_with_the_entities_turned_off(hass, tmp_path):
         assert hass.services.has_service(DOM, act)
     r = await _call(hass, DOM, "pause", {"function": "Porch"}, response=True)
     assert (r["function"], r["function_name"], sorted(r["turned_off"]), sorted(r["paused"]), r["paused_count"]) == (h.label, "Porch", sorted([A, B]), sorted([A, B]), 2)
-    assert h.reader.is_on(A) is False and h.reader.is_on(B) is False and sorted(h.board.data["layouts"][h.label]["paused"]) == sorted([A, B])
+    assert h.reader.is_on(A) is False and h.reader.is_on(B) is False and sorted(waiting(h)) == sorted([A, B])
     # again while paused: nothing more to turn off, and no error (it holds what it held)
     r = await _call(hass, DOM, "pause", {"function": h.label}, response=True)
     assert r["turned_off"] == [] and r["paused_count"] == 2
     # one turned back on by hand: Resume turns on the rest, and holds nothing after
     await h.gw.action("automation", "turn_on", {"entity_id": A})
     r = await _call(hass, DOM, "resume", {"function": "porch"}, response=True)
-    assert (r["turned_on"], r["still_paused"], r["paused_count"]) == ([B], [], 0) and h.reader.is_on(B) and "paused" not in h.board.data["layouts"][h.label]
+    assert (r["turned_on"], r["still_paused"], r["paused_count"]) == ([B], [], 0) and h.reader.is_on(B) and not h.switch.holds(h.label)
     # with nothing held, Resume does nothing (one turned off by hand stays off)
     await h.gw.action("automation", "turn_off", {"entity_id": A})
     r = await _call(hass, DOM, "resume", {"function": "Porch"}, response=True)
     assert r["turned_on"] == [] and h.reader.is_on(A) is False
-    # nothing on: there is nothing to pause, said
+    # (rc11) nothing on: paused all the same, with nothing waiting, and Resume turns nothing on
     await h.gw.action("automation", "turn_off", {"entity_id": B})
-    with pytest.raises(ServiceValidationError, match="nothing to pause"):
-        await _call(hass, DOM, "pause", {"function": "Porch"}, response=True)
+    r = await _call(hass, DOM, "pause", {"function": "Porch"}, response=True)
+    assert (r["turned_off"], r["paused_count"], r["held_by"]) == ([], 0, ["a person"])
+    r = await _call(hass, DOM, "resume", {"function": "Porch"}, response=True)
+    assert r["turned_on"] == [] and not h.reader.is_on(A) and not h.reader.is_on(B)
     with pytest.raises(ServiceValidationError, match="no function"):
         await _call(hass, DOM, "pause", {"function": "Garage"})
 

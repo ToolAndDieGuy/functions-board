@@ -190,15 +190,14 @@ const { check } = require('./lib/check');
     && !rc.config.actions[0].data.entities['light.old'],
     rc);
 
-  // replaceInLayout keep & paused
+  // replaceInLayout keep
   const rl = replaceInLayout(
-    { keep: ['sensor.old', 'device:d1'], paused: ['automation.old'] },
+    { keep: ['sensor.old', 'device:d1'] },
     { 'sensor.old': 'sensor.new', 'automation.old': 'automation.new' },
     { d1: 'd2' }
   );
-  check('replaceInLayout remaps keep and paused lists',
-    rl.changed && rl.layout.keep[0] === 'sensor.new' && rl.layout.keep[1] === 'device:d2'
-    && rl.layout.paused[0] === 'automation.new', rl);
+  check('replaceInLayout remaps the keep list',
+    rl.changed && rl.layout.keep[0] === 'sensor.new' && rl.layout.keep[1] === 'device:d2', rl);
 
   // replaceInChecks press JSON key, event data, run vars, and start collision
   const rck = replaceInChecks([

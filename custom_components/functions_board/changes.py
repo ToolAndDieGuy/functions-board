@@ -29,20 +29,6 @@ EDITED: Final = "edited"
 KINDS: Final = (MADE_ACTIVE, SAVED, DELETED, PAUSED, RESUMED, FAILED, EDITED)
 
 
-def _paused(layout: Any) -> list[Any]:
-    paused = layout.get("paused") if isinstance(layout, dict) else None
-    return paused if isinstance(paused, list) else []
-
-
-@callback
-def paused_or_resumed(hass: HomeAssistant, label: str, was: Any, now: Any, by: str | None) -> None:
-    """Pause and Resume, as a function's layout records them (whoever wrote it, a board or Home Assistant): the list
-    of what Pause turned off begun (paused) or let go (resumed). Called where a layout is written."""
-    before, after = _paused(was), _paused(now)
-    if bool(before) != bool(after):
-        said(hass, label, PAUSED if after else RESUMED, by=by or None, count=len(after or before))
-
-
 @callback
 def said(hass: HomeAssistant, label: str, kind: str, **data: Any) -> None:
     """Tell whoever listens that this happened to a function (label: its label id). data: who asked (by), the

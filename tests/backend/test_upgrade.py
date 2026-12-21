@@ -95,6 +95,8 @@ async def test_what_0_37_kept_is_made_active_and_put_back_by_the_engine(hass: Ho
     # as that release left the home: one automation off, in the layout's Pause list with nothing saying who it is
     h.board.data = {**h.board.data, "layouts": {h.label: {**h.board.data["layouts"][h.label], "paused": [b]}}}
     await h.gw.action("automation", "turn_off", {"entity_id": b})
+    # (rc11) read at the next start: a person's hold, and what it turned off is wanted on
+    assert h.board.pause.carry_over(h.board.data["layouts"]) and h.switch.holds(h.label) == ["@person"]
     await hass.async_block_till_done()
     [old] = h.versions.list(h.label)
     assert old["name"] == "As 0.37.2 saved it" and h.versions.active[h.label]["id"] == old["id"]
@@ -111,7 +113,7 @@ async def test_what_0_37_kept_is_made_active_and_put_back_by_the_engine(hass: Ho
     # Resume turns on what that release's Pause turned off
     await h.switch.resume(h.label)
     await hass.async_block_till_done()
-    assert hass.states.get(b).state == "on" and "paused" not in h.board.data["layouts"][h.label]
+    assert hass.states.get(b).state == "on" and not h.switch.holds(h.label)
 
     # changed since; the old version made active: configs as it has them, on and off too, the scene (which a version
     # kept nothing of then) left alone and in the function

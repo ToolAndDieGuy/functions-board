@@ -10,7 +10,7 @@ from homeassistant.helpers import entity_registry as er, label_registry as lr
 
 from custom_components.functions_board import services, switching
 from custom_components.functions_board.entities import option_names
-from fb_home import auto_cfg, edit_auto, make_home
+from fb_home import auto_cfg, edit_auto, make_home, soon
 from test_entities import _call, _home, _look
 from test_switching import _add_auto
 
@@ -183,7 +183,7 @@ async def test_pause_is_on_while_it_holds_anything_and_off_again_is_harmless(has
     await h.gw.action("automation", "turn_on", {"entity_id": A})  # (one turned back on by hand)
     await _look(h)
     p = hass.states.get(P)
-    assert p.state == "on" and p.attributes["paused"] == [B] and p.attributes["paused_count"] == 1 and hass.states.get(S).state == "partly_on"
+    assert p.state == "on" and p.attributes["paused"] == [B] and p.attributes["paused_count"] == 1 and hass.states.get(S).state == "paused"
     await _call(hass, "switch", "turn_off", {"entity_id": P})
     assert h.reader.is_on(B) and hass.states.get(P).state == "off" and hass.states.get(P).attributes["paused_count"] == 0
     # off again, with nothing held: nothing is turned on (one turned off by hand since stays off)
@@ -193,13 +193,15 @@ async def test_pause_is_on_while_it_holds_anything_and_off_again_is_harmless(has
     assert h.reader.is_on(A) is False and hass.states.get(P).state == "off"
 
 
-async def test_pause_with_nothing_on_says_so(hass, tmp_path):
+async def test_pause_with_nothing_on_is_a_pause(hass, tmp_path):
     h = await _home(hass, tmp_path)
     await h.gw.action("automation", "turn_off", {"entity_id": [A, B]})
     await _look(h)
-    with pytest.raises(ServiceValidationError, match="nothing to pause"):
-        await _call(hass, "switch", "turn_on", {"entity_id": P})
-    assert hass.states.get(P).state == "off" and "paused" not in h.board.data["layouts"][h.label]
+    # (rc11, choice 2) it takes: the switch stays on, nothing waits, and off turns nothing on
+    await _call(hass, "switch", "turn_on", {"entity_id": P})
+    assert hass.states.get(P).state == "on" and hass.states.get(P).attributes["paused_count"] == 0
+    await _call(hass, "switch", "turn_off", {"entity_id": P})
+    assert hass.states.get(P).state == "off" and not h.reader.is_on(A) and not h.reader.is_on(B)
     # paused already, Pause again is no error (it holds what it held)
     await h.gw.action("automation", "turn_on", {"entity_id": [A, B]})
     await _look(h)
@@ -209,15 +211,17 @@ async def test_pause_with_nothing_on_says_so(hass, tmp_path):
 
 
 async def test_an_automation_added_while_paused_is_counted_and_paused_stays_the_boards_word(hass, tmp_path):
-    """The review asked for a mixed state here. The maintainer's rule stands (Paused: the board's Pause is still in
-    effect, as on the board's Home card); the count beside it says one is on."""
+    """(rc11, choice 5) An automation added to a paused function is held off with the rest, and comes on with them."""
     h = await _home(hass, tmp_path)
     await _call(hass, "switch", "turn_on", {"entity_id": P})
     extra = await _add_auto(h)
+    await soon(h)
     await _look(h)
     s = hass.states.get(S)
-    assert h.reader.is_on(extra) and s.state == "paused" and hass.states.get(P).state == "on"
-    assert (s.attributes["automations"], s.attributes["on"], s.attributes["off"], s.attributes["unavailable"]) == (3, 1, 2, 0)
+    assert not h.reader.is_on(extra) and s.state == "paused" and hass.states.get(P).state == "on"
+    assert (s.attributes["automations"], s.attributes["on"], s.attributes["off"], s.attributes["unavailable"]) == (3, 0, 3, 0)
+    await _call(hass, "switch", "turn_off", {"entity_id": P})
+    assert h.reader.is_on(extra) and h.reader.is_on(A)
 
 
 # ---------- A4: one unavailable is said

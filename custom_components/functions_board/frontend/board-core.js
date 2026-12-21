@@ -315,7 +315,7 @@ export class FunctionsBoard extends HTMLElement {
       this._storeMode = this._sync.mode;
       this._fbMode = r.fbMode;
       this._migrated = r.migrated;
-      if (this._storeMode === 'shared') await this._snapProbe();
+      if (this._storeMode === 'shared') { await this._snapProbe(); await this._pausesRead(); }
       return r.data;
     }
     // (0.22.0: an integration that keeps snapshots answers this) (0.36.2, D31) one that doesn't know the question keeps
@@ -403,7 +403,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._storeMode !== 'shared' || !this._data) return;
       if (d.what === 'mode') { this._fbMode = d.mode === 'full' ? 'full' : 'organise'; this._$.board.classList.toggle('full', this._fbMode === 'full'); this._renderHeader(); this._renderNodebar(); return; }
       if (d.client && d.client === this._client()) return;
-      if (d.what !== 'versions' && d.what !== 'nodered' && d.what !== 'tplwatch') this._snaps.heard();
+      if (!['versions', 'nodered', 'tplwatch', 'pause'].includes(d.what)) this._snaps.heard();
       // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
       if (d.what === 'versions') { if (this._dw.state && this._dw.state.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
       // (0.38.0) the integration's engine: something parked, put back or kept (the lists that show them are read
@@ -412,6 +412,8 @@ export class FunctionsBoard extends HTMLElement {
       if (d.what === 'parking' || d.what === 'kept') { this._parkedHeard(d); return; }
       // (a switch parks and puts back without a notice for each piece: what is parked is read again after it, on the
       // board that asked too)
+      // (0.38.0rc11) a function paused, resumed, or what waits for its Resume: by this board, another, or Home Assistant
+      if (d.what === 'pause') { this._pausesHeard(); return; }
       if (d.what === 'switch') { this._parkedHeard(d); this._switchHeard(d); return; }
       if (d.what === 'nodered') {
         this._nrTheirs();
@@ -773,7 +775,7 @@ export class FunctionsBoard extends HTMLElement {
       this._regWarm = false;
       this._clock.once('probscan2', 3000, () => this._scanProblems());
       this._clock.after('reg', 300, async () => {
-        if (this._storeMode === 'shared') await this._onShared({ what: 'all' });
+        if (this._storeMode === 'shared') { await this._pausesRead(); await this._onShared({ what: 'all' }); }
         await this._reload();
         if (this._ew.watches.size) this._ew.heard();
       });
@@ -2354,11 +2356,23 @@ export class FunctionsBoard extends HTMLElement {
       const m = this._model;
       if (!m) return null;
       const ids = [...m.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key);
-      const L = this._layout(m.label), paused = Array.isArray(L.paused) ? L.paused : null;
-      // (0.38.0rc10) who holds the pause (a list from before holds is a person's)
-      const holds = Array.isArray(L.holds) ? L.holds : paused && paused.length ? ['@person'] : [];
-      if (!ids.length && !paused) return null;
-      return { ids, total: ids.length, on: ids.filter((id) => this._isOn(id)).length, paused: paused || [], holds };
+      const pause = this._pauseOf(m.label);
+      if (!ids.length && !pause.paused) return null;
+      return { ids, pause };
+    }
+    // (0.38.0rc11) Every function's pause, as the integration keeps it (pause.py): read when the board starts, when the
+    // integration says it changed, and after this board's own choices. The board works nothing out: a function is paused
+    // while it has a hold, and what waits for its Resume is what the integration says waits
+    async _pausesRead() {
+      if (this._storeMode !== 'shared') return;
+      const r = await this._ws({ type: 'functions_board/pause_state' }, { optional: 'an integration updated and not restarted yet has no such command', fallback: null });
+      this._pauses = (r && r.functions) || {};
+    }
+    _pauseOf(label) { return (this._pauses || {})[label] || { paused: false, holds: [], held_by: [], waiting: [], pending: [], members: [] }; }
+    async _pausesHeard() {
+      await this._pausesRead();
+      if (!this._$ || !this._data) return;
+      this._renderPause(); this._renderList();
     }
     // (0.37.0b8) How many of the open function's automations are off, beside its name, in the words its Home card uses:
     // a count, never "paused" (that word is the board's own Pause, which the toolbar's button says). Only automations
@@ -2382,7 +2396,7 @@ export class FunctionsBoard extends HTMLElement {
       if (ref && ref.snap) ref.on = snapOn(ref.snap, (k, it) => this._liveOf(k, it));
       p.ids.forEach((id) => { if (this._hass.states[id]) now[id] = this._onOff(id); });
       // (ids: the ones on or off, what Pause, Resume and the choices act on; one unavailable is left alone)
-      return Object.assign(onState(now, p.paused, ref && ref.on, p.holds), { ids: Object.keys(now).filter((k) => now[k] != null), ref, label, holds: p.holds });
+      return Object.assign(onState(now, p.pause, ref && ref.on), { ids: Object.keys(now).filter((k) => now[k] != null), ref, label, by: this._heldBy(p.pause) });
     }
     // ... that version, read once it's needed (some are off) and again after a version is saved, made active or deleted
     async _onRefLoad(label) {
@@ -2432,17 +2446,17 @@ export class FunctionsBoard extends HTMLElement {
       // which version to go by is read once some are off
       if (s && s.off && !s.ref) this._onRefLoad(s.label);
       this._renderOff();
-      if (!s || !s.n) { b.hidden = true; return; }
+      if (!s || (!s.n && s.state !== 'paused')) { b.hidden = true; return; }
       b.hidden = false;
       if (b.dataset.confirm) return;
-      const mode = this._pauseMode(s), sig = [mode, s.on, s.n, s.back.length, s.state, s.ref ? s.ref.id : ''].join('/');
+      const mode = this._pauseMode(s), sig = [mode, s.on, s.n, s.back.length, s.state, s.by, s.ref ? s.ref.id : ''].join('/');
       if (b.dataset.sig === sig) return;
       b.dataset.sig = sig;
       const icon = mode === 'resume' ? 'mdi:play-circle-outline' : mode === 'pause' ? 'mdi:pause-circle-outline' : s.on ? 'mdi:circle-half-full' : 'mdi:power-off';
       b.innerHTML = `<ha-icon icon="${icon}"></ha-icon><span>${mode === 'resume' ? T('resume_2') : mode === 'pause' ? T('pause') : s.on ? T('on_partly') : T('on_none')}</span>`;
       if (mode === 'menu') b.setAttribute('aria-haspopup', 'menu'); else b.removeAttribute('aria-haspopup');
       b.dataset.mode = mode;
-      b.title = mode === 'resume' ? (s.back.length ? T('turn_back_on_the_that', { count: P('n_automations', s.back.length) }) : T('end_pause_t')) + ' ' + T('paused_by', { by: this._holdNames(s.holds) })
+      b.title = mode === 'resume' ? (s.back.length ? T('turn_back_on_the_that', { count: P('n_automations', s.back.length) }) : T('end_pause_t')) + ' ' + T('paused_by', { by: s.by })
         : mode === 'menu' ? (s.on ? T('on_partly_t', { on: s.on, n: s.n }) : T('on_none_t'))
           : T('turn_off_the_that_are', { on: P('n_automations', s.on) });
     }
@@ -2451,14 +2465,13 @@ export class FunctionsBoard extends HTMLElement {
       const items = [], to = s.toRef;
       if (s.off) items.push({ act: 'on-all', icon: 'mdi:play-circle-outline', text: P('on_m_all', s.off) });
       if (to && (to.on.length || to.off.length)) items.push({ act: 'on-ref', icon: 'mdi:history', text: to.on.length && to.off.length ? T('on_m_ref_both', { name: s.ref.name, on: to.on.length, off: to.off.length }) : to.on.length ? T('on_m_ref_on', { name: s.ref.name, n: to.on.length }) : T('on_m_ref_off', { name: s.ref.name, n: to.off.length }) });
-      if (s.back.length && s.back.length !== s.off) items.push({ act: 'on-back', icon: 'mdi:play-circle-outline', text: P('on_m_back', s.back.length) });
       if (s.on) items.push({ act: 'on-pause', icon: 'mdi:pause-circle-outline', text: P('on_m_pause', s.on) });
       if (s.state !== 'saved') items.push({ sep: true }, { act: 'on-save', icon: 'mdi:content-save-outline', text: T('on_m_save') });
       this._menu(b, items, T('on_menu', { on: s.on, n: s.n }));
     }
     // (0.38.0rc7) The toolbar's Pause, Resume, all on and "as a version has them" are the integration's engine's (one
     // implementation, the same as Home Assistant's Pause switch and the pause and resume actions): the board asks, and
-    // the engine turns each automation on or off by who it is, writes Pause's list, and keeps what it did. Undo asks
+    // the engine turns each automation on or off by who it is, keeps the pause (pause.py), and keeps what it did. Undo asks
     // the engine to take that back (only what is still as it left it). Before, the board did this itself through the
     // Recorder, with its own copy of the rules (rc4's D01 was a fault in that copy).
     async _onDo(what, to) {
@@ -2476,12 +2489,10 @@ export class FunctionsBoard extends HTMLElement {
       else if (what === 'back') { ask = { what: 'resume' }; text = T('resume', { name }); said = (r) => T('resumed_back_on', { count: P('n_automations', r.on.length) }); }
       else if (what === 'pause') { ask = { what: 'pause' }; text = T('pause_2', { name }); said = (r) => T('paused_off_until_you_resume', { count: P('n_automations', r.off.length) }); }
       else return;
-      // (what this board hasn't written of the function's layout yet goes first: the engine writes Pause's list into it)
-      await this._savedNow();
       let r = null;
       try { r = await this._w.engine('functions_board/fn_onoff', Object.assign({ label, client: this._client() }, ask)); }
       catch (e) { this._toast(T('on_not_done', { e: errText(e) })); delete this._$.pause.dataset.sig; this._renderPause(); return; }
-      await this._sharedNow(label);
+      await this._pausesRead();
       const kept = this._onStep(r.op, label, text);
       // (rc8, R7-07) what is unavailable stays paused, and a pause an automation held is ended too: both said
       const waiting = r.waiting || [], released = r.released || [], na = (r.skipped || []).filter((x) => x.why === 'unavailable').map((x) => x.name), far = r.elsewhere || [];
@@ -2508,11 +2519,10 @@ export class FunctionsBoard extends HTMLElement {
     }
     async _onBack(op, dir, label, def) {
       const r = await this._w.engine('functions_board/fn_onoff_back', { op, dir });
-      await this._sharedNow(label);
+      await this._pausesRead();
       delete this._$.pause.dataset.sig; this._renderPause();
-      // (rc8, R7-04) nothing switched and some didn't: the step stays where it is, so Undo (or Redo) again tries again
-      if (!r.done.length && r.not.length) throw new Error(T('on_back_none', { names: this._onNames(r.not) }));
-      // (rc9) another's hold keeps off what this would turn on; what is unavailable waits; all changed since: nothing to do
+      // (rc9) another's hold keeps off what this would turn on; what is unavailable waits; all changed since: nothing to do.
+      // (rc11) what didn't switch the integration asks again itself, a while later
       const held = r.held || [], waiting = r.waiting || [], far = r.elsewhere || [];
       const said = [r.changed.length ? T('on_back_left', { names: this._onNames(r.changed) }) : '', r.not.length ? T('on_back_not', { names: this._onNames(r.not) }) : '',
         held.length ? T('on_back_held', { by: (r.held_by || []).join(', '), names: this._onNames(held) }) : '', waiting.length ? T('on_back_waiting', { names: this._onNames(waiting) }) : '',
@@ -2520,14 +2530,8 @@ export class FunctionsBoard extends HTMLElement {
         !r.done.length && !r.not.length && !r.changed.length && !held.length && !waiting.length && !far.length ? T('on_back_nothing') : ''].filter(Boolean);
       if (said.length && def.say) def.say(said.join(' '));
     }
-    // who holds a pause, in words: a person, else an automation by its name (a hold is its config's id), else the hold
-    _holdNames(holds) {
-      return (holds || []).map((h) => {
-        if (h === '@person') return T('a_person');
-        const e = (this._ents || []).find((x) => x.platform === 'automation' && String(x.unique_id) === h);
-        return e ? this._nameOf(e.entity_id) : h;
-      }).join(', ');
-    }
+    // who holds a pause, in words (the integration's: an automation by its name, else the hold); a person in the board's
+    _heldBy(p) { return p.holds.map((h, i) => (h === '@person' ? T('a_person') : (p.held_by || [])[i] || h)).join(', '); }
     _onNames(ids) { return ids.slice(0, 3).map((id) => this._nameOf(id)).join(', ') + (ids.length > 3 ? ' …' : ''); }
     // ... in words, when it wasn't all of them
     _switchSaid(sw) {
@@ -2541,7 +2545,7 @@ export class FunctionsBoard extends HTMLElement {
       if (mode === 'menu') { this._onMenu(b, s); return; }
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
       // (0.37.1) both are _onDo's: one way to switch a function's automations, recorded as what each did
-      if (mode === 'resume') this._twoStep(b, s.back.length ? T('turn_on_2', { count: P('n_automations', s.back.length) }) : T('end_pause_2'), () => this._onDo('back'));
+      if (mode === 'resume') this._twoStep(b, s.back.length ? T('turn_on_2', { count: P('n_automations', s.back.length), by: s.by }) : T('end_pause_2', { by: s.by }), () => this._onDo('back'));
       else this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', s.ids.filter((id) => this._isOn(id)).length) }), () => this._onDo('pause'));
     }
 
@@ -3228,7 +3232,6 @@ export class FunctionsBoard extends HTMLElement {
           'off-pick': (el) => { this._closeMenu(); this._cxGo(el.dataset.k); },
           'on-all': () => this._onDo('all'),
           'on-ref': () => this._onDo('ref'),
-          'on-back': () => this._onDo('back'),
           'on-pause': () => this._onDo('pause'),
           'on-save': () => { this._onDo('save'); },
           'zoomin': () => { this._zoomCenter(1.2); },

@@ -42,7 +42,7 @@
    "expect": "1e+21"
   },
   {
-   "v": 1e-7,
+   "v": 1e-07,
    "expect": "1e-7"
   },
   {
@@ -62,11 +62,11 @@
    "expect": "100000000000000000000"
   },
   {
-   "v": 0.000001,
+   "v": 1e-06,
    "expect": "0.000001"
   },
   {
-   "v": 1.25e-9,
+   "v": 1.25e-09,
    "expect": "1.25e-9"
   },
   {
@@ -268,6 +268,16 @@
     "max_exceeded": "silent"
    },
    "expect": "{\"actions\":[],\"conditions\":[\"state\"],\"max\":10,\"max_exceeded\":\"silent\",\"mode\":\"single\",\"sequence\":[],\"trigger_variables\":{\"a\":1},\"triggers\":[]}"
+  },
+  {
+   "cfg": {
+    "alias": "A",
+    "triggers": [],
+    "conditions": [],
+    "actions": [],
+    "initial_state": true
+   },
+   "expect": "{\"actions\":[],\"conditions\":[],\"initial_state\":true,\"max\":10,\"mode\":\"single\",\"sequence\":[],\"triggers\":[]}"
   }
  ],
  "prints": [

@@ -1,0 +1,370 @@
+"""(0.38.0rc11) Pause held to a model, by random sequences.
+
+Reviews kept finding one more order of steps in which an automation came on during a pause, or came back on after a
+version said off. This tries the orders instead: two functions that share an automation, every kind of step (the
+actions, the Pause switch, the board's choices with Undo and Redo, versions both ways from both sides, an automation
+switched by hand, renamed, unavailable, put in or taken out of a function, a restart), and after each step one rule:
+
+    an automation is on exactly when it is wanted on and no function it belongs to is paused
+    (one turned on by hand during a pause stays on until the pause ends)
+
+The model below is that rule and what each step means, on its own: it never asks the engine. Also held, at every step:
+what a dry run said just before is what then happened; what the board is told (pause_state) is what is so; nothing ran
+that should have been off; nothing is kept that is settled.
+
+FB_PAUSE_N: how many sequences (300; the weekly run 5,000); FB_PAUSE_SEED: the first; FB_PAUSE_LEN: steps in each.
+A failure names its seed and its steps. A new idea for a sequence is a new kind of step here.
+"""
+
+from __future__ import annotations
+
+import os
+import random
+
+from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import label_registry as lr
+from homeassistant.helpers.entity_component import DATA_INSTANCES
+import pytest
+
+from custom_components.functions_board.gateway import Refused
+
+from fb_home import edit_auto, soon
+from test_blueprints import settle
+from test_entities import _call, _home, _look
+from test_switching import _add_auto
+
+N, SEED, LEN = (int(os.environ.get(k, d)) for k, d in (("FB_PAUSE_N", "300"), ("FB_PAUSE_SEED", "0"), ("FB_PAUSE_LEN", "8")))
+A, B, C = "a1", "a2", "a3"  # A is in both functions, B in Porch, C in Exterior
+TICK = {"trigger": "event", "event_type": "model_tick"}
+PLAIN, QUEUED, LOADS = {"mode": "single"}, {"mode": "queued"}, {"mode": "single", "initial_state": True}
+
+
+class Model:
+    """What should be so. Automations by their unique id, functions "P" and "E"."""
+
+    def __init__(self) -> None:
+        self.members = {"P": {A, B}, "E": {A, C}}
+        self.want = {A: True, B: True, C: True}
+        self.holds: dict[str, dict[str, int]] = {"P": {}, "E": {}}
+        self.by_hand: set[str] = set()
+        self.decided = {A: 0, B: 0, C: 0}  # how many times each one's on/off was decided
+        self.cfg = {A: "plain", B: "plain", C: "plain"}
+        self.takes = 0
+        self.ops: list[dict] = []
+
+    def masked(self, m: str) -> list[str]:
+        return [f for f in ("P", "E") if self.holds[f] and m in self.members[f]]
+
+    def on(self, m: str) -> bool:
+        return self.want[m] and (not self.masked(m) or m in self.by_hand)
+
+    def settle(self) -> None:
+        self.by_hand = {m for m in self.by_hand if self.masked(m)}
+
+    def take(self, f: str, hold: str) -> int:
+        self.takes += 1
+        return self.holds[f].setdefault(hold, self.takes)
+
+    def pause(self, f: str, hold: str) -> None:
+        self.take(f, hold)
+        self.by_hand -= self.members[f]
+
+    def decide(self, m: str, on: bool) -> None:
+        self.want[m] = on
+        self.decided[m] += 1
+        if not on:
+            self.by_hand.discard(m)
+
+    def board(self, f: str, what: str, ons: dict[str, bool]) -> None:
+        """One of the board's choices, kept for its Undo."""
+        took, released, decided = [], [], []
+        if what == "pause":
+            if "@person" not in self.holds[f]:
+                took = [("@person", self.take(f, "@person"))]
+            self.pause(f, "@person")
+        else:
+            released = list(self.holds[f].items())
+            self.holds[f] = {}
+            for m, on in ons.items():
+                before = self.want[m]
+                self.decide(m, on)
+                if before != on:
+                    decided.append((m, before, on, self.decided[m]))
+        self.ops.append({"f": f, "took": took, "released": released, "decided": decided, "undone": False})
+
+    def back(self, op: dict) -> None:
+        f = op["f"]
+        let_go = [(h, n) for h, n in op["took"] if self.holds[f].get(h) == n]
+        for h, _n in let_go:
+            del self.holds[f][h]
+        taken = [(h, self.take(f, h)) for h, _n in op["released"] if h not in self.holds[f]]
+        done = []
+        for m, before, after, n in op["decided"]:
+            if self.decided[m] == n:
+                self.decide(m, before)
+                done.append((m, after, before, self.decided[m]))
+        op.update(took=taken, released=let_go, decided=done, undone=not op["undone"])
+
+
+async def _setup(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    P = h.label
+    E = lr.async_get(hass).async_create("Exterior").label_id
+    for key in (A, B):
+        await edit_auto(h, key, triggers=[TICK], conditions=[], actions=[{"event": "model_ran", "event_data": {"who": key}}], **PLAIN)
+    await _add_auto(h, C, {"alias": "Lamp", "triggers": [TICK], "conditions": [], "actions": [{"event": "model_ran", "event_data": {"who": C}}], **PLAIN}, label=False)
+    h.board.data = {**h.board.data, "functions": [P, E]}
+    h.fns = {"P": P, "E": E}
+    h.eid = lambda m: h.reg.async_get_entity_id("automation", "automation", m)
+    h.reg.async_update_entity(h.eid(A), labels={P, E})
+    h.reg.async_update_entity(h.eid(C), labels={E})
+    await _look(h)
+
+    async def ons(states: dict[str, bool]) -> None:
+        for m, on in states.items():
+            await h.gw.action("automation", "turn_on" if on else "turn_off", {"entity_id": h.eid(m)})
+        await settle(hass)
+
+    async def config(m: str, which: dict) -> None:
+        cfg = {k: v for k, v in (await h.gw.config_stored("automation", m)).items() if k not in ("mode", "initial_state")}
+        await h.gw.config_save("automation", m, {**cfg, **which})
+        await settle(hass)
+
+    # the versions: what each automation of the function is on or off as, and which config
+    h.vers = {}
+    for f, other in (("P", B), ("E", C)):
+        for name, a, o, cfg in (("Day", True, True, None), ("Night", False, False, None), ("Mixed", True, False, None), ("Queued", False, True, (other, "queued", QUEUED)), ("Loads", True, True, (other, "loads", LOADS))):
+            if cfg:
+                await config(cfg[0], cfg[2])
+            await ons({A: a, other: o})
+            v = await h.switch.save(h.fns[f], name)
+            h.vers[f, name] = {"id": v["id"], "ons": {A: a, other: o}, "cfg": {A: "plain", other: cfg[1] if cfg else "plain"}}
+            if cfg:
+                await config(cfg[0], PLAIN)
+    await ons({A: True, B: True, C: True})
+    return h
+
+
+STEPS = ("pause", "pause", "resume", "resume", "switch", "version", "version", "version", "board", "board", "undo", "undo", "hand", "hand", "rename", "away", "label", "park", "restart")
+
+
+async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR0915
+    rnd = random.Random(seed)
+    h = await _setup(hass, tmp_path)
+    m = Model()
+    home_of = {f: await h.switch.parking_label(lab, create=True) for f, lab in h.fns.items()}
+    trail: list[str] = []
+    away: set[str] = set()
+    ran: list[str] = []
+    allowed: set[str] = set()
+    hass.bus.async_listen("model_ran", callback(lambda ev: ran.append(ev.data["who"])))
+
+    @callback
+    def tick(ev) -> None:
+        # (the moment an automation is seen on, what would make it run happens)
+        if ev.data["entity_id"].startswith("automation.") and (s := ev.data.get("new_state")) is not None and s.state == "on" and ((o := ev.data.get("old_state")) is None or o.state != "on"):
+            hass.bus.async_fire("model_tick")
+
+    hass.bus.async_listen("state_changed", tick)
+
+    async def said_and_done(f: str, v: dict, only: bool) -> str:
+        """A version made active by the action, its dry run first: "refused", or what waited."""
+        ask = {"function": h.fns[f], "version": v["id"], "on_off_only": only}
+        dry = await _call(hass, "functions_board", "make_version_active", {**ask, "dry_run": True}, response=True)
+        was = {x: h.reader.is_on(h.eid(x)) for x in (A, B, C)}
+        names = {h.reader.name_of(h.eid(x)): x for x in (A, B, C)}
+        try:
+            real = await _call(hass, "functions_board", "make_version_active", ask, response=True)
+        except HomeAssistantError as err:
+            assert dry["refused"] or away, (trail, f"the dry run didn't say it would be refused: {err}")
+            return "refused" if dry["refused"] else "partly"
+        await settle(hass)
+        assert not dry["refused"], (trail, f"the dry run said it would be refused: {dry['refused']}")
+        now = {x: h.reader.is_on(h.eid(x)) for x in (A, B, C)}
+        w = dry["would"]
+        for way, on in (("turn_on", True), ("turn_off", False)):
+            assert {names[x] for x in w[way]} == {x for x in now if was[x] is (not on) and now[x] is on and x in v["ons"]}, (trail, way, w, was, now)
+        assert sorted(w.get("wait_for_resume_ids") or []) == sorted(real["waiting_for_resume"]), (trail, w, real)
+        assert sorted(x["entity_id"] for x in w["held_elsewhere"]) == sorted(x["entity_id"] for x in real["held_elsewhere"]), (trail, w, real)
+        for x in [*real["waiting_for_resume"], *(y["entity_id"] for y in real["held_elsewhere"])]:
+            assert h.reader.is_on(x) is not True, (trail, f"{x} was said to wait, and is on")
+        return "done"
+
+    for n in range(LEN):
+        h.switch._asked.clear()
+        h.switch._ctx.clear()
+        kind, f = rnd.choice(STEPS), rnd.choice("PE")
+        fn, before = h.fns[f], {x: m.on(x) for x in (A, B, C)}
+        ran.clear()
+        loaded: set[str] = set()
+        if kind in ("pause", "resume"):
+            hold = rnd.choice(("m1", "m2", None))
+            trail.append(f"{kind} {f} {hold or 'by a person'}")
+            try:
+                await _call(hass, "functions_board", kind, {"function": fn, **({"hold": hold} if hold else {})}, response=True)
+            except HomeAssistantError as err:
+                pytest.fail(f"seed {seed}: {trail}: {err}")
+            if kind == "pause":
+                m.pause(f, hold or "@person")
+            elif hold:
+                m.holds[f].pop(hold, None)
+            else:
+                m.holds[f] = {}
+        elif kind == "switch":
+            on = rnd.random() < 0.5
+            eid = next(e.entity_id for e in h.reg.entities.values() if e.domain == "switch" and e.unique_id.endswith("pause") and fn in e.unique_id)
+            trail.append(f"the Pause switch of {f} {'on' if on else 'off'}")
+            await _call(hass, "switch", "turn_on" if on else "turn_off", {"entity_id": eid})
+            if on:
+                m.pause(f, "@person")
+            else:
+                m.holds[f] = {}
+        elif kind in ("version", "board"):
+            attended = kind == "board"
+            only = bool(away) or rnd.random() < 0.5
+            name = rnd.choice(("Day", "Night", "Mixed", "Queued", "Loads"))
+            v = h.vers[f, name]
+            what = rnd.choice(("pause", "resume", "all", "version", "apply")) if attended else "version"
+            if attended and what != "apply":
+                if away:
+                    continue  # (what an unavailable one was before can't be known, so its Undo is its own case)
+                trail.append(f"the board: {what} {f}{' ' + name if what == 'version' else ''}")
+                res = await h.switch.board_onoff(fn, what, vid=v["id"] if what == "version" else None)
+                ons = {x: True for x in m.members[f]} if what == "all" else {x: on for x, on in v["ons"].items() if x in m.members[f]} if what == "version" else {}
+                m.board(f, what, ons)
+                m.ops[-1]["op"] = res["op"]
+            else:
+                trail.append(f"{'the board' if attended else 'Home Assistant'}: {name} of {f} {'on and off only' if only else 'whole'}")
+                whole = not only
+                # (a whole version puts what it has in the function, and parks what it hasn't)
+                holding = {x: [g for g in ("P", "E") if m.holds[g] and (x in m.members[g] or g == f) and not (attended and g == f)] for x in v["ons"]}
+                risky = whole and any(m.cfg[x] != c and c == "loads" and holding[x] and x not in m.by_hand for x, c in v["cfg"].items())
+                risky = risky or (whole and any(m.cfg[x] != c and c == "loads" and holding[x] and [g for g in holding[x] if x not in m.members[g]] for x, c in v["cfg"].items()))
+                if attended:
+                    try:
+                        res = await h.switch.apply(fn, v["id"], attended=True, onoff_only=only)
+                        got = "done"
+                    except Refused:
+                        got = "refused"
+                    if only:
+                        attended = False  # (on and off only is asked by Home Assistant alone: it ends no pause)
+                else:
+                    got = await said_and_done(f, v, only)
+                assert (got == "refused") == risky, f"seed {seed}: {trail}: {got}, and {'it' if risky else 'nothing'} would load on while paused"
+                if got != "refused":
+                    if attended:
+                        m.holds[f] = {}
+                    if whole:
+                        loaded = {x for x, c in v["cfg"].items() if m.cfg[x] != c}
+                        m.cfg.update(v["cfg"])
+                        for x in m.members[f] - set(v["ons"]):
+                            m.members[f].discard(x)
+                            if not any(x in m.members[g] for g in "PE"):
+                                m.decide(x, False)
+                        m.members[f] |= set(v["ons"])
+                    for x, on in v["ons"].items():
+                        if x in m.members[f]:
+                            m.decide(x, on)
+        elif kind == "undo":
+            able = [op for op in m.ops if "op" in op]
+            if not able or away:
+                continue
+            op = rnd.choice(able)
+            way = "redo" if op["undone"] else "undo"
+            trail.append(f"{way} of the board's choice {m.ops.index(op) + 1}")
+            h.switch.board_onoff_check(op["op"], way)
+            await h.switch.board_onoff_back(op["op"], way)
+            m.back(op)
+        elif kind == "hand":
+            x = rnd.choice([y for y in (A, B, C) if y not in away] or [None])
+            if x is None:
+                continue
+            on = rnd.random() < 0.6
+            trail.append(f"{x} turned {'on' if on else 'off'} by hand")
+            if on != m.on(x):
+                m.decided[x] += 1
+                m.want[x] = on
+                if on and m.masked(x):
+                    m.by_hand.add(x)
+                if not on:
+                    m.by_hand.discard(x)
+            await _call(hass, "automation", "turn_on" if on else "turn_off", {"entity_id": h.eid(x)})
+        elif kind == "rename":
+            x = rnd.choice([y for y in (A, B, C) if y not in away] or [None])
+            if x is None:
+                continue
+            trail.append(f"{x} renamed")
+            h.reg.async_update_entity(h.eid(x), new_entity_id=f"automation.renamed_{n}_{x}")
+        elif kind == "away":
+            x = rnd.choice((A, B, C))
+            if x in away:
+                trail.append(f"{x} back")
+                away.discard(x)
+                loaded = {x}
+                ent = hass.data[DATA_INSTANCES]["automation"].get_entity(h.eid(x))
+                ent._attr_available = True
+                ent.async_write_ha_state()
+            else:
+                trail.append(f"{x} unavailable")
+                away.add(x)
+                ent = hass.data[DATA_INSTANCES]["automation"].get_entity(h.eid(x))
+                ent._attr_available = False
+                ent.async_write_ha_state()
+        elif kind == "label":
+            x = rnd.choice((A, B, C))
+            e = h.reg.async_get(h.eid(x))
+            inside = fn in e.labels
+            if not inside and any(lab not in h.fns.values() for lab in e.labels):
+                continue  # (parked: it is put back from Home health)
+            trail.append(f"{x} {'taken out of' if inside else 'put in'} {f}")
+            h.reg.async_update_entity(h.eid(x), labels=(set(e.labels) - {fn}) if inside else {*e.labels, fn})
+            (m.members[f].discard if inside else m.members[f].add)(x)
+        elif kind == "park":
+            parked = [e.unique_id for e in h.reg.entities.values() if e.domain == "automation" and e.unique_id in (A, B, C) and f in home_of and home_of[f] in e.labels]
+            only_here = [x for x in m.members[f] if not any(x in m.members[g] for g in "PE" if g != f) and x not in away]
+            if parked and rnd.random() < 0.6:
+                x = rnd.choice(sorted(parked))
+                trail.append(f"{x} put back in {f}")
+                await h.switch.unpark(fn, h.eid(x))
+                m.members[f].add(x)
+            elif only_here:
+                x = rnd.choice(sorted(only_here))
+                trail.append(f"{x} parked")
+                await h.switch.park(fn, h.eid(x), who=h.reader.who(h.eid(x)))
+                m.members[f].discard(x)
+                m.decide(x, False)
+                m.by_hand.discard(x)
+            else:
+                continue
+        else:
+            trail.append("a restart")
+            p = h.board.pause
+            await p.store.save_now(p.data)
+            await p.async_load()
+            m.ops.clear()
+        await settle(hass)
+        await soon(h)
+        h.hub.refresh()  # (the entities look a moment later; the Pause switch must know the function it is of)
+        m.settle()
+        why = f"seed {seed}: " + " · ".join(trail)
+        for x in (A, B, C):
+            if x not in away:
+                assert h.reader.is_on(h.eid(x)) is m.on(x), f"{why} → {x} is {'on' if h.reader.is_on(h.eid(x)) else 'off'} (wanted {m.want[x]}, held by {m.masked(x)}, by hand {x in m.by_hand})"
+        for x in set(ran) - away:  # (one only made unavailable here still listens)
+            assert before[x] or m.on(x) or x in loaded and kind == "away", f"{why} → {x} ran while held off"
+        state = h.board.pause.state()
+        for g, lab in h.fns.items():
+            view = state.get(lab) or {"paused": False, "holds": [], "waiting": [], "members": []}
+            assert view["holds"] == list(m.holds[g]) or sorted(view["holds"]) == sorted(m.holds[g]), f"{why} → {g} held by {view['holds']}"
+            assert view["paused"] is bool(m.holds[g]), why
+            waits = {h.eid(x) for x in m.members[g] if m.masked(x) and m.want[x] and x not in m.by_hand and x not in away}
+            assert {x for x in view["waiting"] if h.reader.is_on(x) is not None} == waits, f"{why} → {g} waits for {view['waiting']}"
+        for rid in h.board.pause.data["wants"]:
+            e = h.board.pause._entry(rid)
+            assert e is not None and (m.masked(e.unique_id) or e.unique_id in away), f"{why} → kept for {e and e.entity_id}, which nothing holds"
+
+
+@pytest.mark.parametrize("seed", range(SEED, SEED + N))
+async def test_a_pause_holds_whatever_the_order(hass, tmp_path, seed: int) -> None:
+    await _run(hass, tmp_path, seed)

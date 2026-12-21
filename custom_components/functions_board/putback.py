@@ -22,6 +22,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import engine
+from .const import PAUSE_KEYS
 from .gateway import Gateway, Refused
 from .prints import canon, same, short_hash
 from .reader import Reader, Unread
@@ -70,7 +71,11 @@ class PutBack:
         got = await snapshots_of(self.hass).get(sid)
         if got is None:
             raise Refused("not_found", "No such snapshot")
-        return {k: v for k, v in (got.get("items") or {}).items() if isinstance(v, dict)}
+        items = {k: v for k, v in (got.get("items") or {}).items() if isinstance(v, dict)}
+        # (rc11) a pause is the integration's own fact, never brought back with the board's data
+        if isinstance(lays := (items.get("board:data") or {}).get("layouts"), dict):
+            items["board:data"] = {**items["board:data"], "layouts": {lab: {k: v for k, v in lay.items() if k not in PAUSE_KEYS} if isinstance(lay, dict) else lay for lab, lay in lays.items()}}
+        return items
 
     async def _now(self) -> dict[str, Any]:
         """The whole home now. Not read whole, nothing is planned: what just didn't come back would look gone, and

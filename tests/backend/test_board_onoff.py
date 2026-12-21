@@ -6,9 +6,9 @@ from homeassistant.helpers import entity_registry as er
 
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from custom_components.functions_board import changes, switching
+from custom_components.functions_board import changes, pause, switching
 from custom_components.functions_board.gateway import Refused
-from fb_home import edit_auto, make_home
+from fb_home import edit_auto, make_home, waiting
 from test_switching import _add_auto
 
 A = "automation.porch_on"
@@ -32,16 +32,16 @@ async def test_pause_by_the_engine_and_back(hass, tmp_path, hass_ws_client):
     assert r["success"], r
     res = r["result"]
     assert sorted(res["off"]) == sorted([A, B]) and res["on"] == [] and res["not"] == [] and sorted(res["held"]) == sorted([A, B])
-    assert h.reader.is_on(A) is False and sorted(h.board.data["layouts"][h.label]["paused"]) == sorted([A, B])
+    assert h.reader.is_on(A) is False and sorted(waiting(h)) == sorted([A, B])
     # nothing changed since: Undo has nothing in its way, and puts both back on, and Pause's list as it was
     chk = await ws(hass, c, type="functions_board/fn_onoff_check", op=res["op"], dir="undo")
-    assert chk["result"] == {"changed": [], "paused_changed": False, "n": 2, "held_by": []}
+    assert chk["result"] == {"changed": [], "paused_changed": False, "n": 1, "held_by": []}
     back = (await ws(hass, c, type="functions_board/fn_onoff_back", op=res["op"], dir="undo"))["result"]
     assert sorted(back["done"]) == sorted([A, B]) and back["changed"] == [] and not back["paused_changed"]
-    assert h.reader.is_on(A) and h.reader.is_on(B) and "paused" not in h.board.data["layouts"][h.label]
+    assert h.reader.is_on(A) and h.reader.is_on(B) and not h.switch.holds(h.label)
     # and Redo pauses again, by the same record
     again = (await ws(hass, c, type="functions_board/fn_onoff_back", op=res["op"], dir="redo"))["result"]
-    assert sorted(again["done"]) == sorted([A, B]) and sorted(h.board.data["layouts"][h.label]["paused"]) == sorted([A, B])
+    assert sorted(again["done"]) == sorted([A, B]) and sorted(waiting(h)) == sorted([A, B])
 
 
 async def test_undo_leaves_what_changed_since_and_never_switches_another_automation(hass, tmp_path, hass_ws_client):
@@ -52,13 +52,15 @@ async def test_undo_leaves_what_changed_since_and_never_switches_another_automat
     await h.gw.action("automation", "turn_on", {"entity_id": A})
     h.reg.async_update_entity(B, new_entity_id="automation.porch_off_old")
     await hass.async_block_till_done()
-    # (rc8: given the function's label too, so only who it is tells it apart)
+    # (rc8: given the function's label too, so only who it is tells it apart; rc11: held with the rest, off by itself)
     other = await _add_auto(h, "zz", {"id": "zz", "alias": "Porch off", "initial_state": False, "triggers": [], "actions": []})
     assert other == B and h.reader.is_on(B) is False
     chk = (await ws(hass, c, type="functions_board/fn_onoff_check", op=res["op"], dir="undo"))["result"]
-    assert sorted(chk["changed"]) == sorted([A, B]) and chk["paused_changed"] is False
+    assert chk["changed"] == [] and chk["paused_changed"] is False
     back = (await ws(hass, c, type="functions_board/fn_onoff_back", op=res["op"], dir="undo"))["result"]
-    assert back["done"] == [] and sorted(back["changed"]) == sorted([A, B]) and h.reader.is_on(B) is False
+    # (rc11, choice 3) Undo lets go of that pause: A stays on, the renamed one comes back where it is now, and the
+    # other at its old entity id is never turned on
+    assert back["done"] == ["automation.porch_off_old"] and h.reader.is_on(A) and h.reader.is_on(B) is False
 
 
 async def test_all_on_and_as_a_version_has_them(hass, tmp_path, hass_ws_client):
@@ -90,10 +92,9 @@ async def test_all_on_clears_a_pause_and_undo_puts_the_pause_back(hass, tmp_path
     c = await hass_ws_client(hass)
     await ws(hass, c, type="functions_board/fn_onoff", label=h.label, what="pause")
     r = (await ws(hass, c, type="functions_board/fn_onoff", label=h.label, what="all"))["result"]
-    assert sorted(r["on"]) == sorted([A, B]) and r["held"] == [] and "paused" not in h.board.data["layouts"][h.label]
+    assert sorted(r["on"]) == sorted([A, B]) and r["held"] == [] and not h.switch.holds(h.label)
     await ws(hass, c, type="functions_board/fn_onoff_back", op=r["op"], dir="undo")
-    assert h.reader.is_on(A) is False and sorted(h.board.data["layouts"][h.label]["paused"]) == sorted([A, B])
-    assert h.board.data["layouts"][h.label]["pausedIds"][A] == h.reg.async_get(A).unique_id
+    assert h.reader.is_on(A) is False and sorted(waiting(h)) == sorted([A, B])
 
 
 async def test_resume_by_the_engine_and_an_operation_that_is_gone(hass, tmp_path, hass_ws_client):
@@ -120,16 +121,16 @@ async def test_a_disabled_automation_is_left_alone(hass, tmp_path, hass_ws_clien
     h.reg.async_update_entity(A, disabled_by=er.RegistryEntryDisabler.USER)
     await hass.async_block_till_done()
     back = (await ws(hass, c, type="functions_board/fn_onoff_back", op=r["op"], dir="undo"))["result"]
-    assert back["changed"] == [A] and back["done"] == [B]
+    assert back["done"] == [B] and hass.states.get(A) is None
 
 
 async def test_the_ops_kept_are_bounded(hass, tmp_path, monkeypatch):
-    monkeypatch.setattr(switching, "OPS_KEPT", 3)
+    monkeypatch.setattr(pause, "OPS_KEPT", 3)
     h = await make_home(hass, tmp_path)
     ops = []
     for i in range(5):
         ops.append((await h.switch.board_onoff(h.label, "pause" if i % 2 == 0 else "resume"))["op"])
-    assert list(h.switch._ops) == ops[2:]
+    assert list(h.board.pause._ops) == ops[2:]
     with pytest.raises(Refused):
         h.switch.board_onoff_check(ops[0], "undo")
 

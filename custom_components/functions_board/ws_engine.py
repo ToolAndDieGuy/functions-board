@@ -326,7 +326,17 @@ async def ws_fn_onoff_back(hass: HomeAssistant, connection: Any, msg: dict[str, 
     return await board.switch.board_onoff_back(msg["op"], msg["dir"], by=_by(connection))
 
 
+@engine_command({vol.Required("type"): "functions_board/pause_state"})
+async def ws_pause_state(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """(rc11) Every function's pause, as the integration keeps it (pause.py): whether it is paused, who holds it (by
+    key and in words), what waits for its Resume, and for each automation the paused functions that hold it. The
+    board asks again when told that it changed ({what: "pause"})."""
+    state = board.pause.state()
+    return {"functions": {f: {**v, "held_by": board.switch.hold_names(v["holds"])} for f, v in state.items()}}
+
+
 COMMANDS = (
+    ws_pause_state,
     ws_fn_onoff,
     ws_fn_onoff_check,
     ws_fn_onoff_back,
