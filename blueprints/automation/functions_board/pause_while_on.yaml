@@ -1,10 +1,11 @@
 blueprint:
   name: "Functions Board: pause functions while something is on"
   description: >-
-    Pauses functions while an entity is on, and resumes them when it is off: a maintenance toggle for the chicken
-    coop, a guest mode, a vacation switch. Pause is the board's own: every automation of the function that is on is
-    turned off and remembered, and Resume turns exactly those back on (one turned off for another reason stays off).
-    Works in Organize only mode too.
+    Pauses functions while an entity is on, and resumes them when it is off: a maintenance toggle, a guest mode, a
+    vacation switch. Pause is the board's own: every automation of the function that is on is turned off and
+    remembered, and Resume turns exactly those back on (one turned off for another reason stays off). The pause is
+    held as this automation's own, so turning the entity off never ends a pause a person or another automation still
+    holds. Works in Organize only mode too.
   domain: automation
   source_url: https://github.com/ToolAndDieGuy/functions-board/blob/main/blueprints/automation/functions_board/pause_while_on.yaml
   input:

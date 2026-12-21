@@ -94,12 +94,12 @@ async def test_pause_functions_while_something_is_on(hass, tmp_path):
     h.reg.async_update_entity(yard, labels={"yard"})
     await h.gw.action("automation", "turn_off", {"entity_id": yard})  # (nothing on to pause there: no reason to stop)
     h.board.data = {**h.board.data, "functions": [h.label, "yard"]}
-    hass.states.async_set("input_boolean.coop_maintenance", "off")
-    await with_blueprint(h, "bp2", "pause_while_on.yaml", {"functions": ["yard", h.label], "entity": "input_boolean.coop_maintenance"})
-    hass.states.async_set("input_boolean.coop_maintenance", "on")
+    hass.states.async_set("input_boolean.maintenance", "off")
+    await with_blueprint(h, "bp2", "pause_while_on.yaml", {"functions": ["yard", h.label], "entity": "input_boolean.maintenance"})
+    hass.states.async_set("input_boolean.maintenance", "on")
     await settle(hass)
     assert h.reader.is_on(A) is False and h.reader.is_on(B) is False and sorted(h.board.data["layouts"][h.label]["paused"]) == sorted([A, B])
-    hass.states.async_set("input_boolean.coop_maintenance", "off")
+    hass.states.async_set("input_boolean.maintenance", "off")
     await settle(hass)
     assert h.reader.is_on(A) and h.reader.is_on(B) and h.reader.is_on(yard) is False
 

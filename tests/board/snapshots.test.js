@@ -234,6 +234,9 @@ test('home', async ({ browser }) => {
   await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
   await until(() => el(page, (b) => (b._rep && b._rep.broken) || null), 10000).catch(() => null);
   await snap(page, 'replace');
+  await fbq(page, '.lnav [data-act="bp-open"]').click();
+  await fbq(page, '.page .bplist .fbsec').first().waitFor({ timeout: 8000 });
+  await snap(page, 'blueprints');
   // (step 5) Sort into functions: the import manager as a page, with functions on the board
   await el(page, (b) => b._openManager('detect'));
   await fbq(page, '.page .mgr .cand').first().waitFor({ timeout: 20000 });

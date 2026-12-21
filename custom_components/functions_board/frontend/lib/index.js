@@ -53,5 +53,6 @@ export * from './tpl/lint.js';
 export * from './tpl/fields.js';
 export * from './tpl/blocks.js';
 export * from './tpl/helper.js';
+export * from './blueprints.js';
 import { setLang } from './i18n.js';
 setLang('en');

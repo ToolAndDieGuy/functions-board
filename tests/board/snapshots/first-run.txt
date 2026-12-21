@@ -1,4 +1,4 @@
-style {149835 chars, #3ab0de91}
+style {150121 chars, #135b4df2}
 div.board.firstrun.m-panel
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -20,6 +20,9 @@ div.board.firstrun.m-panel
       button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
         ha-icon icon="mdi:code-braces-box"
         span.lbt | Template Studio
+      button.lbtn data-act="bp-open" title="Blueprints for Home Assistant that use your functions: home and away, pause while something is on, and more"
+        ha-icon icon="mdi:file-document-multiple-outline"
+        span.lbt | Blueprints
     div.lhead
       span | Functions
       span

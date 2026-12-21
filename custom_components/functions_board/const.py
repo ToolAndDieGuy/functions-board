@@ -89,3 +89,7 @@ CONF_ON_DELETE: Final = "on_delete"
 CONF_ENTITIES: Final = "entities"
 ON_DELETE_KEEP: Final = "keep"
 ON_DELETE_DELETE: Final = "delete"
+
+# (rc9, R8-06) a function's Pause in its layout: what it holds off, who each is, and who holds it. Live state, never
+# part of a version: not saved with one, not taken from one, and no difference between one and what's there.
+PAUSE_KEYS = ("paused", "pausedIds", "holds")

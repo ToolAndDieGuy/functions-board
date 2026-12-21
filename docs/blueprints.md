@@ -1,8 +1,12 @@
 # Blueprints
 
 Five blueprints put the functions' entities and actions to work without writing an automation. Each makes an
-automation from a few choices in Home Assistant's own editor. They come with the integration's source, not with the
-integration: import the ones you want.
+automation from a few choices in Home Assistant's own editor.
+
+**On the board, Blueprints** in the left column lists them, each with what it does. **Import into Home Assistant**
+opens Home Assistant's own import with the blueprint as it is for the version of the board you have (then **Create
+automation** on it); **Download** saves the file; **Show the YAML** shows it. The import links below do the same from
+this page.
 
 - [A version while something is on](#a-version-while-something-is-on)
 - [Pause functions while something is on](#pause-functions-while-something-is-on)
@@ -46,8 +50,8 @@ Makes one saved version of a function active while an entity is on, and another 
 
 ## Pause functions while something is on
 
-Pauses functions while an entity is on, and resumes them when it is off: a maintenance toggle for the chicken coop, a
-guest mode, a vacation switch. It is the board's own [Pause](home-assistant.md#pause): what was on is turned off and
+Pauses functions while an entity is on, and resumes them when it is off: a maintenance toggle, a guest mode, a
+vacation switch. It is the board's own [Pause](home-assistant.md#pause): what was on is turned off and
 remembered, and only that is turned back on. It works in Organize only.
 
 It holds the pause as itself: turned off, it lets go of its own hold only, so a function a person paused, or another

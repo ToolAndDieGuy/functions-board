@@ -12,6 +12,7 @@ nothing. A switch from here is whole or refused.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -42,7 +43,7 @@ MAKE_ACTIVE_SCHEMA = vol.Schema(
 )
 SAVE_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=100)), vol.Optional("description", default=""): TEXT})
 # (rc8, R7-06) Pause and Resume take who holds the pause: an automation's own id (the blueprints give theirs)
-HOLD_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Optional("hold"): vol.All(cv.string, vol.Length(min=1, max=200))})
+HOLD_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Optional("hold"): vol.All(cv.string, vol.Length(min=1, max=200), vol.Match(r"^[^@]", msg="A hold can't start with @"))})
 GO_BACK_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Optional("dry_run", default=False): cv.boolean})
 SNAPSHOT_SCHEMA = vol.Schema({vol.Optional("name", default=""): vol.All(cv.string, vol.Length(max=100)), vol.Optional("description", default=""): TEXT})
 
@@ -56,21 +57,28 @@ def _board(hass: HomeAssistant) -> Any:
     return board
 
 
+ID_SHAPE = re.compile(r"[a-z0-9_]+")
+VERSION_ID_SHAPE = re.compile(r"[0-9a-f]{32}")
+
+
 def function_of(hass: HomeAssistant, board: Any, asked: str) -> str:
-    """A function, by its label's id or its name (any case). (rc5, A1) Whatever the text could mean is gathered
-    first, as an id and as a name, and it must be one function: a function renamed keeps its label's id, so another
-    one named after that id later answered to the same text, and the id won without a word."""
+    """A function, by its label's id or its name (any case). In this order: (rc8, R7-01) a label's id is that label
+    and nothing else, a function on the board or refused (the label picker, the actions' and the blueprints', gives
+    ids, and a function hidden from the board keeps its label); (rc9, R8-03) text written as an id is (lowercase
+    letters, digits and underscores) is only ever an id, so a label deleted since is refused too, never read as the
+    name of another function named after it; any other text is a name, of one function on the board."""
     fns = board.reader.functions()
     labels = lr.async_get(hass)
     want = asked.strip()
-    # (rc8, R7-01) a label's id is that label and nothing else: the label picker (the actions', the blueprints') gives
-    # ids, so an id is never read as another function's name. A function hidden from the board keeps its label, and
-    # another named after that id answered to it, so an automation that picked the hidden one paused the other.
     if want in fns:
         return want
     if (lab := labels.async_get_label(want)) is not None:
         raise ServiceValidationError(f'The label "{lab.name}" (id {want}) isn\'t a function on the board: nothing was changed')
-    hits = [f for f in fns if (lab := labels.async_get_label(f)) is not None and lab.name.strip().casefold() == want.casefold()]
+    named = [f for f in fns if (lab := labels.async_get_label(f)) is not None and lab.name.strip().casefold() == want.casefold()]
+    if ID_SHAPE.fullmatch(want):
+        hint = f' The function named "{name_of(labels, named[0])}" has the id {named[0]}.' if named else ""
+        raise ServiceValidationError(f'No function has the label id "{want}" (it may have been deleted): nothing was changed.{hint}')
+    hits = named
     if len(hits) == 1:
         return hits[0]
     if hits:
@@ -79,18 +87,29 @@ def function_of(hass: HomeAssistant, board: Any, asked: str) -> str:
     raise ServiceValidationError(f'There is no function "{asked}"')
 
 
+def waits_for_pause(board: Any, label: str, w: dict[str, Any]) -> dict[str, Any]:
+    """(rc9, R8-01) a dry run as the switch would do it: while someone holds the function's pause, what the version
+    has on waits for Resume instead of being turned on."""
+    if board.switch.holds(label):
+        return {**w, "turn_on": [], "wait_for_resume": w["turn_on"], "paused_by": board.switch.hold_names(board.switch.holds(label))}
+    return w
+
+
 def name_of(labels: Any, label: str) -> str:
     lab = labels.async_get_label(label)
     return lab.name if lab is not None else label
 
 
 def version_of(board: Any, label: str, asked: str) -> dict[str, Any]:
-    """A saved version of a function, by its id or its name (any case)."""
+    """A saved version of a function, by its id or its name (any case). (rc8) A version's id is that version,
+    whatever another is named; (rc9, R8-03) text written as a version id is is only ever an id, so one deleted is
+    refused, never taken for a version named so."""
     vs = board.versions.list(label)
     want = asked.strip()
-    # (rc8) a version's id is that version, whatever another is named
     if (one := next((v for v in vs if v["id"] == want), None)) is not None:
         return one
+    if VERSION_ID_SHAPE.fullmatch(want.lower()):
+        raise ServiceValidationError(f'This function has no version with the id "{want}" (it may have been deleted): nothing was changed')
     hits = [v for v in vs if str(v.get("name") or "").strip().casefold() == want.casefold()]
     if len(hits) == 1:
         return hits[0]
@@ -105,7 +124,7 @@ def _eid(x: Any) -> str | None:
     return k if isinstance(k, str) and "." in k and not k.startswith("device:") else None
 
 
-WOULD_KEYS = ("write", "make_again", "put_back_in", "turn_on", "turn_off", "set_values", "registry_settings", "not_in_version", "park", "take_out", "delete", "only_leaves", "set_up_in_yaml")
+WOULD_KEYS = ("write", "make_again", "put_back_in", "turn_on", "wait_for_resume", "turn_off", "set_values", "registry_settings", "not_in_version", "park", "take_out", "delete", "only_leaves", "set_up_in_yaml")
 
 
 def would(plan: dict[str, Any], extra: str | None = None) -> dict[str, Any]:
@@ -129,6 +148,7 @@ def would(plan: dict[str, Any], extra: str | None = None) -> dict[str, Any]:
         "make_again": say(plan["recreate"]),
         "put_back_in": say([*plan["rejoin"], *plan["unpark"]]),
         "turn_on": say(plan["on"]),
+        "wait_for_resume": [],
         "turn_off": say(plan["off"]),
         "set_values": say(plan["values"]),
         "registry_settings": say(plan["reg"]),
@@ -166,8 +186,8 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
             return {
                 **which,
                 # (the same shape as a whole switch's: nothing written, parked or deleted)
-                "would": {**{k: [] for k in WOULD_KEYS}, "turn_on": names(sel["on"]), "turn_off": names(sel["off"]),
-                          "left_alone": [{"name": x["name"], "why": x["why"]} for x in sel["skipped"]]},
+                "would": waits_for_pause(board, label, {**{k: [] for k in WOULD_KEYS}, "turn_on": names(sel["on"]), "turn_off": names(sel["off"]),
+                                         "left_alone": [{"name": x["name"], "why": x["why"]} for x in sel["skipped"]]}),
                 "auto_save": None,
                 "refused": None,
             }
@@ -180,7 +200,7 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
             refused.append(str(no))
         return {
             **which,
-            "would": would(plan, data.get("not_in_version")),
+            "would": waits_for_pause(board, label, would(plan, data.get("not_in_version"))),
             "auto_save": f'Auto-save {plan["auto_n"]}, before "{version["name"]}"' if plan.get("auto_n") else None,
             "refused": "; ".join(refused) or None,
             "nodered_flows": ((plan.get("warn") or {}).get("nodered") or {}).get("flows") or [],

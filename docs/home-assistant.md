@@ -111,6 +111,14 @@ automations come back on when the last hold is let go. Resume with a hold lets g
 switch turned off doesn't end a pause a person, or a vacation, still holds. Resume from the board or this switch is a
 person ending the pause: it lets go of every hold, and the board says which automations' holds it ended. The
 switch's `held_by` attribute names them. An automation deleted while it holds a pause holds it until a person resumes.
+A hold of your own can't start with `@` (that's the board's), and a function holds 49 at most; a person's always fits.
+
+**A version never ends a pause.** Made active from Home Assistant while a function is paused (by anyone), a version's
+configs are written and what it has off is turned off, but what it has on stays off and comes on at the Resume that
+ends the pause; until then Status still says Paused. Made active from the board it's a person's: it ends the pause,
+and says whose holds it ended. A pause is never saved in a version, so making one active never brings back who held a
+pause then. An automation still paused when Resume finds it unavailable keeps that Resume's hold, so the same Resume
+turns it on once it's back.
 
 Pause is about which automations are turned on. It doesn't stop a script that is running, and says nothing about
 what the lights or doors are doing.
@@ -212,8 +220,8 @@ to use it.
 
 | Field | |
 |---|---|
-| `function` | The function: pick its label in the action's editor (that gives its ID), or write its label's ID or its name. A label's ID is always that label's function, even when another function is named the same as it (a function renamed keeps its label's first ID); a label that isn't a function on the board, such as one hidden from it, is refused and nothing changes. |
-| `version` | The version, by ID or by name. An ID is always that version; a name is the version named so now (see [Version](#version)). Two kept under one name from before that rule: give the ID. |
+| `function` | The function: pick its label in the action's editor (that gives its ID), or write its label's ID or its name. A label's ID is always that label's function, even when another function is named the same as it (a function renamed keeps its label's first ID); a label that isn't a function on the board, such as one hidden from it, is refused and nothing changes. Text written the way an ID is (lowercase letters, digits and underscores) is only ever an ID: one deleted is refused, never read as a name. Write a name with its capitals or spaces as it shows. |
+| `version` | The version, by ID or by name. An ID is always that version, and 32 letters and digits are only ever an ID (one deleted is refused; no version can be named so); a name is the version named so now (see [Version](#version)). Two kept under one name from before that rule: give the ID. |
 | `not_in_version` | What to do with what's in the function now and not in the version: `park`, `leave` (take it out of the function and leave it as it is) or `delete` (a copy is kept). Left out, the function's own setting. |
 | `on_off_only` | Only turn its automations on and off as the version has them, and change nothing else: no auto-save, no snapshot of what's written, and the version isn't noted as active. An automation parked, taken out of the function, turned off in the registry, gone or unavailable is left as it is and listed. Allowed in Organize only. |
 | `dry_run` | Change nothing: answer with what it would do, the auto-save it would take, and why it would be refused. |
@@ -233,7 +241,9 @@ instead of deleted, and what isn't an automation, script, scene or helper only l
 function because it's shared; pieces set up in YAML (left as they are); `refused`, the reason it would be refused, or
 none, which includes what the switch itself checks before it starts (the mode, room for the auto-save, room for
 the copies of what it would delete); the Node-RED flows it wouldn't switch and the blueprints changed since. With `on_off_only`, only `turn_on`,
-`turn_off` and `left_alone` (each with why).
+`turn_off` and `left_alone` (each with why). While the function is paused, what it would turn on is under
+`wait_for_resume` instead, and `paused_by` says who holds the pause. With `on_off_only`, an automation the version has
+that is unavailable fails the call (it couldn't be set); one parked, taken out, disabled or gone is left alone.
 
 Every answer, a dry run's too, says which function and version it took the words for: `function` (its label's ID),
 `function_name`, `version` (its name) and `version_id`.

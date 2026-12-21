@@ -220,12 +220,22 @@ check('A1 exactly one fetch: Node-RED\'s flows, through its page in Home Assista
 check('A1 ... and its address must be a path on this Home Assistant before it\'s used', /if \(!base \|\| !SAME_ORIGIN\.test\(base\)\) return/.test(code) && code.indexOf('SAME_ORIGIN.test(base)') < code.indexOf("fetch(base + 'flows'") && /const SAME_ORIGIN = \/\^\\\/\(\?!\[\\\/\\\\\]\)\/;/.test(code), null);
 
 // A2: one outside address, the project page, only ever a plain link; windows open only pages here
-const urls = (code.match(/\b(?:https?|wss?|ftp):\/\/[^\s'"`<>)]+/g) || []);
+// (0.38.0rc9) lib/blueprints.js is data, the project's blueprint files written into a module whole: the addresses in it
+// are the files' own (their source_url, the project's), never fetched by the board. It is held apart: only those, and
+// nothing in it but the one list
+const BP = 'export const BLUEPRINTS = [';
+const bpAt = code.indexOf(BP), bpEnd = bpAt < 0 ? -1 : code.indexOf('\n];\n', bpAt);
+const bpText = bpAt < 0 ? '' : code.slice(bpAt, bpEnd + 4);
+const bpUrls = bpText.match(/\b(?:https?|wss?|ftp):\/\/[^\s'"`<>)\\]+/g) || [];
+check('A2 the blueprints module holds only the project\'s own blueprint addresses, and nothing but its list',
+  bpAt >= 0 && bpEnd > bpAt && bpUrls.length > 0 && bpUrls.every((u) => u.startsWith('https://github.com/ToolAndDieGuy/functions-board/blob/main/blueprints/automation/functions_board/')) &&
+  !/\b(fetch|XMLHttpRequest|WebSocket|import\s*\(|eval)\b/.test(bpText.replace(/"text": "(?:[^"\\]|\\.)*"/g, '').replace(/"description": "(?:[^"\\]|\\.)*"/g, '')), bpUrls.filter((u) => !u.startsWith('https://github.com/ToolAndDieGuy/functions-board/')));
+const urls = ((bpAt < 0 ? code : code.slice(0, bpAt) + code.slice(bpEnd + 4)).match(/\b(?:https?|wss?|ftp):\/\/[^\s'"`<>)]+/g) || []);
 check('A2 the only outside address is the project page', urls.length === 1 && urls[0] === 'https://github.com/ToolAndDieGuy/functions-board', urls);
 const repoUses = code.match(/REPO_URL[^\n]{0,24}/g) || [];
 check('A2 ... used only as a plain link, with nothing added to it', repoUses.length >= 2 && repoUses.filter((u) => !/^REPO_URL\s*(=|,|\}|;)/.test(u)).every((u) => /^REPO_URL(\s*\?|\}" target="_blank")/.test(u)), repoUses);
 const opens = code.match(/window\.open\(([^,)]+)/g) || [];
-check('A2 window.open only opens the board\'s or Home Assistant\'s own pages', opens.length > 0 && opens.every((o) => /window\.open\((this\._dw\.state\.url|location\.pathname \+|'\/config\/helpers\/add\?domain=' \+)/.test(o)), opens);
+check('A2 window.open only opens the board\'s or Home Assistant\'s own pages', opens.length > 0 && opens.every((o) => /window\.open\((this\._dw\.state\.url|location\.pathname \+|'\/config\/helpers\/add\?domain=' \+|'\/config\/blueprint\/dashboard\/import\?blueprint_url=' \+)/.test(o)), opens);
 check('A2 ... and the drawer only takes paths here', /_openDrawer\(url, title, opt = \{\}\) \{\s*if \(!SAME_ORIGIN\.test\(String\(url\)\)\) return;/.test(code), null);
 // (0.33.0) and the documentation's pages, built from REPO_URL by docUrl() for the version installed
 const hrefs = (code.match(/\bhref\s*=\s*["'`]?\$?\{?[^\s>]{0,40}|\.href\s*=\s*[^;]{0,50}/g) || []).filter((h) => !/REPO_URL|URL\.createObjectURL|href="#"|href="\$\{esc\(docUrl\(/.test(h));
@@ -860,4 +870,15 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const min = (fs.readFileSync(path.join(ROOT, 'tests', 'setup.sh'), 'utf8').match(/^FB_HA_MIN=(\S+)$/m) || [])[1];
   const said = ['README.md', 'docs/getting-started.md'].filter((f) => !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`Home Assistant **${min}** or newer`) && !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`Home Assistant ${min} or newer`));
   check('hacs.json\'s minimum Home Assistant is the one the weekly run tests (FB_HA_MIN), and the README and Getting started say it', !!min && hacs === min && said.length === 0, { hacs, min, said });
+}
+
+{
+  // (0.38.0rc9) the Blueprints page's list is the blueprint files themselves: each file, whole, is in the module
+  // (scripts/gen_blueprints.py writes it), and nothing else is
+  const dir = path.join(ROOT, 'blueprints', 'automation', 'functions_board');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.yaml')).sort();
+  const mod = fs.readFileSync(path.join(ROOT, 'custom_components', 'functions_board', 'frontend', 'lib', 'blueprints.js'), 'utf8');
+  const list = JSON.parse('[' + mod.slice(mod.indexOf('[') + 1, mod.lastIndexOf(']')).trim().replace(/,\s*$/, '') + ']');
+  const off = files.filter((f) => { const b = list.find((x) => x.file === f); return !b || b.text !== fs.readFileSync(path.join(dir, f), 'utf8'); });
+  check('the Blueprints page has every blueprint file as it is (run scripts/gen_blueprints.py after changing one)', files.length >= 5 && list.length === files.length && off.length === 0, { off, files: files.length, list: list.length });
 }

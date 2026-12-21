@@ -2482,9 +2482,10 @@ export class FunctionsBoard extends HTMLElement {
       await this._sharedNow(label);
       const kept = this._onStep(r.op, label, text);
       // (rc8, R7-07) what is unavailable stays paused, and a pause an automation held is ended too: both said
-      const waiting = r.waiting || [], released = r.released || [];
-      const more = [waiting.length ? T('on_waiting', { names: this._onNames(waiting) }) : '', released.length ? T('on_released', { names: released.join(', ') }) : ''].filter(Boolean);
-      if (!r.not.length && !waiting.length) this._toast([said(r)].concat(more).join(' '));
+      const waiting = r.waiting || [], released = r.released || [], na = (r.skipped || []).filter((x) => x.why === 'unavailable').map((x) => x.name);
+      // (rc9, R8-08) one the version has that is unavailable is said, as a version not all made
+      const more = [waiting.length ? T('on_waiting', { names: this._onNames(waiting) }) : '', na.length ? T('on_skipped_na', { names: na.slice(0, 3).join(', ') + (na.length > 3 ? ' …' : '') }) : '', released.length ? T('on_released', { names: released.join(', ') }) : ''].filter(Boolean);
+      if (!r.not.length && !waiting.length && !na.length) this._toast([said(r)].concat(more).join(' '));
       else this._toast([r.not.length ? this._switchSaid({ n: r.on.length + r.off.length, not: r.not, why: r.why }) : said(r)].concat(more).join(' '), kept ? [{ text: T('undo'), fn: () => this._undoThis(kept) }] : undefined);
       delete this._$.pause.dataset.sig; this._renderPause();
     }
@@ -2508,7 +2509,11 @@ export class FunctionsBoard extends HTMLElement {
       delete this._$.pause.dataset.sig; this._renderPause();
       // (rc8, R7-04) nothing switched and some didn't: the step stays where it is, so Undo (or Redo) again tries again
       if (!r.done.length && r.not.length) throw new Error(T('on_back_none', { names: this._onNames(r.not) }));
-      const said = [r.changed.length ? T('on_back_left', { names: this._onNames(r.changed) }) : '', r.not.length ? T('on_back_not', { names: this._onNames(r.not) }) : ''].filter(Boolean);
+      // (rc9) another's hold keeps off what this would turn on; what is unavailable waits; all changed since: nothing to do
+      const held = r.held || [], waiting = r.waiting || [];
+      const said = [r.changed.length ? T('on_back_left', { names: this._onNames(r.changed) }) : '', r.not.length ? T('on_back_not', { names: this._onNames(r.not) }) : '',
+        held.length ? T('on_back_held', { by: (r.held_by || []).join(', '), names: this._onNames(held) }) : '', waiting.length ? T('on_back_waiting', { names: this._onNames(waiting) }) : '',
+        !r.done.length && !r.not.length && !r.changed.length && !held.length && !waiting.length ? T('on_back_nothing') : ''].filter(Boolean);
       if (said.length && def.say) def.say(said.join(' '));
     }
     _onNames(ids) { return ids.slice(0, 3).map((id) => this._nameOf(id)).join(', ') + (ids.length > 3 ? ' …' : ''); }

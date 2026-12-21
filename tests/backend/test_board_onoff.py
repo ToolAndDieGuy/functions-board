@@ -35,7 +35,7 @@ async def test_pause_by_the_engine_and_back(hass, tmp_path, hass_ws_client):
     assert h.reader.is_on(A) is False and sorted(h.board.data["layouts"][h.label]["paused"]) == sorted([A, B])
     # nothing changed since: Undo has nothing in its way, and puts both back on, and Pause's list as it was
     chk = await ws(hass, c, type="functions_board/fn_onoff_check", op=res["op"], dir="undo")
-    assert chk["result"] == {"changed": [], "paused_changed": False, "n": 2}
+    assert chk["result"] == {"changed": [], "paused_changed": False, "n": 2, "held_by": []}
     back = (await ws(hass, c, type="functions_board/fn_onoff_back", op=res["op"], dir="undo"))["result"]
     assert sorted(back["done"]) == sorted([A, B]) and back["changed"] == [] and not back["paused_changed"]
     assert h.reader.is_on(A) and h.reader.is_on(B) and "paused" not in h.board.data["layouts"][h.label]

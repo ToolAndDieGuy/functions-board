@@ -6,9 +6,11 @@ blueprint:
     paused while away and resumed on return.
 
     Presence is zone.home (away when nobody is in it), a person or a group of people (away when not home), or a
-    toggle or binary sensor (away when off). Each version is made active as from the function's Version entity:
-    whole or refused, with what was there saved first; one that fails doesn't stop the rest (the function's
-    Changes entity says why). Run the automation by hand to apply whichever set fits now.
+    toggle or binary sensor (away when off). Each version is made active as from the function's Version entity,
+    with what was there saved first; one that fails doesn't stop the rest (the function's Changes entity says
+    why). The pause is held as this automation's own: coming home never ends a pause a person or another
+    automation (a maintenance switch, say) still holds, and while one does, what a home version turns on waits
+    for its Resume. Run the automation by hand to apply whichever set fits now.
 
     Full manager mode is needed to make versions active (unless only on and off are turned); pausing works in
     either mode.
