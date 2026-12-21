@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.38.0rc8 (2026-12-21)
 
 ### Added
 
@@ -11,36 +11,6 @@
   every hold, and the board says whose. The Pause switch's `held_by` attribute names them.
 - The Version entity's `version_ids` attribute gives each option's version ID, for an automation that must always
   mean one version.
-
-### Changed
-
-- **Re-import the blueprints** if you took them before this release. Run by hand, Pause while on and A version while
-  something is on now follow the entity's state, and do nothing when it is neither on nor off (before, a run by hand
-  resumed, or chose the off version). Home and away run by hand with nobody known to be home or away does nothing
-  (before, it took the home set). Pause while on and Home and away hold their pause as themselves.
-- In an action, a label's ID is always that label's function, even when another function is named the same as it;
-  a label that isn't a function on the board, such as one hidden from it, is refused and nothing changes. Before, an
-  automation that picked a hidden function's label could pause another function named after it.
-- A version's ID is always that version, whatever another is named. The docs now say that a version's name is the
-  version named so now: a deleted version's name can be given to a new one.
-
-### Fixed
-
-- The board's Undo and Redo of Pause, Resume, **Turn on** and **As saved in**: Redo does again only what Undo did,
-  so an automation you turned back on yourself stays on; Undo leaves an automation that has left the function; an
-  Undo Home Assistant refused stays in Undo to try again, and Pause keeps what it held, one automation at a time.
-- An automation that is unavailable when you resume from the board, or choose **Turn on**, stays paused and is said,
-  rather than left out of the message, or let go of.
-- **As saved in** that Home Assistant refused is said as a failed switch, not as a version made active, so the "tell
-  me" blueprint hears it.
-- A version can't be saved or renamed under a name the Version entity shows for one of two older versions sharing a
-  name (`Winter (3a4b)`), and the options never collide.
-- The options text says what a switch asked from Home Assistant does when it fails part way.
-
-## 0.38.0rc7 (2026-12-21)
-
-### Added
-
 - **Actions to pause, resume and go back**: `functions_board.pause`, `functions_board.resume` and
   `functions_board.go_back` (with a dry run), each answering with what it did. They are the function's Pause switch
   and Go back button as actions, and work with the entities turned off.
@@ -105,6 +75,15 @@
 
 ### Changed
 
+- **Re-import the blueprints** if you took them before this release. Run by hand, Pause while on and A version while
+  something is on now follow the entity's state, and do nothing when it is neither on nor off (before, a run by hand
+  resumed, or chose the off version). Home and away run by hand with nobody known to be home or away does nothing
+  (before, it took the home set). Pause while on and Home and away hold their pause as themselves.
+- In an action, a label's ID is always that label's function, even when another function is named the same as it;
+  a label that isn't a function on the board, such as one hidden from it, is refused and nothing changes. Before, an
+  automation that picked a hidden function's label could pause another function named after it.
+- A version's ID is always that version, whatever another is named. The docs now say that a version's name is the
+  version named so now: a deleted version's name can be given to a new one.
 - **The board's Pause, Resume, "Turn on" and "As saved in" are carried out by the integration**, by the same rules as
   a function's Pause switch and the pause and resume actions: one way of doing them, not two. Each automation is
   turned on or off by who it is, and one replaced by another under its entity ID is never switched.
@@ -169,6 +148,16 @@
 
 ### Fixed
 
+- The board's Undo and Redo of Pause, Resume, **Turn on** and **As saved in**: Redo does again only what Undo did,
+  so an automation you turned back on yourself stays on; Undo leaves an automation that has left the function; an
+  Undo Home Assistant refused stays in Undo to try again, and Pause keeps what it held, one automation at a time.
+- An automation that is unavailable when you resume from the board, or choose **Turn on**, stays paused and is said,
+  rather than left out of the message, or let go of.
+- **As saved in** that Home Assistant refused is said as a failed switch, not as a version made active, so the "tell
+  me" blueprint hears it.
+- A version can't be saved or renamed under a name the Version entity shows for one of two older versions sharing a
+  name (`Winter (3a4b)`), and the options never collide.
+- The options text says what a switch asked from Home Assistant does when it fails part way.
 - The board device's **Last snapshot** showed a day in January 1970 ("56 years ago"). It shows when the newest
   snapshot was taken.
 - **Text that could mean two functions is refused.** A function renamed keeps its label's first ID; another function
