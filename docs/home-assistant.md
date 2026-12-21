@@ -115,7 +115,15 @@ A hold of your own can't start with `@` (that's the board's), and a function hol
 
 **A version never ends a pause.** Made active from Home Assistant while a function is paused (by anyone), a version's
 configs are written and what it has off is turned off, but what it has on stays off and comes on at the Resume that
-ends the pause; until then Status still says Paused. Made active from the board it's a person's: it ends the pause,
+ends the pause; until then Status still says Paused. A version with everything off leaves the pause held with nothing
+waiting: the switch stays on, `held_by` says who, `paused_count` is 0, and that hold's Resume ends it, turning nothing
+on. A whole switch that would have Home Assistant load an automation turned on (one made again, a config with
+`initial_state: true`, one switched back on in Home Assistant's settings) is refused while the function is paused,
+before anything is written, since the automation could run before it is turned off again: resume first, or make the
+version active from the board. An automation in two functions isn't turned on by one while the other's pause holds it:
+it waits for the other's Resume (`held_elsewhere` in the answer and the dry run). An old Undo or Redo on the board only
+ever lets go of the hold it took or let go of then, never one taken again since under the same name. A paused
+automation renamed since is followed by who it is. Made active from the board it's a person's: it ends the pause,
 and says whose holds it ended. A pause is never saved in a version, so making one active never brings back who held a
 pause then. An automation still paused when Resume finds it unavailable keeps that Resume's hold, so the same Resume
 turns it on once it's back.
@@ -246,7 +254,12 @@ the copies of what it would delete); the Node-RED flows it wouldn't switch and t
 that is unavailable fails the call (it couldn't be set); one parked, taken out, disabled or gone is left alone.
 
 Every answer, a dry run's too, says which function and version it took the words for: `function` (its label's ID),
-`function_name`, `version` (its name) and `version_id`.
+`function_name`, `version` (its name) and `version_id`. Done, it also says what waits: `waiting_for_resume` (the automations
+the version has on that stay off until the function's pause ends), `paused_by` and `held_elsewhere`, so an automation
+reading the answer can tell made active and running from made active and waiting.
+
+A function's ID is its label's, and a label deleted and made again can be given the same ID (Home Assistant makes the
+ID from the name): an automation that named the old one then acts on the new one.
 
 Done, it answers `made_active` (false for `on_off_only`, which never makes a version active), the entity IDs parked
 and deleted, `left_alone`, and `warning` when everything was done but which version the function is now couldn't be
@@ -281,7 +294,9 @@ none it ends the pause whoever holds it.
   `paused_count` and `held_by`. With nothing on and nothing held it is refused ("nothing to pause"); while paused
   already it only adds its hold.
 - `resume` answers `turned_on`, `still_paused` (one unavailable waits, to be turned on by a later Resume),
-  `paused_count` and `held_by` (who still holds it). With nothing held, or another hold left, it turns nothing on.
+  `paused_count`, `held_by` (who still holds it) and `let_go`: what it didn't turn on and why (`replaced`: another
+  automation has its entity ID now; `left_the_function`; `held_by`: another function's pause holds it, with that
+  function). With nothing held, or another hold left, it turns nothing on.
 
 If some of them didn't turn off or on, it's an error naming them; the ones that did are remembered all the same.
 

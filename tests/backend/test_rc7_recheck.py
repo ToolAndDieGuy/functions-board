@@ -371,4 +371,5 @@ async def test_who_holds_a_pause_is_anonymised_in_the_diagnostics(hass, tmp_path
     res = await ws.receive_json()
     assert res["success"], res
     holds = next(iter(res["result"]["board"]["layouts"].values()))["holds"]
-    assert len(holds) == 1 and "bramblewood" not in str(res["result"]).lower(), holds
+    import re as _re  # noqa: PLC0415
+    assert len(holds) == 1 and "bramblewood" not in str(res["result"]).lower(), (holds, [m.group(0) for m in _re.finditer(r".{0,80}ramblewood.{0,20}", str(res["result"]))][:3])

@@ -162,6 +162,11 @@ class Reader:
         """Is anything at this entity id (a state, or a registry entry)?"""
         return bool(entity_id) and (self.hass.states.get(entity_id) is not None or er.async_get(self.hass).async_get(entity_id) is not None)
 
+    def name_of_label(self, label: str) -> str:
+        """A function's name for people: its label's."""
+        lab = lr.async_get(self.hass).async_get_label(label)
+        return lab.name if lab is not None else label
+
     def name_of(self, entity_id: str) -> str:
         """An entity's name for people."""
         st = self.hass.states.get(entity_id)

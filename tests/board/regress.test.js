@@ -9211,8 +9211,8 @@ test('0.37.0 Pause and Resume stand on something defined: all on, the board\'s o
   await fbq(page, '[data-act="undo"]').click();
   const undone = await says(/Partly on/);
   check('0.37.0 ... one step, which Undo takes back (the Pause remembered again)', (await onOff()) === '010' && Array.isArray(undone.paused) && undone.paused.length === 2, { undone, st: await onOff() });
-  // all off with no Pause is not "paused" either
-  await el(page, (b) => { delete b._liveLayout(b._data.ui.current).paused; b._save(); });
+  // all off with no Pause is not "paused" either (no Pause: nothing listed and nobody holding it, rc10)
+  await el(page, (b) => { const L = b._liveLayout(b._data.ui.current); for (const k of ['paused', 'pausedIds', 'holds', 'holdTokens']) delete L[k]; b._save(); });
   await fake.setState(autos[1], 'off');
   const none = await says(/All off/);
   check('0.37.0 all off with no Pause to resume says All off, with the choices', none.text === 'All off' && none.menu === 'menu', none);
@@ -12456,9 +12456,15 @@ test('0.38.0rc9 the Blueprints page: each blueprint, its YAML, a download and Ho
   await page.evaluate(() => { window.__fbOpened = []; window.open = (u) => { window.__fbOpened.push(u); return null; }; });
   await fbq(page, '.lnav [data-act="bp-open"]').click();
   await fbq(page, '.page .bplist .fbsec').first().waitFor({ timeout: 8000 });
-  const shown = await el(page, (b) => [...b._$.page.querySelectorAll('.bplist .fbsec')].map((x) => ({ name: x.querySelector('h4').textContent, say: x.querySelector('.bpsay').textContent.length, acts: [...x.querySelectorAll('[data-act]')].map((y) => y.dataset.act) })));
+  const shown = await el(page, (b) => [...b._$.page.querySelectorAll('.bplist .fbsec')].map((x) => ({ name: x.querySelector('h4').textContent, say: x.querySelector('.bpsay p').textContent.length, acts: [...x.querySelectorAll('.bpacts [data-act]')].map((y) => y.dataset.act), more: !!x.querySelector('[data-act="bp-more"]') })));
   check('0.38.0rc9 the Blueprints page lists every blueprint with what it does and its three actions, Home and away first, from the column',
     shown.length === 5 && shown[0].name === 'Home and away' && shown.every((x) => x.say > 80 && x.acts.join() === 'bp-import,bp-save,bp-yaml') && (await el(page, () => location.pathname.endsWith('/-/blueprints'))), shown);
+  // (rc10) its purpose first, the rest under More about it
+  const say0 = await el(page, (b) => b._$.page.querySelector('.fbsec[data-key="home_away.yaml"] .bpsay').textContent.length);
+  await fbq(page, '.page .bplist .fbsec[data-key="home_away.yaml"] [data-act="bp-more"]').click();
+  const say1 = await until(() => el(page, (b, n) => { const t = b._$.page.querySelector('.fbsec[data-key="home_away.yaml"] .bpsay').textContent.length; return t > n + 200 ? t : null; }, say0), 5000).catch(() => null);
+  const exp = await el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="home_away.yaml"] [data-act="bp-more"]'); return x && x.getAttribute('aria-expanded'); });
+  check('0.38.0rc10 each blueprint shows its purpose, and More about it shows the rest of what it does', shown.every((x) => x.more) && !!say1 && say0 < 400 && exp === 'true', { say0, say1, exp });
   await fbq(page, '.page .bplist .fbsec[data-key="home_away.yaml"] [data-act="bp-yaml"]').click();
   const yaml = await until(() => el(page, (b) => { const pre = b._$.page.querySelector('.fbsec[data-key="home_away.yaml"] pre.yprev'); return pre && pre.textContent; }), 5000).catch(() => null);
   await fbq(page, '.page .bplist .fbsec[data-key="home_away.yaml"] [data-act="bp-yaml"]').click();
@@ -12474,6 +12480,24 @@ test('0.38.0rc9 the Blueprints page: each blueprint, its YAML, a download and Ho
   check('0.38.0rc9 Import opens Home Assistant\'s own import with the blueprint\'s address at the version installed', opened.length === 1 && opened[0].startsWith('/config/blueprint/dashboard/import?blueprint_url=')
     && /^https:\/\/github\.com\/ToolAndDieGuy\/functions-board\/blob\/v[0-9][^/]*\/blueprints\/automation\/functions_board\/home_away\.yaml$/.test(decodeURIComponent(opened[0].split('blueprint_url=')[1])), { opened, version });
   check('0.38.0rc9 the Blueprints page: nothing unknown asked, no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});
+
+test('0.38.0rc10 a pause held with nothing waiting is shown as paused, and Resume ends it', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key).sort());
+  // (a version from Home Assistant turned all of it off while maintenance holds it: held, nothing listed)
+  for (const id of autos) await fake.service('automation', 'turn_off', {}, { entity_id: id });
+  await holds(page, autos[autos.length - 1], 'off');
+  fake.store.data.layouts[lid].holds = ['maintenance'];
+  delete fake.store.data.layouts[lid].paused;
+  await el(page, (b) => { b._data.layouts[b._model.label].holds = ['maintenance']; delete b._data.layouts[b._model.label].paused; delete b._$.pause.dataset.sig; b._renderPause(); });
+  const shown = await el(page, (b) => ({ mode: b._$.pause.dataset.mode, title: b._$.pause.title, text: b._$.pause.textContent }));
+  check('0.38.0rc10 held with nothing waiting: the toolbar offers Resume, saying nothing waits and who holds it', shown.mode === 'resume' && /nothing is waiting/.test(shown.title) && /Paused by maintenance/.test(shown.title), shown);
+  await el(page, (b) => b._onDo('back'));
+  await until(() => (!fake.store.data.layouts[lid].holds ? true : null), 8000).catch(() => null);
+  check('0.38.0rc10 ... and Resume ends the hold, turning on nothing that wasn\'t waiting', !fake.store.data.layouts[lid].holds && (await el(page, (b, ids) => ids.every((id) => b._hass.states[id].state === 'off'), autos)), fake.store.data.layouts[lid]);
   await ctx.close();
 });
 

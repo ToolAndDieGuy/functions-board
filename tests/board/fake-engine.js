@@ -382,7 +382,8 @@ class Engine {
     [...done].filter((k) => !rows.some((r) => r.vk === k)).forEach((k) => rows.push({ key: 'd:' + k, name: name(k), state: 'done', code: '', why: '', vk: k, data: {} }));
     await this.f.notifyStore({ what: 'versions', label, client: '' });
     await this.f.notifyStore({ what: 'switch', label, version: m.version_id, ok: !failed.length, by: '', client: '' });
-    const out = { ok: !failed.length, active: !failed.length, noted: true, waits: [], released, version: plan.version, back: back || null, rows, notes, parked, deleted, ids: newIds, skip, warn: plan.warn, warning: null };
+    // (rc10) what another function's pause held (none here: no automation of the fake is in two functions)
+    const out = { ok: !failed.length, active: !failed.length, noted: true, waits: [], elsewhere: {}, released, version: plan.version, back: back || null, rows, notes, parked, deleted, ids: newIds, skip, warn: plan.warn, warning: null };
     return this.f.engine && this.f.engine.apply ? this.f.engine.apply(out, m) || out : out;
   }
   async verify(label, vid, skip, newIds) {
@@ -447,10 +448,10 @@ class Engine {
   }
   async setHeld(label, list, known, holds) {
     const L = clone((this.f.store.data.layouts || {})[label]) || {};
-    if (list.length) {
-      L.paused = list; L.pausedIds = Object.fromEntries(list.map((id) => [id, (known || {})[id] || this.uid(id)]));
-      if (holds) L.holds = [...new Set(holds)];
-    } else { delete L.paused; delete L.pausedIds; delete L.holds; }
+    // (as the integration, rc10: a hold lasts with nothing listed too)
+    const hs = holds ? [...new Set(holds)] : list.length ? this.held(label)[2] : [];
+    if (list.length) { L.paused = list; L.pausedIds = Object.fromEntries(list.map((id) => [id, (known || {})[id] || this.uid(id)])); } else { delete L.paused; delete L.pausedIds; }
+    if (hs.length) L.holds = hs; else delete L.holds;
     await this.f.ws({ type: 'functions_board/set_layout', label, layout: L });
   }
   async flip(ids, on) {
@@ -472,7 +473,7 @@ class Engine {
       off = askOff.filter((x) => this.isOn(x) === false);
       const was = Object.fromEntries(Object.entries(before[1]).filter(([k]) => back.includes(k) && !off.includes(k)));
       const listed = [...new Set(back.concat(off))];
-      await this.setHeld(label, listed, was, listed.length ? before[2].concat(['@person']) : []);
+      await this.setHeld(label, listed, was, listed.length || before[2].length ? before[2].concat(['@person']) : []);
     } else if (m.what === 'resume') {
       const now = this.heldNow(label);
       askOn = now.off;
@@ -512,7 +513,7 @@ class Engine {
     const op = crypto.randomBytes(16).toString('hex'), after = this.held(label);
     this.ops().set(op, Object.assign({ label, switched: on.map((x) => [x, uids[x] || '', false, true]).concat(off.map((x) => [x, uids[x] || '', true, false])) }, this.delta(before, after)));
     const asked = askOn.concat(askOff);
-    return { op, on, off, not: asked.filter((x) => !on.includes(x) && !off.includes(x)), waiting, skipped, held: after[0], version, why, released: released.filter((h) => h !== '@person') };
+    return { op, on, off, not: asked.filter((x) => !on.includes(x) && !off.includes(x)), waiting, skipped, held: after[0], version, why, released: released.filter((h) => h !== '@person'), elsewhere: [] };
   }
   delta(before, after) {
     return {
@@ -557,7 +558,7 @@ class Engine {
     held.forEach((id) => { if (!lst.includes(id)) { lst.push(id); ids[id] = (op.switched.find((x) => x[0] === id) || [])[1] || ''; } });
     const whole = !notdone.length && !changed.length && !waiting.length, [holdOff, holdOn] = undo ? [op.holdsAdded, op.holdsDropped] : [op.holdsDropped, op.holdsAdded];
     let holds = cur[2].slice();
-    if (whole) holds = holds.filter((h) => !holdOff.includes(h));
+    if (whole || others.length || !lst.length) holds = holds.filter((h) => !holdOff.includes(h));
     if (whole || Object.keys(appliedOn).length) holds = holds.concat(holdOn.filter((h) => !holds.includes(h)));
     if (lst.length && !holds.length) holds = ['@person'];
     if (canon(lst) !== canon(cur[0]) || canon(holds) !== canon(cur[2])) await this.setHeld(label, lst, ids, holds);
@@ -565,7 +566,7 @@ class Engine {
       const pick = (o, keep) => Object.fromEntries(Object.entries(o).filter(([k]) => k in keep));
       Object.assign(op, { switched: op.switched.filter((x) => done.includes(x[0])) }, undo ? { added: pick(op.added, appliedOff), dropped: pick(op.dropped, appliedOn) } : { added: pick(op.added, appliedOn), dropped: pick(op.dropped, appliedOff) });
     }
-    return { done, changed, not: notdone, waiting, held, held_by: held.length ? others : [], paused_changed: false };
+    return { done, changed, not: notdone, waiting, held, held_by: held.length ? others : [], elsewhere: [], paused_changed: false };
   }
 
   async restoreKept(kid, ids = {}) {

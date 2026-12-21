@@ -54,6 +54,8 @@ FREE_TEXT_KEYS = frozenset({"message", "title", "text", "desc", "description", "
 REDACTED_KEYS = frozenset({
     "latitude", "longitude", "lat", "lon", "lng", "elevation", "altitude", "gps_accuracy", "gps", "coordinates",
     "code", "pin", "passcode", "password", "passwd", "secret", "client_secret", "private_key", "token", "bearer",
+    # (rc10: each hold's token, keyed by the hold's own name, someone's words)
+    "holdtokens",
     "authorization", "api_key", "apikey", "access_token", "refresh_token", "webhook_id", "chat_id",
     "ssid", "bssid", "mac", "mac_address", "ip_address", "local_ip", "external_ip", "public_ip",
     "postal_code", "postcode", "zip", "address", "street", "phone", "phone_number", "email",

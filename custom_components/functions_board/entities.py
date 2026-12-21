@@ -87,7 +87,7 @@ _REGISTRIES = (
 )
 
 
-def status_of(now: dict[str, bool | None], paused: list[str], ref: dict[str, bool] | None) -> str | None:
+def status_of(now: dict[str, bool | None], paused: list[str], ref: dict[str, bool] | None, held: bool = False) -> str | None:
     """Where a function's automations stand (the board's onState, lib/home.js): all on; paused (everything the
     board's Pause turned off is still off); as saved (on and off exactly as the version it is told against, and
     nothing off that the version doesn't have); all off; else partly on. No automations: none; None: none of them is
@@ -102,6 +102,10 @@ def status_of(now: dict[str, bool | None], paused: list[str], ref: dict[str, boo
     if len(ids) != len(now):
         return "some_unavailable"
     off = [k for k in ids if not now[k]]
+    # (rc10, R9-01) someone holds the pause, with nothing listed too (a version from Home Assistant turned all of it
+    # off): paused until their Resume, while nothing it listed is on again (the board's rule)
+    if held and off and not any(now.get(k) is True for k in paused):
+        return "paused"
     if not off:
         return "all_on"
     back = [k for k in paused if now.get(k) is False]
@@ -155,6 +159,7 @@ class View:
     held: list[str] = field(default_factory=list)
     # (rc8, R7-06) who holds the pause, in words: a person, and the automations with a hold of their own
     held_by: list[str] = field(default_factory=list)
+    holding: bool = False
     unavailable: int = 0
     mode: str | None = None
     problems: list[tuple[str, str, str]] = field(default_factory=list)
@@ -356,10 +361,13 @@ class Hub:
         v.paused = paused
         holds = self.switch.paused_now(label)
         v.held = [*holds["off"], *holds["na"]]
-        v.held_by = self.switch.hold_names(self.switch.holds(label)) if v.held else []
+        # (rc10, R9-01) who holds it, with nothing waiting to come back too
+        hs = self.switch.holds(label)
+        v.held_by = self.switch.hold_names(hs) if v.held or hs else []
+        v.holding = bool(hs)
         v.unavailable = sum(1 for x in now.values() if x is None)
         v.mode = self._board().mode
-        v.status = status_of(now, paused, v.ref_on)
+        v.status = status_of(now, paused, v.ref_on, bool(hs))
         missing = getattr(self._board(), "missing", None)
         v.problems = list((missing.found if missing is not None else {}).get(label) or [])
         versions = self._board().versions
@@ -533,14 +541,18 @@ async def pause_function(hass: HomeAssistant, board: Any, label: str, on: bool, 
         board.hub.refresh()
     now = sw.paused_now(label)
     held = [*now["off"], *now["na"]]
-    if on and not res["off"] and not res["not"] and not held:
+    if on and not res["off"] and not res["not"] and not held and not sw.holds(label):
         # (rc5, A3) nothing was on and Pause holds nothing: said, rather than a switch that springs back to off
         raise ServiceValidationError("None of this function's automations is on, so there is nothing to pause")
     left = [*res["not"], *res.get("waiting", [])]
     if left:
         names = ", ".join(board.reader.name_of(x) for x in left[:3]) + (" …" if len(left) > 3 else "")
         raise HomeAssistantError(f"{len(left)} of the automations didn't turn {'off' if on else 'on'} (still paused): {names}")
-    return {"done": list(res["off" if on else "on"]), "held": held, "held_by": sw.hold_names(sw.holds(label))}
+    # (rc10, R9-06) what was let go rather than turned on, said: one another automation has the entity id of now,
+    # one no longer in the function; and (R9-04) one another function's pause holds
+    let_go = [{"entity_id": x, "why": "replaced"} for x in res.get("replaced") or []] + [{"entity_id": x, "why": "left_the_function"} for x in res.get("removed") or []]
+    let_go += [{"entity_id": x, "why": "held_by", "function": board.reader.name_of_label(f)} for x, f in (res.get("elsewhere") or {}).items()]
+    return {"done": list(res["off" if on else "on"]), "held": held, "held_by": sw.hold_names(sw.holds(label)), "let_go": let_go}
 
 
 async def go_back_function(hass: HomeAssistant, board: Any, label: str, context: Context | None) -> dict[str, Any]:

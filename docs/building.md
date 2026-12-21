@@ -197,7 +197,9 @@ nothing, stays in Undo to try again; Pause still holds what it held. Undo is kep
 An automation that is unavailable when you resume (or choose **Turn on** or **As saved in**) stays paused, to be
 turned on by the next Resume once it's back, and the message says so. A pause can also be held by automations (a
 [blueprint](blueprints.md#pause-functions-while-something-is-on) for a maintenance switch, say): **Resume** on the board
-is you ending the pause, so it lets go of their holds too, and says whose.
+is you ending the pause, so it lets go of their holds too, and says whose. A pause can be held with nothing waiting
+(a version made active from Home Assistant turned everything off): the button still says **Resume**, its tooltip says
+who holds it, and Resume ends the pause without turning anything on.
 
 Use it while you rework a system, or with [Watch triggers](debugging.md#watch-triggers) for a dry run: you see what
 would fire, and nothing runs. While the sandbox is open, Pause is off (the sandbox never changes your real

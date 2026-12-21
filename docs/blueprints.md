@@ -5,7 +5,8 @@ automation from a few choices in Home Assistant's own editor.
 
 **On the board, Blueprints** in the left column lists them, each with what it does. **Import into Home Assistant**
 opens Home Assistant's own import with the blueprint as it is for the version of the board you have (then **Create
-automation** on it); **Download** saves the file; **Show the YAML** shows it. The import links below do the same from
+automation** on it); **Download** saves the file; **Show the YAML** shows it. Each shows what it is for first, the
+rest under **More about it**. The import links below do the same from
 this page.
 
 - [A version while something is on](#a-version-while-something-is-on)

@@ -736,7 +736,25 @@ class Switch:
                 and ((choices or {}).get(k) if (choices or {}).get(k) in EXTRA_CHOICES else fallback) == EXTRA_DELETE
                 and EXTRA_DELETE in (plan["allowed"].get(k) or ())]
 
-    async def preflight(self, label: str, plan: dict[str, Any], *, extra: str | None = None, choices: dict[str, str] | None = None, by: str = "") -> Refused | None:
+    async def _risky_while_held(self, label: str, plan: dict[str, Any]) -> list[str]:
+        """(rc10, R9-02) the automations a whole switch would have Home Assistant load turned on: one made again (a new
+        automation comes up on), a config written with `initial_state: true`, one switched back on in Home
+        Assistant's settings. Turned off afterwards, its triggers are listening meanwhile, and it can run."""
+        version = await self.versions.async_get(label, plan["version"]["id"])
+        items = ((version or {}).get("snapshot") or {}).get("items") or {}
+        reg = er.async_get(self.hass)
+        out = []
+        for k, it in items.items():
+            if not isinstance(it, dict) or (it.get("dom") or domain_of(k)) != "automation":
+                continue
+            cfg = it.get("cfg") if isinstance(it.get("cfg"), dict) else {}
+            e = reg.async_get(k)
+            if (k in plan["recreate"] or (k in plan["write"] and cfg.get("initial_state") is True)
+                    or (k in plan["reg"] and e is not None and e.disabled_by is not None and isinstance(it.get("reg"), dict) and it["reg"].get("disabled_by") is None)):
+                out.append(str(plan["names"].get(k) or k))
+        return out
+
+    async def preflight(self, label: str, plan: dict[str, Any], *, extra: str | None = None, choices: dict[str, str] | None = None, by: str = "", attended: bool = True) -> Refused | None:
         """(rc3, C05, C08) What would refuse a whole switch made from this plan, read only: the mode, room for the
         automatic save before it, and room to keep a copy of each piece it would delete, by the copies' sizes (each
         built as it would be, nothing deleted). The dry run asks it; the switch asks it again just before writing."""
@@ -744,6 +762,8 @@ class Switch:
             self.gw.ready("full")
         except Refused as err:
             return err
+        if not attended and self.holds(label) and (risky := await self._risky_while_held(label, plan)):
+            return Refused("held_load", f"{', '.join(risky)} would come on as Home Assistant loads it while the function is paused, so nothing was changed: resume it first, or make the version active from the board")
         vid = plan["version"]["id"]
         if plan["saved_as"] is None and not (plan["is_active"] and plan["recovers"]) and not self.versions.auto_room(label, keep={vid}):
             return Refused("too_many", "What's there now can't be saved first: this function keeps 50 versions and none can make room. Delete a version, then try again")
@@ -931,6 +951,7 @@ class Switch:
         self._own_ctx.pop(label, None)
         async with self.gw.lock(label):
             self.gw.ready("organise" if onoff_only else "full")
+            self._follow(label, by)
             if onoff_only:
                 # (rc2, R03) on and off only: its own selection, none of the full plan's writes or refusals
                 ctx = Context(user_id=context.user_id if context else None, parent_id=context.id if context else None)
@@ -949,7 +970,7 @@ class Switch:
                     raise Refused("refused", self.refusal_text(plan, refuse))
             # (rc2, R08; rc3, C05, C08) what would refuse it part way, known before anything is written: room for the
             # automatic save, and for a copy of each piece it would delete
-            if (no := await self.preflight(label, plan, extra=extra, choices=choices, by=by)) is not None:
+            if (no := await self.preflight(label, plan, extra=extra, choices=choices, by=by, attended=attended)) is not None:
                 raise no
             ctx = Context(user_id=context.user_id if context else None, parent_id=context.id if context else None)
             self._seen(label, ctx.id, "own")
@@ -1031,9 +1052,12 @@ class Switch:
         # (rc9, R8-01) a pause someone holds: what the version has on waits for Resume (on Pause's list), what it has
         # off is turned off and leaves the list; the holds stay
         held_by = self.holds(label)
-        waits = list(sel["on"]) if held_by else []
+        # (rc10, R9-04) one another function's pause holds waits for that Resume, on that function's list
+        elsewhere = self.held_elsewhere(label, sel["on"])
+        on_ids = [x for x in sel["on"] if x not in elsewhere]
+        waits = list(on_ids) if held_by else []
         rows: list[dict[str, Any]] = []
-        for ids, svc, want in (([] if held_by else sel["on"], "turn_on", True), (sel["off"], "turn_off", False)):
+        for ids, svc, want in (([] if held_by else on_ids, "turn_on", True), (sel["off"], "turn_off", False)):
             if not ids:
                 continue
             try:
@@ -1044,14 +1068,17 @@ class Switch:
                 rows.append({"key": svc, "name": None, "state": "not", "code": "onoff_fail", "why": str(err), "vk": None})
             rows += [{"key": eid, "name": self.reader.name_of(eid), "state": "not", "code": "onoff_differs", "why": f"It isn't {'on' if want else 'off'}", "vk": None}
                      for eid in ids if self.reader.is_on(eid) is not want and not any(r["key"] == svc for r in rows)]
+        self._hand(elsewhere, "")
         if held_by:
             self._pause_after_version(label, held_by, True, waits, [x for x, w in sel["want"].items() if w is False], set(sel["want"]), "")
+        waits += [x for x in elsewhere if x not in waits]
         # (rc9, R8-08) one the version has that is unavailable couldn't be set: not done, unlike one left on purpose
         # (parked, taken out, disabled, gone), so a version none of whose automations could be set isn't "made active"
         rows += [{"key": x["k"], "name": x["name"], "state": "not" if x["why"] == "unavailable" else "skipped", "code": "onoff_" + x["why"],
                   "why": "It is unavailable, so it wasn't turned on or off" if x["why"] == "unavailable" else x["why"], "vk": x["k"]} for x in sel["skipped"]]
         ok = not any(r["state"] == "not" for r in rows)
-        out = {"ok": ok, "active": False, "rows": rows, "onoff_only": True, "version": sel["version"], "on": [x for x in sel["on"] if x not in waits], "off": sel["off"], "skipped": sel["skipped"], "waits": waits}
+        out = {"ok": ok, "active": False, "rows": rows, "onoff_only": True, "version": sel["version"], "on": [x for x in sel["on"] if x not in waits], "off": sel["off"], "skipped": sel["skipped"], "waits": waits,
+               "elsewhere": {x: self.reader.name_of_label(f) for x, f in elsewhere.items()}}
         self.last[label] = {"at": int(time.time() * 1000), **{k: out[k] for k in ("ok", "active", "version")}, "onoff_only": True}
         self._notify({"what": "switch", "label": label, "version": vid, "ok": ok, "onoff_only": True})
         return out
@@ -1407,6 +1434,7 @@ class Switch:
         waits: list[str] = []
         offs: list[str] = []
         decided: set[str] = set()
+        elsewhere: dict[str, str] = {}
         for k, it in items.items():
             if (it.get("dom") or domain_of(k)) != "automation" or not isinstance(it.get("on"), bool) or k in plan["ambiguous"]:
                 continue
@@ -1423,18 +1451,31 @@ class Switch:
             decided.add(eid)
             if not it["on"]:
                 offs.append(eid)
-            if self.reader.is_on(eid) is it["on"] or (reg_by.get(eid) or {}).get("disabled_by"):
+            if (reg_by.get(eid) or {}).get("disabled_by"):
+                continue
+            # (rc10, R9-04) on in the version but held by another function's pause: it waits for that Resume
+            if it["on"] and (fn := self.held_elsewhere(label, [eid])):
+                elsewhere.update(fn)
                 continue
             if defer and it["on"]:
+                # (rc10, R9-02) held: it waits for Resume, and one Home Assistant loaded on (a config written with
+                # initial_state, one made again) is turned off at once. What could load on is refused before anything
+                # is written (_risky_while_held); this is what is left of that window
                 waits.append(eid)
+                if self.reader.is_on(eid) is not True:
+                    continue
+            elif self.reader.is_on(eid) is it["on"]:
                 continue
+            want = it["on"] and not defer
             try:
-                await self.gw.action("automation", "turn_on" if it["on"] else "turn_off", {"entity_id": eid}, ctx, who={eid: meant.get(eid)})
+                await self.gw.action("automation", "turn_on" if want else "turn_off", {"entity_id": eid}, ctx, who={eid: meant.get(eid)})
             except Refused as err:
                 if err.code in engine.FATAL:
                     raise
                 fail("onoff_fail", k, why=str(err))
+        self._hand(elsewhere, by)
         released = self._pause_after_version(label, held_by, defer, waits, offs, decided, by)
+        waits += [x for x in elsewhere if x not in waits]
         # each setting's value, and each piece's registry settings
         for k in plan["values"]:
             if barred(k):
@@ -1527,6 +1568,7 @@ class Switch:
             "noted": noted,
             # (rc9) what waits for Resume (a pause someone holds), and the holds a person's switch let go
             "waits": waits,
+            "elsewhere": {x: self.reader.name_of_label(f) for x, f in elsewhere.items()},
             "released": self.hold_names([h for h in released if h != PERSON]),
             "version": plan["version"],
             "back": back,
@@ -1956,16 +1998,68 @@ class Switch:
         reg = er.async_get(self.hass)
         known = self.paused_ids(label)
         out: dict[str, list[str]] = {"off": [], "on": [], "na": [], "replaced": [], "removed": []}
-        for eid in self.paused_list(label):
+        for eid0 in self.paused_list(label):
+            # (rc10, R9-06) one renamed since is followed by who it is (its unique id), wherever it is now
+            eid = self._renamed(eid0, known.get(eid0)) or eid0
             e = reg.async_get(eid)
             if e is None or e.domain != "automation" or e.disabled_by is not None or label not in e.labels:
                 out["removed"].append(eid)
-            elif eid in known and known[eid] != e.unique_id:
+            elif known.get(eid0) and known[eid0] != e.unique_id:
                 out["replaced"].append(eid)
             else:
                 on = self.reader.is_on(eid)
                 out["na" if on is None else "on" if on else "off"].append(eid)
         return out
+
+    def _renamed(self, eid: str, uid: str | None) -> str | None:
+        """(rc10, R9-06) a paused automation's entity id now, when it was renamed since: the automation with its unique
+        id, at another entity id. None when it is where it was, or isn't found (another may have its old entity id)."""
+        if not uid:
+            return None
+        reg = er.async_get(self.hass)
+        e = reg.async_get(eid)
+        if e is not None and str(e.unique_id) == str(uid):
+            return None
+        now = reg.async_get_entity_id("automation", "automation", str(uid))
+        return now if now and now != eid else None
+
+    def _follow(self, label: str, by: str = "") -> None:
+        """(rc10, R9-06) Pause's list with each automation renamed since under its entity id now (kept under its old one,
+        Resume looked for it there and said nothing of it). Asked under the engine's lock, before Pause's list is used."""
+        lst, ids = self.paused_list(label), self.paused_ids(label)
+        moved = {x: n for x in lst if (n := self._renamed(x, ids.get(x)))}
+        if moved:
+            self._set_paused(label, [moved.get(x, x) for x in lst], by, {moved.get(k, k): v for k, v in ids.items()}, self.holds(label))
+
+    def held_elsewhere(self, label: str, eids: list[str]) -> dict[str, str]:
+        """(rc10, R9-04) which of these automations another function's pause holds: {entity id: that function}. One in
+        two functions isn't turned on by the one while the other is paused: it waits for the other's Resume."""
+        reg = er.async_get(self.hass)
+        out: dict[str, str] = {}
+        others = [f for f in self.reader.functions() if f != label and self.holds(f)]
+        for eid in eids:
+            e = reg.async_get(eid)
+            if e is None:
+                continue
+            fn = next((f for f in others if f in e.labels), None)
+            if fn is not None:
+                out[eid] = fn
+        return out
+
+    def _hand(self, held: dict[str, str], by: str) -> None:
+        """What another function's pause holds goes on that function's list, to come on at its Resume."""
+        for fn in set(held.values()):
+            mine = [x for x, f in held.items() if f == fn]
+            lst = self.paused_list(fn)
+            if any(x not in lst for x in mine):
+                self._set_paused(fn, lst + [x for x in mine if x not in lst], by, self.paused_ids(fn), self.holds(fn))
+
+    def hold_tokens(self, label: str) -> dict[str, str]:
+        """(rc10, R9-03) each hold's acquisition: a token made when it is taken, kept while it is held (pausing again
+        with it changes nothing), new when it is let go and taken again. An Undo or Redo lets go only of the one it
+        recorded."""
+        t = self._layout_of(label).get("holdTokens")
+        return {k: v for k, v in t.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(t, dict) else {}
 
     def holds(self, label: str) -> list[str]:
         """(rc8, R7-06) who holds the function's Pause: a person (PERSON) and the automations that paused it with a hold
@@ -2010,20 +2104,29 @@ class Switch:
             out.append(self.reader.name_of(e.entity_id) if e is not None else k)
         return out
 
-    def _set_paused(self, label: str, ids: list[str], by: str = "", known: dict[str, str] | None = None, holds: list[str] | None = None) -> None:
-        """Pause's list, who each is, and (holds given) who holds it. An empty list holds nothing."""
+    def _set_paused(self, label: str, ids: list[str], by: str = "", known: dict[str, str] | None = None, holds: list[str] | None = None, tokens: dict[str, str] | None = None) -> None:
+        """Pause's list, who each is, and (holds given) who holds it, each hold with its token (tokens: ones to put
+        back, else a hold kept keeps its own and a new one gets one). (rc10, R9-01) A hold lasts while it is held, with
+        nothing listed too (a version made active from Home Assistant turned everything off): the function is paused
+        until its Resume. With no holds given, who holds it stays, as long as anything is listed."""
         lay = dict(self._layout_of(label))
         reg = er.async_get(self.hass)
+        hs = list(dict.fromkeys(holds))[:HOLDS_KEPT] if holds is not None else (self.holds(label) if ids else [])
         if ids:
             lay["paused"] = ids
             was = known or {}
             lay["pausedIds"] = {eid: was.get(eid) or (e.unique_id if (e := reg.async_get(eid)) is not None else "") for eid in ids}
-            if holds is not None:
-                lay["holds"] = list(dict.fromkeys(holds))[:HOLDS_KEPT]
         else:
             lay.pop("paused", None)
             lay.pop("pausedIds", None)
+        if hs:
+            had = self.hold_tokens(label)
+            toks = {**{k: v for k, v in had.items() if k in hs}, **{k: v for k, v in (tokens or {}).items() if k in hs and v}}
+            lay["holds"] = hs
+            lay["holdTokens"] = {k: toks.get(k) or uuid.uuid4().hex[:12] for k in hs}
+        else:
             lay.pop("holds", None)
+            lay.pop("holdTokens", None)
         self._board().set_layout(self.hass, label, lay, by)
 
     async def pause(self, label: str, *, hold: str | None = None, by: str = "", context: Context | None = None) -> dict[str, Any]:
@@ -2033,6 +2136,7 @@ class Switch:
         `hold` is who asks (an automation's own id; none: a person), kept with the list while anything is held.
         → {off: turned off now, not: asked and still on, held_by}"""
         async with self.gw.lock(label):
+            self._follow(label, by)
             return await self._pause_now(label, hold=hold, by=by, context=context)
 
     async def _pause_now(self, label: str, *, hold: str | None = None, by: str = "", context: Context | None = None) -> dict[str, Any]:
@@ -2059,7 +2163,8 @@ class Switch:
         # what is turned off now (another automation given a paused one's entity id since is a new one)
         was = {k: v for k, v in self.paused_ids(label).items() if k in back and k not in off}
         listed = list(dict.fromkeys(back + off))
-        holds = [*cur_holds, hold or PERSON] if listed else []
+        # (rc10, R9-01) held already with nothing listed: still held, by this one too
+        holds = [*cur_holds, hold or PERSON] if listed or cur_holds else []
         self._set_paused(label, listed, by, was, holds)
         if err is not None and not off:
             raise err
@@ -2074,6 +2179,7 @@ class Switch:
         → {on: turned on now, not: asked and still off, waiting: unavailable and still listed, replaced, removed,
         held_by: who still holds it, released: the holds let go}"""
         async with self.gw.lock(label):
+            self._follow(label, by)
             return await self._resume_now(label, hold=hold, by=by, context=context)
 
     async def _resume_now(self, label: str, *, hold: str | None = None, by: str = "", context: Context | None = None) -> dict[str, Any]:
@@ -2089,7 +2195,10 @@ class Switch:
                     self._set_paused(label, self.paused_list(label), by, self.paused_ids(label), rest)
                 return {"on": [], "not": [], "waiting": [], "replaced": [], "removed": [], "held_by": rest, "released": [hold] if hold in cur else []}
         now = self.paused_now(label)
-        back = now["off"]
+        # (rc10, R9-04) one another function's pause holds goes to that function's list, for its Resume
+        elsewhere = self.held_elsewhere(label, now["off"])
+        back = [x for x in now["off"] if x not in elsewhere]
+        self._hand(elsewhere, by)
         err: Refused | None = None
         if back:
             try:
@@ -2098,7 +2207,7 @@ class Switch:
             except Refused as e:
                 err = e
         done = [x for x in back if self.reader.is_on(x) is True]
-        keep = [x for x in self.paused_list(label) if x in now["na"] or (x in back and x not in done)]
+        keep = [x for x in self.paused_list(label) if (x in now["na"] or (x in back and x not in done)) and x not in elsewhere]
         failed = [x for x in back if x not in done]
         # (rc9, R8-05) what didn't turn on, or is unavailable, is still held by whoever let go: the same Resume (the
         # same hold) tries again for it, and a newer hold isn't let go by it. A person letting go keeps a person's
@@ -2106,7 +2215,8 @@ class Switch:
         self._set_paused(label, keep, by, self.paused_ids(label), holds)
         if err is not None and not done and back:
             raise err
-        return {"on": done, "not": failed, "waiting": now["na"], "replaced": now["replaced"], "removed": now["removed"], "held_by": self.holds(label), "released": [h for h in cur if h not in holds]}
+        return {"on": done, "not": failed, "waiting": now["na"], "replaced": now["replaced"], "removed": now["removed"], "held_by": self.holds(label), "released": [h for h in cur if h not in holds],
+                "elsewhere": dict(elsewhere)}
 
     # ---- (rc7) the board's own Pause, Resume, "all on" and "as a version has them": one implementation, here. Before,
     # the board turned automations on and off itself (the Recorder) with its own copy of these rules, and a fault in
@@ -2118,7 +2228,7 @@ class Switch:
     # Redo after an Undo that left one alone leaves it alone too.
 
     def _held(self, label: str) -> dict[str, Any]:
-        return {"list": list(self.paused_list(label)), "ids": dict(self.paused_ids(label)), "holds": list(self.holds(label))}
+        return {"list": list(self.paused_list(label)), "ids": dict(self.paused_ids(label)), "holds": list(self.holds(label)), "tokens": dict(self.hold_tokens(label))}
 
     @staticmethod
     def _delta(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
@@ -2127,8 +2237,9 @@ class Switch:
         return {
             "added": {x: after["ids"].get(x, "") for x in after["list"] if x not in before["list"]},
             "dropped": {x: before["ids"].get(x, "") for x in before["list"] if x not in after["list"]},
-            "holds_added": [h for h in after["holds"] if h not in before["holds"]],
-            "holds_dropped": [h for h in before["holds"] if h not in after["holds"]],
+            # (rc10, R9-03) each with its token: the acquisition it took or let go, never a later one of the same name
+            "holds_added": [[h, after["tokens"].get(h)] for h in after["holds"] if h not in before["holds"] or after["tokens"].get(h) != before["tokens"].get(h)],
+            "holds_dropped": [[h, before["tokens"].get(h)] for h in before["holds"] if h not in after["holds"] or after["tokens"].get(h) != before["tokens"].get(h)],
         }
 
     async def board_onoff(self, label: str, what: str, *, vid: str | None = None, by: str = "", context: Context | None = None) -> dict[str, Any]:
@@ -2138,6 +2249,7 @@ class Switch:
         on Pause's list (rc8, R7-07), what was left (a version's), what Pause holds after, the holds let go."""
         async with self.gw.lock(label):
             self.gw.ready("organise")
+            self._follow(label, by)
             before = self._held(label)
             states = {x: self.reader.is_on(x) for x in self.automations(label)}
             on: list[str] = []
@@ -2146,6 +2258,7 @@ class Switch:
             asked_off: list[str] = []
             waiting: list[str] = []
             released: list[str] = []
+            elsewhere: dict[str, str] = {}
             skipped: list[dict[str, Any]] = []
             version: dict[str, Any] | None = None
             why: str | None = None
@@ -2156,6 +2269,7 @@ class Switch:
             elif what == "resume":
                 res = await self._resume_now(label, by=by, context=context)
                 on, asked_on, waiting, released = list(res["on"]), list(res["on"]) + list(res["not"]), list(res["waiting"]), list(res["released"])
+                elsewhere = dict(res.get("elsewhere") or {})
             elif what in ("all", "version"):
                 who: dict[str, Any] = {}
                 if what == "all":
@@ -2167,6 +2281,10 @@ class Switch:
                     sel = await self.onoff_plan(label, vid)
                     asked_on, asked_off, skipped, version, who = list(sel["on"]), list(sel["off"]), sel["skipped"], sel["version"], sel["who"]
                     uids.update({x: str(w[1]) for x, w in who.items() if w})
+                # (rc10, R9-04) one another function's pause holds waits for that Resume, on that function's list
+                elsewhere = self.held_elsewhere(label, asked_on)
+                asked_on = [x for x in asked_on if x not in elsewhere]
+                self._hand(elsewhere, by)
                 for ids, svc in ((asked_on, "turn_on"), (asked_off, "turn_off")):
                     if not ids:
                         continue
@@ -2213,7 +2331,8 @@ class Switch:
                 self._ops.pop(next(iter(self._ops)))
             asked = [*asked_on, *asked_off]
             return {"op": op, "on": on, "off": off, "not": [x for x in asked if x not in on and x not in off], "waiting": waiting, "skipped": skipped,
-                    "held": after["list"], "version": version, "why": why, "released": self.hold_names([h for h in released if h != PERSON])}
+                    "held": after["list"], "version": version, "why": why, "released": self.hold_names([h for h in released if h != PERSON]),
+                    "elsewhere": [{"id": x, "name": self.reader.name_of(x), "by": self.reader.name_of_label(f)} for x, f in elsewhere.items()]}
 
     def _eligible(self, label: str, eid: str, uid: str) -> bool:
         """Still the same automation (by its unique id), in the function, and not disabled."""
@@ -2245,7 +2364,9 @@ class Switch:
         of. While anyone else does, the step turns nothing on: what it would turn on waits on Pause's list for their
         Resume."""
         releasing = op["holds_added"] if undo else op["holds_dropped"]
-        return [h for h in self.holds(op["label"]) if h not in releasing]
+        toks = self.hold_tokens(op["label"])
+        mine = {h for h, t in releasing if toks.get(h) == t}
+        return [h for h in self.holds(op["label"]) if h not in mine]
 
     def board_onoff_check(self, op_id: str, direction: str) -> dict[str, Any]:
         """Is everything an operation switched still as it left it (or, to do it again, as it found it)?"""
@@ -2275,7 +2396,10 @@ class Switch:
             todo, changed, waiting = self._back_plan(op, undo)
             others = self._others(op, undo)
             held = [eid for eid, _uid, t in todo if t and others]
-            todo = [x for x in todo if x[0] not in held]
+            # (rc10, R9-04) what another function's pause holds goes to that function's list, for its Resume
+            elsewhere = self.held_elsewhere(label, [eid for eid, _uid, t in todo if t and eid not in held])
+            self._hand(elsewhere, by)
+            todo = [x for x in todo if x[0] not in held and x[0] not in elsewhere]
             for target in (True, False):
                 ids = [eid for eid, _uid, t in todo if t is target]
                 if not ids:
@@ -2297,6 +2421,10 @@ class Switch:
             applied_off: dict[str, str] = {}
             applied_on: dict[str, str] = {}
             for eid, uid in take_off.items():
+                if eid in elsewhere:
+                    if eid in lst:
+                        lst.remove(eid)
+                    continue
                 if eid in held or eid in waiting:
                     # (held by another, or unavailable: it stays on the list, to come on at Resume)
                     continue
@@ -2321,15 +2449,21 @@ class Switch:
             whole = not notdone and not changed and not waiting
             holds = list(cur["holds"])
             hold_off, hold_on = (op["holds_added"], op["holds_dropped"]) if undo else (op["holds_dropped"], op["holds_added"])
-            # (a hold is let go only when nothing it held is left held; it comes back with what it held)
-            if whole:
-                holds = [h for h in holds if h not in hold_off]
+            # (a hold is let go only when nothing it held is left held, or (rc10, R9-05) another hold keeps what is left;
+            # only the acquisition the step recorded (R9-03); it comes back with what it held, as it was taken)
+            # (and one that holds nothing any more: nothing of it is left on the list)
+            if whole or others or not lst:
+                holds = [h for h in holds if not any(h == k and cur["tokens"].get(h) == t for k, t in hold_off)]
+            back_toks: dict[str, str] = {}
             if whole or applied_on:
-                holds += [h for h in hold_on if h not in holds]
+                for k, t in hold_on:
+                    if k not in holds:
+                        holds.append(k)
+                        back_toks[k] = t
             if lst and not holds:
                 holds = [PERSON]
             if lst != cur["list"] or holds != cur["holds"]:
-                self._set_paused(label, lst, by, ids, holds)
+                self._set_paused(label, lst, by, ids, holds, back_toks)
             # what this did is what is kept: the next Undo or Redo is of this, not of the first. Nothing failed: the
             # step is done whatever it could do (all changed since: nothing to do again)
             if done or applied_off or applied_on or not notdone:
@@ -2338,7 +2472,8 @@ class Switch:
                     op.update(switched=keep_sw, added={k: v for k, v in op["added"].items() if k in applied_off}, dropped={k: v for k, v in op["dropped"].items() if k in applied_on})
                 else:
                     op.update(switched=keep_sw, added={k: v for k, v in op["added"].items() if k in applied_on}, dropped={k: v for k, v in op["dropped"].items() if k in applied_off})
-            return {"done": done, "changed": changed, "not": notdone, "waiting": waiting, "held": held, "held_by": self.hold_names(others) if held else [], "paused_changed": False}
+            return {"done": done, "changed": changed, "not": notdone, "waiting": waiting, "held": held, "held_by": self.hold_names(others) if held else [],
+                    "elsewhere": [{"id": x, "name": self.reader.name_of(x), "by": self.reader.name_of_label(f)} for x, f in elsewhere.items()], "paused_changed": False}
 
     async def reference_on(self, label: str) -> tuple[dict[str, Any] | None, dict[str, bool] | None]:
         """The version a function's on and off are told against (the one it was last made from, else the newest)
