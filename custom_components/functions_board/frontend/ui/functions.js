@@ -250,7 +250,9 @@ export const functionsPart = {
     },
     // Hide from board: the label, its items and the layout all stay; Import > Labels or the name check brings it back
     _hideFunction(label) {
-      const name = this._fnName(label), at = this._data.functions.indexOf(label);
+      const name = this._fnName(label), at = this._data.functions.indexOf(label), p = this._pauseOf(label);
+      // (0.38.0rc14) not while it is paused: hidden, nothing on the board or in Home Assistant would show that it is
+      if (p.holds.length) { this._toast(T('hide_paused', { name, by: this._heldBy(p) })); return; }
       this._takeOff(label);
       const rec = this._rec();
       rec.note({

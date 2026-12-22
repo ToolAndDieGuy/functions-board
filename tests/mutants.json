@@ -12690,8 +12690,8 @@
  {
   "name": "backend: a page left open still changes the board's data once the integration is deleted (0.37.1b4)",
   "file": "custom_components/functions_board/websocket.py",
-  "find": "        if _board(hass).removed:\n            connection.send_error(msg[\"id\"], \"not_set_up\"",
-  "replace": "        if False:\n            connection.send_error(msg[\"id\"], \"not_set_up\"",
+  "find": "        if why := _board(hass).closed:\n",
+  "replace": "        if (why := None):\n",
   "suite": "backend",
   "expect": "test_deleted_with_its_data_kept"
  },
@@ -13265,7 +13265,7 @@
  {
   "name": "gateway: written once the integration is deleted (0.38.0)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "        if board.removed:\n            raise Refused(\"not_set_up\", \"Functions Board isn't set up\")\n",
+  "find": "        if why := board.closed:\n            raise Refused(\"not_set_up\", why)\n",
   "replace": "",
   "suite": "backend",
   "expect": "test_nothing_is_changed_once_deleted"
@@ -13697,7 +13697,7 @@
  {
   "name": "reader: the function's label is kept among a piece's own labels (0.38.0)",
   "file": "custom_components/functions_board/reader.py",
-  "find": "        skip = set(self.functions()) | set(self.parking())",
+  "find": "        skip = self.functions_kept() | set(self.parking())",
   "replace": "        skip = set()",
   "suite": "backend",
   "expect": "test_a_function_read_as_a_version_keeps_everything_it_is"
@@ -13865,8 +13865,8 @@
  {
   "name": "engine commands: a setting is changed once the integration is deleted (0.38.0)",
   "file": "custom_components/functions_board/ws_engine.py",
-  "find": "            if changes and board.removed:",
-  "replace": "            if False:",
+  "find": "            if changes and (why := board.closed):",
+  "replace": "            if (why := None):",
   "suite": "backend",
   "expect": "test_nothing_is_changed_once_the_integration_is_deleted"
  },
@@ -16060,15 +16060,15 @@
  {
   "name": "rc11 pause: asked again for ever (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "        if 0 < self._tries <= RETRIES:",
-  "replace": "        if 0 < self._tries:",
+  "find": "clock + RETRY_SECONDS if n <= RETRIES else None",
+  "replace": "clock + RETRY_SECONDS",
   "suite": "backend",
   "expect": "test_it_is_asked_again_three_times_and_no_more"
  },
  {
   "name": "rc11 pause: one refused stops the rest (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "                    if err.code != \"moved\":\n                        break",
+  "find": "                    if err.code in FATAL:\n                        break",
   "replace": "                    break",
   "suite": "backend",
   "expect": "test_what_is_refused_for_one_is_still_done_for_the_rest"
@@ -16084,8 +16084,8 @@
  {
   "name": "rc11 pause: a pause from before isn't found by who it was (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "(reg.async_get(reg.async_get_entity_id(\"automation\", \"automation\", uid) or \"\") if uid else None) or",
-  "replace": "",
+  "find": "e = reg.async_get(reg.async_get_entity_id(\"automation\", \"automation\", str(uid)) or \"\") if uid else reg.async_get(eid)",
+  "replace": "e = reg.async_get(eid)",
   "suite": "backend",
   "expect": "test_a_pause_from_before_is_carried_over_once"
  },
@@ -16368,8 +16368,8 @@
  {
   "name": "rc13 a deleted label is a function (0.38.0rc13)",
   "file": "custom_components/functions_board/services.py",
-  "find": "fns = [f for f in board.reader.functions() if labels.async_get_label(f) is not None]",
-  "replace": "fns = board.reader.functions()",
+  "find": "*(also or [])]) if labels.async_get_label(f) is not None]",
+  "replace": "*(also or [])])]",
   "suite": "backend",
   "expect": "test_a_label_deleted_is_no_function"
  },
@@ -16519,5 +16519,206 @@
   "replace": "async_listen_once(EVENT_HOMEASSISTANT_STARTED, lambda _e: self.slow_soon(SOON_SECONDS))",
   "suite": "backend",
   "expect": "test_the_first_slow_look_when_home_assistant_starts"
+ },
+ {
+  "name": "rc14 a pause carried over goes by the entity id where who it was is gone (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "str(uid)) or \"\") if uid else reg.async_get(eid)",
+  "replace": "str(uid)) or eid) if uid else reg.async_get(eid)",
+  "suite": "backend",
+  "expect": "test_a_pause_carried_over_never_turns_on_another_automation"
+ },
+ {
+  "name": "rc14 a pause carried over turns on what was taken out (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "if e is None or e.domain != \"automation\" or label not in e.labels:",
+  "replace": "if e is None or e.domain != \"automation\":",
+  "suite": "backend",
+  "expect": "test_a_pause_carried_over_follows_a_rename_and_leaves_what_was_taken_out"
+ },
+ {
+  "name": "rc14 nobody is asked before a config is saved (0.38.0rc14)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "if dom == \"automation\" and self.loads is not None:",
+  "replace": "if False:",
+  "suite": "backend",
+  "expect": "test_put_back_leaves_one_that_would_come_on"
+ },
+ {
+  "name": "rc14 one enabled is not looked at (0.38.0rc14)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "if self.loads is not None and \"disabled_by\" in fields",
+  "replace": "if False and \"disabled_by\" in fields",
+  "suite": "backend",
+  "expect": "test_one_is_not_enabled_into_a_pause"
+ },
+ {
+  "name": "rc14 one made anew is loaded as it comes (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            return \"as it is\"\n        return \"off\"",
+  "replace": "            return \"as it is\"\n        return \"as it is\"",
+  "suite": "backend",
+  "expect": "test_made_again_into_a_pause"
+ },
+ {
+  "name": "rc14 one made off keeps the pause's off (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "self.data[\"wants\"].setdefault(rid, {\"on\": not off})",
+  "replace": "self.data[\"wants\"].setdefault(rid, {\"on\": False})",
+  "suite": "backend",
+  "expect": "test_put_back_makes_one_again_into_a_pause"
+ },
+ {
+  "name": "rc14 a copy says off for what a pause had off (0.38.0rc14)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "(p.wanted(entity_id) if (p := getattr(self._board(), \"pause\", None)) is not None else self.is_on(entity_id))",
+  "replace": "self.is_on(entity_id)",
+  "suite": "backend",
+  "expect": "test_deleted_while_paused_it_comes_back_on_with_the_rest"
+ },
+ {
+  "name": "rc14 one that was off is made on (0.38.0rc14)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "engine.Context(off=[key] if rec.get(\"on\") is False else [])",
+  "replace": "engine.Context()",
+  "suite": "backend",
+  "expect": "test_one_that_was_off_is_made_off"
+ },
+ {
+  "name": "rc14 a version makes one without saying whose it is (0.38.0rc14)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "joins=[label], off=",
+  "replace": "off=",
+  "suite": "backend",
+  "expect": "test_a_version_makes_one_again_off_while_paused"
+ },
+ {
+  "name": "rc14 one unknown piece hides the rest (0.38.0rc14)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "**({} if unknown else {\"inputs\": 1})",
+  "replace": "\"inputs\": 1",
+  "suite": "backend",
+  "expect": "test_an_old_version_with_one_piece_unknown_keeps_what_it_knows"
+ },
+ {
+  "name": "rc14 one switched off is never filled in (0.38.0rc14)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "self.running_config(dom, eid) or await self.filled(made, dom)",
+  "replace": "self.running_config(dom, eid)",
+  "suite": "backend",
+  "expect": "test_an_old_version_with_a_blueprint_switched_off"
+ },
+ {
+  "name": "rc14 one not told is taken for plain (0.38.0rc14)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "(not told or k in (snap.get(\"filled\") or []))",
+  "replace": "k in (snap.get(\"filled\") or [])",
+  "suite": "backend",
+  "expect": "test_one_not_told_yet_is_never_taken_for_plain"
+ },
+ {
+  "name": "rc14 another function's failure is this one's (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                if mine_only is not None and r[\"id\"] not in mine_only:\n                    continue\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_another_functions_failure_is_not_this_ones"
+ },
+ {
+  "name": "rc14 a retry's count is everyone's (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "n = t[\"n\"] + 1 if t is not None",
+  "replace": "n = max([x[\"n\"] for x in self._tries.values()], default=0) + 1 if t is not None or self._tries",
+  "suite": "backend",
+  "expect": "test_each_is_asked_again_on_its_own_count"
+ },
+ {
+  "name": "rc14 a prompt look waits for a retry (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "self._later is not None and self._later_due <= due",
+  "replace": "self._later is not None",
+  "suite": "backend",
+  "expect": "test_a_prompt_look_is_not_kept_waiting_by_a_retry"
+ },
+ {
+  "name": "rc14 a hidden function cannot be resumed (0.38.0rc14)",
+  "file": "custom_components/functions_board/services.py",
+  "find": ", also=board.pause.held())",
+  "replace": ")",
+  "suite": "backend",
+  "expect": "test_the_blueprint_that_paused_a_function_ends_it_though_it_is_hidden"
+ },
+ {
+  "name": "rc14 a hidden pause is not said (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "dict.fromkeys([*self.reader.functions(), *self.held()])",
+  "replace": "self.reader.functions()",
+  "suite": "backend",
+  "expect": "test_the_blueprint_that_paused_a_function_ends_it_though_it_is_hidden"
+ },
+ {
+  "name": "rc14 a hidden function's label is taken off (0.38.0rc14)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "skip = self.functions_kept() |",
+  "replace": "skip = set(self.functions()) |",
+  "suite": "backend",
+  "expect": "test_a_hidden_functions_automation_is_its_own_still"
+ },
+ {
+  "name": "rc14 undo holds past the room there is (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "if len(after) >= HOLDS_KEPT:",
+  "replace": "if False:",
+  "suite": "backend",
+  "expect": "test_undo_takes_no_more_holds_than_there_is_room_for"
+ },
+ {
+  "name": "rc14 a deleted label's history is kept (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            self._ops = {k: op for k, op in self._ops.items() if op[\"label\"] != gone}\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_label_made_again_is_another_function"
+ },
+ {
+  "name": "rc14 a deleted label's pause waits to go (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "if self.data[\"holds\"].pop(gone, None) is not None:",
+  "replace": "if False:",
+  "suite": "backend",
+  "expect": "test_a_label_made_again_is_another_function"
+ },
+ {
+  "name": "rc14 redo is silent about what a hand left on (0.38.0rc14)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "is not None), *by_hand]))",
+  "replace": "is not None)]))",
+  "suite": "backend",
+  "expect": "test_redo_says_what_a_hand_left_on"
+ },
+ {
+  "name": "rc14 turned off it goes on (0.38.0rc14)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    board.off = True\n    return True",
+  "replace": "    return True",
+  "suite": "backend",
+  "expect": "test_turned_off_it_changes_nothing"
+ },
+ {
+  "name": "rc14 a paused function is hidden (0.38.0rc14)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "if (p.holds.length) { this._toast(T('hide_paused'",
+  "replace": "if (false) { this._toast(T('hide_paused'",
+  "suite": "board-regress",
+  "expect": "Hide on a paused function changes nothing",
+  "only": "0.38.0rc14 a paused function"
+ },
+ {
+  "name": "rc14 one a version has off is made on (0.38.0rc14)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": ".get(\"on\") is False]))",
+  "replace": ".get(\"on\") is None and False]))",
+  "suite": "backend",
+  "expect": "test_one_a_version_has_off_is_made_off"
  }
 ]

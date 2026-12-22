@@ -390,9 +390,9 @@ async def test_the_review_is_of_the_version_and_the_layout_too(hass: HomeAssista
     # moved while it runs (as the first config is written): what was reviewed isn't what would be replaced
     real = home.gw.config_save
 
-    async def save(dom: str, key: str, cfg: dict) -> None:
+    async def save(dom: str, key: str, cfg: dict, **k: object) -> None:
         move(555)
-        await real(dom, key, cfg)
+        await real(dom, key, cfg, **k)
 
     monkeypatch.setattr(home.gw, "config_save", save)
     res = await home.switch.apply(home.label, v["id"], sig=plan["sig"])
@@ -450,9 +450,9 @@ async def test_the_function_is_the_version_only_when_read_back_so(hass: HomeAssi
     await edit_auto(home, "a1", mode="restart")
     real = home.gw.config_save
 
-    async def answered_not_kept(dom: str, key: str, cfg: dict) -> None:
+    async def answered_not_kept(dom: str, key: str, cfg: dict, **k: object) -> None:
         if key != "a1":
-            await real(dom, key, cfg)
+            await real(dom, key, cfg, **k)
 
     monkeypatch.setattr(home.gw, "config_save", answered_not_kept)
     res = await home.switch.apply(home.label, v["id"])

@@ -334,6 +334,7 @@ async def test_a_copy_made_again_that_never_loads_keeps_its_copy(hass, tmp_path,
     """C03: never loaded within the wait: nothing is set on it, the copy stays with what was made noted, and trying
     again later does only what's left."""
     h = await make_home(hass, tmp_path)
+    await edit_auto(h, "a2", initial_state=False)  # (saved once: the pretence below would confuse Home Assistant's own reload)
     await h.gw.action("automation", "turn_off", {"entity_id": B})
     kid = (await h.switch.delete_item(B, cause="item", label=h.label))["kept"]
     await hass.async_block_till_done()

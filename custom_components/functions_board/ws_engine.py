@@ -61,8 +61,8 @@ def engine_command(schema: dict[Any, Any], *, changes: bool = False) -> Any:
         @websocket_api.async_response
         async def handler(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
             board = _board(hass)
-            if changes and board.removed:
-                connection.send_error(msg["id"], "not_set_up", "Functions Board isn't set up")
+            if changes and (why := board.closed):
+                connection.send_error(msg["id"], "not_set_up", why)
                 return
             if board.switch is None or board.versions is None:
                 connection.send_error(msg["id"], "not_ready", "Versions aren't loaded")

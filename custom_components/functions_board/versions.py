@@ -518,8 +518,8 @@ class Versions:
         them where they can be told, once. inputs_of(domain, unique id, config) → as
         Reader.with_inputs answers. What was filled
         in from other inputs than it has now can't be told: named in `filled`, kept as it was, and asked again the
-        next time (its inputs put back as they were, it can). A version with a piece that isn't loaded is left for
-        then too. Its fingerprint follows, so a function that is as that version is still said to be. How many
+        next time (its inputs put back as they were, it can). (rc14) Each piece by itself: one that isn't loaded
+        is asked of again then (the snapshot isn't marked `inputs` until all are told), and the rest are kept as found. Its fingerprint follows, so a function that is as that version is still said to be. How many
         were changed."""
         async with self.store.lock:
             snaps = await self.async_ensure_blobs(label)
@@ -542,9 +542,7 @@ class Versions:
                     elif what == "filled":
                         filled.append(k)
                     unknown = unknown or what == "unknown"
-                if unknown:
-                    continue
-                new = {**{f: x for f, x in snap.items() if f != "filled"}, "items": items, "inputs": 1, **({"filled": filled} if filled else {})}
+                new = {**{f: x for f, x in snap.items() if f not in ("filled", "inputs")}, "items": items, **({} if unknown else {"inputs": 1}), **({"filled": filled} if filled else {})}
                 if new == snap:
                     continue
                 new_snaps[_pkey(v)] = new

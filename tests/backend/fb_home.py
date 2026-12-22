@@ -147,18 +147,21 @@ def auto_cfg(hass: HomeAssistant, entity_id: str) -> dict[str, Any]:
 async def edit_auto(home: SimpleNamespace, key: str, **changes: Any) -> None:
     """An automation edited, as Home Assistant's editor would save it."""
     cfg = await home.gw.config_stored("automation", key)
-    await home.gw.config_save("automation", key, {**cfg, **changes})
+    # (not the engine's own way in, which looks at the pauses first)
+    await home.gw._config_save("automation", key, {**cfg, **changes})
     await home.hass.async_block_till_done()
 
 
-async def soon(home: SimpleNamespace) -> None:
+async def soon(home: SimpleNamespace, once: bool = False) -> None:
     """What the reconciler does a moment after something changed outside it, done now."""
     p = home.board.pause
-    for _ in range(6):
+    for _ in range(1 if once else 6):
         if p._later is None:
             break
         p._later()
         p._later = None
+        for t in p._tries.values():  # (their time has come)
+            t["due"] = 0.0 if t["due"] is not None else None
         await p._reconcile_alone()
         await home.hass.async_block_till_done()
 

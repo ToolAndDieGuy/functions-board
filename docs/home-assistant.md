@@ -129,11 +129,17 @@ automation another function's pause holds waits for that one either way (`held_e
 run). A pause is never saved in a version or put back from a snapshot. **Go back** and the automatic save before a
 switch go by how the automations should be, not by the pause having them off.
 
-**Refused while paused.** Home Assistant turns some automations on by itself as it loads them: one made again, one
-switched back on in its settings, and one whose config has `initial_state` true, in any form Home Assistant reads as
-true, a blueprint's included. A whole switch that would load such a one while a pause holds it is refused before
-anything is written, since it could run before it is turned off again: resume the function named first. That goes for
-any function's pause that holds the automation, not only the one being switched.
+**Refused while paused.** Home Assistant turns some automations on by itself as it loads them: one switched back on
+in its settings, and one whose config has `initial_state` true, in any form Home Assistant reads as true, a
+blueprint's included. The integration never has Home Assistant load such a one while a pause holds it, since it could
+run before it is turned off again. A whole switch that would is refused before anything is written; a snapshot's Put
+back leaves that one automation as it is and says so; Undo of a delete, and **Make it again** from a kept copy, make
+nothing and keep the copy. Each names the function to resume first. That goes for any function's pause that holds the
+automation, not only the one being switched. Any other automation made again during a pause is made off, and comes on
+with the rest when the pause ends.
+
+A function can't be hidden from the board while it is paused. If one is hidden some other way, whoever holds its pause
+can still end it: the `resume` action takes a hidden function too.
 
 Pause is about which automations are turned on. It doesn't stop a script that is running, and says nothing about
 what the lights or doors are doing.

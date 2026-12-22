@@ -23,7 +23,7 @@ The rules it carries (each found the hard way, 0.22.0 to 0.37.2):
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 import re
 from typing import Any
 
@@ -434,11 +434,17 @@ class Context:
         set_board: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
         set_checks: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
         relabel_board: Callable[[dict[str, str], str], Awaitable[dict[str, Any] | None]] | None = None,
+        joins: list[str] | None = None,
+        off: Iterable[str] = (),
     ) -> None:
         """still(step): is what this goes over still what the plan read (and one found gone, gone still)?
         record(step): what is about to be deleted, whole, for the gateway to keep.
         read_config(kind, id): a config as it is now, for a relabel step.
-        set_board / set_checks / relabel_board: the board's own data."""
+        set_board / set_checks / relabel_board: the board's own data.
+        joins (rc14): labels everything carried out is given afterwards (a version's function).
+        off (rc14): the keys of automations that are to be off once they are there."""
+        self.joins = joins or []
+        self.off = set(off)
         self.still = still
         self.record = record
         self.read_config = read_config
@@ -470,6 +476,12 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
     def map_labels(names: Any) -> list[str]:
         # a label that couldn't be made again isn't put on anything
         return [labels.get(lab) or lab for lab in names or [] if lab not in dead]
+
+    # (rc14) the labels an automation is about to have, for the gateway: what it is saved into may be paused
+    settings = {s["key"]: s.get("target") or {} for s in steps if s.get("tick") and s["kind"] == "entity"}
+
+    def joins(s: dict[str, Any]) -> list[str]:
+        return [*ctx.joins, *map_labels((settings.get(f"entity:{_rest(s['key'])}") or {}).get("labels"))]
 
     def map_cats(c: Any) -> dict[str, str]:
         return {scope: cats.get(f"{scope}:{cid}") or cid for scope, cid in (c or {}).items()}
@@ -548,7 +560,7 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
                     cfg, tpl = relabel_config(it.get("cfg"), labels)
                     if tpl:
                         notes.append({"key": key, "name": s["name"], "why": "label_template", "labels": tpl})
-                    await gw.config_save(kind, str(it["id"]), cfg)
+                    await gw.config_save(kind, str(it["id"]), cfg, joins=joins(s), off=key in ctx.off)
                     wrote[key] = cfg
             elif kind == "helper":
                 dom, hid = item_id[: item_id.index(":")], item_id[item_id.index(":") + 1 :]

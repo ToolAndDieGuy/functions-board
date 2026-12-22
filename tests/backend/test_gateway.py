@@ -56,7 +56,7 @@ async def _home(hass: HomeAssistant, tmp_path: Path, mode: str = "full", parts: 
     for dom in ("http", *parts, "input_boolean", "input_number", "automation", "script", "scene"):
         assert await async_setup_component(hass, dom, conf), dom
     await hass.async_block_till_done()
-    board = SimpleNamespace(mode=mode, removed=False)
+    board = SimpleNamespace(mode=mode, closed=None)
     gw = Gateway(hass, lambda: board)
     gw.keeper = _Keeper()
     return gw, board
@@ -245,10 +245,10 @@ async def test_a_device_gets_and_loses_a_label(hass: HomeAssistant, tmp_path: Pa
 
 async def test_nothing_is_changed_once_deleted_or_before_home_assistant_has_started(hass: HomeAssistant, tmp_path: Path) -> None:
     gw, board = await _home(hass, tmp_path)
-    board.removed = True
+    board.closed = "Functions Board isn't set up"
     assert await _refused(gw.action("automation", "turn_off", {"entity_id": "automation.a_one"})) == "not_set_up"
     assert await _refused(gw.config_save("automation", "a1", dict(_auto(hass).raw_config))) == "not_set_up"
-    board.removed = False
+    board.closed = None
     hass.set_state(CoreState.starting)
     assert await _refused(gw.action("automation", "turn_off", {"entity_id": "automation.a_one"})) == "not_started"
     hass.set_state(CoreState.running)
