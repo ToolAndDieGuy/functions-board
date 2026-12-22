@@ -13817,8 +13817,8 @@
  {
   "name": "switch: a replaced device isn't swapped in (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            cfg = swap_devices(it[\"cfg\"], devmap)",
-  "replace": "            cfg = it[\"cfg\"]",
+  "find": "\n            cfg = swap_devices(it[\"cfg\"], devmap)\n",
+  "replace": "\n            cfg = it[\"cfg\"]\n",
   "suite": "backend",
   "expect": "test_a_device_that_is_gone_needs_a_person_once"
  },
@@ -14750,8 +14750,8 @@
  {
   "name": "switch: Undo of a delete puts back the old label ids, not the new (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                    \"labels\": [x for x in (ids.get(lab, lab) for lab in ent.get(\"labels\") or [])",
-  "replace": "                    \"labels\": [x for x in (lab for lab in ent.get(\"labels\") or [])",
+  "find": "\"labels\": [x for x in (ids.get(lab, lab) for lab in ent.get(\"labels\") or [])",
+  "replace": "\"labels\": [x for x in (lab for lab in ent.get(\"labels\") or [])",
   "suite": "backend",
   "expect": "test_one_item_deleted_with_a_copy_and_made_again_by_undo"
  },
@@ -14766,8 +14766,8 @@
  {
   "name": "switch: a deleted item made again without its registry settings (0.38.0)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                    **{f: ent.get(f) for f in (\"entity_id\", \"platform\", \"unique_id\", \"name\", \"icon\", \"area_id\")},",
-  "replace": "                    **{f: ent.get(f) for f in (\"entity_id\", \"platform\", \"unique_id\")},",
+  "find": "**{f: ent.get(f) for f in (\"platform\", \"unique_id\", \"name\", \"icon\", \"area_id\")}, \"entity_id\": eid,",
+  "replace": "**{f: ent.get(f) for f in (\"platform\", \"unique_id\")}, \"entity_id\": eid,",
   "suite": "backend",
   "expect": "test_one_item_deleted_with_a_copy_and_made_again_by_undo"
  },
@@ -16012,8 +16012,8 @@
  {
   "name": "rc11 pause: what loads on is asked of this function's pause only (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "held = [*own, *(f for f in self.held() if f in e.labels and f != label)]",
-  "replace": "held = [*own]",
+  "find": "return [] if free else [f for f in self.held() if f != ending and (f in has or f in set(joins))]",
+  "replace": "return [] if free else [f for f in self.held() if f != ending and f in set(joins)]",
   "suite": "backend",
   "expect": "test_nothing_is_loaded_on_while_any_pause_holds_it"
  },
@@ -16028,8 +16028,8 @@
  {
   "name": "rc11 pause: an initial_state that can't be read is taken for off (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "\"unreadable\" if on is None else None",
-  "replace": "None",
+  "find": "        if (on := loads_on(run)) is not False:\n",
+  "replace": "        if on := loads_on(run):\n",
   "suite": "backend",
   "expect": "test_a_config_that_cant_be_read_is_refused"
  },
@@ -16304,8 +16304,8 @@
  {
   "name": "rc13 an automation turned on somewhere else (0.38.0rc13)",
   "file": "custom_components/functions_board/services.py",
-  "find": "def on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[str] | None = None) -> dict[str, Any]:",
-  "replace": "async def _turn(gw, x):\n    await gw.action(\"automation\", \"turn_on\", {\"entity_id\": x})\n\n\ndef on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[str] | None = None) -> dict[str, Any]:",
+  "find": "def on_and_off(board: Any, label: str,",
+  "replace": "async def _turn(gw, x):\n    await gw.action(\"automation\", \"turn_on\", {\"entity_id\": x})\n\n\ndef on_and_off(board: Any, label: str,",
   "suite": "static",
   "expect": "automations are turned on and off only by the pause's reconciler"
  },
@@ -16555,8 +16555,8 @@
  {
   "name": "rc14 one made anew is loaded as it comes (0.38.0rc14)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "            return \"as it is\"\n        return \"off\"",
-  "replace": "            return \"as it is\"\n        return \"as it is\"",
+  "find": "        return {**fine, \"how\": \"off\"}",
+  "replace": "        return fine",
   "suite": "backend",
   "expect": "test_made_again_into_a_pause"
  },
@@ -16728,5 +16728,117 @@
   "replace": "        skip = self.functions_kept() | set(self.parking())",
   "suite": "backend",
   "expect": "test_its_own_label_is_no_setting_of_a_piece"
+ },
+ {
+  "name": "rc15 what home assistant remembers of one deleted is not looked at (0.38.0rc15)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "return set(e.labels), isinstance(",
+  "replace": "return set(), isinstance(",
+  "suite": "backend",
+  "expect": "test_a_config_put_back_without_its_settings_never_comes_on_held"
+ },
+ {
+  "name": "rc15 one remembered goes by its entity id (0.38.0rc15)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "str(e.unique_id) == str(key) and",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_one_that_took_the_entity_id_is_not_who_had_it"
+ },
+ {
+  "name": "rc15 one remembered disabled is held (0.38.0rc15)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "isinstance(e.disabled_by, er.RegistryEntryDisabler)",
+  "replace": "False",
+  "suite": "backend",
+  "expect": "test_one_remembered_disabled_is_made_as_it_is"
+ },
+ {
+  "name": "rc15 what cannot be told is nobody's (0.38.0rc15)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "return None, set(self.held()), False",
+  "replace": "return None, set(), False",
+  "suite": "backend",
+  "expect": "test_what_cannot_be_told_is_anyones"
+ },
+ {
+  "name": "rc15 a copy half made is left with what it was made off with (0.38.0rc15)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                left = await self._kept_left(rec, made, now_id, ids)\n",
+  "replace": "                left = []\n",
+  "suite": "backend",
+  "expect": "test_a_second_save_that_fails_is_finished_by_trying_again"
+ },
+ {
+  "name": "rc15 a copy half made goes over an edit (0.38.0rc15)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if not isinstance(there, dict) or not same({**(item.get(\"cfg\") or {}), \"initial_state\": False}, there):",
+  "replace": "if False:",
+  "suite": "backend",
+  "expect": "test_a_copy_half_made_never_goes_over_an_edit"
+ },
+ {
+  "name": "rc15 a copy half made is left without its settings (0.38.0rc15)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if made.get(\"settings\") is False and",
+  "replace": "if False and",
+  "suite": "backend",
+  "expect": "test_a_copy_half_made_gets_its_settings_too"
+ },
+ {
+  "name": "rc15 a copy cut short is taken for another's (0.38.0rc15)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                made = {\"unique_id\": str(item.get(\"id\")), \"settings\": False}\n",
+  "replace": "                made = None\n",
+  "suite": "backend",
+  "expect": "test_a_copy_half_made_gets_its_settings_too"
+ },
+ {
+  "name": "rc15 a second save that fails does not say what is there (0.38.0rc15)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "raise Refused(err.code, f\"It was made,",
+  "replace": "raise err from err\n                    raise Refused(err.code, f\"It was made,",
+  "suite": "backend",
+  "expect": "test_a_second_save_that_fails_is_finished_by_trying_again"
+ },
+ {
+  "name": "rc15 two of one name are said as one (0.38.0rc15)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "return f\"{name} ({k})\" if sum(1 for n in names.values() if n == name) > 1 else name",
+  "replace": "return name",
+  "suite": "backend",
+  "expect": "test_two_of_one_name_are_two"
+ },
+ {
+  "name": "rc15 a dry run forgets another's pause of one made again (0.38.0rc15)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "\"held_by\": self.pauses.holders(str(items[k].get(\"id\")), [label])}",
+  "replace": "\"held_by\": []}",
+  "suite": "backend",
+  "expect": "test_a_version_makes_one_that_another_paused_function_had"
+ },
+ {
+  "name": "rc15 a dry run is silent about one that comes on for a moment (0.38.0rc15)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "return {**fine, \"brief\": off and on is True}",
+  "replace": "return fine",
+  "suite": "backend",
+  "expect": "test_a_dry_run_says_what_comes_on_for_a_moment"
+ },
+ {
+  "name": "rc15 why one was not switched is not said (0.38.0rc15)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "\"to\": \"on\" if t[\"on\"] else \"off\", \"why\": t.get(\"why\")",
+  "replace": "\"to\": \"on\" if t[\"on\"] else \"off\", \"why\": None",
+  "suite": "backend",
+  "expect": "test_the_pause_switch_says_what_was_not_switched"
+ },
+ {
+  "name": "rc15 one not switched is not told (0.38.0rc15)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": ") != self._said:",
+  "replace": ") is None:",
+  "suite": "backend",
+  "expect": "test_the_pause_switch_says_what_was_not_switched"
  }
 ]

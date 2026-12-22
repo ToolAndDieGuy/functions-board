@@ -61,6 +61,8 @@ SETTLE_SECONDS = 1.0
 # how long an automation or script just saved may take to be the one Home Assistant runs, and how often that is looked at
 LAND_SECONDS = 8.0
 LAND_STEP = 0.05
+# an entity's registry settings as a kept copy has them
+ENTITY_KEPT = ("entity_id", "platform", "unique_id", "name", "icon", "area_id", "labels", "categories")
 # how many of a function's last contexts are remembered, and for how long, to refuse a switch asked for by something
 # its own last switch set off; and (rc4, F2) how many switches Home Assistant may ask of one function in a while:
 # a loop two steps long has no context to be told by
@@ -769,16 +771,27 @@ class Switch:
         """Each automation a version says is on or off: what a whole switch decides, and its dry run."""
         return [(k, it["on"]) for k, it in items.items() if isinstance(it, dict) and (it.get("dom") or domain_of(k)) == "automation" and isinstance(it.get("on"), bool) and k not in plan["ambiguous"]]
 
-    async def would_decide(self, label: str, plan: dict[str, Any]) -> tuple[dict[str, bool], list[str]]:
+    async def would_decide(self, label: str, plan: dict[str, Any]) -> tuple[dict[str, bool], list[dict[str, Any]]]:
         """(rc11) For a dry run: {entity id as it is now: on} for every automation the version says, and those it
-        would make again (nothing is there to look at yet)."""
+        would make again (nothing is there to look at yet): (rc15) {entity_id: the one it had, name, on, held_by: the
+        functions whose pause will hold it}."""
         version = await self.versions.async_get(label, plan["version"]["id"])
         items = ((version or {}).get("snapshot") or {}).get("items") or {}
         moved, reg = plan.get("moved") or {}, er.async_get(self.hass)
         ons = {moved.get(k) or k: on for k, on in self._says(items, plan) if k not in plan["recreate"]}
-        return {eid: on for eid, on in ons.items() if (e := reg.async_get(eid)) is not None and e.disabled_by is None}, [k for k, _on in self._says(items, plan) if k in plan["recreate"]]
+        return {eid: on for eid, on in ons.items() if (e := reg.async_get(eid)) is not None and e.disabled_by is None}, [
+            {"entity_id": k, "name": self.called(plan, k), "on": on, "held_by": self.pauses.holders(str(items[k].get("id")), [label])}
+            for k, on in self._says(items, plan) if k in plan["recreate"]
+        ]
 
-    async def _load_risks(self, label: str, plan: dict[str, Any], attended: bool, devmap: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    @staticmethod
+    def called(plan: dict[str, Any], k: str) -> str:
+        """(rc15) A piece by its name, with its entity id where another of the plan has the same name."""
+        names = plan["names"]
+        name = str(names.get(k) or k)
+        return f"{name} ({k})" if sum(1 for n in names.values() if n == name) > 1 else name
+
+    async def load_risks(self, label: str, plan: dict[str, Any], attended: bool, devmap: dict[str, str] | None = None) -> dict[str, list[Any]]:
         """(rc11; R9-02, R10-01, R10-02) What a whole switch would have Home Assistant load turned on while a pause
         (this function's, or another's that has the automation) holds it off: pause.load_risks, asked with each
         automation where it is now (the plan's `moved`) and the config that would be written."""
@@ -786,8 +799,7 @@ class Switch:
         items = ((version or {}).get("snapshot") or {}).get("items") or {}
         reg = er.async_get(self.hass)
         moved = plan.get("moved") or {}
-        written: dict[str, Any] = {}
-        made: dict[str, Any] = {}
+        saves: list[dict[str, Any]] = []
         enabled: list[str] = []
         devmap = {**self.moves(label), **(devmap or {})}
         writes = {*plan["write"], *self._mapped(plan, items, devmap)}
@@ -796,13 +808,14 @@ class Switch:
                 continue
             live = moved.get(k) or k
             e = reg.async_get(live)
-            if k in plan["recreate"]:
-                made[str(plan["names"].get(k) or k)] = await self.reader.filled(it.get("cfg"))
-            if k in writes:
-                written[live] = await self.reader.filled(swap_devices(it["cfg"], devmap) if it.get("cfg") is not None else None)
+            if k in plan["recreate"] or k in writes:
+                # (under the id it is saved under: the live one's, as the switch does)
+                key = it.get("id") if k in plan["recreate"] or e is None else e.unique_id
+                cfg = swap_devices(it["cfg"], devmap) if it.get("cfg") is not None else None
+                saves.append({"key": str(key), "name": self.called(plan, k), "cfg": await self.reader.filled(cfg), "off": it.get("on") is False})
             if k in plan["reg"] and e is not None and e.disabled_by is not None and isinstance(it.get("reg"), dict) and it["reg"].get("disabled_by") is None:
                 enabled.append(live)
-        return self.pauses.load_risks(label, attended=attended, written=written, made=made, enabled=enabled)
+        return self.pauses.load_risks(label, attended=attended, saves=saves, enabled=enabled)
 
     async def preflight(self, label: str, plan: dict[str, Any], *, extra: str | None = None, choices: dict[str, str] | None = None, by: str = "", attended: bool = True, devmap: dict[str, str] | None = None) -> Refused | None:
         """(rc3, C05, C08) What would refuse a whole switch made from this plan, read only: the mode, room for the
@@ -812,7 +825,7 @@ class Switch:
             self.gw.ready("full")
         except Refused as err:
             return err
-        if risky := await self._load_risks(label, plan, attended, devmap):
+        if risky := (await self.load_risks(label, plan, attended, devmap))["risks"]:
             names = ", ".join(dict.fromkeys(r["name"] for r in risky))
             by_fn = ", ".join(dict.fromkeys(self.reader.name_of_label(f) for r in risky for f in r["held_by"]))
             return Refused("held_load", f"{names} would come on as Home Assistant loads it while {by_fn} is paused, so nothing was changed: resume {by_fn} first")
@@ -1787,12 +1800,20 @@ class Switch:
                 raise Refused("manual", "A helper set up through a form can't be made again here: its settings are in the copy, to set it up again in Home Assistant")
             dom = item.get("dom") or kind
             made = rec.get("made") if isinstance(rec.get("made"), dict) else None
-            again = self.reader.ent(made["entity_id"]) if made and isinstance(made.get("entity_id"), str) else None
+            if made is None and kind == "automation" and isinstance(item.get("cfg"), dict) and "initial_state" not in item["cfg"] and same(await self.reader.stored(dom, item.get("id")), {**item["cfg"], "initial_state": False}):
+                # (rc15) cut short before what was made could be noted: only this copy, made off, has that config
+                made = {"unique_id": str(item.get("id")), "settings": False}
+            # (rc15: by who it is; it may have been renamed since)
+            again = next((e for e in self.reader.ents() if domain_of(e["entity_id"]) == dom and e["platform"] in (dom, "homeassistant") and str(e["unique_id"]) == str(made.get("unique_id"))), None) if made else None
             rows: list[dict[str, Any]] = []
             notes: list[Any] = []
-            if made and again is not None and str(again.get("unique_id")) == str(made.get("unique_id")) and again.get("platform") in (dom, "homeassistant"):
+            if made and again is not None:
                 # (rc2, R06) made again before, its state not: only what is left, on that same thing
                 now_id, ok = again["entity_id"], True
+                left = await self._kept_left(rec, made, now_id, ids)
+                rows = [r for r in left if r["state"] != "done"]
+                ok = not rows
+                made = {**made, "entity_id": now_id, "settings": not any(r["kind"] == "entity" for r in rows)}
             else:
                 there = (await self.reader.stored(dom, item.get("id"))) if kind in CONFIG_DOMAINS else self.reader.helper(dom, item.get("id"))
                 if there is not None:
@@ -1806,18 +1827,12 @@ class Switch:
                 # nothing), and running. Not made again: the copy stays, and says which
                 if away := self.reader.moved(rec.get("names"), item.get("cfg")):
                     raise Refused("names_moved", f"It names {', '.join(away)}, which {'is' if len(away) == 1 else 'are'}n't what {'it was' if len(away) == 1 else 'they were'} when this was deleted (renamed since, or another thing has that entity id now), so it wasn't made again. Its copy is kept: its config is in it")
-                target: dict[str, Any] = {key: item}
-                eid0, ent = rec.get("entity_id"), rec.get("entity")
-                if eid0 and ent and ent.get("platform") and ent.get("unique_id") is not None:
-                    target[f"entity:{eid0}"] = {
-                        **{f: ent.get(f) for f in ("entity_id", "platform", "unique_id", "name", "icon", "area_id")},
-                        "labels": [x for x in (ids.get(lab, lab) for lab in ent.get("labels") or []) if labels.async_get_label(x) is not None],
-                        "categories": {s: c for s, c in ((s, ids.get(c, c)) for s, c in (ent.get("categories") or {}).items()) if c in (cr.async_get(self.hass).categories.get(s) or {})},
-                    }
+                eid0 = rec.get("entity_id")
+                target: dict[str, Any] = {key: item, **self._kept_settings(rec, ids)}
                 now: dict[str, Any] = {}
                 if eid0 and (cur := self.reader.ent(eid0)) is not None:
                     # (something has its entity id now: the engine tells whether it is the same thing)
-                    now[f"entity:{eid0}"] = {f: cur.get(f) for f in ("entity_id", "platform", "unique_id", "name", "icon", "area_id", "labels", "categories")}
+                    now[f"entity:{eid0}"] = {f: cur.get(f) for f in ENTITY_KEPT}
                 steps = engine.plan(target, now)
                 if dom == "automation":
                     # (rc14) said at once where it would come on into a pause: nothing is made, and the copy stays
@@ -1829,7 +1844,8 @@ class Switch:
                 found = await self.gw.find(lambda x: x.domain == dom and x.platform in (dom, "homeassistant") and str(x.unique_id) == str(uid), 6)
                 now_id = found.entity_id if found is not None else None
                 ok = not res["failed"] and not res["held"] and now_id is not None
-                made = {"entity_id": now_id, "unique_id": str(uid)} if now_id is not None else None
+                # (rc15) its settings too are noted done or not: trying again gives it those it didn't get
+                made = {"entity_id": now_id, "unique_id": str(uid), "settings": all(r["state"] == "done" for r in rows if r["kind"] == "entity")} if now_id is not None else None
             eid = rec.get("entity_id")
             if ok:
                 # (rc2, R06) its state, then read back: the copy goes only once all of it is as it was. One that
@@ -1876,6 +1892,35 @@ class Switch:
         if rec.get("label"):
             self._notify({"what": "parking", "label": rec["label"]})
         return {"ok": ok, "entity_id": now_id, "was": eid, "rows": rows, "notes": notes}
+
+    def _kept_settings(self, rec: dict[str, Any], ids: dict[str, str], entity_id: str | None = None) -> dict[str, Any]:
+        """A kept copy's registry settings as a step's target (none kept: nothing). entity_id: where it is now."""
+        eid, ent = entity_id or rec.get("entity_id"), rec.get("entity")
+        if not eid or not ent or not ent.get("platform") or ent.get("unique_id") is None:
+            return {}
+        labels = lr.async_get(self.hass)
+        return {f"entity:{eid}": {
+            **{f: ent.get(f) for f in ("platform", "unique_id", "name", "icon", "area_id")}, "entity_id": eid,
+            "labels": [x for x in (ids.get(lab, lab) for lab in ent.get("labels") or []) if labels.async_get_label(x) is not None],
+            "categories": {s: c for s, c in ((s, ids.get(c, c)) for s, c in (ent.get("categories") or {}).items()) if c in (cr.async_get(self.hass).categories.get(s) or {})},
+        }}
+
+    async def _kept_left(self, rec: dict[str, Any], made: dict[str, Any], now_id: str, ids: dict[str, str]) -> list[dict[str, Any]]:
+        """(rc15, a recheck: R14-02) What an earlier try at a copy left undone on what it made, besides its state: the
+        config, where the one Home Assistant keeps is still the one it was made off with, and its settings. → rows"""
+        steps: list[dict[str, Any]] = []
+        kind, item, uid = rec["kind"], rec["item"], str(made["unique_id"])
+        if kind in CONFIG_DOMAINS:
+            there = await self.reader.stored(kind, uid)
+            if not same(there, item.get("cfg")):
+                if not isinstance(there, dict) or not same({**(item.get("cfg") or {}), "initial_state": False}, there):
+                    raise Refused("changed", "It was made again from this copy, and its config was changed since, so the copy wasn't put over it. The copy is kept")
+                steps += engine.plan({rec["key"]: item}, {rec["key"]: {**item, "cfg": there}})
+        if made.get("settings") is False and (target := self._kept_settings(rec, ids, now_id)) and (cur := self.reader.ent(now_id)) is not None:
+            steps += engine.plan(target, {f"entity:{now_id}": {f: cur.get(f) for f in ENTITY_KEPT}})
+        if not steps:
+            return []
+        return engine.result(steps, await engine.apply(steps, self.gw, engine.Context()))
 
     # ---------- afterwards
 

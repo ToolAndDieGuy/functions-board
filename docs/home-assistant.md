@@ -118,7 +118,10 @@ function has 49 at most; a person's always fits.
 - One you **turn on by hand** while it is held stays on; the rest stay off, and the function is still paused. Pausing
   again holds it too. One you turn off by hand again is off for good: Resume doesn't turn it on.
 - One that is **unavailable** when it should be switched is switched by itself once it's back. So is one Home
-  Assistant didn't switch when asked: it is asked again, three times, half a minute apart.
+  Assistant didn't switch when asked: it is asked again, three times, half a minute apart. If it still hasn't
+  switched, the request stays, and may be carried out when another change is; Pause or Resume asks again at once.
+  The Pause switch's `not_switched` lists each one: its `entity_id`, what it should be (`to`), `why` it isn't, and
+  whether it is asked `again` by itself.
 - Deleting the function ends its pause.
 
 **A version made active while paused.** From Home Assistant, a version never ends a pause: its configs are written,
@@ -136,7 +139,13 @@ run before it is turned off again. A whole switch that would is refused before a
 back leaves that one automation as it is and says so; Undo of a delete, and **Make it again** from a kept copy, make
 nothing and keep the copy. Each names the function to resume first. That goes for any function's pause that holds the
 automation, not only the one being switched. Any other automation made again during a pause is made off, and comes on
-with the rest when the pause ends.
+with the rest when the pause ends. Whose pause that is counts from before it is there: Home Assistant remembers the
+labels of one it deleted for a while and gives them back, so one a paused function had is that function's still.
+
+**Off in a version, and `initial_state` true.** With no pause, such an automation is on for a moment each time Home
+Assistant loads it, as its own config says, before it is turned off; what triggers it in that moment runs it. That is
+so whenever a switch writes its config or makes it again, and when a copy of it is made again. The dry run lists them
+(`on_for_a_moment`). To have it never come on by itself, take `initial_state` out of its config.
 
 A function can't be hidden from the board while it is paused. If one is hidden some other way, whoever holds its pause
 can still end it: the `resume` action takes a hidden function too.
@@ -264,7 +273,8 @@ none, which includes what the switch itself checks before it starts (the mode, r
 the copies of what it would delete); the Node-RED flows it wouldn't switch and the blueprints changed since. With `on_off_only`, only `turn_on`,
 `turn_off` and `left_alone` (each with why). While the function is paused, what it would turn on is under
 `wait_for_resume` instead (their names; `wait_for_resume_ids` their entity IDs), and `paused_by` says who holds the
-pause. `held_elsewhere` lists what another function's pause would keep off (`name`, `entity_id`, `function`). With `on_off_only`, an automation the version has
+pause. `on_for_a_moment` lists what the version has off and comes on first, as its own config says. Of two pieces of
+one name, each has its entity ID beside it. `held_elsewhere` lists what another function's pause would keep off (`name`, `entity_id`, `function`). With `on_off_only`, an automation the version has
 that is unavailable fails the call (it isn't set yet: it is, by itself, once it's back); one parked, taken out, disabled or gone is left alone.
 
 Every answer, a dry run's too, says which function and version it took the words for: `function` (its label's ID),

@@ -21,9 +21,9 @@
           "on_delete": "When this integration is deleted"
         },
         "data_description": {
-          "mode": "Organize only: labels, categories, Pause and Resume. Full manager also creates, edits and deletes automations, scripts and helpers, and makes versions active (YAML comments are lost). The board shows each change first and can undo it. A switch Home Assistant asks for is refused if it can't be made whole; one that fails part way says so, and the snapshot taken first puts it back.",
+          "mode": "Organize only: labels, categories, Pause and Resume. Full manager also creates, edits and deletes automations, scripts and helpers, and makes versions active (YAML comments are lost). The board shows each change first and can undo it. A switch Home Assistant asks for is refused if it can't be made whole. If one stops partway, it says so: review what changed, and put back the snapshot taken first if you want things as they were.",
           "card": "Loads the board on dashboard pages so you can add a custom:functions-board card without adding a resource by hand.",
-          "entities": "A device for each function (Version, Pause, Go back, Status and more) and one for the board. Turning this off removes them; the actions stay.",
+          "entities": "A device for each function (Version, Pause, Go back, Status and more) and one for the board. Turning this off removes them, so a dashboard or automation that uses them no longer finds them. The actions stay.",
           "on_delete": "Keep: adding the integration again picks up where you left off. Delete: its functions, layouts, checks, versions, snapshots and kept copies are gone for good. Your automations, scripts, helpers, scenes and labels stay either way."
         }
       }

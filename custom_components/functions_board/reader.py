@@ -377,6 +377,18 @@ class Reader:
         except Exception:  # noqa: BLE001 - a blueprint that can't be read says nothing of whether it changed
             return None
 
+    def remembered(self, dom: str, key: Any) -> tuple[set[str], bool] | None:
+        """(rc15) What Home Assistant gives an automation or script it is about to make under this id: it keeps the
+        registry entry of one deleted a while (its labels, whether it was disabled) and puts it back on by itself.
+        → (labels, disabled); (none, False) for one it doesn't remember; None when that can't be read here."""
+        try:
+            for e in er.async_get(self.hass).deleted_entities.values():
+                if e.platform == dom and str(e.unique_id) == str(key) and e.entity_id.startswith(f"{dom}."):
+                    return set(e.labels), isinstance(e.disabled_by, er.RegistryEntryDisabler)
+        except (AttributeError, TypeError):
+            return None
+        return set(), False
+
     async def filled(self, cfg: Any, dom: str = "automation") -> Any:
         """An automation's or script's config as Home Assistant runs it: one made from a blueprint filled in, by Home Assistant's
         own blueprints (None: it can't be, so nothing can be told from it). Any other as it is."""

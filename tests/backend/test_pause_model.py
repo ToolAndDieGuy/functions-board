@@ -5,7 +5,9 @@ version said off. This tries the orders instead: two functions that share an aut
 actions, the Pause switch, the board's choices with Undo and Redo, versions both ways from both sides, an automation
 switched by hand, renamed, unavailable, put in or taken out of a function, a restart; (rc14) one deleted and made
 again from its copy, one's config put back from a snapshot, one of the other function's that Home Assistant refuses to
-switch, a function hidden from the board and shown again), and after each step one rule:
+switch, a function hidden from the board and shown again; (rc15) one deleted and
+made again from a snapshot by its config alone, or by a version of either function, and a copy whose own config is
+refused once and made again by trying again), and after each step one rule:
 
     an automation is on exactly when it is wanted on and no function it belongs to is paused
     (one turned on by hand during a pause stays on until the pause ends)
@@ -40,6 +42,7 @@ from test_switching import _add_auto
 
 N, SEED, LEN = (int(os.environ.get(k, d)) for k, d in (("FB_PAUSE_N", "300"), ("FB_PAUSE_SEED", "0"), ("FB_PAUSE_LEN", "8")))
 A, B, C = "a1", "a2", "a3"  # A is in both functions, B in Porch, C in Exterior
+ALIAS_OF = {A: "Porch on", B: "Porch off", C: "Lamp"}
 TICK = {"trigger": "event", "event_type": "model_tick"}
 PLAIN, QUEUED, LOADS = {"mode": "single"}, {"mode": "queued"}, {"mode": "single", "initial_state": True}
 
@@ -205,12 +208,54 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
 
     hass.bus.async_listen("state_changed", tick)
 
+    async def delete(x: str) -> dict:
+        """One deleted, its copy kept: what it takes to bring it back."""
+        m.by_hand.discard(x)
+        kid = (await h.switch.delete_item(h.eid(x), cause="item", label=fn))["kept"]
+        await settle(hass)
+        return {"x": x, "kid": kid}
+
+    async def from_copy(gone: dict, twice: bool = False) -> None:
+        """Made again from its copy; twice: Home Assistant refuses its own config the first time."""
+        x, kid, held = gone["x"], gone["kid"], m.masked(gone["x"])
+        real, saves = h.gw._config_save, []
+
+        async def second_fails(dom, key, cfg):
+            saves.append(cfg)
+            if len(saves) == 2:
+                raise Refused("failed", "Home Assistant wouldn't")
+            return await real(dom, key, cfg)
+
+        if twice:
+            h.gw._config_save = second_fails
+        try:
+            res = await h.switch.restore_kept(kid)
+            assert not (held and m.cfg[x] == "loads"), f"seed {seed}: {trail}: made again though it would load on"
+        except Refused as err:
+            assert err.code == "held_load" and held and m.cfg[x] == "loads", f"seed {seed}: {trail}: {err}"
+            await soon(h)
+            assert h.kept.get(kid) is not None and h.eid(x) is None, trail
+            for g in held:
+                trail.append(f"resume {g} by a person")
+                await _call(hass, "functions_board", "resume", {"function": h.fns[g]}, response=True)
+                m.holds[g] = {}
+            res = await h.switch.restore_kept(kid)
+        finally:
+            h.gw._config_save = real
+        if len(saves) == 2:
+            trail.append("(its own config refused, and tried again)")
+            assert not res["ok"] and h.kept.get(kid) is not None, f"seed {seed}: {trail}: {res}"
+            res = await h.switch.restore_kept(kid)
+        assert res["ok"] and h.kept.get(kid) is None, f"seed {seed}: {trail}: {res}"
+        assert (await h.gw.config_stored("automation", x)).get("initial_state") == (True if m.cfg[x] == "loads" else None), f"seed {seed}: {trail}"
+        m.decided[x] += 1
+
     async def said_and_done(f: str, v: dict, only: bool) -> str:
         """A version made active by the action, its dry run first: "refused", or what waited."""
         ask = {"function": h.fns[f], "version": v["id"], "on_off_only": only}
         dry = await _call(hass, "functions_board", "make_version_active", {**ask, "dry_run": True}, response=True)
-        was = {x: h.reader.is_on(h.eid(x)) for x in (A, B, C)}
-        names = {h.reader.name_of(h.eid(x)): x for x in (A, B, C)}
+        was = {x: h.reader.is_on(h.eid(x)) if h.eid(x) else None for x in (A, B, C)}
+        names = {**{n: x for x, n in ALIAS_OF.items()}, **{h.reader.name_of(h.eid(x)): x for x in (A, B, C) if h.eid(x)}}
         try:
             real = await _call(hass, "functions_board", "make_version_active", ask, response=True)
         except HomeAssistantError as err:
@@ -221,7 +266,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
         now = {x: h.reader.is_on(h.eid(x)) for x in (A, B, C)}
         w = dry["would"]
         for way, on in (("turn_on", True), ("turn_off", False)):
-            assert {names[x] for x in w[way]} == {x for x in now if was[x] is (not on) and now[x] is on and x in v["ons"]}, (trail, way, w, was, now)
+            assert {names[x] for x in w[way]} == {x for x in now if now[x] is on and x in v["ons"] and (was[x] is (not on) or was[x] is None and v["ons"][x] is on)}, (trail, way, w, was, now)
         assert sorted(w.get("wait_for_resume_ids") or []) == sorted(real["waiting_for_resume"]), (trail, w, real)
         assert sorted(x["entity_id"] for x in w["held_elsewhere"]) == sorted(x["entity_id"] for x in real["held_elsewhere"]), (trail, w, real)
         for x in [*real["waiting_for_resume"], *(y["entity_id"] for y in real["held_elsewhere"])]:
@@ -253,26 +298,27 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             x = some({A, B, C} - away)
             if x is None or not any(x in m.members[g] for g in "PE"):
                 continue
-            trail.append(f"{x} deleted, and made again from its copy")
-            was = h.eid(x)
-            kid = (await h.switch.delete_item(was, cause="item", label=fn))["kept"]
-            await settle(hass)
-            held = m.masked(x)
-            m.by_hand.discard(x)
-            try:
-                res = await h.switch.restore_kept(kid)
-                assert not (held and m.cfg[x] == "loads"), f"seed {seed}: {trail}: made again though it would load on"
-            except Refused as err:
-                assert err.code == "held_load" and held and m.cfg[x] == "loads", f"seed {seed}: {trail}: {err}"
-                await soon(h)
-                assert h.kept.get(kid) is not None and h.eid(x) is None, trail
-                for g in held:
-                    trail.append(f"resume {g} by a person")
-                    await _call(hass, "functions_board", "resume", {"function": h.fns[g]}, response=True)
-                    m.holds[g] = {}
-                res = await h.switch.restore_kept(kid)
-            assert res["ok"], f"seed {seed}: {trail}: {res}"
-            m.decided[x] += 1
+            if rnd.random() < 0.6:
+                trail.append(f"{x} deleted, and made again from its copy")
+                await from_copy(await delete(x), twice=rnd.random() < 0.4)
+            else:
+                which = rnd.choice(("plain", "loads"))
+                trail.append(f"{x} deleted, and its config alone put back from a snapshot ({which})")
+                on, held = m.on(x), m.masked(x)
+                gone = await delete(x)
+                steps = putback.public(await h.board.putback.plan(h.snaps[which]))
+                [key] = [s["key"] for s in steps if s["kind"] == "automation" and s["name"] == ALIAS_OF[x]]
+                [row] = (await h.board.putback.apply(h.snaps[which], _ticks(steps, [key])))["rows"]
+                has = "loads" if which == "loads" and x != A else "plain"  # (A's config never says to come on)
+                risky = has == "loads" and bool(held)
+                assert (row["state"] == "done") is not risky, f"seed {seed}: {trail}: {row}"
+                if risky:
+                    await from_copy(gone)
+                else:
+                    m.cfg[x] = has
+                    m.want[x] = bool(held) or on or has == "loads"
+                    m.decided[x] += 1
+                    loaded = {x}
         elif kind == "putback":
             x = some({B, C} - away)
             if x is None:
@@ -334,6 +380,12 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             else:
                 trail.append(f"{'the board' if attended else 'Home Assistant'}: {name} of {f} {'on and off only' if only else 'whole'}")
                 whole = not only
+                # (rc15) one of the version's deleted first, so the version makes it again: whose it was still counts
+                gone, had = None, None
+                if whole and "again" in kinds and rnd.random() < 0.4 and (x := some(set(v["ons"]))) is not None and any(x in m.members[g] for g in "PE"):
+                    trail.insert(-1, f"{x} deleted")
+                    gone, had = await delete(x), m.cfg[x]
+                    m.cfg[x] = None
                 # (a whole version puts what it has in the function, and parks what it hasn't)
                 holding = {x: [g for g in ("P", "E") if m.holds[g] and (x in m.members[g] or g == f) and not (attended and g == f)] for x in v["ons"]}
                 risky = whole and any(m.cfg[x] != c and c == "loads" and holding[x] and x not in m.by_hand for x, c in v["cfg"].items())
@@ -349,6 +401,9 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                 else:
                     got = await said_and_done(f, v, only)
                 assert (got == "refused") == risky, f"seed {seed}: {trail}: {got}, and {'it' if risky else 'nothing'} would load on while paused"
+                if gone is not None and got == "refused":
+                    m.cfg[gone["x"]] = had
+                    await from_copy(gone)
                 if got != "refused":
                     if attended:
                         m.holds[f] = {}

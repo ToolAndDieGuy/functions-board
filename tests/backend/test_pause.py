@@ -220,7 +220,7 @@ async def test_a_config_that_cant_be_read_is_refused(hass, tmp_path):
     """What can't be told is treated as loading on (a blueprint that is gone, a value Home Assistant refuses)."""
     h = await _home(hass, tmp_path)
     p = h.board.pause
-    ask = lambda cfg: [r["why"] for r in p.load_risks(h.label, attended=False, written={A: cfg}, made={}, enabled=[])]  # noqa: E731
+    ask = lambda cfg: [r["why"] for r in p.load_risks(h.label, attended=False, saves=[{"key": "a1", "name": "x", "cfg": cfg, "off": False}], enabled=[])["risks"]]  # noqa: E731
     assert ask({"initial_state": True}) == []
     await h.switch.pause(h.label, hold="m")
     assert ask({"initial_state": "maybe"}) == ask(None) == ["unreadable"] and ask({"initial_state": True}) == ["initial_state"] and ask({}) == []
