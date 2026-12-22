@@ -214,10 +214,10 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
 
 // (0.37.1, a third review: 28) a trigger, step, branch or sequence turned off (enabled: false) does nothing: no conflict
 {
-  const on = { id: 'automation.coop_on', cfg: { triggers: [{ trigger: 'time', at: '10:00:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.coop' } }] } };
+  const on = { id: 'automation.coop_on', cfg: { triggers: [{ trigger: 'time', at: '10:00:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } };
   const mk = (cfg) => [on, { id: 'automation.coop_off', cfg }].map((x) => Object.assign({}, x, { refs: analyze(x.cfg, false, (e) => e).refs }));
-  const off = (o) => findConflicts(mk(o), null).filter((c) => c.entity === 'light.coop');
-  const trig = { trigger: 'time', at: '10:00:00' }, act = { action: 'light.turn_off', target: { entity_id: 'light.coop' } };
+  const off = (o) => findConflicts(mk(o), null).filter((c) => c.entity === 'light.porch');
+  const trig = { trigger: 'time', at: '10:00:00' }, act = { action: 'light.turn_off', target: { entity_id: 'light.porch' } };
   const both = off({ triggers: [Object.assign({ enabled: false }, trig)], actions: [Object.assign({ enabled: false }, act)] });
   const trigOnly = off({ triggers: [Object.assign({ enabled: false }, trig)], actions: [act] });
   const actOnly = off({ triggers: [trig], actions: [Object.assign({ enabled: false }, act)] });
@@ -228,7 +228,7 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   check('0.37.1 a third review (28): turned off (trigger and step, the trigger, the step, a sequence holding it, a branch\'s step) is no conflict; both on is; different times aren\'t',
     !both.length && !trigOnly.length && !actOnly.length && !parent.length && !branch.length && live.length === 1 && live[0].how === 'opposite' && !apart.length, { both, trigOnly, actOnly, parent, branch, live, apart });
   const refs = analyze({ triggers: [trig], actions: [Object.assign({ enabled: false }, act)] }, false, (e) => e).refs;
-  check('0.37.1 a third review (28): ... what a step turned off names is still read (deleting it still matters), marked off', refs.some((r) => r.ref === 'light.coop' && r.off === true), refs);
+  check('0.37.1 a third review (28): ... what a step turned off names is still read (deleting it still matters), marked off', refs.some((r) => r.ref === 'light.porch' && r.off === true), refs);
 }
 
 // ---- 0.38.0rc20 (an outside audit): busy is the newest five runs within a minute, however many traces are kept
@@ -242,7 +242,7 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
 // 0.38.0rc21 (an outside bug hunt): two triggers that no one moment can start both of share no cause; a time in a group does
 {
   const { analyze: an, findConflicts: fc } = require('./lib/board-lib');
-  const n = (pair) => fc(pair.map((trigger, i) => { const cfg = { triggers: [trigger], actions: [{ action: 'light.turn_' + (i ? 'on' : 'off'), target: { entity_id: 'light.coop' } }] }; return { id: 'automation.x' + i, cfg, refs: an(cfg, false, (x) => x).refs }; })).length;
+  const n = (pair) => fc(pair.map((trigger, i) => { const cfg = { triggers: [trigger], actions: [{ action: 'light.turn_' + (i ? 'on' : 'off'), target: { entity_id: 'light.porch' } }] }; return { id: 'automation.x' + i, cfg, refs: an(cfg, false, (x) => x).refs }; })).length;
   const T6 = (more) => Object.assign({ trigger: 'time', at: '06:00:00' }, more), N = (more) => Object.assign({ trigger: 'numeric_state', entity_id: 'sensor.lux' }, more), E = (data) => Object.assign({ trigger: 'event', event_type: 'timer.finished' }, data ? { event_data: data } : {});
   const got = [n([T6({ weekday: ['mon'] }), T6({ weekday: ['sun'] })]), n([N({ below: 10 }), N({ above: 50 })]), n([E({ entity_id: 'timer.a' }), E({ entity_id: 'timer.b' })])];
   check('0.38.0rc21 days that share none, bounds that can\'t both hold, an event told apart by its data: no conflict', got.join() === '0,0,0', got);

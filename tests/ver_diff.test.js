@@ -159,7 +159,7 @@ check('diffSnapshots detects added, removed, changed items and layout change',
 
 // 0.38.0rc21 (an outside bug hunt): the same steps in another order is said, beside a rename too; durations to the ms
 {
-  const on = { action: 'light.turn_on', target: { entity_id: 'light.coop' } }, off = Object.assign({}, on, { action: 'light.turn_off' });
+  const on = { action: 'light.turn_on', target: { entity_id: 'light.porch' } }, off = Object.assign({}, on, { action: 'light.turn_off' });
   const said = (a, b) => diffConfigs(a, b, 'automation').map((x) => x.text);
   const both = said({ alias: 'A', actions: [on, off] }, { alias: 'B', actions: [off, on] });
   check('0.38.0rc21 steps in another order are said, beside a rename too (a rename hid it)', both.length === 2 && both.some((t) => /another order/.test(t)) && said({ actions: [on, off] }, { actions: [off, on] }).join() === both.find((t) => /another order/.test(t)), both);

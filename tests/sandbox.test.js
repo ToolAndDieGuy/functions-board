@@ -1653,7 +1653,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     e.get = () => ({ state: '2026-07-04', attributes: { has_date: true, has_time: false } });
     const day = iso(e._timeAt('input_datetime.alarm', Z('2026-07-01T11:00')));
     check('0.38.0rc21 a dated helper is a time in the home\'s zone, and one with only a date is that day\'s midnight', dated === '2026-07-01T13:00' && day === '2026-07-04T04:00', { dated, day });
-    const dst = make({ 'light.coop': S('off') }, { 'automation.t': { triggers: [{ trigger: 'time', at: '00:10:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.coop' } }] } }, { now: Z('2026-11-01T04:30') });
+    const dst = make({ 'light.porch': S('off') }, { 'automation.t': { triggers: [{ trigger: 'time', at: '00:10:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } }, { now: Z('2026-11-01T04:30') });
     await dst.start();
     await dst.advance(1000);
     check('0.38.0rc21 ... so a second later nothing has run (it ran until the sandbox stopped it)', dst.log.filter((x) => x.kind === 'run').length === 0 && !dst.halted, dst.log.length);
