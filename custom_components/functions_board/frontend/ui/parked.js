@@ -24,6 +24,7 @@ export const parkedPart = {
           'park-del-go': (el) => this._parkedDelete(el.dataset.of, el.dataset.id),
           'park-no': () => { this._pk.ask = null; this._parkedRedraw(); },
           'kept-back': (el) => this._keptBack(el.dataset.id),
+          'kept-save': (el) => this._keptSave(el.dataset.id),
           'kept-drop': (el) => { this._pk.ask = 'kd|' + el.dataset.id; this._parkedRedraw(); },
           'kept-drop-go': (el) => this._keptDrop(el.dataset.id),
           'yaml-move': (el) => this._yamlMove(el.dataset.id, el.dataset.of),
@@ -37,7 +38,8 @@ export const parkedPart = {
     _parkedRead(force) {
       const pk = this._pk;
       if (!force && pk.parked && Date.now() - pk.at < 60000) return Promise.resolve(pk);
-      if (pk.flight) return pk.flight;
+      // (0.38.0rc13) one on its way was asked before the change this is read again for: asked once more after it
+      if (pk.flight) return force ? (pk.again = pk.again || this._ha.quiet(pk.flight, 'whoever asked for that one hears how it went', null).then(() => { pk.again = null; return this._parkedRead(true); })) : pk.flight;
       pk.flight = (async () => {
         try {
           const [a, b] = await Promise.all([this._ws({ type: 'functions_board/parked' }), this._ws({ type: 'functions_board/kept' })]);
@@ -90,7 +92,8 @@ export const parkedPart = {
       const cause = k.cause === 'version' ? T('kept_c_version') : k.cause === 'park' ? T('kept_c_park') : k.cause === 'yaml' ? T('kept_c_yaml') : k.cause === 'snapshot' ? T('kept_c_snapshot') : k.cause === 'item' ? T('kept_c_item') : k.cause === 'function' ? T('kept_c_function') : k.cause === 'version_delete' ? T('kept_c_version_delete') : T('kept_c_other');
       const sub = ask ? T('kept_drop_ask') : [k.label && this._labelMap.has(k.label) ? this._fnName(k.label) : '', cause, k.at ? ago(new Date(k.at).toISOString()) : '', k.by ? T('kept_by', { by: k.by }) : ''].filter(Boolean).join(' · ');
       const actions = ask ? [btn({ kind: 'danger', act: 'kept-drop-go', icon: 'mdi:delete-outline', text: T('kept_drop_yes'), data, disabled: busy }), btn({ kind: 'text', act: 'park-no', text: T('cancel') })]
-        : [btn({ kind: 'text', act: 'kept-back', icon: 'mdi:restore', text: T('kept_back'), data, disabled: busy || !full, title: full ? T('kept_back_t') : T('eng_not_allowed') }),
+        // (a helper set up through a form can't be made again here: its settings are there to read instead)
+        : [k.kind === 'entry' ? btn({ kind: 'text', act: 'kept-save', icon: 'mdi:download', text: T('kept_save'), data, disabled: busy, title: T('kept_save_t') }) : btn({ kind: 'text', act: 'kept-back', icon: 'mdi:restore', text: T('kept_back'), data, disabled: busy || !full, title: full ? T('kept_back_t') : T('eng_not_allowed') }),
           btn({ kind: 'text', act: 'kept-drop', icon: 'mdi:delete-outline', text: T('kept_drop'), data, disabled: busy })];
       return row({ key: 'kp-' + k.id, cls: 'pkrow', lead: '<ha-icon icon="mdi:content-save-outline"></ha-icon>', title: `<b>${esc(k.name || k.entity_id || k.key)}</b>`, sub: esc(sub), actions });
     },
@@ -110,13 +113,14 @@ export const parkedPart = {
     // ---- what a person does with them: asked of the integration's engine, through the write gateway
     async _parkedDone(run, id) {
       const pk = this._pk;
+      if (pk.busy) return;
       pk.busy = id;
       this._parkedRedraw();
       try { await run(); } catch (e) { this._toast(T('park_failed', { e: this._engWhy(e) })); }
-      pk.busy = null;
-      pk.ask = null;
       // (the labels changed: the board hears the registry say so; what is parked and kept is read again here)
       await this._ha.quiet(this._parkedRead(true), 'what is parked is read again when it is next shown', null);
+      pk.busy = null;
+      pk.ask = null;
       this._parkedRedraw();
     },
     _parkedBack(fn, id) {
@@ -129,16 +133,26 @@ export const parkedPart = {
       const name = this._nameOf(id);
       return this._parkedDone(async () => {
         const r = await this._w.engine('functions_board/parked_delete', { label: fn, entity_id: id, client: this._client() });
-        this._toast(T('park_del_done', { name }), r && r.kept ? [{ text: T('undo'), fn: () => this._keptBack(r.kept) }] : []);
+        this._toast(T('park_del_done', { name }), r && r.kept ? [{ text: T('undo'), fn: () => this._keptBack(r.kept, name) }] : []);
       }, id);
     },
-    _keptBack(kid) {
-      const k = (this._pk.kept || []).find((x) => x.id === kid), name = (k && (k.name || k.entity_id)) || '';
+    _keptBack(kid, known) {
+      const k = (this._pk.kept || []).find((x) => x.id === kid), name = (k && (k.name || k.entity_id)) || known || '';
       return this._parkedDone(async () => {
         const r = await this._w.engine('functions_board/kept_restore', { kept_id: kid, client: this._client() });
         const left = ((r && r.rows) || []).filter((x) => x.state && x.state !== 'done').map((x) => x.name || x.key);
         this._toast(r && r.ok ? T('kept_back_done', { name }) : T('kept_back_part', { name, list: left.slice(0, 3).join(', ') }));
       }, kid);
+    },
+    // a kept copy's settings as a file (a helper set up through a form, to set it up again by hand)
+    async _keptSave(kid) {
+      let rec = null;
+      try { rec = await this._ws({ type: 'functions_board/kept_get', kept_id: kid }); } catch (e) { this._toast(T('park_failed', { e: this._engWhy(e) })); return; }
+      const it = rec.item || {}, a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ integration: it.domain, title: it.title, settings: Object.assign({}, it.data, it.options), entities: it.entities }, null, 2)], { type: 'application/json' }));
+      a.download = `${String(it.title || it.domain || 'helper').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
     },
     _keptDrop(kid) {
       const k = (this._pk.kept || []).find((x) => x.id === kid), name = (k && (k.name || k.entity_id)) || '';

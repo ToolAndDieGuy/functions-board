@@ -110,8 +110,13 @@ class Snapshots:
     async def _load(self) -> tuple[dict[str, Any], dict[str, Any]]:
         index, blobs = await self.index.load(self._clean_index), await self.blobs.load(self._clean_blobs)
         if not self._repaired:
-            self._repaired = True
-            self._repair(index, blobs)
+            # (rc13, an audit: M10) every item measured in a worker, once: up to 80 MB was written out on the event loop
+            # the first time anything asked how much room there is
+            sizes = await self.hass.async_add_executor_job(lambda items: {h: len(_canon(v)) for h, v in items.items()}, dict(blobs["items"]))
+            if not self._repaired:
+                self._repaired = True
+                self._sizes = {**sizes, **self._sizes}
+                self._repair(index, blobs)
         return index, blobs
 
     def _repair(self, index: dict[str, Any], blobs: dict[str, Any]) -> None:
@@ -227,9 +232,9 @@ class Snapshots:
             if reason == "named" and sum(1 for s in snaps if s["reason"] == "named") >= MAX_SNAP_NAMED:
                 return None, False, "too_many"
             sid = uuid.uuid4().hex[:12]
-            for k, h in hmap.items():
-                if h not in blobs["items"]:
-                    blobs["items"][h] = json.loads(canon[k])
+            new = {h: canon[k] for k, h in hmap.items() if h not in blobs["items"]}
+            blobs["items"].update(await self.hass.async_add_executor_job(lambda: {h: json.loads(c) for h, c in new.items()}))
+            self._sizes.update({h: len(c) for h, c in new.items()})
             blobs["maps"][sid] = hmap
             meta = {"id": sid, "at": time.time(), "reason": reason, "name": name, "desc": desc, "by": by, "print": print_, "count": sum(kinds.values()), "kinds": kinds, "cause": cause}
             # (0.37.1, a third review: 22) worked out on a copy of the list, which is what's there only once it is on the

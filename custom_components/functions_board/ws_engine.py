@@ -240,15 +240,9 @@ async def ws_parked_back(hass: HomeAssistant, connection: Any, msg: dict[str, An
 @engine_command({vol.Required("type"): "functions_board/parked_delete", vol.Required("label"): LABEL, vol.Required("entity_id"): ENTITY, vol.Optional("client"): CLIENT}, changes=True)
 async def ws_parked_delete(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """Delete a parked piece from Home Assistant, a copy of it kept first."""
-    sw = board.switch
-    lid = await sw.parking_label(msg["label"])
-    entry = sw.reader.ent(msg["entity_id"])
-    if entry is None or not lid or lid not in entry["labels"]:
-        raise Refused("not_found", "It isn't parked for this function")
-    async with sw.gw.lock(), sw.gw.batch("parked.delete"):
-        kid = await sw._delete_piece(msg["entity_id"], entry, msg["label"], "park", _by(connection))  # noqa: SLF001
+    out = await board.switch.delete_parked(msg["label"], msg["entity_id"], by=_by(connection))
     board.notify(hass, {"what": "parking", "label": msg["label"], "client": msg.get("client", "")})
-    return {"kept": kid}
+    return out
 
 
 @engine_command({vol.Required("type"): "functions_board/kept", vol.Optional("label"): LABEL})
@@ -311,7 +305,7 @@ OP = vol.All(str, vol.Length(min=1, max=64))
 async def ws_fn_onoff(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """(rc7) The board's Pause, Resume, all on and "as a version has them", by the engine; what it did is kept so the
     board's Undo can ask for it to be taken back."""
-    return await board.switch.board_onoff(msg["label"], msg["what"], vid=msg.get("version_id"), by=_by(connection))
+    return await board.switch.board_onoff(msg["label"], msg["what"], vid=msg.get("version_id"), by=_by(connection), context=connection.context(msg))
 
 
 @engine_command({vol.Required("type"): "functions_board/fn_onoff_check", vol.Required("op"): OP, vol.Required("dir"): vol.In(("undo", "redo"))})
@@ -323,7 +317,7 @@ async def ws_fn_onoff_check(hass: HomeAssistant, connection: Any, msg: dict[str,
 @engine_command({vol.Required("type"): "functions_board/fn_onoff_back", vol.Required("op"): OP, vol.Required("dir"): vol.In(("undo", "redo"))}, changes=True)
 async def ws_fn_onoff_back(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """An operation taken back, or done again: only what is still as it left it, each the same automation."""
-    return await board.switch.board_onoff_back(msg["op"], msg["dir"], by=_by(connection))
+    return await board.switch.board_onoff_back(msg["op"], msg["dir"], by=_by(connection), context=connection.context(msg))
 
 
 @engine_command({vol.Required("type"): "functions_board/pause_state"})

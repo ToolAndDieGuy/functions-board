@@ -42,7 +42,7 @@ def clean_groups(groups: Any) -> list[dict[str, Any]] | None:
                 return None
             item[key] = val
         size = g.get("size", 0)
-        if isinstance(size, bool) or not isinstance(size, int):
+        if isinstance(size, bool) or not isinstance(size, int) or not 0 <= size <= 10_000_000:
             return None
         item["size"] = size
         for key in GROUP_LISTS:

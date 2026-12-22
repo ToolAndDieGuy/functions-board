@@ -20,8 +20,9 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 # (zwave_js/helpers.py, get_endpoint_device_id)
 NODE_IDENT = re.compile(r"^(\d+)-(\d+)$")
 ENDPOINT_IDENT = re.compile(r"^(\d+)-(\d+)-(g?)(\d+)$")
-# what no automation listens for: who made it, its name and location, its firmware versions
-SKIP_CC = {114, 119, 134}
+# what no automation listens for: who made it, its name and location, its firmware versions; and (rc13, an audit) a
+# lock's user codes (99): its PINs are nobody's to read here
+SKIP_CC = {99, 114, 119, 134}
 # a device's settings (Configuration): listed after every other value, so a device with hundreds of them still lists
 # what automations listen for (0.13.0)
 CONFIG_CC = 112

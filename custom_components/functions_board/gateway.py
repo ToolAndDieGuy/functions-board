@@ -164,6 +164,8 @@ class Gateway:
         (an automation in mode restart triggered again, a script stopped) doesn't stop it half way. Only Home
         Assistant stopping does."""
         task = self.hass.async_create_task(work, f"functions_board {name}")
+        # (nobody left to hear how it ended when whoever asked was stopped: looked at, so Python doesn't log it as lost)
+        task.add_done_callback(lambda t: t.cancelled() or t.exception())
         return await asyncio.shield(task)
 
     def meant(self, entity_id: str, who: tuple[Any, Any] | None) -> None:

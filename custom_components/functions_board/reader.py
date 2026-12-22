@@ -398,7 +398,7 @@ class Reader:
 
     async def uses(self) -> Uses:
         """Who uses and who changes what, read now."""
-        return await read_uses(self.hass, self.nodered)
+        return await read_uses(self.hass, self.nodered, self.gateway.config_stored_many)
 
     # ---- a function, as a version
 
@@ -564,9 +564,8 @@ class Reader:
         asked: dict[str, list[er.RegistryEntry]] = {}
         for e in list(reg.entities.values()):
             dom = e.domain
-            # (one switched off in the registry has no state, and its config is in the file all the same: read too)
-            if self.hass.states.get(e.entity_id) is None and not e.disabled_by:
-                continue
+            # (one switched off in the registry has no state, and neither has one that didn't load: its config is in the
+            # file all the same, and one that isn't there is found not to be)
             want = (dom in ("automation", "script") and e.platform == dom) or (dom == "scene" and e.platform == "homeassistant")
             if want and e.unique_id:
                 asked.setdefault(dom, []).append(e)
@@ -632,7 +631,7 @@ class Reader:
         items["named:all"] = self.names([it.get("cfg") for k, it in items.items() if k.split(":", 1)[0] in CONFIG_DOMAINS])
         board = self._board()
         data = board.data or {}
-        items["board:data"] = plain({"functions": list(data.get("functions", [])), "layouts": dict(data.get("layouts", {}))})
+        items["board:data"] = plain({"functions": self.functions(), "layouts": dict(lays) if isinstance(lays := data.get("layouts"), dict) else {}})
         checks = getattr(board, "checks", None)
         items["board:checks"] = plain(dict(checks.by_label)) if checks is not None and hasattr(checks, "by_label") else {}
         return {k: items[k] for k in sorted(items)}, missed

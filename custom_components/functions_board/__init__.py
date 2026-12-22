@@ -203,9 +203,7 @@ DATA_KEY: HassKey[BoardData] = HassKey(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Load the shared board data and register the websocket commands."""
-    hass.data[DATA_KEY] = board = BoardData(
-        store=Kept(hass, "", STORAGE_VERSION, minor_version=STORAGE_MINOR_VERSION, migrate=_migrate_board)
-    )
+    hass.data[DATA_KEY] = board = BoardData(store=_board_store(hass))
     await _load(hass, board)
     board.gateway = gateway = Gateway(hass, lambda: board)
     # (what the gateway deletes, it keeps: whichever store is there now, also after the data was deleted and read again)
@@ -245,6 +243,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # (0.38.0, step 3) make a version active, save one, take a snapshot: for scripts and automations
     services.async_register(hass)
     return True
+
+
+def _board_store(hass: HomeAssistant) -> Kept:
+    return Kept(hass, "", STORAGE_VERSION, minor_version=STORAGE_MINOR_VERSION, migrate=_migrate_board)
 
 
 async def _load(hass: HomeAssistant, board: BoardData) -> None:
@@ -467,5 +469,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     names.append("pause")
     gone = await remove_all(hass, names)
     await hass.async_add_executor_job(shutil.rmtree, hass.config.cache_path(DOMAIN), True)
+    # (rc13, an audit: A01) a store of its own again, like every other: the one removed writes nothing any more, so with
+    # the integration added back before a restart, everything saved on the board was held in memory only and gone at the
+    # next restart. And nothing of what the engine did before is remembered
+    board.store = _board_store(hass)
     await _load(hass, board)
+    if board.switch is not None:
+        board.switch.forget()
+    if board.gateway is not None:
+        board.gateway.log.clear()
     _LOGGER.info("Functions Board deleted, with its data: %s", ", ".join(gone))

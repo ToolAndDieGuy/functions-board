@@ -147,6 +147,8 @@ class PutBack:
             await board.switch.landed(res["wrote"], target)
         await self._read_back(steps, res)
         board.notify(self.hass, {"what": "putback", "snapshot": sid})
+        if res.get("kept"):
+            board.notify(self.hass, {"what": "kept"})
         return {"rows": engine.result(steps, res), "notes": res["notes"]}
 
     async def _still(self, st: dict[str, Any], names: dict[str, Any] | None = None) -> bool:
@@ -222,12 +224,10 @@ class PutBack:
         checks = board.checks
         if checks is None:
             return
-        for label in sorted(set(checks.by_label) | set(by_label)):
-            want = by_label.get(label) or []
-            if same(checks.by_label.get(label) or [], want):
-                continue
-            if problem := checks.set(label, want, False):
-                raise Refused("write_failed", f"The saved checks of {label} couldn't be written ({problem})")
+        changed, problem = checks.replace(by_label)
+        if problem:
+            raise Refused("write_failed", f"The saved checks couldn't be put back ({problem})")
+        for label in changed:
             board.notify(self.hass, {"what": "checks", "label": label, "client": ""})
 
     async def _relabel_board(self, remap: dict[str, str], which: str) -> dict[str, Any]:

@@ -1,5 +1,5 @@
 // Plain-English version diffs (0.16.0). Run: node --test tests/ver_diff.test.js
-const { diffConfigs, diffSnapshots, fmtDiffDur } = require('./lib/board-lib');
+const { VER_DOMAINS, VER_OK_ACTS, diffConfigs, diffSnapshots, fmtDiffDur } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 // 1. Duration formatting
@@ -141,4 +141,18 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   const c1 = [{ id: 'c1', name: 'Opens', steps: [{ a: 1 }] }];
   check('0.38.0 saved checks that differ are said (by themselves: no piece changed), only where both versions keep them',
     diffSnapshots(snap({}, { checks: c1 }), snap({}, { checks: [] })).checksChanged === true && diffSnapshots(snap({}, { checks: c1 }), snap({}, { checks: c1 })).checksChanged === false && diffSnapshots(snap({}), snap({}, { checks: c1 })).checksChanged === false);
+}
+// (0.38.0rc13) an audit's: nothing said to have changed that didn't
+{
+  const auto = (more) => Object.assign({ alias: 'Gate', triggers: [], actions: [] }, more), said = (a, b) => diffConfigs(a, b, 'automation').map((l) => l.text);
+  check('0.38.0rc13 how many runs at once, written out as what it is when not written, is no change', said(auto({ mode: 'queued' }), auto({ mode: 'queued', max: 10 })).length === 0 && said(auto({ mode: 'queued' }), auto({ mode: 'queued', max: 5 })).length === 1 && said(auto({ mode: 'queued' }), auto({ mode: 'queued', max: 10, alias: 'Other' })).length === 1);
+  const act = (data) => auto({ actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' }, data }] }), t = said(act('{{ dict(brightness=10) }}'), act('{{ dict(brightness=20) }}'));
+  check('0.38.0rc13 an action whose data is one template is said as a template that changed, not a letter a line', t.length === 1 && /template/i.test(t[0]), t);
+  const lay = (layout) => ({ fmt: 2, members: [], items: {}, layout });
+  check('0.38.0rc13 a layout with only what is empty, the direction it has anyway or a pause more is the same layout', diffSnapshots(lay({ nodes: { a: { x: 1 } } }), lay({ nodes: { a: { x: 1 } }, frames: [], dir: 'right', paused: ['automation.a'], holds: ['x'], group: null })).layoutChanged === false
+    && diffSnapshots(lay(null), lay({ frames: [] })).layoutChanged === false && diffSnapshots(lay({ nodes: { a: { x: 1 } } }), lay({ nodes: { a: { x: 2 } } })).layoutChanged === true && diffSnapshots(lay({}), lay({ dir: 'down' })).layoutChanged === true);
+  const shared = require('./shared/layout.json').cases, off = shared.filter((c) => diffSnapshots(lay(c.was), lay(c.now)).layoutChanged === c.same).map((c) => c.name);
+  check('0.38.0rc13 two layouts are the same to the board when they are to the integration (tests/shared/layout.json)', shared.length > 5 && !off.length, off);
+  check('0.38.0rc13 on a saved version\'s tab the way out of YAML and the Blueprints page open; nothing that changes the function does', ['yaml-move', 'yaml-copy', 'yaml-make', 'bp-open'].every((a) => VER_OK_ACTS.test(a)) && !['remove', 'pause', 'frame', 'on-all'].some((a) => VER_OK_ACTS.test(a)));
+  check('0.38.0rc13 a scene only a deleted version had is among what may go with it', VER_DOMAINS.has('scene'));
 }

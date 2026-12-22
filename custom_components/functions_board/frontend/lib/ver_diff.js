@@ -236,7 +236,9 @@ function diffActionPair(a, b, nm, out) {
     else if (db) out.push({ kind: 'changed', area: 'action', text: T('vd_timeout_added', { what: cap(label), dur: db }) });
     else out.push({ kind: 'changed', area: 'action', text: T('vd_timeout_removed', { what: cap(label), dur: da }) });
   }
-  const da = a.data || {}, db = b.data || {};
+  // (a template in place of the data is one text, not a letter a line)
+  const asData = (d) => (d && typeof d === 'object' && !Array.isArray(d) ? d : {}), da = asData(a.data), db = asData(b.data);
+  if (canon(a.data) !== canon(b.data) && (typeof a.data === 'string' || typeof b.data === 'string')) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_act', { what: label }) });
   const dataKeys = new Set([...Object.keys(da), ...Object.keys(db)]);
   for (const k of dataKeys) {
     if (canon(da[k]) === canon(db[k])) continue;
@@ -249,7 +251,9 @@ function diffActionPair(a, b, nm, out) {
 
 export function diffConfigs(before, after, kind, opts = {}) {
   const nm = opts.name || ((x) => x);
-  if (canon(before) === canon(after)) return [];
+  // (0.38.0rc13) what Home Assistant takes anyway, written out in one of them, is no difference
+  const runs = (c) => { if ((kind !== 'automation' && kind !== 'script') || !c || typeof c !== 'object') return c; const o = Object.assign({}, c); if (o.mode === 'single') delete o.mode; if (o.max === 10) delete o.max; return o; };
+  if (canon(runs(before)) === canon(runs(after))) return [];
   const a = before && typeof before === 'object' ? before : {};
   const b = after && typeof after === 'object' ? after : {};
   const out = [];
@@ -274,7 +278,8 @@ export function diffConfigs(before, after, kind, opts = {}) {
     }
     const ma = a.mode || 'single', mb = b.mode || 'single';
     if (ma !== mb) out.push({ kind: 'changed', area: 'mode', text: T('vd_mode_changed', { old: ma, now: mb }) });
-    if ((a.max || null) !== (b.max || null)) {
+    // (none written is 10)
+    if ((a.max || 10) !== (b.max || 10)) {
       out.push({ kind: 'changed', area: 'mode', text: T('vd_max_changed', { old: valText(a.max || 10), now: valText(b.max || 10) }) });
     }
     if (kind === 'automation') {
@@ -377,7 +382,15 @@ export function diffSnapshots(fromSnap, toSnap, opts = {}) {
       if (lines.length) items.push({ key: k, name: label, status: 'changed', lines });
     }
   }
-  const stripView = (L) => { if (!L || typeof L !== 'object') return null; const c = Object.assign({}, L); delete c.view; delete c.dismissed; delete c.checks; return c; };
+  // (0.38.0rc13) a layout as the integration compares it (switching.layout_key): where it's scrolled to, what was
+  // dismissed, the pause and what is empty aside; laid out to the right unless it says otherwise
+  const stripView = (L) => {
+    const c = Object.assign({}, L && typeof L === 'object' ? L : {});
+    ['view', 'dismissed', 'checks', 'paused', 'pausedIds', 'holds', 'holdTokens'].forEach((k) => delete c[k]);
+    if (!c.dir) c.dir = 'right';
+    Object.keys(c).forEach((k) => { if (c[k] == null || (typeof c[k] === 'object' && !Object.keys(c[k]).length)) delete c[k]; });
+    return c;
+  };
   const layoutChanged = canon(stripView(fromSnap && fromSnap.layout)) !== canon(stripView(toSnap && toSnap.layout));
   // (0.38.0) the function's saved checks, where both keep them (a version from before 0.38.0 doesn't)
   const chk = (s2) => (s2 && Array.isArray(s2.checks) ? s2.checks : null), cA = chk(fromSnap), cB = chk(toSnap);

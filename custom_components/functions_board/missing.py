@@ -96,7 +96,8 @@ def missing_by_function(
         if x in (ENTITY_MATCH_ALL, ENTITY_MATCH_NONE):
             return True
         if "," in x:
-            return all(entity_there(p.strip()) for p in x.split(",") if p.strip())
+            parts = [p.strip() for p in x.split(",") if p.strip()]
+            return bool(parts) and all(entity_there(p) for p in parts)
         # an entity id or a registry id (UUID), as state triggers take both
         eid = er.async_resolve_entity_id(ents, x)
         return eid is not None and (hass.states.get(eid) is not None or ents.async_get(eid) is not None)

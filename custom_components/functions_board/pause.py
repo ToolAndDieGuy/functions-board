@@ -587,6 +587,10 @@ class Pause:
         e = self._entry(rid)
         return e is not None and label in e.labels and self._gen.get(rid, 0) == gen
 
+    def forget_ops(self) -> None:
+        """(The integration deleted with its data: no Undo of what was done before.)"""
+        self._ops.clear()
+
     def check_op(self, op_id: str, direction: str) -> dict[str, Any]:
         """What taking it back (or doing it again) would find changed since.
         → {n: what it would still change, changed: [entity id] decided again since, gone: [hold] no longer that

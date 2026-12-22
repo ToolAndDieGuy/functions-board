@@ -158,7 +158,8 @@ export const labelsPart = {
       // (0.36.1, B11) the same name but for case, spaces and punctuation, or maybe a plural (a guess, said so); a row
       // only opens the merge, which reads what refers to the label before anything is changed
       const shown = new Set();
-      const alike = labelsAlike(use).map(({ ids, how }) => ({ how, grp: ids.map((id) => byId.get(id)).sort((a, b) => (b.fn - a.fn) || (b.n - a.n) || (a.name < b.name ? -1 : 1)) }));
+      // (0.38.0rc13) a parking label is never offered, either way round: merged into one, whatever has the other is parked
+      const alike = labelsAlike(use.filter((u) => !u.park)).map(({ ids, how }) => ({ how, grp: ids.map((id) => byId.get(id)).sort((a, b) => (b.fn - a.fn) || (b.n - a.n) || (a.name < b.name ? -1 : 1)) }));
       let nAlike = 0;
       const alikeRows = alike.map(({ how, grp }) => {
         const keep = grp[0];
@@ -271,7 +272,7 @@ export const labelsPart = {
       const g = this._lm, u = use.find((x) => x.label_id === g.lid);
       // (never into a parking label: that would park whatever has the other one)
       const others = use.filter((x) => x.label_id !== g.lid && !x.park).sort((a, b) => a.name.localeCompare(b.name));
-      const into = use.find((x) => x.label_id === g.into);
+      const into = others.find((x) => x.label_id === g.into);
       const blocked = this._lmBlock(u);
       const pick = field({ label: T('lm_merge_pick'), control: `<select class="lminto"${this._lmIsFn(u) ? ' disabled' : ''}><option value="">${T('lm_merge_choose')}</option>${others.map((x) => `<option value="${esc(x.label_id)}"${x.label_id === g.into ? ' selected' : ''}>${esc(x.name)}${x.fn ? ' ' + esc(T('lm_fn_paren')) : ''}</option>`).join('')}</select>` });
       let say = '';
@@ -368,7 +369,7 @@ export const labelsPart = {
       const g = this._lm;
       if (!g) return;
       const from = g.lid, into = g.into;
-      if (!from || !into || from === into || !this._labelMap.has(into)) return;
+      if (!from || !into || from === into || !this._labelMap.has(into) || this._lmFnState(into) === 'parked') return;
       const u = await this._lmReady(from);
       if (!u || this._lm !== g) return;
       const fromName = this._lmName(from), intoName = this._lmName(into);

@@ -59,14 +59,18 @@ conditions:
   - condition: template
     value_template: >-
       {% if trigger.id == 'change' %}
-        {{ trigger.from_state is not none and trigger.from_state.state != 'unavailable'
+        {{ trigger.from_state is not none and trigger.to_state is not none
+           and trigger.from_state.state != 'unavailable'
            and trigger.to_state.state != trigger.from_state.state
-           and trigger.to_state.attributes.event_type == 'switch_failed' }}
+           and trigger.to_state.attributes.get('event_type') == 'switch_failed' }}
       {% else %}
         {{ trigger.from_state.last_changed < now() - timedelta(minutes=5) }}
       {% endif %}
 
 actions:
+  # (run by hand there is nothing to tell: no trigger, and Home Assistant skips the conditions above)
+  - condition: template
+    value_template: "{{ trigger is defined and trigger.to_state is defined and trigger.to_state is not none }}"
   - variables:
       function: "{{ device_attr(trigger.entity_id, 'name') or trigger.to_state.name }}"
       title: >-

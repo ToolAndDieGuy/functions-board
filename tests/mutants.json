@@ -2211,8 +2211,8 @@
  {
   "name": "backend: a Z-Wave node's Version values are listed",
   "file": "custom_components/functions_board/zwave.py",
-  "find": "SKIP_CC = {114, 119, 134}",
-  "replace": "SKIP_CC = {114, 119}",
+  "find": "SKIP_CC = {99, 114, 119, 134}",
+  "replace": "SKIP_CC = {99, 114, 119}",
   "suite": "backend",
   "expect": "test_zwave_values"
  },
@@ -3085,8 +3085,8 @@
  {
   "name": "template parse: RecursionError uncaught on deep nesting (0.18.3)",
   "file": "custom_components/functions_board/tplparse.py",
-  "find": "    except RecursionError:\n        return {\"ok\": False, \"source\": src, \"error\": {\"message\": \"too deeply nested\", \"line\": None, \"at\": None}}\n    _place_text",
-  "replace": "    except MemoryError:\n        return {\"ok\": False, \"source\": src, \"error\": {\"message\": \"too deeply nested\", \"line\": None, \"at\": None}}\n    _place_text",
+  "find": "    except RecursionError:\n        return {\"ok\": False, \"source\": src, \"error\": {\"message\": \"too deeply nested\", \"line\": None, \"at\": None}}\n    except ValueError",
+  "replace": "    except MemoryError:\n        return {\"ok\": False, \"source\": src, \"error\": {\"message\": \"too deeply nested\", \"line\": None, \"at\": None}}\n    except ValueError",
   "suite": "backend",
   "expect": "test_errors_say_where"
  },
@@ -3632,15 +3632,15 @@
  {
   "name": "versions: an error shown through a call to nothing, as 0.22.0's first change did",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "catch (e) { this._put(box, `<div class=\"lgerr\">${esc(errText(e))}</div>`); return; }",
-  "replace": "catch (e) { this._put(box, `<div class=\"lgerr\">${escerrText(e)}</div>`); return; }",
+  "find": "catch (e) { if (!gone()) this._put(box, `<div class=\"lgerr\">${esc(errText(e))}</div>`); return; }",
+  "replace": "catch (e) { if (!gone()) this._put(box, `<div class=\"lgerr\">${escerrText(e)}</div>`); return; }",
   "suite": "static",
   "expect": "every name the board and its parts call is defined"
  },
  {
   "name": "versions: an error reading the list not shown (0.22.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "catch (e) { this._put(box, `<div class=\"lgerr\">${esc(errText(e))}</div>`); return; }",
+  "find": "catch (e) { if (!gone()) this._put(box, `<div class=\"lgerr\">${esc(errText(e))}</div>`); return; }",
   "replace": "catch (e) { return; }",
   "suite": "board-regress",
   "only": "0.22.0 Versions",
@@ -6274,8 +6274,8 @@
  {
   "name": "board: items deleted before a label's delete failed are no undo step (0.36.11, J04)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        const kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome'",
-  "replace": "        const kept = this._recs.delete(rec) && null && this._keep(rec, { label, text: e && e.code === 'unknown_outcome'",
+  "find": "        kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome'",
+  "replace": "        kept = this._recs.delete(rec) && null && this._keep(rec, { label, text: e && e.code === 'unknown_outcome'",
   "suite": "board-regress",
   "only": "0\\.36\\.11 a function deleted",
   "expect": "\\(J04\\) the label's delete failed"
@@ -11266,7 +11266,7 @@
  {
   "name": "Python: no heartbeat while listening (0.37.2, N15)",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "        self._unsubs.append(async_track_time_interval(hass, self._beat, timedelta(seconds=BEAT)))\n",
+  "find": "        self._unsubs.append(async_track_time_interval(hass, self._beat_on, timedelta(seconds=BEAT)))\n",
   "replace": "",
   "suite": "backend",
   "expect": "test_what_was_not_listened_to_is_a_gap"
@@ -12674,8 +12674,8 @@
  {
   "name": "backend: deleting its data keeps what's in memory, so the integration added back has it all again (0.37.1b4)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "    await _load(hass, board)\n    _LOGGER.info",
-  "replace": "    _LOGGER.info",
+  "find": "    board.store = _board_store(hass)\n    await _load(hass, board)\n",
+  "replace": "    board.store = _board_store(hass)\n",
   "suite": "backend",
   "expect": "test_deleted_with_its_data_deleted"
  },
@@ -13987,8 +13987,8 @@
  {
   "name": "versions: a plan handed back at Go is taken for the result (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        if (res && res.replanned) {\n          if (!mine()) return;",
-  "replace": "        if (false) {\n          if (!mine()) return;",
+  "find": "        if (res && res.replanned) {\n          if (!mine())",
+  "replace": "        if (false) {\n          if (!mine())",
   "suite": "board-regress",
   "only": "0.38.0 Make active: the integration's plan",
   "expect": "0.38.0 Go, something changed since the review"
@@ -14167,7 +14167,7 @@
  {
   "name": "parked: no Undo after a parked piece is deleted (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
-  "find": "r && r.kept ? [{ text: T('undo'), fn: () => this._keptBack(r.kept) }] : []",
+  "find": "r && r.kept ? [{ text: T('undo'), fn: () => this._keptBack(r.kept, name) }] : []",
   "replace": "[]",
   "suite": "board-regress",
   "only": "0.38.0 Parked: a function",
@@ -14515,7 +14515,7 @@
  {
   "name": "reader: one switched off in the registry isn't in a snapshot (0.38.0)",
   "file": "custom_components/functions_board/reader.py",
-  "find": "            if self.hass.states.get(e.entity_id) is None and not e.disabled_by:\n                continue\n            want = (dom in",
+  "find": "            want = (dom in",
   "replace": "            if self.hass.states.get(e.entity_id) is None:\n                continue\n            want = (dom in",
   "suite": "backend",
   "expect": "test_the_whole_home_as_a_snapshot_keeps_it"
@@ -14741,7 +14741,7 @@
  {
   "name": "put back: a change since isn't said (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "        r.busy = false; r.err = P('snap_rs_stale', res.stale.length, { list: res.stale.slice(0, 4).join(', ') });",
+  "find": "        r.busy = false; r.note = ''; r.err = P('snap_rs_stale', res.stale.length, { list: res.stale.slice(0, 4).join(', ') });",
   "replace": "        r.busy = false;",
   "suite": "board-regress",
   "expect": "0.38.0 changed since it was looked over",
@@ -15660,7 +15660,7 @@
  {
   "name": "blueprints: tell me tells of every change (0.38.0rc6)",
   "file": "blueprints/automation/functions_board/tell_me.yaml",
-  "find": "\n           and trigger.to_state.attributes.event_type == 'switch_failed' }}",
+  "find": "\n           and trigger.to_state.attributes.get('event_type') == 'switch_failed' }}",
   "replace": " }}",
   "suite": "backend",
   "expect": "test_tell_me_when_a_switch_fails"
@@ -16308,5 +16308,216 @@
   "replace": "async def _turn(gw, x):\n    await gw.action(\"automation\", \"turn_on\", {\"entity_id\": x})\n\n\ndef on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[str] | None = None) -> dict[str, Any]:",
   "suite": "static",
   "expect": "automations are turned on and off only by the pause's reconciler"
+ },
+ {
+  "name": "rc13 the store deleted is used again (0.38.0rc13)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    board.store = _board_store(hass)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_added_back_after_deleting_it_keeps_what_is_saved"
+ },
+ {
+  "name": "rc13 a failed write counts for the next one (0.38.0rc13)",
+  "file": "custom_components/functions_board/storage.py",
+  "find": "        self.failed = None\n        try",
+  "replace": "        try",
+  "suite": "backend",
+  "expect": "test_a_failed_write_is_not_the_next_ones"
+ },
+ {
+  "name": "rc13 states.x.y is not seen to use it (0.38.0rc13)",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "        out |= {f\"{d}.{o}\" for d, o in _DOT.findall(text) if f\"{d}.{o}\" in known}\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_who_uses_it_however_it_is_written"
+ },
+ {
+  "name": "rc13 all of a kind is not a change (0.38.0rc13)",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "if _is_template(raw) or raw == \"all\":",
+  "replace": "if _is_template(raw):",
+  "suite": "backend",
+  "expect": "test_who_uses_it_however_it_is_written"
+ },
+ {
+  "name": "rc13 one turned off uses nothing (0.38.0rc13)",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "        if not off:\n            continue\n        try:",
+  "replace": "        if off:\n            continue\n        try:",
+  "suite": "backend",
+  "expect": "test_what_is_switched_off_uses_what_it_names"
+ },
+ {
+  "name": "rc13 the start listener is a lambda (0.38.0rc13)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "async_listen_once(EVENT_HOMEASSISTANT_STARTED, started)",
+  "replace": "async_listen_once(EVENT_HOMEASSISTANT_STARTED, lambda _e: self.slow_soon(SOON_SECONDS))",
+  "suite": "static",
+  "expect": "nothing listens on Home Assistant.s bus with a lambda"
+ },
+ {
+  "name": "rc13 a slow look goes on after it is unloaded (0.38.0rc13)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        self._stopped = True\n",
+  "replace": "        self._stopped = False\n",
+  "suite": "backend",
+  "expect": "test_nothing_is_said_after_it_is_unloaded"
+ },
+ {
+  "name": "rc13 a deleted label is a function (0.38.0rc13)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "fns = [f for f in board.reader.functions() if labels.async_get_label(f) is not None]",
+  "replace": "fns = board.reader.functions()",
+  "suite": "backend",
+  "expect": "test_a_label_deleted_is_no_function"
+ },
+ {
+  "name": "rc13 who may is asked last (0.38.0rc13)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    await asker(hass, call.context)  # (rc13, an audit: M14) who may, before anything is said of what there is\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_who_may_is_asked_before_anything_is_named"
+ },
+ {
+  "name": "rc13 a parked piece is deleted as it was when asked (0.38.0rc13)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                if e is None or not lid or lid not in e[\"labels\"]:\n                    raise Refused(\"not_found\", \"It isn't parked for this function\")\n                return await self._delete_item_now",
+  "replace": "                if e is None:\n                    raise Refused(\"not_found\", \"It isn't parked for this function\")\n                return await self._delete_item_now",
+  "suite": "backend",
+  "expect": "test_a_parked_piece_put_back_meanwhile_is_not_deleted"
+ },
+ {
+  "name": "rc13 the old way of writing it never lands (0.38.0rc13)",
+  "file": "custom_components/functions_board/prints.py",
+  "find": "if dom in (\"automation\", \"script\") else set())\n",
+  "replace": "if False else set())\n",
+  "suite": "backend",
+  "expect": "test_landed_whichever_way_it_is_written"
+ },
+ {
+  "name": "rc13 a number too long throws (0.38.0rc13)",
+  "file": "custom_components/functions_board/tplparse.py",
+  "find": "    except ValueError as err:\n        # (rc13",
+  "replace": "    except KeyError as err:\n        # (rc13",
+  "suite": "backend",
+  "expect": "test_answers_not_errors"
+ },
+ {
+  "name": "rc13 a sleep is no gap (0.38.0rc13)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "    def _beat_on(self, *_: Any) -> None:\n        self._beat(gap=True)",
+  "replace": "    def _beat_on(self, *_: Any) -> None:\n        self._beat()",
+  "suite": "backend",
+  "expect": "test_a_computer_asleep_listened_to_nothing"
+ },
+ {
+  "name": "rc13 the name a version was saved before is in the file (0.38.0rc13)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "\"by\", \"before\", \"user\"",
+  "replace": "\"by\", \"user\"",
+  "suite": "backend",
+  "expect": "test_what_the_diagnostics_file_leaves_out"
+ },
+ {
+  "name": "rc13 a text helper's digits are in the file (0.38.0rc13)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "not isinstance(held, str) or (not words and (",
+  "replace": "not isinstance(held, str) or ((",
+  "suite": "backend",
+  "expect": "test_a_text_helpers_words_are_never_in_a_version_that_is_sent"
+ },
+ {
+  "name": "rc13 a check's states are in the file (0.38.0rc13)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "self._state_of(v, key) if k == \"state\" else",
+  "replace": "x if k == \"state\" else",
+  "suite": "backend",
+  "expect": "test_what_the_diagnostics_file_leaves_out"
+ },
+ {
+  "name": "rc13 tell me reads what is not there (0.38.0rc13)",
+  "file": "blueprints/automation/functions_board/tell_me.yaml",
+  "find": "trigger.from_state is not none and trigger.to_state is not none",
+  "replace": "trigger.from_state is not none",
+  "suite": "backend",
+  "expect": "test_tell_me_with_nothing_to_tell"
+ },
+ {
+  "name": "rc13 ten runs at once written out is a change (0.38.0rc13)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "(a.max || 10) !== (b.max || 10)",
+  "replace": "(a.max || null) !== (b.max || null)",
+  "suite": "ver_diff",
+  "expect": "how many runs at once"
+ },
+ {
+  "name": "rc13 data that is a template is read letter by letter (0.38.0rc13)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "(d && typeof d === 'object' && !Array.isArray(d) ? d : {})",
+  "replace": "(d || {})",
+  "suite": "ver_diff",
+  "expect": "whose data is one template"
+ },
+ {
+  "name": "rc13 an empty list is a change of layout (0.38.0rc13)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "    if (!c.dir) c.dir = 'right';\n",
+  "replace": "",
+  "suite": "ver_diff",
+  "expect": "a layout with only what is empty"
+ },
+ {
+  "name": "rc13 a version tab won't open the way out of YAML (0.38.0rc13)",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "|yaml-.+|bp-open)$/",
+  "replace": "|bp-open)$/",
+  "suite": "ver_diff",
+  "expect": "the way out of YAML"
+ },
+ {
+  "name": "rc13 merged into a parking label (0.38.0rc13)",
+  "file": "custom_components/functions_board/frontend/ui/labels.js",
+  "find": " || this._lmFnState(into) === 'parked') return;",
+  "replace": ") return;",
+  "suite": "board-regress",
+  "expect": "is never offered to be merged into it",
+  "only": "0.38.0 Home health: Parked and kept"
+ },
+ {
+  "name": "rc13 a helper from a form is offered to be made again (0.38.0rc13)",
+  "file": "custom_components/functions_board/frontend/ui/parked.js",
+  "find": "k.kind === 'entry' ?",
+  "replace": "false ?",
+  "suite": "board-regress",
+  "expect": "offers its settings as a file",
+  "only": "0.38.0 Home health: Parked and kept"
+ },
+ {
+  "name": "rc13 what Undo says of a part deletion is lost (0.38.0rc13)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        kept = this._keep(rec, { label, text: e && e.code",
+  "replace": "        const kept = this._keep(rec, { label, text: e && e.code",
+  "suite": "board-regress",
+  "expect": "says what of an item",
+  "only": "0\\.36\\.11 a function deleted"
+ },
+ {
+  "name": "rc13 made again in part is forgotten (0.38.0rc13)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            if not ok and made:\n",
+  "replace": "            if ok and made:\n",
+  "suite": "backend",
+  "expect": "test_made_again_in_part_is_remembered"
+ },
+ {
+  "name": "rc13 the slow look is started from a worker thread (0.38.0rc13)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "async_listen_once(EVENT_HOMEASSISTANT_STARTED, started)",
+  "replace": "async_listen_once(EVENT_HOMEASSISTANT_STARTED, lambda _e: self.slow_soon(SOON_SECONDS))",
+  "suite": "backend",
+  "expect": "test_the_first_slow_look_when_home_assistant_starts"
  }
 ]
