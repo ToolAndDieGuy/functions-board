@@ -22,7 +22,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, label_registry as lr
 
 from .const import DOMAIN, EXTRA_CHOICES, MAX_VERSION_TEXT
-from .entities import asker, failed_text, go_back_function, pause_function, snapshot
+from .entities import FN_PREFIX, asker, failed_text, go_back_function, pause_function, snapshot
 
 MAKE_ACTIVE = "make_version_active"
 SAVE = "save_version"
@@ -32,9 +32,13 @@ RESUME = "resume"
 GO_BACK = "go_back"
 
 TEXT = vol.All(cv.string, vol.Length(max=MAX_VERSION_TEXT))
+TARGET_KEYS = ("entity_id", "device_id", "area_id", "floor_id", "label_id")
 MAKE_ACTIVE_SCHEMA = vol.Schema(
     {
-        vol.Required("function"): cv.string,
+        # (rc22) the function: the form's target (its Version entity, whose options the form lists as the versions
+        # to choose from; or its device), or as ever its label's id or its name
+        vol.Optional("function"): cv.string,
+        **{vol.Optional(k): vol.All(cv.ensure_list, [cv.string]) for k in TARGET_KEYS},
         vol.Required("version"): cv.string,
         # ("as_set", the form's own first choice: the function's own setting, as when it is left out)
         vol.Optional("not_in_version"): vol.In((*EXTRA_CHOICES, "as_set")),
@@ -192,9 +196,53 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
     # (rc4) asked while Home Assistant starts (an automation triggered by its start): once it has started
     await board.switch.started()
     await asker(hass, call.context)  # (rc13, an audit: M14) who may, before anything is said of what there is
-    label = function_of(hass, board, data["function"])
-    version = version_of(board, label, data["version"])
-    return await _switch_to(call, board, label, version, data)
+    label = targeted(hass, board, data)
+    version = None
+    if label is not None:
+        # what the form lists is the Version entity's options: each is the version it stands for there (of two kept
+        # under one name, the one whose id's start it shows)
+        view = board.hub.views.get(label) if board.hub is not None else None
+        vid = (view.options if view is not None else {}).get(data["version"].strip())
+        version = next((v for v in board.versions.list(label) if v["id"] == vid), None) if vid else None
+        if data.get("function") and function_of(hass, board, data["function"]) != label:
+            raise ServiceValidationError("The function given and the entity picked are two different functions: give one of them")
+    elif data.get("function"):
+        label = function_of(hass, board, data["function"])
+    else:
+        raise ServiceValidationError("Which function? Pick its Version entity, or give the function")
+    return await _switch_to(call, board, label, version or version_of(board, label, data["version"]), data)
+
+
+def targeted(hass: HomeAssistant, board: Any, data: Any) -> str | None:
+    """(rc22) The function an action's target stands for: a function's own entity (its Version, or any other of its
+    device's) or its device. None: no target. Anything else (an area, a label, two functions, something that isn't a
+    function's) is refused: a version is one function's."""
+    from homeassistant.helpers import device_registry as dr, entity_registry as er  # noqa: PLC0415
+
+    if not any(data.get(k) for k in TARGET_KEYS):
+        return None
+    if any(data.get(k) for k in ("area_id", "floor_id", "label_id")):
+        raise ServiceValidationError("Pick one function's Version entity (or its device), not an area, a floor or a label")
+    ents, devs, found = er.async_get(hass), dr.async_get(hass), set()
+    for eid in data.get("entity_id") or []:
+        e = ents.async_get(eid)
+        dev = devs.async_get(e.device_id) if e is not None and e.platform == DOMAIN and e.device_id else None
+        found.add(_fn_of_device(dev))
+    for did in data.get("device_id") or []:
+        found.add(_fn_of_device(devs.async_get(did)))
+    if None in found or len(found) != 1:
+        raise ServiceValidationError("Pick one function's Version entity (or its device): what was picked isn't one function's")
+    label = found.pop()
+    if label not in board.reader.functions():
+        raise ServiceValidationError("That function isn't on the board any more: nothing was changed")
+    return label
+
+
+def _fn_of_device(dev: Any) -> str | None:
+    for dom, ident in (dev.identifiers if dev is not None else ()):
+        if dom == DOMAIN and ident.startswith(FN_PREFIX):
+            return ident[len(FN_PREFIX):]
+    return None
 
 
 async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[str, Any], data: Any) -> dict[str, Any]:

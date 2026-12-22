@@ -144,6 +144,12 @@
   },
   "services": {
     "make_version_active": {
+      "sections": {
+        "by_label": {
+          "name": "Without its Version entity",
+          "description": "For a home with the board's entities turned off: give the function by its label instead of picking its Version entity."
+        }
+      },
       "name": "Make a version active",
       "description": "Makes a function as one of its saved versions has it, as the board's Make active does: whole, or refused with nothing changed. What it is now is saved first when it isn't a saved version, and a snapshot of the whole home is taken first.",
       "fields": {
@@ -153,7 +159,7 @@
         },
         "version": {
           "name": "Version",
-          "description": "The version's name. (Or its ID: the function's Version entity lists them as version_ids.)"
+          "description": "Pick the function's Version entity above, then one of its saved versions here. (In YAML: its name or its ID.)"
         },
         "not_in_version": {
           "name": "What the version doesn't have",

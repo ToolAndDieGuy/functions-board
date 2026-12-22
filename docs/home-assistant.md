@@ -300,9 +300,16 @@ to use it.
 
 `functions_board.make_version_active`
 
+In the action's editor, pick the function's **Version** entity as the target, then choose one of its saved versions
+from the list under **Version**: nothing to type. (The function's device works as the target too.) The list is the
+Version entity's own options, so in Organize only it holds just the version the function is on. With the board's
+entities turned off there is no Version entity to pick: open **Without its Version entity** and give the function by
+its label, and type the version's name. In YAML either way works, as it always has: a target, or `function`.
+
 | Field | |
 |---|---|
-| `function` | The function: pick its label in the action's editor (that gives its ID), or write its label's ID or its name. A label's ID is always that label's function, even when another function is named the same as it (a function renamed keeps its label's first ID); a label that isn't a function on the board, such as one hidden from it, is refused and nothing changes. Text written the way an ID is (lowercase letters, digits and underscores) is only ever an ID: one deleted is refused, never read as a name. Write a name with its capitals or spaces as it shows. |
+| target | The function's Version entity (or its device). An area, a label, two functions or anything that isn't one function's is refused. |
+| `function` | In place of a target. The function: pick its label in the action's editor (that gives its ID), or write its label's ID or its name. A label's ID is always that label's function, even when another function is named the same as it (a function renamed keeps its label's first ID); a label that isn't a function on the board, such as one hidden from it, is refused and nothing changes. Text written the way an ID is (lowercase letters, digits and underscores) is only ever an ID: one deleted is refused, never read as a name. Write a name with its capitals or spaces as it shows. |
 | `version` | The version, by ID or by name. An ID is always that version, and 32 letters and digits are only ever an ID (one deleted is refused; no version can be named so); a name is the version named so now (see [Version](#version)). Two kept under one name from before that rule: give the ID. |
 | `not_in_version` | What to do with what's in the function now and not in the version: `park`, `leave` (take it out of the function and leave it as it is) or `delete` (a copy is kept). Left out, or `as_set` (the form's first choice), the function's own setting. |
 | `on_off_only` | Only turn its automations on and off as the version has them, and change nothing else: no auto-save, no snapshot of what's written, and the version isn't noted as active. An automation parked, taken out of the function, turned off in the registry, gone or unavailable is left as it is and listed. Allowed in Organize only. |
