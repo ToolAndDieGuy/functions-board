@@ -1,31 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.38.0rc16 (2026-12-22)
 
 ### Added
 
 - Before you make a version active, the board says which automations it has off that may come on for a moment first.
 - A copy that could only be made again in part says so in Home health, and **Finish making it** does what is left. What
   wasn't done is listed with why, in place of a few names.
-
-### Fixed
-
-- **An automation made again only in part stays off.** If Home Assistant refused its config or its labels half way, an
-  automation meant for a paused function could come on in the function it was in before, or in none. It stays off now
-  until it is finished or you turn it on, through a restart too, and the message says so.
-- **Make it again never goes over an automation the copy didn't make.** One another version had made, whose config
-  happened to look like a copy half made again, could be overwritten and turned on.
-- Finishing a copy keeps what you changed on it meanwhile: its name, icon, area, labels and category.
-- The dry run lists an automation that is on for a moment as it is enabled again, and tells two automations of one name
-  apart when they are there, not only when they are made again.
-- A version is no longer refused during a pause for an automation that was only renamed: Home Assistant loads nothing
-  when its config is the one it runs.
-- Undo leaves an automation alone that was deleted and made again since.
-
-## 0.38.0rc15 (2026-12-22)
-
-### Added
-
 - The Pause switch's `not_switched` attribute lists the automations Home Assistant was asked to switch and didn't: what
   each should be, why it isn't, and whether it is asked again by itself.
 - The dry run of making a version active says which automations the version has off that come on for a moment first,
@@ -229,6 +210,17 @@
 
 ### Fixed
 
+- **An automation made again only in part stays off.** If Home Assistant refused its config or its labels half way, an
+  automation meant for a paused function could come on in the function it was in before, or in none. It stays off now
+  until it is finished or you turn it on, through a restart too, and the message says so.
+- **Make it again never goes over an automation the copy didn't make.** One another version had made, whose config
+  happened to look like a copy half made again, could be overwritten and turned on.
+- Finishing a copy keeps what you changed on it meanwhile: its name, icon, area, labels and category.
+- The dry run lists an automation that is on for a moment as it is enabled again, and tells two automations of one name
+  apart when they are there, not only when they are made again.
+- A version is no longer refused during a pause for an automation that was only renamed: Home Assistant loads nothing
+  when its config is the one it runs.
+- Undo leaves an automation alone that was deleted and made again since.
 - **A deleted automation made again during a pause never comes on for a moment.** Home Assistant gives one made again
   the labels it had, which wasn't counted: a snapshot's Put back of its config without its settings, or a version of
   another function that has it too, could have it run once while its function was paused.
