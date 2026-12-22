@@ -16,7 +16,9 @@ replayed: Undo lets go of the hold it took (by its token) and reconciles.
 
 (rc14) Two boundaries. Home Assistant turns an automation on by itself as it loads it, whoever wrote its config, so
 the gateway asks `may_load()` before every automation config it saves and every automation it enables: one that would
-come on while a pause holds it is refused, or, made anew, is made off. And a pass is home-wide, while whoever asked
+come on while a pause holds it is refused, or, made anew, is made off. (rc15) `loading()` is that rule, and a switch's
+refusals and dry run ask it too. Whose one made again is counts from before it is there: Home Assistant remembers the
+labels it had when it was deleted, and gives them back the moment it is made (`Reader.remembered`). And a pass is home-wide, while whoever asked
 for something is answered about that only: `reconcile(context, about)` takes whom it is about, and what else it does,
 fails at or tries again is its own (each automation is tried again on its own count, at its own time).
 
@@ -119,6 +121,7 @@ class Pause:
         # registry id → {on: what it was asked to be, n: how often it wasn't, due: when it is asked again (None: no
         # more, till something else happens to it)}
         self._tries: dict[str, dict[str, Any]] = {}
+        self._said: dict[str, Any] = {}  # (as it was last told)
         # the function whose pause a person is ending with what is being carried out (Make active from the board)
         self._ending: str | None = None
         gateway.loads = self
@@ -363,7 +366,7 @@ class Pause:
                 else:
                     t = self._tries.get(r["id"])
                     n = t["n"] + 1 if t is not None and t["on"] is want else 1
-                    self._tries[r["id"]] = {"on": want, "n": n, "due": clock + RETRY_SECONDS if n <= RETRIES else None}
+                    self._tries[r["id"]] = {"on": want, "n": n, "due": clock + RETRY_SECONDS if n <= RETRIES else None, "why": whys.get(r["id"])}
                 if mine_only is not None and r["id"] not in mine_only:
                     continue
                 (out["on" if want else "off"] if done else out["failed"]).append(r["entity_id"])
@@ -398,6 +401,10 @@ class Pause:
             self.soon(max(0.0, min(dues) - self.hass.loop.time()))
         if save:
             self._save()
+        # (what wasn't switched is no fact that is kept, and the Pause switch says it)
+        if (said := {rid: (t["on"], t["due"] is None, t["why"]) for rid, t in self._tries.items()}) != self._said:
+            self._said = said
+            self._board().notify(self.hass, {"what": "pause"})
         return out
 
     def _held_label(self, e: er.RegistryEntry) -> bool:
@@ -539,27 +546,51 @@ class Pause:
         by = ", ".join(self.reader.name_of_label(f) for f in held)
         return Refused("held_load", f"{name} would come on as Home Assistant loads it while {by} is paused: resume {by} first")
 
-    async def may_load(self, key: str, cfg: Any, joins: Iterable[str] = (), off: bool = False) -> str:
-        """An automation's config is about to be saved: may Home Assistant load it? joins: labels it is about to have; off:
-        it is to be off once it is there (it was when it was deleted, or the version has it off).
-        "as it is": yes (nothing holds it, or it comes up off, or as it was, which is off). "off": it is made anew and
-        would come on by default: it is to be made off first (`born`). Refused: its own config says to come on."""
+    def _whose(self, key: str) -> tuple[er.RegistryEntry | None, set[str], bool]:
+        """(rc15) An automation by the id its config is under, there or about to be made: its registry entry if it has
+        one, the labels it has or will be given back, and whether no pause turns it off (disabled, or on by hand)."""
         reg = er.async_get(self.hass)
         eid = reg.async_get_entity_id("automation", "automation", str(key))
-        e = reg.async_get(eid) if eid else None
-        if e is not None and (e.disabled_by is not None or e.id in self.data["exempt"]):
-            return "as it is"
-        held = self._would_hold({*joins, *(e.labels if e is not None else ())})
-        if not held and not off:
-            return "as it is"
-        run = await self.reader.filled(cfg)
-        if loads_on(run) is not False:
-            if not held:
-                return "as it is"  # (its own config says to: it is turned off once it is there)
-            raise self._refuse_load(str((cfg or {}).get("alias") or key) if isinstance(cfg, dict) else str(key), held)
-        if run.get("initial_state") is not None or (eid is not None and self.hass.states.get(eid) is not None):
-            return "as it is"
-        return "off"
+        if eid and (e := reg.async_get(eid)) is not None:
+            return e, set(e.labels), e.disabled_by is not None or e.id in self.data["exempt"]
+        if (kept := self.reader.remembered("automation", key)) is None:
+            return None, set(self.held()), False  # (it can't be told whose it was: anyone's who is paused)
+        return None, *kept
+
+    def holders(self, key: str, joins: Iterable[str] = (), ending: str | None = None) -> list[str]:
+        """(rc15) The paused functions that hold it, or will as soon as it is made."""
+        _e, has, free = self._whose(key)
+        return [] if free else [f for f in self.held() if f != ending and (f in has or f in set(joins))]
+
+    def loading(self, key: str, run: Any, joins: Iterable[str] = (), *, off: bool = False, ending: str | None = None) -> dict[str, Any]:
+        """(rc15) The one rule for an automation about to be saved under this id, asked before a switch (its refusals and
+        its dry run) and again by the gateway as it saves. run: its config, a blueprint's filled in; joins: labels it is
+        about to have; off: it is to be off once it is there; ending: a function whose pause ends with this.
+        → {how, why, held_by, brief}. how:
+          "as it is": nothing holds it, or it comes up off, or as it was, which is off
+          "off": it is made anew and would come on by default, so it is made off first (`born`)
+          "refused": a pause holds it and its own config says to come on (why: initial_state), or may (unreadable)
+        brief: it is to be off, nothing holds it, and its own config has it come on first, for a moment."""
+        fine = {"how": "as it is", "why": None, "held_by": [], "brief": False}
+        e, _has, free = self._whose(key)
+        if free:
+            return fine
+        held = self.holders(key, joins, ending)
+        if (on := loads_on(run)) is not False:
+            if held:
+                return {**fine, "how": "refused", "why": "initial_state" if on else "unreadable", "held_by": held}
+            return {**fine, "brief": off and on is True}
+        if not (off or held) or run.get("initial_state") is not None or (e is not None and self.hass.states.get(e.entity_id) is not None):
+            return fine
+        return {**fine, "how": "off"}
+
+    async def may_load(self, key: str, cfg: Any, joins: Iterable[str] = (), off: bool = False) -> str:
+        """An automation's config is about to be saved: may Home Assistant load it? → "as it is" or "off" (`loading`),
+        or Refused."""
+        res = self.loading(key, await self.reader.filled(cfg), joins, off=off, ending=self._ending)
+        if res["how"] == "refused":
+            raise self._refuse_load(str((cfg or {}).get("alias") or key) if isinstance(cfg, dict) else str(key), res["held_by"])
+        return res["how"]
 
     async def born(self, key: str, off: bool = False) -> None:
         """One made off is there (or isn't, in time: its config is saved all the same): it comes on, as a new one does,
@@ -667,35 +698,44 @@ class Pause:
                     out["elsewhere"][eid] = r["masked_by"][0]
         return out
 
-    def load_risks(self, label: str, *, attended: bool, written: dict[str, Any], made: dict[str, Any], enabled: list[str]) -> list[dict[str, Any]]:
-        """Which automations a switch would have Home Assistant load turned on while a pause holds them off
-        (R9-02, R10-01, R10-02): the switch is refused before its first write if any. A held automation may be
-        written only when it is known to load off.
-          written: {live entity id: the config to be written}; made: {name: config} of automations to be made (again),
-          which will be this function's ((rc14) one whose config doesn't say to come on is made off, so it is no risk); enabled: live entity ids to be enabled in the registry.
-        → [{name, entity_id, why: enabled | initial_state | unreadable, held_by: [function label]}]"""
+    def load_risks(self, label: str, *, attended: bool, saves: list[dict[str, Any]], enabled: list[str]) -> dict[str, list[Any]]:
+        """Which automations a switch would have Home Assistant load turned on while a pause holds them off (R9-02,
+        R10-01, R10-02): the switch is refused before its first write if any.
+          saves: [{key: the id its config is under, name, cfg: filled in, off: the version has it off}], what is written
+          over and what is made (again) alike, all of which will be this function's; (rc15) each by its id, so two of
+          one name are two; enabled: live entity ids to be enabled in the registry.
+        → {risks: [{name, why: enabled | initial_state | unreadable, held_by: [function label]}],
+        brief: [name] of those the version has off that come on for a moment, as their own config says}"""
         reg = er.async_get(self.hass)
-        own = [] if attended else ([label] if self.holds(label) else [])
-        out: list[dict[str, Any]] = []
-        for name, cfg in made.items():
-            on = loads_on(cfg)
-            if own and on is not False:
-                out.append({"name": name, "entity_id": None, "why": "initial_state" if on else "unreadable", "held_by": own})
-        for eid in dict.fromkeys([*enabled, *written]):
+        ending = label if attended else None
+        risks: list[dict[str, Any]] = []
+        keys = set()
+        for eid in dict.fromkeys(enabled):
             e = reg.async_get(eid)
-            if e is None or e.domain != "automation":
+            if e is None or e.domain != "automation" or e.id in self.data["exempt"]:
                 continue
+            keys.add(str(e.unique_id))
             # (by its labels: one disabled is held once it is enabled)
-            held = [*own, *(f for f in self.held() if f in e.labels and f != label)]
-            if not held or e.id in self.data["exempt"]:
+            if held := [f for f in self.held() if f != ending and (f in e.labels or f == label)]:
+                risks.append({"name": self.reader.name_of(eid), "why": "enabled", "held_by": held})
+        brief = []
+        for x in saves:
+            if str(x["key"]) in keys:
                 continue
-            why = "enabled" if eid in enabled else None
-            if why is None:
-                on = loads_on(written[eid])
-                why = "initial_state" if on else "unreadable" if on is None else None
-            if why:
-                out.append({"name": self.reader.name_of(eid), "entity_id": eid, "why": why, "held_by": held})
-        return out
+            res = self.loading(x["key"], x["cfg"], [label], off=x["off"], ending=ending)
+            if res["how"] == "refused":
+                risks.append({"name": x["name"], "why": res["why"], "held_by": res["held_by"]})
+            elif res["brief"]:
+                brief.append(x["name"])
+        return {"risks": risks, "brief": brief}
+
+    def unswitched(self, label: str) -> list[dict[str, Any]]:
+        """(rc15) The function's automations Home Assistant was asked to switch and didn't: what each should be, why it
+        isn't, and whether it is asked again by itself (else with the next change anywhere, or when asked)."""
+        return [
+            {"entity_id": e.entity_id, "to": "on" if t["on"] else "off", "why": t.get("why"), "again": t["due"] is not None}
+            for e in self.members(label) if (t := self._tries.get(e.id)) is not None
+        ]
 
     # ---------- the board's Undo and Redo
 

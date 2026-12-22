@@ -429,6 +429,8 @@ async def test_paused_unavailable(hass, tmp_path):
     # (rc8, R7-07: said as waiting, apart from what was asked and didn't switch)
     assert A in result["waiting"] and A not in result["not"] and h.switch.holds(h.label) == [], result
     # (rc11) nothing is held for it: back, it goes to what is wanted by itself
+    await soon(h)
+    assert h.board.pause._later is None
     hass.states.async_set(A, "off")
     await soon(h)
     assert h.reader.is_on(A)

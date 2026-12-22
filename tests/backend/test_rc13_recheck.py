@@ -155,12 +155,16 @@ async def test_made_again_into_a_pause(hass, tmp_path, initial):
     assert h.reader.is_on(B)
 
 
-async def test_a_version_makes_one_again_off_while_paused(hass, tmp_path):
+@pytest.mark.parametrize("forgot", [False, True])
+async def test_a_version_makes_one_again_off_while_paused(hass, tmp_path, forgot):
+    """forgot (rc15): Home Assistant no longer remembers whose it was, so only the version says."""
     h = await _home(hass, tmp_path)
     await _event_auto(h)
     v = await h.switch.save(h.label, "Day")
     await h.switch.delete_item(B, cause="item", label=h.label)
     await settle(hass)
+    if forgot:
+        h.reg.deleted_entities.clear()
     await h.switch.pause(h.label, hold="maintenance")
     states, seen = _watch(hass, B)
     dry = await _apply(h, v["id"], dry_run=True)

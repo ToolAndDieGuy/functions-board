@@ -378,6 +378,12 @@ class Gateway:
             if await self.loads.may_load(key, cfg, joins, off) == "off":
                 await self._config_save(dom, key, {**cfg, "initial_state": False})
                 await self.loads.born(key, off)
+                try:
+                    await self._config_save(dom, key, cfg)
+                except Refused as err:
+                    # (rc15) it is there, and off; what's left is said (trying again does it)
+                    raise Refused(err.code, f"It was made, turned off, but its own config isn't saved yet (it has initial_state: false in its place): {err}") from err
+                return
         await self._config_save(dom, key, cfg)
 
     async def _config_save(self, dom: str, key: str, cfg: dict[str, Any]) -> None:

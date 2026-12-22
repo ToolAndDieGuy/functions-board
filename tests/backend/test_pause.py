@@ -220,7 +220,7 @@ async def test_a_config_that_cant_be_read_is_refused(hass, tmp_path):
     """What can't be told is treated as loading on (a blueprint that is gone, a value Home Assistant refuses)."""
     h = await _home(hass, tmp_path)
     p = h.board.pause
-    ask = lambda cfg: [r["why"] for r in p.load_risks(h.label, attended=False, written={A: cfg}, made={}, enabled=[])]  # noqa: E731
+    ask = lambda cfg: [r["why"] for r in p.load_risks(h.label, attended=False, saves=[{"key": "a1", "name": "x", "cfg": cfg, "off": False}], enabled=[])["risks"]]  # noqa: E731
     assert ask({"initial_state": True}) == []
     await h.switch.pause(h.label, hold="m")
     assert ask({"initial_state": "maybe"}) == ask(None) == ["unreadable"] and ask({"initial_state": True}) == ["initial_state"] and ask({}) == []
@@ -283,3 +283,28 @@ async def test_an_old_undo_never_ends_a_pause_taken_again_since(hass, tmp_path):
     await h.switch.board_onoff_back(r["op"], "undo")
     await settle(hass)
     assert h.board.pause.holds(h.label) == [PERSON] and h.reader.is_on(A) is False
+
+
+async def test_a_hold_on_a_label_gone_meanwhile_is_let_go(hass, tmp_path):
+    """(rc15) A label deleted while the integration wasn't there to hear it: nothing of its pause is kept."""
+    h = await _home(hass, tmp_path)
+    h.board.pause.data["holds"]["gone_since"] = {"m": {"token": "t", "at": 0, "by": ""}}
+    await h.board.pause._reconcile_alone()
+    assert h.board.pause.data["holds"] == {}
+
+
+async def test_a_version_decides_for_one_unavailable(hass, tmp_path):
+    """(rc15) Asked to be on while it was unavailable, then a version (on and off only) says off: off is what it is once
+    it's back, not what was wanted before."""
+    h = await _home(hass, tmp_path)
+    await h.gw.action("automation", "turn_off", {"entity_id": B})
+    night = await h.switch.save(h.label, "Night")
+    await h.gw.action("automation", "turn_on", {"entity_id": B})
+    await h.switch.pause(h.label)
+    hass.states.async_set(B, "unavailable")
+    assert B in (await h.switch.resume(h.label))["waiting"]
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, "functions_board", "make_version_active", {"function": h.label, "version": night["id"], "on_off_only": True}, response=True)
+    hass.states.async_set(B, "off")
+    await soon(h)
+    assert h.reader.is_on(B) is False and h.board.pause.data["wants"] == {}

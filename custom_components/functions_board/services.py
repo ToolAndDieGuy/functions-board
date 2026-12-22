@@ -90,23 +90,27 @@ def function_of(hass: HomeAssistant, board: Any, asked: str, *, also: list[str] 
     raise ServiceValidationError(f'There is no function "{asked}"')
 
 
-def on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[str] | None = None) -> dict[str, Any]:
+def on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """(rc11) A dry run's on and off, from the plan the switch is carried out with (pause.preview): what would be
     turned on and off now, what would wait for this function's Resume, and what another function's pause holds.
-    ons: {entity id as it is now: on}; again: what would be made again (nothing is there yet, so by its name only).
+    ons: {entity id as it is now: on}; again: what would be made again (nothing is there yet: switching.would_decide).
     An entity id is given beside each name where one name could be two automations'."""
     pv = board.pause.preview(label, ons, attended=False)
     name = board.reader.name_of
     far = pv["elsewhere"]
-    names = {f: set(w.get(f) or []) for f in ("turn_on", "turn_off")}
+    new = again or []
+    wait = [x for x in new if x["on"] and label in x["held_by"]]
+    away = [x for x in new if x["on"] and x["held_by"] and label not in x["held_by"]]
     out = {
         **w,
-        **{f: [name(x) for x in pv[f]] + [n for n in again or [] if n in names[f]] for f in ("turn_on", "turn_off")},
-        "held_elsewhere": [{"name": name(x), "entity_id": x, "function": board.reader.name_of_label(f)} for x, f in far.items()],
+        "turn_on": [name(x) for x in pv["turn_on"]] + [x["name"] for x in new if x["on"] and not x["held_by"]],
+        "turn_off": [name(x) for x in pv["turn_off"]] + [x["name"] for x in new if not x["on"]],
+        "held_elsewhere": [{"name": name(x), "entity_id": x, "function": board.reader.name_of_label(f)} for x, f in far.items()]
+        + [{"name": x["name"], "entity_id": x["entity_id"], "function": board.reader.name_of_label(x["held_by"][0])} for x in away],
     }
     if pv["paused_by"]:
         mine = [x for x in pv["waits"] if x not in far]
-        out.update(wait_for_resume=[name(x) for x in mine], wait_for_resume_ids=mine, paused_by=board.switch.hold_names(pv["paused_by"]))
+        out.update(wait_for_resume=[name(x) for x in mine] + [x["name"] for x in wait], wait_for_resume_ids=[*mine, *(x["entity_id"] for x in wait)], paused_by=board.switch.hold_names(pv["paused_by"]))
     return out
 
 
@@ -139,17 +143,17 @@ def _eid(x: Any) -> str | None:
     return k if isinstance(k, str) and "." in k and not k.startswith("device:") else None
 
 
-WOULD_KEYS = ("write", "make_again", "put_back_in", "turn_on", "wait_for_resume", "turn_off", "set_values", "registry_settings", "not_in_version", "park", "take_out", "delete", "only_leaves", "set_up_in_yaml")
+WOULD_KEYS = ("write", "make_again", "put_back_in", "turn_on", "wait_for_resume", "turn_off", "set_values", "registry_settings", "not_in_version", "park", "take_out", "delete", "only_leaves", "set_up_in_yaml", "on_for_a_moment")
 
 
-def would(plan: dict[str, Any], extra: str | None = None) -> dict[str, Any]:
+def would(plan: dict[str, Any], called: Any, extra: str | None = None, brief: list[str] | None = None) -> dict[str, Any]:
     """What a switch would do, by name. What the version doesn't have is split as it would be carried out (rc2,
     R13): by the choice asked (else the function's own), what can't come back whole from a copy parked instead of
-    deleted, what isn't an automation, script, scene or helper only leaving, and what is shared only leaving."""
-    names = plan["names"]
+    deleted, what isn't an automation, script, scene or helper only leaving, and what is shared only leaving.
+    called: (plan, piece) → what to call it; brief (rc15): what the version has off and comes on first for a moment."""
 
     def say(keys: Any) -> list[str]:
-        return [str(names.get(k, k)) for k in keys]
+        return [called(plan, k) for k in keys]
 
     default = extra if extra in EXTRA_CHOICES else plan["extra_default"]
     split: dict[str, list[str]] = {"park": [], "leave": [], "delete": []}
@@ -173,6 +177,8 @@ def would(plan: dict[str, Any], extra: str | None = None) -> dict[str, Any]:
         "delete": say(split["delete"]),
         "only_leaves": say([x["k"] for x in plan["shared"]]),
         "set_up_in_yaml": say(plan["yaml"]),
+        # (rc15) their own config says to come on whenever Home Assistant loads them, and this has it loaded
+        "on_for_a_moment": brief or [],
     }
 
 
@@ -212,12 +218,13 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
         # automatic save and for the copies of what it would delete
         no = await board.switch.preflight(label, plan, extra=data.get("not_in_version"), by=by, attended=False)
         ons, again = await board.switch.would_decide(label, plan)
+        brief = (await board.switch.load_risks(label, plan, False))["brief"]
         refused = [board.switch.refusal_text(plan, plan["refuse"])] if plan["refuse"] else []
         if no is not None:
             refused.append(str(no))
         return {
             **which,
-            "would": on_and_off(board, label, would(plan, data.get("not_in_version")), ons, [str(plan["names"].get(k) or k) for k in again]),
+            "would": on_and_off(board, label, would(plan, board.switch.called, data.get("not_in_version"), brief), ons, again),
             "auto_save": f'Auto-save {plan["auto_n"]}, before "{version["name"]}"' if plan.get("auto_n") else None,
             "refused": "; ".join(refused) or None,
             "nodered_flows": ((plan.get("warn") or {}).get("nodered") or {}).get("flows") or [],

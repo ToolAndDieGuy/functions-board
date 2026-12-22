@@ -153,6 +153,7 @@ class View:
     held: list[str] = field(default_factory=list)
     # (rc8, R7-06) who holds the pause, in words: a person, and the automations with a hold of their own
     held_by: list[str] = field(default_factory=list)
+    unswitched: list[dict[str, Any]] = field(default_factory=list)  # (rc15) asked for, and not done by Home Assistant
     holding: bool = False
     unavailable: int = 0
     mode: str | None = None
@@ -371,6 +372,7 @@ class Hub:
         # (rc11) paused is one fact, the function has a hold (pause.py); held: what waits to come on
         pv = self._board().pause.view(label)
         v.holding, v.held, v.held_by = pv["paused"], pv["waiting"], self.switch.hold_names(pv["holds"])
+        v.unswitched = self._board().pause.unswitched(label)
         v.unavailable = sum(1 for x in now.values() if x is None)
         v.mode = self._board().mode
         v.status = status_of(now, v.ref_on, v.holding)
