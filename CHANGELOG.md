@@ -1,36 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-
-- **Nothing the integration puts back comes on during a pause.** An automation whose config says to come on
-  (`initial_state` true) is left out of a snapshot's Put back, and isn't made again from its copy, while a pause holds
-  it: the function to resume first is named, and the copy stays. Any other automation made again during a pause is made
-  off and comes on when the pause ends (so a version that makes one again is no longer refused for that).
-- A paused function can't be hidden from the board. One hidden some other way can still be resumed, by the `resume`
-  action and by the blueprint that paused it.
-- Turned off in Home Assistant (not deleted), the integration changes nothing: its actions are refused, Pause and saving a
-  version too.
-- The docs say that a version of an automation set up in YAML holds the values of its secrets as plain text.
-
-### Fixed
-
-- Upgrading with a pause from before 0.38.0rc11: an automation it had turned off that is gone since is left out. Before,
-  another automation given its entity ID could be turned on.
-- An automation deleted while its function was paused, and brought back with Undo, comes on again with the rest.
-- An automation made again that is to be off (its version has it off, or it was off when it was deleted long ago) no longer
-  comes on for a moment first.
-- An automation of another function that couldn't be switched no longer makes a version fail, or shows up in its result.
-  Each automation that wasn't switched is asked again on its own count.
-- A version saved before 0.38.0rc13 with one automation that isn't loaded no longer loses what is known of its others:
-  one made from a blueprint isn't turned into a plain automation because of it.
-- A switch of one function no longer takes another's label off an automation they share, or parks it, while that other
-  function is hidden from the board.
-- Undo of a Resume never holds a function by more than it has room for: it is refused, with nothing changed. Undo and Redo
-  of what was done to a function end when its label is deleted.
-
-## 0.38.0rc13 (2026-12-21)
+## 0.38.0rc14 (2026-12-21)
 
 ### Added
 
@@ -112,6 +82,15 @@
 
 ### Changed
 
+- **Nothing the integration puts back comes on during a pause.** An automation whose config says to come on
+  (`initial_state` true) is left out of a snapshot's Put back, and isn't made again from its copy, while a pause holds
+  it: the function to resume first is named, and the copy stays. Any other automation made again during a pause is made
+  off and comes on when the pause ends (so a version that makes one again is no longer refused for that).
+- A paused function can't be hidden from the board. One hidden some other way can still be resumed, by the `resume`
+  action and by the blueprint that paused it.
+- Turned off in Home Assistant (not deleted), the integration changes nothing: its actions are refused, Pause and saving a
+  version too.
+- The docs say that a version of an automation set up in YAML holds the values of its secrets as plain text.
 - **A pause is one thing, kept in one place.** Who pauses a function, and what should be on once nobody does, are now
   the integration's own few facts; everything else is worked out from them, by one part that switches automations.
   Before, a pause was a list of automations that each action edited in its own way, and the ways disagreed in rare
@@ -132,7 +111,7 @@
 - A pause in effect is carried over from the version before. Going back to an older pre-release loses a pause taken
   since: resume first.
 - **A whole switch that would load an automation turned on while the function is paused is refused**, from Home
-  Assistant, before anything is written (one made again, a config with `initial_state: true`, one switched back on in
+  Assistant, before anything is written (a config with `initial_state: true`, one switched back on in
   Home Assistant's settings): it could run before being turned off again. Resume first, or make the version active
   from the board. Its dry run says so.
 - **One automation in two functions** isn't turned on by one function's version, Resume or Undo while the other's
@@ -221,6 +200,19 @@
 
 ### Fixed
 
+- Upgrading with a pause from before 0.38.0rc11: an automation it had turned off that is gone since is left out. Before,
+  another automation given its entity ID could be turned on.
+- An automation deleted while its function was paused, and brought back with Undo, comes on again with the rest.
+- An automation made again that is to be off (its version has it off, or it was off when it was deleted long ago) no longer
+  comes on for a moment first.
+- An automation of another function that couldn't be switched no longer makes a version fail, or shows up in its result.
+  Each automation that wasn't switched is asked again on its own count.
+- A version saved before 0.38.0rc13 with one automation that isn't loaded no longer loses what is known of its others:
+  one made from a blueprint isn't turned into a plain automation because of it.
+- A switch of one function no longer takes another's label off an automation they share, or parks it, while that other
+  function is hidden from the board.
+- Undo of a Resume never holds a function by more than it has room for: it is refused, with nothing changed. Undo and Redo
+  of what was done to a function end when its label is deleted.
 - **A version keeps an automation or script made from a blueprint as that blueprint and its inputs.** Before, it kept
   the steps the blueprint filled in to, so making the version active left a plain automation, no longer made from its
   blueprint. Versions saved before are given their inputs back where they can be told (the automation still has them);

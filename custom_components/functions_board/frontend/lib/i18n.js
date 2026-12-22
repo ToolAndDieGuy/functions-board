@@ -1,4 +1,4 @@
-export const VERSION = '0.38.0rc13';
+export const VERSION = '0.38.0rc14';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
