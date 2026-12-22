@@ -1,41 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- **A version keeps an automation or script made from a blueprint as that blueprint and its inputs.** Before, it kept
-  the steps the blueprint filled in to, so making the version active left a plain automation, no longer made from its
-  blueprint. Versions saved before are given their inputs back where they can be told (the automation still has them);
-  where they can't, the review says so, and a request from Home Assistant is refused. Compare names the inputs that
-  differ. A copy kept of one set up in YAML keeps its blueprint too.
-- Home health no longer lists every blueprint as unused.
-- **Everything a second outside audit found that was a fault.** The ones that could lose or change something:
-  - Deleted with its data and added back before a restart, the integration kept what was saved on the board in memory
-    only: gone at the next restart.
-  - A helper used only as `states.input_boolean.x.state`, by an automation turned off in Settings, by a YAML template
-    with no ID, or through `entity_id: all` could be taken for one nobody uses, and parked or deleted with a switch.
-  - Delete on a parked piece looks again once it is its turn: one put back in its function meanwhile isn't deleted. A
-    parked helper set up through a form can be deleted too.
-  - Made again only in part, a deleted piece can be tried again: it goes on with what it made.
-  - A function whose label was deleted in Home Assistant is refused by the actions.
-  - The Labels page never merges a label into a function's parking label.
-- The device's entities are looked at soon after Home Assistant has started (an error in the log, and the first slow
-  look left out, at every start).
-- A version whose automation is written with the older keys (`trigger`, `action`) is no longer said not to have been made.
-- The anonymised diagnostics file leaves out a version's name in "saved before", what a text helper holds even when it is
-  only digits, the states saved checks hold, and more kinds of credentials. A lock's user codes are never listed among
-  a Z-Wave device's values.
-- **Tell me when a switch fails** no longer logs an error when what it watches is deleted or it is run by hand: import
-  the blueprint again to have it.
-- Someone who may not use the actions is told only that, before anything is said of the function or its versions.
-- A kept helper that was set up through a form offers its settings as a file (it can't be made again from here).
-- Compare: a layout that is the same and `max: 10` written out are no longer said as changes. The review says an
-  automatic save comes first whenever it does.
-- Undo of a function whose deletion was done in part no longer fails when an item's settings were refused.
-
-
-## 0.38.0rc12 (2026-12-21)
+## 0.38.0rc13 (2026-12-21)
 
 ### Added
 
@@ -226,6 +191,35 @@
 
 ### Fixed
 
+- **A version keeps an automation or script made from a blueprint as that blueprint and its inputs.** Before, it kept
+  the steps the blueprint filled in to, so making the version active left a plain automation, no longer made from its
+  blueprint. Versions saved before are given their inputs back where they can be told (the automation still has them);
+  where they can't, the review says so, and a request from Home Assistant is refused. Compare names the inputs that
+  differ. A copy kept of one set up in YAML keeps its blueprint too.
+- Home health no longer lists every blueprint as unused.
+- **Everything a second outside audit found that was a fault.** The ones that could lose or change something:
+  - Deleted with its data and added back before a restart, the integration kept what was saved on the board in memory
+    only: gone at the next restart.
+  - A helper used only as `states.input_boolean.x.state`, by an automation turned off in Settings, by a YAML template
+    with no ID, or through `entity_id: all` could be taken for one nobody uses, and parked or deleted with a switch.
+  - Delete on a parked piece looks again once it is its turn: one put back in its function meanwhile isn't deleted. A
+    parked helper set up through a form can be deleted too.
+  - Made again only in part, a deleted piece can be tried again: it goes on with what it made.
+  - A function whose label was deleted in Home Assistant is refused by the actions.
+  - The Labels page never merges a label into a function's parking label.
+- The device's entities are looked at soon after Home Assistant has started (an error in the log, and the first slow
+  look left out, at every start).
+- A version whose automation is written with the older keys (`trigger`, `action`) is no longer said not to have been made.
+- The anonymised diagnostics file leaves out a version's name in "saved before", what a text helper holds even when it is
+  only digits, the states saved checks hold, and more kinds of credentials. A lock's user codes are never listed among
+  a Z-Wave device's values.
+- **Tell me when a switch fails** no longer logs an error when what it watches is deleted or it is run by hand: import
+  the blueprint again to have it.
+- Someone who may not use the actions is told only that, before anything is said of the function or its versions.
+- A kept helper that was set up through a form offers its settings as a file (it can't be made again from here).
+- Compare: a layout that is the same and `max: 10` written out are no longer said as changes. The review says an
+  automatic save comes first whenever it does.
+- Undo of a function whose deletion was done in part no longer fails when an item's settings were refused.
 - A version made active from Home Assistant is refused when it would load an automation turned on that any function's
   pause holds, whatever form its `initial_state` is written in, a blueprint's too.
 - Deleting a function ends its pause; pausing by the actions, the switch and the board is said by the board at once,
