@@ -155,6 +155,11 @@ can read in Home Assistant, and `initial_state: false`. The note goes when it is
 
 The Pause switch lists it under `not_switched` in the function it is in.
 
+**The same ID is the same automation.** To Home Assistant, one deleted and made again under the same ID is the one that
+was there: it gives it back its labels and settings. So does a pause: with the integration turned off meanwhile, it
+can't have heard of the deletion, and Resume turns the new one on if the old one was on. Home Assistant's own
+editor gives every new automation a new ID.
+
 **Off in a version, and `initial_state` true.** With no pause, such an automation is on for a moment each time Home
 Assistant loads it, as its own config says, before it is turned off; what triggers it in that moment runs it. That is
 so whenever a switch writes its config, makes it again or enables it again, and when a copy of it is made again. One

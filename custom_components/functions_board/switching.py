@@ -1413,7 +1413,7 @@ class Switch:
                 why.setdefault(k, "")
                 continue
             try:
-                await self.gw.config_finish(o["dom"], o["key"], o["cfg"], joins=o["joins"] or [], off=o["off"])
+                await self.gw.config_finish(o["dom"], o["key"], o["cfg"], o["first"], joins=o["joins"] or [], off=o["off"])
             except Refused as err:
                 if err.code in engine.FATAL:
                     raise
@@ -1919,10 +1919,7 @@ class Switch:
                         dec = await self.pauses.decided(rec.get("label") or "", {now_id: want_on}, attended=False, by=by, context=context)
                         held_off = now_id in dec["waits"]
                         if now_id in dec["failed"]:
-                            # (rc18) all of it is made, and how it is to be is decided: it is asked again by itself, and
-                            # the Pause switch says so meanwhile. The copy has nothing left to give
-                            notes.append({"key": "state", "name": rec.get("name"), "why": "onoff_later", "said": dec["why"]})
-                            want_on = None
+                            raise Refused("failed", dec["why"] or f"It isn't {'on' if want_on else 'off'}")
                 except Refused as err:
                     if err.code in engine.FATAL:
                         raise
@@ -1931,6 +1928,12 @@ class Switch:
                 if ok and not await self._until(lambda: (not want_value or _same_value(self.reader.value(now_id), state)) and (want_on is None or self.reader.is_on(now_id) is (want_on and not held_off))):
                     ok = False
                     rows.append({"key": "state", "name": rec.get("name"), "kind": dom, "state": "unknown", "why": "It was made again, but isn't as it was (on or off, or its value)", "code": "state_differs", "note": "", "needs": [], "id": None, "now": now_id})
+                if not ok and dom == "automation":
+                    # (rc18; rc19: whatever the reason) all of it is made, and how it is to be is decided (Pause.finished,
+                    # if not here): that is asked again by itself, and the Pause switch says so meanwhile. The copy has
+                    # nothing left to give, and kept, it could only say that something is there under its id
+                    notes.append({"key": "state", "name": rec.get("name"), "why": "onoff_later", "said": rows.pop()["why"]})
+                    ok = True
                 if ok:
                     await self.kept.drop(kid)
             # (rc13, an audit: M07) what was made is noted whichever step failed, its settings too: trying again then does

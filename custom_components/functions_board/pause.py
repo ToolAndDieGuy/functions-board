@@ -602,6 +602,7 @@ class Pause:
             for rid in [r for r in {*self.data["wants"], *self.data["exempt"], *self._gen} if self._entry(r) is None]:
                 self._drop(rid)
                 self._gen[rid] = self._gen.get(rid, 0) + 1
+            self._save()  # (rc19: at once, also when nothing is left to be done: a restart must not find it again)
         if self.data["holds"] or self.data["wants"]:
             self.soon()
 
