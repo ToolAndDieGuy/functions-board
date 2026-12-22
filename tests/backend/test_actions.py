@@ -113,3 +113,21 @@ async def test_the_actions_take_a_label_id_as_that_function(hass, tmp_path):
         with pytest.raises(ServiceValidationError, match="isn't a function on the board"):
             await _call(hass, DOM, act, {"function": "porch"})
     assert h.reader.is_on(A) and h.reader.is_on(B)
+
+
+async def test_make_version_active_by_the_functions_version_entity(hass, tmp_path):
+    """(0.38.0rc22) The form picks the function's Version entity and one of its options: that is the function and
+    the version, with nothing typed. Its device does too. An area, something that isn't a function's, or nothing at
+    all is refused."""
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+    h = await _home(hass, tmp_path)
+    winter = await h.switch.save(h.label, "Winter")
+    await _look(h)
+    e = next(x for x in er.async_get(hass).entities.values() if x.platform == DOM and x.unique_id.endswith("_version"))
+    for target in ({"entity_id": [e.entity_id]}, {"device_id": [e.device_id]}):
+        res = await _call(hass, DOM, "make_version_active", {**target, "version": "Winter", "dry_run": True}, response=True)
+        assert (res["function"], res["version_id"]) == (h.label, winter["id"]), res
+    for bad in ({"area_id": ["kitchen"]}, {"entity_id": [A]}, {}):
+        with pytest.raises(ServiceValidationError):
+            await _call(hass, DOM, "make_version_active", {**bad, "version": "Winter", "dry_run": True}, response=True)

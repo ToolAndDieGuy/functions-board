@@ -1,31 +1,46 @@
 make_version_active:
+  target:
+    entity:
+      integration: functions_board
+      domain: select
   fields:
-    function:
-      required: true
-      example: porch
-      selector:
-        label:
     version:
       required: true
       example: Winter
       selector:
-        text:
+        state:
+          hide_states:
+            - unavailable
+            - unknown
     not_in_version:
+      required: true
+      default: as_set
       selector:
         select:
           translation_key: not_in_version
+          mode: dropdown
           options:
+            - as_set
             - park
             - leave
             - delete
     on_off_only:
+      required: true
       default: false
       selector:
         boolean:
     dry_run:
+      required: true
       default: false
       selector:
         boolean:
+    by_label:
+      collapsed: true
+      fields:
+        function:
+          example: porch
+          selector:
+            label:
 save_version:
   fields:
     function:
@@ -81,6 +96,7 @@ go_back:
       selector:
         label:
     dry_run:
+      required: true
       default: false
       selector:
         boolean:

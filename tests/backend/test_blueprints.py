@@ -39,7 +39,10 @@ def test_there_are_five_and_each_is_a_blueprint_home_assistant_reads():
         text = (HERE / name).read_text()
         for svc, spec in SERVICES.items():
             if f"functions_board.{svc}" in text:
-                assert set(spec.get("fields") or {}) >= {"function"} or svc == "take_snapshot", svc
+                # (a field may sit in a folded section of the form: make_version_active's function does)
+                fields = spec.get("fields") or {}
+                named = set(fields) | {k for v in fields.values() if isinstance(v, dict) for k in (v.get("fields") or {})}
+                assert named >= {"function"} or svc == "take_snapshot", svc
         for called in {x.split("functions_board.", 1)[1].split()[0].strip("'\"") for x in text.split() if x.startswith(("functions_board.", "'functions_board.", '"functions_board.'))}:
             assert called in SERVICES, (name, called)
 

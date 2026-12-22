@@ -17370,5 +17370,13 @@
   "suite": "board-regress",
   "only": "0.38.0rc21 the live",
   "expect": "rc21 a mark drawn before the sandbox started"
+ },
+ {
+  "name": "rc22 actions: a function's device isn't taken as its target",
+  "file": "custom_components/functions_board/services.py",
+  "find": "        found.add(_fn_of_device(devs.async_get(did)))",
+  "replace": "        pass",
+  "suite": "backend",
+  "expect": "test_make_version_active_by_the_functions_version_entity"
  }
 ]

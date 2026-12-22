@@ -128,3 +128,13 @@ def test_a_version_named_as_no_value_is_shown_apart() -> None:
 
     vs = [{"id": "1234abcd", "name": "unknown"}, {"id": "5678abcd", "name": "Unavailable"}, {"id": "9999abcd", "name": "Winter"}]
     assert option_names(vs, None) == {"unknown (1234)": "1234abcd", "Unavailable (5678)": "5678abcd", "Winter": "9999abcd"}
+
+
+def test_the_forms_first_choice_is_the_functions_own_setting() -> None:
+    """(0.38.0rc22) The action's form always sends what to do with what the version doesn't have; its first choice,
+    as_set, is the function's own setting, as when the field is left out."""
+    from custom_components.functions_board.const import EXTRA_CHOICES  # noqa: PLC0415
+    from custom_components.functions_board.services import MAKE_ACTIVE_SCHEMA  # noqa: PLC0415
+
+    got = MAKE_ACTIVE_SCHEMA({"function": "porch", "version": "Winter", "not_in_version": "as_set"})
+    assert got["not_in_version"] not in EXTRA_CHOICES, "anything that isn't a choice falls back to the function's setting"
