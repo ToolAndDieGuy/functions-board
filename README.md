@@ -282,7 +282,7 @@ every week. Where it can't follow something (a device action, a service it doesn
 
 ## Feedback
 
-This is an early release (v0.38.0rc16), and what would help most is hearing how it does in a real home:
+This is an early release (v0.38.0rc17), and what would help most is hearing how it does in a real home:
 
 - What did **Import** get right or wrong about your setup?
 - Did the board show something you didn't know about your own automations (a problem, a loop, a reason one didn't

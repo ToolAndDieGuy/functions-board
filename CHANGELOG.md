@@ -1,18 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- **An automation made again in part keeps waiting for its function.** Putting back its config alone, or a retry that
-  failed, could make the board forget which function it was meant for, and it could run while that function was paused.
-  A result says what it still waits for, also when everything you asked for was done.
-- **What was finished stays finished after a restart.** An automation restored off, then turned on by you, could be
-  turned off again at the next restart, from a record that had never been cleared on the disk.
-- **An old copy never claims an automation made after.** With what a copy had half made deleted, and the very same
-  automation made again by a version or by hand, finishing the copy could turn that one on.
-
-## 0.38.0rc16 (2026-12-22)
+## 0.38.0rc17 (2026-12-22)
 
 ### Added
 
@@ -222,6 +210,13 @@
 
 ### Fixed
 
+- **An automation made again in part keeps waiting for its function.** Putting back its config alone, or a retry that
+  failed, could make the board forget which function it was meant for, and it could run while that function was paused.
+  A result says what it still waits for, also when everything you asked for was done.
+- **What was finished stays finished after a restart.** An automation restored off, then turned on by you, could be
+  turned off again at the next restart, from a record that had never been cleared on the disk.
+- **An old copy never claims an automation made after.** With what a copy had half made deleted, and the very same
+  automation made again by a version or by hand, finishing the copy could turn that one on.
 - **An automation made again only in part stays off.** If Home Assistant refused its config or its labels half way, an
   automation meant for a paused function could come on in the function it was in before, or in none. It stays off now
   until it is finished or you turn it on, through a restart too, and the message says so.
