@@ -17372,10 +17372,10 @@
   "expect": "rc21 a mark drawn before the sandbox started"
  },
  {
-  "name": "rc22 actions: a target that isn't one function's is taken",
+  "name": "rc22 actions: a function's device isn't taken as its target",
   "file": "custom_components/functions_board/services.py",
-  "find": "    if None in found or len(found) != 1:",
-  "replace": "    if len(found) != 1:",
+  "find": "        found.add(_fn_of_device(devs.async_get(did)))",
+  "replace": "        pass",
   "suite": "backend",
   "expect": "test_make_version_active_by_the_functions_version_entity"
  }
