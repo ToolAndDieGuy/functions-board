@@ -238,3 +238,15 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const got = findRunIssues(runs, (x) => 'automation.' + x).filter((x) => x.kind === 'busy');
   check('0.38.0rc20 five runs in ten seconds are busy with older traces kept too (measured to the oldest kept, it never was)', got.length === 1 && got[0].n === 5 && got[0].secs <= 10, got);
 }
+
+// 0.38.0rc21 (an outside bug hunt): two triggers that no one moment can start both of share no cause; a time in a group does
+{
+  const { analyze: an, findConflicts: fc } = require('./lib/board-lib');
+  const n = (pair) => fc(pair.map((trigger, i) => { const cfg = { triggers: [trigger], actions: [{ action: 'light.turn_' + (i ? 'on' : 'off'), target: { entity_id: 'light.coop' } }] }; return { id: 'automation.x' + i, cfg, refs: an(cfg, false, (x) => x).refs }; })).length;
+  const T6 = (more) => Object.assign({ trigger: 'time', at: '06:00:00' }, more), N = (more) => Object.assign({ trigger: 'numeric_state', entity_id: 'sensor.lux' }, more), E = (data) => Object.assign({ trigger: 'event', event_type: 'timer.finished' }, data ? { event_data: data } : {});
+  const got = [n([T6({ weekday: ['mon'] }), T6({ weekday: ['sun'] })]), n([N({ below: 10 }), N({ above: 50 })]), n([E({ entity_id: 'timer.a' }), E({ entity_id: 'timer.b' })])];
+  check('0.38.0rc21 days that share none, bounds that can\'t both hold, an event told apart by its data: no conflict', got.join() === '0,0,0', got);
+  const still = [n([T6({ weekday: ['mon', 'sun'] }), T6({ weekday: ['sun'] })]), n([N({ below: 60 }), N({ above: 50 })]), n([E(), E({ entity_id: 'timer.b' })]), n([N({ below: '{{ 1 }}' }), N({ above: 50 })])];
+  check('0.38.0rc21 ... a shared day, bounds that overlap, one with no filter, a bound that is a template: still one', still.join() === '1,1,1,1', still);
+  check('0.38.0rc21 a time trigger inside a group is a cause like any other', n([{ triggers: [T6()] }, T6()]) === 1);
+}

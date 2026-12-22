@@ -98,7 +98,7 @@
  {
   "name": "problems: a dismissal is never forgotten",
   "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "else if (now - d.gone > PROB_FORGET_MS) { changed = true; return; }",
+  "find": "      if (d.gone && now - d.gone >= PROB_FORGET_MS) { changed = true; return; }",
   "replace": "",
   "suite": "problems",
   "expect": "gone for more than a day: forgotten"
@@ -2405,7 +2405,7 @@
  {
   "name": "checks: frontend puts saved checks back inside layout payloads",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "    this.sepChecks = !!(chRes && chRes.checks && typeof chRes.checks === 'object');",
+  "find": "    this.sepChecks = got || this.perLayout;",
   "replace": "    this.sepChecks = false;",
   "suite": "board-regress",
   "only": "0.13.2",
@@ -5925,8 +5925,8 @@
  {
   "name": "board sync: another board's checks not merged in (0.36.5, B06)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "        ({ list: mine, ids, back } = mergeChecks(base, j == null ? [] : JSON.parse(j), checksOf(r.checks)));",
-  "replace": "        ({ list: mine, ids, back } = { list: checksOf(r.checks), ids: [], back: [] });",
+  "find": "        ({ list: mine, ids, back } = mergeChecks(base, j == null ? [] : JSON.parse(j), this._checksIn(label, r.checks)));",
+  "replace": "        ({ list: mine, ids, back } = { list: this._checksIn(label, r.checks), ids: [], back: [] });",
   "suite": "boardsync",
   "expect": "B06 a function.s checks"
  },
@@ -12326,8 +12326,8 @@
  {
   "name": "health: a time trigger turned off is a cause (0.37.1, a third review: 28)",
   "file": "custom_components/functions_board/frontend/lib/health.js",
-  "find": "    if (!t || t.enabled === false || (t.trigger || t.platform) !== 'time') return;",
-  "replace": "    if (!t || (t.trigger || t.platform) !== 'time') return;",
+  "find": "    if (t.enabled === false || (t.trigger || t.platform) !== 'time') return;",
+  "replace": "    if ((t.trigger || t.platform) !== 'time') return;",
   "suite": "health",
   "expect": "\\(28\\): turned off"
  },
@@ -15499,8 +15499,8 @@
  {
   "name": "rc5 A2: of two kept under one name, the first answers to the name alone (0.38.0rc5)",
   "file": "custom_components/functions_board/entities.py",
-  "find": "        if keys.count(key) > 1:",
-  "replace": "        if keys.count(key) > 1 and name in out:",
+  "find": "        if keys.count(key) > 1 or key in NO_VALUE:",
+  "replace": "        if (keys.count(key) > 1 and name in out) or key in NO_VALUE:",
   "suite": "backend",
   "expect": "test_the_options_of_versions_named_alike"
  },
@@ -17201,5 +17201,174 @@
   "replace": "",
   "suite": "tune",
   "expect": "0.38.0rc20 a date-time helper is a date and time"
+ },
+ {
+  "name": "rc21 put back: the board's data is written over whatever a board saved meanwhile",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "                if ctx.board_same is not None and not ctx.board_same(item_id, s.get(\"now\")):",
+  "replace": "                if False:",
+  "suite": "backend",
+  "expect": "test_put_back_leaves_board_data_a_board_saved_meanwhile"
+ },
+ {
+  "name": "rc21 put back: a key whose new place another is leaving is a clash",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "        stay = (set(keys) - moving) | clash",
+  "replace": "        stay = set(keys)",
+  "suite": "backend",
+  "expect": "test_labels_made_again_in_a_chain_each_go_where_they_belong"
+ },
+ {
+  "name": "rc21 board sync: a first board is written over the one already there",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "        return bool(msg.get(\"if_empty\")) and isinstance(_board(hass).data.get(\"functions\"), list)",
+  "replace": "        return False",
+  "suite": "backend",
+  "expect": "test_a_first_board_is_moved_in_only_once"
+ },
+ {
+  "name": "rc21 board sync: a refused first board is called moved",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "        migrated = ok && !(took && took.taken);",
+  "replace": "        migrated = true;",
+  "suite": "boardsync",
+  "expect": "rc21 a first board moved in by someone else"
+ },
+ {
+  "name": "rc21 board sync: a failed checks read is an older integration",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    this.checksUnread = this.sepChecks && !got;",
+  "replace": "    this.checksUnread = false;",
+  "suite": "boardsync",
+  "expect": "rc21 a check made after the saved checks"
+ },
+ {
+  "name": "rc21 board sync: a check this board can't read is left out of the save",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    if (!keep.length) return mine;\n    const by",
+  "replace": "    if (keep.length) return mine;\n    const by",
+  "suite": "boardsync",
+  "expect": "rc21 a stored check this board can"
+ },
+ {
+  "name": "rc21 version diff: steps in another order aren't said",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "    if (ap.moved) out.push(",
+  "replace": "    if (false) out.push(",
+  "suite": "ver_diff",
+  "expect": "rc21 steps in another order"
+ },
+ {
+  "name": "rc21 version diff: milliseconds are dropped",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "  if (milli) parts.push(T('vd_u_ms', { n: milli }));",
+  "replace": "",
+  "suite": "ver_diff",
+  "expect": "rc21 a wait of milliseconds"
+ },
+ {
+  "name": "rc21 replace: any step's id that matches is replaced",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "        if (STEP_ENTITY.has(s.op) && s.id && em[s.id])",
+  "replace": "        if (s.id && em[s.id])",
+  "suite": "replace",
+  "expect": "rc21 a webhook.s id"
+ },
+ {
+  "name": "rc21 replace: a recorded answer stays under the old id",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "typeof x.key === 'string' && em[x.key]) { x.key = em[x.key]; changed = true; }",
+  "replace": "typeof x.key === 'string' && em[x.key]) { changed = true; }",
+  "suite": "replace",
+  "expect": "rc21 a set step.s attributes"
+ },
+ {
+  "name": "rc21 health: triggers that can't both happen still share a cause",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": " && !neverBoth(a.trig, b.trig);",
+  "replace": ";",
+  "suite": "health",
+  "expect": "rc21 days that share none"
+ },
+ {
+  "name": "rc21 health: bounds that only touch are taken for overlapping... and those that overlap for apart",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    return Math.max(lo(a), lo(b)) >= Math.min(hi(a), hi(b));",
+  "replace": "    return true;",
+  "suite": "health",
+  "expect": "rc21 ... a shared day"
+ },
+ {
+  "name": "rc21 triggers: a group isn't opened",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "    if ('triggers' in t && Object.keys(t).length === 1) [].concat(t.triggers || []).filter(real).forEach((x) => out.push(x));\n    else out.push(t);",
+  "replace": "    out.push(t);",
+  "suite": "tpltrue",
+  "expect": "rc21 a template trigger inside a group"
+ },
+ {
+  "name": "rc21 sandbox: a day is 24 hours",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  for (let k = -3; k <= 4; k++) { const t = localOn(p.y, p.mo, p.d + k, hms, tz) + (off || 0); if (t > from) return t; }",
+  "replace": "  { let t = localAt(from, hms, tz) + (off || 0); if (t <= from) t = localAt(from + 86400000, hms, tz) + (off || 0); return t; }",
+  "suite": "sandbox",
+  "expect": "rc21 the next 00:10"
+ },
+ {
+  "name": "rc21 sandbox: a dated helper is read by the browser's zone",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "          const ms = localOn(+m[1], +m[2], +m[3], A.has_time === false ? [0, 0, 0] : [+(m[4] || 0), +(m[5] || 0), +(m[6] || 0)], this.tz) + off;",
+  "replace": "          const ms = Date.parse(String(s.state).replace(' ', 'T') + 'Z') + off;",
+  "suite": "sandbox",
+  "expect": "rc21 a dated helper"
+ },
+ {
+  "name": "rc21 sandbox: an idle timer finishes",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (s === 'finish') { if (cur.state !== 'idle') await finish('timer.finished'); return; }",
+  "replace": "    if (s === 'finish') { await finish('timer.finished'); return; }",
+  "suite": "sandbox",
+  "expect": "rc21 finishing, cancelling or pausing"
+ },
+ {
+  "name": "rc21 sandbox: a number is read by its start",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    return numWhole(this._sval(t, s));",
+  "replace": "    { const v = parseFloat(this._sval(t, s)); return isFinite(v) ? v : null; }",
+  "suite": "sandbox",
+  "expect": "rc21 \"22 °C\" is no number"
+ },
+ {
+  "name": "rc21 problems: a dismissal gone a day is kept when its problem is back",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "      if (d.gone && now - d.gone >= PROB_FORGET_MS) { changed = true; return; }\n      if (have.has(d.k))",
+  "replace": "      if (have.has(d.k))",
+  "suite": "problems",
+  "expect": "rc21 a problem back after more than a day"
+ },
+ {
+  "name": "rc21 yaml: a binary-looking text is left bare",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "|[-+]?0b[01_]+",
+  "replace": "",
+  "suite": "snapshot_yaml",
+  "expect": "rc21 \"0b101\" stays text"
+ },
+ {
+  "name": "rc21 entities: a version named unknown is the select's bare state",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "NO_VALUE = frozenset({\"unknown\", \"unavailable\"})",
+  "replace": "NO_VALUE = frozenset()",
+  "suite": "backend",
+  "expect": "test_a_version_named_as_no_value_is_shown_apart"
+ },
+ {
+  "name": "rc21 sandbox: live condition marks stay until the next redraw",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      this._testConds();\n    },\n    // extra (0.11.3)",
+  "replace": "    },\n    // extra (0.11.3)",
+  "suite": "board-regress",
+  "only": "0.38.0rc21 the live",
+  "expect": "rc21 a mark drawn before the sandbox started"
  }
 ]

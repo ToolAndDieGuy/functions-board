@@ -92,3 +92,10 @@ check('a template\'s mark changes with its text, and not with the same text', tp
   check('0.38.0rc20 ... off for three of the seven days: no claim', notTrueLevel(trig({ offs: [[NOW - 5 * DAY, NOW - 2 * DAY]] }), NOW, []) === null);
   check('0.38.0rc20 ... off now, since last night: no claim on the month either once it adds up', notTrueLevel(trig({ last: NOW - 40 * DAY, offs: [[NOW - 6 * DAY, NOW]] }), NOW, []) === null);
 }
+
+// 0.38.0rc21: a template trigger inside a group is one of the automation's triggers
+{
+  const { templateTriggers: tt } = require('./lib/board-lib');
+  const r = tt({ triggers: [{ triggers: [{ trigger: 'template', value_template: '{{ true }}' }] }] });
+  check('0.38.0rc21 a template trigger inside a group is found', r.templates.join() === '{{ true }}' && r.only === true, r);
+}

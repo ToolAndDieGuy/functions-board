@@ -35,6 +35,9 @@ export function mergeChecks(base, mine, now) {
   return { list: order.map((id) => out.get(id)), ids: [...ids].sort(), back: back.sort() };
 }
 const checksOf = (raw) => (Array.isArray(raw) ? raw : []).slice(0, 50).map(cleanCheck).filter(Boolean);
+// (rc21) a stored check this board can't read whole: none of it (a step from a newer board only, a malformed row), or
+// with a step or an expectation left out that the stored one doesn't itself say is left out
+const lostPart = (raw, c) => !c || (c.cut || []).includes('unknown') && !(Array.isArray(raw.cut) && raw.cut.includes('unknown'));
 
 export class BoardSync {
   // link: the board's Link; opt: { key (the user-data key), client() (this board's id, so its own saves aren't taken
@@ -53,8 +56,40 @@ export class BoardSync {
     this.sepChecks = false;  // saved checks in their own store (0.14.0)
     this.revs = {};
     this.fnRev = null; this.checkRevs = {}; this.checkRevsKnown = false;
+    // (rc21) stored checks this board can't read whole, as stored: { label: [{ id, raw, clean }] } (clean: the row as
+    // this board shows it, as text; null when it shows none of it). Written back as they are with every save of that
+    // function's checks: saving one check sent the list without them, at the newest revision, and they were gone
+    this.opaque = new Map();
+    // (rc21) the saved checks couldn't be read: none are written until they have been
+    this.checksUnread = false;
     this.forget();
   }
+  // the checks to show, of a stored list; what can't be read whole is noted
+  _checksIn(label, raw) {
+    const rows = (Array.isArray(raw) ? raw : []).slice(0, 50), keep = [], list = [];
+    rows.forEach((x) => {
+      const c = cleanCheck(x);
+      if (c) list.push(c);
+      if (x && typeof x === 'object' && lostPart(x, c)) keep.push({ id: c ? c.id : null, raw: x, clean: c ? JSON.stringify(c) : null });
+    });
+    if (keep.length) this.opaque.set(label, keep); else this.opaque.delete(label);
+    return list;
+  }
+  // ... and the list to store: a row still as it was read goes back as it was stored, and what isn't shown goes along
+  _checksOut(label, mine) {
+    const keep = this.opaque.get(label) || [];
+    if (!keep.length) return mine;
+    const by = new Map(keep.filter((k) => k.id != null).map((k) => [k.id, k]));
+    return mine.map((c) => { const k = by.get(c.id); return k && k.clean === JSON.stringify(c) ? k.raw : c; }).concat(keep.filter((k) => k.clean == null).map((k) => k.raw));
+  }
+  // (rc21) a first board that wasn't moved into the integration: forgotten as stored, once (true: save it again)
+  notStored() {
+    if (!this.unmoved) return false;
+    this.unmoved = false; this.last.shared = null; this.last.fns = null; this.last.layouts = new Map();
+    return true;
+  }
+  // how many of a function's stored checks this board can't show at all
+  hidden(label) { return (this.opaque.get(label) || []).filter((k) => k.clean == null).length; }
   // what's stored, as last written or read (so nothing already there is written again)
   forget() { this.last = { shared: null, fns: null, layouts: new Map(), checks: new Map(), ui: null, user: null }; }
 
@@ -74,25 +109,44 @@ export class BoardSync {
     // (0.38.0) the parking labels the integration made: { parking label id: its function's label }
     this.parking = r.parking || {};
     let shared = (r && r.data) || {}, migrated = false;
-    const chRes = await this.link.ask({ type: 'functions_board/checks' }, { optional: 'older integrations keep saved checks inside each layout', fallback: null });
-    this.sepChecks = !!(chRes && chRes.checks && typeof chRes.checks === 'object');
+    // (rc21) the page is served by the integration it talks to, so the checks have a store of their own whenever the
+    // layouts have revisions: a read that fails is a read that failed, asked once more and then again before anything
+    // is saved. Taken for an older integration, the checks made next went into the layout, where no reload looked
+    let chRes = null;
+    for (let i = 0; i < 2 && !chRes; i++) chRes = await this.link.ask({ type: 'functions_board/checks' }, { optional: 'asked again before any check is saved', fallback: null });
+    const got = !!(chRes && chRes.checks && typeof chRes.checks === 'object');
+    this.sepChecks = got || this.perLayout;
+    this.checksUnread = this.sepChecks && !got;
     this.checkRevsKnown = !!(chRes && chRes.revs);
     this.checkRevs = Object.assign({}, (chRes && chRes.revs) || {});
     const checks = {};
-    if (this.sepChecks) Object.entries(chRes.checks).forEach(([k, v]) => { const list = checksOf(v); if (list.length) checks[k] = list; });
+    this.opaque = new Map();
+    if (got) Object.entries(chRes.checks).forEach(([k, v]) => { const list = this._checksIn(k, v); if (list.length) checks[k] = list; });
     const uiData = await this.link.ask({ type: 'frontend/get_user_data', key: this.key + '_ui' }, { fallback: null });
     if (!Array.isArray(shared.functions) && (Array.isArray(legacy.functions) || legacy.layouts)) {
       // a board from before the integration kept its data: it's moved there, once
-      shared = { v: 1, functions: legacy.functions || [], layouts: legacy.layouts || {} };
-      await this.link.ask({ type: 'functions_board/set', data: shared, client: this.client() }, { fallback: null });
-      this.revs = {};
-      Object.keys(shared.layouts || {}).forEach((k) => { this.revs[k] = 1; });
-      migrated = true;
+      // (rc21) only into a store that has none yet (two people's first visits each wrote theirs, the second over the
+      // first), and moved only when the integration says it took it: refused (too large, say), it was called moved
+      const mine = { v: 1, functions: legacy.functions || [], layouts: legacy.layouts || {} };
+      let took = null, ok = false;
+      try { took = await this.link.ask({ type: 'functions_board/set', data: mine, client: this.client(), if_empty: true }); ok = true; } catch (e) { ok = false; }
+      const again = await this.link.ask({ type: 'functions_board/get' }, { fallback: null });
+      if (again && again.data && Array.isArray(again.data.functions)) {
+        // what is stored now: this board's own (moved), or the one another person moved in first
+        shared = again.data;
+        this.revs = Object.assign({}, again.revs || {});
+        this.fnRev = again.fn_rev != null ? again.fn_rev : null;
+        migrated = ok && !(took && took.taken);
+      } else {
+        // not moved: shown from this person's own data, nothing noted as stored, so the next save tries again
+        shared = mine;
+        this.unmoved = true;
+      }
     }
     if (this.sepChecks && shared.layouts && typeof shared.layouts === 'object') {
       Object.entries(shared.layouts).forEach(([k, L]) => {
         if (L && Array.isArray(L.checks)) {
-          if (!checks[k] && L.checks.length) { const list = checksOf(L.checks); if (list.length) checks[k] = list; }
+          if (!checks[k] && !this.checksUnread && L.checks.length) { const list = checksOf(L.checks); if (list.length) checks[k] = list; }
           delete L.checks;
         }
       });
@@ -144,7 +198,9 @@ export class BoardSync {
         const sj = this.sharedJson(d);
         if (sj !== this.last.shared) { const was = this.last.shared; this.last.shared = sj; jobs.push(this._job(this.link.ask({ type: 'functions_board/set', data: JSON.parse(sj), client: this.client() }), () => { if (this.last.shared === sj) this.last.shared = was; })); }
       }
-      if (this.sepChecks) {
+      // (rc21) saved checks not read yet are read first; still unread, none are written (the rest is)
+      if (this.sepChecks && this.checksUnread) { try { await this._checksRecover(d); } catch (e) { jobs.push(Promise.reject(e)); } }
+      if (this.sepChecks && !this.checksUnread) {
         const cur = d.checks || {};
         new Set([...Object.keys(cur), ...this.last.checks.keys()]).forEach((label) => {
           const list = cur[label], j = list && list.length ? JSON.stringify(list) : null;
@@ -203,6 +259,24 @@ export class BoardSync {
       conflicts.push({ kind: 'functions' });
     }
   }
+  // (rc21) the saved checks read at last: what is stored, with the checks made here meanwhile put on it (then
+  // written as any change is, each function's at the revision just read)
+  async _checksRecover(d) {
+    const chRes = await this.link.ask({ type: 'functions_board/checks' }, { optional: 'asked again at the next save', fallback: null });
+    if (!(chRes && chRes.checks && typeof chRes.checks === 'object')) throw Object.assign(new Error('the saved checks couldn\u2019t be read, so none are saved yet'), { code: 'checks_unread' });
+    const mine = d.checks || {};
+    d.checks = {};
+    this.last.checks = new Map();
+    this.checkRevsKnown = !!chRes.revs;
+    this.checkRevs = Object.assign({}, chRes.revs || {});
+    new Set([...Object.keys(chRes.checks), ...Object.keys(mine)]).forEach((label) => {
+      const stored = this._checksIn(label, chRes.checks[label]);
+      if (stored.length) this.last.checks.set(label, JSON.stringify(stored));
+      const list = mergeChecks([], mine[label] || [], stored).list;
+      if (list.length) d.checks[label] = list;
+    });
+    this.checksUnread = false;
+  }
   async _writeChecks(d, label, j, was, conflicts) {
     if (j == null) this.last.checks.delete(label); else this.last.checks.set(label, j);
     this.flying.add('c:' + label);
@@ -212,10 +286,10 @@ export class BoardSync {
     let rev = this.checkRevs[label] != null || this.checkRevsKnown ? this.checkRevs[label] || 0 : null;
     try {
       for (let i = 0; i < 4; i++) {
-        r = await this.link.ask(Object.assign({ type: 'functions_board/set_checks', label, checks: mine, client: this.client() }, rev != null ? { rev } : {}));
+        r = await this.link.ask(Object.assign({ type: 'functions_board/set_checks', label, checks: this._checksOut(label, mine), client: this.client() }, rev != null ? { rev } : {}));
         if (!(r && r.conflict)) break;
         rev = r.rev;
-        ({ list: mine, ids, back } = mergeChecks(base, j == null ? [] : JSON.parse(j), checksOf(r.checks)));
+        ({ list: mine, ids, back } = mergeChecks(base, j == null ? [] : JSON.parse(j), this._checksIn(label, r.checks)));
         merged = true;
       }
       if (r && r.conflict) throw Object.assign(new Error('the checks kept changing on another board'), { code: 'still_changing' });
@@ -284,12 +358,13 @@ export class BoardSync {
   async takeRemoteChecks(d, label) {
     const chRes = await this.link.ask(Object.assign({ type: 'functions_board/checks' }, label ? { label } : {}), { optional: 'older integrations keep saved checks inside each layout', fallback: null });
     if (!chRes) return false;
+    if (this.checksUnread) { try { await this._checksRecover(d); return true; } catch (e) { return false; } }
     d.checks = d.checks || {};
     const take = (l, raw) => {
       const cur = d.checks[l], mine = cur && cur.length ? JSON.stringify(cur) : null;
       const synced = this.last.checks.has(l) ? this.last.checks.get(l) : null;
       if (mine !== synced || this.flying.has('c:' + l)) return false;  // a change of this board's own still waiting to be written (or being written) stays
-      const list = checksOf(raw);
+      const list = this._checksIn(l, raw);
       if (list.length) { d.checks[l] = list; this.last.checks.set(l, JSON.stringify(list)); }
       else { delete d.checks[l]; this.last.checks.delete(l); }
       const rv = label ? chRes.rev : chRes.revs && chRes.revs[l];

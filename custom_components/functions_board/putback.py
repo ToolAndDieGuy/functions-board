@@ -25,7 +25,7 @@ from . import engine
 from .const import PAUSE_KEYS
 from .gateway import Gateway, Refused
 from .prints import canon, same, short_hash
-from .reader import Reader, Unread
+from .reader import Reader, Unread, plain
 
 # reading back what was put back: how many looks, how far apart
 READ_BACK_TRIES = 3
@@ -136,6 +136,7 @@ class PutBack:
             set_checks=self._set_checks,
             relabel_board=self._relabel_board,
         )
+        ctx.board_same = self._board_same
         try:
             async with self.gw.batch("snapshot.restore"):
                 res = await engine.apply(steps, self.gw, ctx)
@@ -236,30 +237,31 @@ class PutBack:
         they are now; one the board already has under the new id is left where it is, and said."""
         board = self._board()
         taken: list[str] = []
+        # (rc21) every key's move worked out at once (engine.label_moves): labels renamed in a chain or swapped
         if which == "data":
-            layouts = dict(board.data.get("layouts") or {})
-            for old, new in remap.items():
-                if old not in layouts:
-                    continue
-                if new in layouts:
-                    taken.append(old)
-                    continue
-                layouts[new] = layouts.pop(old)
-            fns = list(dict.fromkeys(lab if lab in taken else remap.get(lab, lab) for lab in board.data.get("functions") or []))
-            board.set_data(self.hass, fns, layouts)
+            was = dict(board.data.get("layouts") or {})
+            fns0 = list(board.data.get("functions") or [])
+            moves, taken = engine.label_moves([*fns0, *was], remap)
+            layouts = {moves.get(k, k): v for k, v in was.items()}
+            board.set_data(self.hass, list(dict.fromkeys(moves.get(lab, lab) for lab in fns0)), layouts)
         elif board.checks is not None:
-            by = board.checks.by_label
-            moved = {}
-            for old, new in remap.items():
-                if not by.get(old):
-                    continue
-                if by.get(new):
-                    taken.append(old)
-                    continue
-                moved[new] = by[old]
-                moved[old] = []
-            await self._set_checks({**{k: v for k, v in by.items()}, **moved})
+            by = {k: v for k, v in board.checks.by_label.items() if v}
+            moves, taken = engine.label_moves(list(by), remap)
+            await self._set_checks({moves.get(k, k): v for k, v in by.items()})
         return {"collisions": taken}
+
+    def _board_same(self, which: str, was: Any) -> bool:
+        """(rc21) Is the board's own data (or its saved checks) still what the plan read? Looked at with nothing
+        awaited before it is written."""
+        board = self._board()
+        if which == "data":
+            lays = board.data.get("layouts")
+            now: Any = {"functions": list(self.reader.functions()), "layouts": dict(lays) if isinstance(lays, dict) else {}}
+            was = {"functions": list((was or {}).get("functions") or []), "layouts": dict((was or {}).get("layouts") or {})}
+        else:
+            now = dict(board.checks.by_label) if board.checks is not None else {}
+            was = dict(was or {})
+        return plain(now) == plain(was)
 
     # ---------- afterwards
 

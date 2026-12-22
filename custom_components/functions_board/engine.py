@@ -145,6 +145,29 @@ def _reused(kind: str, t: dict[str, Any] | None, n: dict[str, Any] | None) -> bo
     return False
 
 
+def label_moves(keys: Any, labels: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+    """(rc21) Which of the board's keys (functions, layouts, checks, each under a label's id) move to their label's
+    new id, worked out for all of them at once: {old: new}, and the ones that stay because the new id is held by a
+    key that itself stays (both are kept where they are). A key whose place is being left by another mover is free:
+    labels renamed in a chain (a made again as b, b as c) or swapped each go where they belong. Decided one key at a
+    time, the first was taken for a clash and its function was left under an id no label has."""
+    keys = list(dict.fromkeys(keys))
+    moving = {k for k in keys if labels.get(k) and labels[k] != k}
+    clash: set[str] = set()
+    while True:
+        stay = (set(keys) - moving) | clash
+        more = {k for k in moving - clash if labels[k] in stay}
+        seen: set[str] = set()
+        for k in (k for k in keys if k in moving and k not in clash and k not in more):
+            if labels[k] in seen:
+                more.add(k)
+            seen.add(labels[k])
+        if not more:
+            break
+        clash |= more
+    return {k: labels[k] for k in keys if k in moving and k not in clash}, [k for k in keys if k in clash]
+
+
 def plan(target: dict[str, Any], now: dict[str, Any], ents: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """The steps from now to what was kept: [{key, kind, change: changed | gone | added | label, how, name, tick,
     target, now, …}] in the order they're carried out.
@@ -455,6 +478,8 @@ class Context:
         self.record = record
         self.read_config = read_config
         self.set_board = set_board
+        # (rc21) is the board's data (or its checks) still what the review saw? asked just before it is written
+        self.board_same: Callable[[str, Any], bool] | None = None
         self.set_checks = set_checks
         self.relabel_board = relabel_board
 
@@ -674,23 +699,21 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
             elif kind == "board":
                 # a key moved to a label's new id where the data already has one under that id: both are left where
                 # they are (nothing is lost), and said
-                clash: list[str] = []
+                # (rc21) ... and written only over what the review saw: a board saving meanwhile (a function added, a
+                # box moved, a check saved, while the snapshot before this was taken or an earlier step was written)
+                # was written over with no word, and the snapshot taken first could be from before that save too
+                if ctx.board_same is not None and not ctx.board_same(item_id, s.get("now")):
+                    raise Refused("changed", "It was changed on a board while this was being put back, so it is left as it is now. Look at Put back again for what still differs")
+                src = t or {}
+                keys = [*(src.get("functions") or []), *(src.get("layouts") or {})] if item_id == "data" else list(src)
+                moves, clash = label_moves(keys, labels)
 
                 def move_keys(obj: Any) -> dict[str, Any]:
-                    src = obj or {}
-                    for lab in src:
-                        to = labels.get(lab) or lab
-                        if to != lab and to in src:
-                            clash.append(lab)
-                    out: dict[str, Any] = {}
-                    for lab, v in src.items():
-                        to = labels[lab] if labels.get(lab) and lab not in clash else lab
-                        out.setdefault(to, v)
-                    return out
+                    return {moves.get(lab, lab): v for lab, v in (obj or {}).items()}
 
                 if item_id == "data":
                     layouts = move_keys(t.get("layouts"))
-                    fns = list(dict.fromkeys((labels[lab] if labels.get(lab) and lab not in clash else lab) for lab in t.get("functions") or []))
+                    fns = list(dict.fromkeys(moves.get(lab, lab) for lab in t.get("functions") or []))
                     if ctx.set_board:
                         await ctx.set_board({"functions": fns, "layouts": layouts})
                 elif ctx.set_checks:

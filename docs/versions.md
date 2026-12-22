@@ -116,6 +116,7 @@ words:
 - "Waits 15 min instead of 10 min"
 - "Run mode changed from single to restart"
 - a trigger, condition or action added, removed or turned off
+- "Its steps are in another order", when the same steps run in a different order
 - an automation **Turned on** or **Turned off**
 - a helper's setting changed
 - "The board's layout (where boxes sit, frames, notes) is different too."

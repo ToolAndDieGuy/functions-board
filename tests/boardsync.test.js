@@ -17,7 +17,14 @@ function pretend(o = {}) {
         case 'functions_board/checks': return m.label ? { checks: st.checks[m.label] || [], rev: (st.checkRevs || {})[m.label] || 0 } : { checks: JSON.parse(JSON.stringify(st.checks)), revs: Object.assign({}, st.checkRevs || {}) };
         case 'frontend/get_user_data': return { value: st.user[m.key] || null };
         case 'frontend/set_user_data': st.user[m.key] = m.value; return null;
-        case 'functions_board/set': st.data = m.data; return null;
+        case 'functions_board/set': {
+          if (st.refuseSet) throw Object.assign(new Error('too_large'), { code: 'too_large' });
+          if (st.setFirst) { st.data = st.setFirst; st.setFirst = null; }
+          if (m.if_empty && Array.isArray(st.data.functions)) return { taken: true };
+          st.data = m.data;
+          st.revs = Object.fromEntries(Object.keys(m.data.layouts || {}).map((l) => [l, (st.revs[l] || 0) + 1]));
+          return null;
+        }
         case 'functions_board/set_functions': {
           if (st.fnGate) await st.fnGate;
           st.sent = m; st.fnRev = st.fnRev || 0;
@@ -330,5 +337,49 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     await sync.write(d);
     check('0.37.1b5 the functions list being written isn\'t replaced by an older one read meanwhile (as a layout and a function\'s checks aren\'t)',
       shown === 'garage,porch' && st.data.functions.join() === 'garage,porch' && !sync.flying.has('fns'), { shown, stored: st.data.functions });
+  }
+})();
+
+// 0.38.0rc21 (an outside bug hunt of the whole repository): a first board is moved only into an empty store and only
+// called moved when it was; a checks read that failed isn't an older integration; a stored check this board can't read
+// goes back as it was stored
+(async () => {
+  const old = { functions_board: { functions: ['old'], layouts: { old: { nodes: {} } } } };
+  {
+    const { st, sync } = pretend({ data: {}, revs: {}, user: old });
+    st.refuseSet = true;
+    const r = await sync.load();
+    check('0.38.0rc21 a first board the integration refused is not called moved, and is saved again', !r.migrated && r.data.functions.join() === 'old' && sync.notStored() === true && sync.notStored() === false && !Array.isArray(st.data.functions), { r });
+  }
+  {
+    const { st, sync } = pretend({ data: {}, revs: {}, user: old });
+    st.setFirst = { functions: ['theirs'], layouts: {} };
+    const r = await sync.load();
+    check('0.38.0rc21 a first board moved in by someone else meanwhile is kept, not written over', !r.migrated && r.data.functions.join() === 'theirs' && st.data.functions.join() === 'theirs', { r, data: st.data });
+  }
+  const row = (id, steps) => ({ id, name: id, steps: steps || [{ op: 'next' }], expect: [{ k: 'state', id: 'light.x', state: 'on' }] });
+  {
+    const { st, sync } = pretend({ checks: { garage: [row('first')] } });
+    let fails = 2;
+    st.failOn = (m) => m.type === 'functions_board/checks' && fails-- > 0;
+    const raw = sync.link.ask;
+    sync.link.ask = (m, o = {}) => raw(m).catch((e) => { if ('fallback' in o) return o.fallback; throw e; });
+    const data = (await sync.load()).data;
+    sync.markSaved(data);
+    data.checks.garage = [row('second')];
+    await sync.write(data);
+    const ids = (st.sentChecks ? st.sentChecks.checks : []).map((c) => c.id).join();
+    check('0.38.0rc21 a check made after the saved checks couldn\u2019t be read joins them, in their own store', sync.sepChecks && ids === 'first,second' && !('checks' in (st.data.layouts.garage || {})), { ids, calls: st.calls });
+  }
+  {
+    const future = row('later', [{ op: 'future', x: 1 }]), mixed = row('mixed', [{ op: 'next' }, { op: 'future' }]);
+    const { st, sync } = pretend({ checks: { garage: [future, mixed] } });
+    const data = (await sync.load()).data;
+    sync.markSaved(data);
+    const shown = data.checks.garage.map((c) => c.id).join();
+    data.checks.garage = data.checks.garage.concat([row('new')]);
+    await sync.write(data);
+    const sent = st.sentChecks.checks;
+    check('0.38.0rc21 a stored check this board can\u2019t read goes back as it was stored', shown === 'mixed' && sync.hidden('garage') === 1 && sent.length === 3 && JSON.stringify(sent.find((c) => c.id === 'later')) === JSON.stringify(future) && JSON.stringify(sent.find((c) => c.id === 'mixed')) === JSON.stringify(mixed), { shown, sent });
   }
 })();

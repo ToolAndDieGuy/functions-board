@@ -254,6 +254,11 @@ A few things to know:
 - While it puts back, each automation, script or scene is read again just before it is written. One changed meanwhile
   by someone else is left, and so is one that was gone when you reviewed and has been made again since (the same ID):
   it is listed under **Not done** as made again by someone else. If it can't be read, nothing is written to it.
+- The board's own data (the list of functions, the layouts, the saved checks) is put back only over what you reviewed.
+  If a board saved something meanwhile (a function added, a box moved, a check saved), it is left as it is now and
+  listed under **Not done**: look at Put back again for what still differs.
+- Labels that come back under new IDs take their functions, layouts and checks with them, each to its own, also when
+  one label's new ID is the ID another had (labels renamed in a chain, or swapped).
 - Afterwards what was written is read back. An automation given a label's new ID is compared with what was written,
   so it isn't reported as not put back.
 

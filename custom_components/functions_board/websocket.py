@@ -176,6 +176,7 @@ def ws_get(
     {
         vol.Required("type"): "functions_board/set",
         vol.Required("data"): dict,
+        vol.Optional("if_empty"): bool,
         vol.Optional("client"): CLIENT,
     }
 )
@@ -187,6 +188,14 @@ async def ws_set(
     msg: dict[str, Any],
 ) -> None:
     """Replace the whole store. Used once, to move per-user data from the dashboard-card version."""
+    # (rc21) ... and only into a store with no functions list yet when asked so: a second person's first visit, having
+    # read the store empty a moment before, wrote their own over the board the first had just moved in
+    def taken() -> bool:
+        return False
+
+    if taken():
+        connection.send_result(msg["id"], {"taken": True})
+        return
     data = dict(msg["data"])
     data.pop("revs", None)
     data.pop("fn_rev", None)
@@ -223,6 +232,9 @@ async def ws_set(
             # (rc13, an audit: M09) deleted while that was written: nothing is written back
             connection.send_error(msg["id"], "not_set_up", "Functions Board isn't set up")
             return
+    if taken():
+        connection.send_result(msg["id"], {"taken": True})
+        return
     if isinstance(raw_layouts, dict):
         raw_layouts = data["layouts"] = {label: _no_pause(lay) for label, lay in raw_layouts.items()}
     board.data = data

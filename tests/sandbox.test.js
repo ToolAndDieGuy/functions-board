@@ -1637,4 +1637,43 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const t0 = Date.now(), never = [sb._patternNext({ minutes: '/0' }, at('20:00')), sb._patternNext({ hours: '25' }, at('20:00')), sb._patternNext({ minutes: '60' }, at('20:00'))];
     check('0.38.0rc20 a time pattern that never comes (every 0, an hour of 25) is none, found at once', never.every((x) => x === null) && Date.now() - t0 < 1500 && sb._patternNext({ minutes: '/15' }, at('20:00')) === at('20:15'), { never, ms: Date.now() - t0 });
   }
+  // ---- 0.38.0rc21 (an outside bug hunt): days by the calendar, dated helpers in the home's zone, timers as Home
+  // Assistant's, a number with something after it, a trigger in a group
+  {
+    const e = Object.create(Sandbox.prototype);
+    e.tz = TZ;
+    const iso = (x) => (x == null ? null : new Date(x).toISOString().slice(0, 16)), Z = (t) => Date.parse(t + 'Z');
+    const got = [iso(e._timeAt('00:10', Z('2026-11-01T04:30'))), iso(e._timeAt('08:00', Z('2026-03-08T04:30')))];
+    check('0.38.0rc21 the next 00:10 on the day the clocks go back is tomorrow\'s, and the next 08:00 on the day they go forward is today\'s', got.join() === '2026-11-02T05:10,2026-03-08T12:00', got);
+    e.get = () => ({ state: '23:30:00', attributes: { has_date: false, has_time: true } });
+    const off = iso(e._timeAt({ entity_id: 'input_datetime.alarm', offset: '01:00:00' }, Z('2026-07-01T04:30') - 1));
+    check('0.38.0rc21 a helper\'s time moved past midnight by its offset comes round tonight, not a day late', off === '2026-07-01T04:30', off);
+    e.get = () => ({ state: '2026-07-01 09:00:00', attributes: { has_date: true, has_time: true } });
+    const dated = iso(e._timeAt('input_datetime.alarm', Z('2026-07-01T11:00')));
+    e.get = () => ({ state: '2026-07-04', attributes: { has_date: true, has_time: false } });
+    const day = iso(e._timeAt('input_datetime.alarm', Z('2026-07-01T11:00')));
+    check('0.38.0rc21 a dated helper is a time in the home\'s zone, and one with only a date is that day\'s midnight', dated === '2026-07-01T13:00' && day === '2026-07-04T04:00', { dated, day });
+    const dst = make({ 'light.coop': S('off') }, { 'automation.t': { triggers: [{ trigger: 'time', at: '00:10:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.coop' } }] } }, { now: Z('2026-11-01T04:30') });
+    await dst.start();
+    await dst.advance(1000);
+    check('0.38.0rc21 ... so a second later nothing has run (it ran until the sandbox stopped it)', dst.log.filter((x) => x.kind === 'run').length === 0 && !dst.halted, dst.log.length);
+    const T = (ev) => ({ trigger: 'event', event_type: ev }), tm = (op) => ({ action: 'timer.' + op, target: { entity_id: 'timer.x' } }), inc = (c) => ({ action: 'counter.increment', target: { entity_id: c } });
+    const sb = make({ 'timer.x': S('idle', { duration: '0:02:00' }), 'counter.fin': S('0'), 'counter.go': S('0') }, {
+      'automation.fin': { triggers: [T('timer.finished'), T('timer.cancelled'), T('timer.paused')], actions: [inc('counter.fin')] },
+      'automation.go': { triggers: [T('timer.started')], actions: [inc('counter.go')] },
+      'automation.a': { triggers: [T('idle')], actions: [tm('finish'), tm('cancel'), tm('pause')] },
+      'automation.b': { triggers: [T('go')], actions: [tm('start')] },
+    });
+    await sb.start();
+    await sb.userEvent('idle');
+    const idle = [sb.get('counter.fin').state, sb.get('timer.x').state].join();
+    await sb.userEvent('go');
+    check('0.38.0rc21 finishing, cancelling or pausing an idle timer does nothing, and starting one says so', idle === '0,idle' && sb.get('counter.go').state === '1' && sb.get('timer.x').state === 'active', { idle, go: sb.get('counter.go').state });
+    const num = make({ 'sensor.n': S('19'), 'counter.n': S('0') }, { 'automation.n': { triggers: [{ trigger: 'numeric_state', entity_id: 'sensor.n', above: 20 }, { triggers: [{ trigger: 'state', entity_id: 'sensor.n', to: 'grouped' }] }], actions: [inc('counter.n')] } });
+    await num.start();
+    await num.userSet('sensor.n', '22 °C');
+    const unit = num.get('counter.n').state;
+    await num.userSet('sensor.n', 'grouped');
+    check('0.38.0rc21 "22 °C" is no number to a numeric trigger, and a trigger inside a group starts its automation', unit === '0' && num.get('counter.n').state === '1' && num.unfollowed.size === 0, { unit, now: num.get('counter.n').state });
+  }
 })();
