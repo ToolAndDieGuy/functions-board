@@ -298,4 +298,39 @@ test('0.11.3 going back to a good version', async ({ browser }) => {
   check('no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// (0.38.0rc13) the test home's motion light is made from Home Assistant's own blueprint: a version of it, made active, leaves
+// it made from that blueprint, with the inputs the version has; and Home health doesn't call that blueprint unused
+test('0.38.0rc13 a version of a blueprint automation', async ({ browser }) => {
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1500, height: 900 } });
+  page.allowFail = [/^(automation|script)\/config$/];
+  await page.goto(BASE + '/');
+  await ready(page);
+  await reset(page);
+  await importAll(page);
+  await page.goto(BASE + '/functions');
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
+  await openFn(page, /garage/i);
+  const label = await el(page, (b) => b._data.ui.current), BP = 'automation.backyard_motion_light', path = 'config/automation/config/4001';
+  await setMode(page, 'full');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: BP, labels: [label] });
+  const original = await api(page, 'GET', path);
+  const inOrder = (x) => JSON.stringify([x.use_blueprint.path, Object.entries(x.use_blueprint.input).sort()]), sameBp = (c) => !!c.use_blueprint && inOrder(c) === inOrder(original);
+  const v = await ws(page, { type: 'functions_board/version_save', label, name: 'Blueprint', desc: '' });
+  const kept = (await ws(page, { type: 'functions_board/version_get', label, version_id: v.id })).snapshot.items[BP].cfg;
+  check('0.38.0rc13 real HA: the version keeps the blueprint and its inputs', sameBp(kept) && !kept.triggers, kept);
+  await api(page, 'POST', path, Object.assign({}, original, { use_blueprint: Object.assign({}, original.use_blueprint, { input: Object.assign({}, original.use_blueprint.input, { no_motion_wait: 30 }) }) }));
+  await until(async () => { const c = await ws(page, { type: 'automation/config', entity_id: BP }); return JSON.stringify(c.config).includes('"delay":30') || null; }, 10000);
+  await svc(page, 'functions_board', 'make_version_active', { function: label, version: v.id });
+  const back = await api(page, 'GET', path);
+  check('0.38.0rc13 real HA: made active, it is still made from its blueprint, with the inputs the version has', sameBp(back) && !back.triggers && !back.actions, back);
+  await el(page, (b) => b._showPage({ page: 'health', parts: ['unused'] }));
+  const orph = await until(() => el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="orph"]'); return x && !/Looking/.test(x.textContent) ? x.textContent : null; }), 30000).catch(() => null);
+  check('0.38.0rc13 real HA: Home health doesn\'t call the blueprint it is made from unused', orph != null && !/Motion-activated Light/.test(orph), orph);
+  await api(page, 'POST', path, original);
+  await ws(page, { type: 'functions_board/version_delete', label });
+  await setMode(page, 'organise');
+  check('0.38.0rc13 real HA, a blueprint automation: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
 test.afterAll(() => done());

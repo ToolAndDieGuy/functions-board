@@ -194,7 +194,7 @@ jitter (every board suite on shaken fakes, a new seed each week, no retries), di
 Assistant's core on 1,000 random homes, a new seed each week), monkey (the hostile-names suite with three seeded
 walks over every button) and README pictures jobs. None is a required check; a failure opens an issue, or adds to
 the open one **with the same label**, so each job has a label of its own (`ha-beta`, `ha-minimum`, `mutants`, `flaky`,
-`jitter`, `monkey`, `sandbox-diff`, `docs`): while three jobs shared one, the jitter job's failures were comments on
+`jitter`, `monkey`, `sandbox-diff`, `pause-model`, `docs`): while three jobs shared one, the jitter job's failures were comments on
 the sandbox's issue and were closed with it, three weeks running. The mutants run in eight parts side by side
 (`node tests/mutants.js --ha --shard=i/8`); as one job they outgrew its time limit and none was checked.
 

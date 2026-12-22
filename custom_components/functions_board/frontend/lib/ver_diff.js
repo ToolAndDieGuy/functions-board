@@ -255,6 +255,17 @@ export function diffConfigs(before, after, kind, opts = {}) {
   const out = [];
 
   if (kind === 'automation' || kind === 'script') {
+    // (0.38.0rc13) one made from a blueprint is its blueprint and its inputs: those are what can differ. Made from one
+    // in one and of its own steps in the other: that is the difference (its steps aren't listed one by one as new)
+    const ba = a.use_blueprint, bb = b.use_blueprint;
+    if (ba || bb) {
+      const pa = ba && ba.path, pb = bb && bb.path, ia = (ba && ba.input) || {}, ib = (bb && bb.input) || {};
+      if (!pa || !pb) return [{ kind: 'changed', area: 'setting', text: pb ? T('vd_bp_now', { path: pb }) : T('vd_bp_no_more', { path: pa }) }];
+      if (pa !== pb) out.push({ kind: 'changed', area: 'setting', text: T('vd_bp_changed', { old: pa, now: pb }) });
+      for (const k of [...new Set([...Object.keys(ia), ...Object.keys(ib)])].sort()) {
+        if (canon(ia[k]) !== canon(ib[k])) out.push({ kind: 'changed', area: 'setting', text: T('vd_field_changed', { field: humanize(k), old: shorten(valText(ia[k]), 40), now: shorten(valText(ib[k]), 40) }) });
+      }
+    }
     if ((a.alias || '') !== (b.alias || '')) {
       out.push({ kind: 'changed', area: 'alias', text: T('vd_renamed', { old: a.alias || T('vd_unnamed'), now: b.alias || T('vd_unnamed') }) });
     }

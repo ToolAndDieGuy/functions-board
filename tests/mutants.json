@@ -15106,7 +15106,7 @@
  {
   "name": "rc2 R15: a member turned off in the registry read as not there (0.38.0rc2)",
   "file": "custom_components/functions_board/reader.py",
-  "find": "cfg = await self.config_now(dom, k)",
+  "find": "cfg = await self.config_now(dom, k, reads)",
   "replace": "cfg = self.live_config(dom, k)",
   "suite": "backend",
   "expect": "test_disabled_capture"
@@ -16202,5 +16202,111 @@
   "suite": "board-regress",
   "expect": "0.38.0rc10 held with nothing waiting",
   "only": "0.38.0rc10 a pause held"
+ },
+ {
+  "name": "rc13 a version keeps a blueprint filled in (0.38.0rc13)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "raw = self._inputs(ent) or ent.raw_config",
+  "replace": "raw = ent.raw_config",
+  "suite": "backend",
+  "expect": "test_a_copy_kept_of_one_in_yaml_keeps_its_blueprint"
+ },
+ {
+  "name": "rc13 the file isn't asked what one is made from (0.38.0rc13)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "            if own is not None and \"use_blueprint\" in own:\n                return _whole_inputs(own)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_the_file_says_what_it_is_made_from"
+ },
+ {
+  "name": "rc13 one made its own is still said to be the blueprint's (0.38.0rc13)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "            if own is not None and \"use_blueprint\" in cfg:\n                return self.running_config(dom, entity_id)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_the_file_says_what_it_is_made_from"
+ },
+ {
+  "name": "rc13 old versions aren't given their inputs (0.38.0rc13)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            await self.versions.refill(lab, inputs_of)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_version_from_before_gets_its_inputs_back"
+ },
+ {
+  "name": "rc13 an old version's fingerprint isn't followed (0.38.0rc13)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "rows[-1] = {**v, \"print\": now[min(_fmt(snap), 2)]}",
+  "replace": "pass",
+  "suite": "backend",
+  "expect": "test_a_version_from_before_gets_its_inputs_back"
+ },
+ {
+  "name": "rc13 other inputs are taken for the version's (0.38.0rc13)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "        if steps(raw) != steps(cfg):\n            return \"filled\", None\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_one_whose_inputs_cant_be_told_is_said"
+ },
+ {
+  "name": "rc13 a version that would cut a blueprint isn't refused (0.38.0rc13)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        if unblueprint:\n            refuse.append({\"code\": \"blueprint_filled\", \"items\": unblueprint})\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_one_whose_inputs_cant_be_told_is_said"
+ },
+ {
+  "name": "rc13 one not loaded is taken for plain (0.38.0rc13)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "unknown = unknown or what == \"unknown\"",
+  "replace": "unknown = False",
+  "suite": "backend",
+  "expect": "test_one_not_loaded_yet_is_looked_at_the_next_time"
+ },
+ {
+  "name": "rc13 landing goes by the inputs, not the steps (0.38.0rc13)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "await self.reader.filled(cfg, target[key][\"dom\"]) for key",
+  "replace": "cfg for key",
+  "suite": "backend",
+  "expect": "test_the_file_says_what_it_is_made_from"
+ },
+ {
+  "name": "rc13 Home health calls a used blueprint unused (0.38.0rc13)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "if (got && !(got[b.dom] || []).length) blueprints.push(b);",
+  "replace": "blueprints.push(b);",
+  "suite": "board-regress",
+  "only": "0.34.0 Home health",
+  "expect": "0.38.0rc13 ... and one an automation is made from isn't"
+ },
+ {
+  "name": "rc13 the review doesn't say a blueprint is lost (0.38.0rc13)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "(plan.unblueprint || []).length ?",
+  "replace": "false ?",
+  "suite": "board-regress",
+  "only": "0.38.0rc13 a version saved without",
+  "expect": "0.38.0rc13 the review says which"
+ },
+ {
+  "name": "rc13 Compare says nothing of an input (0.38.0rc13)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "if (canon(ia[k]) !== canon(ib[k])) out.push",
+  "replace": "if (false) out.push",
+  "suite": "ver_diff",
+  "expect": "0.38.0rc13 a blueprint automation: the input that changed"
+ },
+ {
+  "name": "rc13 an automation turned on somewhere else (0.38.0rc13)",
+  "file": "custom_components/functions_board/services.py",
+  "find": "def on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[str] | None = None) -> dict[str, Any]:",
+  "replace": "async def _turn(gw, x):\n    await gw.action(\"automation\", \"turn_on\", {\"entity_id\": x})\n\n\ndef on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[str] | None = None) -> dict[str, Any]:",
+  "suite": "static",
+  "expect": "automations are turned on and off only by the pause's reconciler"
  }
 ]

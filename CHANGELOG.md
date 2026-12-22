@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A version keeps an automation or script made from a blueprint as that blueprint and its inputs.** Before, it kept
+  the steps the blueprint filled in to, so making the version active left a plain automation, no longer made from its
+  blueprint. Versions saved before are given their inputs back where they can be told (the automation still has them);
+  where they can't, the review says so, and a request from Home Assistant is refused. Compare names the inputs that
+  differ. A copy kept of one set up in YAML keeps its blueprint too.
+- Home health no longer lists every blueprint as unused.
+
+
 ## 0.38.0rc12 (2026-12-21)
 
 ### Added

@@ -538,7 +538,6 @@ Related, not in this function. Select it to add it."
             div.hlt
               h2 | Worth a look
               div.hlks
-                button.fbtag.fbtag-blue.hlk data-act="home-look" data-v="orph" | 1 helper or blueprint nothing uses
                 button.fbtag.fbtag-amber.hlk data-act="home-look" data-v="cfg" | 1 in configuration
               span.hlnote.muted | As of <dur>. Template traps and attributes are counted once Home health has been opened.
             div.hla

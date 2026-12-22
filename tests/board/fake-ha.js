@@ -51,7 +51,10 @@ class FakeHA {
   constructor(opts = {}) {
     const s = snapshot();
     this.states = new Map(clone(s.states).map((x) => [x.entity_id, x]));
-    this.entities = new Map(clone(s.entities).map((x) => [x.entity_id, x]));
+    // (what was recorded is a day old, whatever day it is: thirty days after the recording every automation of the home
+    // counted as one that never ran in a month, and the toolbar had one more thing on it)
+    const recorded = Math.max(...s.entities.map((x) => x.created_at || 0)), later = Date.now() / 1000 - 86400 - recorded;
+    this.entities = new Map(clone(s.entities).map((x) => [x.entity_id, Object.assign(x, x.created_at ? { created_at: x.created_at + later } : {}, x.modified_at ? { modified_at: x.modified_at + later } : {})]));
     this.devices = clone(s.devices);
     this.areas = clone(s.areas);
     this.floors = clone(s.floors);
@@ -480,7 +483,8 @@ class FakeHA {
       case 'supervisor/api': throw new HAError('unknown_command', 'Unknown command.');
       // Home Assistant's own motion light blueprint, as blueprint/list gives it (the contract test holds its shape); a test
       // that tries a blueprint's inputs in the sandbox teaches the fake to fill it in (bpSubstitute)
-      case 'blueprint/list': return m.domain === 'automation' ? clone(BLUEPRINTS) : {};
+      case 'blueprint/list': return m.domain === 'automation' ? clone(Object.assign({}, BLUEPRINTS, this.blueprints)) : {};
+      case 'search/related': { const dm = m.item_type.replace('_blueprint', ''), mine = Object.entries(dm === 'automation' ? this.autos : this.scripts).filter(([, c]) => c.use_blueprint && c.use_blueprint.path === m.item_id).map(([id]) => { const e = [...this.entities.values()].find((x) => x.platform === dm && String(x.unique_id) === id); return e && e.entity_id; }).filter(Boolean); return mine.length ? { [dm]: mine } : {}; }
       case 'blueprint/substitute': if (this.bpSubstitute) return this.bpSubstitute(m); throw new HAError('not_found', 'Blueprint not found');
       // the integration's own commands (websocket.py)
       case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION, parking: this._engine.parking() };

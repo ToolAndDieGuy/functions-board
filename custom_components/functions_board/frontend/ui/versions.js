@@ -610,6 +610,7 @@ export const versionsPart = {
           plan.lost.length ? P('ver_p_lost', plan.lost.length, { list: names(plan.lost) }) : '',
           plan.entry_gone.length ? P('ver_p_entry_gone', plan.entry_gone.length, { list: names(plan.entry_gone) }) : '',
           notWhole ? T('ver_p_taken_end') : ''])
+        + warn('vbpgone', [(plan.unblueprint || []).length ? P('ver_p_unblueprint', plan.unblueprint.length, { list: names(plan.unblueprint) }) : ''])
         + warn('vyaml', [plan.yaml_differs.length ? P('ver_p_yaml_differs', plan.yaml_differs.length, { list: names(plan.yaml_differs) }) : ''])
         // (the way out of YAML, for each: a copy kept, the person takes it out of their file, made again from the copy)
         + (plan.yaml_differs.length ? `<div class="vymoves">${plan.yaml_differs.map((k) => btn({ kind: 'text', act: 'yaml-move', icon: 'mdi:file-move-outline', text: T('ym_offer', { name: raw(k) }), data: { id: liveOf(k), of: p.label } })).join('')}</div>` : '')

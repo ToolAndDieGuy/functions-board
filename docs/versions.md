@@ -309,8 +309,15 @@ couldn't tell it is the same automation, and the first step says so.
 - **Node-RED.** A function can lean on Node-RED flows; a version keeps and changes only the Home Assistant side. The
   Versions drawer and the Make active dialog name the flows, and say when they have changed since the version was
   saved. This is still useful: a version that sets the helpers a flow reads changes what the flow does.
-- **Blueprints.** An automation made from a blueprint is kept as its inputs. A version doesn't keep the blueprint's own
-  file, so if the blueprint has changed since, the same inputs may do something else. The dialog says which.
+- **Blueprints.** An automation or script made from a blueprint is kept as its blueprint and its inputs, and made
+  active it is still made from that blueprint. A version doesn't keep the blueprint's own file, so if the blueprint has
+  changed since, the same inputs may do something else. The dialog says which.
+
+  Versions saved before 0.38.0 kept the steps the blueprint filled in to instead. Where the automation still has the
+  inputs it had then, the version is given them back by itself when Home Assistant starts. Where its inputs have changed
+  since, they can't be told any more: the review says that making the version active leaves an automation with steps of its
+  own, no longer made from its blueprint, and Home Assistant's own request for such a version is refused. Set the inputs
+  as you want them and save the version again.
 
 ## Renaming and deleting
 

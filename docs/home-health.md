@@ -187,7 +187,8 @@ somewhere the board doesn't know, after an update moved them), no helper is list
 You may still use one by hand, or another integration may, so it never says one is safe to remove. Before deleting
 one, look at [Where used](where-used.md).
 
-**Blueprints nothing uses** are listed here too: an automation or script blueprint from which nothing is made.
+**Blueprints nothing uses** are listed here too: an automation or script blueprint from which nothing is made, as Home
+Assistant's own search has it.
 **Blueprints** opens Home Assistant's blueprints page.
 
 ## Configuration

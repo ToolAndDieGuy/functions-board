@@ -140,7 +140,13 @@ export const healthPart = {
       const bps = {};
       for (const dom of ['automation', 'script']) bps[dom] = await this._ws({ type: 'blueprint/list', domain: dom }, { optional: 'without the blueprints, unused ones aren\'t looked for', fallback: {} });
       if (!live()) return;
-      const blueprints = findUnusedBlueprints(bps, read.logic);
+      const blueprints = [];
+      for (const b of findUnusedBlueprints(bps, read.logic)) {
+        // (0.38.0rc13) the configs read are filled in and don't name their blueprint: every one in use was listed
+        const got = await this._ws({ type: 'search/related', item_type: b.dom + '_blueprint', item_id: b.path }, { optional: 'one that can\'t be told isn\'t called unused', fallback: null });
+        if (!live()) return;
+        if (got && !(got[b.dom] || []).length) blueprints.push(b);
+      }
       r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
       // (0.38.0) what is parked and what is kept: the integration's own lists (a section of their own)
       await this._ha.quiet(this._parkedRead(), 'without it the section says it could not be read', null);

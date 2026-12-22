@@ -84,6 +84,19 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   && sd.layoutChanged === true,
   sd);
 
+// (0.38.0rc13) one made from a blueprint: its inputs, one line each; made from one on one side only, that alone
+{
+  const bp = (path, input) => ({ id: '1', alias: 'Porch', use_blueprint: { path, input } });
+  const lines = (a, b) => diffConfigs(a, b, 'automation').map((l) => l.text);
+  const inp = lines(bp('a/motion.yaml', { wait: 120, light: 'light.a' }), bp('a/motion.yaml', { wait: 60, light: 'light.a' }));
+  check('0.38.0rc13 a blueprint automation: the input that changed is named, with both values', inp.length === 1 && /Wait/.test(inp[0]) && /120/.test(inp[0]) && /60/.test(inp[0]), inp);
+  const other = lines(bp('a/motion.yaml', {}), bp('b/other.yaml', {}));
+  check('0.38.0rc13 ... another blueprint is said by both names', other.length === 1 && /b\/other\.yaml/.test(other[0]) && /a\/motion\.yaml/.test(other[0]), other);
+  const own = { id: '1', alias: 'Porch', triggers: [{ trigger: 'time', at: '07:00:00' }], actions: [{ delay: 5 }] };
+  const gone = lines(bp('a/motion.yaml', {}), own), now = lines(own, bp('a/motion.yaml', {}));
+  check('0.38.0rc13 ... a blueprint on one side only is one line saying so, not every step as new', gone.length === 1 && /Steps of its own/.test(gone[0]) && now.length === 1 && /^Made from the blueprint a\/motion\.yaml/.test(now[0]), [gone, now]);
+}
+
 // 0.16.2 a sun trigger's offset written as a mapping or in seconds reads as a duration, not "[object Object]"
 {
   const sunA = { alias: 'Porch', triggers: [{ trigger: 'sun', event: 'sunset', offset: { minutes: -30 } }], actions: [] };
