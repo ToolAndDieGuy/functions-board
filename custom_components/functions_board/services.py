@@ -36,7 +36,8 @@ MAKE_ACTIVE_SCHEMA = vol.Schema(
     {
         vol.Required("function"): cv.string,
         vol.Required("version"): cv.string,
-        vol.Optional("not_in_version"): vol.In(EXTRA_CHOICES),
+        # ("as_set", the form's own first choice: the function's own setting, as when it is left out)
+        vol.Optional("not_in_version"): vol.In((*EXTRA_CHOICES, "as_set")),
         vol.Optional("on_off_only", default=False): cv.boolean,
         vol.Optional("dry_run", default=False): cv.boolean,
     }

@@ -11,18 +11,24 @@ make_version_active:
       selector:
         text:
     not_in_version:
+      required: true
+      default: as_set
       selector:
         select:
           translation_key: not_in_version
+          mode: dropdown
           options:
+            - as_set
             - park
             - leave
             - delete
     on_off_only:
+      required: true
       default: false
       selector:
         boolean:
     dry_run:
+      required: true
       default: false
       selector:
         boolean:
@@ -81,6 +87,7 @@ go_back:
       selector:
         label:
     dry_run:
+      required: true
       default: false
       selector:
         boolean:
