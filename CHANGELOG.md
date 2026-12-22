@@ -1,15 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- An edit saved in Home Assistant's own editor in the moments the board is making that same automation again stays: it
-  was written over.
-- An automation deleted while it was still to be turned on or off is forgotten at once, also by a restart just after.
-- A kept copy whose automation is all made again always goes; what is left, turning it on or off, is asked again.
-
-## 0.38.0rc18 (2026-12-22)
+## 0.38.0rc19 (2026-12-22)
 
 ### Added
 
@@ -227,6 +218,10 @@
 
 ### Fixed
 
+- An edit saved in Home Assistant's own editor in the moments the board is making that same automation again stays: it
+  was written over.
+- An automation deleted while it was still to be turned on or off is forgotten at once, also by a restart just after.
+- A kept copy whose automation is all made again always goes; what is left, turning it on or off, is asked again.
 - Reading a function (its versions, a save) in the moment Home Assistant loads one of its automations again waits for it,
   instead of saying it isn't loaded.
 - **An automation made again in part keeps waiting for its function.** Putting back its config alone, or a retry that
