@@ -1,14 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-
-- **Make a version active** in Home Assistant's editor: pick the function's Version entity, then choose the version from a list of its saved versions. Nothing to type. Giving the function and the version as text still works, in YAML and under **Without its Version entity**.
-- The actions' forms in Home Assistant: a switch no longer has a tick box beside it, what to do with what the version doesn't have is a dropdown that starts on the function's own setting, the fields line up, and the words under each field are shorter.
-- The docs say which of Home Assistant's own actions in the automation editor acts on which of a function's entities, and when to use the board's own actions instead ([In Home Assistant](docs/home-assistant.md#in-the-automation-editor-which-action-is-which)).
-
-## 0.38.0rc21 (2026-12-22)
+## 0.38.0rc22 (2026-12-22)
 
 ### Added
 
@@ -98,6 +90,9 @@
 
 ### Changed
 
+- **Make a version active** in Home Assistant's editor: pick the function's Version entity, then choose the version from a list of its saved versions. Nothing to type. Giving the function and the version as text still works, in YAML and under **Without its Version entity**.
+- The actions' forms in Home Assistant: a switch no longer has a tick box beside it, what to do with what the version doesn't have is a dropdown that starts on the function's own setting, the fields line up, and the words under each field are shorter.
+- The docs say which of Home Assistant's own actions in the automation editor acts on which of a function's entities, and when to use the board's own actions instead ([In Home Assistant](docs/home-assistant.md#in-the-automation-editor-which-action-is-which)).
 - Compare and Make active say when an automation's or script's steps are in another order, and give a wait shorter
   than a second in milliseconds.
 - Home health no longer calls two automations a conflict when no one moment can start both: the same time on days
