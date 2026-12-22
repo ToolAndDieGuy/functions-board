@@ -505,7 +505,8 @@ export const snapsPart = {
         + (tpl.length ? ' ' + P('snap_rs_tpl', tpl.length, { list: tpl.slice(0, 3).join(', ') }) : '');
       // (0.37.1) anything not done, not known or left: all of it in a dialog to read, copy and check again, where
       // the toast named three and was gone
-      if (!failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }
+      // (0.38.0rc17: or all of it done, and one of them stays off for want of something else)
+      if (!of('done').some((x) => x.why) && !failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }
       const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = meta ? this._snapWhen(meta.at) : '';
       this._resultOpen({ title: T('snap_res_title'), lead: T('snap_res_lead', { when }), help: 'snapshots#when-not-all-of-it-is-put-back', rows,
         check: async (now) => (await this._ws({ type: 'functions_board/snapshot_check', snapshot_id: id, rows: now })).rows });

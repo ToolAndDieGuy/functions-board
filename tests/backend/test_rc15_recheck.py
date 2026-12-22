@@ -8,6 +8,7 @@ from __future__ import annotations
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, category_registry as cr, entity_registry as er, label_registry as lr
 import pytest
+from pytest_homeassistant.common import flush_store
 
 from custom_components.functions_board import pause, putback
 from custom_components.functions_board.gateway import Refused
@@ -86,7 +87,7 @@ async def test_what_fails_part_way_stays_off(hass, tmp_path, monkeypatch, source
     await h.switch.resume(h.other, hold="x")
     await h.switch.resume(h.label, hold="maintenance")
     p = h.board.pause
-    await p.store.save_now(p.data)
+    await flush_store(p.store.store)
     await p.async_load()
     await soon(h)
     assert "on" not in h.states and p.unfinished(h.reg.async_get(B))
@@ -289,7 +290,8 @@ async def test_one_half_made_then_deleted_and_made_by_someone_else(hass, tmp_pat
     await settle(hass)
     with pytest.raises(Refused) as err:
         await h.switch.restore_kept(kid)
-    assert err.value.code == ("changed" if noted else "taken") and h.kept.get(kid)
+    # (rc17: what the copy had made is gone, noted or not, so this is another's)
+    assert err.value.code == "taken" and h.kept.get(kid)
     assert (await h.gw.config_stored("automation", "a2"))["initial_state"] is False
 
 

@@ -395,7 +395,7 @@ class Gateway:
                 raise Refused(err.code, f"It was made, turned off, and stays off until it is finished: its own config isn't saved yet (it has initial_state: false in its place). {err}") from err
         else:
             if joins is not None:
-                self.loads.needs(key, joins, of)
+                self.loads.asks(key, joins)
             await self._config_save(dom, key, cfg)
         self.loads.saved(key)
 

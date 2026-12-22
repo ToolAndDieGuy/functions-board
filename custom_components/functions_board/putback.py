@@ -151,11 +151,17 @@ class PutBack:
         if res.get("kept"):
             board.notify(self.hass, {"what": "kept"})
         rows = engine.result(steps, res)
-        for r in rows:
-            # (rc16) one whose settings failed: that it is off till it has them, where it was made for a paused function
+        said: set[str] = set()
+        for r in sorted(rows, key=lambda r: r["state"] != "not"):
+            # (rc16) one that isn't finished: that it stays off, and for what. (rc17) Where all that was asked for is
+            # done too: its config alone put back, it still hasn't the label it was made for
             t = target.get(r["key"]) or {}
-            if board.switch is not None and r["kind"] == "entity" and r["state"] == "not" and t.get("platform") == "automation":
-                r["why"] = board.switch.stays_off(r["why"], er.async_get(self.hass).async_get_entity_id("automation", "automation", str(t.get("unique_id"))))
+            uid = str((t.get("id") if r["kind"] == "automation" else t.get("unique_id") if r["kind"] == "entity" and t.get("platform") == "automation" else None) or "")
+            if board.switch is None or not uid or uid in said or r["state"] not in ("not", "done"):
+                continue
+            if (why := board.switch.stays_off(r["why"], er.async_get(self.hass).async_get_entity_id("automation", "automation", uid))) != r["why"]:
+                r["why"] = why
+                said.add(uid)
         return {"rows": rows, "notes": res["notes"]}
 
     async def _still(self, st: dict[str, Any], names: dict[str, Any] | None = None) -> bool:
