@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The docs say which of Home Assistant's own actions in the automation editor acts on which of a function's entities, and when to use the board's own actions instead ([In Home Assistant](docs/home-assistant.md#in-the-automation-editor-which-action-is-which)).
+
 ## 0.38.0rc21 (2026-12-22)
 
 ### Added

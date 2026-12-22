@@ -43,6 +43,36 @@ Their states are what they say: the names of a function's versions, counts, time
 Home Assistant's recorder keeps them as it keeps every entity's state (exclude them in its settings if you'd rather it
 didn't).
 
+### In the automation editor: which action is which
+
+Pick a function's device as the target of an action and Home Assistant lists its own general actions, one group for
+each kind of entity the device has. None of them names the board; each acts on one of the function's entities:
+
+| Home Assistant lists | It acts on | So it |
+|---|---|---|
+| **Select option** | Version | makes the version you choose active |
+| **Select next / previous / first / last option** | Version | makes the next, previous, oldest or newest saved version active (they are in the order they were saved) |
+| **Turn on switch** | Pause | pauses the function |
+| **Turn off switch** | Pause | ends the pause, whoever holds it |
+| **Toggle switch** | Pause | pauses it, or ends the pause |
+| **Press button** | Go back | makes active what the function was before its last switch |
+
+An action another integration adds to selects, switches, buttons or scenes shows in the same list and acts on the same
+entities; it isn't the board's. A "snapshot" listed under Scene is Home Assistant's kind (the states of entities),
+not a [snapshot of the home](snapshots.md).
+
+The board's own [actions](#actions) are listed under **Functions Board** in the action picker (search for it). Which
+to use:
+
+- **On a dashboard, or in a simple automation:** the entities. Version and Pause are enough.
+- **To see first what a switch would do, to choose what happens to what the version doesn't have, or to use the
+  answer:** [Make a version active](#make-a-version-active), with its dry run and its response.
+- **To pause for as long as something lasts** (a maintenance toggle, nobody home): [Pause and resume](#pause-and-resume)
+  with a `hold`, so ending that pause doesn't end one you or another automation still holds. Turning the Pause switch
+  off ends every hold. The [blueprints](blueprints.md) do this for you.
+- **To start an automation from what a function does:** its Status, Missing references and Changed since saved as
+  state triggers, or its [Changes](#changes) event.
+
 ### Version
 
 The options are the versions a person saved, oldest first. An auto-save (one taken before a switch) is among them
