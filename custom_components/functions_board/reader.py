@@ -93,6 +93,13 @@ def all_devices(hass: HomeAssistant) -> list[dr.DeviceEntry]:
     return [d for d in found if d is not None]
 
 
+def _whole_inputs(cfg: Any) -> Any:
+    """A config as it was written, one made from a blueprint with no inputs given an empty list of them, as Home
+    Assistant itself reads it (so the same config is one text, however it was read)."""
+    bp = cfg.get("use_blueprint") if isinstance(cfg, dict) else None
+    return {**cfg, "use_blueprint": {"input": {}, **bp}} if isinstance(bp, dict) else cfg
+
+
 class Reads:
     """(rc4, F1) One pass of reading, whether one function or every function: each of Home Assistant's own files
     read once (its config view reads and parses the whole file for every config asked of it), the helpers set up
@@ -212,14 +219,15 @@ class Reader:
     # ---- one piece
 
     def live_config(self, dom: str, entity_id: str) -> dict[str, Any] | None:
-        """An automation's or script's config as Home Assistant runs it (None: there is no such automation or script).
-        A blueprint one is its inputs, as Home Assistant keeps it."""
-        comp = self.hass.data.get(DATA_INSTANCES, {}).get(dom)
-        ent = comp.get_entity(entity_id) if comp is not None else None
+        """An automation's or script's config as the one Home Assistant runs was written (None: there is no such
+        automation or script). One made from a blueprint is its blueprint and its inputs, not the steps they fill in
+        to (0.38.0rc13: Home Assistant's `raw_config` is the filled-in one, so a version kept that, and made active it
+        wrote a plain automation, no longer the blueprint's)."""
+        ent = self._running(dom, entity_id)
         if ent is None:
             return None
         try:
-            raw = ent.raw_config
+            raw = self._inputs(ent) or ent.raw_config
         except Exception as err:
             raise Unread(f"{entity_id} couldn't be read: {err}") from err
         if not isinstance(raw, dict):
@@ -227,15 +235,73 @@ class Reader:
             raise Unread(f"{entity_id} couldn't be read: Home Assistant holds no config for it")
         return plain(raw)
 
-    async def config_now(self, dom: str, entity_id: str) -> dict[str, Any] | None:
+    def running_config(self, dom: str, entity_id: str) -> dict[str, Any] | None:
+        """The steps Home Assistant runs for an automation or script (a blueprint's filled in), as it tells apart one
+        reloaded with another config from one it keeps running. None: it isn't loaded, or can't be read."""
+        ent = self._running(dom, entity_id)
+        try:
+            raw = ent.raw_config if ent is not None else None
+        except Exception:  # noqa: BLE001 - not there to be compared yet
+            return None
+        return plain(raw) if isinstance(raw, dict) else None
+
+    def _running(self, dom: str, entity_id: str) -> Any:
+        comp = self.hass.data.get(DATA_INSTANCES, {}).get(dom)
+        return comp.get_entity(entity_id) if comp is not None else None
+
+    @staticmethod
+    def _inputs(ent: Any) -> dict[str, Any] | None:
+        """What a running automation or script made from a blueprint was made from (None: it isn't)."""
+        got = getattr(ent, "raw_blueprint_inputs", None)
+        if got is None and getattr(ent, "referenced_blueprint", None):
+            raise Unread(f"{ent.entity_id} is made from a blueprint, and Home Assistant didn't say with what inputs")
+        return got if isinstance(got, dict) else None
+
+    async def with_inputs(self, reads: Reads, dom: str, unique_id: str, cfg: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+        """A config kept before 0.38.0rc13, which may be what a blueprint filled in to: ("plain", None) for one that
+        isn't a blueprint's now; ("same", its blueprint and inputs) when what runs now fills in to it (its name and
+        description aside, which are kept as they were); ("filled", None) when it was filled in from other inputs, or
+        by another blueprint; ("unknown", None) while the automation or script isn't loaded."""
+        eid = er.async_get(self.hass).async_get_entity_id(dom, dom, unique_id)
+        if eid is None:
+            return "plain", None
+        raw = self.running_config(dom, eid)
+        if raw is None:
+            return "unknown", None
+        try:
+            made = await self.config_now(dom, eid, reads)
+        except Unread:
+            return "unknown", None
+        if not isinstance(made, dict) or "use_blueprint" not in made:
+            return "plain", None
+        words = ("alias", "description")
+
+        def steps(c: Any) -> str:
+            return canon({k: v for k, v in c.items() if k not in words}) if isinstance(c, dict) else ""
+
+        if steps(raw) != steps(cfg):
+            return "filled", None
+        return "same", {**{k: v for k, v in made.items() if k not in words}, **{k: cfg[k] for k in words if k in cfg}}
+
+    async def config_now(self, dom: str, entity_id: str, reads: Reads | None = None) -> dict[str, Any] | None:
         """(rc2, R15) An automation's or script's config now: as Home Assistant runs it, or, for one switched off in
-        the registry (Home Assistant doesn't load it), as its own file holds it. None: there's none."""
+        the registry (Home Assistant doesn't load it), as its own file holds it. None: there's none.
+        reads: the pass this is part of (each file read once).
+        (rc13) Made from a blueprint or not, and with which inputs, is what the file says, for one that is in Home
+        Assistant's own: it keeps one running as it was when another config of it comes to the same steps, and what
+        that one was made from is then the old one's."""
         cfg = self.live_config(dom, entity_id)
-        if cfg is not None:
-            return cfg
         e = er.async_get(self.hass).async_get(entity_id)
+        if cfg is not None:
+            key = cfg.get("id") if dom == "automation" else (e.unique_id if e is not None else entity_id.split(".", 1)[1])
+            own = await (reads or self).stored(dom, str(key)) if key not in (None, "") else None
+            if own is not None and "use_blueprint" in own:
+                return _whole_inputs(own)
+            if own is not None and "use_blueprint" in cfg:
+                return self.running_config(dom, entity_id)
+            return cfg
         if e is not None and e.disabled_by is not None and e.platform == dom and e.unique_id:
-            return await self.stored(dom, str(e.unique_id))
+            return _whole_inputs(await (reads or self).stored(dom, str(e.unique_id)))
         return None
 
     async def stored(self, dom: str, key: str | None) -> dict[str, Any] | None:
@@ -300,12 +366,12 @@ class Reader:
         except Exception:  # noqa: BLE001 - a blueprint that can't be read says nothing of whether it changed
             return None
 
-    async def filled(self, cfg: Any) -> Any:
-        """An automation's config as Home Assistant runs it: one made from a blueprint filled in, by Home Assistant's
+    async def filled(self, cfg: Any, dom: str = "automation") -> Any:
+        """An automation's or script's config as Home Assistant runs it: one made from a blueprint filled in, by Home Assistant's
         own blueprints (None: it can't be, so nothing can be told from it). Any other as it is."""
         if not isinstance(cfg, dict) or "use_blueprint" not in cfg:
             return cfg
-        store = self.hass.data.get("automation_blueprints")
+        store = self.hass.data.get(f"{dom}_blueprints")
         if store is None:
             return None
         try:
@@ -401,7 +467,7 @@ class Reader:
             name = self.name_of(k)
             item: dict[str, Any] | None = None
             if dom in ("automation", "script"):
-                cfg = await self.config_now(dom, k)
+                cfg = await self.config_now(dom, k, reads)
                 if cfg is None:
                     # (rc2, R15) one in the function that is on in the registry and isn't loaded wasn't read: no
                     # version is kept without it. One switched off and set up in YAML is kept as that (never written)
@@ -474,6 +540,8 @@ class Reader:
         flows = self.nodered_of({k for k in member_set if not k.startswith("device:")})
         return {
             "fmt": 2,
+            # (rc13) a blueprint's automation or script is kept as its blueprint and inputs (see Switch.stamp)
+            "inputs": 1,
             "members": members,
             "items": items,
             "idents": idents,

@@ -271,9 +271,15 @@ class Switch:
             members = {k for k in snap.get("members") or [] if isinstance(k, str) and not k.startswith("device:")}
             return self.reader.identities(members | ids_named([it.get("cfg") for it in items.values() if isinstance(it, dict)]))
 
+        reads = self.reader.reads()
+
+        async def inputs_of(dom: str, uid: str, cfg: dict[str, Any]) -> Any:
+            return await self.reader.with_inputs(reads, dom, uid, cfg)
+
         n = 0
         for lab in [label] if label is not None else self.versions.labels():
             n += await self.versions.stamp(lab, who)
+            await self.versions.refill(lab, inputs_of)
         return n
 
     # ---------- parking
@@ -376,14 +382,14 @@ class Switch:
         it = it or {}
         return {"key": key, "dom": it.get("dom"), "id": it.get("id"), "platform": it.get("platform") if it.get("kind") == "entry" else None, "yaml": bool(it.get("yaml"))}
 
-    async def _read_piece(self, key: str, it: dict[str, Any], live: str, by_id: dict[str, dict[str, Any]], entries: dict[str, Any]) -> dict[str, Any] | None:
+    async def _read_piece(self, key: str, it: dict[str, Any], live: str, by_id: dict[str, dict[str, Any]], entries: dict[str, Any], reads: Any = None) -> dict[str, Any] | None:
         """What is there now for a version's piece, as the version keeps it (None: nothing is)."""
         kind, dom = item_kind(key, it), it.get("dom") or domain_of(key)
         e = by_id.get(live) or {}
         if kind == "config":
             if dom == "scene":
-                return await self.reader.stored("scene", e.get("unique_id") or it.get("id"))
-            return await self.reader.config_now(dom, live)
+                return await (reads or self.reader).stored("scene", e.get("unique_id") or it.get("id"))
+            return await self.reader.config_now(dom, live, reads)
         if kind == "helper":
             uid = e.get("unique_id") if e.get("unique_id") is not None else it.get("id")
             return self.reader.helper(dom, uid) if uid is not None else None
@@ -476,8 +482,9 @@ class Switch:
         version = await self.versions.async_get(label, vid)
         if version is None:
             raise Refused("not_found", "No such version")
-        if "idents" not in (version.get("snapshot") or {}):
-            # (rc4, F6) one saved before identities were kept, not stamped yet: now, before it is planned
+        if any(f not in (version.get("snapshot") or {}) for f in ("idents", "inputs")) or (version.get("snapshot") or {}).get("filled"):
+            # (rc4, F6) one saved before identities were kept, not stamped yet: now, before it is planned (and, rc13,
+            # before a blueprint's automation was kept as its inputs)
             await self.stamp(label)
             version = await self.versions.async_get(label, vid) or version
         snap = version.get("snapshot") or {}
@@ -509,12 +516,13 @@ class Switch:
 
         # what is there now for each piece the version has, read strictly; and which differ
         read: dict[str, Any] = {}
+        reads = self.reader.reads()
         differs: set[str] = set()
         for k, it in items.items():
             live = live_of(k)
             if live is None or it.get("cfg") is None:
                 continue
-            read[k] = await self._read_piece(k, it, live, by_id, entries)
+            read[k] = await self._read_piece(k, it, live, by_id, entries, reads)
             if read[k] is not None and not same(read[k], it["cfg"]):
                 differs.add(k)
 
@@ -664,6 +672,11 @@ class Switch:
         for code, f in (("ambiguous", "ambiguous"), ("yaml_differs", "yaml_differs"), ("yaml_gone", "lost"), ("entry_gone", "entry_gone"), ("id_taken", "taken"), ("held", "held")):
             if p[f]:
                 refuse.append({"code": code, "items": list(p[f])})
+        # (rc13) kept as what a blueprint filled in to, from inputs nobody can tell any more: written back, it would
+        # be a plain automation. On the board that is said, and the person's to choose
+        unblueprint = [k for k in snap.get("filled") or [] if k in p["write"] and isinstance(read.get(k), dict) and "use_blueprint" in read[k]]
+        if unblueprint:
+            refuse.append({"code": "blueprint_filled", "items": unblueprint})
         if p["missing"]:
             refuse.append({"code": "device_gone", "devices": [str(((snap.get("devices") or {}).get(d) or {}).get("name") or d) for d in p["missing"]]})
         res = await self.resolve(label, now, keys)
@@ -687,6 +700,7 @@ class Switch:
             "holds": holds,
             "shared": shared,
             "writeShared": write_shared,
+            "unblueprint": unblueprint,
             "unread": not uses.complete,
             "kinds": kinds,
             "allowed": allowed,
@@ -1036,6 +1050,7 @@ class Switch:
                 "entry_gone": f"{who} was set up through a form and is gone: it can't be made again here",
                 "id_taken": f"the entity id of {who} is another thing's now",
                 "held": f"{who} names an entity id that isn't the saved piece's any more",
+                "blueprint_filled": f"{who} was saved before 0.38.0 without its blueprint, so it would no longer be made from it: save the version again, or make it active from the board",
                 "device_gone": "a device its steps use is gone (" + ", ".join(r.get("devices") or []) + "): make the version active from the board once, to pick its replacement",
             }.get(r["code"], r["code"]))
         return f'"{plan["version"]["name"]}" wasn\'t made active, and nothing was changed: ' + "; ".join(parts)
@@ -1867,7 +1882,10 @@ class Switch:
         """Wait (`LAND_SECONDS` at most) until each automation or script just saved is the one Home Assistant runs.
         Home Assistant puts the new one in the old one's place a moment after its file is written, on its own time;
         an automation turned on or off in that moment isn't turned at all, and comes up as the old one was."""
-        waiting = {key: cfg for key, cfg in wrote.items() if (target.get(key) or {}).get("dom") in ("automation", "script")}
+        # (rc13) by the steps it runs, a blueprint's filled in: that is what Home Assistant itself goes by. One that
+        # can't be filled in isn't loaded either, so there is nothing to wait for
+        waiting = {key: await self.reader.filled(cfg, target[key]["dom"]) for key, cfg in wrote.items() if (target.get(key) or {}).get("dom") in ("automation", "script")}
+        waiting = {key: cfg for key, cfg in waiting.items() if cfg is not None}
         waited = 0.0
         while waiting:
             there = {(e["platform"], str(e["unique_id"])): e["entity_id"] for e in self.reader.ents() if e["platform"] in ("automation", "script")}
@@ -1875,10 +1893,7 @@ class Switch:
                 dom = target[key]["dom"]
                 eid = there.get((dom, str(target[key]["id"])))
                 st = self.hass.states.get(eid) if eid else None
-                try:
-                    live = self.reader.live_config(dom, eid) if st is not None and st.state != STATE_UNAVAILABLE else None
-                except Unread:
-                    live = None
+                live = self.reader.running_config(dom, eid) if st is not None and st.state != STATE_UNAVAILABLE else None
                 if as_saved(live, waiting[key], dom):
                     del waiting[key]
             if not waiting or waited >= LAND_SECONDS:

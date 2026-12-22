@@ -6486,6 +6486,8 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   await fake.setState('sensor.t', '25', { friendly_name: 'T' });
+  // (0.38.0rc13) and a blueprint nothing is made from; the one the home's motion light is made from isn't one of them
+  fake.blueprints = { 'hg/unused.yaml': { metadata: { name: 'HG unused', domain: 'automation', input: {} } } };
   fake.autos.hg_a = { alias: 'HG door', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'opened', id: 'door' }],
     conditions: [{ condition: 'trigger', id: 'gate' }], actions: [{ action: 'input_number.set_value', target: { entity_id: 'number.hg_level' }, data: { value: 3 } }] };
   fake.autos.hg_t = { alias: 'HG warm', triggers: [{ trigger: 'template', value_template: "{{ states('sensor.t') > 20 }}" }], actions: [] };
@@ -6506,7 +6508,8 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   const gone = await text('gone');
   check('0.34.0 what reads something that\'s gone: a group\'s member, a dashboard\'s card', /The group HG lights has a member that's gone/.test(gone) && /light\.hg_gone/.test(gone) && /shows an entity that's gone/.test(gone) && /sensor\.hg_old_sensor/.test(gone) && !/light\.bed_light/.test(gone), gone);
   const orph = await text('orph');
-  check('0.34.0 a blueprint nothing uses is listed with the helpers nothing uses', /blueprint nothing uses/.test(orph), orph);
+  check('0.34.0 a blueprint nothing uses is listed with the helpers nothing uses', /blueprint nothing uses/.test(orph) && /HG unused/.test(orph), orph);
+  check('0.38.0rc13 ... and one an automation is made from isn\'t: Home Assistant is asked, since the configs it answers with don\'t name their blueprint', !/Motion-activated Light/.test(orph), orph);
   // Explain opens on the template found, its trap there
   await el(page, (b) => b._showPage({ page: 'health', parts: ['templates'] }, { replace: true }));
   await fbq(page, '.page .fbsec[data-key="tpl"] [data-act="hh-explain"]').first().click();
@@ -12400,6 +12403,26 @@ test('0.38.0rc5 a version isn\'t saved or renamed to a name another version of t
   const said2 = (await until(() => el(page, (bd) => { const v = bd._$.modal.querySelector('.aval'); return v && v.textContent ? v.textContent : null; }), 8000)) || '';
   check('0.38.0rc5 a rename to a name another version has is refused in the dialog', /already/.test(said2) && fake.versions[garage].find((v) => v.id === b.id).name === 'Summer' && fake.versions[garage].find((v) => v.id === a.id).name === 'Winter', { said2 });
   check('0.38.0rc5 a name is one version\'s: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.38.0rc13 a version saved without its blueprint: the review says it would no longer be made from it', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const BP = 'automation.backyard_motion_light', lid = await openFn(page, /garage/i);
+  await fake.ws({ type: 'config/entity_registry/update', entity_id: BP, labels: [lid] });
+  const v = await fake.ws({ type: 'functions_board/version_save', label: lid, name: 'Old', desc: '' });
+  const kept = (fake.versions[lid].find((x) => x.id === v.id)).snapshot;
+  check('0.38.0rc13 a version keeps the blueprint and its inputs', !!kept.items[BP].cfg.use_blueprint && !kept.items[BP].cfg.triggers, kept.items[BP].cfg);
+  // (as one from before: the blueprint filled in, from inputs it doesn't have now)
+  kept.items[BP].cfg = Object.assign({}, fake.autoByEntity[BP], { mode: 'single' }); kept.filled = [BP];
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
+  const said = await el(page, (b) => { const w = b._$.modal.querySelector('.vbpgone'); return w ? { text: w.textContent.trim(), plan: b._$.modal.querySelector('.vrdlg').textContent } : null; });
+  check('0.38.0rc13 the review says which, and how to keep the blueprint', !!said && /Backyard motion light/.test(said.text) && /no longer made from its blueprint/.test(said.text) && /save the version again/.test(said.text), said);
+  check('0.38.0rc13 ... and what changes in one line, not every step as new', !!said && /Steps of its own \(was made from the blueprint homeassistant\/motion_light\.yaml\)/.test(said.plan), said && said.plan.slice(0, 600));
+  check('0.38.0rc13 a version without its blueprint: no errors', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
   await ctx.close();
 });
 

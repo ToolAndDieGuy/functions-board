@@ -261,6 +261,8 @@ export function findGoneReads(o, exists) {
 }
 
 // ---- (0.34.0) blueprints nothing uses: each one's path, against the automations' and scripts' use_blueprint
+// (0.38.0rc13) which only a config as it was written has: Home Assistant answers automation/config with the blueprint
+// filled in, so those left here are asked of Home Assistant itself (search/related, ui/health.js)
 // bps: { automation: { path: meta }, script: { path: meta } } (blueprint/list); cfgs: every config read
 // items: [{ id, cfg }]. (0.36.4, D13) by domain and path: an automation blueprint and a script blueprint can share a path
 export function findUnusedBlueprints(bps, items) {

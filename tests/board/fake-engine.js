@@ -39,7 +39,9 @@ class Engine {
   nameOf(id) { const st = this.f.states.get(id), e = this.ent(id); return (st && st.attributes && st.attributes.friendly_name) || (e && (e.name || e.original_name)) || id; }
   members(label) { return this.ents().filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).concat(this.f.devices.filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id)); }
   async ask(m) { try { return await this.f.ws(m); } catch (e) { if (e && (e.code === 'not_found' || e.code === 'unknown_command')) return null; throw e; } }
-  async liveCfg(d, id) { const r = await this.ask({ type: d + '/config', entity_id: id }); return r && r.config ? r.config : null; }
+  // (0.38.0rc13: one made from a blueprint is its blueprint and inputs, as the integration reads it; Home Assistant's own
+  // answer is the blueprint filled in)
+  async liveCfg(d, id) { const r = await this.ask({ type: d + '/config', entity_id: id }), e = this.ent(id), own = (d === 'automation' ? this.f.autos : this.f.scripts)[e && e.unique_id]; return r && r.config ? (own && own.use_blueprint ? clone(own) : r.config) : null; }
   async stored(d, key) { if (key == null) return null; try { return await this.f.api('GET', `config/${d}/config/${encodeURIComponent(key)}`); } catch (e) { if (e && e.code === 'not_found') return null; throw e; } }
   async helper(d, id) { const list = (await this.ask({ type: d + '/list' })) || []; const x = list.find((y) => String(y.id) === String(id)); if (!x) return null; const c = Object.assign({}, x); delete c.id; return c; }
   isOn(id) { const st = this.f.states.get(id); return st && (st.state === 'on' || st.state === 'off') ? st.state === 'on' : null; }
@@ -89,7 +91,7 @@ class Engine {
     const L = clone((this.f.store.data.layouts || {})[label] || null);
     // (as the integration, rc9: Pause is live, never part of a version)
     if (L) ['view', 'paused', 'pausedIds', 'holds', 'holdTokens'].forEach((k) => delete L[k]);
-    const snap = { fmt: 2, members, items, devices, layout: L, checks: clone(this.f.checks[label] || []), prints: { nodered: null, flows: [] } };
+    const snap = { fmt: 2, inputs: 1, members, items, devices, layout: L, checks: clone(this.f.checks[label] || []), prints: { nodered: null, flows: [] } };
     return this.f.engine && this.f.engine.now ? this.f.engine.now(snap, label) || snap : snap;
   }
   prints(snap) {
@@ -231,6 +233,8 @@ class Engine {
     const writeShared = p.write.map((k) => ({ k, why: this.shared(liveOf(k) || k, label, curSet, logic) })).filter((x) => x.why);
     const now = await this.now(label, logic);
     const refuse = [['ambiguous', 'ambiguous'], ['yaml_differs', 'yaml_differs'], ['yaml_gone', 'lost'], ['entry_gone', 'entry_gone'], ['id_taken', 'taken'], ['held', 'held']].filter(([, f]) => p[f].length).map(([code, f]) => ({ code, items: p[f].slice() }));
+    const unblueprint = (snap.filled || []).filter((k) => p.write.includes(k) && read[k] && read[k].use_blueprint);
+    if (unblueprint.length) refuse.push({ code: 'blueprint_filled', items: unblueprint });
     if (p.missing.length) refuse.push({ code: 'device_gone', devices: p.missing.map((d) => ((snap.devices || {})[d] || {}).name || d) });
     // (0.38.0rc2, R04, R05) the version made active last stands for now only with its automations on and off, and its
     // checks, as they are now (as the integration's _recovers)
@@ -242,7 +246,7 @@ class Engine {
     const checks = 'checks' in snap && canon(snap.checks || []) !== canon(now.checks || []);
     const only = verMembers.filter((k) => !(curSet.has(k) || (liveOf(k) && curSet.has(liveOf(k)))));
     const out = Object.assign({ version: { id: version.id, name: version.name, at: version.at, fmt: version.fmt || 1, auto: !!version.auto, n: version.n || null, before: version.before != null ? version.before : null } }, p, {
-      moved, holds, shared, writeShared, unread: false, kinds, allowed, extra_default: this.fnOf(label).extra, addedWho: Object.fromEntries(p.added.map((k) => [k, extra[k] ? extra[k].who : null])), extra, checks, layout: !!snap.layout, refuse, only, changed: [...differs],
+      moved, holds, shared, writeShared, unblueprint, unread: false, kinds, allowed, extra_default: this.fnOf(label).extra, addedWho: Object.fromEntries(p.added.map((k) => [k, extra[k] ? extra[k].who : null])), extra, checks, layout: !!snap.layout, refuse, only, changed: [...differs],
       saved_as: savedAs ? { id: savedAs.id, name: savedAs.name, auto: !!savedAs.auto, n: savedAs.n || null, before: savedAs.before != null ? savedAs.before : null } : null, is_active: !!(active && active.id === vid), recovers, auto_n: savedAs || (active && recovers && active.id === vid) ? null : (this.fnOf(label).auto_n || 0) + 1,
       warn: { nodered: null, blueprints: [] }, names, now, liveLayout: now.layout });
     out.sig = hash(canon({ ver: canon(snap), at: version.at, live: res.prints, on: Object.fromEntries(Object.entries(now.items).filter(([, it]) => 'on' in it).map(([k, it]) => [k, it.on])), read, who, lists: p, moved, holds, liveLayout: now.layout, shared, extra, saved: savedAs ? savedAs.id : null, allowed, checks, park, checksNow: canon(now.checks || []), recovers }));

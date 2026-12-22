@@ -37,6 +37,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
 
 from .const import DOMAIN, EXTRA_CHOICES, EXTRA_PARK, MAX_VERSION_BYTES, MAX_VERSIONS, MAX_VERSIONS_BYTES, VERSION_DOMAINS
+from .prints import ver_print
 from .storage import Kept, WriteFailed
 
 STORAGE_KEY = f"{DOMAIN}.versions"
@@ -510,6 +511,54 @@ class Versions:
                     n += 1
             if n:
                 self._save_blobs(label)
+            return n
+
+    async def refill(self, label: str, inputs_of: Any) -> int:
+        """(rc13) A function's versions from before a blueprint's automation was kept as its inputs: each is given
+        them where they can be told, once. inputs_of(domain, unique id, config) → as
+        Reader.with_inputs answers. What was filled
+        in from other inputs than it has now can't be told: named in `filled`, kept as it was, and asked again the
+        next time (its inputs put back as they were, it can). A version with a piece that isn't loaded is left for
+        then too. Its fingerprint follows, so a function that is as that version is still said to be. How many
+        were changed."""
+        async with self.store.lock:
+            snaps = await self.async_ensure_blobs(label)
+            new_snaps, rows, active, n = dict(snaps), [], self.active.get(label), 0
+            for v in self.by_label.get(label, []):
+                rows.append(v)
+                snap = snaps.get(_pkey(v))
+                if not isinstance(snap, dict) or ("inputs" in snap and not snap.get("filled")):
+                    continue
+                items, filled, unknown = dict(snap.get("items") or {}), [], False
+                for k, it in items.items():
+                    if not isinstance(it, dict) or it.get("yaml") or not it.get("id") or not isinstance(it.get("cfg"), dict) or "use_blueprint" in it["cfg"]:
+                        continue
+                    dom = it.get("dom") or k.split(".", 1)[0]
+                    if dom not in ("automation", "script"):
+                        continue
+                    what, cfg = await inputs_of(dom, str(it["id"]), it["cfg"])
+                    if what == "same":
+                        items[k] = {**it, "cfg": cfg}
+                    elif what == "filled":
+                        filled.append(k)
+                    unknown = unknown or what == "unknown"
+                if unknown:
+                    continue
+                new = {**{f: x for f, x in snap.items() if f != "filled"}, "items": items, "inputs": 1, **({"filled": filled} if filled else {})}
+                if new == snap:
+                    continue
+                new_snaps[_pkey(v)] = new
+                n += 1
+                was, now = ({f: ver_print(s, f) for f in (1, 2)} for s in (snap, new))
+                if v.get("print") == was[min(_fmt(snap), 2)]:
+                    rows[-1] = {**v, "print": now[min(_fmt(snap), 2)]}
+                if active and active.get("id") == v["id"] and (f := next((f for f in (1, 2) if active.get("print") == was[f]), None)):
+                    active = {**active, "print": now[f]}
+            if n:
+                by_label = {**self.by_label, label: rows}
+                acts = {**self.active, label: active} if active else self.active
+                if not await self._commit(label, new_snaps, by_label, acts, set()):
+                    return 0
             return n
 
     def auto_room(self, label: str, keep: set[str] | None = None) -> bool:

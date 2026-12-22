@@ -278,7 +278,7 @@ check('A3 no outside fonts, images, styles or scripts', assets.length === 0, ass
 
 // A4: the messages it sends Home Assistant are on a list; the ones that act are pinned to their places
 const WS_OK = new Set(('automation/config blueprint/list blueprint/substitute config/area_registry/list config/area_registry/update config/auth/list '
-  + 'config/category_registry/create config/category_registry/delete config/category_registry/list config/device_registry/list '
+  + 'search/related config/category_registry/create config/category_registry/delete config/category_registry/list config/device_registry/list '
   + 'config/device_registry/update config/entity_registry/get config/entity_registry/list config/entity_registry/update '
   + 'config/floor_registry/list config/label_registry/create config/label_registry/delete config/label_registry/list '
   + 'config/label_registry/update config_entries/get device_automation/trigger/capabilities device_automation/trigger/list extract_from_target fire_event frontend/get_translations frontend/get_user_data '
@@ -484,6 +484,14 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   check('Python: Repairs are raised and cleared only for missing references (and 0.16.0\'s cleared once at start)', repairs.length > 0 && repairs.every((r) => /^missing\.py (create|delete)$|^__init__\.py delete$/.test(r)), repairs);
   check('Python: no service called, state set, or registry, config or helper changed outside the write gateway', acts.length > 0 && acts.every((a) => a.startsWith('gateway.py ')), acts.filter((a) => !a.startsWith('gateway.py ')));
   check('Python: Home Assistant\'s own routes and collections are reached for in the write gateway only', reach.length > 0 && reach.every((a) => a.startsWith('gateway.py ')), reach.filter((a) => !a.startsWith('gateway.py ')));
+  // (0.38.0rc13) An automation is turned on or off in one place, pause.py's reconcile(), from the facts it keeps (who
+  // pauses what, and what should be on): a version, Turn on, Undo and a copy made again hand it what they decided. The
+  // one other call is a piece parked, turned off as it leaves the function. Six rounds of review found faults in the
+  // ways between; a new feature that switches automations makes a decision there (pauses.decided).
+  {
+    const flips = py.flatMap(({ f, t }) => [...t.matchAll(/\.action\(\s*["']automation["']\s*,\s*([^,]+),/g)].map((m) => f + ' ' + m[1].replace(/["']/g, '').trim()));
+    check('Python: automations are turned on and off only by the pause\'s reconciler (pause.py), and off as one is parked', flips.some((x) => x.startsWith('pause.py ')) && flips.every((x) => x.startsWith('pause.py ') || x === 'switching.py turn_off') && flips.filter((x) => x.startsWith('switching.py ')).length === 1, flips);
+  }
   // (0.38.0rc4) Whatever the engine does to an entity it says who it is meant for: an action, an entity's labels, its
   // registry settings and a helper's value each name `who=` (its platform and unique id as read when the change was
   // decided, or None for one with nothing to go by), and the gateway looks once more just before the change. Three

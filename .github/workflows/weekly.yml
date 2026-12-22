@@ -20,6 +20,8 @@ name: Weekly
 #    uncaught, fails it (issues labelled monkey, with the seeds).
 #  - diff: the sandbox against Home Assistant's own core (tests/diff) on the corpus and 1,000 random small homes,
 #    a new seed every week (issues labelled sandbox-diff, with the seed to run it again).
+#  - pause: a function's pause under 5,000 random sequences of steps, held to a model of a few lines
+#    (tests/backend/test_pause_model.py), new seeds every week (issues labelled pause-model, with the seed).
 #  - pictures: the README's screenshots taken again and compared with docs/images (tests/shots.sh), so pictures
 #    that no longer show the board as it is are noticed (issues labelled docs).
 
@@ -33,7 +35,7 @@ on:
       only:
         description: "Which job to run by hand"
         type: choice
-        options: [all, beta, minimum, mutants, strict, jitter, monkey, diff, pictures]
+        options: [all, beta, minimum, mutants, strict, jitter, monkey, diff, pause, pictures]
         default: all
 
 permissions:
@@ -343,6 +345,42 @@ jobs:
         run: |
           run="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           sh .github/issue.sh sandbox-diff "The sandbox differs from Home Assistant" "A random scenario ran differently in the sandbox and in Home Assistant's core: $run (the report says which step and how). Run it again exactly with FB_DIFF_RANDOM=1000 FB_DIFF_SEED=${{ github.run_id }} sh tests/run.sh --only '^diff$', and add the smallest case that shows it to tests/diff/corpus.js with the fix."
+
+  pause:
+    if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'pause'
+    name: A pause, under random sequences of steps
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      FB_PAUSE_N: "5000"
+      FB_PAUSE_SEED: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/setup.sh
+      - name: Home Assistant's newest release and its pytest-homeassistant (tests/setup.sh python)
+        run: sh tests/setup.sh python
+      - name: 5,000 sequences (from seed ${{ github.run_id }})
+        shell: bash
+        run: |
+          mkdir -p tests/.results
+          venv314/bin/python -m pytest -p no:cacheprovider -p no:respx tests/backend/test_pause_model.py -q -n 4 --junitxml=tests/.results/pause-model.xml 2>&1 | tee tests/.results/pause-model.log
+      - name: Reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pause-model
+          path: tests/.results/
+          include-hidden-files: true
+      - name: Open an issue, or add to the open one
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          sh .github/issue.sh pause-model "A pause differs from its model" "A random sequence of steps left a function's pause other than its model says: $run (the report names the seed and the steps). Run that one again with FB_PAUSE_N=1 FB_PAUSE_SEED=<the seed> venv314/bin/python -m pytest -p no:cacheprovider -p no:respx tests/backend/test_pause_model.py -q, and add the smallest case that shows it to tests/backend/test_pause.py with the fix."
 
   pictures:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'pictures'
