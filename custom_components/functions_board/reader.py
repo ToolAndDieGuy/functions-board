@@ -206,19 +206,20 @@ class Reader:
         versions, pause = getattr(board, "versions", None), getattr(board, "pause", None)
         return {*self.functions(), *(lays if isinstance(lays, dict) else ()), *(versions.labels() if versions is not None else ()), *(pause.data["holds"] if pause is not None else ())}
 
-    def own_labels(self, labels: Any) -> list[str]:
-        """An entity's labels of its own: not a function's (who is in a function is kept as that), not a parking label."""
-        skip = self.functions_kept() | set(self.parking())
+    def own_labels(self, labels: Any, label: str | None = None) -> list[str]:
+        """An entity's labels of its own: not a function's (who is in a function is kept as that; `label`, the one
+        being read, whether or not anything is kept of it yet), not a parking label."""
+        skip = self.functions_kept() | set(self.parking()) | {label}
         return sorted(lab for lab in labels or () if lab not in skip)
 
-    def reg_settings(self, e: dict[str, Any]) -> dict[str, Any]:
+    def reg_settings(self, e: dict[str, Any], label: str | None = None) -> dict[str, Any]:
         """An entity's registry settings as a version keeps them."""
         return {
             "name": e.get("name"),
             "icon": e.get("icon"),
             "area_id": e.get("area_id"),
             "categories": dict(e.get("categories") or {}),
-            "labels": self.own_labels(e.get("labels")),
+            "labels": self.own_labels(e.get("labels"), label),
             "hidden_by": e.get("hidden_by"),
             "disabled_by": e.get("disabled_by"),
             "aliases": sorted(e.get("aliases") or ()),
@@ -485,7 +486,7 @@ class Reader:
                         raise Unread(f"{k} isn't loaded in Home Assistant just now, so it couldn't be read")
                     if raw is not None:
                         item = {"dom": dom, "id": str(raw.unique_id) if raw.unique_id else None, "name": name, "yaml": True}
-                        item["reg"] = self.reg_settings(entry_dict(raw))
+                        item["reg"] = self.reg_settings(entry_dict(raw), label)
                         items[k] = item
                     continue
                 if dom == "automation":
@@ -522,7 +523,7 @@ class Reader:
             if item is None:
                 continue
             if e is not None:
-                item["reg"] = self.reg_settings(e)
+                item["reg"] = self.reg_settings(e, label)
             # a setting's value: only when nothing in the home changes it (and that could be told)
             if dom in VALUE_ACTIONS and item.get("kind") != "entry" and (val := self.value(k)) is not None and uses.complete and not uses.changed_by(k):
                 item["value"] = val

@@ -387,6 +387,17 @@ async def test_a_hidden_functions_automation_is_its_own_still(hass, tmp_path):
     assert h.reg.async_get(A).labels == {h.label, other} and not h.reader.is_on(A) and v
 
 
+async def test_its_own_label_is_no_setting_of_a_piece(hass, tmp_path):
+    """The first version of a function nothing is kept of yet says the same as the next one."""
+    h = await _home(hass, tmp_path)
+    h.board.data = {"functions": [], "layouts": {}}
+    first = await h.switch.now(h.label)
+    assert first["items"][A]["reg"]["labels"] == []
+    v = await h.switch.save(h.label, "First")
+    plan = await h.switch.plan(h.label, v["id"])
+    assert plan["reg"] == [] and plan["is_active"]
+
+
 # ---------- R13-07 to R13-09: Undo and Redo
 
 

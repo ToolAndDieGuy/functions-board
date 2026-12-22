@@ -13697,7 +13697,7 @@
  {
   "name": "reader: the function's label is kept among a piece's own labels (0.38.0)",
   "file": "custom_components/functions_board/reader.py",
-  "find": "        skip = self.functions_kept() | set(self.parking())",
+  "find": "        skip = self.functions_kept() | set(self.parking()) | {label}",
   "replace": "        skip = set()",
   "suite": "backend",
   "expect": "test_a_function_read_as_a_version_keeps_everything_it_is"
@@ -16720,5 +16720,13 @@
   "replace": ".get(\"on\") is None and False]))",
   "suite": "backend",
   "expect": "test_one_a_version_has_off_is_made_off"
+ },
+ {
+  "name": "rc14 a function's own label is a setting of its pieces (0.38.0rc14)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "        skip = self.functions_kept() | set(self.parking()) | {label}",
+  "replace": "        skip = self.functions_kept() | set(self.parking())",
+  "suite": "backend",
+  "expect": "test_its_own_label_is_no_setting_of_a_piece"
  }
 ]

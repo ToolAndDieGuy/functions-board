@@ -470,7 +470,7 @@ class Switch:
         if want_cats != (cur.get("categories") or {}):
             out["categories"] = {**{s: None for s in cur.get("categories") or {} if s not in want_cats}, **want_cats}
         labels = lr.async_get(self.hass)
-        want_labels = sorted(lab for lab in want.get("labels") or [] if labels.async_get_label(lab) is not None)
+        want_labels = [lab for lab in self.reader.own_labels(want.get("labels")) if labels.async_get_label(lab) is not None]
         if want_labels != cur.get("labels"):
             # (its labels of its own; a function's label and a parking label stay as they are)
             out["labels"] = sorted((set(e.get("labels") or ()) - set(cur.get("labels") or ())) | set(want_labels))
