@@ -412,9 +412,9 @@ Related, not in this function. Select it to add it."
                   span.fbn | 0
                 button aria-selected="false" data-act="hh-tab" data-v="gone" role="tab" type="button" | Reading what's gone
                   span.fbn | 0
-                button.on aria-selected="true" data-act="hh-tab" data-v="orph" role="tab" type="button" | Helpers nothing uses
-                  span.fbn | 1
-                button aria-selected="false" data-act="hh-tab" data-v="cfg" role="tab" type="button" | Configuration
+                button aria-selected="false" data-act="hh-tab" data-v="orph" role="tab" type="button" | Helpers nothing uses
+                  span.fbn | 0
+                button.on aria-selected="true" data-act="hh-tab" data-v="cfg" role="tab" type="button" | Configuration
                   span.fbn | 1
                 button aria-selected="false" data-act="hh-tab" data-v="runs" role="tab" type="button" | Runs
                   span.fbn | 0
@@ -422,13 +422,13 @@ Related, not in this function. Select it to add it."
                   span.fbn | 0
               label.hhpick
                 span.srt | Section
-                select.hhsel aria-label="Section" ·value="orph"
+                select.hhsel aria-label="Section" ·value="cfg"
                   option value="conf" | Conflicts (0)
                   option value="logic" | What can't work as written (0)
                   option value="tpl" | Templates (0)
                   option value="gone" | Reading what's gone (0)
-                  option selected value="orph" | Helpers nothing uses (1)
-                  option value="cfg" | Configuration (1)
+                  option value="orph" | Helpers nothing uses (0)
+                  option selected value="cfg" | Configuration (1)
                   option value="runs" | Runs (0)
                   option value="park" | Parked and kept (0)
               section.fbsec.hhpanel aria-label="Conflicts" data-key="conf" hidden role="tabpanel"
@@ -455,25 +455,12 @@ Related, not in this function. Select it to add it."
                   span.hhn | 0
                 p.vnote | Groups, scenes, helpers and dashboards that name entities Home Assistant doesn't have any more. (Automations and scripts that do are under Configuration, or in their function's Problems.)
                 p.hhnone.muted | Nothing reads anything that's gone.
-              section.fbsec.hhpanel aria-label="Helpers nothing uses" data-key="orph" role="tabpanel"
+              section.fbsec.hhpanel aria-label="Helpers nothing uses" data-key="orph" hidden role="tabpanel"
                 h4 | Helpers nothing uses
-                  span.hhn | 1
+                  span.hhn | 0
                 p.vnote | Nothing the board looked through names these: 13 automations and scripts, the helpers that read others, groups and scenes, your dashboards (each made by Home Assistant itself, so none names a helper). You may still use one by hand, or another integration may.
                 p.hhnone.muted | Every helper is used by something the board looked through.
-                h5.hhsub | 1 blueprint nothing uses
-                div.fbrow.hhrow data-key="bp-automation-homeassistant/motion_light.yaml"
-                  span.fbrl
-                    ha-icon icon="mdi:file-document-outline"
-                  span.fbrm
-                    span.fbrt
-                      b | Motion-activated Light
-                      small | homeassistant/motion_light.yaml
-                    span.fbrs | An automation blueprint: no automation is made from it
-                  span.fbra
-                    button.fbb.fbb-text data-act="hh-bps" type="button"
-                      ha-icon icon="mdi:open-in-new"
-                      span | Blueprints
-              section.fbsec.hhpanel aria-label="Configuration" data-key="cfg" hidden role="tabpanel"
+              section.fbsec.hhpanel aria-label="Configuration" data-key="cfg" role="tabpanel"
                 h4 | Configuration
                   span.hhn | 1
                 p.vnote | Automations Home Assistant couldn't load, ones it keeps no runs of, names shared, and references that are gone in automations outside any function.

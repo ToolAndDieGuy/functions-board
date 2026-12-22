@@ -51,7 +51,10 @@ class FakeHA {
   constructor(opts = {}) {
     const s = snapshot();
     this.states = new Map(clone(s.states).map((x) => [x.entity_id, x]));
-    this.entities = new Map(clone(s.entities).map((x) => [x.entity_id, x]));
+    // (what was recorded is a day old, whatever day it is: thirty days after the recording every automation of the home
+    // counted as one that never ran in a month, and the toolbar had one more thing on it)
+    const recorded = Math.max(...s.entities.map((x) => x.created_at || 0)), later = Date.now() / 1000 - 86400 - recorded;
+    this.entities = new Map(clone(s.entities).map((x) => [x.entity_id, Object.assign(x, x.created_at ? { created_at: x.created_at + later } : {}, x.modified_at ? { modified_at: x.modified_at + later } : {})]));
     this.devices = clone(s.devices);
     this.areas = clone(s.areas);
     this.floors = clone(s.floors);
