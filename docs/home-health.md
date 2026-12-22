@@ -232,6 +232,8 @@ value, and whether an automation was on. Each copy has:
   A copy keeps who each thing its steps name was. If one of them is renamed since, or another thing has its entity ID
   now, the copy isn't made again (its steps would act on the wrong thing): it says which, and stays kept. A label
   or category made again goes back only on what had it, by who each was, not on whatever has that entity ID now.
+- **Download its settings**: in place of Make it again for a helper set up through a form, which Home Assistant lets only
+  its own form make: its settings as a file, to set it up again by hand.
 - **Throw away**: the copy is let go. It can't be made again after that.
 
 Copies are never thrown away by themselves. There is room for 500 of them, 10 MB in all; when it is full, the board

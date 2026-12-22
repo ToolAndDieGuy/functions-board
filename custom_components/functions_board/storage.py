@@ -44,6 +44,9 @@ class _Store(Store[Any]):
         self.failed: Exception | None = None
 
     async def _async_write_data(self, data: dict[str, Any]) -> None:
+        # (Home Assistant's store writes one at a time, under a lock of its own. rc13, an audit: A07: so a write asked
+        # at once waits for a delayed one in hand, and the one before it failing isn't this one's failure)
+        self.failed = None
         try:
             await super()._async_write_data(data)
         except Exception as err:

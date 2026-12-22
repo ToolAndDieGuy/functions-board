@@ -17,13 +17,14 @@ build_uses(data) is pure: everything comes in. read_uses(hass, board) gathers `d
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable
 import json
 import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers.entity import entity_sources
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.json import json_bytes
 from homeassistant.loader import async_get_integration
@@ -34,7 +35,13 @@ from .sources import async_sources
 _ID = re.compile(r"(?<![A-Za-z0-9_.])[a-z_][a-z0-9_]*\.[a-z0-9_]+(?![A-Za-z0-9_])")
 # the subscript form in a template: states.input_boolean['guest']
 _SUB = re.compile(r"states\.([a-z_][a-z0-9_]*)\[\s*(['\"])([a-z0-9_]+)\2\s*\]")
-_HEX32 = re.compile(r"^[0-9a-f]{32}$")
+# ... and the plain one: states.input_boolean.guest.state (the id after a dot isn't one by itself, above)
+_DOT = re.compile(r"\bstates\.([a-z_][a-z0-9_]*)\.([a-z0-9_]+)")
+# entities of these that no config entry made are set up in YAML, and read others all the same (the board's HELPER_PLATFORMS)
+_DERIVED = frozenset(
+    "template group utility_meter derivative integration min_max threshold statistics trend filter random switch_as_x tod history_stats "
+    "generic_thermostat generic_hygrostat mold_indicator combine".split()
+)
 _REACH = {"device_id": "device", "area_id": "area", "floor_id": "floor", "label_id": "label"}
 # where an automation's or script's steps are, and where steps nest
 _STEPS = ("actions", "action", "sequence")
@@ -147,6 +154,10 @@ def build_uses(data: dict[str, Any]) -> Uses:
             return {by_reg_id[text]}
         out = {m for m in _ID.findall(text) if m in known}
         out |= {f"{d}.{o}" for d, _, o in _SUB.findall(text) if f"{d}.{o}" in known}
+        out |= {f"{d}.{o}" for d, o in _DOT.findall(text) if f"{d}.{o}" in known}
+        if "," in text:
+            # (a list written as one text: an entity's registry id is found only alone)
+            out |= {by_reg_id[x.strip()] for x in text.split(",") if x.strip() in by_reg_id}
         return out
 
     def scan(v: Any, found: set[str], refs: set[tuple[str, str]]) -> None:
@@ -178,7 +189,8 @@ def build_uses(data: dict[str, Any]) -> Uses:
             if not isinstance(place, dict):
                 continue
             for raw in _as_list(place.get("entity_id")):
-                if _is_template(raw):
+                # (`all`: every entity of the action's kind)
+                if _is_template(raw) or raw == "all":
                     loose = True
                 elif isinstance(raw, str):
                     out |= named(raw)
@@ -198,7 +210,7 @@ def build_uses(data: dict[str, Any]) -> Uses:
             return
         if not isinstance(v, dict):
             return
-        act = v.get("action", v.get("service"))
+        act = next((v[k] for k in ("action", "service", "service_template") if v.get(k)), None)
         if isinstance(act, str):
             dom = None if _is_template(act) else act.split(".", 1)[0]
             hit, loose = targets(v)
@@ -207,7 +219,7 @@ def build_uses(data: dict[str, Any]) -> Uses:
             if loose or dom is None:
                 idx._wild.append(("logic", who, None if dom in (None, "homeassistant") else dom))
             # a scene applied or made on the spot sets what it lists
-            data_ = v.get("data") if isinstance(v.get("data"), dict) else {}
+            data_ = next((v[k] for k in ("data", "data_template") if isinstance(v.get(k), dict)), {})
             ents_ = data_.get("entities")
             for t in (ents_ if isinstance(ents_, dict) else {}):
                 for n in named(str(t)):
@@ -305,8 +317,9 @@ def registry_data(hass: HomeAssistant) -> dict[str, Any]:
     }
 
 
-async def read_uses(hass: HomeAssistant, nodered: Callable[[], Any] | None = None) -> Uses:
-    """The index of the whole home, read now. nodered(): the Node-RED flow summary the integration keeps, or None."""
+async def read_uses(hass: HomeAssistant, nodered: Callable[[], Any] | None = None, stored: Callable[[str, list[str]], Awaitable[dict[str, Any]]] | None = None) -> Uses:
+    """The index of the whole home, read now. nodered(): the Node-RED flow summary the integration keeps, or None.
+    stored(domain, ids): configs as Home Assistant's own files hold them, for what it doesn't load."""
     logic: list[dict[str, Any]] = []
     unread: list[str] = []
     comps = hass.data.get(DATA_INSTANCES, {})
@@ -326,6 +339,18 @@ async def read_uses(hass: HomeAssistant, nodered: Callable[[], Any] | None = Non
                 cfg = None
             logic.append({"id": ent.entity_id, "cfg": cfg, "refs": refs})
     reg = er.async_get(hass)
+    # (rc13, an audit: A04) one turned off in the registry isn't loaded, and uses what it names all the same: a helper
+    # only it uses was parked or deleted as nobody's. One that can't be read (set up in YAML) is said
+    seen = {x["id"] for x in logic}
+    for dom in ("automation", "script"):
+        off = {str(e.unique_id): e.entity_id for e in reg.entities.values() if e.domain == dom and e.platform == dom and e.disabled_by and e.unique_id and e.entity_id not in seen}
+        if not off:
+            continue
+        try:
+            got = await stored(dom, sorted(off)) if stored is not None else {}
+        except Exception:  # noqa: BLE001 - not read: said
+            got = {}
+        logic.extend({"id": eid, "cfg": got.get(uid)} for uid, eid in off.items())
     holders = []
     for st in hass.states.async_all():
         members = st.attributes.get("entity_id")
@@ -339,7 +364,10 @@ async def read_uses(hass: HomeAssistant, nodered: Callable[[], Any] | None = Non
                 helper_entries.add(entry.entry_id)
         except Exception:  # noqa: BLE001 - an integration that can't be loaded is no helper to look into
             continue
-    derived = [e.entity_id for e in reg.entities.values() if e.config_entry_id in helper_entries or e.platform in ("template", "group")]
+    derived = [e.entity_id for e in reg.entities.values() if e.config_entry_id in helper_entries or e.platform in _DERIVED]
+    # (rc13) and one set up in YAML with no unique id: it is in no registry, only among what runs
+    listed = set(derived)
+    derived += [eid for eid, info in entity_sources(hass).items() if info["domain"] in _DERIVED and eid not in listed and reg.async_get(eid) is None]
     missed: set[str] = set()
     try:
         sources = await async_sources(hass, derived, unread=missed)

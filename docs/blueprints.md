@@ -36,6 +36,10 @@ blueprint then makes active. To always mean one version, give its ID (the functi
 Run by hand (**Run actions** in Home Assistant), each does what fits now: the entity's state, or who is home. With
 the entity unavailable, or nobody known to be home or away, it does nothing.
 
+An entity that was unavailable for a while (Home Assistant restarted, a device dropped off) and is back counts as having
+just turned on or off, so the blueprint does again what fits. That is on purpose: whatever happened while nobody was
+listening is caught up with, and where nothing did, there is nothing to change.
+
 ## A version while something is on
 
 Makes one saved version of a function active while an entity is on, and another while it is off. The entity can be:

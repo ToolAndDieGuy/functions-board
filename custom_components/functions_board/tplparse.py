@@ -116,7 +116,12 @@ def _tokens(env: TemplateEnvironment, source: str, tags: list[list[Any]] | None 
                 # the closing token's text may carry the whitespace a "-" strips after it: the tag ends at its brace
                 close = value.rstrip()
                 tags[-1][1] = start + len(close)
-        for tok in lexer.wrap(iter([(lineno, kind, value)])):
+        try:
+            wrapped = list(lexer.wrap(iter([(lineno, kind, value)])))
+        except TemplateSyntaxError as err:
+            err.fb_at = start  # type: ignore[attr-defined]
+            raise
+        for tok in wrapped:
             out.append(tok)
             places[id(tok)] = (start, end)
             if tok.type == "data":
@@ -287,12 +292,15 @@ def parse(env: TemplateEnvironment, source: str) -> dict[str, Any]:
         else:
             root, spans = parser.parse(), parser.spans
             _fill(root, toks, places, spans, parser.outer)
+        _place_text(root, data, spans)
     except TemplateSyntaxError as err:
         at = places.get(id(parser.stream.current)) if parser else None
         return {"ok": False, "source": src, "error": {"message": err.message, "line": err.lineno, "at": u16(at[0]) if at else None}}
     except RecursionError:
         return {"ok": False, "source": src, "error": {"message": "too deeply nested", "line": None, "at": None}}
-    _place_text(root, data, spans)
+    except ValueError as err:
+        # (rc13, an audit: M08) a number of more digits than Python reads
+        return {"ok": False, "source": src, "error": {"message": str(err), "line": None, "at": None}}
     try:
         tree = _tree(root, spans, u16)
     except OverflowError:

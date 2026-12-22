@@ -7474,9 +7474,12 @@ test('0.36.11 a function deleted with its items, the label\'s delete failing: wh
   check('0.36.11 (J04) the label\'s delete failed after items were deleted: the function stays, the message says items were deleted, and that is an undo step',
     gone.length >= 3 && st.listed && fake.labels.some((l) => l.label_id === lid) && st.stack === stack + 1 && /deleted, but the function itself could not be/.test(said) && /Undo/.test(said), { gone, st, said });
   fake.answers = {};
+  // (0.38.0rc13: with some of an item's settings refused, Undo says which: its words are put on the step, which threw)
+  await el(page, (b) => { const real = b._undoDelete; b._undoDelete = async function (...a) { await real.apply(this, a); b._undoDelete = real; return 'Lamp: its settings were refused'; }; });
   await el(page, (b) => b._undo());
   await until(() => (gone.every((id) => fake.entities.has(id) || [...fake.entities.values()].some((e) => e.entity_id.split('.')[0] === id.split('.')[0] && (e.labels || []).includes(lid))) && [...fake.entities.values()].filter((e) => (e.labels || []).includes(lid)).length >= before.length) || null, 15000).catch(() => null);
   const back = [...fake.entities.values()].filter((e) => (e.labels || []).includes(lid)).map((e) => e.entity_id);
+  check('0.38.0rc13 Undo of a function deleted in part says what of an item didn\'t come back', !!(await toastSaid(page, /Lamp: its settings were refused/, 4000)), (await page.evaluate(() => window.__said)).slice(-3));
   check('0.36.11 (J04) Undo puts the deleted items back, with the function\'s label', back.length === before.length && Object.keys(fake.autos).length >= 3, { before, back });
   await ctx.close();
 });
@@ -12084,6 +12087,26 @@ test('0.38.0 Home health: Parked and kept lists every function\'s parked pieces 
   const into = await until(() => el(page, (b) => { const sel = b._$.page.querySelector('select.lminto'); return sel ? [...sel.options].map((o) => o.value) : null; }), 10000).catch(() => null);
   check('0.38.0 the Labels page tags the parking label with whose it is, says what it is for, adds nothing to it by hand, won\'t merge it away, and never offers it as a label to merge into',
     /Parked for Garage/.test(row || '') && /The board made this label for the pieces of Garage/.test(one.text) && !one.add && !!merge && merge.off && /knows them by it/.test(merge.why) && Array.isArray(into) && !into.includes(park), { row, add: one.add, merge: merge && merge.off, into });
+  // (0.38.0rc13) nor any other way: a label named alike isn't offered it, and one asked for all the same isn't merged
+  const pname = fake.labels.find((l) => l.label_id === park).name;
+  fake.labels.push({ label_id: 'alike_x', name: pname.toUpperCase(), icon: null, color: null, description: null });
+  await el(page, async (b) => { b._store.changed('reg'); await b._loadRegistries(); b._lmGo('list'); });
+  await fbq(page, '.page [data-lid="alike_x"]').first().waitFor({ timeout: 10000 });
+  const offers = await el(page, (b) => [...b._$.page.querySelectorAll('[data-act="lm-merge"]')].map((x) => x.dataset.into + '<' + x.dataset.lid));
+  const n0 = fake.calls.length;
+  await el(page, async (b, to) => { b._lmGo('merge', 'alike_x', to); b._lm.into = to; b._lmDraw(); await b._lmMergeGo(); }, park);
+  const goOff = await el(page, (b) => { const g = b._$.page.querySelector('[data-act="lm-merge-go"]'); return g ? g.disabled : null; });
+  check('0.38.0rc13 a label named as a parking label is never offered to be merged into it, nor merged when asked all the same',
+    !offers.some((x) => x.includes(park)) && goOff === true && fake.labels.some((l) => l.label_id === 'alike_x') && !fake.calls.slice(n0).some((c) => /label_registry\/delete/.test(c.type)), { offers, goOff });
+  // a copy of a helper set up through a form: it can't be made again here, and its settings can be had
+  fake.kept = [{ id: 'f'.repeat(32), at: Date.now(), by: 'Tester', cause: 'item', label: garage, kind: 'entry', key: 'entry:x', entity_id: 'sensor.mean', name: 'Mean', size: 10, item: { domain: 'min_max', title: 'Mean', data: {}, options: { type: 'mean' }, entities: ['sensor.mean'] } }];
+  await el(page, async (b) => { await b._parkedRead(true); b._showPage({ page: 'health', parts: ['parked'] }); });
+  await fbq(page, '.page [data-act="kept-save"]').waitFor({ timeout: 10000 }).catch(() => null);
+  const kacts = await el(page, (b) => [...b._$.page.querySelectorAll('[data-act^="kept-"]')].map((x) => x.dataset.act));
+  const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+  await fbq(page, '.page [data-act="kept-save"]').click({ timeout: 3000 }).catch(() => null);
+  const file = await dl;
+  check('0.38.0rc13 a kept helper set up through a form offers its settings as a file, not Make it again (which never could)', kacts.join() === 'kept-save,kept-drop' && !!file && file.suggestedFilename() === 'mean.json', { kacts, file: file && file.suggestedFilename() });
   check('0.38.0 Parked and kept in Home health: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

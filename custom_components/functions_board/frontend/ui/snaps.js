@@ -293,7 +293,7 @@ export const snapsPart = {
     async _snapPlanLoad(id) {
       const r = this._snr;
       if (!r) return;
-      Object.assign(r, { view: 'plan', id, plan: null, err: '' });
+      Object.assign(r, { view: 'plan', id, plan: null, err: '', note: '' });
       this._snapDraw();
       try {
         // (the registries asked now, for the names the steps are said with)
@@ -485,7 +485,7 @@ export const snapsPart = {
       if (res && Array.isArray(res.stale)) {
         if (this._snr !== r) return;
         r.plan = Array.isArray(res.steps) ? res.steps : r.plan;
-        r.busy = false; r.err = P('snap_rs_stale', res.stale.length, { list: res.stale.slice(0, 4).join(', ') });
+        r.busy = false; r.note = ''; r.err = P('snap_rs_stale', res.stale.length, { list: res.stale.slice(0, 4).join(', ') });
         this._snapDrawPlan();
         return;
       }

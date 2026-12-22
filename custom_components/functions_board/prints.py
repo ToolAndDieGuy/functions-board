@@ -175,7 +175,10 @@ def as_saved(now: Any, want: Any, dom: str) -> bool:
     if not isinstance(now, dict):
         return False
     w = want if isinstance(want, dict) else {}
-    if any(f != "id" and canon(now.get(f)) != canon(w[f]) for f in w):
+    # (rc13, an audit: M05) what makes it behave is compared in one form only (below): written the old way (`trigger`,
+    # `action`), Home Assistant runs it with the names of now, and it was never seen to be there
+    skip = {"id"} | ({n for names in _BEHAVE.values() for n in names} if dom in ("automation", "script") else set())
+    if any(f not in skip and canon(now.get(f)) != canon(w[f]) for f in w):
         return False
     return dom not in ("automation", "script") or ver_behaves(now) == ver_behaves(w)
 

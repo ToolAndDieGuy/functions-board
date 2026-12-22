@@ -524,9 +524,11 @@ export class FunctionsBoard extends HTMLElement {
       this._$.empty.innerHTML = `<div><b>${T('the_functions_board_couldn_t')}</b><br>${esc(errText(e))}</div>`;
     }
     _twoStep(el, text, fn) {
-      if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; fn(); return; }
+      // (what it starts is handed back, so the button is busy until it is done: _onClick)
+      if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; return fn(); }
       el.dataset.confirm = '1'; el._orig = el.innerHTML; el.innerHTML = `<span>${esc(text)}</span>`;
       this._clock.after(null, 4000, () => { if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; } });
+      return undefined;
     }
 
     /* ---------- skeleton ---------- */
@@ -2540,13 +2542,13 @@ export class FunctionsBoard extends HTMLElement {
     }
     _pause(b) {
       const s = this._onNow();
-      if (!s) return;
+      if (!s) return undefined;
       const mode = this._pauseMode(s);
-      if (mode === 'menu') { this._onMenu(b, s); return; }
-      if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
+      if (mode === 'menu') { this._onMenu(b, s); return undefined; }
+      if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return undefined; }
       // (0.37.1) both are _onDo's: one way to switch a function's automations, recorded as what each did
-      if (mode === 'resume') this._twoStep(b, s.back.length ? T('turn_on_2', { count: P('n_automations', s.back.length), by: s.by }) : T('end_pause_2', { by: s.by }), () => this._onDo('back'));
-      else this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', s.ids.filter((id) => this._isOn(id)).length) }), () => this._onDo('pause'));
+      if (mode === 'resume') return this._twoStep(b, s.back.length ? T('turn_on_2', { count: P('n_automations', s.back.length), by: s.by }) : T('end_pause_2', { by: s.by }), () => this._onDo('back'));
+      return this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', s.ids.filter((id) => this._isOn(id)).length) }), () => this._onDo('pause'));
     }
 
     _renderLegend() {
@@ -3227,7 +3229,7 @@ export class FunctionsBoard extends HTMLElement {
           'arr-go': () => { this._closeMenu(); return this._model ? this._arrange() : undefined; },
           'bdl-frame': (el) => this._bundleFrame(el.dataset.bid),
           'arr-dir': (el) => { this._closeMenu(); return this._model ? this._setDir(el.dataset.dir) : undefined; },
-          'pause': (el) => { this._pause(el); },
+          'pause': (el) => this._pause(el),
           'off-list': (el) => { this._offList(el); },
           'off-pick': (el) => { this._closeMenu(); this._cxGo(el.dataset.k); },
           'on-all': () => this._onDo('all'),
@@ -4609,7 +4611,8 @@ export class FunctionsBoard extends HTMLElement {
       const pos = this._data.functions.indexOf(label);
       const savedChecks = this._checksOf(label).map((c) => JSON.parse(JSON.stringify(c)));
       const rec = this._rec(), cur = () => rec.idOf(label);
-      let items = [];
+      // (the step this makes, however it ends: Undo's own words are put on it)
+      let items = [], kept = null;
       // 1. the items, when asked
       if (d.withItems && d.plan.length) {
         const r = await this._deleteItems(d.plan, { cause: 'function', label });
@@ -4633,7 +4636,7 @@ export class FunctionsBoard extends HTMLElement {
       const ours = async () => items.filter((p) => p.isBack).map((p) => p.id);
       try { await rec.registry('label', 'delete', { label_id: label }, { strip: true, ours }); } catch (e) {
         // (0.37.2, R6) no answer came, and whether the label went couldn't be read: its step is kept with the rest
-        const kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome' ? T('delete', { name }) : T('fn_del_items_step', { count: P('n_items', items.length), name }) });
+        kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome' ? T('delete', { name }) : T('fn_del_items_step', { count: P('n_items', items.length), name }) });
         if (kept) this._store.changed('cfg:');
         this._toast(items.length ? T('fn_del_part', { count: P('n_items', items.length), name, e: errText(e) }) : T('could_not_delete_2', { message: errText(e) }), items.some((p) => p.undo) ? [{ text: T('undo'), fn: () => this._undo() }] : []);
         return;
@@ -4665,7 +4668,7 @@ export class FunctionsBoard extends HTMLElement {
       const ownNow = () => { const id = cur(), L = Object.assign({}, this._data.layouts[id] || {}); delete L.view; delete L.gone; delete L.goneFn; return canon({ checks: this._checksOf(id), layout: L }); };
       rec.note({ check: async (dir) => dir !== 'redo' || restored == null || ownNow() === restored, undo: async () => {}, redo: async () => {} });
       off();
-      const kept = this._keep(rec, {
+      kept = this._keep(rec, {
         label: { get: cur }, text: T('delete', { name }),
         onUndo: async () => {
           // (0.37.2, a recheck: F1) put back once: Undo again after part of it stopped finishes the items, and what was

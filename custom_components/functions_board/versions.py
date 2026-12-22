@@ -624,6 +624,14 @@ class Versions:
         async with self.store.lock:
             vs = self.by_label.get(label)
             if not vs:
+                if vid is None and label in self.fn:
+                    # (rc13, an audit) a function with no versions left: what was kept for it besides goes with it too
+                    was, self.fn = self.fn, {k: v for k, v in self.fn.items() if k != label}
+                    try:
+                        await self.store.save_now(self._index())
+                    except WriteFailed:
+                        self.fn = was
+                        return None
                 return False
             await self.async_ensure_blobs(label)
             by_label, active = dict(self.by_label), dict(self.active)

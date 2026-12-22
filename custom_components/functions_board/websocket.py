@@ -32,6 +32,7 @@ from .const import (
 from .diagnostics import async_build as async_build_diagnostics
 from .gateway import Refused
 from .nodered import clean_groups
+from .reader import Unread
 from .snapshots import Snapshots
 from .sources import async_sources
 from . import changes, tplparse, ws_engine
@@ -196,8 +197,13 @@ async def ws_set(
     if size > MAX_DATA_BYTES:
         connection.send_error(msg["id"], "too_large", "Board data is larger than 2 MB")
         return
+    # (rc13, an audit: A08) a list of functions and an object of layouts, or neither: kept as anything else (null, say),
+    # every snapshot of the home failed on it, and with it every change the engine is asked for
+    if "functions" in data and not isinstance(data["functions"], list):
+        connection.send_error(msg["id"], "invalid_format", "Functions must be a list")
+        return
     raw_layouts = data.get("layouts")
-    if raw_layouts is not None:
+    if "layouts" in data:
         if not isinstance(raw_layouts, dict):
             connection.send_error(msg["id"], "invalid_format", "Layouts must be an object")
             return
@@ -213,6 +219,10 @@ async def ws_set(
     if board.checks is not None and isinstance(raw_layouts, dict):
         # (0.37.1, a third review: 10) written to the checks' own file before they leave the layouts
         await board.checks.async_migrate_from_layouts(raw_layouts)
+        if board.removed:
+            # (rc13, an audit: M09) deleted while that was written: nothing is written back
+            connection.send_error(msg["id"], "not_set_up", "Functions Board isn't set up")
+            return
     if isinstance(raw_layouts, dict):
         raw_layouts = data["layouts"] = {label: _no_pause(lay) for label, lay in raw_layouts.items()}
     board.data = data
@@ -702,6 +712,9 @@ async def _home_now(hass: HomeAssistant) -> tuple[dict[str, Any] | None, tuple[s
         items, missed = await _board(hass).reader.home()
     except Refused as err:
         return None, (err.code, str(err))
+    except Unread as err:
+        # (rc13, an audit: M08) while Home Assistant is starting, say: refused with why, not an unknown error
+        return None, ("unreadable", str(err))
     if missed:
         some = ", ".join(missed[:3]) + (", …" if len(missed) > 3 else "")
         return None, ("incomplete", f"{len(missed)} item{'' if len(missed) == 1 else 's'} couldn't be read from Home Assistant just now ({some})")

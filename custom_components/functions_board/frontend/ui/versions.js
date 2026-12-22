@@ -27,7 +27,7 @@ export const versionsPart = {
           'ver-restore-go': () => this._verRestoreGo(),
           'ver-more': (el) => { this._verMore(el); },
           'ver-edit': (el) => { this._closeMenu(); this._verEditDlg(el.dataset.id); },
-          'ver-edit-save': () => { this._verEditSave(); },
+          'ver-edit-save': () => this._verEditSave(),
           'ver-del': (el) => { this._closeMenu(); this._verDelDlg(el.dataset.id); },
           'ver-del-go': () => this._verDel(),
           'vtab': (el) => { this._verView(el.dataset.id || null); },
@@ -148,11 +148,13 @@ export const versionsPart = {
       if (!box || !this._dw.state || this._dw.state.mode !== 'versions') return;
       // what it is drawn with (read before anything is waited for: a switch meanwhile draws it again)
       this._verOnDrawn = this._verOnSig();
+      // (0.38.0rc13) asked twice at once, the one asked last is drawn, whichever answer comes first
+      const gen = this._verGen = (this._verGen || 0) + 1, gone = () => gen !== this._verGen || !this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current;
       // (0.37.0) the toolbar's Pause goes by the version the function is from: read again after a change here
       if (sameRef !== true) this._onRefDrop(label);
       let r;
-      try { r = await this._verResolve(label); } catch (e) { this._put(box, `<div class="lgerr">${esc(errText(e))}</div>`); return; }
-      if (!this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current) return;
+      try { r = await this._verResolve(label); } catch (e) { if (!gone()) this._put(box, `<div class="lgerr">${esc(errText(e))}</div>`); return; }
+      if (gone()) return;
       const { vs, active, base, guess, layoutOnly } = r, full = this._full(), viewing = this._ver && this._ver.label === label ? this._ver.id : null;
       this._verCache = { label, vs, active: active ? active.id : null, base: base ? base.id : null, print: r.prints['2'] || '', fn: r.fn, keeps: this._verKeeps(r.now) };
       const row = (v, top, mine) => `<div class="vrow${active && active.id === v.id ? ' on' : ''}${top ? ' top' : ''}${viewing === v.id ? ' view' : ''}" data-id="${esc(v.id)}"><div class="vh"><b>${esc(this._verName(v))}</b>${active && active.id === v.id ? `<span class="vbadge">${T('ver_active')}</span>` : ''}${v.auto ? `<span class="vauto">${T('ver_auto')}</span>` : ''}</div>${v.desc ? `<div class="vdesc">${esc(v.desc)}</div>` : ''}<div class="vm">${esc(this._verWhen(v.at))}${v.by ? ' · ' + esc(v.by) : ''}</div><div class="vdn" data-key="dn" data-id="${esc(v.id)}">${esc(this._verDnText(label, v))}</div>${active && active.id === v.id ? onNote : ''}`
@@ -164,11 +166,14 @@ export const versionsPart = {
       // Save as copy; on the active version's row they stand in for Make active
       // (0.37.0rc3) on the active version there is something to save only when which automations are on differs from
       // what it has (or it is from before versions kept that); otherwise Save is off and says why
-      const refOn = active ? snapOn(await this._verSnapOf(label, active), (k, it) => this._liveOf(k, it)) : null, nowOn = snapOn(r.now);
+      let snap = null;
+      // (one that couldn't be read: the list is drawn all the same, with nothing said of its on and off)
+      if (active) { try { snap = await this._verSnapOf(label, active); } catch (e) { snap = null; } }
+      const refOn = snap ? snapOn(snap, (k, it) => this._liveOf(k, it)) : null, nowOn = snapOn(r.now);
       const onDiffers = !!active && !!refOn && canon(refOn) !== canon(nowOn || {});
       const canSave = !active || !refOn || onDiffers;
       const saveOver = base ? `<button${canSave ? ' class="primary"' : ' disabled'} data-act="ver-over" title="${esc(canSave ? T('ver_over_t', { name: this._verName(base) }) : T('ver_over_same'))}"><ha-icon icon="mdi:content-save-outline"></ha-icon>${T('ver_over_b')}</button>` : '';
-      if (!this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current) return;
+      if (gone()) return;
       // ... and the panel says so, with the way back to how the version has them
       const ids = Object.keys(refOn || {}).filter((id) => nowOn && id in nowOn), to = { on: ids.filter((id) => refOn[id] && !nowOn[id]), off: ids.filter((id) => !refOn[id] && nowOn[id]) };
       const onNote = onDiffers ? `<div class="vonoff" data-key="onoff"><ha-icon icon="mdi:power"></ha-icon><span>${esc(T('ver_onoff_differs'))}</span>${to.on.length || to.off.length ? btn({ kind: 'text', act: 'ver-onoff-back', data: { id: active.id }, text: T('ver_onoff_back') }) : ''}</div>` : '';
@@ -311,14 +316,19 @@ export const versionsPart = {
       });
     },
     async _verEditSave() {
-      const m = this._$.modal, name = (m.querySelector('input[name="vname"]').value || '').trim(), desc = (m.querySelector('textarea[name="vdesc"]').value || '').trim();
+      const id = this._verEditing, label = this._data.ui.current, m = this._$.modal, box = m.firstElementChild, name = (m.querySelector('input[name="vname"]').value || '').trim(), desc = (m.querySelector('textarea[name="vdesc"]').value || '').trim();
       if (!name) { m.querySelector('.aval').textContent = T('ver_name_needed'); return; }
-      try { await this._ws({ type: 'functions_board/version_edit', label: this._data.ui.current, version_id: this._verEditing, name, desc, client: this._client() }); }
-      catch (e) { m.querySelector('.aval').textContent = T('ver_not_saved', { e: errText(e) }); return; }
-      const tabs = this._vtabs && this._vtabs.get(this._data.ui.current), t = tabs && tabs.find((x) => x.id === this._verEditing);
+      try { await this._ws({ type: 'functions_board/version_edit', label, version_id: id, name, desc, client: this._client() }); }
+      catch (e) {
+        const said = T('ver_not_saved', { e: errText(e) });
+        // (closed, or another dialog open, before the answer came)
+        if (m.firstElementChild === box && !m.hidden) m.querySelector('.aval').textContent = said; else this._toast(said);
+        return;
+      }
+      const tabs = this._vtabs && this._vtabs.get(label), t = tabs && tabs.find((x) => x.id === id);
       if (t) t.name = name;
-      if (this._ver && this._ver.id === this._verEditing) this._ver.name = name;
-      this._closeModal();
+      if (this._ver && this._ver.id === id) this._ver.name = name;
+      if (m.firstElementChild === box && !m.hidden) this._closeModal();
       this._renderVersions();
       this._renderVtabs();
     },
@@ -534,11 +544,15 @@ export const versionsPart = {
       if (!label) return;
       m.hidden = false;
       m.innerHTML = `${dialogOpen({ help: 'versions#comparing', cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_btn')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
+      const box = m.firstElementChild;
       try {
         const [{ vs }, v, now] = await Promise.all([this._verListAll(label), this._verGet(label, id), this._verNow(label)]);
+        // (0.38.0rc13) closed, or another dialog open, before it was read
+        if (m.hidden || m.firstElementChild !== box) return;
         this._verCmp = { label, v, vs: vs || [], live: now.snapshot || {}, otherId: '' };
         await this._verCompareRender();
       } catch (e) {
+        if (m.hidden || m.firstElementChild !== box) return;
         m.innerHTML = `${dialogOpen({ help: 'versions#comparing', title: `${T('ver_cmp_btn')}` })}<p class="dtext">${esc(this._engWhy(e))}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
       }
     },
@@ -546,11 +560,13 @@ export const versionsPart = {
       const c = this._verCmp, m = this._$.modal;
       if (!c) return;
       let otherSnap = c.live;
-      if (c.otherId) {
-        const ov = c.vs.find((x) => x.id === c.otherId);
-        if (ov) otherSnap = await this._verSnapOf(c.label, ov);
+      const id = c.otherId, was = m.hidden ? null : m.firstElementChild;
+      if (id) {
+        const ov = c.vs.find((x) => x.id === id);
+        try { if (ov) otherSnap = await this._verSnapOf(c.label, ov); } catch (e) { this._toast(this._engWhy(e)); return; }
       }
-      if (this._verCmp !== c) return;
+      // (another picked, or the dialog closed or another one's, while it was read)
+      if (this._verCmp !== c || c.otherId !== id || (id && (m.hidden || m.firstElementChild !== was))) return;
       // what changed from this version to the other (0.16.2: it read the other way, so a wait added since showed as removed)
       const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: (k) => this._boxName(k) });
       const opts = `<option value=""${!c.otherId ? ' selected' : ''}>${T('ver_cmp_live')}</option>`
@@ -623,7 +639,7 @@ export const versionsPart = {
         + (addLogic.length || addOther.length || plan.shared.length ? `<h4>${T('ver_added_h')}</h4><div class="hint vscope">${T('ver_shared_scope')}${plan.unread ? ' ' + T('ver_shared_unread') : ''}</div>${plan.shared.length ? `<div class="hint">${T('ver_added_shared', { list: plan.shared.map((x) => nm(x.k) + ' (' + esc(this._verWhy(x.why)) + ')').join(', ') })}</div>` : ''}${addLogic.length ? `<div class="hint vaddhint">${T('ver_added_hint')}</div><div class="vaddlist">${addRows}</div>` : ''}${addOther.length ? `<div class="hint">${T('ver_added_other', { list: names(addOther) })}</div>` : ''}` : '')
         // (0.38.0) what's there now is never lost: already a saved version, or saved first by the integration as an
         // automatic one (numbered, named for the version it is saved before)
-        + (plan.saved_as ? `<div class="hint vsavedas">${T('ver_now_saved_as', { name: esc(this._verName(plan.saved_as)) })}</div>` : plan.is_active ? '' : `<div class="hint vautosave">${T('ver_auto_first', { n: plan.auto_n })}</div>`)
+        + (plan.saved_as ? `<div class="hint vsavedas">${T('ver_now_saved_as', { name: esc(this._verName(plan.saved_as)) })}</div>` : plan.auto_n == null ? '' : `<div class="hint vautosave">${T('ver_auto_first', { n: plan.auto_n })}</div>`)
         + [...doms].filter((d) => d === 'automation' || d === 'script').map((d) => this._yamlWarn(d)).join('')
         + this._snapFreshNote()
         + `<div class="aval hint"></div></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="ver-restore-go"${plan.ambiguous.length ? ' disabled' : ''}><span>${T('ver_restore')}</span></button></div></footer></div>`;
@@ -654,7 +670,7 @@ export const versionsPart = {
         verify_switch: () => [n, T('ver_verify_switch')], verify_value: () => [n, T('ver_verify_value')], verify_unread: () => [T('ver_verify_unread', { e }), ''],
         added_moved: () => [n, T('ver_added_moved')], added_relabelled: () => [n, T('ver_added_relabelled')], added_edited: () => [n, T('ver_added_edited')],
         added_shared_now: () => [n, T('ver_added_shared_now', { why: this._verWhy(d.shared) })],
-        onoff_fail: () => [T('ver_onoff_fail', { e }), ''], value_fail: () => [n, T('ver_value_fail', { e })], reg_fail: () => [n, T('ver_reg_fail', { e })],
+        onoff_fail: () => (n ? [n, T('ver_onoff_fail', { e })] : [T('ver_onoff_fail', { e }), '']), value_fail: () => [n, T('ver_value_fail', { e })], reg_fail: () => [n, T('ver_reg_fail', { e })],
         checks_fail: () => [T('ver_checks_fail', { e }), ''], checks_left: () => [T('ver_checks_left'), ''], layout_left: () => [T('ver_layout_left'), ''],
       }[r.code];
       const [name, why] = say ? say() : [n || r.key, e];
@@ -682,7 +698,7 @@ export const versionsPart = {
         // plan this review showed (its sig) means nothing is written and the new plan comes back
         res = await this._w.engine('functions_board/version_apply', Object.assign({ label, version_id: v.id, sig: plan.sig, choices, devmap, client: this._client() }, this._verKeys(label)));
         if (res && res.replanned) {
-          if (!mine()) return;
+          if (!mine()) { this._toast(T('ver_not_replanned', { name })); return; }
           Object.assign(p, { v: await this._verGet(label, v.id), plan: res.replanned, moved: true });
           if (mine()) this._verRestoreDlg();
           return;
@@ -691,15 +707,20 @@ export const versionsPart = {
         if (mine()) { val.textContent = this._engWhy(e); goBtn.disabled = false; } else this._toast(this._engWhy(e));
         return;
       } finally { if (!res || res.replanned) this._verBusy = null; }
-      this._verPending = null;
-      this._ver = null;
-      this._$.board.classList.remove('vview');
-      try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* fine */ }
-      // what the integration wrote of the board's own data (the layout, the checks), and the registries, read now
-      await this._ha.quiet(this._sharedNow(label), 'its notice brings the layout and the checks too');
-      await this._ha.quiet(this._loadRegistries(), 'its calls to Home Assistant report their own failures');
-      await this._open(label, true);
-      this._verBusy = null;
+      if (this._verPending === p) this._verPending = null;
+      try {
+        // (0.38.0rc13) another function opened while it was made active: that one stays open
+        const here = this._data.ui.current === label;
+        if (here) {
+          this._ver = null;
+          this._$.board.classList.remove('vview');
+          try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* fine */ }
+        }
+        // what the integration wrote of the board's own data (the layout, the checks), and the registries, read now
+        await this._ha.quiet(this._sharedNow(label), 'its notice brings the layout and the checks too');
+        await this._ha.quiet(this._loadRegistries(), 'its calls to Home Assistant report their own failures');
+        if (here && this._data.ui.current === label) await this._open(label, true);
+      } finally { this._verBusy = null; }
       if (!m.hidden && m.firstElementChild === box) this._closeModal();
       this._onRefDrop(label);
       const rows = (res.rows || []).map((r) => this._verRowSay(r)), failed = rows.filter((r) => r.state !== 'done'), back = res.back && res.back.id && res.back.id !== v.id ? res.back : null;

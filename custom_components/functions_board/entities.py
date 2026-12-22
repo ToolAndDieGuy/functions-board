@@ -202,6 +202,8 @@ class Hub:
         self._switched: set[str] = set()
         # a switch's own context, for what its entities next say (so what reacts to them is known to be its doing)
         self._ctx_for: dict[str, Context] = {}
+        self._start_unsub: Callable[[], None] | None = None
+        self._stopped = False
 
     # ---- what it reads
 
@@ -234,11 +236,24 @@ class Hub:
         if hass.state is CoreState.running:
             self.slow_soon(SOON_SECONDS)
         else:
-            self._unsubs.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, lambda _e: self.slow_soon(SOON_SECONDS)))
+
+            # (rc13, an audit: A05) a callback, not a lambda: Home Assistant runs a plain function in a worker thread,
+            # where nothing can be put on its clock, so the first slow look never came
+            @callback
+            def started(_event: Event) -> None:
+                self._start_unsub = None
+                self.slow_soon(SOON_SECONDS)
+
+            self._start_unsub = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, started)
 
     @callback
     def stop(self) -> None:
-        """Stop listening (the integration unloaded)."""
+        """Stop listening (the integration unloaded). A slow look in hand ends where it is: nothing is said, told or
+        looked at again after (rc13, an audit: M09)."""
+        self._stopped = True
+        if self._start_unsub is not None:
+            self._start_unsub()
+            self._start_unsub = None
         while self._unsubs:
             self._unsubs.pop()()
         for later in (self._quick, self._slow):
@@ -300,6 +315,8 @@ class Hub:
     @callback
     def slow_soon(self, seconds: float = SLOW_SECONDS) -> None:
         """The slow look, after a while (sooner, never later, when asked again)."""
+        if self._stopped:
+            return
         if self._slow_running:
             self._slow_again = True
             return
@@ -419,9 +436,13 @@ class Hub:
             reads = self.reader.reads()
             for label in list(self.views):
                 await self._look_slowly(label, reads)
+                if self._stopped:
+                    return
             await self._last_snapshot()
         finally:
             self._slow_running = False
+        if self._stopped:
+            return
         if self._slow_again:
             self._slow_again = False
             self.slow_soon()
@@ -437,6 +458,8 @@ class Hub:
         except (Refused, Unread) as err:
             _LOGGER.debug("Function %s not read: %s", label, err)
             v.changed = None
+            return
+        if self._stopped:
             return
         v.changed = bool(st["changed"]) if st["source"] else None
         v.ref, v.ref_on = ref, ref_on
@@ -454,6 +477,8 @@ class Hub:
             metas = await snapshots_of(self.hass).metas()
         except Exception as err:  # noqa: BLE001 - the sensor says unknown
             _LOGGER.debug("Snapshots not read: %s", err)
+            return
+        if self._stopped:
             return
         at = max((m.get("at") or 0 for m in metas), default=0)
         # (a snapshot's time is kept in seconds; read as milliseconds it was shown as a day in January 1970)

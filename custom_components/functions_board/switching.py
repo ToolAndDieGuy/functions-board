@@ -372,6 +372,13 @@ class Switch:
 
     # ---------- planning
 
+    def forget(self) -> None:
+        """(rc13) The integration was deleted with its data: nothing of what was done before is remembered."""
+        self._ctx.clear()
+        self._asked.clear()
+        self.last.clear()
+        self.pauses.forget_ops()
+
     @staticmethod
     def _saved(key: str, it: dict[str, Any] | None, idents: dict[str, Any] | None = None) -> dict[str, Any]:
         """A version's piece as the identity rule takes it. A plain member (a light) is no item: who it was is in the
@@ -1220,7 +1227,7 @@ class Switch:
                 return same(fresh, cur["cfg"])
             if kind == "helper":
                 return same(self.reader.helper(dom, cur["id"]), cur["cfg"])
-            entry = entries.get(st["key"][6:])
+            entry = self.hass.config_entries.async_get_entry(st["key"][6:])
             return entry is not None and same(plain(dict(entry.options)), cur.get("options"))
 
         steps = engine.plan(target, now)
@@ -1635,6 +1642,22 @@ class Switch:
         form is deleted with a copy of its settings too, though it can't be made again here."""
         return await self.gw.whole(self._delete_item(entity_id, cause=cause, label=label, by=by), "delete")
 
+    async def delete_parked(self, label: str, entity_id: str, *, by: str = "") -> dict[str, Any]:
+        """A parked piece deleted from Home Assistant, a copy kept first. (rc13, an audit: A09) As any delete: a piece
+        of work of its own, a helper set up through a form too, and looked at once its turn has come: one put back in
+        its function while this waited for a switch to finish was deleted all the same."""
+
+        async def run() -> dict[str, Any]:
+            self.gw.ready("full")
+            async with self.gw.lock(), self.gw.batch("parked.delete"):
+                lid = await self.parking_label(label)
+                e = self.reader.ent(entity_id)
+                if e is None or not lid or lid not in e["labels"]:
+                    raise Refused("not_found", "It isn't parked for this function")
+                return await self._delete_item_now(entity_id, cause="park", label=label, by=by)
+
+        return await self.gw.whole(run(), "delete")
+
     async def _delete_item(self, entity_id: str, *, cause: str, label: str | None, by: str) -> dict[str, Any]:
         self.gw.ready("full")
         async with self.gw.lock():
@@ -1839,8 +1862,10 @@ class Switch:
                     rows.append({"key": "state", "name": rec.get("name"), "kind": dom, "state": "unknown", "why": "It was made again, but isn't as it was (on or off, or its value)", "code": "state_differs", "note": "", "needs": [], "id": None, "now": now_id})
                 if ok:
                     await self.kept.drop(kid)
-                elif made:
-                    await self.kept.note(kid, made=made)
+            # (rc13, an audit: M07) what was made is noted whichever step failed, its settings too: trying again then does
+            # what's left on it. Not noted, it was refused as taken (a config) or made a second time (a helper)
+            if not ok and made:
+                await self.kept.note(kid, made=made)
         if rec.get("label"):
             self._notify({"what": "parking", "label": rec["label"]})
         return {"ok": ok, "entity_id": now_id, "was": eid, "rows": rows, "notes": notes}

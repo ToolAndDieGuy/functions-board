@@ -17,6 +17,7 @@ modes and counts.
 
 from __future__ import annotations
 
+import copy
 import re
 from datetime import UTC, datetime
 from typing import Any
@@ -61,11 +62,14 @@ REDACTED_KEYS = frozenset({
     "postal_code", "postcode", "zip", "address", "street", "phone", "phone_number", "email",
     # (0.36.6, D29) containers of secrets, whatever shape they hold them in
     "credentials", "username", "api_token", "auth_token", "auth", "secrets",
+    # (rc13, an audit: A11) and what other integrations call theirs
+    "headers", "usercode", "user_code", "passphrase", "alarm_code", "pin_code", "bot_token", "app_token", "webhook_secret", "api_secret",
+    "wifi_password", "access_key", "secret_key", "cookie", "cookies",
 })
 # values under these keys name something: a stand-in, the same one wherever that name appears
 # "svc": a phone's mobile app action, kept by the notification builder (0.11.3: named after the phone)
 # (rc8: `holds`, who holds a function's pause, is a name a person or an automation gave)
-NAME_KEYS = frozenset({"alias", "name", "friendly_name", "name_by_user", "original_name", "by", "user", "tab", "tabLabel", "svc", "holds"})
+NAME_KEYS = frozenset({"alias", "name", "friendly_name", "name_by_user", "original_name", "by", "before", "user", "tab", "tabLabel", "svc", "holds"})
 # service names many integrations share say nothing about a home (turn_on, set_value …); others may (notify.mobile_app_jamies_phone)
 CORE_DOMAINS = frozenset({"homeassistant", "automation", "script", "scene", "logbook", "persistent_notification", "input_boolean", "input_number", "input_select", "input_text", "input_datetime", "input_button", "timer", "counter", "schedule", "system_log", "logger", "recorder"})
 
@@ -163,6 +167,7 @@ class Anonymiser:
         )
         # (and the words this home's states are written in: their attribute names and device classes)
         self._words: set[str] = set(HA_WORDS) | self._domains
+        self._in_checks = False
         for st in hass.states.async_all():
             self._words.update(k for k in st.attributes if isinstance(k, str))
             if isinstance(dc := st.attributes.get("device_class"), str):
@@ -254,11 +259,27 @@ class Anonymiser:
             out["id"] = stand = self.entity(v["dom"], pid).split(".", 1)[1]
             if isinstance(out.get("cfg"), dict) and isinstance(v.get("cfg"), dict) and v["cfg"].get("id") == pid:
                 out["cfg"]["id"] = stand
+        # (rc13, an audit: A11) a text helper's own text, a number too: it may be a PIN
+        words = v.get("dom") in ("input_text", "text")
+        if words and isinstance(out.get("cfg"), dict) and out["cfg"].get("initial") not in (None, ""):
+            out["cfg"]["initial"] = "[text]"
         if "value" in v:
             held = v["value"]
-            plain = not isinstance(held, str) or held in ("on", "off") or bool(TIMEISH_RE.match(held)) or _numberish(held)
+            plain = not isinstance(held, str) or (not words and (held in ("on", "off") or bool(TIMEISH_RE.match(held)) or _numberish(held)))
             out["value"] = held if plain else f"[text, {len(held)} characters]"
         return out
+
+    def _state_of(self, v: dict[str, Any], key: str | None) -> str:
+        """A state in a saved check: Home Assistant's own words, numbers and times stay; anything else, and all of
+        what a text helper holds or where a person is, is only so many characters."""
+        state = v["state"]
+        of = next((x for x in (v.get("id"), v.get("entity_id"), key) if isinstance(x, str) and "." in x), "")
+        mine = of.split(".", 1)[0] in ("input_text", "text", "person", "device_tracker", "sensor", "select", "input_select")
+        if (_numberish(state) or TIMEISH_RE.match(state)) and of.split(".", 1)[0] not in ("input_text", "text"):
+            return state
+        if state.lower() in STRUCTURE or (not mine and state in self._words):
+            return state
+        return f"[text, {len(state)} characters]"
 
     def entity(self, domain: str, obj: str) -> str:
         """An entity ID's stand-in: its domain kept, the rest numbered."""
@@ -362,6 +383,16 @@ class Anonymiser:
         if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):
             return "[redacted]"
         if isinstance(v, dict):
+            if key == "checks" and not self._in_checks:
+                # (rc13, an audit: A11) a saved check holds states as they were: whatever a text helper or a person's
+                # whereabouts said among them
+                self._in_checks = True
+                try:
+                    return self.value(v, key, depth)
+                finally:
+                    self._in_checks = False
+            if self._in_checks and isinstance(v.get("state"), str):
+                return {self.key(k) if isinstance(k, str) else k: (self._state_of(v, key) if k == "state" else self.value(x, k if isinstance(k, str) else None, depth + 1)) for k, x in v.items()}
             if key in ("layouts", "revs", "versions", "checks", "switches"):
                 return {self._stand_in(k, "label") if isinstance(k, str) and k else k: self.value(x, None, depth + 1) for k, x in v.items()}
             # (0.38.0) a piece as a version keeps it
@@ -487,7 +518,8 @@ async def async_build(
         found: list[Any] = [*(raw_lays if isinstance(raw_lays, dict) else ()), *(raw_fns if isinstance(raw_fns, list) else ()), *board.revs, *(versions.by_label if versions else ()), *(checks.by_label if checks else ()), *((getattr(board.switch, "last", None) or {}) if board.switch is not None else ()), label]
         labels = {x for x in found if isinstance(x, str) and x}
         anonymiser = Anonymiser(hass, await hass.auth.async_get_users(), labels)
-        out = await hass.async_add_executor_job(anonymiser.anonymise, out)
+        # (rc13, an audit: M10) a copy: what is held can change while the worker goes through it
+        out = await hass.async_add_executor_job(anonymiser.anonymise, copy.deepcopy(out))
         out = {"about": about, **out}
     return out
 

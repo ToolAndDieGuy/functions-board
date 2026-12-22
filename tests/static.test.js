@@ -284,7 +284,7 @@ const WS_OK = new Set(('automation/config blueprint/list blueprint/substitute co
   + 'config/label_registry/update config_entries/get device_automation/trigger/capabilities device_automation/trigger/list extract_from_target fire_event frontend/get_translations frontend/get_user_data '
   + 'frontend/set_user_data functions_board/checks functions_board/diagnostics functions_board/get functions_board/nodered functions_board/nodered_keep '
   + 'functions_board/set functions_board/set_checks functions_board/set_functions functions_board/set_layout functions_board/sources functions_board/subscribe '
-  + 'functions_board/kept functions_board/kept_drop functions_board/fn_onoff_check functions_board/pause_state functions_board/parked functions_board/yaml_copy functions_board/version_check functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_now functions_board/version_overwrite functions_board/version_plan functions_board/version_save functions_board/version_settings '
+  + 'functions_board/kept functions_board/kept_get functions_board/kept_drop functions_board/fn_onoff_check functions_board/pause_state functions_board/parked functions_board/yaml_copy functions_board/version_check functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_now functions_board/version_overwrite functions_board/version_plan functions_board/version_save functions_board/version_settings '
   + 'functions_board/item_delete functions_board/snapshot_apply functions_board/snapshot_check functions_board/snapshot_current functions_board/snapshot_delete functions_board/snapshot_get functions_board/snapshot_plan functions_board/snapshot_settings functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_watch functions_board/template_watch_dismiss functions_board/template_watch_marks functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls logbook/get_events manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
   + 'script/config subscribe_events subscribe_trigger supervisor/api template/start_preview test_condition trace/get trace/list validate_config').split(' '));
 // Home Assistant's websocket commands without a slash, so a new one is noticed even though it looks like a word
@@ -492,6 +492,19 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
     const flips = py.flatMap(({ f, t }) => [...t.matchAll(/\.action\(\s*["']automation["']\s*,\s*([^,]+),/g)].map((m) => f + ' ' + m[1].replace(/["']/g, '').trim()));
     check('Python: automations are turned on and off only by the pause\'s reconciler (pause.py), and off as one is parked', flips.some((x) => x.startsWith('pause.py ')) && flips.every((x) => x.startsWith('pause.py ') || x === 'switching.py turn_off') && flips.filter((x) => x.startsWith('switching.py ')).length === 1, flips);
   }
+  // (0.38.0rc13) what a version keeps is one list, written on both sides: a kind the board doesn't know of is left out
+  // of what it offers (a scene only a deleted version had stayed behind, unsaid)
+  const kinds = (t, re) => ((re.exec(t) || [])[1] || '').match(/["'][a-z_]+["']/g) || [];
+  const pyKinds = kinds(fs.readFileSync(path.join(PY, 'const.py'), 'utf8'), /VERSION_DOMAINS[^=\n]*=\s*frozenset\(([\s\S]*?)\)\n/), jsSrc = fs.readFileSync(path.join(FRONT, 'lib/constants.js'), 'utf8');
+  const jsKinds = kinds(jsSrc, /VER_HELPERS = new Set\(\[([^\]]*)\]/).concat(kinds(jsSrc, /VER_DOMAINS = new Set\(\[([^\]]*)\]/)), norm = (l) => [...new Set(l.map((x) => x.slice(1, -1)))].sort().join();
+  check('the board and the integration keep the same kinds of piece in a version', pyKinds.length > 5 && norm(pyKinds) === norm(jsKinds), { py: norm(pyKinds), js: norm(jsKinds) });
+  // (0.38.0rc13) Two faults found once each, and held here. A listener on Home Assistant's bus that is a lambda runs
+  // in a worker thread, where nothing may be put on its clock. And a command, an action or an entity never takes the
+  // engine's lock itself: it asks the engine, whose every piece of work is whole, looked at once its turn has come
+  const lambdas = py.flatMap(({ f, t }) => [...t.matchAll(/async_listen(?:_once)?\([^\n]*\blambda\b/g)].map(() => f));
+  check('Python: nothing listens on Home Assistant\'s bus with a lambda', lambdas.length === 0, lambdas);
+  const locks = py.filter(({ f, t }) => /^(ws_engine|websocket|services|entities|switch|select|button|sensor|binary_sensor|event)\.py$/.test(f) && /\.(?:lock|batch)\(/.test(t.replace(/\.store\.lock\b/g, ''))).map(({ f }) => f);
+  check('Python: the engine\'s lock is taken by the engine only, never by a command, an action or an entity', locks.length === 0, locks);
   // (0.38.0rc4) Whatever the engine does to an entity it says who it is meant for: an action, an entity's labels, its
   // registry settings and a helper's value each name `who=` (its platform and unique id as read when the change was
   // decided, or None for one with nothing to go by), and the gateway looks once more just before the change. Three

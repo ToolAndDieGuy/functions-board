@@ -67,8 +67,10 @@ def function_of(hass: HomeAssistant, board: Any, asked: str) -> str:
     ids, and a function hidden from the board keeps its label); (rc9, R8-03) text written as an id is (lowercase
     letters, digits and underscores) is only ever an id, so a label deleted since is refused too, never read as the
     name of another function named after it; any other text is a name, of one function on the board."""
-    fns = board.reader.functions()
     labels = lr.async_get(hass)
+    # (rc13, an audit: A10) a label deleted in Home Assistant stays on the board's list until a board is opened: it is no
+    # function any more (a version of it was saved, empty, and one made active changed configs before it failed)
+    fns = [f for f in board.reader.functions() if labels.async_get_label(f) is not None]
     want = asked.strip()
     if want in fns:
         return want
@@ -178,6 +180,7 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
     board = _board(hass)
     # (rc4) asked while Home Assistant starts (an automation triggered by its start): once it has started
     await board.switch.started()
+    await asker(hass, call.context)  # (rc13, an audit: M14) who may, before anything is said of what there is
     label = function_of(hass, board, data["function"])
     version = version_of(board, label, data["version"])
     return await _switch_to(call, board, label, version, data)
@@ -228,10 +231,7 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
         # (rc2, R03) only a whole switch makes a version active; on and off only says what it switched and left
         "made_active": bool(res.get("active")),
         "on_off_only": bool(res.get("onoff_only")),
-        # (rc10) applied, and what waits: for the Resume of this function's pause (paused_by), or of another's
-        "waiting_for_resume": [x for x in res.get("waits") or [] if x not in (res.get("elsewhere") or {})],
-        "paused_by": board.switch.hold_names(board.switch.holds(label)),
-        "held_elsewhere": [{"entity_id": x, "function": f} for x, f in (res.get("elsewhere") or {}).items()],
+        **_waits(board, label, res),
         "left_alone": [{"name": x["name"], "why": x["why"]} for x in res.get("skipped") or []],
         "warning": res.get("warning"),
         # (rc2, R14) by entity id: the engine's own rows carry more (a name, the kept copy) for the board
@@ -245,8 +245,8 @@ async def _save(call: ServiceCall) -> ServiceResponse:
     hass, data = call.hass, call.data
     board = _board(hass)
     await board.switch.started()
-    label = function_of(hass, board, data["function"])
     by = await asker(hass, call.context)
+    label = function_of(hass, board, data["function"])
     # (rc4) a name a version of this function has already is refused here: an automation that makes a version active
     # by its name would find two, and the Version entity's option for the first would mean the other once it is deleted
     if any(str(v.get("name") or "").casefold() == data["name"].strip().casefold() for v in board.versions.list(label)):
@@ -297,9 +297,19 @@ async def _go_back(call: ServiceCall) -> ServiceResponse:
     return {
         **_which(hass, label), "version": version["name"], "version_id": version["id"],
         "made_active": bool(res.get("active")),
+        **_waits(board, label, res),
         "parked": [_eid(x) for x in res.get("parked") or [] if _eid(x)],
         "deleted": [_eid(x) for x in res.get("deleted") or [] if _eid(x)],
         "nodered_flows": ((res.get("warn") or {}).get("nodered") or {}).get("flows") or [],
+    }
+
+
+def _waits(board: Any, label: str, res: dict[str, Any]) -> dict[str, Any]:
+    """(rc10) Applied, and what waits: for the Resume of this function's pause (paused_by), or of another's."""
+    return {
+        "waiting_for_resume": [x for x in res.get("waits") or [] if x not in (res.get("elsewhere") or {})],
+        "paused_by": board.switch.hold_names(board.switch.holds(label)),
+        "held_elsewhere": [{"entity_id": x, "function": f} for x, f in (res.get("elsewhere") or {}).items()],
     }
 
 

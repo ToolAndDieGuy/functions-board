@@ -51,7 +51,7 @@ VIA_TEMPLATE = " via template"
 MAX_WATCHED = 5000
 MAX_DISMISSED = 2000
 LEVELS = ("week", "month")
-KEY = re.compile(r"^(sensor|trigger)\|[a-z0-9_]+\.[a-z0-9_]+$")
+KEY = re.compile(r"^(sensor|trigger)\|[a-z0-9_]+\.[a-z0-9_]+\Z")
 # what's kept is written at most this often (a sensor that flickers doesn't write the disk each time)
 SAVE_AFTER = 30.0
 # a look at which sensors and automations there are, this long after something changed
@@ -62,7 +62,7 @@ BEAT = 3600.0
 GAP_AFTER = 2 * BEAT + 300
 GAPS_FOR = 40 * 86400.0
 MAX_GAPS = 200
-SIG = re.compile(r"^[a-z0-9]{1,16}:[a-z0-9]{1,12}$")
+SIG = re.compile(r"^[a-z0-9]{1,16}:[a-z0-9]{1,12}\Z")
 
 
 def _clean(raw: Any, now: float) -> dict[str, Any]:
@@ -137,7 +137,8 @@ class TemplateWatch:
         self._unsubs.append(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry, event_filter=self._registry_matters))
         # (0.37.2, N15) the heartbeat: a silence since the last one is a stretch nobody was listening
         self._beat(gap=True)
-        self._unsubs.append(async_track_time_interval(hass, self._beat, timedelta(seconds=BEAT)))
+        # (rc13, an audit: M12) at each beat too: a computer that slept for hours listened to nothing meanwhile
+        self._unsubs.append(async_track_time_interval(hass, self._beat_on, timedelta(seconds=BEAT)))
         self._unsubs.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._beat))
         if hass.state is CoreState.running:
             self._started = True
@@ -153,8 +154,12 @@ class TemplateWatch:
             self._start_unsub = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
 
     @callback
+    def _beat_on(self, *_: Any) -> None:
+        self._beat(gap=True)
+
+    @callback
     def _beat(self, *_: Any, gap: bool = False) -> None:
-        """Note that it is listening now; on starting, a silence since the last note longer than GAP_AFTER is a gap."""
+        """Note that it is listening now; a silence since the last note longer than GAP_AFTER is a gap."""
         now, last = time.time(), self.data.get("beat")
         gaps = self.data.setdefault("gaps", [])
         if gap and last is not None and now - last > GAP_AFTER:
@@ -235,6 +240,8 @@ class TemplateWatch:
                     changed = True
             for eid in [e for e in kept if e not in there[part] and reg.async_get(e) is None]:
                 del kept[eid]
+                # (rc13, an audit: M12) and what was dismissed of it: another made under its entity ID starts fresh
+                self.data["dismissed"].pop(f"{'sensor' if part == 'sensors' else 'trigger'}|{eid}", None)
                 changed = True
         # (0.37.2, N31) one that was on when listening stopped and is off now went off some time in between: at the
         # latest, when listening began again

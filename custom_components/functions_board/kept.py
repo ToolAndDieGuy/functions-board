@@ -59,7 +59,8 @@ class KeptItems:
         out = []
         for rec in (raw.get("items") if isinstance(raw, dict) else None) or []:
             if isinstance(rec, dict) and isinstance(rec.get("id"), str) and rec.get("kind") in KINDS and isinstance(rec.get("item"), dict):
-                out.append(rec)
+                size = rec.get("size")
+                out.append(rec if isinstance(size, int) and not isinstance(size, bool) else {**rec, "size": 0})
         return out
 
     async def async_load(self) -> None:
