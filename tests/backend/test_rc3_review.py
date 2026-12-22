@@ -158,8 +158,8 @@ async def test_a_switch_whose_asker_is_cancelled_is_carried_out_whole(hass, tmp_
     real = h.gw.config_save
     n = []
 
-    async def save(dom, key, cfg):
-        await real(dom, key, cfg)
+    async def save(dom, key, cfg, **k):
+        await real(dom, key, cfg, **k)
         n.append(key)
         if len(n) == 1:
             wrote.set()
@@ -345,8 +345,8 @@ async def test_put_back_gives_registry_settings_only_to_who_they_were_kept_for(h
     real = h.gw.config_save
     swapped = []
 
-    async def save(dom, key, cfg):
-        await real(dom, key, cfg)
+    async def save(dom, key, cfg, **k):
+        await real(dom, key, cfg, **k)
         if not swapped:
             swapped.append(True)
             await replace_light(h)
@@ -420,8 +420,8 @@ async def test_put_back_holds_a_config_whose_light_moved_while_it_ran(hass, tmp_
     real = h.gw.config_save
     wrote = []
 
-    async def save(dom, key, cfg):
-        await real(dom, key, cfg)
+    async def save(dom, key, cfg, **k):
+        await real(dom, key, cfg, **k)
         wrote.append(key)
         if len(wrote) == 1:
             await replace_light(h)

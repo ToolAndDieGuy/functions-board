@@ -52,8 +52,8 @@ def _board(hass: HomeAssistant) -> Any:
     from . import DATA_KEY  # noqa: PLC0415 - avoids an import cycle
 
     board = hass.data[DATA_KEY]
-    if board.removed or board.switch is None:
-        raise HomeAssistantError("Functions Board isn't set up")
+    if why := board.closed or (None if board.switch is not None else "Functions Board isn't set up"):
+        raise HomeAssistantError(why)
     return board
 
 
@@ -61,16 +61,17 @@ ID_SHAPE = re.compile(r"[a-z0-9_]+")
 VERSION_ID_SHAPE = re.compile(r"[0-9a-f]{32}")
 
 
-def function_of(hass: HomeAssistant, board: Any, asked: str) -> str:
+def function_of(hass: HomeAssistant, board: Any, asked: str, *, also: list[str] | None = None) -> str:
     """A function, by its label's id or its name (any case). In this order: (rc8, R7-01) a label's id is that label
     and nothing else, a function on the board or refused (the label picker, the actions' and the blueprints', gives
     ids, and a function hidden from the board keeps its label); (rc9, R8-03) text written as an id is (lowercase
     letters, digits and underscores) is only ever an id, so a label deleted since is refused too, never read as the
-    name of another function named after it; any other text is a name, of one function on the board."""
+    name of another function named after it; any other text is a name, of one function on the board.
+    also (rc14): labels taken for functions besides: Resume takes one hidden from the board while it is paused."""
     labels = lr.async_get(hass)
     # (rc13, an audit: A10) a label deleted in Home Assistant stays on the board's list until a board is opened: it is no
     # function any more (a version of it was saved, empty, and one made active changed configs before it failed)
-    fns = [f for f in board.reader.functions() if labels.async_get_label(f) is not None]
+    fns = [f for f in dict.fromkeys([*board.reader.functions(), *(also or [])]) if labels.async_get_label(f) is not None]
     want = asked.strip()
     if want in fns:
         return want
@@ -275,7 +276,8 @@ async def _pause(call: ServiceCall) -> ServiceResponse:
 async def _resume(call: ServiceCall) -> ServiceResponse:
     """The board's Resume: what Pause holds is turned back on. With nothing held, nothing happens."""
     board = _board(call.hass)
-    label = function_of(call.hass, board, call.data["function"])
+    # (rc14) one hidden from the board since it was paused too: its hold goes on, so it can be let go of
+    label = function_of(call.hass, board, call.data["function"], also=board.pause.held())
     res = await pause_function(call.hass, board, label, False, call.context, call.data.get("hold"))
     return {**_which(call.hass, label), "turned_on": res["done"], "still_paused": [*res["held"], *res["waiting"]], "paused_count": len(res["held"]), "held_by": res["held_by"], "let_go": res["let_go"]}
 

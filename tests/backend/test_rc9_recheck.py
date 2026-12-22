@@ -97,11 +97,10 @@ async def test_the_two_blueprints_together_never_end_maintenance(hass, tmp_path,
 # ---------- R9-02: a whole switch that would load an automation on while paused
 
 
-@pytest.mark.parametrize("case", ["rewrite", "recreate", "default_create"])
+@pytest.mark.parametrize("case", ["rewrite", "recreate"])
 async def test_a_switch_that_would_load_one_on_while_paused_is_refused_before_anything(hass, tmp_path, case):
     h = await _home(hass, tmp_path)
-    if case in ("rewrite", "recreate"):
-        await edit_auto(h, "a2", initial_state=True)
+    await edit_auto(h, "a2", initial_state=True)
     v = await h.switch.save(h.label, "Day")
     if case == "rewrite":
         await edit_auto(h, "a2", initial_state=False)

@@ -3,13 +3,15 @@
 Reviews kept finding one more order of steps in which an automation came on during a pause, or came back on after a
 version said off. This tries the orders instead: two functions that share an automation, every kind of step (the
 actions, the Pause switch, the board's choices with Undo and Redo, versions both ways from both sides, an automation
-switched by hand, renamed, unavailable, put in or taken out of a function, a restart), and after each step one rule:
+switched by hand, renamed, unavailable, put in or taken out of a function, a restart; (rc14) one deleted and made
+again from its copy, one's config put back from a snapshot, one of the other function's that Home Assistant refuses to
+switch, a function hidden from the board and shown again), and after each step one rule:
 
     an automation is on exactly when it is wanted on and no function it belongs to is paused
     (one turned on by hand during a pause stays on until the pause ends)
 
 The model below is that rule and what each step means, on its own: it never asks the engine. Also held, at every step:
-what a dry run said just before is what then happened; what the board is told (pause_state) is what is so; nothing ran
+nothing comes on for a moment that shouldn't be on; what a dry run said just before is what then happened; what the board is told (pause_state) is what is so; nothing ran
 that should have been off; nothing is kept that is settled.
 
 FB_PAUSE_N: how many sequences (300; the weekly run 5,000); FB_PAUSE_SEED: the first; FB_PAUSE_LEN: steps in each.
@@ -27,11 +29,13 @@ from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 import pytest
 
+from custom_components.functions_board import putback
 from custom_components.functions_board.gateway import Refused
 
 from fb_home import edit_auto, soon
 from test_blueprints import settle
 from test_entities import _call, _home, _look
+from test_putback import _snap, _ticks
 from test_switching import _add_auto
 
 N, SEED, LEN = (int(os.environ.get(k, d)) for k, d in (("FB_PAUSE_N", "300"), ("FB_PAUSE_SEED", "0"), ("FB_PAUSE_LEN", "8")))
@@ -143,10 +147,28 @@ async def _setup(hass, tmp_path):
             if cfg:
                 await config(cfg[0], PLAIN)
     await ons({A: True, B: True, C: True})
+    # (rc14) snapshots with each one's config as it is, and saying to come on
+    h.snaps = {"plain": await _snap(h)}
+    for x in (B, C):
+        await config(x, LOADS)
+    h.snaps["loads"] = await _snap(h)
+    for x in (B, C):
+        await config(x, PLAIN)
+    await ons({A: True, B: True, C: True})
+    # one Home Assistant refuses to switch (a step sets it)
+    h.stuck = set()
+    real = h.gw.action
+
+    async def action(dom, svc, data, *a, **k):
+        if h.stuck & set(data["entity_id"] if isinstance(data["entity_id"], list) else [data["entity_id"]]):
+            raise Refused("failed", "Home Assistant wouldn't")
+        return await real(dom, svc, data, *a, **k)
+
+    h.gw.action = action
     return h
 
 
-STEPS = ("pause", "pause", "resume", "resume", "switch", "version", "version", "version", "board", "board", "undo", "undo", "hand", "hand", "rename", "away", "label", "park", "restart")
+STEPS = ("pause", "pause", "resume", "resume", "switch", "version", "version", "version", "board", "board", "undo", "undo", "hand", "hand", "rename", "away", "label", "park", "restart", "again", "again", "putback", "putback", "hide")
 
 
 async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR0915
@@ -169,13 +191,16 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
     trail: list[str] = []
     away: set[str] = set()
     ran: list[str] = []
-    allowed: set[str] = set()
+    came_on: list[str] = []
+    hidden: set[str] = set()
     hass.bus.async_listen("model_ran", callback(lambda ev: ran.append(ev.data["who"])))
 
     @callback
     def tick(ev) -> None:
         # (the moment an automation is seen on, what would make it run happens)
         if ev.data["entity_id"].startswith("automation.") and (s := ev.data.get("new_state")) is not None and s.state == "on" and ((o := ev.data.get("old_state")) is None or o.state != "on"):
+            if (e := h.reg.async_get(ev.data["entity_id"])) is not None:
+                came_on.append(e.unique_id)
             hass.bus.async_fire("model_tick")
 
     hass.bus.async_listen("state_changed", tick)
@@ -209,8 +234,66 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
         kind, f = rnd.choice(kinds), rnd.choice(mostly)
         fn, before = h.fns[f], {x: m.on(x) for x in (A, B, C)}
         ran.clear()
+        came_on.clear()
         loaded: set[str] = set()
-        if kind in ("pause", "resume"):
+        h.stuck = set()
+        if f in hidden and (kind in ("pause", "switch", "version", "board", "park") or kind == "resume" and not m.holds[f]):
+            continue  # (nothing on the board or in Home Assistant is asked of one that is hidden, but its Resume)
+        # (another function's that Home Assistant refuses to switch just now: nothing this step says is about it)
+        other = {"P": C, "E": B}[f]
+        if kind in ("pause", "resume", "version", "board") and other not in away and other not in m.members[f] and rnd.random() < 0.4:
+            h.stuck = {h.eid(other)}
+            trail.append(f"({other} can't be switched)")
+        if kind == "hide":
+            trail.append(f"{f} {'shown again' if f in hidden else 'hidden'}")
+            hidden ^= {f}
+            h.board.data = {**h.board.data, "functions": [lab for g, lab in h.fns.items() if g not in hidden]}
+            h.hub.refresh()
+        elif kind == "again":
+            x = some({A, B, C} - away)
+            if x is None or not any(x in m.members[g] for g in "PE"):
+                continue
+            trail.append(f"{x} deleted, and made again from its copy")
+            was = h.eid(x)
+            kid = (await h.switch.delete_item(was, cause="item", label=fn))["kept"]
+            await settle(hass)
+            held = m.masked(x)
+            m.by_hand.discard(x)
+            try:
+                res = await h.switch.restore_kept(kid)
+                assert not (held and m.cfg[x] == "loads"), f"seed {seed}: {trail}: made again though it would load on"
+            except Refused as err:
+                assert err.code == "held_load" and held and m.cfg[x] == "loads", f"seed {seed}: {trail}: {err}"
+                await soon(h)
+                assert h.kept.get(kid) is not None and h.eid(x) is None, trail
+                for g in held:
+                    trail.append(f"resume {g} by a person")
+                    await _call(hass, "functions_board", "resume", {"function": h.fns[g]}, response=True)
+                    m.holds[g] = {}
+                res = await h.switch.restore_kept(kid)
+            assert res["ok"], f"seed {seed}: {trail}: {res}"
+            m.decided[x] += 1
+        elif kind == "putback":
+            x = some({B, C} - away)
+            if x is None:
+                continue
+            which = rnd.choice(("plain", "loads"))
+            key = next((s["key"] for s in putback.public(await h.board.putback.plan(h.snaps[which])) if s["kind"] == "automation" and s["change"] == "changed" and s["key"].endswith(h.eid(x))), None)
+            if key is None:
+                continue
+            trail.append(f"{x}'s config put back from a snapshot ({which})")
+            steps = putback.public(await h.board.putback.plan(h.snaps[which]))
+            res = await h.board.putback.apply(h.snaps[which], _ticks(steps, [key]))
+            [row] = res["rows"]
+            risky = which == "loads" and bool(m.masked(x)) and x not in m.by_hand
+            assert (row["state"] == "done") is not risky and (not risky or "would come on" in row["why"]), f"seed {seed}: {trail}: {row}"
+            if not risky:
+                m.cfg[x] = which
+                if which == "loads":
+                    if not m.want[x]:
+                        m.want[x] = True
+                    loaded = {x}
+        elif kind in ("pause", "resume"):
             hold = rnd.choice(("m1", "m2", None))
             trail.append(f"{kind} {f} {hold or 'by a person'}")
             try:
@@ -282,7 +365,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                             m.decide(x, on)
         elif kind == "undo":
             able = [op for op in m.ops if "op" in op]
-            if not able or away:
+            if not able or away or hidden:
                 continue
             op = rnd.choice(able)
             way = "redo" if op["undone"] else "undo"
@@ -357,6 +440,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             await p.store.save_now(p.data)
             await p.async_load()
             m.ops.clear()
+        h.stuck = set()
         await settle(hass)
         await soon(h)
         h.hub.refresh()  # (the entities look a moment later; the Pause switch must know the function it is of)
@@ -366,9 +450,15 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             if x not in away:
                 assert h.reader.is_on(h.eid(x)) is m.on(x), f"{why} → {x} is {'on' if h.reader.is_on(h.eid(x)) else 'off'} (wanted {m.want[x]}, held by {m.masked(x)}, by hand {x in m.by_hand})"
         for x in set(ran) - away:  # (one only made unavailable here still listens)
-            assert before[x] or m.on(x) or x in loaded and kind == "away", f"{why} → {x} ran while held off"
+            assert before[x] or m.on(x) or m.cfg[x] == "loads" and not m.masked(x) or x in loaded and kind == "away", f"{why} → {x} ran while held off"
+        for x in set(came_on) - away:
+            # (one nothing holds whose own config says to come on does, as Home Assistant loads it, before it is turned off)
+            assert before[x] or m.on(x) or m.cfg[x] == "loads" and not m.masked(x) or x in loaded and kind == "away", f"{why} → {x} came on for a moment while held off"
         state = h.board.pause.state()
         for g, lab in h.fns.items():
+            if g in hidden and not m.holds[g]:
+                assert lab not in state, why
+                continue
             view = state.get(lab) or {"paused": False, "holds": [], "waiting": [], "members": []}
             assert view["holds"] == list(m.holds[g]) or sorted(view["holds"]) == sorted(m.holds[g]), f"{why} → {g} held by {view['holds']}"
             assert view["paused"] is bool(m.holds[g]), why

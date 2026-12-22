@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterable
 import contextlib
 import contextvars
 import json
@@ -129,6 +129,9 @@ class Gateway:
         self._work = asyncio.Lock()
         # before(cause): run before a change is made (the snapshot); what it raises refuses the change
         self.before: Callable[[str], Any] | None = None
+        # (rc14) who says whether Home Assistant may load an automation (pause.py: may_load, born, may_enable): asked
+        # here, for every config saved and every automation enabled, so nothing new that writes one can forget to
+        self.loads: Any = None
         # what keeps what a delete removes (kept.py): add(record) → its id, drop(id)
         self.keeper: Any = None
         # (rc2, R07) how deep in a batch the work asking is: per task (a context variable), so two operations at once
@@ -146,8 +149,8 @@ class Gateway:
     def ready(self, level: str = "full") -> None:
         """Refuse now what would be refused at the first write: a batch asks before it changes anything."""
         board = self._board()
-        if board.removed:
-            raise Refused("not_set_up", "Functions Board isn't set up")
+        if why := board.closed:
+            raise Refused("not_set_up", why)
         # (started, not starting: while it starts, what a change would be made on isn't all there yet)
         if self.hass.state is not CoreState.running:
             raise Refused("not_started", "Home Assistant hasn't started yet")
@@ -365,9 +368,19 @@ class Gateway:
             raise Refused("failed", f"The {dom} configs couldn't be read: {err}") from err
         return out
 
-    async def config_save(self, dom: str, key: str, cfg: dict[str, Any]) -> None:
-        """Save a config under its id, as Home Assistant's editor does: checked, written, and that item reloaded."""
+    async def config_save(self, dom: str, key: str, cfg: dict[str, Any], *, joins: Iterable[str] = (), off: bool = False) -> None:
+        """Save a config under its id, as Home Assistant's editor does: checked, written, and that item reloaded.
+        joins (rc14): the labels an automation made with it is about to be given; off: it is to be off. One a pause holds is never loaded
+        turned on: refused where its config says to come on, and one made anew is made off first, then given its own
+        config (Home Assistant keeps one off that was)."""
+        if dom == "automation" and self.loads is not None:
+            self.ready("full")
+            if await self.loads.may_load(key, cfg, joins, off) == "off":
+                await self._config_save(dom, key, {**cfg, "initial_state": False})
+                await self.loads.born(key, off)
+        await self._config_save(dom, key, cfg)
 
+    async def _config_save(self, dom: str, key: str, cfg: dict[str, Any]) -> None:
         async def run() -> None:
             status, data = await self._view_call(dom, "POST", key, cfg)
             if status == 400:
@@ -584,6 +597,8 @@ class Gateway:
             reg = er.async_get(self.hass)
             if (entry := reg.async_get(entity_id)) is None:
                 raise Refused("not_found", f"No entity {entity_id}")
+            if self.loads is not None and "disabled_by" in fields and not fields["disabled_by"]:
+                self.loads.may_enable(entry)
             kw: dict[str, Any] = {}
             for name, value in fields.items():
                 if name == "labels":

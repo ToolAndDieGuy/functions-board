@@ -408,7 +408,7 @@ class Switch:
     def _shared(self, key: str, label: str, mine: set[str], uses: Uses, by_id: dict[str, dict[str, Any]], *, plain_only: bool = False) -> dict[str, Any] | None:
         """Why a piece only leaves the function (it is never parked, turned off or deleted): it is also in another
         function, something outside this one uses it, or what uses it couldn't all be read. None: it may go."""
-        others = [lab for lab in (by_id.get(key) or {}).get("labels") or [] if lab != label and lab in set(self.reader.functions())]
+        others = [lab for lab in (by_id.get(key) or {}).get("labels") or [] if lab != label and lab in self.reader.functions_kept()]
         if others:
             return {"code": "also_in", "fns": [self._fn_name(lab) for lab in others]}
         users = uses.of(key, skip=mine)
@@ -470,7 +470,7 @@ class Switch:
         if want_cats != (cur.get("categories") or {}):
             out["categories"] = {**{s: None for s in cur.get("categories") or {} if s not in want_cats}, **want_cats}
         labels = lr.async_get(self.hass)
-        want_labels = sorted(lab for lab in want.get("labels") or [] if labels.async_get_label(lab) is not None)
+        want_labels = [lab for lab in self.reader.own_labels(want.get("labels")) if labels.async_get_label(lab) is not None]
         if want_labels != cur.get("labels"):
             # (its labels of its own; a function's label and a parking label stay as they are)
             out["labels"] = sorted((set(e.get("labels") or ()) - set(cur.get("labels") or ())) | set(want_labels))
@@ -681,7 +681,9 @@ class Switch:
                 refuse.append({"code": code, "items": list(p[f])})
         # (rc13) kept as what a blueprint filled in to, from inputs nobody can tell any more: written back, it would
         # be a plain automation. On the board that is said, and the person's to choose
-        unblueprint = [k for k in snap.get("filled") or [] if k in p["write"] and isinstance(read.get(k), dict) and "use_blueprint" in read[k]]
+        # (rc14: each piece by itself, and one it isn't known of yet counts as such: never taken for one that was plain)
+        told = "inputs" in snap
+        unblueprint = [k for k in p["write"] if isinstance(read.get(k), dict) and "use_blueprint" in read[k] and "use_blueprint" not in ((items.get(k) or {}).get("cfg") or {}) and (not told or k in (snap.get("filled") or []))]
         if unblueprint:
             refuse.append({"code": "blueprint_filled", "items": unblueprint})
         if p["missing"]:
@@ -785,7 +787,7 @@ class Switch:
         reg = er.async_get(self.hass)
         moved = plan.get("moved") or {}
         written: dict[str, Any] = {}
-        made: list[str] = []
+        made: dict[str, Any] = {}
         enabled: list[str] = []
         devmap = {**self.moves(label), **(devmap or {})}
         writes = {*plan["write"], *self._mapped(plan, items, devmap)}
@@ -795,7 +797,7 @@ class Switch:
             live = moved.get(k) or k
             e = reg.async_get(live)
             if k in plan["recreate"]:
-                made.append(str(plan["names"].get(k) or k))
+                made[str(plan["names"].get(k) or k)] = await self.reader.filled(it.get("cfg"))
             if k in writes:
                 written[live] = await self.reader.filled(swap_devices(it["cfg"], devmap) if it.get("cfg") is not None else None)
             if k in plan["reg"] and e is not None and e.disabled_by is not None and isinstance(it.get("reg"), dict) and it["reg"].get("disabled_by") is None:
@@ -1036,9 +1038,11 @@ class Switch:
             self._seen(label, ctx.id, "own")
             self._own_ctx[label] = ctx
             ran.append(ctx)
+            # (rc14) from the board, a person ends this function's pause with it
             async with self.gw.batch("version.restore"):
-                picked = {k: v for k, v in (devmap or {}).items() if v and dr.async_get(self.hass).async_get(v) is not None}
-                out = await self._apply(label, vid, plan, choices or {}, {**self.moves(label), **picked}, extra, by, ctx, attended)
+                with self.pauses.ending(label if attended else None):
+                    picked = {k: v for k, v in (devmap or {}).items() if v and dr.async_get(self.hass).async_get(v) is not None}
+                    out = await self._apply(label, vid, plan, choices or {}, {**self.moves(label), **picked}, extra, by, ctx, attended)
             if picked and out.get("ok"):
                 # kept for the function: picked once, not asked again for any of its versions
                 await self.versions.set_fn(label, moves={**self.versions.fn_of(label).get("moves", {}), **{old: {"to": new} for old, new in picked.items()}})
@@ -1232,7 +1236,7 @@ class Switch:
 
         steps = engine.plan(target, now)
         try:
-            res = await engine.apply(steps, self.gw, engine.Context(still=still, record=lambda s: self.reader.step_record(s, "version", by)))
+            res = await engine.apply(steps, self.gw, engine.Context(still=still, record=lambda s: self.reader.step_record(s, "version", by), joins=[label], off=[key for key, k in key_of.items() if (items.get(k) or {}).get("on") is False]))
         except Unread as err:
             raise Refused("unreadable", str(err)) from err
         for f in res["failed"]:
@@ -1815,8 +1819,11 @@ class Switch:
                     # (something has its entity id now: the engine tells whether it is the same thing)
                     now[f"entity:{eid0}"] = {f: cur.get(f) for f in ("entity_id", "platform", "unique_id", "name", "icon", "area_id", "labels", "categories")}
                 steps = engine.plan(target, now)
+                if dom == "automation":
+                    # (rc14) said at once where it would come on into a pause: nothing is made, and the copy stays
+                    await self.pauses.may_load(str(item.get("id")), item.get("cfg"), (target.get(f"entity:{eid0}") or {}).get("labels") or [])
                 # (its settings go back on once it is made again, whether or not they differ from a new entity's)
-                res = await engine.apply(steps, self.gw)
+                res = await engine.apply(steps, self.gw, engine.Context(off=[key] if rec.get("on") is False else []))
                 rows, notes = engine.result(steps, res), res["notes"]
                 uid = res["made"].get(f"{dom}:{item.get('id')}") or item.get("id")
                 found = await self.gw.find(lambda x: x.domain == dom and x.platform in (dom, "homeassistant") and str(x.unique_id) == str(uid), 6)
@@ -2124,7 +2131,7 @@ class Switch:
                     r = await p.decided(label, ons, attended=True, by=by, context=context)
                     released = r["released"]
                     decided = [[rid, r["before"].get(rid), ons[eid], r["decided"][rid]] for eid, rid in rids.items() if rid in r["decided"] and r["before"].get(rid) is not ons[eid]]
-                    on, off, notdone, waiting, elsewhere = list(r["on"]), list(r["off"]), list(r["failed"]), list(r["pending"]), dict(r["elsewhere"])
+                    on, off, notdone, waiting, elsewhere = list(r["on"]), list(r["off"]), [*r["failed"], *r["also_failed"]], list(r["pending"]), dict(r["elsewhere"])
                     if what == "version" and version is not None:
                         # (rc8, R7-08; rc9, R8-08) said as the outcome was: made active (on and off only) only when
                         # all of it was done, else a failed switch, so the "tell me" blueprint hears

@@ -54,7 +54,9 @@ class Engine {
   }
   changedBy(id, logic) { return logic.filter((x) => x.id !== id && x.cfg && namesId([x.cfg.actions, x.cfg.action, x.cfg.sequence], id)).map((x) => x.id); }
   usedBy(id, logic, skip) { return logic.filter((x) => x.id !== id && !skip.has(x.id) && x.cfg && namesId(x.cfg, id)).map((x) => x.id); }
-  reg(e) { const skip = new Set(this.functions().concat(Object.keys(this.parking()))); return { name: e.name || null, icon: e.icon || null, area_id: e.area_id || null, categories: Object.assign({}, e.categories || {}), labels: (e.labels || []).filter((l) => !skip.has(l)).sort(), hidden_by: e.hidden_by || null, disabled_by: e.disabled_by || null, aliases: (e.aliases || []).slice().sort() }; }
+  // (0.38.0rc14: a function hidden from the board is one still, while its layout, a version or a pause of it is kept)
+  functionsKept() { return this.functions().concat(Object.keys((this.f.store.data || {}).layouts || {}), Object.keys(this.f.versions || {}).filter((l) => (this.f.versions[l] || []).length), Object.keys(this.facts.holds || {})); }
+  reg(e, label) { const skip = new Set(this.functionsKept().concat(label ? [label] : [], Object.keys(this.parking()))); return { name: e.name || null, icon: e.icon || null, area_id: e.area_id || null, categories: Object.assign({}, e.categories || {}), labels: (e.labels || []).filter((l) => !skip.has(l)).sort(), hidden_by: e.hidden_by || null, disabled_by: e.disabled_by || null, aliases: (e.aliases || []).slice().sort() }; }
 
   // ---- the function as it is now, as a version keeps it
   async now(label, logic) {
@@ -81,7 +83,7 @@ class Engine {
         it = { dom: d, id: e.unique_id != null ? String(e.unique_id) : null, name, kind: 'entry', platform: e.platform, entry: { id: entry.entry_id, domain: entry.domain, title: entry.title }, cfg: clone(entry.options || {}) };
       }
       if (!it) continue;
-      if (e) it.reg = this.reg(e);
+      if (e) it.reg = this.reg(e, label);
       if (VALUES.has(d) && it.kind !== 'entry' && this.value(k) != null && !this.changedBy(k, logic).length) it.value = this.value(k);
       items[k] = it;
     }
@@ -144,7 +146,7 @@ class Engine {
     return this.helper(d, e.unique_id != null ? e.unique_id : it.id);
   }
   shared(k, label, mine, logic) {
-    const fns = new Set(this.functions()), others = ((this.ent(k) || {}).labels || []).filter((l) => l !== label && fns.has(l));
+    const fns = new Set(this.functionsKept()), others = ((this.ent(k) || {}).labels || []).filter((l) => l !== label && fns.has(l));
     if (others.length) return { code: 'also_in', fns: others.map((l) => (this.f.labels.find((x) => x.label_id === l) || {}).name || l) };
     const users = this.usedBy(k, logic, mine);
     return users.length ? { code: 'used_by', users, names: users.map((u) => this.nameOf(u)) } : null;
@@ -154,7 +156,7 @@ class Engine {
     ['name', 'icon', 'area_id', 'hidden_by', 'disabled_by'].forEach((f) => { if ((want[f] || null) !== (cur[f] || null)) out[f] = want[f] || null; });
     if (canon((want.aliases || []).slice().sort()) !== canon(cur.aliases)) out.aliases = (want.aliases || []).slice().sort();
     if (canon(want.categories || {}) !== canon(cur.categories)) out.categories = Object.assign(Object.fromEntries(Object.keys(cur.categories).filter((s) => !(s in (want.categories || {}))).map((s) => [s, null])), want.categories || {});
-    const labels = (want.labels || []).filter((l) => this.f.labels.some((x) => x.label_id === l)).sort();
+    const labels = (want.labels || []).filter((l) => this.f.labels.some((x) => x.label_id === l) && !this.functionsKept().includes(l) && !this.parking()[l]).sort();
     if (canon(labels) !== canon(cur.labels)) out.labels = (e.labels || []).filter((l) => !cur.labels.includes(l)).concat(labels).sort();
     return out;
   }
@@ -500,7 +502,7 @@ class Engine {
   }
   waiting(label) { const F = this.facts; return this.autos(label).filter((id) => this.masked(id).length && F.wants[this.rid(id)] && this.isOn(id) !== true); }
   view(label) { this.seen(); const F = this.facts, ids = this.autos(label), holds = this.holds(label); return { paused: !!holds.length, holds, waiting: this.waiting(label), pending: ids.filter((id) => !this.masked(id).length && F.wants[this.rid(id)] != null), members: ids.map((id) => ({ entity_id: id, masked_by: this.masked(id), want: this.rid(id) in F.wants ? F.wants[this.rid(id)] : null, exempt: F.exempt.includes(this.rid(id)) })), held_by: holds.map((h) => (h === '@person' ? 'a person' : h)) }; }
-  pauseState() { return { functions: Object.fromEntries(this.functions().map((l) => [l, this.view(l)]).filter(([, v]) => v.paused || v.pending.length || v.members.some((x) => x.masked_by.length))) }; }
+  pauseState() { return { functions: Object.fromEntries([...new Set(this.functions().concat(Object.keys(this.facts.holds || {}).filter((l) => Object.keys(this.facts.holds[l] || {}).length)))].map((l) => [l, this.view(l)]).filter(([, v]) => v.paused || v.pending.length || v.members.some((x) => x.masked_by.length))) }; }
   // the board's own choices (switching.py board_onoff) and their Undo (pause.py back_op)
   async onoff(m) {
     const label = m.label, took = [];

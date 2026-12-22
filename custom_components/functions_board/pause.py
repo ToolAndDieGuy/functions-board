@@ -14,16 +14,26 @@ Everything else is worked out: an automation is *masked* while any function it h
 or off for a pause: every operation changes a fact and reconciles. Nothing is handed between functions, nothing is
 replayed: Undo lets go of the hold it took (by its token) and reconciles.
 
+(rc14) Two boundaries. Home Assistant turns an automation on by itself as it loads it, whoever wrote its config, so
+the gateway asks `may_load()` before every automation config it saves and every automation it enables: one that would
+come on while a pause holds it is refused, or, made anew, is made off. And a pass is home-wide, while whoever asked
+for something is answered about that only: `reconcile(context, about)` takes whom it is about, and what else it does,
+fails at or tries again is its own (each automation is tried again on its own count, at its own time).
+
 Every method that changes facts or reconciles is called with the engine's lock held (`Gateway.lock()`), inside
 `Gateway.whole`; `soon()` is the one that takes them itself.
 """
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
+import logging
 import time
 import uuid
 from collections import deque
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED
@@ -31,9 +41,12 @@ from homeassistant.core import Context, CoreState, Event, HomeAssistant, callbac
 from homeassistant.helpers import config_validation as cv, entity_registry as er, label_registry as lr
 from homeassistant.helpers.event import async_call_later
 
+from .engine import FATAL
 from .gateway import Gateway, Refused
 from .reader import Reader
 from .storage import Kept
+
+_LOGGER = logging.getLogger(__name__)
 
 PERSON = "@person"
 HOLDS_KEPT = 50
@@ -42,6 +55,9 @@ SOON_SECONDS = 0.2
 # an automation asked to switch and still as it was is asked again, so many times, so long apart
 RETRIES = 3
 RETRY_SECONDS = 30.0
+# how long one made off (may_load) is waited for before its own config is saved over it
+BORN_SECONDS = 8.0
+BORN_STEP = 0.05
 
 
 def _clean(raw: Any) -> dict[str, Any]:
@@ -99,7 +115,13 @@ class Pause:
         self._unsubs: list[Any] = []
         self._later: Any = None
         self._stopped = True
-        self._tries = 0
+        self._later_due = 0.0
+        # registry id → {on: what it was asked to be, n: how often it wasn't, due: when it is asked again (None: no
+        # more, till something else happens to it)}
+        self._tries: dict[str, dict[str, Any]] = {}
+        # the function whose pause a person is ending with what is being carried out (Make active from the board)
+        self._ending: str | None = None
+        gateway.loads = self
         # the facts as they were last written
         self._kept = ""
         self._start_unsub: Any = None
@@ -119,6 +141,7 @@ class Pause:
         self._kept = json.dumps(self.data, sort_keys=True)
         self._gen.clear()
         self._ops.clear()
+        self._tries.clear()
 
     def _save(self) -> None:
         """Kept, and open boards told; nothing when nothing changed since the last time."""
@@ -136,7 +159,7 @@ class Pause:
         self._stopped = False
         self._unsubs.append(self.hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state, event_filter=self._is_automation))
         self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry))
-        self._unsubs.append(self.hass.bus.async_listen(lr.EVENT_LABEL_REGISTRY_UPDATED, self._on_registry))
+        self._unsubs.append(self.hass.bus.async_listen(lr.EVENT_LABEL_REGISTRY_UPDATED, self._on_label))
         if self.hass.state is CoreState.running:
             self.soon()
         else:
@@ -251,6 +274,7 @@ class Pause:
             rid = self._rid(eid)
             if rid is None:
                 continue
+            self._tries.pop(rid, None)
             self.data["wants"][rid] = {"on": bool(on)}
             if not on and rid in self.data["exempt"]:
                 self.data["exempt"].remove(rid)
@@ -296,10 +320,16 @@ class Pause:
         finally:
             self.data = kept
 
-    async def reconcile(self, context: Context | None = None, *, save: bool = True) -> dict[str, Any]:
+    async def reconcile(self, context: Context | None, about: Iterable[str] | None, *, save: bool = True) -> dict[str, Any]:
         """Make every automation's switch what it should be, and let go of what is settled.
+        about: the registry ids whoever asked is answered about (None: all of them, a pass of its own). (rc14) The
+        rest of the home is seen to in the same pass, and what fails there is tried again without being said here.
         → {on: turned on, off: turned off, failed: asked and not so, pending: wanted and unavailable} (entity ids),
         why: the first refusal's words"""
+        mine_only = None if about is None else set(about)
+        # (asked about now: asked again now, whatever it is waiting for)
+        for rid in mine_only or ():
+            self._tries.pop(rid, None)
         # (a context of its own, under whoever asked: what else the asker does in theirs is told apart by the listener)
         ctx = Context(user_id=context.user_id if context else None, parent_id=context.id if context else None)
         self._own.append(ctx.id)
@@ -307,26 +337,38 @@ class Pause:
         self._prune()
         self._capture()
         out: dict[str, Any] = {"on": [], "off": [], "failed": [], "pending": [], "why": None}
-        rows = self.plan()
+        clock = self.hass.loop.time()
+        # (one that wasn't switched waits its own turn to be asked again: another's pass neither hurries it nor counts)
+        rows = [r for r in self.plan() if r["do"] is None or (t := self._tries.get(r["id"])) is None or t["on"] is not (r["do"] == "turn_on") or t["due"] is None or t["due"] <= clock]
+        whys: dict[str, str] = {}
         for do, want in (("turn_off", False), ("turn_on", True)):
             mine = [r for r in rows if r["do"] == do]
             if not mine:
                 continue
-            for batch in ([mine] if len(mine) > 1 else []) + [[r] for r in mine]:
-                # (all at once; refused for one of them, which is another thing by now, each by itself)
+            fresh = [r for r in mine if r["id"] not in self._tries]
+            for batch in ([fresh] if len(fresh) > 1 else []) + [[r] for r in mine]:
+                # (all at once, but for one that wasn't switched before; refused for one of them, each by itself)
                 if all(self.reader.is_on(r["entity_id"]) is want for r in batch):
                     continue
                 try:
                     await self.gw.action("automation", do, {"entity_id": [r["entity_id"] for r in batch]}, ctx, who={r["entity_id"]: r["who"] for r in batch})
                 except Refused as err:
-                    out["why"] = out["why"] or str(err)
-                    if err.code != "moved":
-                        break
-                else:
-                    if len(batch) > 1:
+                    whys.update({r["id"]: str(err) for r in batch})
+                    if err.code in FATAL:
                         break
             for r in mine:
-                (out["on" if want else "off"] if self.reader.is_on(r["entity_id"]) is want else out["failed"]).append(r["entity_id"])
+                done = self.reader.is_on(r["entity_id"]) is want
+                if done:
+                    self._tries.pop(r["id"], None)
+                else:
+                    t = self._tries.get(r["id"])
+                    n = t["n"] + 1 if t is not None and t["on"] is want else 1
+                    self._tries[r["id"]] = {"on": want, "n": n, "due": clock + RETRY_SECONDS if n <= RETRIES else None}
+                if mine_only is not None and r["id"] not in mine_only:
+                    continue
+                (out["on" if want else "off"] if done else out["failed"]).append(r["entity_id"])
+                if not done:
+                    out["why"] = out["why"] or whys.get(r["id"])
         # settled: not masked, and as wanted (or nothing known to want)
         for rid in list(self.data["wants"]):
             e = self._entry(rid)
@@ -343,16 +385,17 @@ class Pause:
             w, now = self.want(rid), self.reader.is_on(e.entity_id)
             if w is None or now is w:
                 self._drop(rid)
-            elif now is None:
+            elif now is None and (mine_only is None or rid in mine_only):
                 out["pending"].append(e.entity_id)
         for rid in list(self.data["exempt"]):
             e = self._entry(rid)
             if e is None or not self.masked_by(e):
                 self.data["exempt"].remove(rid)
-        # (refused, or not switched for some other reason: tried again a few times, a while apart)
-        self._tries = self._tries + 1 if out["failed"] else 0
-        if 0 < self._tries <= RETRIES:
-            self.soon(RETRY_SECONDS)
+        # (refused, or not switched for some other reason: tried again a few times, a while apart, each on its own)
+        todo = {r["id"] for r in self.plan() if r["do"]}
+        self._tries = {rid: t for rid, t in self._tries.items() if rid in todo}
+        if dues := [t["due"] for t in self._tries.values() if t["due"] is not None]:
+            self.soon(max(0.0, min(dues) - self.hass.loop.time()))
         if save:
             self._save()
         return out
@@ -374,9 +417,13 @@ class Pause:
                 self.data["holds"].pop(f)
 
     def soon(self, seconds: float = SOON_SECONDS) -> None:
-        """Reconcile shortly, as a piece of the engine's work of its own (something changed outside an operation)."""
-        if self._stopped or self._later is not None:
+        """Reconcile shortly, as a piece of the engine's work of its own (something changed outside an operation).
+        Sooner than was asked before, never later."""
+        due = self.hass.loop.time() + seconds
+        if self._stopped or (self._later is not None and self._later_due <= due):
             return
+        if self._later is not None:
+            self._later()
 
         @callback
         def fire(_now: Any) -> None:
@@ -384,7 +431,7 @@ class Pause:
             if not self._stopped:
                 self.hass.async_create_task(self._reconcile_alone(), "functions_board pause")
 
-        self._later = async_call_later(self.hass, seconds, fire)
+        self._later, self._later_due = async_call_later(self.hass, seconds, fire), due
 
     async def _reconcile_alone(self) -> None:
         async def work() -> None:
@@ -394,7 +441,7 @@ class Pause:
                 except Refused:
                     return
                 loaded, self._loaded = self._loaded, []
-                res = await self.reconcile()
+                res = await self.reconcile(None, None)
                 for rid in dict.fromkeys(loaded):
                     if (e := self._entry(rid)) is not None and e.entity_id in res["off"]:
                         self.on_loaded(e, self.masked_by(e))
@@ -416,6 +463,8 @@ class Pause:
         if e is None or ns not in ("on", "off"):
             return
         own = event.context.id in self._own
+        if os_ not in ("on", "off") or (os_ != ns and not own):
+            self._tries.pop(e.id, None)  # (there again, or switched by someone: whatever wasn't done before is over)
         if os_ in ("on", "off") and os_ != ns and not own:
             self._gen[e.id] = self._gen.get(e.id, 0) + 1
         wants, exempt = self.data["wants"], self.data["exempt"]
@@ -447,11 +496,88 @@ class Pause:
                 self.soon()  # a decision that waited for it to be available
 
     @callback
-    def _on_registry(self, _event: Event) -> None:
+    def _on_registry(self, event: Event) -> None:
         """A label added or taken off, an automation enabled, disabled or removed, a label deleted: who is masked may
         have changed."""
+        if event.data.get("action") == "remove" and str(event.data.get("entity_id", "")).startswith("automation."):
+            # (one deleted: nothing is wanted of it, and a hand that turned it on is forgotten; made again from its copy
+            # it has the same registry id, and is a decision of its own)
+            for rid in [r for r in {*self.data["wants"], *self.data["exempt"]} if self._entry(r) is None]:
+                self._drop(rid)
+                self._gen[rid] = self._gen.get(rid, 0) + 1
         if self.data["holds"] or self.data["wants"]:
             self.soon()
+
+    @callback
+    def _on_label(self, event: Event) -> None:
+        """A label deleted: its function's pause ends with it, and nothing done to that function before can be taken
+        back (rc14: at once, so a label made again under the same id is a new function, with nothing of the old one's)."""
+        if event.data.get("action") == "remove":
+            gone = event.data.get("label_id")
+            if self.data["holds"].pop(gone, None) is not None:
+                self._save()
+            self._ops = {k: op for k, op in self._ops.items() if op["label"] != gone}
+        self._on_registry(event)
+
+    # ---------- what Home Assistant loads turned on (rc14: asked by the gateway, whatever is being carried out)
+
+    @contextlib.contextmanager
+    def ending(self, label: str | None) -> Iterator[None]:
+        """A person is ending this function's pause with what is carried out inside (Make active from the board): its
+        holds no longer keep anything from loading on. (The engine's lock is held: one at a time.)"""
+        was, self._ending = self._ending, label
+        try:
+            yield
+        finally:
+            self._ending = was
+
+    def _would_hold(self, labels: Iterable[str]) -> list[str]:
+        labs = set(labels)
+        return [f for f in self.held() if f in labs and f != self._ending]
+
+    def _refuse_load(self, name: str, held: list[str]) -> Refused:
+        by = ", ".join(self.reader.name_of_label(f) for f in held)
+        return Refused("held_load", f"{name} would come on as Home Assistant loads it while {by} is paused: resume {by} first")
+
+    async def may_load(self, key: str, cfg: Any, joins: Iterable[str] = (), off: bool = False) -> str:
+        """An automation's config is about to be saved: may Home Assistant load it? joins: labels it is about to have; off:
+        it is to be off once it is there (it was when it was deleted, or the version has it off).
+        "as it is": yes (nothing holds it, or it comes up off, or as it was, which is off). "off": it is made anew and
+        would come on by default: it is to be made off first (`born`). Refused: its own config says to come on."""
+        reg = er.async_get(self.hass)
+        eid = reg.async_get_entity_id("automation", "automation", str(key))
+        e = reg.async_get(eid) if eid else None
+        if e is not None and (e.disabled_by is not None or e.id in self.data["exempt"]):
+            return "as it is"
+        held = self._would_hold({*joins, *(e.labels if e is not None else ())})
+        if not held and not off:
+            return "as it is"
+        run = await self.reader.filled(cfg)
+        if loads_on(run) is not False:
+            if not held:
+                return "as it is"  # (its own config says to: it is turned off once it is there)
+            raise self._refuse_load(str((cfg or {}).get("alias") or key) if isinstance(cfg, dict) else str(key), held)
+        if run.get("initial_state") is not None or (eid is not None and self.hass.states.get(eid) is not None):
+            return "as it is"
+        return "off"
+
+    async def born(self, key: str, off: bool = False) -> None:
+        """One made off is there (or isn't, in time: its config is saved all the same): it comes on, as a new one does,
+        once nothing holds it (off: it was to be off anyway), unless something else is decided of it."""
+        waited = 0.0
+        while waited < BORN_SECONDS:
+            eid = er.async_get(self.hass).async_get_entity_id("automation", "automation", str(key))
+            if eid is not None and self.reader.is_on(eid) is False:
+                break
+            await asyncio.sleep(BORN_STEP)
+            waited += BORN_STEP
+        if eid is not None and (rid := self._rid(eid)) is not None:
+            self.data["wants"].setdefault(rid, {"on": not off})
+
+    def may_enable(self, entry: er.RegistryEntry) -> None:
+        """One switched off in the registry is about to be enabled: it comes up as it last was, which nobody can tell."""
+        if entry.domain == "automation" and entry.disabled_by is not None and (held := self._would_hold(entry.labels)):
+            raise self._refuse_load(self.reader.name_of(entry.entity_id), held)
 
     # ---------- the operations (called with the engine's lock held)
 
@@ -467,9 +593,8 @@ class Pause:
         for e in self.members(label):
             if e.id in self.data["exempt"]:
                 self.data["exempt"].remove(e.id)
-        res = await self.reconcile(context)
-        mine = {e.entity_id for e in self.members(label)}
-        return {"off": [x for x in res["off"] if x in mine], "not": [x for x in res["failed"] if x in mine], "held_by": self.holds(label), "token": token, "why": res["why"]}
+        res = await self.reconcile(context, [e.id for e in self.members(label)])
+        return {"off": res["off"], "not": res["failed"], "held_by": self.holds(label), "token": token, "why": res["why"]}
 
     async def resume(self, label: str, *, hold: str | None = None, by: str = "", context: Context | None = None) -> dict[str, Any]:
         """Resume: with a hold, that hold is let go; with none (a person), every hold of the function. What nothing
@@ -481,10 +606,9 @@ class Pause:
             raise Refused("bad_hold", "A hold can't start with @: that is the board's own")
         members = self.members(label)
         released = self.release(label, hold)
-        res = await self.reconcile(context)
-        mine = {e.entity_id for e in members}
+        res = await self.reconcile(context, [e.id for e in members])
         return {
-            "on": [x for x in res["on"] if x in mine], "not": [x for x in res["failed"] if x in mine], "waiting": [x for x in res["pending"] if x in mine],
+            "on": res["on"], "not": res["failed"], "waiting": res["pending"],
             "held_by": self.holds(label), "why": res["why"], "released": [k for k, _t in released], "released_tokens": released, "elsewhere": self._elsewhere(label, members),
         }
 
@@ -497,13 +621,15 @@ class Pause:
         person on the board), every hold of the function is let go first; then each automation's want, carried out
         for what nothing holds and waiting for the rest.
         → {on, off, failed, pending, waits: wanted on and held off, elsewhere: {entity id: function} of those held by
-        another function, released: [[hold, token]], decided: {registry id: counter}, before: {registry id: on}}"""
+        another function, also_failed: others of the function that its pause let go of and that didn't switch, released: [[hold, token]], decided: {registry id: counter}, before: {registry id: on}}"""
         self.gw.ready("organise")
         released = self.release(label, None) if attended else []
         # what each was before: its want if it had one, else its switch (None: neither could be told)
         before = {rid: (self.want(rid) if self.want(rid) is not None else self.reader.is_on(eid)) for eid in ons if (rid := self._rid(eid)) is not None}
         gens = self.decide(ons)
-        res = await self.reconcile(context)
+        res = await self.reconcile(context, [*gens, *((e.id for e in self.members(label)) if released else ())])
+        also = [x for x in res["failed"] if x not in ons]
+        res["failed"] = [x for x in res["failed"] if x in ons]
         waits, elsewhere = [], {}
         for eid, on in ons.items():
             e = er.async_get(self.hass).async_get(eid)
@@ -512,7 +638,7 @@ class Pause:
             waits.append(eid)
             if label not in fs:
                 elsewhere[eid] = fs[0]
-        return {**res, "waits": waits, "elsewhere": elsewhere, "released": released, "decided": gens, "before": before}
+        return {**res, "also_failed": also, "waits": waits, "elsewhere": elsewhere, "released": released, "decided": gens, "before": before}
 
     def preview(self, label: str, ons: dict[str, bool], *, attended: bool) -> dict[str, Any]:
         """What decided() would do, with nothing changed: the same facts, the same plan.
@@ -541,19 +667,20 @@ class Pause:
                     out["elsewhere"][eid] = r["masked_by"][0]
         return out
 
-    def load_risks(self, label: str, *, attended: bool, written: dict[str, Any], made: list[str], enabled: list[str]) -> list[dict[str, Any]]:
+    def load_risks(self, label: str, *, attended: bool, written: dict[str, Any], made: dict[str, Any], enabled: list[str]) -> list[dict[str, Any]]:
         """Which automations a switch would have Home Assistant load turned on while a pause holds them off
         (R9-02, R10-01, R10-02): the switch is refused before its first write if any. A held automation may be
         written only when it is known to load off.
-          written: {live entity id: the config to be written}; made: names of automations to be made (again), which
-          will be this function's; enabled: live entity ids to be enabled in the registry.
-        → [{name, entity_id, why: made | enabled | initial_state | unreadable, held_by: [function label]}]"""
+          written: {live entity id: the config to be written}; made: {name: config} of automations to be made (again),
+          which will be this function's ((rc14) one whose config doesn't say to come on is made off, so it is no risk); enabled: live entity ids to be enabled in the registry.
+        → [{name, entity_id, why: enabled | initial_state | unreadable, held_by: [function label]}]"""
         reg = er.async_get(self.hass)
         own = [] if attended else ([label] if self.holds(label) else [])
         out: list[dict[str, Any]] = []
-        for name in made:
-            if own:
-                out.append({"name": name, "entity_id": None, "why": "made", "held_by": own})
+        for name, cfg in made.items():
+            on = loads_on(cfg)
+            if own and on is not False:
+                out.append({"name": name, "entity_id": None, "why": "initial_state" if on else "unreadable", "held_by": own})
         for eid in dict.fromkeys([*enabled, *written]):
             e = reg.async_get(eid)
             if e is None or e.domain != "automation":
@@ -615,6 +742,11 @@ class Pause:
             raise Refused("not_found", "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago")
         label = op["label"]
         ending = bool(op["took"])
+        # (rc14) room for the holds it takes again, looked at before anything is let go: no hold is lost to one more
+        hs = self.data["holds"].get(label, {})
+        after = ({k for k in hs if [k, hs[k]["token"]] not in op["took"]} | {k for k, _t in op["released"]}) - {PERSON}
+        if len(after) >= HOLDS_KEPT:
+            raise Refused("too_many_holds", f"This function would be held by {len(after)} automations, and there is room for {HOLDS_KEPT - 1}: nothing was changed")
         let_go = [x for k, t in op["took"] for x in self.release(label, k, t)]
         taken = []
         for k, _t in op["released"]:
@@ -627,12 +759,15 @@ class Pause:
                 continue
             g = self.decide({e.entity_id: before})[rid]
             back.append([rid, after, before, g])
-        res = await self.reconcile(context)
+        # (rc14) one turned on by hand while another held the function is a newer decision than the pause taken again:
+        # it stays on, and that is said
+        by_hand = [e.entity_id for e in self.members(label) if e.id in self.data["exempt"]] if taken else []
+        res = await self.reconcile(context, {*(e.id for e in self.members(label)), *(rid for rid, *_ in op["decided"])})
         # its own inverse: what was let go is what Redo takes again, and so on; what was skipped stays skipped
         op.update(took=taken, released=let_go, decided=back, undone=direction == "undo")
         # (kept: it was to end a pause, and another hold, or the same taken again since, still keeps these off)
         kept = self.view(label)["waiting"] if ending and self.holds(label) else []
-        return {**res, "kept": kept, "let_go": [k for k, _t in let_go], "taken": [k for k, _t in taken], "skipped": [e.entity_id for rid, *_ in skipped if (e := self._entry(rid)) is not None], "held_by": self.holds(label), "elsewhere": self._elsewhere(label, self.members(label))}
+        return {**res, "kept": kept, "let_go": [k for k, _t in let_go], "taken": [k for k, _t in taken], "skipped": list(dict.fromkeys([*(e.entity_id for rid, *_ in skipped if (e := self._entry(rid)) is not None), *by_hand])), "held_by": self.holds(label), "elsewhere": self._elsewhere(label, self.members(label))}
 
     # ---------- what the entities and the board are told
 
@@ -653,8 +788,9 @@ class Pause:
 
     def state(self) -> dict[str, Any]:
         """Every function's view that has anything to say (functions_board/pause_state): one with no hold, nothing
-        waiting and nothing held by another function's pause is left out."""
-        out = {f: self.view(f) for f in self.reader.functions()}
+        waiting and nothing held by another function's pause is left out. (rc14) One hidden from the board and held still
+        is in it: its pause goes on."""
+        out = {f: self.view(f) for f in dict.fromkeys([*self.reader.functions(), *self.held()])}
         return {f: v for f, v in out.items() if v["paused"] or v["pending"] or any(m["masked_by"] for m in v["members"])}
 
     def counts(self) -> dict[str, Any]:
@@ -678,7 +814,9 @@ class Pause:
     def carry_over(self, layouts: Any) -> bool:
         """Layouts that keep a pause the old way (paused, pausedIds, holds, holdTokens): their holds become holds
         (a list with none is a person's), each listed automation is wanted on, and the keys leave the layout
-        (changed in place). True when anything was carried."""
+        (changed in place). (rc14) Each is found by who it was, where that was kept, and only there: one gone is left
+        out, never another thing given its entity id since. And only what is in the function still: one taken out of it
+        while it was paused stayed off then too. True when anything was carried."""
         if not isinstance(layouts, dict):
             return False
         reg = er.async_get(self.hass)
@@ -699,7 +837,9 @@ class Pause:
                 self.data["holds"].setdefault(label, {}).setdefault(h, {"token": str(toks.get(h) or uuid.uuid4().hex[:12]), "at": time.time(), "by": ""})
             for eid in paused:
                 uid = ids.get(eid)
-                e = (reg.async_get(reg.async_get_entity_id("automation", "automation", uid) or "") if uid else None) or reg.async_get(eid)
-                if e is not None and e.domain == "automation" and e.id not in self.data["wants"]:
-                    self.data["wants"][e.id] = {"on": True}
+                e = reg.async_get(reg.async_get_entity_id("automation", "automation", str(uid)) or "") if uid else reg.async_get(eid)
+                if e is None or e.domain != "automation" or label not in e.labels:
+                    _LOGGER.warning("%s was turned off by an earlier version's Pause of %s, and is gone or no longer in it: left as it is", eid, label)
+                    continue
+                self.data["wants"].setdefault(e.id, {"on": True})
         return any_

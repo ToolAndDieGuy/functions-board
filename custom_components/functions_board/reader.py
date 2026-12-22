@@ -198,19 +198,28 @@ class Reader:
         versions = getattr(self._board(), "versions", None)
         return dict(versions.parking()) if versions is not None else {}
 
-    def own_labels(self, labels: Any) -> list[str]:
-        """An entity's labels of its own: not a function's (who is in a function is kept as that), not a parking label."""
-        skip = set(self.functions()) | set(self.parking())
+    def functions_kept(self) -> set[str]:
+        """(rc14) Every label that is a function's, on the board or hidden from it (its layout, its versions or its
+        pause is kept): what such a one has is its own still, whatever another function's version says."""
+        board = self._board()
+        lays = (board.data or {}).get("layouts")
+        versions, pause = getattr(board, "versions", None), getattr(board, "pause", None)
+        return {*self.functions(), *(lays if isinstance(lays, dict) else ()), *(versions.labels() if versions is not None else ()), *(pause.data["holds"] if pause is not None else ())}
+
+    def own_labels(self, labels: Any, label: str | None = None) -> list[str]:
+        """An entity's labels of its own: not a function's (who is in a function is kept as that; `label`, the one
+        being read, whether or not anything is kept of it yet), not a parking label."""
+        skip = self.functions_kept() | set(self.parking()) | {label}
         return sorted(lab for lab in labels or () if lab not in skip)
 
-    def reg_settings(self, e: dict[str, Any]) -> dict[str, Any]:
+    def reg_settings(self, e: dict[str, Any], label: str | None = None) -> dict[str, Any]:
         """An entity's registry settings as a version keeps them."""
         return {
             "name": e.get("name"),
             "icon": e.get("icon"),
             "area_id": e.get("area_id"),
             "categories": dict(e.get("categories") or {}),
-            "labels": self.own_labels(e.get("labels")),
+            "labels": self.own_labels(e.get("labels"), label),
             "hidden_by": e.get("hidden_by"),
             "disabled_by": e.get("disabled_by"),
             "aliases": sorted(e.get("aliases") or ()),
@@ -265,15 +274,17 @@ class Reader:
         eid = er.async_get(self.hass).async_get_entity_id(dom, dom, unique_id)
         if eid is None:
             return "plain", None
-        raw = self.running_config(dom, eid)
-        if raw is None:
-            return "unknown", None
         try:
             made = await self.config_now(dom, eid, reads)
         except Unread:
             return "unknown", None
+        if made is None:
+            return "unknown", None
         if not isinstance(made, dict) or "use_blueprint" not in made:
             return "plain", None
+        # (rc14) one switched off in the registry isn't running: filled in as it would be
+        if (raw := self.running_config(dom, eid) or await self.filled(made, dom)) is None:
+            return "unknown", None
         words = ("alias", "description")
 
         def steps(c: Any) -> str:
@@ -475,7 +486,7 @@ class Reader:
                         raise Unread(f"{k} isn't loaded in Home Assistant just now, so it couldn't be read")
                     if raw is not None:
                         item = {"dom": dom, "id": str(raw.unique_id) if raw.unique_id else None, "name": name, "yaml": True}
-                        item["reg"] = self.reg_settings(entry_dict(raw))
+                        item["reg"] = self.reg_settings(entry_dict(raw), label)
                         items[k] = item
                     continue
                 if dom == "automation":
@@ -512,7 +523,7 @@ class Reader:
             if item is None:
                 continue
             if e is not None:
-                item["reg"] = self.reg_settings(e)
+                item["reg"] = self.reg_settings(e, label)
             # a setting's value: only when nothing in the home changes it (and that could be told)
             if dom in VALUE_ACTIONS and item.get("kind") != "entry" and (val := self.value(k)) is not None and uses.complete and not uses.changed_by(k):
                 item["value"] = val
@@ -651,7 +662,8 @@ class Reader:
             "item": plain(item),
             "entity": e,
             "state": {"state": st.state, "attributes": plain(dict(st.attributes))} if st is not None else None,
-            "on": self.is_on(entity_id) if entity_id and entity_id.startswith("automation.") else None,
+            # (rc14: what it is but for a pause that has it off; made again from the copy, it waits for the Resume like the rest)
+            "on": (p.wanted(entity_id) if (p := getattr(self._board(), "pause", None)) is not None else self.is_on(entity_id)) if entity_id and entity_id.startswith("automation.") else None,
             "label": label,
             "cause": cause,
             "by": by,

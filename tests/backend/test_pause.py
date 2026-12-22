@@ -197,7 +197,10 @@ async def test_what_is_refused_for_one_is_still_done_for_the_rest(hass, tmp_path
 async def test_it_is_asked_again_three_times_and_no_more(hass, tmp_path, monkeypatch):
     h = await _home(hass, tmp_path)
 
+    asks = []
+
     async def refuse(*a, **k):
+        asks.append(a)
         raise Refused("failed", "Not now")
 
     monkeypatch.setattr(h.gw, "action", refuse)
@@ -205,9 +208,11 @@ async def test_it_is_asked_again_three_times_and_no_more(hass, tmp_path, monkeyp
     n = 0
     while h.board.pause._later is not None and n < 9:
         n += 1
-        h.board.pause._later()
-        h.board.pause._later = None
+        # (not before its time: another pass meanwhile neither asks it again nor counts)
+        asked = len(asks)
         await h.board.pause._reconcile_alone()
+        assert len(asks) == asked
+        await soon(h, once=True)
     assert n == pause.RETRIES
 
 
@@ -215,7 +220,7 @@ async def test_a_config_that_cant_be_read_is_refused(hass, tmp_path):
     """What can't be told is treated as loading on (a blueprint that is gone, a value Home Assistant refuses)."""
     h = await _home(hass, tmp_path)
     p = h.board.pause
-    ask = lambda cfg: [r["why"] for r in p.load_risks(h.label, attended=False, written={A: cfg}, made=[], enabled=[])]  # noqa: E731
+    ask = lambda cfg: [r["why"] for r in p.load_risks(h.label, attended=False, written={A: cfg}, made={}, enabled=[])]  # noqa: E731
     assert ask({"initial_state": True}) == []
     await h.switch.pause(h.label, hold="m")
     assert ask({"initial_state": "maybe"}) == ask(None) == ["unreadable"] and ask({"initial_state": True}) == ["initial_state"] and ask({}) == []

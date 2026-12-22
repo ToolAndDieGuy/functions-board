@@ -117,6 +117,9 @@ class BoardData:
     tplwatch: TemplateWatch | None = None
     # (0.37.1b4) the integration was deleted (and not added again since): the commands that change its data refuse
     removed: bool = False
+    # (rc14, the maintainer's choice) the integration was turned off (unloaded, not deleted): nobody listens, so nothing
+    # is changed either, not even what Organize only allows
+    off: bool = False
     # (0.36.5) saves of the functions list, so a board writing from an older read is told and puts its changes on
     # what's stored. (0.37.1, N42) kept in the store with the list it counts ("fn_rev"), as each layout's is with its
     # layout: in memory only, it started again at 0 with every restart, and a board from before the restart whose old
@@ -136,6 +139,11 @@ class BoardData:
     putback: PutBack | None = None
     # (0.38.0, step 3) the functions as Home Assistant's devices and entities (entities.py), while the options have them
     hub: Hub | None = None
+
+    @property
+    def closed(self) -> str | None:
+        """Why nothing may be changed now (deleted, or turned off), or None: the one place every way in asks."""
+        return "Functions Board isn't set up" if self.removed else "Functions Board is turned off in Home Assistant: nothing was changed" if self.off else None
 
     def set_layout(self, hass: HomeAssistant, label: str, layout: dict[str, Any] | None, by: str | None = None) -> int:
         """(0.38.0) One function's layout written by the integration itself (a version made active): saved, its
@@ -338,7 +346,7 @@ def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Serve the page and add it to the sidebar."""
     board = hass.data[DATA_KEY]
-    board.removed = False
+    board.removed = board.off = False
     board.mode = entry.options.get(CONF_MODE, MODE_ORGANISE)
     version = str((await async_get_integration(hass, DOMAIN)).version)
     board.version = version
@@ -453,6 +461,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.switch.stop()
     if board.pause:
         board.pause.stop()
+    board.off = True
     return True
 
 

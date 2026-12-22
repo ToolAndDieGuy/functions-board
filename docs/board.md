@@ -36,7 +36,8 @@ row to open the function; the one open is highlighted.
 - **⋮** on a row (point at it to see it) opens the function's menu:
   - **Edit name, icon, color**: changes the Home Assistant label behind it (and its description).
   - **Hide from board**: takes the function off the list. Its label, everything in it and its layout stay; [Sort into
-    functions](import.md) → **Labels** brings it back, and Undo does too.
+    functions](import.md) → **Labels** brings it back, and Undo does too. A paused function can't be hidden: resume it
+    first.
   - **Delete function…** (Full manager): deletes the label and the layout; the items stay where they are, without the
     label.
   - **Delete function and its items…** (Full manager): also deletes its automations, scripts and helpers, after

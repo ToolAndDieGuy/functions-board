@@ -147,7 +147,7 @@ async def test_a_write_not_kept_as_written_is_not_done(hass: HomeAssistant, tmp_
     steps = pbmod.public(await home.board.putback.plan(sid))
     save = home.gw.config_save
 
-    async def answered_not_kept(dom, key, cfg):
+    async def answered_not_kept(dom, key, cfg, **_k):
         if key == "a1":
             return None
         return await save(dom, key, cfg)

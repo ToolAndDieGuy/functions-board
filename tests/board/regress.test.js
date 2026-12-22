@@ -12497,6 +12497,23 @@ test('0.38.0rc9 an Undo of Pause while another holds the pause leaves them off',
   await ctx.close();
 });
 
+test('0.38.0rc14 a paused function isn\'t hidden from the board: said, with who holds it; resumed, it is', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  await fake.hold(garage, 'maintenance', true);
+  await until(() => el(page, (b, l) => b._pauseOf(l).holds.length || null, garage), 8000).catch(() => null);
+  await el(page, (b, l) => b._hideFunction(l), garage);
+  const said = await toastSaid(page, /is paused by .*resume it first/, 4000), there = await el(page, (b, l) => b._data.functions.includes(l), garage);
+  check('0.38.0rc14 Hide on a paused function changes nothing and says who paused it and to resume first', !!said && there, { said, there });
+  await fake.hold(garage, 'maintenance', false);
+  await until(() => el(page, (b, l) => !b._pauseOf(l).holds.length || null, garage), 8000).catch(() => null);
+  await el(page, (b, l) => b._hideFunction(l), garage);
+  check('0.38.0rc14 ... resumed, it is hidden', await el(page, (b, l) => !b._data.functions.includes(l), garage));
+  check('0.38.0rc14 hiding: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.38.0rc9 the Blueprints page: each blueprint, its YAML, a download and Home Assistant\'s import', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await page.evaluate(() => { window.__fbOpened = []; window.open = (u) => { window.__fbOpened.push(u); return null; }; });

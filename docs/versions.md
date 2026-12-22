@@ -304,6 +304,11 @@ To let versions change it, move it into Home Assistant's own storage. Where the 
 An automation needs an `id` in your YAML for this (a script has one by its name): without one, Home Assistant
 couldn't tell it is the same automation, and the first step says so.
 
+**Secrets.** Home Assistant puts the real value in place of `!secret` as it reads your YAML, before anything else can see
+it. So a version, or a kept copy, of an automation or script set up in YAML holds that value as plain text, in the
+integration's own files in `.storage` (which a backup of Home Assistant includes). It isn't sent anywhere. Opened, or
+downloaded as YAML or in a diagnostics file that isn't anonymized, it is there to read: look before you share one.
+
 ## Node-RED and blueprints
 
 - **Node-RED.** A function can lean on Node-RED flows; a version keeps and changes only the Home Assistant side. The
@@ -316,8 +321,8 @@ couldn't tell it is the same automation, and the first step says so.
   Versions saved before 0.38.0 kept the steps the blueprint filled in to instead. Where the automation still has the
   inputs it had then, the version is given them back by itself when Home Assistant starts. Where its inputs have changed
   since, they can't be told any more: the review says that making the version active leaves an automation with steps of its
-  own, no longer made from its blueprint, and Home Assistant's own request for such a version is refused. Set the inputs
-  as you want them and save the version again.
+  own, no longer made from its blueprint, and Home Assistant's own request for such a version is refused. The same goes
+  for one that isn't loaded, until it is. Set the inputs as you want them and save the version again.
 
 ## Renaming and deleting
 

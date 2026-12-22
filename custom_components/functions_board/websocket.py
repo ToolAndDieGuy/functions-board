@@ -91,8 +91,8 @@ def _while_set_up(handler: Any) -> Any:
 
     @functools.wraps(handler)
     def wrapped(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
-        if _board(hass).removed:
-            connection.send_error(msg["id"], "not_set_up", "Functions Board isn't set up")
+        if why := _board(hass).closed:
+            connection.send_error(msg["id"], "not_set_up", why)
             return None
         return handler(hass, connection, msg)
 
@@ -219,7 +219,7 @@ async def ws_set(
     if board.checks is not None and isinstance(raw_layouts, dict):
         # (0.37.1, a third review: 10) written to the checks' own file before they leave the layouts
         await board.checks.async_migrate_from_layouts(raw_layouts)
-        if board.removed:
+        if board.closed:
             # (rc13, an audit: M09) deleted while that was written: nothing is written back
             connection.send_error(msg["id"], "not_set_up", "Functions Board isn't set up")
             return
