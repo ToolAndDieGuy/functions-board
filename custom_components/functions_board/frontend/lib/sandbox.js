@@ -2467,7 +2467,7 @@ export class Sandbox {
       return;
     }
     if (s === 'cancel') { if (cur.state !== 'idle') await finish('timer.cancelled'); return; }
-    if (s === 'finish') { await finish('timer.finished'); return; }
+    if (s === 'finish') { if (cur.state !== 'idle') await finish('timer.finished'); return; }
     if (s === 'pause') {
       if (!running || !A.finishes_at) return;
       const left = Date.parse(A.finishes_at) - this.now;
