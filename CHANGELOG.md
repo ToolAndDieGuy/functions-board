@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.38.0rc15 (2026-12-22)
 
 ### Added
 
@@ -9,27 +9,6 @@
 - The dry run of making a version active says which automations the version has off that come on for a moment first,
   because their own config has `initial_state` true (`on_for_a_moment`), and what a pause would hold of the automations
   it makes again. Two pieces of one name are told apart by their entity IDs.
-
-### Changed
-
-- The integration's options say plainly what a switch that stops partway leaves, and what turning the devices off does
-  to dashboards and automations that use them.
-
-### Fixed
-
-- **A deleted automation made again during a pause never comes on for a moment.** Home Assistant gives one made again
-  the labels it had, which wasn't counted: a snapshot's Put back of its config without its settings, or a version of
-  another function that has it too, could have it run once while its function was paused.
-- **A kept copy whose automation was only half made again is finished when you try again.** It kept
-  `initial_state: false` in its config, so the next edit turned it off. Trying again saves its own config and gives it
-  the settings it didn't get; if you changed it in between, yours is left and the copy is kept.
-- A version with two automations of one name that would be made again on during a pause is refused before anything is
-  changed, whichever of the two it is.
-
-## 0.38.0rc14 (2026-12-21)
-
-### Added
-
 - The answer of making a version active says what waits: `waiting_for_resume`, `paused_by` and `held_elsewhere`. The
   resume action's answer says what it let go and why (`let_go`).
 - **Blueprints in the board.** A Blueprints entry in the left column, beside Template Studio, lists the project's
@@ -108,6 +87,8 @@
 
 ### Changed
 
+- The integration's options say plainly what a switch that stops partway leaves, and what turning the devices off does
+  to dashboards and automations that use them.
 - **Nothing the integration puts back comes on during a pause.** An automation whose config says to come on
   (`initial_state` true) is left out of a snapshot's Put back, and isn't made again from its copy, while a pause holds
   it: the function to resume first is named, and the copy stays. Any other automation made again during a pause is made
@@ -226,6 +207,14 @@
 
 ### Fixed
 
+- **A deleted automation made again during a pause never comes on for a moment.** Home Assistant gives one made again
+  the labels it had, which wasn't counted: a snapshot's Put back of its config without its settings, or a version of
+  another function that has it too, could have it run once while its function was paused.
+- **A kept copy whose automation was only half made again is finished when you try again.** It kept
+  `initial_state: false` in its config, so the next edit turned it off. Trying again saves its own config and gives it
+  the settings it didn't get; if you changed it in between, yours is left and the copy is kept.
+- A version with two automations of one name that would be made again on during a pause is refused before anything is
+  changed, whichever of the two it is.
 - Upgrading with a pause from before 0.38.0rc11: an automation it had turned off that is gone since is left out. Before,
   another automation given its entity ID could be turned on.
 - An automation deleted while its function was paused, and brought back with Undo, comes on again with the rest.
