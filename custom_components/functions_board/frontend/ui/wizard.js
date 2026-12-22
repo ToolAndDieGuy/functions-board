@@ -2026,7 +2026,7 @@ export const wizardPart = {
           const nowSpec = made.spec ? { kind: 'blocks', spec: made.spec } : prevSpec;
           this._keep(rec, { label, text: T('ts_step_edit', { name }), onUndo: () => { setSpec(prevSpec); this._store.changed('reg'); }, onRedo: () => { setSpec(nowSpec); this._store.changed('reg'); } });
         }
-        this._toast(late ? T('tw_late', { name }) : madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(late ? T('tw_late', { name }) : madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: this._undoLast() }]);
       } catch (e) {
         this._keep(rec, { label, text: tw.entryId ? T('ts_step_edit', { name }) : T('ts_step_new', { name }), onUndo: () => { this._store.changed('reg'); }, onRedo: () => { this._store.changed('reg'); } });
         tw.busy = false;
@@ -2089,7 +2089,7 @@ export const wizardPart = {
         this._store.changed('cfg:');
         this._twDone(tw, label);
         const said = { condition: T('tw_added_condition', { name: autoName }), trigger: T('tw_added_trigger', { name: autoName }), wait: T('tw_added_wait', { name: autoName }), variable: T('tw_added_variable', { name: autoName, v: where.name }), replace: T('tw_added_replace', { name: autoName }) }[as];
-        this._toast(said, [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(said, [{ text: T('undo'), fn: this._undoLast() }]);
       } catch (e) {
         tw.busy = false;
         tw.err = e && e.code === 'stale' ? T('chg_stale', { name: this._nameOf(key) }) : T('tw_auto_not_saved', { name: this._nameOf(key), e: errText(e) });

@@ -299,7 +299,7 @@ export const arrowsPart = {
       if (!this._data.ui.yamlOk) { this._data.ui.yamlOk = true; this._save(); }
       this._arw = null; this._tst = null;
       this._closeModal();
-      this._toast(T('saved_through_home_assistant_s', { text }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('saved_through_home_assistant_s', { text }), [{ text: T('undo'), fn: this._undoLast() }]);
       this._configChanged();
     },
 

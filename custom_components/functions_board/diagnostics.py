@@ -95,6 +95,9 @@ TOPIC_WORDS = frozenset(
 # Home Assistant's own event types with a dot in them, kept whether or not anything listens right now
 KNOWN_EVENTS = frozenset({"timer.started", "timer.finished", "timer.cancelled", "timer.paused", "timer.restarted", "timer.changed"})
 
+# the keys whose dict is keyed by a function's label: each key gets the label's stand-in by its place
+LABEL_KEYED = frozenset({"layouts", "revs", "versions", "checks", "switches", "functions"})
+
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 URL = re.compile(r"\b(?:https?|wss?|ftp|rtsps?|mqtts?)://[^\s'\"<>]+", re.IGNORECASE)
 IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
@@ -393,7 +396,9 @@ class Anonymiser:
                     self._in_checks = False
             if self._in_checks and isinstance(v.get("state"), str):
                 return {self.key(k) if isinstance(k, str) else k: (self._state_of(v, key) if k == "state" else self.value(x, k if isinstance(k, str) else None, depth + 1)) for k, x in v.items()}
-            if key in ("layouts", "revs", "versions", "checks", "switches"):
+            # (rc20) "functions" as a dict too (the pause facts): a label too short or too plain to be known by its
+            # text (home, away, tv) stood there as itself, and as its stand-in everywhere else
+            if key in LABEL_KEYED:
                 return {self._stand_in(k, "label") if isinstance(k, str) and k else k: self.value(x, None, depth + 1) for k, x in v.items()}
             # (0.38.0) a piece as a version keeps it
             if isinstance(v.get("dom"), str) and ("cfg" in v or "reg" in v or v.get("yaml") is True):
@@ -405,7 +410,7 @@ class Anonymiser:
             # (0.38.0) what a version keeps of a piece's voice names, and of the Node-RED flows it leans on: names
             if key in ("aliases", "flows") and v and all(isinstance(x, str) for x in v):
                 return [self._stand_in(x, "name") if x else x for x in v]
-            child_key = None if key in ("layouts", "revs", "versions", "checks", "switches") else key
+            child_key = None if key in LABEL_KEYED and key != "functions" else key
             return [self.value(x, child_key, depth + 1) for x in v]
         if key and key.lower() in REDACTED_KEYS and not isinstance(v, (dict, list)):
             if v is None or isinstance(v, bool):

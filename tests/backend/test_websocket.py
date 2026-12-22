@@ -235,11 +235,15 @@ async def test_versions_saved_listed_edited_deleted(hass: HomeAssistant, hass_ws
     assert (await ws.receive_json())["result"]["versions"] == []
 
 
-async def test_versions_limit_and_automatic_ones_make_room(hass: HomeAssistant, hass_ws_client) -> None:
-    """0.8.0: at most 50 per function; one the board saves before a restore pushes out the oldest automatic one."""
+async def test_versions_limit_and_automatic_ones_make_room(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """0.8.0: a limit per function; one the board saves before a restore pushes out the oldest automatic one.
+    (0.38.0rc20) 30 a person saved, the automatic ones aside (two here, with a limit of their own)."""
+    from custom_components.functions_board import versions as vmod  # noqa: PLC0415
+
     await _ready(hass)
+    monkeypatch.setattr(vmod, "MAX_AUTO_VERSIONS", 2)
     ws = await hass_ws_client(hass)
-    for i in range(50):
+    for i in range(32):
         await ws.send_json_auto_id({"type": "functions_board/version_save", "label": "f", "name": f"v{i}", "snapshot": {"i": i}, "auto": i < 2})
         assert (await ws.receive_json())["success"]
     await ws.send_json_auto_id({"type": "functions_board/version_save", "label": "f", "name": "one more", "snapshot": {}})
@@ -248,7 +252,7 @@ async def test_versions_limit_and_automatic_ones_make_room(hass: HomeAssistant, 
     assert (await ws.receive_json())["success"]
     await ws.send_json_auto_id({"type": "functions_board/versions", "label": "f"})
     names = [x["name"] for x in (await ws.receive_json())["result"]["versions"]]
-    assert len(names) == 50 and "v0" not in names and names[-1] == "Before restoring"
+    assert len(names) == 32 and "v0" not in names and "v2" in names and names[-1] == "Before restoring"
 
 
 async def test_versions_save_over_and_the_active_one(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:

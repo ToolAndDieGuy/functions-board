@@ -23,7 +23,7 @@ from custom_components.functions_board.versions import meta
 TEXT = {
     "invalid_format": "The snapshot isn't in a form versions keep",
     "too_large": "A snapshot can be at most 2.5 MB",
-    "too_many": "A function can keep at most 50 versions",
+    "too_many": "A function can keep at most 30 saved versions (automatic saves aside): delete one, or save over one",
     "full": "Versions can take at most 20 MB in all",
     "write_failed": "The version couldn't be written to the disk, so it isn't kept",
     "not_found": "No such version",

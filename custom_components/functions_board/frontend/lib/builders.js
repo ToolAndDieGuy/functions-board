@@ -235,7 +235,7 @@ export function cleanMotionLight(s) {
     timeout: Math.min(240, Math.max(1, Math.round(+src.timeout) || 5)),
     onlyDark: !!src.onlyDark,
     luxEntity: ent(src.luxEntity),
-    luxBelow: Math.min(100000, Math.max(0, Math.round(+src.luxBelow) || 50)),
+    luxBelow: Math.min(100000, Math.max(0, src.luxBelow !== '' && src.luxBelow != null && Number.isFinite(+src.luxBelow) ? Math.round(+src.luxBelow) : 50)),
     brightness: Math.min(100, Math.max(0, Math.round(+src.brightness) || 0)),
     overrideEntity: ent(src.overrideEntity),
   };

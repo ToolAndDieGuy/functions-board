@@ -2471,7 +2471,7 @@
  {
   "name": "problems: Turn off on a quiet automation has no Undo",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      const undo = kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined;\n      if (err) this._toast(T('pq_off_err'",
+  "find": "      const undo = kept ? [{ text: T('undo'), fn: this._undoLast() }] : undefined;\n      if (err) this._toast(T('pq_off_err'",
   "replace": "      const undo = undefined;\n      if (err) this._toast(T('pq_off_err'",
   "suite": "board-regress",
   "only": "0.16.1 Turn off",
@@ -6805,8 +6805,8 @@
  {
   "name": "tpltrue: one made days ago counted (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
-  "find": "  if (existed >= TRUE_WEEK && (x.recorded || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';",
-  "replace": "  if ((x.recorded || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';",
+  "find": "  if (existed >= TRUE_WEEK && ((x.recorded && offFor(TRUE_WEEK)) || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';",
+  "replace": "  if (((x.recorded && offFor(TRUE_WEEK)) || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';",
   "suite": "tpltrue",
   "expect": "made three days ago: nothing yet"
  },
@@ -6821,7 +6821,7 @@
  {
   "name": "tpltrue: a week said with nothing having watched (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
-  "find": "(x.recorded || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK",
+  "find": "((x.recorded && offFor(TRUE_WEEK)) || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK",
   "replace": "quiet >= TRUE_WEEK",
   "suite": "tpltrue",
   "expect": "old, watched for two days, and the recorder has nothing on it"
@@ -10650,8 +10650,8 @@
  {
   "name": "Python: a look at what there is while Home Assistant is starting (0.37.0)",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "        if not self._started:\n            return\n        if self._later:",
-  "replace": "        if self._later:",
+  "find": "        if not self._started:\n            return\n        self._look.ask()",
+  "replace": "        self._look.ask()",
   "suite": "backend",
   "expect": "test_nothing_is_let_go_while_home_assistant_is_starting"
  },
@@ -11290,7 +11290,7 @@
  {
   "name": "Python: an automation on again keeps its clock (0.37.2, N32)",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "            return eid in self.data[\"autos\"] and old is not None and new is not None and old.state == \"off\" and new.state == \"on\"",
+  "find": "            return eid in self.data[\"autos\"] and old is not None and new is not None and {old.state, new.state} == {\"on\", \"off\"}",
   "replace": "            return False",
   "suite": "backend",
   "expect": "test_an_edited_template_or_an_automation_on_again"
@@ -11350,7 +11350,7 @@
  {
   "name": "tpltrue: a gap counts as watched (0.37.2, N15)",
   "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
-  "find": "&& unwatched(gaps, now - w, now) <= w * TRUE_GAP_MAX;",
+  "find": "&& unwatched(mine, now - w, now) <= w * TRUE_GAP_MAX;",
   "replace": ";",
   "suite": "tpltrue",
   "expect": "N15 ... with Home Assistant down for 5 of the 30 days"
@@ -14014,7 +14014,7 @@
  {
   "name": "versions: no Undo after a switch (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "const undo = back ? [{ text: T('undo'), fn: () => this._verRestore(back.id) }] : [];",
+  "find": "const undo = back ? [{ text: T('undo'), fn: () => this._verRestore(back.id, label) }] : [];",
   "replace": "const undo = [];",
   "suite": "board-regress",
   "only": "0.38.0 Make active: the integration's plan",
@@ -17137,5 +17137,69 @@
   "replace": "            pass  # (rc19: at once",
   "suite": "backend",
   "expect": "test_what_a_deletion_ends_is_over_on_the_disk"
+ },
+ {
+  "name": "rc20 tpltrue: an automation's off stretches count as watched",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "  const mine = (gaps || []).concat(x.offs || []);",
+  "replace": "  const mine = gaps || [];",
+  "suite": "tpltrue",
+  "expect": "0.38.0rc20 ... off now, since last night"
+ },
+ {
+  "name": "rc20 tpltrue: the recorder's week claimed for one off half of it",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "  const offFor = (w) => unwatched(x.offs || [], now - w, now) <= w * TRUE_GAP_MAX;",
+  "replace": "  const offFor = () => true;",
+  "suite": "tpltrue",
+  "expect": "0.38.0rc20 ... off for three of the seven days: no claim"
+ },
+ {
+  "name": "rc20 wiring: a shorthand or is not looked into",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "    ['and', 'or', 'not'].forEach((k) => { if (c[k] != null && typeof c[k] === 'object') walkConds(c[k], p.concat([k])); });",
+  "replace": "",
+  "suite": "wiring",
+  "expect": "0.38.0rc20 the arrow editor finds a shorthand or"
+ },
+ {
+  "name": "rc20 wiring: a thing named twice in a step counts as another target",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "        const same = f === skip[1] || (f === 'entity_id' && skip[1] === 'entity_id');",
+  "replace": "        const same = o === skip[0] && f === skip[1];",
+  "suite": "wiring",
+  "expect": "0.38.0rc20 the arrow editor finds a shorthand or"
+ },
+ {
+  "name": "rc20 wiring: data_template is not read",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "  return old ? Object.assign({}, old, d || {}) : node.data || {};",
+  "replace": "  return node.data || {};",
+  "suite": "wiring",
+  "expect": "0.38.0rc20 what data_template names is on the board"
+ },
+ {
+  "name": "rc20 health: busy measured to the oldest trace kept",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "runs[BUSY_RUNS - 1].timestamp.start)) / 1000;",
+  "replace": "runs[runs.length - 1].timestamp.start)) / 1000;",
+  "suite": "health",
+  "expect": "0.38.0rc20 five runs in ten seconds are busy"
+ },
+ {
+  "name": "rc20 sandbox: states.light['kitchen'] read as the whole domain",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "(m, d, idx) => (/^[a-z0-9_]+$/.test(lits[+idx].val) ? `fb_obj('${d}.${lits[+idx].val}')` : m));",
+  "replace": "(m) => m);",
+  "suite": "sandbox",
+  "expect": "0.38.0rc20 states.light"
+ },
+ {
+  "name": "rc20 setting: a date-time helper shown as a time of day",
+  "file": "custom_components/functions_board/frontend/lib/setting.js",
+  "find": "  if (a.has_date && a.has_time !== false) return { type: 'datetime-local', value: s.replace(' ', 'T') };",
+  "replace": "",
+  "suite": "tune",
+  "expect": "0.38.0rc20 a date-time helper is a date and time"
  }
 ]

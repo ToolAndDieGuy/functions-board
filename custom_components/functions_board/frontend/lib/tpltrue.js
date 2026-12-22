@@ -58,9 +58,16 @@ export function notTrueLevel(x, now, gaps) {
   if (born0 == null) return null;
   const born = x.reset != null ? Math.max(born0, x.reset) : born0, from = x.first != null ? Math.max(x.first, x.reset || 0) : null;
   const existed = now - born, quiet = x.last == null ? Infinity : now - x.last;
-  const watchedFor = (w) => from != null && now - from >= w && unwatched(gaps, now - w, now) <= w * TRUE_GAP_MAX;
+  // (0.38.0rc20) and the stretches its own automation was turned off (x.offs, [[a, b]] in ms; still off: b is now):
+  // nobody was listening for it then, so they count as unwatched for it. A function paused and resumed is no clock
+  // started again (it was, until rc20: one paused every few days was never listed), and one off for most of the
+  // window makes no claim
+  const mine = (gaps || []).concat(x.offs || []);
+  const watchedFor = (w) => from != null && now - from >= w && unwatched(mine, now - w, now) <= w * TRUE_GAP_MAX;
   if (existed >= TRUE_MONTH && watchedFor(TRUE_MONTH) && quiet >= TRUE_MONTH) return 'month';
-  if (existed >= TRUE_WEEK && (x.recorded || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';
+  // (rc20: the recorder kept its runs, but an automation that was off made none: its off stretches count there too)
+  const offFor = (w) => unwatched(x.offs || [], now - w, now) <= w * TRUE_GAP_MAX;
+  if (existed >= TRUE_WEEK && ((x.recorded && offFor(TRUE_WEEK)) || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';
   return null;
 }
 

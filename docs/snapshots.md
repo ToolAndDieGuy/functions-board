@@ -162,7 +162,8 @@ groups, newest first:
 
 Each row has its time, its size, **Put back…**, and a delete button, which asks in the row itself ("Delete *Before
 rewiring the garage*? It can't be undone. Nothing in Home Assistant changes."). An automatic snapshot that would be the
-same as one already kept in its group isn't kept again: that row says *unchanged when checked* with the time instead.
+same as one already kept in its group isn't kept again: that row says *unchanged when checked* with the time instead,
+and counts as that new when older ones make room (it was just the home as it is).
 (So an automation that switches a function between two versions all day keeps two snapshots, not a new one each
 time, and doesn't push out the ones taken before your own edits.)
 

@@ -230,3 +230,11 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const refs = analyze({ triggers: [trig], actions: [Object.assign({ enabled: false }, act)] }, false, (e) => e).refs;
   check('0.37.1 a third review (28): ... what a step turned off names is still read (deleting it still matters), marked off', refs.some((r) => r.ref === 'light.coop' && r.off === true), refs);
 }
+
+// ---- 0.38.0rc20 (an outside audit): busy is the newest five runs within a minute, however many traces are kept
+{
+  const t = (secsAgo) => ({ item_id: 'burst', domain: 'automation', state: 'stopped', script_execution: 'finished', timestamp: { start: new Date(1e12 - secsAgo * 1000).toISOString() } });
+  const runs = [0, 2, 4, 6, 8].map(t).concat([86400, 90000, 172800].map(t));
+  const got = findRunIssues(runs, (x) => 'automation.' + x).filter((x) => x.kind === 'busy');
+  check('0.38.0rc20 five runs in ten seconds are busy with older traces kept too (measured to the oldest kept, it never was)', got.length === 1 && got[0].n === 5 && got[0].secs <= 10, got);
+}

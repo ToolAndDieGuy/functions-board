@@ -166,7 +166,7 @@ export class Writer {
     return this._do({ kind: 'event', level: 'full' }, () => this.link.ask({ type: 'fire_event', event_type: eventType, event_data: data || {} }, o));
   }
   setState(entityId, body, o) {
-    return this._do({ kind: 'state', level: 'full' }, () => this.link.api('POST', 'states/' + entityId, body, o));
+    return this._do({ kind: 'state', level: 'full' }, () => this.link.api('POST', 'states/' + encodeURIComponent(entityId), body, o));
   }
 
   // ---- config entries (setup-flow helpers: template, group, threshold …)

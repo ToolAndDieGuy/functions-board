@@ -144,7 +144,9 @@ class Pause:
 
     async def async_load(self) -> None:
         """Read (again, empty, once the integration was deleted with its data: a store of its own each time)."""
-        self.store = Kept(self.hass, "pause")
+        # (rc20) synced to the disk before it is moved into place, as versions are: lost to a power cut, what a pause
+        # turned off stayed off with nothing left to say it was wanted on
+        self.store = Kept(self.hass, "pause", atomic=True)
         self.data = await self.store.load(_clean)
         self._kept = json.dumps(self.data, sort_keys=True)
         self._gen.clear()

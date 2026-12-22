@@ -329,7 +329,8 @@ async def test_what_was_not_listened_to_is_a_gap(hass: HomeAssistant, hass_stora
 
 async def test_an_edited_template_or_an_automation_on_again_starts_its_clock_again(hass: HomeAssistant, hass_ws_client) -> None:
     """(0.37.2, N32) The board hands the template marks it sees; one that differs from the mark kept starts the item's
-    clock again (the first mark starts nothing). An automation turned on again after being off starts again too."""
+    clock again (the first mark starts nothing). (0.38.0rc20) An automation turned off and on again starts no clock
+    again: the stretch it was off is kept, and counts as unwatched for it."""
     await _home(hass)
     ws = await hass_ws_client(hass)
     await ws.send_json_auto_id({"type": "functions_board/template_watch_marks", "marks": {"sensor|binary_sensor.door_open": "abc:1", "trigger|automation.when_hot": "def:2", "bad": "x:1", "sensor|binary_sensor.nope": "a:1"}})
@@ -344,10 +345,12 @@ async def test_an_edited_template_or_an_automation_on_again_starts_its_clock_aga
     # turned off, then on again
     hass.states.async_set("automation.on_the_door", "off")
     await hass.async_block_till_done()
-    assert "reset" not in _watch(hass).seen()["autos"]["automation.on_the_door"]
+    rec = _watch(hass).seen()["autos"]["automation.on_the_door"]
+    assert "reset" not in rec and rec["off_at"] and "offs" not in rec
     hass.states.async_set("automation.on_the_door", "on")
     await hass.async_block_till_done()
-    assert _watch(hass).seen()["autos"]["automation.on_the_door"]["reset"] is not None
+    rec = _watch(hass).seen()["autos"]["automation.on_the_door"]
+    assert "reset" not in rec and "off_at" not in rec and len(rec["offs"]) == 1 and rec["offs"][0][0] <= rec["offs"][0][1]
 
 
 async def test_a_dismissal_goes_with_its_entity(hass: HomeAssistant) -> None:

@@ -328,7 +328,7 @@ export const buildersPart = {
         onUndo: () => { this._store.changed('cfg:'); setSpec(had); },
         onRedo: () => { this._store.changed('cfg:'); setSpec(spec); },
       });
-      this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: this._undoLast() }]);
     },
     // (0.22.0: once Home Assistant has its registry entry, through the write gateway's find)
     // (0.37.1, a third review: 18) only once the registry entry there is the one just made (mine: its owner, a config
@@ -553,7 +553,7 @@ export const buildersPart = {
         onUndo: () => { this._store.changed('cfg:'); setRecipe(had); },
         onRedo: () => { this._store.changed('cfg:'); setRecipe({ kind: b.kind, spec }); },
       });
-      this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: this._undoLast() }]);
     },
     // the automation a recipe just wrote, by its id: its state once Home Assistant has it, else its registry entry; never a
     // guess from its name, which can be another automation's (0.16.2: that one was labelled and taken for the recipe's)

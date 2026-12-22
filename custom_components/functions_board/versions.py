@@ -36,7 +36,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
 
-from .const import DOMAIN, EXTRA_CHOICES, EXTRA_PARK, MAX_VERSION_BYTES, MAX_VERSIONS, MAX_VERSIONS_BYTES, VERSION_DOMAINS
+from .const import DOMAIN, EXTRA_CHOICES, EXTRA_PARK, MAX_AUTO_VERSIONS, MAX_VERSION_BYTES, MAX_VERSIONS, MAX_VERSIONS_BYTES, VERSION_DOMAINS
 from .prints import ver_print
 from .storage import Kept, WriteFailed
 
@@ -374,16 +374,32 @@ class Versions:
             if not auto and not name_free(name, was):
                 return None, "name_like_id" if like_id(name) else "name_taken"
             vs = list(was)
-            # versions saved by the board itself before a restore make room for themselves: the oldest of those go
-            # first (decided on a copy: a version that can't be kept takes nothing with it)
+            # (rc20) two limits, neither taking the other's room: the versions a person saved, and the automatic saves.
+            # An automatic save makes room among the automatic ones, the oldest first (decided on a copy: a version
+            # that can't be kept takes nothing with it); a person's save is never refused for the automatic ones
             spare = keep or set()
-            while auto and len(vs) >= MAX_VERSIONS and any(v.get("auto") and v["id"] not in spare for v in vs):
-                vs.remove(next(v for v in vs if v.get("auto") and v["id"] not in spare))
-            if len(vs) >= MAX_VERSIONS:
+
+            def oldest_auto() -> dict[str, Any] | None:
+                return next((v for v in vs if v.get("auto") and v["id"] not in spare), None)
+
+            if auto:
+                while sum(1 for v in vs if v.get("auto")) >= MAX_AUTO_VERSIONS and (gone := oldest_auto()) is not None:
+                    vs.remove(gone)
+                if sum(1 for v in vs if v.get("auto")) >= MAX_AUTO_VERSIONS:
+                    return None, "too_many"
+            elif sum(1 for v in vs if not v.get("auto")) >= MAX_VERSIONS:
                 return None, "too_many"
+
+            def room() -> bool:
+                kept_ids = {v["id"] for v in vs}
+                return self._total() - sum(v.get("size", 0) for v in was if v["id"] not in kept_ids) + size <= MAX_VERSIONS_BYTES
+
+            # ... and for space too: this function's oldest automatic saves give way before a save is refused as full
+            while not room() and (gone := oldest_auto()) is not None:
+                vs.remove(gone)
             kept = {v["id"] for v in vs}
             evicted = [v for v in was if v["id"] not in kept]
-            if self._total() - sum(v.get("size", 0) for v in evicted) + size > MAX_VERSIONS_BYTES:
+            if not room():
                 return None, "full"
             vid = uuid.uuid4().hex
             # (0.37.1, a third review: 05) a new version's snapshot is under its own id, a key nothing else has, where
@@ -433,6 +449,9 @@ class Versions:
                 return None, "not_found"
             if expect_at is not None and v.get("at") != expect_at:
                 return None, "stale"
+            # (rc20) saved over, an automatic save becomes a person's: only while there is room among those
+            if v.get("auto") and sum(1 for x in self.by_label[label] if not x.get("auto")) >= MAX_VERSIONS:
+                return None, "too_many"
             if self._total() - v.get("size", 0) + size > MAX_VERSIONS_BYTES:
                 return None, "full"
             # (its time moves on with every save over, even two in one millisecond: what a later Save over is checked by)
@@ -562,8 +581,8 @@ class Versions:
     def auto_room(self, label: str, keep: set[str] | None = None) -> bool:
         """(rc3, C08) Would an automatic save find room among the function's versions (letting go of an automatic one
         not in `keep`), as `add` decides? Asked before a switch writes anything."""
-        vs = self.by_label.get(label, [])
-        return len(vs) < MAX_VERSIONS or any(v.get("auto") and v["id"] not in (keep or set()) for v in vs)
+        autos = [v for v in self.by_label.get(label, []) if v.get("auto")]
+        return len(autos) < MAX_AUTO_VERSIONS or any(v["id"] not in (keep or set()) for v in autos)
 
     async def set_active(self, label: str, vid: str | None, print_: str = "", prev: str | None = None) -> bool | None:
         """Note which version the function was last made from (vid None: none); None when it couldn't be written.

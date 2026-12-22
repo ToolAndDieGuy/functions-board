@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A function keeps up to **30 versions you saved** and, beside them, up to **50 automatic saves**. They no longer
+  share one limit of 50, so automatic saves never stop you saving a version. Versions you already have all stay.
+- "Templates not true in a while" no longer starts an automation's clock again when it is turned back on. The time it
+  was off counts as time nobody was watching it, as the time Home Assistant was down does. Before, a function you
+  pause now and then (or that a blueprint pauses) was never listed.
+- A message's **Undo** undoes the change the message is about, or says that another change came after. About thirty
+  of them undid whatever was last.
+
+### Fixed
+
+- A snapshot found to be the same as an older one, and so not kept again, could be the next one let go, although it
+  was the newest record of how things were. The automatic snapshots now go by when each last stood for the home.
+- **Undo** on the message after making a version active asked the wrong function when you had opened another one.
+- What a pause holds is written to the disk as safely as versions and snapshots are.
+- An anonymized diagnostics file showed a function's label as itself in one place when the label was a short or
+  common word (home, tv).
+- The sandbox: a repeat with no steps (or all switched off) under a condition that stays true froze the page; a
+  template written `states.light['kitchen']` read nothing; a time pattern that never comes froze the page for seconds.
+- A setting that is a date-and-time helper with a date showed blank and couldn't be set.
+- "Make this a setting" on a time of day said "Starts at NaN".
+- With a saved version's tab open, the left column's problem counts were worked out from that version's configs.
+- The arrow editor missed a condition written the short way (`or:`, `and:`, `not:`) and a wait's trigger, and could
+  leave a step aiming at nothing when it named the same thing in two places.
+- Actions written the older way (`data_template`, `service_template`) had no arrows, problems or Where used.
+- Home health didn't call an automation busy when it keeps more than five traces.
+- A dashboard card that couldn't load its files stayed blank and tried again every second; it now says so and waits
+  longer each time.
+- The missing-reference Repairs and the template watch look within a minute of a change, however long changes keep
+  coming.
+- A motion light set to turn on below 0 lux was saved as 50.
+
 ## 0.38.0rc19 (2026-12-22)
 
 ### Added

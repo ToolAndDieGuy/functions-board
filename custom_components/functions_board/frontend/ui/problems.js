@@ -499,7 +499,8 @@ export const problemsPart = {
           const members = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id);
           const devs = this._devs.filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id);
           const logic = members.filter((e) => /^(automation|script)\./.test(e));
-          const cfgs = await Promise.all(logic.map((e) => this._fetchConfig(e)));
+          // (0.38.0rc20) what Home Assistant has now, never a version's whose tab is open (the counts are the home's)
+          const cfgs = await Promise.all(logic.map((e) => this._liveConfig(e)));
           // the open function's own result is newer than anything read before it was built
           if (this._model && this._model.label === label && !this._ver) { this._noteProblems(label, this._model.problems || []); continue; }
           const items = logic.map((e, i) => ({ key: e, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], both: bothWays(cfgs[i]) }));
@@ -545,7 +546,7 @@ export const problemsPart = {
       try { await rec.service('automation', 'turn_off', {}, { entity_id: key }); } catch (e) { err = e; }
       // (0.37.1, N29, N30) a step whenever it was, or may have been, turned off: also when no answer came
       const kept = this._keep(rec, { label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh });
-      const undo = kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined;
+      const undo = kept ? [{ text: T('undo'), fn: this._undoLast() }] : undefined;
       if (err) this._toast(T('pq_off_err', { name: nm, e: errText(err) }), undo);
       else if (this._isOn(key)) this._toast(T('pq_off_not', { name: nm }), undo);
       else this._toast(T('pq_off_done', { name: nm }), undo);
