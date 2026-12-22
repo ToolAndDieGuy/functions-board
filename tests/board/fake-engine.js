@@ -380,7 +380,7 @@ class Engine {
     await this.f.notifyStore({ what: 'versions', label, client: '' });
     await this.f.notifyStore({ what: 'switch', label, version: m.version_id, ok: !failed.length, by: '', client: '' });
     // (rc10) what another function's pause held (none here: no automation of the fake is in two functions)
-    const out = { ok: !failed.length, active: !failed.length, noted: true, waits: dec.waits, elsewhere: {}, released, version: plan.version, back: back || null, rows, notes, parked, deleted, ids: newIds, skip, warn: plan.warn, warning: null };
+    const out = { ok: !failed.length, active: !failed.length, noted: true, waits: dec.waits, elsewhere: {}, released, version: plan.version, back: back || null, rows, notes, parked, deleted, ids: newIds, skip, warn: { nodered: plan.warn.nodered, blueprints: plan.warn.blueprints }, warning: null };
     return this.f.engine && this.f.engine.apply ? this.f.engine.apply(out, m) || out : out;
   }
   async verify(label, vid, skip, newIds) {

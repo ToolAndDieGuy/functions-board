@@ -143,7 +143,8 @@ export const parkedPart = {
         const left = ((r && r.rows) || []).filter((x) => x.state && x.state !== 'done');
         // (0.38.0rc16) not all of it: each thing that wasn't done with why, and what it means, not a few names
         if (!(r && r.ok) && left.length) {
-          this._resultOpen({ title: T('kept_res_title', { name }), lead: T('kept_res_lead'), help: 'home-health#parked-and-kept', rows: r.rows });
+          this._resultOpen({ title: T('kept_res_title', { name }), lead: T('kept_res_lead'), help: 'home-health#parked-and-kept',
+            rows: r.rows.map((x) => Object.assign({}, x, { name: x.key === 'state' ? T('kept_row_state') : x.kind === 'entity' ? T('kept_row_settings') : k && k.key === x.key ? T('kept_row_config') : x.name })) });
           return;
         }
         const theirs = ((r && r.notes) || []).filter((x) => x.why === 'kept_theirs').flatMap((x) => x.fields || []);

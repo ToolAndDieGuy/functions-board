@@ -3738,6 +3738,7 @@ export const STR = {
     kept_back_rest: 'Finish making it',
     kept_back_theirs: '{name} was made again. What was changed on it since was left as it is: {list}.',
     kept_f_name: 'its name', kept_f_icon: 'its icon', kept_f_area: 'its area', kept_f_labels: 'its labels', kept_f_category: 'its category',
+    kept_row_config: 'Its config or settings', kept_row_settings: 'Its name, icon, area and labels', kept_row_state: 'On or off, or its value',
     kept_res_title: '{name}: made again in part',
     kept_res_lead: 'The copy is kept. Finish making it, in Home health under Parked and kept, does only what is left.',
     kept_back_part: '{name} was made again, but not all of it: {list}',

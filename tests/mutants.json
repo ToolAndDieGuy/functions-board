@@ -16796,8 +16796,8 @@
  {
   "name": "rc15 a second save that fails does not say what is there (0.38.0rc15)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "            except Refused as err:\n                raise Refused(err.code, f\"It was made, turned off,",
-  "replace": "            except Refused as err:\n                raise err from Refused(\"failed\", f\"It was made, turned off,",
+  "find": "f\"It was made, turned off, and stays off until it is finished: its own config isn't saved yet (it has initial_state: false in its place). {err}\"",
+  "replace": "str(err)",
   "suite": "backend",
   "expect": "test_a_second_save_that_fails_is_finished_by_trying_again"
  },

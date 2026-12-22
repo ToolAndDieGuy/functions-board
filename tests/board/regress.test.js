@@ -12122,7 +12122,7 @@ test('0.38.0 Home health: Parked and kept lists every function\'s parked pieces 
   await el(page, (b) => b._closeModal());
   const rest = await until(() => el(page, (b) => { const x = b._$.page.querySelector('[data-act="kept-back"]'); return x && /Finish/.test(x.textContent) ? x.closest('.fbrow').textContent.replace(/\s+/g, ' ') : null; }), 8000).catch(() => null);
   check('0.38.0rc16 a copy made again in part lists what wasn\'t done with why, and that it stays off; its row says so and offers to finish it',
-    /Make it again/.test(once) && /Back: made again in part/.test(res) && /Not that label\. It stays off until it is finished/.test(res) && /The copy is kept/.test(res) && /made again in part/.test(rest || '') && /Finish making it/.test(rest || ''), { once, res, rest });
+    /Make it again/.test(once) && /Back: made again in part/.test(res) && /Its name, icon, area and labels ?Not that label\. It stays off until it is finished/.test(res) && /The copy is kept/.test(res) && /made again in part/.test(rest || '') && /Finish making it/.test(rest || ''), { once, res, rest });
   fake.engine = { restore: () => ({ ok: true, entity_id: 'automation.back', was: 'automation.back', rows: [], notes: [{ key: 'entity', why: 'kept_theirs', fields: ['name', 'labels'] }] }) };
   await fbq(page, '.page [data-act="kept-back"]').click();
   check('0.38.0rc16 ... and finishing it says what was changed on it since and left', await toastSaid(page, /left as it is: its name, its labels/), await el(page, (b) => b._$.toast && b._$.toast.textContent));
