@@ -245,7 +245,7 @@ async def test_a_list_from_before_holds_is_a_persons(hass, tmp_path):
     h = await _home(hass, tmp_path)
     await h.switch.pause(h.label)
     # (rc11) as a layout from before kept it: carried over once, then out of the layout
-    h.board.pause.data = {"holds": {}, "wants": {}, "exempt": []}
+    h.board.pause.data = {"holds": {}, "wants": {}, "exempt": [], "making": {}}
     lay = {**h.switch._layout_of(h.label), "paused": [A, B]}
     assert h.board.pause.carry_over({h.label: lay}) and "paused" not in lay and sorted(waiting(h)) == sorted([A, B])
     assert h.switch.holds(h.label) == [switching.PERSON]

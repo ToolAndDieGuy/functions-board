@@ -22,7 +22,7 @@ async def test_a_copy_is_on_the_disk_before_it_is_said_to_be_kept(hass: HomeAssi
     kid = await kept.add(REC)
     stored = hass_storage["functions_board.kept"]["data"]["items"]
     assert [r["id"] for r in stored] == [kid] and stored[0]["item"]["cfg"]["alias"] == "Night" and stored[0]["on"] is True
-    assert kept.list() == [{"id": kid, "at": stored[0]["at"], "by": "someone", "cause": "version", "label": "garage", "kind": "automation", "key": REC["key"], "name": "Night", "size": stored[0]["size"], "entity_id": "automation.night"}]
+    assert kept.list() == [{"id": kid, "at": stored[0]["at"], "by": "someone", "cause": "version", "label": "garage", "kind": "automation", "key": REC["key"], "name": "Night", "size": stored[0]["size"], "entity_id": "automation.night", "part": False}]
     assert kept.list("attic") == [] and kept.get(kid)["entity"] == {"icon": "mdi:x"} and kept.get("nope") is None
     # read again by a fresh one (a restart): it is there
     again = KeptItems(hass)

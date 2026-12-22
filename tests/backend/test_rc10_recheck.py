@@ -213,7 +213,7 @@ async def test_two_of_one_name_are_told_apart(hass, tmp_path, only):
     await h.switch.pause(fn, hold="maintenance")
     await h.gw.action("automation", "turn_off", {"entity_id": B})
     w = (await _apply(h, h.label, v, only, dry=True))["would"]
-    assert w["turn_on"] == ["Patio"] and [x["entity_id"] for x in w["held_elsewhere"]] == [A]
+    assert w["turn_on"] == [f"Patio ({B})"] and [x["entity_id"] for x in w["held_elsewhere"]] == [A]
     await _apply(h, h.label, v, only)
     assert not h.reader.is_on(A) and h.reader.is_on(B)
 

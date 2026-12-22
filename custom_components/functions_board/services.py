@@ -90,13 +90,16 @@ def function_of(hass: HomeAssistant, board: Any, asked: str, *, also: list[str] 
     raise ServiceValidationError(f'There is no function "{asked}"')
 
 
-def on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[dict[str, Any]] | None = None, called: dict[str, str] | None = None, whole: bool = False) -> dict[str, Any]:
     """(rc11) A dry run's on and off, from the plan the switch is carried out with (pause.preview): what would be
     turned on and off now, what would wait for this function's Resume, and what another function's pause holds.
     ons: {entity id as it is now: on}; again: what would be made again (nothing is there yet: switching.would_decide).
-    An entity id is given beside each name where one name could be two automations'."""
-    pv = board.pause.preview(label, ons, attended=False)
-    name = board.reader.name_of
+    called (rc16): what to call each, by its entity id now: one of two of a name has its entity id beside it."""
+    pv = board.pause.preview(label, ons, attended=False, whole=whole)
+
+    def name(x: str) -> str:
+        return (called or {}).get(x) or board.reader.name_of(x)
+
     far = pv["elsewhere"]
     new = again or []
     wait = [x for x in new if x["on"] and label in x["held_by"]]
@@ -146,14 +149,14 @@ def _eid(x: Any) -> str | None:
 WOULD_KEYS = ("write", "make_again", "put_back_in", "turn_on", "wait_for_resume", "turn_off", "set_values", "registry_settings", "not_in_version", "park", "take_out", "delete", "only_leaves", "set_up_in_yaml", "on_for_a_moment")
 
 
-def would(plan: dict[str, Any], called: Any, extra: str | None = None, brief: list[str] | None = None) -> dict[str, Any]:
+def would(plan: dict[str, Any], called: dict[str, str], extra: str | None = None, brief: list[str] | None = None) -> dict[str, Any]:
     """What a switch would do, by name. What the version doesn't have is split as it would be carried out (rc2,
     R13): by the choice asked (else the function's own), what can't come back whole from a copy parked instead of
     deleted, what isn't an automation, script, scene or helper only leaving, and what is shared only leaving.
-    called: (plan, piece) → what to call it; brief (rc15): what the version has off and comes on first for a moment."""
+    called: what to call each piece; brief (rc15): what the version has off and comes on first for a moment, or may."""
 
     def say(keys: Any) -> list[str]:
-        return [called(plan, k) for k in keys]
+        return [called.get(k) or str(plan["names"].get(k, k)) for k in keys]
 
     default = extra if extra in EXTRA_CHOICES else plan["extra_default"]
     split: dict[str, list[str]] = {"park": [], "leave": [], "delete": []}
@@ -204,12 +207,14 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
         if data["on_off_only"]:
             # (rc2, R13) what on and off only would do: the same selection it is carried out with
             sel = await board.switch.onoff_plan(label, version["id"])
-            names = lambda ids: [board.reader.name_of(x) for x in ids]  # noqa: E731
+            # (rc16: those it leaves alone count for which names are two's)
+            called = board.switch.callings({**{x: board.reader.name_of(x) for x in sel["want"]}, **{x["k"]: x["name"] for x in sel["skipped"] if x["at"] not in sel["want"]}})
+            names = lambda ids: [called[x] for x in ids]  # noqa: E731
             return {
                 **which,
                 # (the same shape as a whole switch's: nothing written, parked or deleted)
                 "would": on_and_off(board, label, {**{k: [] for k in WOULD_KEYS}, "turn_on": names(sel["on"]), "turn_off": names(sel["off"]),
-                                         "left_alone": [{"name": x["name"], "why": x["why"]} for x in sel["skipped"]]}, dict(sel["want"])),
+                                         "left_alone": [{"name": called.get(x["at"]) or called.get(x["k"]) or x["name"], "why": x["why"]} for x in sel["skipped"]]}, dict(sel["want"]), None, called),
                 "auto_save": None,
                 "refused": None,
             }
@@ -219,12 +224,13 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
         no = await board.switch.preflight(label, plan, extra=data.get("not_in_version"), by=by, attended=False)
         ons, again = await board.switch.would_decide(label, plan)
         brief = (await board.switch.load_risks(label, plan, False))["brief"]
+        called = board.switch.callings(plan["names"], plan.get("moved"))
         refused = [board.switch.refusal_text(plan, plan["refuse"])] if plan["refuse"] else []
         if no is not None:
             refused.append(str(no))
         return {
             **which,
-            "would": on_and_off(board, label, would(plan, board.switch.called, data.get("not_in_version"), brief), ons, again),
+            "would": on_and_off(board, label, would(plan, called, data.get("not_in_version"), brief), ons, again, called, True),
             "auto_save": f'Auto-save {plan["auto_n"]}, before "{version["name"]}"' if plan.get("auto_n") else None,
             "refused": "; ".join(refused) or None,
             "nodered_flows": ((plan.get("warn") or {}).get("nodered") or {}).get("flows") or [],

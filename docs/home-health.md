@@ -224,6 +224,10 @@ Home:
 delete, a parked piece, what was added since a snapshot you put back, anything you delete from the board), the integration keeps a copy of it first: its config or settings, its name, labels and
 value, and whether an automation was on. Each copy has:
 
+- **Finish making it**, in place of the next, on a copy that was made again only in part. When not all of it could be
+  done, the board lists each thing with why; the copy stays, and finishing it does only what is left. What you changed
+  on it meanwhile (its name, icon, area, labels, category) stays yours. If you changed its config, or it was deleted and
+  something else is there under its ID, the copy isn't put over it, and stays kept.
 - **Make it again** (Full manager): made again in Home Assistant from the copy, under the same ID, with what the copy
   holds. If something is there under its ID again, it isn't put over it. Its value, and an automation on or off as
   it was, are set once Home Assistant has loaded what it made (it waits a few seconds for that). The copy goes only

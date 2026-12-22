@@ -90,10 +90,10 @@ export const parkedPart = {
     _keptRow(k) {
       const pk = this._pk, ask = pk.ask === 'kd|' + k.id, busy = pk.busy === k.id, full = this._full(), data = { id: k.id };
       const cause = k.cause === 'version' ? T('kept_c_version') : k.cause === 'park' ? T('kept_c_park') : k.cause === 'yaml' ? T('kept_c_yaml') : k.cause === 'snapshot' ? T('kept_c_snapshot') : k.cause === 'item' ? T('kept_c_item') : k.cause === 'function' ? T('kept_c_function') : k.cause === 'version_delete' ? T('kept_c_version_delete') : T('kept_c_other');
-      const sub = ask ? T('kept_drop_ask') : [k.label && this._labelMap.has(k.label) ? this._fnName(k.label) : '', cause, k.at ? ago(new Date(k.at).toISOString()) : '', k.by ? T('kept_by', { by: k.by }) : ''].filter(Boolean).join(' · ');
+      const sub = ask ? T('kept_drop_ask') : [k.label && this._labelMap.has(k.label) ? this._fnName(k.label) : '', cause, k.at ? ago(new Date(k.at).toISOString()) : '', k.by ? T('kept_by', { by: k.by }) : '', k.part ? T('kept_part') : ''].filter(Boolean).join(' · ');
       const actions = ask ? [btn({ kind: 'danger', act: 'kept-drop-go', icon: 'mdi:delete-outline', text: T('kept_drop_yes'), data, disabled: busy }), btn({ kind: 'text', act: 'park-no', text: T('cancel') })]
         // (a helper set up through a form can't be made again here: its settings are there to read instead)
-        : [k.kind === 'entry' ? btn({ kind: 'text', act: 'kept-save', icon: 'mdi:download', text: T('kept_save'), data, disabled: busy, title: T('kept_save_t') }) : btn({ kind: 'text', act: 'kept-back', icon: 'mdi:restore', text: T('kept_back'), data, disabled: busy || !full, title: full ? T('kept_back_t') : T('eng_not_allowed') }),
+        : [k.kind === 'entry' ? btn({ kind: 'text', act: 'kept-save', icon: 'mdi:download', text: T('kept_save'), data, disabled: busy, title: T('kept_save_t') }) : btn({ kind: 'text', act: 'kept-back', icon: 'mdi:restore', text: k.part ? T('kept_back_rest') : T('kept_back'), data, disabled: busy || !full, title: full ? T('kept_back_t') : T('eng_not_allowed') }),
           btn({ kind: 'text', act: 'kept-drop', icon: 'mdi:delete-outline', text: T('kept_drop'), data, disabled: busy })];
       return row({ key: 'kp-' + k.id, cls: 'pkrow', lead: '<ha-icon icon="mdi:content-save-outline"></ha-icon>', title: `<b>${esc(k.name || k.entity_id || k.key)}</b>`, sub: esc(sub), actions });
     },
@@ -140,8 +140,15 @@ export const parkedPart = {
       const k = (this._pk.kept || []).find((x) => x.id === kid), name = (k && (k.name || k.entity_id)) || known || '';
       return this._parkedDone(async () => {
         const r = await this._w.engine('functions_board/kept_restore', { kept_id: kid, client: this._client() });
-        const left = ((r && r.rows) || []).filter((x) => x.state && x.state !== 'done').map((x) => x.name || x.key);
-        this._toast(r && r.ok ? T('kept_back_done', { name }) : T('kept_back_part', { name, list: left.slice(0, 3).join(', ') }));
+        const left = ((r && r.rows) || []).filter((x) => x.state && x.state !== 'done');
+        // (0.38.0rc16) not all of it: each thing that wasn't done with why, and what it means, not a few names
+        if (!(r && r.ok) && left.length) {
+          this._resultOpen({ title: T('kept_res_title', { name }), lead: T('kept_res_lead'), help: 'home-health#parked-and-kept', rows: r.rows });
+          return;
+        }
+        const theirs = ((r && r.notes) || []).filter((x) => x.why === 'kept_theirs').flatMap((x) => x.fields || []);
+        const words = { name: T('kept_f_name'), icon: T('kept_f_icon'), area_id: T('kept_f_area'), labels: T('kept_f_labels'), categories: T('kept_f_category') };
+        this._toast(!(r && r.ok) ? T('kept_back_part', { name, list: '' }) : theirs.length ? T('kept_back_theirs', { name, list: theirs.map((f) => words[f] || f).join(', ') }) : T('kept_back_done', { name }));
       }, kid);
     },
     // a kept copy's settings as a file (a helper set up through a form, to set it up again by hand)

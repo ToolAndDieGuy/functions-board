@@ -129,7 +129,8 @@ async def ws_version_overwrite(hass: HomeAssistant, connection: Any, msg: dict[s
 @engine_command({vol.Required("type"): "functions_board/version_plan", vol.Required("label"): LABEL, vol.Required("version_id"): VID, vol.Optional("keys"): KEYS})
 async def ws_version_plan(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """What making a version active would do, from what is there now (nothing is changed)."""
-    return board.switch.public(await board.switch.plan(msg["label"], msg["version_id"], keys=_keys(msg)))
+    plan = await board.switch.plan(msg["label"], msg["version_id"], keys=_keys(msg))
+    return await board.switch.reviewed(msg["label"], plan)
 
 
 @engine_command(

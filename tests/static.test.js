@@ -495,7 +495,7 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   // (0.38.0rc14) Home Assistant turns some automations on as it loads them, whoever wrote the config: the gateway asks
   // the pauses before every config it saves, so what writes one goes in by that door and no other
   const doors = py.filter(({ f, t }) => f !== 'gateway.py' && /\b_config_save\(|_view_call\(/.test(t)).map(({ f }) => f), gwSrc = (py.find(({ f }) => f === 'gateway.py') || {}).t || '';
-  check('Python: every automation config is saved through the gateway\'s config_save, which asks the pauses first', doors.length === 0 && (gwSrc.match(/self\._config_save\(/g) || []).length === 3 && /self\.loads\.may_load\(/.test(gwSrc) && /self\.loads\.may_enable\(/.test(gwSrc), doors);
+  check('Python: every automation config is saved through the gateway\'s config_save, which asks the pauses first', doors.length === 0 && (gwSrc.match(/self\._config_save\(/g) || []).length === 4 && /self\.loads\.may_load\(/.test(gwSrc) && /self\.loads\.may_enable\(/.test(gwSrc), doors);
   // (0.38.0rc13) what a version keeps is one list, written on both sides: a kind the board doesn't know of is left out
   // of what it offers (a scene only a deleted version had stayed behind, unsaid)
   const kinds = (t, re) => ((re.exec(t) || [])[1] || '').match(/["'][a-z_]+["']/g) || [];

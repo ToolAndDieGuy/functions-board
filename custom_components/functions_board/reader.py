@@ -389,6 +389,14 @@ class Reader:
             return None
         return set(), False
 
+    def deleted_key(self, entity_id: str) -> str | None:
+        """(rc16) The id of the automation or script just deleted that had this entity id (None: it can't be told)."""
+        dom = entity_id.split(".", 1)[0]
+        try:
+            return next((str(e.unique_id) for e in er.async_get(self.hass).deleted_entities.values() if e.entity_id == entity_id and e.platform == dom), None)
+        except (AttributeError, TypeError):
+            return None
+
     async def filled(self, cfg: Any, dom: str = "automation") -> Any:
         """An automation's or script's config as Home Assistant runs it: one made from a blueprint filled in, by Home Assistant's
         own blueprints (None: it can't be, so nothing can be told from it). Any other as it is."""

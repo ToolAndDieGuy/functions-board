@@ -777,19 +777,33 @@ class Switch:
         functions whose pause will hold it}."""
         version = await self.versions.async_get(label, plan["version"]["id"])
         items = ((version or {}).get("snapshot") or {}).get("items") or {}
+        called = self.callings(plan["names"], plan.get("moved"))
         moved, reg = plan.get("moved") or {}, er.async_get(self.hass)
         ons = {moved.get(k) or k: on for k, on in self._says(items, plan) if k not in plan["recreate"]}
         return {eid: on for eid, on in ons.items() if (e := reg.async_get(eid)) is not None and e.disabled_by is None}, [
-            {"entity_id": k, "name": self.called(plan, k), "on": on, "held_by": self.pauses.holders(str(items[k].get("id")), [label])}
+            {"entity_id": k, "name": called[k], "on": on, "held_by": self.pauses.holders(str(items[k].get("id")), [label])}
             for k, on in self._says(items, plan) if k in plan["recreate"]
         ]
 
-    @staticmethod
-    def called(plan: dict[str, Any], k: str) -> str:
-        """(rc15) A piece by its name, with its entity id where another of the plan has the same name."""
-        names = plan["names"]
-        name = str(names.get(k) or k)
-        return f"{name} ({k})" if sum(1 for n in names.values() if n == name) > 1 else name
+    def callings(self, names: dict[str, Any], moved: dict[str, str] | None = None) -> dict[str, str]:
+        """(rc15) What to call each piece of a switch: its name, with its entity id where another of them has the same
+        one. (rc16) There now or made again, all counted together: each by the entity id it has now, its name as saved
+        and as it is now. → {piece, and the entity id it has now: what to call it}"""
+        at = {k: (moved or {}).get(k) or k for k in names}
+        said = {k: {str(names[k] or k)} | ({self.reader.name_of(e)} if not e.startswith("device:") and self.reader.has(e) else set()) for k, e in at.items()}
+        who: dict[str, set[str]] = {}
+        for k, ns in said.items():
+            for n in ns:
+                who.setdefault(n, set()).add(at[k])
+
+        def text(name: str, k: str) -> str:
+            return f"{name} ({at[k]})" if any(len(who[n]) > 1 for n in said[k]) else name
+
+        out = {k: text(str(names[k] or k), k) for k in names}
+        for k, e in at.items():
+            if not e.startswith("device:") and self.reader.has(e):
+                out[e] = text(self.reader.name_of(e), k)
+        return out
 
     async def load_risks(self, label: str, plan: dict[str, Any], attended: bool, devmap: dict[str, str] | None = None) -> dict[str, list[Any]]:
         """(rc11; R9-02, R10-01, R10-02) What a whole switch would have Home Assistant load turned on while a pause
@@ -800,7 +814,8 @@ class Switch:
         reg = er.async_get(self.hass)
         moved = plan.get("moved") or {}
         saves: list[dict[str, Any]] = []
-        enabled: list[str] = []
+        enabled: list[dict[str, Any]] = []
+        called = self.callings(plan["names"], moved)
         devmap = {**self.moves(label), **(devmap or {})}
         writes = {*plan["write"], *self._mapped(plan, items, devmap)}
         for k, it in items.items():
@@ -812,10 +827,18 @@ class Switch:
                 # (under the id it is saved under: the live one's, as the switch does)
                 key = it.get("id") if k in plan["recreate"] or e is None else e.unique_id
                 cfg = swap_devices(it["cfg"], devmap) if it.get("cfg") is not None else None
-                saves.append({"key": str(key), "name": self.called(plan, k), "cfg": await self.reader.filled(cfg), "off": it.get("on") is False})
+                saves.append({"key": str(key), "name": called[k], "cfg": await self.reader.filled(cfg), "off": it.get("on") is False})
             if k in plan["reg"] and e is not None and e.disabled_by is not None and isinstance(it.get("reg"), dict) and it["reg"].get("disabled_by") is None:
-                enabled.append(live)
+                # (rc16: with the config it will have, the version's where that is written)
+                cfg = saves[-1]["cfg"] if k in writes else await self.reader.filled(await self.reader.config_now("automation", live))
+                enabled.append({"entity_id": live, "name": called[k], "cfg": cfg, "off": it.get("on") is False})
         return self.pauses.load_risks(label, attended=attended, saves=saves, enabled=enabled)
+
+    async def reviewed(self, label: str, plan: dict[str, Any]) -> dict[str, Any]:
+        """A plan as a person on the board looks it over: (rc16) with what the version has off and Home Assistant has on
+        for a moment first (warn.brief: what each is called)."""
+        plan["warn"]["brief"] = (await self.load_risks(label, plan, True))["brief"]
+        return self.public(plan)
 
     async def preflight(self, label: str, plan: dict[str, Any], *, extra: str | None = None, choices: dict[str, str] | None = None, by: str = "", attended: bool = True, devmap: dict[str, str] | None = None) -> Refused | None:
         """(rc3, C05, C08) What would refuse a whole switch made from this plan, read only: the mode, room for the
@@ -1035,7 +1058,7 @@ class Switch:
                 return await self._onoff(label, vid, ctx)
             plan = await self.plan(label, vid, keys=keys)
             if sig is not None and plan["sig"] != sig:
-                return {"replanned": self.public(plan)}
+                return {"replanned": await self.reviewed(label, plan)}
             if plan["ambiguous"]:
                 raise Refused("ambiguous", "Two entities answer to one saved piece, so nothing was changed: " + ", ".join(plan["ambiguous"]))
             missing = [d for d in plan["missing"] if not (devmap or {}).get(d)]
@@ -1079,7 +1102,7 @@ class Switch:
             }.get(r["code"], r["code"]))
         return f'"{plan["version"]["name"]}" wasn\'t made active, and nothing was changed: ' + "; ".join(parts)
 
-    async def onoff_plan(self, label: str, vid: str) -> dict[str, Any]:
+    async def onoff_plan(self, label: str, vid: str, *, attended: bool = False) -> dict[str, Any]:
         """(rc2, R03) Only which automations are on, as a version has them: its own selection, not the full plan's.
         Each automation the version says was on or off, by who it is now, and only one that is there, not disabled
         and in the function now. A parked one (or one taken out) is left as it is and said; one gone is said, not
@@ -1119,8 +1142,10 @@ class Switch:
                 want[eid] = it["on"]
                 if cur is None:
                     why = "unavailable"
+                elif it["on"] and not attended and self.pauses.unfinished(e):
+                    why = "unfinished"  # (rc16: a person's word turns it on; Home Assistant's doesn't)
             if why:
-                skipped.append({"k": k, "name": names[k], "why": why})
+                skipped.append({"k": k, "name": names[k], "why": why, "at": eid})
                 continue
             if cur != it["on"]:
                 (on if it["on"] else off).append(eid)
@@ -1135,11 +1160,12 @@ class Switch:
         # the rest. Home Assistant asked, so no hold is let go
         res = await self.pauses.decided(label, dict(sel["want"]), attended=False, context=ctx)
         waits, elsewhere = list(res["waits"]), dict(res["elsewhere"])
-        rows: list[dict[str, Any]] = [{"key": eid, "name": self.reader.name_of(eid), "state": "not", "code": "onoff_differs", "why": f"It isn't {'on' if sel['want'].get(eid) else 'off'}", "vk": None} for eid in res["failed"]]
+        left = {x["at"] for x in sel["skipped"] if x["why"] == "unfinished"}
+        rows: list[dict[str, Any]] = [{"key": eid, "name": self.reader.name_of(eid), "state": "not", "code": "onoff_differs", "why": f"It isn't {'on' if sel['want'].get(eid) else 'off'}", "vk": None} for eid in res["failed"] if eid not in left]
         # (rc9, R8-08) one the version has that is unavailable couldn't be set: not done, unlike one left on purpose
         # (parked, taken out, disabled, gone), so a version none of whose automations could be set isn't "made active"
-        rows += [{"key": x["k"], "name": x["name"], "state": "not" if x["why"] == "unavailable" else "skipped", "code": "onoff_" + x["why"],
-                  "why": "It is unavailable, so it wasn't turned on or off (it will be once it is back)" if x["why"] == "unavailable" else x["why"], "vk": x["k"]} for x in sel["skipped"]]
+        rows += [{"key": x["k"], "name": x["name"], "state": "not" if x["why"] in ("unavailable", "unfinished") else "skipped", "code": "onoff_" + x["why"],
+                  "why": "It is unavailable, so it wasn't turned on or off (it will be once it is back)" if x["why"] == "unavailable" else "It was made again only in part. " + (self.pauses.why_unfinished(x["at"]) or "") if x["why"] == "unfinished" else x["why"], "vk": x["k"]} for x in sel["skipped"]]
         ok = not any(r["state"] == "not" for r in rows)
         out = {"ok": ok, "active": False, "rows": rows, "onoff_only": True, "version": sel["version"], "on": [x for x in sel["on"] if x not in waits], "off": sel["off"], "skipped": sel["skipped"], "waits": waits,
                "elsewhere": {x: self.reader.name_of_label(f) for x, f in elsewhere.items()}}
@@ -1347,6 +1373,8 @@ class Switch:
                 fail("effects_held", k, "held", needs=why[k])
             return True
 
+        # (rc16) those the function's label couldn't be put on: not turned on either, wherever they are now
+        unjoined: set[str] = set()
         park = await self.parking_label(label)
         need_sync = list(dict.fromkeys([*plan["rejoin"], *plan["recreate"], *[k for k in plan["write"] if k in ver_members]]))
         for k in need_sync:
@@ -1375,7 +1403,8 @@ class Switch:
             except Refused as err:
                 if err.code in engine.FATAL:
                     raise
-                fail("failed", k, why=str(err))
+                unjoined.add(k)
+                fail("failed", k, why=self.stays_off(str(err), eid))
         # who each is, read again before anything is switched: one made again and given its entity id back above is
         # there now, not under the id it was made with
         reg, reg_by = fresh()
@@ -1504,7 +1533,7 @@ class Switch:
                 if planned and not said(k):
                     fail("verify_missing", k)
                 continue
-            if (reg_by.get(eid) or {}).get("disabled_by"):
+            if (reg_by.get(eid) or {}).get("disabled_by") or (on and k in unjoined):
                 continue
             ons[eid], key_at[eid] = on, k
         dec = await self.pauses.decided(label, ons, attended=attended, by=by, context=ctx)
@@ -1800,8 +1829,9 @@ class Switch:
                 raise Refused("manual", "A helper set up through a form can't be made again here: its settings are in the copy, to set it up again in Home Assistant")
             dom = item.get("dom") or kind
             made = rec.get("made") if isinstance(rec.get("made"), dict) else None
-            if made is None and kind == "automation" and isinstance(item.get("cfg"), dict) and "initial_state" not in item["cfg"] and same(await self.reader.stored(dom, item.get("id")), {**item["cfg"], "initial_state": False}):
-                # (rc15) cut short before what was made could be noted: only this copy, made off, has that config
+            if made is None and kind == "automation" and self.pauses.made_from(str(item.get("id"))) == kid:
+                # (rc15) cut short before what was made could be noted; (rc16) and known to be this copy's by what was
+                # written down before it was begun, never by what its config looks like
                 made = {"unique_id": str(item.get("id")), "settings": False}
             # (rc15: by who it is; it may have been renamed since)
             again = next((e for e in self.reader.ents() if domain_of(e["entity_id"]) == dom and e["platform"] in (dom, "homeassistant") and str(e["unique_id"]) == str(made.get("unique_id"))), None) if made else None
@@ -1810,10 +1840,11 @@ class Switch:
             if made and again is not None:
                 # (rc2, R06) made again before, its state not: only what is left, on that same thing
                 now_id, ok = again["entity_id"], True
-                left = await self._kept_left(rec, made, now_id, ids)
+                left, theirs = await self._kept_left(rec, made, now_id, ids)
                 rows = [r for r in left if r["state"] != "done"]
                 ok = not rows
                 made = {**made, "entity_id": now_id, "settings": not any(r["kind"] == "entity" for r in rows)}
+                notes = [{"key": "entity", "name": rec.get("name"), "why": "kept_theirs", "fields": theirs}] if theirs else []
             else:
                 there = (await self.reader.stored(dom, item.get("id"))) if kind in CONFIG_DOMAINS else self.reader.helper(dom, item.get("id"))
                 if there is not None:
@@ -1838,7 +1869,7 @@ class Switch:
                     # (rc14) said at once where it would come on into a pause: nothing is made, and the copy stays
                     await self.pauses.may_load(str(item.get("id")), item.get("cfg"), (target.get(f"entity:{eid0}") or {}).get("labels") or [])
                 # (its settings go back on once it is made again, whether or not they differ from a new entity's)
-                res = await engine.apply(steps, self.gw, engine.Context(off=[key] if rec.get("on") is False else []))
+                res = await engine.apply(steps, self.gw, engine.Context(off=[key] if rec.get("on") is False else [], of=kid))
                 rows, notes = engine.result(steps, res), res["notes"]
                 uid = res["made"].get(f"{dom}:{item.get('id')}") or item.get("id")
                 found = await self.gw.find(lambda x: x.domain == dom and x.platform in (dom, "homeassistant") and str(x.unique_id) == str(uid), 6)
@@ -1846,6 +1877,12 @@ class Switch:
                 ok = not res["failed"] and not res["held"] and now_id is not None
                 # (rc15) its settings too are noted done or not: trying again gives it those it didn't get
                 made = {"entity_id": now_id, "unique_id": str(uid), "settings": all(r["state"] == "done" for r in rows if r["kind"] == "entity")} if now_id is not None else None
+                if made and not made["settings"]:
+                    # (rc16) as it was left: what differs from this by the next try, someone changed
+                    made["seen"] = self._kept_seen(now_id)
+                    for r in rows:
+                        if r["state"] == "not" and dom == "automation":
+                            r["why"] = self.stays_off(r["why"], now_id)
             eid = rec.get("entity_id")
             if ok:
                 # (rc2, R06) its state, then read back: the copy goes only once all of it is as it was. One that
@@ -1905,22 +1942,59 @@ class Switch:
             "categories": {s: c for s, c in ((s, ids.get(c, c)) for s, c in (ent.get("categories") or {}).items()) if c in (cr.async_get(self.hass).categories.get(s) or {})},
         }}
 
-    async def _kept_left(self, rec: dict[str, Any], made: dict[str, Any], now_id: str, ids: dict[str, str]) -> list[dict[str, Any]]:
+    def stays_off(self, why: str, entity_id: str | None) -> str:
+        """(rc16) Why something of it failed, and that it is off till it is finished, where it is."""
+        more = self.pauses.why_unfinished(entity_id) if entity_id else None
+        return why if more is None or "stays off" in why else f"{why.rstrip('.')}. {more}"
+
+    def _kept_seen(self, entity_id: str) -> dict[str, Any]:
+        cur = self.reader.ent(entity_id) or {}
+        return {"name": cur.get("name"), "icon": cur.get("icon"), "area_id": cur.get("area_id"), "labels": sorted(cur.get("labels") or []), "categories": dict(cur.get("categories") or {})}
+
+    @staticmethod
+    def _kept_merged(target: dict[str, Any], seen: dict[str, Any], cur: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+        """(rc16) A copy's settings onto what is there now, where a first try didn't get to them (seen: as that try left
+        it): each goes back unless someone changed it since, and theirs stays. Labels one by one, and a category by its
+        scope. → (what to set, [what was left as theirs])"""
+        out, theirs = dict(target), []
+        for f in ("name", "icon", "area_id"):
+            if (cur.get(f) or None) not in ((seen.get(f) or None), (target.get(f) or None)):
+                out[f] = cur.get(f)
+                theirs.append(f)
+        now, was, want = set(cur.get("labels") or []), set(seen.get("labels") or []), set(target.get("labels") or [])
+        out["labels"] = sorted((now | (want - was)) - (was - want))
+        if (now - was - want) or (was & want) - now:
+            theirs.append("labels")
+        nc, sc, tc = cur.get("categories") or {}, seen.get("categories") or {}, target.get("categories") or {}
+        cats = {s: (tc.get(s) if nc.get(s) == sc.get(s) else nc.get(s)) for s in {*nc, *sc, *tc}}
+        out["categories"] = {s: c for s, c in cats.items() if c is not None}
+        if any(nc.get(s) not in (sc.get(s), tc.get(s)) for s in cats):
+            theirs.append("categories")
+        return out, theirs
+
+    async def _kept_left(self, rec: dict[str, Any], made: dict[str, Any], now_id: str, ids: dict[str, str]) -> tuple[list[dict[str, Any]], list[str]]:
         """(rc15, a recheck: R14-02) What an earlier try at a copy left undone on what it made, besides its state: the
-        config, where the one Home Assistant keeps is still the one it was made off with, and its settings. → rows"""
+        config, where the one Home Assistant keeps is still the one this copy was made off with, and its settings.
+        → (rows, the settings someone changed since and that are left as theirs)"""
         steps: list[dict[str, Any]] = []
+        theirs: list[str] = []
         kind, item, uid = rec["kind"], rec["item"], str(made["unique_id"])
         if kind in CONFIG_DOMAINS:
             there = await self.reader.stored(kind, uid)
             if not same(there, item.get("cfg")):
-                if not isinstance(there, dict) or not same({**(item.get("cfg") or {}), "initial_state": False}, there):
+                if not isinstance(there, dict) or self.pauses.made_from(uid) != rec["id"] or not same({**(item.get("cfg") or {}), "initial_state": False}, there):
                     raise Refused("changed", "It was made again from this copy, and its config was changed since, so the copy wasn't put over it. The copy is kept")
                 steps += engine.plan({rec["key"]: item}, {rec["key"]: {**item, "cfg": there}})
+        target: dict[str, Any] = {}
         if made.get("settings") is False and (target := self._kept_settings(rec, ids, now_id)) and (cur := self.reader.ent(now_id)) is not None:
-            steps += engine.plan(target, {f"entity:{now_id}": {f: cur.get(f) for f in ENTITY_KEPT}})
+            key = f"entity:{now_id}"
+            target[key], theirs = self._kept_merged(target[key], made.get("seen") or {}, cur)
+            steps += engine.plan(target, {key: {f: cur.get(f) for f in ENTITY_KEPT}})
         if not steps:
-            return []
-        return engine.result(steps, await engine.apply(steps, self.gw, engine.Context()))
+            return [], theirs
+        # (the labels it is given are what it still needs, whatever becomes of this go)
+        joins = (target.get(f"entity:{now_id}") or {}).get("labels") if made.get("settings") is False else []
+        return engine.result(steps, await engine.apply(steps, self.gw, engine.Context(joins=list(joins or []), of=rec["id"]))), theirs
 
     # ---------- afterwards
 
@@ -2170,8 +2244,8 @@ class Switch:
                     else:
                         if not vid:
                             raise Refused("not_found", "No such version")
-                        sel = await self.onoff_plan(label, vid)
-                        ons, skipped, version = dict(sel["want"]), sel["skipped"], sel["version"]
+                        sel = await self.onoff_plan(label, vid, attended=True)
+                        ons, skipped, version = dict(sel["want"]), [{f: x[f] for f in ("k", "name", "why")} for x in sel["skipped"]], sel["version"]
                     rids = {eid: e.id for eid in ons if (e := er.async_get(self.hass).async_get(eid)) is not None}
                     r = await p.decided(label, ons, attended=True, by=by, context=context)
                     released = r["released"]

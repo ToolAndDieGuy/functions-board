@@ -7,7 +7,8 @@ switched by hand, renamed, unavailable, put in or taken out of a function, a res
 again from its copy, one's config put back from a snapshot, one of the other function's that Home Assistant refuses to
 switch, a function hidden from the board and shown again; (rc15) one deleted and
 made again from a snapshot by its config alone, or by a version of either function, and a copy whose own config is
-refused once and made again by trying again), and after each step one rule:
+refused once and made again by trying again; (rc16) one a version or a snapshot makes again only in part, left so while
+the rest goes on), and after each step one rule:
 
     an automation is on exactly when it is wanted on and no function it belongs to is paused
     (one turned on by hand during a pause stays on until the pause ends)
@@ -22,6 +23,7 @@ A failure names its seed and its steps. A new idea for a sequence is a new kind 
 
 from __future__ import annotations
 
+import contextlib
 import os
 import random
 
@@ -59,12 +61,13 @@ class Model:
         self.cfg = {A: "plain", B: "plain", C: "plain"}
         self.takes = 0
         self.ops: list[dict] = []
+        self.part: set[str] = set()  # (rc16) made again in part: off, whatever is wanted, till it is finished
 
     def masked(self, m: str) -> list[str]:
         return [f for f in ("P", "E") if self.holds[f] and m in self.members[f]]
 
     def on(self, m: str) -> bool:
-        return self.want[m] and (not self.masked(m) or m in self.by_hand)
+        return self.want[m] and m not in self.part and (not self.masked(m) or m in self.by_hand)
 
     def settle(self) -> None:
         self.by_hand = {m for m in self.by_hand if self.masked(m)}
@@ -96,6 +99,8 @@ class Model:
             for m, on in ons.items():
                 before = self.want[m]
                 self.decide(m, on)
+                if on:
+                    self.part.discard(m)  # (a person's word)
                 if before != on:
                     decided.append((m, before, on, self.decided[m]))
         self.ops.append({"f": f, "took": took, "released": released, "decided": decided, "undone": False})
@@ -211,25 +216,36 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
     async def delete(x: str) -> dict:
         """One deleted, its copy kept: what it takes to bring it back."""
         m.by_hand.discard(x)
+        m.part.discard(x)
         kid = (await h.switch.delete_item(h.eid(x), cause="item", label=fn))["kept"]
         await settle(hass)
         return {"x": x, "kid": kid}
 
+    @contextlib.contextmanager
+    def second_fails(x: str, yes: bool):
+        """Home Assistant refuses the second save of one: its own config, after it was made off. → its saves"""
+        real, saves = h.gw._config_save, []
+
+        async def save(dom, key, cfg):
+            if key == x:
+                saves.append(cfg)
+                if len(saves) == 2:
+                    raise Refused("failed", "Home Assistant wouldn't")
+            return await real(dom, key, cfg)
+
+        if yes:
+            h.gw._config_save = save
+        try:
+            yield saves
+        finally:
+            h.gw._config_save = real
+
     async def from_copy(gone: dict, twice: bool = False) -> None:
         """Made again from its copy; twice: Home Assistant refuses its own config the first time."""
         x, kid, held = gone["x"], gone["kid"], m.masked(gone["x"])
-        real, saves = h.gw._config_save, []
-
-        async def second_fails(dom, key, cfg):
-            saves.append(cfg)
-            if len(saves) == 2:
-                raise Refused("failed", "Home Assistant wouldn't")
-            return await real(dom, key, cfg)
-
-        if twice:
-            h.gw._config_save = second_fails
         try:
-            res = await h.switch.restore_kept(kid)
+            with second_fails(x, twice) as saves:
+                res = await h.switch.restore_kept(kid)
             assert not (held and m.cfg[x] == "loads"), f"seed {seed}: {trail}: made again though it would load on"
         except Refused as err:
             assert err.code == "held_load" and held and m.cfg[x] == "loads", f"seed {seed}: {trail}: {err}"
@@ -240,17 +256,15 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                 await _call(hass, "functions_board", "resume", {"function": h.fns[g]}, response=True)
                 m.holds[g] = {}
             res = await h.switch.restore_kept(kid)
-        finally:
-            h.gw._config_save = real
         if len(saves) == 2:
             trail.append("(its own config refused, and tried again)")
             assert not res["ok"] and h.kept.get(kid) is not None, f"seed {seed}: {trail}: {res}"
             res = await h.switch.restore_kept(kid)
         assert res["ok"] and h.kept.get(kid) is None, f"seed {seed}: {trail}: {res}"
-        assert (await h.gw.config_stored("automation", x)).get("initial_state") == (True if m.cfg[x] == "loads" else None), f"seed {seed}: {trail}"
+        assert (await h.gw.config_stored("automation", x)).get("initial_state") == {"loads": True, "part": False}.get(m.cfg[x]), f"seed {seed}: {trail}"
         m.decided[x] += 1
 
-    async def said_and_done(f: str, v: dict, only: bool) -> str:
+    async def said_and_done(f: str, v: dict, only: bool, fails: bool = False) -> str:
         """A version made active by the action, its dry run first: "refused", or what waited."""
         ask = {"function": h.fns[f], "version": v["id"], "on_off_only": only}
         dry = await _call(hass, "functions_board", "make_version_active", {**ask, "dry_run": True}, response=True)
@@ -259,7 +273,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
         try:
             real = await _call(hass, "functions_board", "make_version_active", ask, response=True)
         except HomeAssistantError as err:
-            assert dry["refused"] or away, (trail, f"the dry run didn't say it would be refused: {err}")
+            assert dry["refused"] or away or m.part or fails, (trail, f"the dry run didn't say it would be refused: {err}")
             return "refused" if dry["refused"] else "partly"
         await settle(hass)
         assert not dry["refused"], (trail, f"the dry run said it would be refused: {dry['refused']}")
@@ -308,12 +322,18 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                 gone = await delete(x)
                 steps = putback.public(await h.board.putback.plan(h.snaps[which]))
                 [key] = [s["key"] for s in steps if s["kind"] == "automation" and s["name"] == ALIAS_OF[x]]
-                [row] = (await h.board.putback.apply(h.snaps[which], _ticks(steps, [key])))["rows"]
+                with second_fails(x, rnd.random() < 0.4) as saves:
+                    [row] = (await h.board.putback.apply(h.snaps[which], _ticks(steps, [key])))["rows"]
                 has = "loads" if which == "loads" and x != A else "plain"  # (A's config never says to come on)
                 risky = has == "loads" and bool(held)
-                assert (row["state"] == "done") is not risky, f"seed {seed}: {trail}: {row}"
+                assert (row["state"] == "done") is not (risky or len(saves) == 2), f"seed {seed}: {trail}: {row}"
                 if risky:
                     await from_copy(gone)
+                elif len(saves) == 2:
+                    trail.append("(only in part)")
+                    m.part.add(x)
+                    m.cfg[x], m.want[x] = "part", True
+                    m.decided[x] += 1
                 else:
                     m.cfg[x] = has
                     m.want[x] = bool(held) or on or has == "loads"
@@ -335,6 +355,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             assert (row["state"] == "done") is not risky and (not risky or "would come on" in row["why"]), f"seed {seed}: {trail}: {row}"
             if not risky:
                 m.cfg[x] = which
+                m.part.discard(x)
                 if which == "loads":
                     if not m.want[x]:
                         m.want[x] = True
@@ -390,19 +411,23 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                 holding = {x: [g for g in ("P", "E") if m.holds[g] and (x in m.members[g] or g == f) and not (attended and g == f)] for x in v["ons"]}
                 risky = whole and any(m.cfg[x] != c and c == "loads" and holding[x] and x not in m.by_hand for x, c in v["cfg"].items())
                 risky = risky or (whole and any(m.cfg[x] != c and c == "loads" and holding[x] and [g for g in holding[x] if x not in m.members[g]] for x, c in v["cfg"].items()))
-                if attended:
-                    try:
-                        res = await h.switch.apply(fn, v["id"], attended=True, onoff_only=only)
-                        got = "done"
-                    except Refused:
-                        got = "refused"
-                    if only:
-                        attended = False  # (on and off only is asked by Home Assistant alone: it ends no pause)
-                else:
-                    got = await said_and_done(f, v, only)
+                fails = gone is not None and rnd.random() < 0.4
+                with second_fails(gone["x"] if gone else "", fails) as saves:
+                    if attended:
+                        try:
+                            await h.switch.apply(fn, v["id"], attended=True, onoff_only=only)
+                            got = "done"
+                        except Refused:
+                            got = "refused"
+                        if only:
+                            attended = False  # (on and off only is asked by Home Assistant alone: it ends no pause)
+                    else:
+                        got = await said_and_done(f, v, only, fails)
+                part = gone["x"] if len(saves) == 2 else None
                 assert (got == "refused") == risky, f"seed {seed}: {trail}: {got}, and {'it' if risky else 'nothing'} would load on while paused"
                 if gone is not None and got == "refused":
                     m.cfg[gone["x"]] = had
+                    h.stuck = set()
                     await from_copy(gone)
                 if got != "refused":
                     if attended:
@@ -414,9 +439,15 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                             m.members[f].discard(x)
                             if not any(x in m.members[g] for g in "PE"):
                                 m.decide(x, False)
-                        m.members[f] |= set(v["ons"])
+                        m.members[f] |= set(v["ons"]) - {part}
+                        m.part -= set(v["ons"])
+                        if part:
+                            # (its own config was refused: it isn't put in the function, nor turned on)
+                            trail.append(f"({part} only in part)")
+                            m.part.add(part)
+                            m.cfg[part] = "part"
                     for x, on in v["ons"].items():
-                        if x in m.members[f]:
+                        if x in m.members[f] or x == part:
                             m.decide(x, on)
         elif kind == "undo":
             able = [op for op in m.ops if "op" in op]
@@ -437,6 +468,8 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             if on != m.on(x):
                 m.decided[x] += 1
                 m.want[x] = on
+                if on:
+                    m.part.discard(x)
                 if on and m.masked(x):
                     m.by_hand.add(x)
                 if not on:
@@ -523,7 +556,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
         assert set(h.board.pause.data["exempt"]) == kept_on, f"{why} → left on by hand: {h.board.pause.data['exempt']}, not {m.by_hand}"
         for rid in h.board.pause.data["wants"]:
             e = h.board.pause._entry(rid)
-            assert e is not None and (m.masked(e.unique_id) or e.unique_id in away), f"{why} → kept for {e and e.entity_id}, which nothing holds"
+            assert e is not None and (m.masked(e.unique_id) or e.unique_id in away or e.unique_id in m.part), f"{why} → kept for {e and e.entity_id}, which nothing holds"
 
 
 @pytest.mark.parametrize("seed", range(SEED, SEED + N))

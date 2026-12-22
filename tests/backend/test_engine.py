@@ -67,7 +67,7 @@ class Pretend:
         self._do("category_delete", scope, cid, record)
         return "kept-cat"
 
-    async def config_save(self, dom: str, key: str, cfg: dict, *, joins: object = (), off: bool = False) -> None:
+    async def config_save(self, dom: str, key: str, cfg: dict, *, joins: object = (), off: bool = False, **_k: object) -> None:
         self._do("config_save", f"{dom}.{key}", cfg)
 
     async def config_delete(self, dom: str, key: str, record: Any) -> str:

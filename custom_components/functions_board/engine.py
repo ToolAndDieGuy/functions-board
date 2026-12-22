@@ -436,13 +436,16 @@ class Context:
         relabel_board: Callable[[dict[str, str], str], Awaitable[dict[str, Any] | None]] | None = None,
         joins: list[str] | None = None,
         off: Iterable[str] = (),
+        of: str | None = None,
     ) -> None:
         """still(step): is what this goes over still what the plan read (and one found gone, gone still)?
         record(step): what is about to be deleted, whole, for the gateway to keep.
         read_config(kind, id): a config as it is now, for a relabel step.
         set_board / set_checks / relabel_board: the board's own data.
         joins (rc14): labels everything carried out is given afterwards (a version's function).
-        off (rc14): the keys of automations that are to be off once they are there."""
+        off (rc14): the keys of automations that are to be off once they are there.
+        of (rc16): the kept copy this is made from."""
+        self.of = of
         self.joins = joins or []
         self.off = set(off)
         self.still = still
@@ -560,7 +563,7 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
                     cfg, tpl = relabel_config(it.get("cfg"), labels)
                     if tpl:
                         notes.append({"key": key, "name": s["name"], "why": "label_template", "labels": tpl})
-                    await gw.config_save(kind, str(it["id"]), cfg, joins=joins(s), off=key in ctx.off)
+                    await gw.config_save(kind, str(it["id"]), cfg, joins=joins(s), off=key in ctx.off, of=ctx.of)
                     wrote[key] = cfg
             elif kind == "helper":
                 dom, hid = item_id[: item_id.index(":")], item_id[item_id.index(":") + 1 :]

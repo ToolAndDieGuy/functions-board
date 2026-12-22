@@ -11870,7 +11870,7 @@ test('0.38.0 Make active: the integration\'s plan in the board\'s words; drawn u
   // what a plan can say beyond what the fake's own small engine finds, put in as the integration says it
   fake.engine = { plan: (p) => Object.assign(p, { values: ['input_number.fb_minutes'], reg: [STOP], unpark: ['script.fb_parked'], value_left: ['input_boolean.fb_flag'], yaml_differs: ['script.fb_yaml'], checks: true,
     names: Object.assign({}, p.names, { 'input_number.fb_minutes': 'Minutes', 'input_boolean.fb_flag': 'Flag', 'script.fb_yaml': 'YAML script', 'script.fb_parked': 'Parked script' }),
-    warn: { nodered: { flows: ['Night flow'], changed: true }, blueprints: [LEFT] } }) };
+    warn: { nodered: { flows: ['Night flow'], changed: true }, blueprints: [LEFT], brief: ['Patio (automation.patio_2)'] } }) };
   await el(page, (b, id) => b._verRestore(id), v.id);
   await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
   const text = (await fbq(page, '.modal .vrdlg').innerText()).replace(/\s+/g, ' ');
@@ -11881,6 +11881,7 @@ test('0.38.0 Make active: the integration\'s plan in the board\'s words; drawn u
     /Set up in YAML and not as the version has it\. The board never edits YAML, so it stays as it is now: YAML script\./.test(text) && /Its value is left as it is, since an automation, script or flow changes it now[^:]*: Flag\./.test(text)
     && /Part of this function is in Node-RED \(Night flow\)\. A version doesn\'t keep or change flows/.test(text) && /Those flows have changed since this version was saved\./.test(text)
     && /Made from a blueprint that has changed since this version was saved[^:]*: Garage: left open/.test(text), text.slice(0, 1400));
+  check('0.38.0rc16 ... and which it has off that may be on for a moment first', /Off in this version, but Home Assistant may have it on for a moment first, as it loads it: Patio \(automation\.patio_2\)\./.test(text), text.slice(0, 1400));
   fake.engine = null;
   // drawn up again: Home Assistant changed between the review and Go
   edit(STOP, { alias: 'Garage: closed (edited too)' });
@@ -12107,6 +12108,25 @@ test('0.38.0 Home health: Parked and kept lists every function\'s parked pieces 
   await fbq(page, '.page [data-act="kept-save"]').click({ timeout: 3000 }).catch(() => null);
   const file = await dl;
   check('0.38.0rc13 a kept helper set up through a form offers its settings as a file, not Make it again (which never could)', kacts.join() === 'kept-save,kept-drop' && !!file && file.suggestedFilename() === 'mean.json', { kacts, file: file && file.suggestedFilename() });
+  // (0.38.0rc16) a copy made again only in part: what wasn't done with why, and the row says it is to be finished
+  fake.kept = [{ id: 'e'.repeat(32), at: Date.now(), by: 'Tester', cause: 'item', label: garage, kind: 'automation', key: 'automation:automation.back', entity_id: 'automation.back', name: 'Back', size: 10, on: true,
+    item: { dom: 'automation', id: 'back1', cfg: { id: 'back1', alias: 'Back', triggers: [], actions: [] } }, entity: { platform: 'automation', unique_id: 'back1', labels: [garage], categories: {} } }];
+  await el(page, async (b) => { await b._parkedRead(true); b._parkedRedraw(); });
+  await fbq(page, '.page [data-act="kept-back"]').waitFor({ timeout: 10000 });
+  const once = await el(page, (b) => b._$.page.querySelector('[data-act="kept-back"]').textContent.trim());
+  fake.engine = { restore: () => { fake.kept[0].made = { unique_id: 'back1' }; return { ok: false, entity_id: 'automation.back', was: 'automation.back', rows: [{ key: 'automation:automation.back', name: 'Back', kind: 'automation', state: 'done', why: '', needs: [], note: '' }, { key: 'entity:automation.back', name: 'automation.back', kind: 'entity', state: 'not', why: 'Not that label. It stays off until it is finished: try again, or turn it on yourself', needs: [], note: '' }], notes: [] }; } };
+  await fbq(page, '.page [data-act="kept-back"]').click();
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 10000 }).catch(() => null);
+  const res = await el(page, (b) => { const m = b._$.modal.querySelector('.resdlg'); return m ? m.textContent.replace(/\s+/g, ' ') : ''; });
+  await look(page, 'kept-in-part');
+  await el(page, (b) => b._closeModal());
+  const rest = await until(() => el(page, (b) => { const x = b._$.page.querySelector('[data-act="kept-back"]'); return x && /Finish/.test(x.textContent) ? x.closest('.fbrow').textContent.replace(/\s+/g, ' ') : null; }), 8000).catch(() => null);
+  check('0.38.0rc16 a copy made again in part lists what wasn\'t done with why, and that it stays off; its row says so and offers to finish it',
+    /Make it again/.test(once) && /Back: made again in part/.test(res) && /Not that label\. It stays off until it is finished/.test(res) && /The copy is kept/.test(res) && /made again in part/.test(rest || '') && /Finish making it/.test(rest || ''), { once, res, rest });
+  fake.engine = { restore: () => ({ ok: true, entity_id: 'automation.back', was: 'automation.back', rows: [], notes: [{ key: 'entity', why: 'kept_theirs', fields: ['name', 'labels'] }] }) };
+  await fbq(page, '.page [data-act="kept-back"]').click();
+  check('0.38.0rc16 ... and finishing it says what was changed on it since and left', await toastSaid(page, /left as it is: its name, its labels/), await el(page, (b) => b._$.toast && b._$.toast.textContent));
+  fake.engine = null;
   check('0.38.0 Parked and kept in Home health: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

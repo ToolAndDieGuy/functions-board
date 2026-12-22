@@ -349,6 +349,7 @@ export const USES = {
     health: ['_hhDraw'],
     list: ['_fnName'],
     problems: ['_openProblems'],
+    snaps: ['_resultOpen'],
     versions: ['_engWhy', '_verName'],
   },
   problems: {
