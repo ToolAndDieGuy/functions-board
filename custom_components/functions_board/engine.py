@@ -483,8 +483,10 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
     # (rc14) the labels an automation is about to have, for the gateway: what it is saved into may be paused
     settings = {s["key"]: s.get("target") or {} for s in steps if s.get("tick") and s["kind"] == "entity"}
 
-    def joins(s: dict[str, Any]) -> list[str]:
-        return [*ctx.joins, *map_labels((settings.get(f"entity:{_rest(s['key'])}") or {}).get("labels"))]
+    def joins(s: dict[str, Any]) -> list[str] | None:
+        # (rc17) None: its settings aren't part of this, so nothing is said of its labels (none at all is something said)
+        own = settings.get(f"entity:{_rest(s['key'])}")
+        return None if own is None and not ctx.joins else [*ctx.joins, *map_labels((own or {}).get("labels"))]
 
     def map_cats(c: Any) -> dict[str, str]:
         return {scope: cats.get(f"{scope}:{cid}") or cid for scope, cid in (c or {}).items()}
@@ -649,6 +651,9 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
                         # (an entity id taken since by another: its settings go back on under the id it has now)
                 if msg:
                     await gw.entity_update(eid, msg, who=who)
+                # (rc17) it has all the labels it is to have: one being made waits for no other
+                if s.get("target") and "labels" in fields and t.get("platform") == "automation" and (loads := getattr(gw, "loads", None)) is not None:
+                    loads.joined(str(t.get("unique_id")))
             elif kind in ("device", "area"):
                 lheld = [k for k in s.get("labelNeeds") or [] if k not in done]
                 if lheld:

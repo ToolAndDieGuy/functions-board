@@ -11,7 +11,12 @@ its entity id (a rename changes nothing here):
   making  {unique id: {on, needs, staged, of, free}}   (rc16) one made again off, and not finished: until its own
                                              config is saved (staged) and it has the labels it was made for (needs) it
                                              stays off, whatever holds it or doesn't, over a restart too. of: the kept
-                                             copy it is made from; free: turned on by a person meanwhile
+                                             copy it is made from; free: turned on by a person meanwhile.
+                                             (rc17) How it changes: `begin` makes it, and says whose it is, once;
+                                             `asks` only ever adds to what it needs; what it needs goes when it has it,
+                                             or when something that gave it all its labels, or all of it, is done
+                                             (`joined`, `done`). A step that fails, or leaves its labels out, frees
+                                             nothing.
 
 Everything else is worked out: an automation is *masked* while any function it has the label of has a hold; it
 *should be on* when wanted and not masked (or exempt). `reconcile()` is the only code that turns an automation on
@@ -140,6 +145,7 @@ class Pause:
         gateway.loads = self
         # the facts as they were last written
         self._kept = ""
+        self._kept_making: list[str] | None = None
         self._start_unsub: Any = None
         # held automations Home Assistant was seen to load turned on: turned off again, and said (on_loaded)
         self._loaded: list[str] = []
@@ -154,20 +160,31 @@ class Pause:
         """Read (again, empty, once the integration was deleted with its data: a store of its own each time)."""
         self.store = Kept(self.hass, "pause")
         self.data = await self.store.load(_clean)
-        self._kept = json.dumps(self.data, sort_keys=True)
+        self._kept, self._kept_making = json.dumps(self.data, sort_keys=True), sorted(self.data["making"])
         self._gen.clear()
         self._ops.clear()
         self._tries.clear()
 
     def _save(self) -> None:
-        """Kept, and open boards told; nothing when nothing changed since the last time."""
+        """Kept, and open boards told; nothing when nothing changed since what was last written (or is about to be).
+        What is being made is written at once: begun and finished must not be told apart by a second."""
         text = json.dumps(self.data, sort_keys=True)
         if text == self._kept:
             return
         self._kept = text
         if self.store is not None:
-            self.store.save(lambda: self.data)
+            keys = sorted(self.data["making"])
+            self.store.save(lambda: self.data, 1 if keys == self._kept_making else 0)
+            self._kept_making = keys
         self._board().notify(self.hass, {"what": "pause"})
+
+    async def _save_now(self) -> None:
+        """On the disk before it goes on, or WriteFailed. (rc17) The one other way this store is written, so what `_save`
+        goes by is no longer what the disk has: the next one writes, also a change back to how things were before."""
+        if self.store is None:
+            return
+        self._kept, self._kept_making = "", None
+        await self.store.save_now(self.data)
 
     def start(self) -> None:
         """Listen while the integration is set up."""
@@ -269,7 +286,11 @@ class Pause:
         e = er.async_get(self.hass).async_get(entity_id)
         if e is None or not self.unfinished(e):
             return None
-        return "It stays off until it is finished: try again, or turn it on yourself"
+        left = self._left(e) or {"staged": False, "needs": []}
+        labels = lr.async_get(self.hass)
+        names = [lab.name for x in left["needs"] if (lab := labels.async_get_label(x)) is not None]
+        what = [*(["its own config isn't saved"] if left["staged"] else []), *([f"it doesn't have the label {' or '.join(names)}"] if names else [])]
+        return f"It stays off until it is finished ({' and '.join(what)}): try again, or turn it on yourself"
 
     def made_from(self, key: str) -> str | None:
         """The kept copy one not finished is being made from (None: it isn't one, or it was deleted since)."""
@@ -279,25 +300,50 @@ class Pause:
         """One is about to be made, off. Kept on disk before anything of it is written: whatever stops it half way, it
         is known for what it is."""
         self.data["making"][str(key)] = {"on": not off, "needs": list(dict.fromkeys(joins)), "staged": True, "of": of, "free": False}
-        if self.store is not None:
-            try:
-                await self.store.save_now(self.data)
-            except WriteFailed as err:
-                self.data["making"].pop(str(key), None)
-                raise Refused("failed", f"What is being made couldn't be noted, so nothing was made: {err}") from err
+        try:
+            await self._save_now()
+        except WriteFailed as err:
+            self.data["making"].pop(str(key), None)
+            raise Refused("failed", f"What is being made couldn't be noted, so nothing was made: {err}") from err
 
-    def needs(self, key: str, joins: Iterable[str], of: str | None) -> None:
-        """One not finished is saved again, for something else maybe: what it needs now is what this gives it."""
+    def asks(self, key: str, joins: Iterable[str]) -> None:
+        """One not finished is about to be given these labels too: it needs them as well, till it has them."""
         if (m := self.data["making"].get(str(key))) is not None:
-            m.update(needs=list(dict.fromkeys(joins)), of=of)
+            m["needs"] = list(dict.fromkeys([*m["needs"], *joins]))
+            self._save()
+
+    def joined(self, key: str) -> None:
+        """It was given all the labels it is to have, by something that says which those are: no other is waited for."""
+        if (m := self.data["making"].get(str(key))) is not None:
+            m["needs"] = []
+            self._save()
+
+    def done(self, key: str) -> None:
+        """All of it is as whatever made it, or made it over, has it."""
+        self.saved(key)
+        self.joined(key)
 
     def saved(self, key: str) -> None:
         """Its own config is saved."""
         if (m := self.data["making"].get(str(key))) is not None:
             m["staged"] = False
+            self._save()
 
     def not_made(self, key: str) -> None:
-        self.data["making"].pop(str(key), None)
+        """Nothing of it was made."""
+        if self.data["making"].pop(str(key), None) is not None:
+            self._save()
+
+    async def _never_made(self) -> None:
+        """(rc17) What was begun and isn't there: neither the automation nor a config of it (stopped before the first
+        write, or deleted while this wasn't there to hear it)."""
+        reg = er.async_get(self.hass)
+        for key in [k for k in self.data["making"] if reg.async_get_entity_id("automation", "automation", k) is None]:
+            try:
+                if await self.gw.config_stored("automation", key) is None:
+                    self.not_made(key)
+            except Refused:
+                continue
 
     def _finish(self) -> None:
         """What is made again, looked at: what it is wanted to be is known from now on, and one that is finished is an
@@ -532,6 +578,7 @@ class Pause:
                     self.gw.ready("organise")
                 except Refused:
                     return
+                await self._never_made()
                 loaded, self._loaded = self._loaded, []
                 res = await self.reconcile(None, None)
                 for rid in dict.fromkeys(loaded):

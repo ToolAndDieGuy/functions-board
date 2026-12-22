@@ -10998,7 +10998,7 @@
  {
   "name": "put back: a part not done is a toast again (0.37.1)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "      if (!failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) {",
+  "find": "      if (!of('done').some((x) => x.why) && !failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) {",
   "replace": "      if (said) {",
   "suite": "board-regress",
   "expect": "0.37.1 not all put back: a list",
@@ -16892,8 +16892,8 @@
  {
   "name": "rc16 what is being made is not on the disk first (0.38.0rc16)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "                await self.store.save_now(self.data)\n            except WriteFailed as err:\n                self.data[\"making\"]",
-  "replace": "                pass\n            except WriteFailed as err:\n                self.data[\"making\"]",
+  "find": "            await self._save_now()\n        except WriteFailed as err:",
+  "replace": "            pass\n        except WriteFailed as err:",
   "suite": "backend",
   "expect": "test_what_is_being_made_is_on_the_disk_before_it_is_made"
  },
@@ -16967,7 +16967,7 @@
   "find": "self.pauses.made_from(uid) != rec[\"id\"] or",
   "replace": "",
   "suite": "backend",
-  "expect": "test_one_half_made_then_deleted_and_made_by_someone_else"
+  "expect": "test_what_nobody_knows_to_be_the_copys_is_not_gone_over"
  },
  {
   "name": "rc16 trying again goes over what someone changed (0.38.0rc16)",
@@ -17032,5 +17032,126 @@
   "replace": "is not None:",
   "suite": "backend",
   "expect": "test_one_renamed_with_the_config_it_runs_is_no_risk"
+ },
+ {
+  "name": "rc17 a step takes back what it was made for (0.38.0rc17)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "m[\"needs\"] = list(dict.fromkeys([*m[\"needs\"], *joins]))",
+  "replace": "m[\"needs\"] = list(joins)",
+  "suite": "backend",
+  "expect": "test_a_second_function_it_could_not_be_put_in_is_waited_for_too"
+ },
+ {
+  "name": "rc17 its settings left out are taken for no labels (0.38.0rc17)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "return None if own is None and not ctx.joins else [*ctx.joins,",
+  "replace": "if own is None and (loads := getattr(gw, \"loads\", None)) is not None:\n            loads.joined(str((s.get(\"target\") or {}).get(\"id\")))\n        return [*ctx.joins,",
+  "suite": "backend",
+  "expect": "test_its_config_alone_put_back_it_still_waits_for_its_label"
+ },
+ {
+  "name": "rc17 given all its labels it waits for others (0.38.0rc17)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "                    loads.joined(str(t.get(\"unique_id\")))\n",
+  "replace": "                    pass\n",
+  "suite": "backend",
+  "expect": "test_given_the_labels_it_is_to_have_it_waits_for_no_other"
+ },
+ {
+  "name": "rc17 a version that has it whole leaves it unfinished (0.38.0rc17)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                self.pauses.done(str(reg_by[eid][\"unique_id\"]))\n",
+  "replace": "                pass\n",
+  "suite": "backend",
+  "expect": "test_whoever_has_all_of_it_finishes_it"
+ },
+ {
+  "name": "rc17 a label refused is not waited for (0.38.0rc17)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                    self.pauses.asks(str(meant[eid][1]), [label])",
+  "replace": "                    pass",
+  "suite": "backend",
+  "expect": "test_a_function_it_could_not_be_put_in_is_waited_for_though_its_config_is_as_saved"
+ },
+ {
+  "name": "rc17 what was written at once is not gone by (0.38.0rc17)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        self._kept, self._kept_making = \"\", None\n        await",
+  "replace": "        await",
+  "suite": "backend",
+  "expect": "test_the_write_ahead_is_what_is_gone_by"
+ },
+ {
+  "name": "rc17 finished is written a second later (0.38.0rc17)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "1 if keys == self._kept_making else 0",
+  "replace": "1",
+  "suite": "backend",
+  "expect": "test_one_restored_off_then_turned_on_is_on_after_a_restart"
+ },
+ {
+  "name": "rc17 nothing made is left on the disk (0.38.0rc17)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        if self.data[\"making\"].pop(str(key), None) is not None:\n            self._save()",
+  "replace": "        self.data[\"making\"].pop(str(key), None)",
+  "suite": "backend",
+  "expect": "test_the_write_ahead_is_what_is_gone_by"
+ },
+ {
+  "name": "rc17 one begun that is not there stays (0.38.0rc17)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                await self._never_made()\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_one_begun_that_is_not_there_is_let_go"
+ },
+ {
+  "name": "rc17 one not loaded yet is let go (0.38.0rc17)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                if await self.gw.config_stored(\"automation\", key) is None:\n                    self.not_made(key)",
+  "replace": "                self.not_made(key)",
+  "suite": "backend",
+  "expect": "test_one_begun_that_is_not_there_is_let_go"
+ },
+ {
+  "name": "rc17 a copy keeps what it made though that is deleted (0.38.0rc17)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if event.data.get(\"action\") == \"remove\" and isinstance(eid, str)",
+  "replace": "if False and isinstance(eid, str)",
+  "suite": "backend",
+  "expect": "test_an_old_copy_never_claims_the_one_made_after"
+ },
+ {
+  "name": "rc17 any deletion is taken for what a copy made (0.38.0rc17)",
+  "file": "custom_components/functions_board/kept.py",
+  "find": "(str(made.get(\"unique_id\")) == key if key is not None else made.get(\"entity_id\") == entity_id)",
+  "replace": "True",
+  "suite": "backend",
+  "expect": "test_a_copy_whose_state_alone_failed_is_still_finished"
+ },
+ {
+  "name": "rc17 a row done does not say it stays off (0.38.0rc17)",
+  "file": "custom_components/functions_board/putback.py",
+  "find": "r[\"state\"] not in (\"not\", \"done\")",
+  "replace": "r[\"state\"] != \"not\"",
+  "suite": "backend",
+  "expect": "test_its_config_alone_put_back_it_still_waits_for_its_label"
+ },
+ {
+  "name": "rc17 what it waits for is not looked at as it is loaded (0.38.0rc17)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "*(m[\"needs\"] if m is not None and joins is None and not m[\"free\"] else ())",
+  "replace": "*()",
+  "suite": "backend",
+  "expect": "test_a_config_that_says_to_come_on_is_refused_for_the_function_it_waits_for"
+ },
+ {
+  "name": "rc17 one put back that stays off is a toast (0.38.0rc17)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "if (!of('done').some((x) => x.why) && !failed.length",
+  "replace": "if (!failed.length",
+  "suite": "board-regress",
+  "only": "0.38.0 Put back by the integration",
+  "expect": "0.38.0rc17 all of it put back"
  }
 ]

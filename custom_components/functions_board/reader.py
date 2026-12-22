@@ -390,10 +390,10 @@ class Reader:
         return set(), False
 
     def deleted_key(self, entity_id: str) -> str | None:
-        """(rc16) The id of the automation or script just deleted that had this entity id (None: it can't be told)."""
+        """(rc16) The id of the automation, script, scene or helper just deleted that had this entity id (None: it can't be told)."""
         dom = entity_id.split(".", 1)[0]
         try:
-            return next((str(e.unique_id) for e in er.async_get(self.hass).deleted_entities.values() if e.entity_id == entity_id and e.platform == dom), None)
+            return next((str(e.unique_id) for e in er.async_get(self.hass).deleted_entities.values() if e.entity_id == entity_id and e.platform in (dom, "homeassistant")), None)
         except (AttributeError, TypeError):
             return None
 

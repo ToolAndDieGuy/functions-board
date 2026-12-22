@@ -146,6 +146,7 @@ class Switch:
         labels page) has its parking label follow."""
         self.stop()
         self._unsubs.append(self.hass.bus.async_listen(lr.EVENT_LABEL_REGISTRY_UPDATED, self._on_label))
+        self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_entity))
 
     def stop(self) -> None:
         """Stop listening."""
@@ -158,6 +159,13 @@ class Switch:
         if event.data.get("action") != "update" or not isinstance(label, str) or versions is None or not versions.fn_of(label).get("park"):
             return
         self.hass.async_create_task(self.rename_parking(label), "functions_board parking label")
+
+    @callback
+    def _on_entity(self, event: Event) -> None:
+        """(rc17) Something deleted: a kept copy half made again as it has made nothing any more."""
+        eid = event.data.get("entity_id")
+        if event.data.get("action") == "remove" and isinstance(eid, str) and self.kept is not None:
+            self.hass.async_create_task(self.kept.unmade(domain_of(eid), self.reader.deleted_key(eid), eid), "functions_board kept copy")
 
     @property
     def versions(self) -> Any:
@@ -1404,6 +1412,8 @@ class Switch:
                 if err.code in engine.FATAL:
                     raise
                 unjoined.add(k)
+                if meant.get(eid):
+                    self.pauses.asks(str(meant[eid][1]), [label])  # (rc17: one not finished waits for this label too)
                 fail("failed", k, why=self.stays_off(str(err), eid))
         # who each is, read again before anything is switched: one made again and given its entity id back above is
         # there now, not under the id it was made with
@@ -1517,6 +1527,11 @@ class Switch:
                 fail("verify_missing" if ready == "timeout" else "moved_since", k, why="Home Assistant hadn't loaded it in time" if ready == "timeout" else "Another thing has its entity id now")
                 why[k] = ""
         reg, reg_by = fresh()
+        # (rc17) what the version has whole is finished, whoever began it
+        for k in dict.fromkeys([*plan["write"], *plan["recreate"], *plan["same"], *plan["rejoin"]]):
+            it = items.get(k) or {}
+            if (it.get("dom") or domain_of(k)) == "automation" and k not in why and k not in unjoined and (eid := id_now(k)) and eid in reg_by:
+                self.pauses.done(str(reg_by[eid]["unique_id"]))
         # (rc11) each automation the version says is on or off is a decision (pause.py): carried out now for what no
         # pause holds, waiting for the rest. Asked from the board, a person ends this function's pause first; another
         # function's pause still holds what it has
@@ -1884,6 +1899,8 @@ class Switch:
                         if r["state"] == "not" and dom == "automation":
                             r["why"] = self.stays_off(r["why"], now_id)
             eid = rec.get("entity_id")
+            if ok and dom == "automation":
+                self.pauses.done(str((made or {}).get("unique_id")))
             if ok:
                 # (rc2, R06) its state, then read back: the copy goes only once all of it is as it was. One that
                 # couldn't be put back keeps the copy, with what was made noted, so trying again does only what's left
@@ -1945,7 +1962,7 @@ class Switch:
     def stays_off(self, why: str, entity_id: str | None) -> str:
         """(rc16) Why something of it failed, and that it is off till it is finished, where it is."""
         more = self.pauses.why_unfinished(entity_id) if entity_id else None
-        return why if more is None or "stays off" in why else f"{why.rstrip('.')}. {more}"
+        return why if more is None or "stays off" in why else f"{why.rstrip('.')}. {more}" if why else more
 
     def _kept_seen(self, entity_id: str) -> dict[str, Any]:
         cur = self.reader.ent(entity_id) or {}

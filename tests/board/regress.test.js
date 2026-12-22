@@ -12345,8 +12345,14 @@ test('0.38.0 Put back by the integration: its plan drawn, only the ticked steps 
     && !Object.keys(sent[0]).some((k) => /added_since/.test(k)) && Object.values(sent[0]).every((v) => typeof v === 'string' && v.length > 6), sent);
   check('0.38.0 changed since it was looked over: nothing done, and said', !!err && /changed since/i.test(err) && fake.autos[AID].alias === 'Renamed twice', { err, alias: fake.autos[AID].alias });
   check('0.38.0 ... the plan as it is now is shown, with its new fingerprints', !!mine(steps) && mine(steps).sig !== sent[0][mine(steps).key], { steps: mine(steps), sent });
-  // looked over again: it goes
+  // looked over again: it goes. (0.38.0rc17) All of it done, and one of them stays off for want of its label: said
+  fake.engine = { putback: (r) => { const x = (r.rows || []).find((y) => y.kind === 'automation'); if (x) x.why = 'It stays off until it is finished (it doesn\'t have the label Porch): try again, or turn it on yourself'; return r; } };
   await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 10000 }).catch(() => null);
+  const res = await el(page, (b) => { const m = b._$.modal.querySelector('.resdlg'); return m ? { text: m.textContent.replace(/\s+/g, ' '), secs: [...m.querySelectorAll('.fbsec')].map((x) => x.dataset.key) } : null; });
+  check('0.38.0rc17 all of it put back, and one that stays off for want of something else is said, with what, not passed over in a toast', !!res && res.secs.join() === 'res-done' && /it doesn't have the label Porch/.test(res.text), res);
+  await el(page, (b) => b._closeModal());
+  fake.engine = null;
   await until(async () => (fake.autos[AID].alias === was) || null, 10000).catch(() => null);
   check('0.38.0 looked over again and Go: put back', fake.autos[AID].alias === was && !!fake.autos.added_since_2, { alias: fake.autos[AID].alias });
   check('0.38.0 no errors (Put back by the integration)', page.logs.length === 0, page.logs);

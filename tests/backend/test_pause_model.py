@@ -8,7 +8,7 @@ again from its copy, one's config put back from a snapshot, one of the other fun
 switch, a function hidden from the board and shown again; (rc15) one deleted and
 made again from a snapshot by its config alone, or by a version of either function, and a copy whose own config is
 refused once and made again by trying again; (rc16) one a version or a snapshot makes again only in part, left so while
-the rest goes on), and after each step one rule:
+the rest goes on; (rc17) one a version makes again and can't put in its function), and after each step one rule:
 
     an automation is on exactly when it is wanted on and no function it belongs to is paused
     (one turned on by hand during a pause stays on until the pause ends)
@@ -24,6 +24,7 @@ A failure names its seed and its steps. A new idea for a sequence is a new kind 
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import random
 
@@ -32,6 +33,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 import pytest
+from pytest_homeassistant.common import flush_store
 
 from custom_components.functions_board import putback
 from custom_components.functions_board.gateway import Refused
@@ -61,16 +63,41 @@ class Model:
         self.cfg = {A: "plain", B: "plain", C: "plain"}
         self.takes = 0
         self.ops: list[dict] = []
-        self.part: set[str] = set()  # (rc16) made again in part: off, whatever is wanted, till it is finished
+        # (rc16, rc17) made again in part: off, whatever is wanted, till it has its own config (staged: not yet) and is
+        # in the functions it was made for (needs), or a person turns it on (free)
+        self.staged: set[str] = set()
+        self.needs: dict[str, set[str]] = {A: set(), B: set(), C: set()}
+        self.free: set[str] = set()
 
     def masked(self, m: str) -> list[str]:
         return [f for f in ("P", "E") if self.holds[f] and m in self.members[f]]
+
+    def open(self, m: str) -> bool:
+        """Is something of it left to do?"""
+        return m in self.staged or any(m not in self.members[f] for f in self.needs[m])
+
+    @property
+    def part(self) -> set[str]:
+        return {m for m in self.want if self.open(m) and m not in self.free}
+
+    def whole(self, m: str) -> None:
+        self.staged.discard(m)
+        self.needs[m] = set()
+        self.free.discard(m)
+
+    def word(self, m: str) -> None:
+        """A person turned it on."""
+        if self.open(m):
+            self.free.add(m)
 
     def on(self, m: str) -> bool:
         return self.want[m] and m not in self.part and (not self.masked(m) or m in self.by_hand)
 
     def settle(self) -> None:
         self.by_hand = {m for m in self.by_hand if self.masked(m)}
+        for m in self.want:
+            if not self.open(m):
+                self.whole(m)
 
     def take(self, f: str, hold: str) -> int:
         self.takes += 1
@@ -100,7 +127,7 @@ class Model:
                 before = self.want[m]
                 self.decide(m, on)
                 if on:
-                    self.part.discard(m)  # (a person's word)
+                    self.word(m)
                 if before != on:
                     decided.append((m, before, on, self.decided[m]))
         self.ops.append({"f": f, "took": took, "released": released, "decided": decided, "undone": False})
@@ -216,7 +243,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
     async def delete(x: str) -> dict:
         """One deleted, its copy kept: what it takes to bring it back."""
         m.by_hand.discard(x)
-        m.part.discard(x)
+        m.whole(x)
         kid = (await h.switch.delete_item(h.eid(x), cause="item", label=fn))["kept"]
         await settle(hass)
         return {"x": x, "kid": kid}
@@ -239,6 +266,22 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             yield saves
         finally:
             h.gw._config_save = real
+
+    @contextlib.contextmanager
+    def label_fails(x: str | None, label: str):
+        """Home Assistant refuses to put one in a function."""
+        real = h.gw.relabel
+
+        async def relabel(kind, eid, *a, **k):
+            if x and eid == h.eid(x) and label in k.get("add", ()):
+                raise Refused("failed", "Not that label")
+            return await real(kind, eid, *a, **k)
+
+        h.gw.relabel = relabel
+        try:
+            yield
+        finally:
+            h.gw.relabel = real
 
     async def from_copy(gone: dict, twice: bool = False) -> None:
         """Made again from its copy; twice: Home Assistant refuses its own config the first time."""
@@ -331,7 +374,8 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                     await from_copy(gone)
                 elif len(saves) == 2:
                     trail.append("(only in part)")
-                    m.part.add(x)
+                    m.staged.add(x)
+                    m.needs[x] = set()
                     m.cfg[x], m.want[x] = "part", True
                     m.decided[x] += 1
                 else:
@@ -351,11 +395,11 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             steps = putback.public(await h.board.putback.plan(h.snaps[which]))
             res = await h.board.putback.apply(h.snaps[which], _ticks(steps, [key]))
             [row] = res["rows"]
-            risky = which == "loads" and bool(m.masked(x)) and x not in m.by_hand
+            risky = which == "loads" and x not in m.by_hand and (bool(m.masked(x)) or x in m.part and any(m.holds[g] for g in m.needs[x]))
             assert (row["state"] == "done") is not risky and (not risky or "would come on" in row["why"]), f"seed {seed}: {trail}: {row}"
             if not risky:
                 m.cfg[x] = which
-                m.part.discard(x)
+                m.staged.discard(x)  # (its config alone: what else it was made for it still waits for)
                 if which == "loads":
                     if not m.want[x]:
                         m.want[x] = True
@@ -404,6 +448,17 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                 # (rc15) one of the version's deleted first, so the version makes it again: whose it was still counts
                 gone, had = None, None
                 if whole and "again" in kinds and rnd.random() < 0.4 and (x := some(set(v["ons"]))) is not None and any(x in m.members[g] for g in "PE"):
+                    if x in m.members[f] and rnd.random() < 0.5:
+                        # (moved to the other function before it was deleted there: the version makes it for this one)
+                        g = {"P": "E", "E": "P"}[f]
+                        trail.insert(-1, f"{x} moved from {f} to {g}")
+                        h.reg.async_update_entity(h.eid(x), labels=(set(h.reg.async_get(h.eid(x)).labels) - {fn}) | {h.fns[g]})
+                        m.members[f].discard(x)
+                        m.members[g].add(x)
+                        await settle(hass)
+                        await soon(h)
+                        m.settle()
+                        before[x] = before[x] or m.on(x)
                     trail.insert(-1, f"{x} deleted")
                     gone, had = await delete(x), m.cfg[x]
                     m.cfg[x] = None
@@ -412,7 +467,10 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                 risky = whole and any(m.cfg[x] != c and c == "loads" and holding[x] and x not in m.by_hand for x, c in v["cfg"].items())
                 risky = risky or (whole and any(m.cfg[x] != c and c == "loads" and holding[x] and [g for g in holding[x] if x not in m.members[g]] for x, c in v["cfg"].items()))
                 fails = gone is not None and rnd.random() < 0.4
-                with second_fails(gone["x"] if gone else "", fails) as saves:
+                # (or its label is refused: of one made off, or not finished from before, that isn't in the function)
+                able = [x for x in v["ons"] if x not in m.members[f] and v["cfg"][x] != "loads" and (holding[x] or not v["ons"][x] if gone and gone["x"] == x else x in m.part)]
+                out = rnd.choice(able) if whole and able and not fails and rnd.random() < 0.6 else None
+                with second_fails(gone["x"] if gone else "", fails) as saves, label_fails(out, fn):
                     if attended:
                         try:
                             await h.switch.apply(fn, v["id"], attended=True, onoff_only=only)
@@ -422,7 +480,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                         if only:
                             attended = False  # (on and off only is asked by Home Assistant alone: it ends no pause)
                     else:
-                        got = await said_and_done(f, v, only, fails)
+                        got = await said_and_done(f, v, only, fails or out is not None)
                 part = gone["x"] if len(saves) == 2 else None
                 assert (got == "refused") == risky, f"seed {seed}: {trail}: {got}, and {'it' if risky else 'nothing'} would load on while paused"
                 if gone is not None and got == "refused":
@@ -439,15 +497,21 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                             m.members[f].discard(x)
                             if not any(x in m.members[g] for g in "PE"):
                                 m.decide(x, False)
-                        m.members[f] |= set(v["ons"]) - {part}
-                        m.part -= set(v["ons"])
+                        m.members[f] |= set(v["ons"]) - {part, out}
+                        for x in set(v["ons"]) - {out}:
+                            m.whole(x)
+                        if out:
+                            trail.append(f"({out}'s label refused)")
+                            m.staged.discard(out)
+                            m.needs[out] |= {f}
                         if part:
                             # (its own config was refused: it isn't put in the function, nor turned on)
                             trail.append(f"({part} only in part)")
-                            m.part.add(part)
+                            m.staged.add(part)
+                            m.needs[part] = {f}
                             m.cfg[part] = "part"
                     for x, on in v["ons"].items():
-                        if x in m.members[f] or x == part:
+                        if x in m.members[f] or x == part or x == out and (not on or gone and gone["x"] == x):
                             m.decide(x, on)
         elif kind == "undo":
             able = [op for op in m.ops if "op" in op]
@@ -469,7 +533,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                 m.decided[x] += 1
                 m.want[x] = on
                 if on:
-                    m.part.discard(x)
+                    m.word(x)
                 if on and m.masked(x):
                     m.by_hand.add(x)
                 if not on:
@@ -525,8 +589,11 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
         else:
             trail.append("a restart")
             p = h.board.pause
-            await p.store.save_now(p.data)
+            # (rc17: from what is on the disk once its own writes are done, which must be what it had in memory)
+            was = json.dumps(p.data, sort_keys=True)
+            await flush_store(p.store.store)
             await p.async_load()
+            assert json.dumps(p.data, sort_keys=True) == was, f"seed {seed}: {trail}: on the disk"
             m.ops.clear()
         h.stuck = set()
         await settle(hass)

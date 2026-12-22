@@ -163,7 +163,7 @@ async function putback(fake, m) {
   const P = (fake._putback = fake._putback || new PutBack(fake));
   switch (m.type) {
     case 'functions_board/snapshot_plan': fake._admin(); return { steps: P.public(await P.plan(m.snapshot_id)) };
-    case 'functions_board/snapshot_apply': fake._admin(); if (fake.removed) throw HAError('not_set_up', 'Functions Board isn\'t set up'); return P.apply(m.snapshot_id, m.ticks);
+    case 'functions_board/snapshot_apply': fake._admin(); if (fake.removed) throw HAError('not_set_up', 'Functions Board isn\'t set up'); return Promise.resolve(P.apply(m.snapshot_id, m.ticks)).then((r) => (fake.engine && fake.engine.putback ? fake.engine.putback(r) || r : r));
     case 'functions_board/snapshot_check': fake._admin(); return { rows: await P.recheck(m.snapshot_id, m.rows || []) };
     default: return undefined;
   }
