@@ -632,6 +632,8 @@ export const versionsPart = {
         + (plan.yaml_differs.length ? `<div class="vymoves">${plan.yaml_differs.map((k) => btn({ kind: 'text', act: 'yaml-move', icon: 'mdi:file-move-outline', text: T('ym_offer', { name: raw(k) }), data: { id: liveOf(k), of: p.label } })).join('')}</div>` : '')
         + warn('vnr', [nr ? esc(T('ver_warn_nodered', { flows: (nr.flows || []).join(', ') })) : '', nr && nr.changed ? T('ver_warn_nodered_changed') : ''])
         + warn('vbp', [bps.length ? P('ver_warn_bp', bps.length, { list: names(bps) }) : ''])
+        // (0.38.0rc16) off in the version, and on first all the same: said before it is chosen
+        + warn('vbrief', [((plan.warn && plan.warn.brief) || []).length ? P('ver_p_brief', plan.warn.brief.length, { list: esc(plan.warn.brief.join(', ')) }) : ''])
         + (plan.value_left.length ? `<div class="hint vvalleft">${P('ver_p_value_left', plan.value_left.length, { list: names(plan.value_left) })}</div>` : '')
         + (plain.items.length ? `<h4>${T('ver_restore_changes_h')}</h4>${this._verDiffHtml(plain)}` : '')
         + ((plan.writeShared || []).length ? `<div class="dwarn vwshared"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_write_shared', { list: plan.writeShared.map((x) => nm(x.k) + ' (' + esc(this._verWhy(x.why)) + ')').join(', ') })}</span></div>` : '')

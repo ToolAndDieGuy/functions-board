@@ -37,7 +37,6 @@ KINDS = ("automation", "script", "scene", "helper", "entry", "label", "category"
 # what the list says of a copy (the copy itself is asked for by its id)
 META = ("id", "at", "by", "cause", "label", "kind", "key", "name", "size", "entity_id")
 
-
 def _size(record: dict[str, Any]) -> int:
     try:
         return len(json_bytes(record))
@@ -72,7 +71,8 @@ class KeptItems:
 
     def list(self, label: str | None = None) -> list[dict[str, Any]]:
         """What the list says of each copy (a function's, or all)."""
-        return [{k: r.get(k) for k in META} for r in self.items if label is None or r.get("label") == label]
+        # (rc16) part: made again, and not all of it: making it again does what is left
+        return [{**{k: r.get(k) for k in META}, "part": bool(r.get("made"))} for r in self.items if label is None or r.get("label") == label]
 
     def get(self, kid: str) -> dict[str, Any] | None:
         """One copy, whole."""

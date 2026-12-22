@@ -142,10 +142,17 @@ automation, not only the one being switched. Any other automation made again dur
 with the rest when the pause ends. Whose pause that is counts from before it is there: Home Assistant remembers the
 labels of one it deleted for a while and gives them back, so one a paused function had is that function's still.
 
+**Made again only in part.** If Home Assistant refuses a step on the way (its config, or its labels), an automation made
+off that way **stays off until it is finished**, whichever function it is in by then, through a restart, and whether or
+not the pause ends. The message says so. Trying again finishes it; so does putting the missing label on yourself; and
+turning it on yourself (or **Turn on** on the board) turns it on as it is. The Pause switch lists it under
+`not_switched` in the function it is in.
+
 **Off in a version, and `initial_state` true.** With no pause, such an automation is on for a moment each time Home
 Assistant loads it, as its own config says, before it is turned off; what triggers it in that moment runs it. That is
-so whenever a switch writes its config or makes it again, and when a copy of it is made again. The dry run lists them
-(`on_for_a_moment`). To have it never come on by itself, take `initial_state` out of its config.
+so whenever a switch writes its config, makes it again or enables it again, and when a copy of it is made again. One
+that was disabled comes up as it was then, so it may be on for a moment too. The dry run lists them
+(`on_for_a_moment`), and so does the board before you make a version active. To have it never come on by itself, take `initial_state` out of its config.
 
 A function can't be hidden from the board while it is paused. If one is hidden some other way, whoever holds its pause
 can still end it: the `resume` action takes a hidden function too.

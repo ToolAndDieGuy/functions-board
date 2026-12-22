@@ -20,6 +20,7 @@ import asyncio
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from . import engine
 from .const import PAUSE_KEYS
@@ -149,7 +150,13 @@ class PutBack:
         board.notify(self.hass, {"what": "putback", "snapshot": sid})
         if res.get("kept"):
             board.notify(self.hass, {"what": "kept"})
-        return {"rows": engine.result(steps, res), "notes": res["notes"]}
+        rows = engine.result(steps, res)
+        for r in rows:
+            # (rc16) one whose settings failed: that it is off till it has them, where it was made for a paused function
+            t = target.get(r["key"]) or {}
+            if board.switch is not None and r["kind"] == "entity" and r["state"] == "not" and t.get("platform") == "automation":
+                r["why"] = board.switch.stays_off(r["why"], er.async_get(self.hass).async_get_entity_id("automation", "automation", str(t.get("unique_id"))))
+        return {"rows": rows, "notes": res["notes"]}
 
     async def _still(self, st: dict[str, Any], names: dict[str, Any] | None = None) -> bool:
         """Is what this step writes over still what the plan read? And one found gone, gone still (no config under
