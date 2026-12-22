@@ -15999,7 +15999,7 @@
   "find": "                self.soon()  # a decision that waited",
   "replace": "                pass  # a decision that waited",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_paused_unavailable"
  },
  {
   "name": "rc11 pause: one Home Assistant loads on stays on (0.38.0rc11)",
@@ -16055,7 +16055,7 @@
   "find": "            if labels.async_get_label(f) is None or not self.data[\"holds\"][f]:",
   "replace": "            if not self.data[\"holds\"][f]:",
   "suite": "backend",
-  "expect": "test_deleting_a_function_ends_its_pause"
+  "expect": "test_a_hold_on_a_label_gone_meanwhile_is_let_go"
  },
  {
   "name": "rc11 pause: asked again for ever (0.38.0rc11)",
@@ -16111,7 +16111,7 @@
   "find": "                want[eid] = it[\"on\"]\n                if cur is None:",
   "replace": "                if cur is not None:\n                    want[eid] = it[\"on\"]\n                if cur is None:",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_a_version_decides_for_one_unavailable"
  },
  {
   "name": "rc11 switch: Go back while paused goes back to all off (0.38.0rc11)",
