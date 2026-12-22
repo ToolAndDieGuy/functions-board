@@ -216,8 +216,14 @@ async def test_keep_partial_restore(hass, tmp_path, monkeypatch):
     monkeypatch.setattr(h.gw, "action", refuse)
     r = await h.switch.restore_kept(kid)
     await hass.async_block_till_done()
-    assert any(row["state"] == "not" for row in r["rows"])
-    assert not r["ok"] and h.kept.get(kid), (r["ok"], h.kept.get(kid), h.reader.is_on(B))
+    # (rc18) all of it is made, so the copy has nothing left to give: that it is off is asked again by itself, and said
+    assert r["ok"] and [n["why"] for n in r["notes"]] == ["onoff_later"] and h.reader.is_on(B)
+    assert [(x["entity_id"], x["to"], x["again"]) for x in h.board.pause.unswitched(h.label)] == [(B, "off", True)]
+    monkeypatch.setattr(h.gw, "action", original)
+    for t in h.board.pause._tries.values():
+        t["due"] = 0
+    await h.board.pause._reconcile_alone()
+    assert not h.reader.is_on(B)
 
 
 async def test_last_label_restore(hass, tmp_path):

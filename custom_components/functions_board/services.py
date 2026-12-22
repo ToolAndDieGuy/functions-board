@@ -90,12 +90,12 @@ def function_of(hass: HomeAssistant, board: Any, asked: str, *, also: list[str] 
     raise ServiceValidationError(f'There is no function "{asked}"')
 
 
-def on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[dict[str, Any]] | None = None, called: dict[str, str] | None = None, whole: bool = False) -> dict[str, Any]:
+def on_and_off(board: Any, label: str, w: dict[str, Any], ons: dict[str, bool], again: list[dict[str, Any]] | None = None, called: dict[str, str] | None = None, finishes: list[str] | None = None) -> dict[str, Any]:
     """(rc11) A dry run's on and off, from the plan the switch is carried out with (pause.preview): what would be
     turned on and off now, what would wait for this function's Resume, and what another function's pause holds.
     ons: {entity id as it is now: on}; again: what would be made again (nothing is there yet: switching.would_decide).
     called (rc16): what to call each, by its entity id now: one of two of a name has its entity id beside it."""
-    pv = board.pause.preview(label, ons, attended=False, whole=whole)
+    pv = board.pause.preview(label, ons, attended=False, finishes=finishes or ())
 
     def name(x: str) -> str:
         return (called or {}).get(x) or board.reader.name_of(x)
@@ -222,7 +222,7 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
         # (rc3, C08) what the switch itself would refuse for besides the plan's own: the mode, and room for the
         # automatic save and for the copies of what it would delete
         no = await board.switch.preflight(label, plan, extra=data.get("not_in_version"), by=by, attended=False)
-        ons, again = await board.switch.would_decide(label, plan)
+        ons, again, finishes = await board.switch.would_decide(label, plan)
         brief = (await board.switch.load_risks(label, plan, False))["brief"]
         called = board.switch.callings(plan["names"], plan.get("moved"))
         refused = [board.switch.refusal_text(plan, plan["refuse"])] if plan["refuse"] else []
@@ -230,7 +230,7 @@ async def _switch_to(call: ServiceCall, board: Any, label: str, version: dict[st
             refused.append(str(no))
         return {
             **which,
-            "would": on_and_off(board, label, would(plan, called, data.get("not_in_version"), brief), ons, again, called, True),
+            "would": on_and_off(board, label, would(plan, called, data.get("not_in_version"), brief), ons, again, called, finishes),
             "auto_save": f'Auto-save {plan["auto_n"]}, before "{version["name"]}"' if plan.get("auto_n") else None,
             "refused": "; ".join(refused) or None,
             "nodered_flows": ((plan.get("warn") or {}).get("nodered") or {}).get("flows") or [],

@@ -12123,9 +12123,12 @@ test('0.38.0 Home health: Parked and kept lists every function\'s parked pieces 
   const rest = await until(() => el(page, (b) => { const x = b._$.page.querySelector('[data-act="kept-back"]'); return x && /Finish/.test(x.textContent) ? x.closest('.fbrow').textContent.replace(/\s+/g, ' ') : null; }), 8000).catch(() => null);
   check('0.38.0rc16 a copy made again in part lists what wasn\'t done with why, and that it stays off; its row says so and offers to finish it',
     /Make it again/.test(once) && /Back: made again in part/.test(res) && /Its name, icon, area and labels ?Not that label\. It stays off until it is finished/.test(res) && /The copy is kept/.test(res) && /made again in part/.test(rest || '') && /Finish making it/.test(rest || ''), { once, res, rest });
-  fake.engine = { restore: () => ({ ok: true, entity_id: 'automation.back', was: 'automation.back', rows: [], notes: [{ key: 'entity', why: 'kept_theirs', fields: ['name', 'labels'] }] }) };
+  fake.engine = { restore: () => ({ ok: true, entity_id: 'automation.back', was: 'automation.back', rows: [], notes: [{ key: 'entity', why: 'kept_theirs', fields: ['name', 'icon'] }] }) };
   await fbq(page, '.page [data-act="kept-back"]').click();
-  check('0.38.0rc16 ... and finishing it says what was changed on it since and left', await toastSaid(page, /left as it is: its name, its labels/), await el(page, (b) => b._$.toast && b._$.toast.textContent));
+  check('0.38.0rc16 ... and finishing it says what was changed on it since and left', await toastSaid(page, /left as it is: its name, its icon/), await el(page, (b) => b._$.toast && b._$.toast.textContent));
+  fake.engine = { restore: () => ({ ok: true, entity_id: 'automation.back', was: 'automation.back', rows: [], notes: [{ key: 'state', why: 'onoff_later', said: 'Not now' }] }) };
+  await fbq(page, '.page [data-act="kept-back"]').click();
+  check('0.38.0rc18 ... and one all made again that Home Assistant didn\'t switch says it is asked again', await toastSaid(page, /didn't turn it on or off as it was, so it is asked again/), await el(page, (b) => b._$.toast && b._$.toast.textContent));
   fake.engine = null;
   check('0.38.0 Parked and kept in Home health: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -12345,14 +12348,8 @@ test('0.38.0 Put back by the integration: its plan drawn, only the ticked steps 
     && !Object.keys(sent[0]).some((k) => /added_since/.test(k)) && Object.values(sent[0]).every((v) => typeof v === 'string' && v.length > 6), sent);
   check('0.38.0 changed since it was looked over: nothing done, and said', !!err && /changed since/i.test(err) && fake.autos[AID].alias === 'Renamed twice', { err, alias: fake.autos[AID].alias });
   check('0.38.0 ... the plan as it is now is shown, with its new fingerprints', !!mine(steps) && mine(steps).sig !== sent[0][mine(steps).key], { steps: mine(steps), sent });
-  // looked over again: it goes. (0.38.0rc17) All of it done, and one of them stays off for want of its label: said
-  fake.engine = { putback: (r) => { const x = (r.rows || []).find((y) => y.kind === 'automation'); if (x) x.why = 'It stays off until it is finished (it doesn\'t have the label Porch): try again, or turn it on yourself'; return r; } };
+  // looked over again: it goes
   await fbq(page, '.snapdlg [data-act="snap-go"]').click();
-  await fbq(page, '.modal .resdlg').waitFor({ timeout: 10000 }).catch(() => null);
-  const res = await el(page, (b) => { const m = b._$.modal.querySelector('.resdlg'); return m ? { text: m.textContent.replace(/\s+/g, ' '), secs: [...m.querySelectorAll('.fbsec')].map((x) => x.dataset.key) } : null; });
-  check('0.38.0rc17 all of it put back, and one that stays off for want of something else is said, with what, not passed over in a toast', !!res && res.secs.join() === 'res-done' && /it doesn't have the label Porch/.test(res.text), res);
-  await el(page, (b) => b._closeModal());
-  fake.engine = null;
   await until(async () => (fake.autos[AID].alias === was) || null, 10000).catch(() => null);
   check('0.38.0 looked over again and Go: put back', fake.autos[AID].alias === was && !!fake.autos.added_since_2, { alias: fake.autos[AID].alias });
   check('0.38.0 no errors (Put back by the integration)', page.logs.length === 0, page.logs);

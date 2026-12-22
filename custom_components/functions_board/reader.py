@@ -25,6 +25,7 @@ or flows change), a blueprint's own file, Node-RED flows, hand-written YAML.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 import json
 from typing import Any
@@ -43,6 +44,7 @@ from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.json import json_bytes
 from homeassistant.loader import async_get_integration
 
+from . import unfinished
 from .const import HELPER_COLLECTIONS, PAUSE_KEYS
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import ids_named, names_id
@@ -51,6 +53,8 @@ from .uses import Uses, read_uses
 
 CONFIG_DOMAINS = ("automation", "script", "scene")
 # an entity's settings a version keeps and puts back
+# how long a reading waits for one Home Assistant is loading again just now (it does so a moment after each save)
+RELOAD_SECONDS, RELOAD_STEP = 2.0, 0.05
 REG_FIELDS = ("name", "icon", "area_id", "categories", "labels", "hidden_by", "disabled_by", "aliases")
 
 
@@ -389,13 +393,17 @@ class Reader:
             return None
         return set(), False
 
-    def deleted_key(self, entity_id: str) -> str | None:
-        """(rc16) The id of the automation, script, scene or helper just deleted that had this entity id (None: it can't be told)."""
-        dom = entity_id.split(".", 1)[0]
+    def note(self, entity_id: str) -> dict[str, Any] | None:
+        """(rc18) What a loaded automation says of itself while it isn't finished (unfinished.read; None: it is)."""
         try:
-            return next((str(e.unique_id) for e in er.async_get(self.hass).deleted_entities.values() if e.entity_id == entity_id and e.platform in (dom, "homeassistant")), None)
-        except (AttributeError, TypeError):
+            return unfinished.read(getattr(self._running("automation", entity_id), "raw_config", None))
+        except Exception:  # noqa: BLE001 - not there to be read yet
             return None
+
+    def notes(self) -> dict[str, dict[str, Any]]:
+        """Every loaded automation that isn't finished: {entity id: what its note says}."""
+        comp = self.hass.data.get(DATA_INSTANCES, {}).get("automation")
+        return {e.entity_id: n for e in list(comp.entities if comp is not None else ()) if (n := self.note(e.entity_id)) is not None}
 
     async def filled(self, cfg: Any, dom: str = "automation") -> Any:
         """An automation's or script's config as Home Assistant runs it: one made from a blueprint filled in, by Home Assistant's
@@ -489,6 +497,7 @@ class Reader:
         if uses is None:
             uses = await reads.uses()
         items: dict[str, Any] = {}
+        waited = 0.0
         for k in members:
             if k.startswith("device:"):
                 continue
@@ -499,6 +508,10 @@ class Reader:
             item: dict[str, Any] | None = None
             if dom in ("automation", "script"):
                 cfg = await self.config_now(dom, k, reads)
+                while cfg is None and waited < RELOAD_SECONDS and (now := reg.async_get(k)) is not None and now.disabled_by is None:
+                    await asyncio.sleep(RELOAD_STEP)
+                    waited += RELOAD_STEP
+                    cfg = await self.config_now(dom, k, reads)
                 if cfg is None:
                     # (rc2, R15) one in the function that is on in the registry and isn't loaded wasn't read: no
                     # version is kept without it. One switched off and set up in YAML is kept as that (never written)

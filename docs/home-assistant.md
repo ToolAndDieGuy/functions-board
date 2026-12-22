@@ -144,11 +144,16 @@ labels of one it deleted for a while and gives them back, so one a paused functi
 
 **Made again only in part.** If Home Assistant refuses a step on the way (its config, or its labels), an automation made
 off that way **stays off until it is finished**, whichever function it is in by then, through a restart, and whether or
-not the pause ends. The message says so. Trying again finishes it; so does putting the missing label on yourself; and
-turning it on yourself (or **Turn on** on the board) turns it on as it is. Putting back its config alone doesn't: it
-still waits for the label it was made for, and the message names it. A version of any function that has it, made active
-whole, finishes it as that version has it. The Pause switch lists it under
-`not_switched` in the function it is in.
+not the pause ends. Its own config is saved last, so until then it says so itself: a note in its description, which you
+can read in Home Assistant, and `initial_state: false`. The note goes when it is finished.
+
+- Trying again finishes it, and so does a version of any function that has it, made active whole. Putting back its config
+  alone does so once it has the label it was made for; until then the message names the label.
+- Turning it on yourself (or **Turn on** on the board) turns it on as it is. Until it is finished, a restart of Home
+  Assistant has it off again.
+- To keep it as it is without finishing it, delete the note from its description and set its `initial_state` yourself.
+
+The Pause switch lists it under `not_switched` in the function it is in.
 
 **Off in a version, and `initial_state` true.** With no pause, such an automation is on for a moment each time Home
 Assistant loads it, as its own config says, before it is turned off; what triggers it in that moment runs it. That is

@@ -4,7 +4,7 @@
 import asyncio
 import pytest
 from homeassistant.helpers import entity_registry as er
-from custom_components.functions_board import kept, switching
+from custom_components.functions_board import kept, pause
 from custom_components.functions_board.gateway import Refused
 from fb_home import make_home, edit_auto, auto_cfg
 from test_entities import _home
@@ -331,14 +331,14 @@ async def test_a_copy_made_again_waits_for_its_entity_to_load(hass, tmp_path, mo
 
 
 async def test_a_copy_made_again_that_never_loads_keeps_its_copy(hass, tmp_path, monkeypatch):
-    """C03: never loaded within the wait: nothing is set on it, the copy stays with what was made noted, and trying
+    """C03: never loaded within the wait: it isn't given its own config, the copy stays, and trying
     again later does only what's left."""
     h = await make_home(hass, tmp_path)
     await edit_auto(h, "a2", initial_state=False)  # (saved once: the pretence below would confuse Home Assistant's own reload)
     await h.gw.action("automation", "turn_off", {"entity_id": B})
     kid = (await h.switch.delete_item(B, cause="item", label=h.label))["kept"]
     await hass.async_block_till_done()
-    monkeypatch.setattr(switching, "LAND_SECONDS", 0.2)
+    monkeypatch.setattr(pause, "BORN_SECONDS", 0.2)
     calls = []
     original = h.gw.action
 
@@ -349,7 +349,7 @@ async def test_a_copy_made_again_that_never_loads_keeps_its_copy(hass, tmp_path,
     monkeypatch.setattr(h.gw, "action", action)
     _late(monkeypatch, hass, B, None)
     r = await h.switch.restore_kept(kid)
-    assert not r["ok"] and not calls and h.kept.get(kid).get("made", {}).get("entity_id") == B, (r["rows"], calls)
+    assert not r["ok"] and not calls and h.kept.get(kid) and (await h.gw.config_stored("automation", "a2"))["initial_state"] is False, (r["rows"], calls)
     monkeypatch.undo()
     r = await h.switch.restore_kept(kid)
     assert r["ok"] and h.reader.is_on(B) is False and not h.kept.get(kid), r["rows"]

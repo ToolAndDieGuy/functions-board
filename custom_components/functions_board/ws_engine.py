@@ -249,7 +249,7 @@ async def ws_parked_delete(hass: HomeAssistant, connection: Any, msg: dict[str, 
 @engine_command({vol.Required("type"): "functions_board/kept", vol.Optional("label"): LABEL})
 async def ws_kept(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """What the engine deleted and kept: the list, and how much room is left."""
-    return {"kept": board.kept.list(msg.get("label")), "room": board.kept.room()}
+    return {"kept": board.switch.copies(msg.get("label")), "room": board.kept.room()}
 
 
 @engine_command({vol.Required("type"): "functions_board/kept_get", vol.Required("kept_id"): VID})

@@ -44,7 +44,7 @@ from homeassistant.helpers import (
     label_registry as lr,
 )
 
-from . import changes, engine
+from . import changes, engine, unfinished
 from .const import EXTRA_CHOICES, EXTRA_DELETE, EXTRA_LEAVE, EXTRA_PARK, HELPER_COLLECTIONS, PAUSE_KEYS
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import domain_of, identify, ids_named, live_id, names_id, platform_of
@@ -146,7 +146,6 @@ class Switch:
         labels page) has its parking label follow."""
         self.stop()
         self._unsubs.append(self.hass.bus.async_listen(lr.EVENT_LABEL_REGISTRY_UPDATED, self._on_label))
-        self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_entity))
 
     def stop(self) -> None:
         """Stop listening."""
@@ -159,13 +158,6 @@ class Switch:
         if event.data.get("action") != "update" or not isinstance(label, str) or versions is None or not versions.fn_of(label).get("park"):
             return
         self.hass.async_create_task(self.rename_parking(label), "functions_board parking label")
-
-    @callback
-    def _on_entity(self, event: Event) -> None:
-        """(rc17) Something deleted: a kept copy half made again as it has made nothing any more."""
-        eid = event.data.get("entity_id")
-        if event.data.get("action") == "remove" and isinstance(eid, str) and self.kept is not None:
-            self.hass.async_create_task(self.kept.unmade(domain_of(eid), self.reader.deleted_key(eid), eid), "functions_board kept copy")
 
     @property
     def versions(self) -> Any:
@@ -779,10 +771,10 @@ class Switch:
         """Each automation a version says is on or off: what a whole switch decides, and its dry run."""
         return [(k, it["on"]) for k, it in items.items() if isinstance(it, dict) and (it.get("dom") or domain_of(k)) == "automation" and isinstance(it.get("on"), bool) and k not in plan["ambiguous"]]
 
-    async def would_decide(self, label: str, plan: dict[str, Any]) -> tuple[dict[str, bool], list[dict[str, Any]]]:
+    async def would_decide(self, label: str, plan: dict[str, Any]) -> tuple[dict[str, bool], list[dict[str, Any]], list[str]]:
         """(rc11) For a dry run: {entity id as it is now: on} for every automation the version says, and those it
         would make again (nothing is there to look at yet): (rc15) {entity_id: the one it had, name, on, held_by: the
-        functions whose pause will hold it}."""
+        functions whose pause will hold it}; (rc18) and those not finished that this finishes: it has their own config."""
         version = await self.versions.async_get(label, plan["version"]["id"])
         items = ((version or {}).get("snapshot") or {}).get("items") or {}
         called = self.callings(plan["names"], plan.get("moved"))
@@ -791,7 +783,7 @@ class Switch:
         return {eid: on for eid, on in ons.items() if (e := reg.async_get(eid)) is not None and e.disabled_by is None}, [
             {"entity_id": k, "name": called[k], "on": on, "held_by": self.pauses.holders(str(items[k].get("id")), [label])}
             for k, on in self._says(items, plan) if k in plan["recreate"]
-        ]
+        ], [moved.get(k) or k for k, _on in self._says(items, plan) if unfinished.read(items[k].get("cfg")) is None]
 
     def callings(self, names: dict[str, Any], moved: dict[str, str] | None = None) -> dict[str, str]:
         """(rc15) What to call each piece of a switch: its name, with its entity id where another of them has the same
@@ -1283,7 +1275,7 @@ class Switch:
 
         steps = engine.plan(target, now)
         try:
-            res = await engine.apply(steps, self.gw, engine.Context(still=still, record=lambda s: self.reader.step_record(s, "version", by), joins=[label], off=[key for key, k in key_of.items() if (items.get(k) or {}).get("on") is False]))
+            res = await engine.apply(steps, self.gw, engine.Context(still=still, record=lambda s: self.reader.step_record(s, "version", by), joins=[label], off=[key for key, k in key_of.items() if (items.get(k) or {}).get("on") is False], later=True))
         except Unread as err:
             raise Refused("unreadable", str(err)) from err
         for f in res["failed"]:
@@ -1412,9 +1404,22 @@ class Switch:
                 if err.code in engine.FATAL:
                     raise
                 unjoined.add(k)
-                if meant.get(eid):
-                    self.pauses.asks(str(meant[eid][1]), [label])  # (rc17: one not finished waits for this label too)
                 fail("failed", k, why=self.stays_off(str(err), eid))
+        # (rc18) what was made off gets its own config last, now that it is in the function
+        for key, o in res["open"].items():
+            k = key_of.get(key, key)
+            if k in unjoined or barred(k):
+                res["wrote"].pop(key, None)
+                why.setdefault(k, "")
+                continue
+            try:
+                await self.gw.config_finish(o["dom"], o["key"], o["cfg"], joins=o["joins"] or [], off=o["off"])
+            except Refused as err:
+                if err.code in engine.FATAL:
+                    raise
+                res["wrote"].pop(key, None)
+                fail("failed", k, why=str(err))
+                why[k] = ""
         # who each is, read again before anything is switched: one made again and given its entity id back above is
         # there now, not under the id it was made with
         reg, reg_by = fresh()
@@ -1527,11 +1532,6 @@ class Switch:
                 fail("verify_missing" if ready == "timeout" else "moved_since", k, why="Home Assistant hadn't loaded it in time" if ready == "timeout" else "Another thing has its entity id now")
                 why[k] = ""
         reg, reg_by = fresh()
-        # (rc17) what the version has whole is finished, whoever began it
-        for k in dict.fromkeys([*plan["write"], *plan["recreate"], *plan["same"], *plan["rejoin"]]):
-            it = items.get(k) or {}
-            if (it.get("dom") or domain_of(k)) == "automation" and k not in why and k not in unjoined and (eid := id_now(k)) and eid in reg_by:
-                self.pauses.done(str(reg_by[eid]["unique_id"]))
         # (rc11) each automation the version says is on or off is a decision (pause.py): carried out now for what no
         # pause holds, waiting for the rest. Asked from the board, a person ends this function's pause first; another
         # function's pause still holds what it has
@@ -1553,7 +1553,7 @@ class Switch:
             ons[eid], key_at[eid] = on, k
         dec = await self.pauses.decided(label, ons, attended=attended, by=by, context=ctx)
         for eid in dec["failed"]:
-            fail("onoff_fail", key_at[eid], why=f"It isn't {'on' if ons[eid] else 'off'}")
+            fail("onoff_fail", key_at[eid], why=self.stays_off(f"It isn't {'on' if ons[eid] else 'off'}", eid))
         waits, elsewhere = list(dec["waits"]), dict(dec["elsewhere"])
         released = [k for k, _t in dec["released"]]
         # each setting's value, and each piece's registry settings
@@ -1843,18 +1843,17 @@ class Switch:
             if kind not in CONFIG_DOMAINS and kind != "helper":
                 raise Refused("manual", "A helper set up through a form can't be made again here: its settings are in the copy, to set it up again in Home Assistant")
             dom = item.get("dom") or kind
-            made = rec.get("made") if isinstance(rec.get("made"), dict) else None
-            if made is None and kind == "automation" and self.pauses.made_from(str(item.get("id"))) == kid:
-                # (rc15) cut short before what was made could be noted; (rc16) and known to be this copy's by what was
-                # written down before it was begun, never by what its config looks like
-                made = {"unique_id": str(item.get("id")), "settings": False}
+            # (rc18) an automation not finished says itself which copy it is made from, so nothing is noted of it here; of
+            # a script, a scene or a helper, what was made again only in part is noted on the copy
+            mine = kind == "automation" and ((unfinished.read(await self.reader.stored(dom, item.get("id"))) or {}).get("of") == kid)
+            made = {"unique_id": str(item.get("id")), "settings": False} if mine else rec.get("made") if kind != "automation" and isinstance(rec.get("made"), dict) else None
             # (rc15: by who it is; it may have been renamed since)
             again = next((e for e in self.reader.ents() if domain_of(e["entity_id"]) == dom and e["platform"] in (dom, "homeassistant") and str(e["unique_id"]) == str(made.get("unique_id"))), None) if made else None
             rows: list[dict[str, Any]] = []
             notes: list[Any] = []
             if made and again is not None:
                 # (rc2, R06) made again before, its state not: only what is left, on that same thing
-                now_id, ok = again["entity_id"], True
+                now_id = again["entity_id"]
                 left, theirs = await self._kept_left(rec, made, now_id, ids)
                 rows = [r for r in left if r["state"] != "done"]
                 ok = not rows
@@ -1882,7 +1881,7 @@ class Switch:
                 steps = engine.plan(target, now)
                 if dom == "automation":
                     # (rc14) said at once where it would come on into a pause: nothing is made, and the copy stays
-                    await self.pauses.may_load(str(item.get("id")), item.get("cfg"), (target.get(f"entity:{eid0}") or {}).get("labels") or [])
+                    await self.pauses.may_load(str(item.get("id")), item.get("cfg"), (target.get(f"entity:{eid0}") or {}).get("labels") or [], of=kid)
                 # (its settings go back on once it is made again, whether or not they differ from a new entity's)
                 res = await engine.apply(steps, self.gw, engine.Context(off=[key] if rec.get("on") is False else [], of=kid))
                 rows, notes = engine.result(steps, res), res["notes"]
@@ -1892,15 +1891,7 @@ class Switch:
                 ok = not res["failed"] and not res["held"] and now_id is not None
                 # (rc15) its settings too are noted done or not: trying again gives it those it didn't get
                 made = {"entity_id": now_id, "unique_id": str(uid), "settings": all(r["state"] == "done" for r in rows if r["kind"] == "entity")} if now_id is not None else None
-                if made and not made["settings"]:
-                    # (rc16) as it was left: what differs from this by the next try, someone changed
-                    made["seen"] = self._kept_seen(now_id)
-                    for r in rows:
-                        if r["state"] == "not" and dom == "automation":
-                            r["why"] = self.stays_off(r["why"], now_id)
             eid = rec.get("entity_id")
-            if ok and dom == "automation":
-                self.pauses.done(str((made or {}).get("unique_id")))
             if ok:
                 # (rc2, R06) its state, then read back: the copy goes only once all of it is as it was. One that
                 # couldn't be put back keeps the copy, with what was made noted, so trying again does only what's left
@@ -1928,7 +1919,10 @@ class Switch:
                         dec = await self.pauses.decided(rec.get("label") or "", {now_id: want_on}, attended=False, by=by, context=context)
                         held_off = now_id in dec["waits"]
                         if now_id in dec["failed"]:
-                            raise Refused("failed", dec["why"] or f"It isn't {'on' if want_on else 'off'}")
+                            # (rc18) all of it is made, and how it is to be is decided: it is asked again by itself, and
+                            # the Pause switch says so meanwhile. The copy has nothing left to give
+                            notes.append({"key": "state", "name": rec.get("name"), "why": "onoff_later", "said": dec["why"]})
+                            want_on = None
                 except Refused as err:
                     if err.code in engine.FATAL:
                         raise
@@ -1941,7 +1935,7 @@ class Switch:
                     await self.kept.drop(kid)
             # (rc13, an audit: M07) what was made is noted whichever step failed, its settings too: trying again then does
             # what's left on it. Not noted, it was refused as taken (a config) or made a second time (a helper)
-            if not ok and made:
+            if not ok and made and kind != "automation":
                 await self.kept.note(kid, made=made)
         if rec.get("label"):
             self._notify({"what": "parking", "label": rec["label"]})
@@ -1964,28 +1958,16 @@ class Switch:
         more = self.pauses.why_unfinished(entity_id) if entity_id else None
         return why if more is None or "stays off" in why else f"{why.rstrip('.')}. {more}" if why else more
 
-    def _kept_seen(self, entity_id: str) -> dict[str, Any]:
-        cur = self.reader.ent(entity_id) or {}
-        return {"name": cur.get("name"), "icon": cur.get("icon"), "area_id": cur.get("area_id"), "labels": sorted(cur.get("labels") or []), "categories": dict(cur.get("categories") or {})}
-
     @staticmethod
-    def _kept_merged(target: dict[str, Any], seen: dict[str, Any], cur: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
-        """(rc16) A copy's settings onto what is there now, where a first try didn't get to them (seen: as that try left
-        it): each goes back unless someone changed it since, and theirs stays. Labels one by one, and a category by its
-        scope. → (what to set, [what was left as theirs])"""
-        out, theirs = dict(target), []
-        for f in ("name", "icon", "area_id"):
-            if (cur.get(f) or None) not in ((seen.get(f) or None), (target.get(f) or None)):
-                out[f] = cur.get(f)
-                theirs.append(f)
-        now, was, want = set(cur.get("labels") or []), set(seen.get("labels") or []), set(target.get("labels") or [])
-        out["labels"] = sorted((now | (want - was)) - (was - want))
-        if (now - was - want) or (was & want) - now:
-            theirs.append("labels")
-        nc, sc, tc = cur.get("categories") or {}, seen.get("categories") or {}, target.get("categories") or {}
-        cats = {s: (tc.get(s) if nc.get(s) == sc.get(s) else nc.get(s)) for s in {*nc, *sc, *tc}}
-        out["categories"] = {s: c for s, c in cats.items() if c is not None}
-        if any(nc.get(s) not in (sc.get(s), tc.get(s)) for s in cats):
+    def _kept_merged(target: dict[str, Any], cur: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+        """(rc16) A copy's settings onto what a first try made without them: each goes back, but where it has another by
+        now, someone gave it that, and theirs stays (labels: both). → (what to set, [what was left as theirs])"""
+        out = dict(target)
+        theirs = [f for f in ("name", "icon", "area_id") if cur.get(f) and cur.get(f) != target.get(f)]
+        out.update({f: cur.get(f) for f in theirs})
+        out["labels"] = sorted({*(cur.get("labels") or []), *(target.get("labels") or [])})
+        out["categories"] = {**(target.get("categories") or {}), **(cur.get("categories") or {})}
+        if any(c != (target.get("categories") or {}).get(s) for s, c in (cur.get("categories") or {}).items()):
             theirs.append("categories")
         return out, theirs
 
@@ -1999,19 +1981,30 @@ class Switch:
         if kind in CONFIG_DOMAINS:
             there = await self.reader.stored(kind, uid)
             if not same(there, item.get("cfg")):
-                if not isinstance(there, dict) or self.pauses.made_from(uid) != rec["id"] or not same({**(item.get("cfg") or {}), "initial_state": False}, there):
+                note = unfinished.read(there) or {}
+                if note.get("of") != rec["id"] or not same(unfinished.marked(item.get("cfg") or {}, rec["id"], note["needs"]), there):
                     raise Refused("changed", "It was made again from this copy, and its config was changed since, so the copy wasn't put over it. The copy is kept")
                 steps += engine.plan({rec["key"]: item}, {rec["key"]: {**item, "cfg": there}})
         target: dict[str, Any] = {}
         if made.get("settings") is False and (target := self._kept_settings(rec, ids, now_id)) and (cur := self.reader.ent(now_id)) is not None:
             key = f"entity:{now_id}"
-            target[key], theirs = self._kept_merged(target[key], made.get("seen") or {}, cur)
+            target[key], theirs = self._kept_merged(target[key], cur)
             steps += engine.plan(target, {key: {f: cur.get(f) for f in ENTITY_KEPT}})
         if not steps:
             return [], theirs
-        # (the labels it is given are what it still needs, whatever becomes of this go)
-        joins = (target.get(f"entity:{now_id}") or {}).get("labels") if made.get("settings") is False else []
-        return engine.result(steps, await engine.apply(steps, self.gw, engine.Context(joins=list(joins or []), of=rec["id"]))), theirs
+        return engine.result(steps, await engine.apply(steps, self.gw, engine.Context(off=[rec["key"]] if rec.get("on") is False else [], of=rec["id"]))), theirs
+
+    def copies(self, label: str | None = None) -> list[dict[str, Any]]:
+        """The kept copies, as listed. part (rc16): made again, and not all of it, so making it again does what is left:
+        (rc18) an automation there now says it is this copy's; of any other kind, it was noted, and is there still."""
+        open_ = {n["of"] for n in self.reader.notes().values()}
+        ents = {(domain_of(e["entity_id"]), str(e["unique_id"])) for e in self.reader.ents()}
+
+        def part(r: dict[str, Any]) -> bool:
+            made = r.get("made")
+            return r["id"] in open_ or (r["kind"] != "automation" and isinstance(made, dict) and ((r.get("item") or {}).get("dom") or r["kind"], str(made.get("unique_id"))) in ents)
+
+        return [{**x, "part": part(self.kept.get(x["id"]) or x)} for x in self.kept.list(label)]
 
     # ---------- afterwards
 
