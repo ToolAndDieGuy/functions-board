@@ -1,24 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-
-- **An automation made again only in part says so itself.** Its own config is now saved last, and until then it has a
-  note in its description, which you can read in Home Assistant, that it isn't finished and stays off. Before, the
-  integration kept that in a record of its own. So a kept copy is never taken for another automation made since under the
-  same ID, also when that happened with the integration turned off, or when what was made was deleted or renamed
-  unheard; and nothing wanted of the old one turns the new one on.
-- A label put on by hand no longer finishes such an automation by itself: try again, or turn it on yourself.
-- A copy that is all made again goes even when Home Assistant didn't turn the automation on or off as it was: that is
-  asked again by itself, and said.
-
-### Fixed
-
-- Reading a function (its versions, a save) in the moment Home Assistant loads one of its automations again waits for it,
-  instead of saying it isn't loaded.
-
-## 0.38.0rc17 (2026-12-22)
+## 0.38.0rc18 (2026-12-22)
 
 ### Added
 
@@ -108,6 +90,14 @@
 
 ### Changed
 
+- **An automation made again only in part says so itself.** Its own config is now saved last, and until then it has a
+  note in its description, which you can read in Home Assistant, that it isn't finished and stays off. Before, the
+  integration kept that in a record of its own. So a kept copy is never taken for another automation made since under the
+  same ID, also when that happened with the integration turned off, or when what was made was deleted or renamed
+  unheard; and nothing wanted of the old one turns the new one on.
+- A label put on by hand no longer finishes such an automation by itself: try again, or turn it on yourself.
+- A copy that is all made again goes even when Home Assistant didn't turn the automation on or off as it was: that is
+  asked again by itself, and said.
 - The integration's options say plainly what a switch that stops partway leaves, and what turning the devices off does
   to dashboards and automations that use them.
 - **Nothing the integration puts back comes on during a pause.** An automation whose config says to come on
@@ -228,6 +218,8 @@
 
 ### Fixed
 
+- Reading a function (its versions, a save) in the moment Home Assistant loads one of its automations again waits for it,
+  instead of saying it isn't loaded.
 - **An automation made again in part keeps waiting for its function.** Putting back its config alone, or a retry that
   failed, could make the board forget which function it was meant for, and it could run while that function was paused.
   A result says what it still waits for, also when everything you asked for was done.
