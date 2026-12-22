@@ -254,6 +254,9 @@ export class FunctionsBoard extends HTMLElement {
     }
     // (0.37.1, a third review: 02) a message's Undo: this step, only while it is the last change; otherwise nothing is
     // undone (it undid whatever was last, another change altogether) and that is said
+    // (0.38.0rc20) ... and the Undo button of a message about the change just made: the step on top as the message
+    // is made, so it never undoes a change that came after (some thirty messages called _undo(), whatever was last)
+    _undoLast() { const step = this._undoStack[this._undoStack.length - 1]; return () => this._undoThis(step); }
     _undoThis(step) {
       if (step && this._undoStack[this._undoStack.length - 1] === step) return this._undo();
       this._toast(T('undo_not_last'));
@@ -273,7 +276,7 @@ export class FunctionsBoard extends HTMLElement {
         this._recs.delete(rec);
         rec.lost = rec.step({ label: this._data.ui.current || null, text: T('undo_unfinished') });
         this._history(rec.lost);
-        this._toast(T('undo_unfinished_said'), [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(T('undo_unfinished_said'), [{ text: T('undo'), fn: this._undoLast() }]);
       }
       if (this._recs.size) this._clock.after('rec-sweep', REC_IDLE_MS, () => this._recSweep());
     }
@@ -2932,7 +2935,7 @@ export class FunctionsBoard extends HTMLElement {
       return this._placeSoon(() => {
         this._place(); this._render(); this._fit(); this._save();
         this._layoutStep(label, before, want === 'down' ? T('flow_top_to_bottom') : T('flow_left_to_right'));
-        this._toast(kept ? P('flow_switched_kept', kept) : T('flow_switched'), [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(kept ? P('flow_switched_kept', kept) : T('flow_switched'), [{ text: T('undo'), fn: this._undoLast() }]);
       });
     }
 
@@ -3275,7 +3278,7 @@ export class FunctionsBoard extends HTMLElement {
               // still watched once it's in its own tab: closing the drawer no longer ends the watch
               const w = this._dw.state.edKey && this._ew.get(this._dw.state.edKey);
               if (w) { w.external = true; w.closing = false; }
-              window.open(this._dw.state.url, '_blank');
+              window.open(this._dw.state.url, '_blank', 'noopener');
             }
           },
           'back': () => { this._openDebug({ keep: true }); },
@@ -3516,7 +3519,7 @@ export class FunctionsBoard extends HTMLElement {
           let err = null;
           try { await rec.service('automation', on ? 'turn_on' : 'turn_off', {}, { entity_id: n.key }); } catch (e) { err = e; }
           const kept = this._keep(rec, { label, text: on ? T('toggle_step_on', { name: n.name }) : T('toggle_step_off', { name: n.name }) });
-          if (err) this._toast(T('toggle_err', { name: n.name, e: errText(err) }), kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined);
+          if (err) this._toast(T('toggle_err', { name: n.name, e: errText(err) }), kept ? [{ text: T('undo'), fn: this._undoLast() }] : undefined);
         }
         return;
       }
@@ -3526,7 +3529,7 @@ export class FunctionsBoard extends HTMLElement {
           try {
             await this._label(n.key, label, false, false, rec);
             this._keep(rec, { label, text });
-            this._toast(T('removed_from_it_still_exists', { name: n.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
+            this._toast(T('removed_from_it_still_exists', { name: n.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: this._undoLast() }]);
             this._select(null);
           } catch (e) { this._keep(rec, { label, text }); this._toast(T('could_not_remove', { message: errText(e) })); }
         });
@@ -3537,7 +3540,7 @@ export class FunctionsBoard extends HTMLElement {
         try {
           await this._label(n.key, label, true, true, rec);
           this._keep(rec, { label, text });
-          this._toast(T('added_to_3', { name: n.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
+          this._toast(T('added_to_3', { name: n.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: this._undoLast() }]);
         } catch (e) { this._keep(rec, { label, text }); this._toast(T('could_not_add_3', { name: n.name, noLabelWhy: this._noLabelWhy(n.key, e) })); }
       }
     }
@@ -4597,7 +4600,7 @@ export class FunctionsBoard extends HTMLElement {
       // (it deleted another automation), and an Undo that put nothing back says so and stays
       this._itemsStep(done, label, T('delete', { name: p.name }));
       this._store.changed('cfg:');
-      this._toast(T('deleted_2', { name: p.name }), p.undo ? [{ text: T('undo'), fn: () => this._undo() }] : []);
+      this._toast(T('deleted_2', { name: p.name }), p.undo ? [{ text: T('undo'), fn: this._undoLast() }] : []);
     }
     // (0.37.1b6, one undo path) one change set: the items (the item engine's own step: what it deletes is kept and put
     // back by the restore engine), the label taken off everything that has it, the categories with what is filed under
@@ -4638,7 +4641,7 @@ export class FunctionsBoard extends HTMLElement {
         // (0.37.2, R6) no answer came, and whether the label went couldn't be read: its step is kept with the rest
         kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome' ? T('delete', { name }) : T('fn_del_items_step', { count: P('n_items', items.length), name }) });
         if (kept) this._store.changed('cfg:');
-        this._toast(items.length ? T('fn_del_part', { count: P('n_items', items.length), name, e: errText(e) }) : T('could_not_delete_2', { message: errText(e) }), items.some((p) => p.undo) ? [{ text: T('undo'), fn: () => this._undo() }] : []);
+        this._toast(items.length ? T('fn_del_part', { count: P('n_items', items.length), name, e: errText(e) }) : T('could_not_delete_2', { message: errText(e) }), items.some((p) => p.undo) ? [{ text: T('undo'), fn: this._undoLast() }] : []);
         return;
       }
       // 3. the categories (Home Assistant un-files whatever is still in them)
@@ -4692,7 +4695,7 @@ export class FunctionsBoard extends HTMLElement {
       // (0.37.0) deleted from a page (Home's column), the page stays; with no functions left there is no Home
       if (this._page && this._data.functions.length) { if (this._model && this._model.label === label) { this._model = null; this._clearWorld(); } this._pageSync(); }
       else if (this._data.ui.current) this._open(this._data.ui.current); else { this._leavePage(); this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
-      this._toast([T('deleted', { name, extra: items.length ? T('and', { count: P('n_items', items.length) }) : '' }), catErrs.length ? T('fn_del_cats_left', { list: catErrs.join('; ') }) : '', d.snapSaid || ''].filter(Boolean).join(' '), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast([T('deleted', { name, extra: items.length ? T('and', { count: P('n_items', items.length) }) : '' }), catErrs.length ? T('fn_del_cats_left', { list: catErrs.join('; ') }) : '', d.snapSaid || ''].filter(Boolean).join(' '), [{ text: T('undo'), fn: this._undoLast() }]);
     }
 
     /* ---------- types ---------- */

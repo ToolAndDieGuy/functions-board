@@ -109,9 +109,11 @@ export function analyze(cfg, isScript, known) {
       }
     }
     if (mode === 'action') {
-      const svc = typeof node.action === 'string' ? node.action : typeof node.service === 'string' ? node.service : null;
+      // (0.38.0rc20) the older spellings Home Assistant still takes in YAML: service_template for the action, and
+      // data_template beside data (what they name was on no arrow, in no problem and in no Where used)
+      const svc = [node.action, node.service, node.service_template].find((x) => typeof x === 'string') || null;
       if (svc && TPL_RE.test(svc)) {
-        const t = node.target || {}, data = node.data || {}, ex = t && typeof t.exclude === 'object' ? t.exclude : null;
+        const t = node.target || {}, data = actData(node), ex = t && typeof t.exclude === 'object' ? t.exclude : null;
         const outerDom = sdom, outerAct = act;
         sdom = null; act = node;
         scan(svc, 'condition');
@@ -131,7 +133,7 @@ export function analyze(cfg, isScript, known) {
       }
       if (svc && svc.includes('.') && !TPL_RE.test(svc)) {
         const i = svc.indexOf('.'), d = svc.slice(0, i), s = svc.slice(i + 1);
-        const t = node.target || {}, data = node.data || {}, role = d === 'script' ? 'call' : 'action', ex = t && typeof t.exclude === 'object' ? t.exclude : null;
+        const t = node.target || {}, data = actData(node), role = d === 'script' ? 'call' : 'action', ex = t && typeof t.exclude === 'object' ? t.exclude : null;
         const outerDom = sdom, outerAct = act;
         sdom = d; act = node;
         let hit = false;
@@ -937,6 +939,12 @@ export const ACT_LISTS = ['then', 'else', 'sequence', 'default', 'parallel'];
 // the places in an automation or script config that name one box directly. Each has the path to its node, the
 // field that names the box, and whether removing it drops the whole node (it names nothing else) or only the box
 // from a list. A box named only inside a template, or through an area, isn't here: that takes the editor.
+// an action's data, with what the older spelling holds beside it (data wins where both name a key)
+function actData(node) {
+  const d = node.data && typeof node.data === 'object' ? node.data : null, old = node.data_template && typeof node.data_template === 'object' ? node.data_template : null;
+  return old ? Object.assign({}, old, d || {}) : node.data || {};
+}
+
 export function refsTo(cfg, isScript, key) {
   const out = [], plainEnt = EXACT_RE.test(key);
   const pre = TGT_RE.test(key) ? key.slice(0, key.indexOf(':')) : null, tgtField = pre && { area: 'area_id', floor: 'floor_id', label: 'label_id' }[pre];
@@ -946,7 +954,12 @@ export function refsTo(cfg, isScript, key) {
   const others = (node, skip) => {
     let n = 0;
     [[node, 'entity_id'], [node, 'device_id'], [node.target, 'entity_id'], [node.target, 'device_id'], [node.target, 'area_id'], [node.target, 'floor_id'], [node.target, 'label_id'], [node.data, 'entity_id']]
-      .forEach(([o, f]) => { if (o && o[f] != null && o[f] !== 'all' && o[f] !== 'none') n += toList(o[f]).filter((x) => !(o === skip[0] && f === skip[1] && x === id)).length; });
+      .forEach(([o, f]) => {
+        // (0.38.0rc20) the same thing named in two of the node's places (entity_id and target.entity_id) is one
+        // target, not two: counted as another, both places were emptied and the step left aiming at nothing
+        const same = f === skip[1] || (f === 'entity_id' && skip[1] === 'entity_id');
+        if (o && o[f] != null && o[f] !== 'all' && o[f] !== 'none') n += toList(o[f]).filter((x) => !(same && x === id)).length;
+      });
     return n;
   };
   const look = (node, path, kind) => {
@@ -967,7 +980,10 @@ export function refsTo(cfg, isScript, key) {
     } else if (key.startsWith('svc:') && kind === 'action' && (node.action || node.service) === key.slice(4)) return [{ path, mode: 'node', kind }];
     else if (key.startsWith('mqtt:') && kind === 'trigger' && (node.trigger || node.platform) === 'mqtt' && trigFlat(node).topic === key.slice(5)) return [{ path, mode: 'node', kind }];
     else if (key.startsWith('nact:') && kind === 'trigger' && node.event_data && Object.values(node.event_data).includes(key.slice(5))) return [{ path, mode: 'node', kind }];
-    return found.map(({ o, f, rel }) => ({ path, kind, field: rel, item: id, mode: toList(o[f]).length === 1 && !others(node, [o, f]) ? 'node' : 'drop' }));
+    const refs = found.map(({ o, f, rel }) => ({ path, kind, field: rel, item: id, mode: toList(o[f]).length === 1 && !others(node, [o, f]) ? 'node' : 'drop' }));
+    // (rc20: the node goes once, however many of its places named the thing)
+    const whole = refs.find((r) => r.mode === 'node');
+    return whole ? [whole] : refs;
   };
   const walkActs = (list, path) => toList(list).forEach((a, i) => {
     if (!a || typeof a !== 'object') return;
@@ -977,6 +993,8 @@ export function refsTo(cfg, isScript, key) {
     if (Array.isArray(a.conditions) && typeof a.condition === 'string') walkConds(a.conditions, p.concat(['conditions']));
     ACT_LISTS.forEach((k) => { if (a[k] != null) walkActs(a[k], p.concat([k])); });
     if (a.if != null) walkConds(a.if, p.concat(['if']));
+    // (0.38.0rc20) the triggers a wait listens for
+    if (a.wait_for_trigger != null) toList(a.wait_for_trigger).forEach((t, j) => { if (t && typeof t === 'object') out.push(...look(t, p.concat(Array.isArray(a.wait_for_trigger) ? ['wait_for_trigger', j] : ['wait_for_trigger']), 'trigger')); });
     toList(a.choose).forEach((o, j) => { if (o && typeof o === 'object') { const q = p.concat(Array.isArray(a.choose) ? ['choose', j] : ['choose']); if (o.conditions != null) walkConds(o.conditions, q.concat(['conditions'])); if (o.sequence != null) walkActs(o.sequence, q.concat(['sequence'])); } });
     if (a.repeat && typeof a.repeat === 'object') {
       if (a.repeat.sequence != null) walkActs(a.repeat.sequence, p.concat(['repeat', 'sequence']));
@@ -988,6 +1006,8 @@ export function refsTo(cfg, isScript, key) {
     const p = path.concat(Array.isArray(list) ? [i] : []);
     out.push(...look(c, p, 'condition'));
     if (c.conditions != null) walkConds(c.conditions, p.concat(['conditions']));
+    // (0.38.0rc20) and the short way of writing them: { and: [...] }, { or: [...] }, { not: [...] }
+    ['and', 'or', 'not'].forEach((k) => { if (c[k] != null && typeof c[k] === 'object') walkConds(c[k], p.concat([k])); });
   });
   if (isScript) walkActs(cfg.sequence, ['sequence']);
   else {

@@ -143,7 +143,7 @@ export const homePart = {
       this._renderList();
       const extra = r.done.length - 1;
       this._toast(extra > 0 ? T('loose_added_with', { name: this._nameOf(id), fn: this._fnName(label), n: P('loose_with_n', extra) }) : T('added_to_2', { nameOf: this._nameOf(id), fnName: this._fnName(label) }),
-        [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
+        [{ text: T('undo'), fn: this._undoLast() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
     },
     _homeLooseShow(k) { if (this._loose) { this._loose[k] = !this._loose[k]; this._pageRefresh(); } },
     _renderHome() {

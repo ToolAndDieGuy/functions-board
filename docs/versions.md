@@ -38,7 +38,7 @@ It doesn't keep what the function is **doing**: a counter's count, a running tim
 flip. Those belong to the moment, not to the version. Nor does it keep a blueprint's own file, Node-RED flows, or
 YAML you wrote by hand (see [below](#a-piece-set-up-in-yaml)).
 
-Saving one changes nothing in Home Assistant. Versions are kept by the integration (at most 50 per function), shared
+Saving one changes nothing in Home Assistant. Versions are kept by the integration (at most 30 that you saved per function, and beside them 50 automatic saves), shared
 between administrators. The integration reads the function itself, inside Home Assistant, so a version is the same
 whether it is saved from the board or by Home Assistant.
 
@@ -87,8 +87,10 @@ disk before it says saved; a rename or a new description is on the disk before i
 
 **Automatic saves.** Before a version is made active, what's there is saved by itself if it isn't a saved version
 already, as "Auto-save 3, before "Winter"": numbered per function (a number is never used twice), named for the
-version it was saved before, and marked **saved on the way**. They are versions like any other, counted with the rest toward a function's
-50; when there is no room for a new automatic save, the oldest automatic ones give way to it.
+version it was saved before, and marked **saved on the way**. They are versions like any other, with a limit of
+their own: a function keeps 50 of them, and when there is no room for a new one the oldest give way to it. They
+take no room from the 30 versions you can save yourself, and your saves take none from them. (Saving over an
+automatic save makes it one of yours.)
 
 **Going back to an older board.** A version saved by 0.38.0 or later holds more than an older board reads (scenes,
 values, names). Versions saved before stay as they are; one saved since may not open on a release before 0.38.0.

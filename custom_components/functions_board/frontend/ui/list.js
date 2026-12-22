@@ -115,7 +115,7 @@ export const listPart = {
       if (!r.done.length) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why || '' })); return; }
       await this._loadRegistries();
       this._pidx = null;
-      this._toast(T('added_to_4', { fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('added_to_4', { fnName: this._fnName(label) }), [{ text: T('undo'), fn: this._undoLast() }]);
       this._findGo(key, label);
     },
 

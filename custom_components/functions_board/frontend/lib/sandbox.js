@@ -1844,18 +1844,23 @@ export class Sandbox {
       const s = String(v).trim();
       if (s === '*') return () => true;
       const m = /^\/(\d+)$/.exec(s);
-      if (m) return (n) => n % (+m[1]) === 0;
+      // (0.38.0rc20) every 0 is never (Home Assistant refuses it): said as that, not asked of every second
+      if (m) return +m[1] > 0 ? (n) => n % (+m[1]) === 0 : null;
       return (n) => n === +s;
     };
     let { hours: h, minutes: mi, seconds: s } = t;
     if (mi == null && h != null) mi = 0;
     if (s == null && mi != null) s = 0;
     const H = f(h, '*'), M = f(mi, '*'), S = f(s, '*');
+    if (!H || !M || !S) return null;
+    // (rc20) a pattern comes round within a day (25 hours when the clocks go back); one that hasn't by two days
+    // never will (an hour of 25, a minute of 60), and isn't looked for through 200,000 more hours
+    const until = from + 49 * 3600000;
     // second by second as time passes, each read on the home's clock, as Home Assistant's time pattern matches it: a time
     // of day the clocks skip when they go forward never comes, and one they repeat when they go back comes twice
     // (0.16.2: 0.14 counted on the clock's face, so the hour that repeats in autumn went by without a run)
     let u = Math.floor(from / 1000) * 1000 + 1000;
-    for (let i = 0; i < 200000; i++, u += 1000) {
+    for (let i = 0; i < 200000 && u <= until; i++, u += 1000) {
       const p = tzParts(u, this.tz);
       if (!H(p.h)) { u += (3599 - p.mi * 60 - p.s) * 1000; continue; }
       if (!M(p.mi)) { u += (59 - p.s) * 1000; continue; }
@@ -2290,17 +2295,25 @@ export class Sandbox {
   _mark(a, branch) { const x = this.cres.get(a) || {}; x[branch] = true; this.cres.set(a, x); }
   async _repeat(r, run) {
     const outer = run.vars.repeat;
+    // (0.38.0rc20) every pass counts toward the sandbox's limit, and a run cancelled stops between passes: a repeat
+    // whose steps are none, or all switched off, counted nothing, so one that never ends (while: a condition that
+    // stays true) went round for ever without ever handing back, and the page with it
+    const pass = async () => {
+      this._step();
+      if (run.cancelled) throw SBX_CANCEL;
+      await this._nest(r.sequence, run);
+    };
     const body = async (i, item) => {
       run.vars.repeat = Object.assign({ index: i + 1, first: i === 0 }, item !== undefined ? { item } : {});
-      await this._nest(r.sequence, run);
+      await pass();
     };
     try {
       if (r.count != null) {
         const n = parseInt(await this._render(r.count, run), 10) || 0;
-        for (let i = 0; i < n; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === n - 1 }; await this._nest(r.sequence, run); }
+        for (let i = 0; i < n; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === n - 1 }; await pass(); }
       } else if (r.for_each != null) {
         const items = toList(await this._render(r.for_each, run));
-        for (let i = 0; i < items.length; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === items.length - 1, item: items[i] }; await this._nest(r.sequence, run); }
+        for (let i = 0; i < items.length; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === items.length - 1, item: items[i] }; await pass(); }
       } else if (r.while != null) {
         for (let i = 0; ; i++) { run.vars.repeat = { index: i + 1, first: i === 0 }; if (!(await this._conds(r.while, run)).ok) break; await body(i); }
       } else if (r.until != null) {
@@ -2780,6 +2793,21 @@ export function sbxRewrite(t) {
       if (/^[a-z_]+$/.test(v)) return `fb_domain('${v}')`;
       return m;
     });
+    // (0.38.0rc20) states.light['kitchen'] → fb_obj('light.kitchen'); states.light[x] → fb_obj('light.' ~ (x)). Read
+    // as the whole domain (the next line), these indexed a list with a name and gave nothing
+    s = s.replace(/(?<![\w.])states\.([a-z_]+)\s*\[\s*\x01Q(\d+)\x02\s*\]/g, (m, d, idx) => (/^[a-z0-9_]+$/.test(lits[+idx].val) ? `fb_obj('${d}.${lits[+idx].val}')` : m));
+    {
+      const dsub = /(?<![\w.])states\.([a-z_]+)\s*\[/g;
+      let out = '', from = 0, m0;
+      while ((m0 = dsub.exec(s))) {
+        let depth = 1, j = dsub.lastIndex;
+        for (; j < s.length && depth; j++) { const ch = s[j]; if (ch === '[') depth++; else if (ch === ']') depth--; }
+        if (depth) break;
+        out += s.slice(from, m0.index) + `fb_obj('${m0[1]}.' ~ (` + s.slice(dsub.lastIndex, j - 1) + '))';
+        from = j; dsub.lastIndex = j;
+      }
+      s = out + s.slice(from);
+    }
     s = s.replace(/(?<![\w.])states\.([a-z_]+)(?![\w.(])/g, (m, d) => `fb_domain('${d}')`);
     // calls: is_state( → fb_is_state(
     s = s.replace(new RegExp('(?<![\\w.])(' + SBX_FNS.join('|') + ')\\s*\\(', 'g'), (m, f) => `fb_${f}(`);

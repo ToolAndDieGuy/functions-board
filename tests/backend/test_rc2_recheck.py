@@ -379,11 +379,11 @@ async def test_dry_run_no_room_for_the_auto_save(hass, tmp_path, monkeypatch):
     await edit_auto(h, "a1", mode="queued")
     await h.switch.save(h.label, "Summer")
     await edit_auto(h, "a1", mode="parallel")
-    monkeypatch.setattr(versions_mod, "MAX_VERSIONS", 2)
+    monkeypatch.setattr(versions_mod, "MAX_AUTO_VERSIONS", 0)
     p = await service(hass, dry_run=True)
-    with pytest.raises(Exception, match="Delete a version"):
+    with pytest.raises(Exception, match="Delete one"):
         await service(hass)
-    assert p["refused"] and "Delete a version" in p["refused"] and auto_cfg(hass, A)["mode"] == "parallel", p["refused"]
+    assert p["refused"] and "Delete one" in p["refused"] and auto_cfg(hass, A)["mode"] == "parallel", p["refused"]
 
 
 async def test_a_plain_member_left_out_is_said(hass, tmp_path, monkeypatch):

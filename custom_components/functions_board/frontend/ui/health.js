@@ -410,7 +410,9 @@ export const healthPart = {
         const tt = templateTriggers(x.cfg);
         if (!tt.templates.length) return;
         const w = (watch.autos || {})[x.id] || {}, ran = Date.parse((st.attributes && st.attributes.last_triggered) || '') || null;
-        const it = { key: 'trigger|' + x.id, kind: 'trigger', id: x.id, created: made(x.id), first: ms(w.first), reset: ms(w.reset), last: Math.max(ms(w.fired) || 0, tt.only && ran ? ran : 0) || null, recorded: true, sig: tplSig(tt.templates), template: tt.templates[0], more: tt.templates.length - 1, mark: w.sig || null };
+        const it = { key: 'trigger|' + x.id, kind: 'trigger', id: x.id, created: made(x.id), first: ms(w.first), reset: ms(w.reset), last: Math.max(ms(w.fired) || 0, tt.only && ran ? ran : 0) || null, recorded: true, sig: tplSig(tt.templates), template: tt.templates[0], more: tt.templates.length - 1, mark: w.sig || null,
+          // (0.38.0rc20) the stretches it was turned off (still off: until now), which count as unwatched for it
+          offs: (w.offs || []).map((g) => [ms(g[0]), ms(g[1])]).concat(w.off_at ? [[ms(w.off_at), now]] : []) };
         if (!tt.only && ran && ran >= from && !(it.last && it.last >= from)) need.push(it);
         items.push(it);
       });

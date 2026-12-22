@@ -1622,4 +1622,19 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   // (27) an output with no rows starts unknown, not as it is today
   const h4 = sbxHistory({}, { inputs: [], outputs: ['light.out'], autos: [], from: 100000, to: 120000 });
   check('0.37.1 a third review (27): an output the recorder has nothing on starts unknown in the replay (it kept how it is today)', h4.start['light.out'] && h4.start['light.out'].state === 'unknown', h4.start);
+  // ---- 0.38.0rc20 (an outside audit): repeats with nothing in them, the subscript form by domain, patterns that never come
+  {
+    const sb = make({ 'input_boolean.flag': S('on'), 'counter.n': S('0') }, {
+      'automation.spin': { triggers: [{ trigger: 'event', event_type: 'spin' }], actions: [
+        { repeat: { while: [{ condition: 'state', entity_id: 'input_boolean.flag', state: 'on' }], sequence: [{ action: 'counter.increment', target: { entity_id: 'counter.n' }, enabled: false }] } },
+      ] },
+    });
+    await sb.start();
+    const done = await Promise.race([sb.userEvent('spin').then(() => 'ended'), new Promise((r) => setTimeout(() => r('hung'), 8000))]);
+    check('0.38.0rc20 a repeat whose steps are all switched off, under a condition that stays true, is stopped at the sandbox\'s limit (it went round for ever and the page with it)', done === 'ended' && sb.halted === true, { done, halted: sb.halted });
+    const rw = (t) => { const o = sbxRewrite(t); return typeof o === 'string' ? o : o.text; };
+    check('0.38.0rc20 states.light[\'kitchen\'] and states.sensor[x] read one entity, not the whole domain indexed by a name', rw("{{ states.light['kitchen'].state }}") === "{{ fb_obj('light.kitchen').state }}" && rw('{{ states.sensor[room].state }}') === "{{ fb_obj('sensor.' ~ (room)).state }}" && rw('{{ states.light | count }}') === "{{ fb_domain('light') | count }}", [rw("{{ states.light['kitchen'].state }}"), rw('{{ states.sensor[room].state }}')]);
+    const t0 = Date.now(), never = [sb._patternNext({ minutes: '/0' }, at('20:00')), sb._patternNext({ hours: '25' }, at('20:00')), sb._patternNext({ minutes: '60' }, at('20:00'))];
+    check('0.38.0rc20 a time pattern that never comes (every 0, an hour of 25) is none, found at once', never.every((x) => x === null) && Date.now() - t0 < 1500 && sb._patternNext({ minutes: '/15' }, at('20:00')) === at('20:15'), { never, ms: Date.now() - t0 });
+  }
 })();

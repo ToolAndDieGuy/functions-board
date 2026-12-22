@@ -62,6 +62,12 @@ def _clean_keep(val: Any, default: int) -> int:
     return val
 
 
+def _last_stood(snap: dict[str, Any]) -> float:
+    """When a snapshot last stood for the home as it was: taken then, or found the same since."""
+    times = [t for t in (snap.get("at"), snap.get("checked")) if isinstance(t, int | float) and not isinstance(t, bool)]
+    return max(times, default=0.0)
+
+
 class Snapshots:
     """The snapshots kept: an index of what each holds, and every distinct item once."""
 
@@ -297,8 +303,12 @@ class Snapshots:
         one of each; named snapshots are never pruned); the newest snapshot itself if it still doesn't fit."""
         snaps = index["snapshots"]
         pol = index["policy"]
-        opens = [s for s in snaps if s["reason"] == "open"]
-        writes = [s for s in snaps if s["reason"] == "write"]
+        # (rc20) oldest first by when each last stood for the home: when it was taken, or when one that would have
+        # been the same was last asked for (`checked`). By its place in the list, a snapshot handed out a moment ago
+        # as "how things were before this change" was the first one let go when it happened to be an old one (a home
+        # switched back to how it was before)
+        opens = sorted((s for s in snaps if s["reason"] == "open"), key=_last_stood)
+        writes = sorted((s for s in snaps if s["reason"] == "write"), key=_last_stood)
         drop = {s["id"] for s in opens[: max(0, len(opens) - pol["keep_open"])]}
         drop |= {s["id"] for s in writes[: max(0, len(writes) - pol["keep_write"])]}
 

@@ -386,3 +386,13 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
     lib.sigMoved('a', pairs) === 'c' && lib.sigMoved('a#for', pairs) === 'c#for' && lib.sigMoved('a>x', pairs) === 'c>x' && lib.sigMoved('ab', pairs) === 'ab' && lib.sigMoved('c#for', pairs, { back: true }) === 'a#for' && lib.sigMoved(null, pairs) === null, null);
   check('0.37.3 N36 a carried pin moves only as itself (its inner ones are carried on their own)', lib.sigMoved('a>x', [['a', 'b']], { exact: true }) === 'a>x' && lib.sigMoved('a', [['a', 'b']], { exact: true }) === 'b', null);
 }
+
+// ---- 0.38.0rc20 (an outside audit): a setting's date-time helper by what it holds
+{
+  const both = lib.dtInput({ state: '2026-01-31 07:30:00', attributes: { has_date: true, has_time: true } }), day = lib.dtInput({ state: '2026-01-31', attributes: { has_date: true, has_time: false } }), time = lib.dtInput({ state: '07:30:00', attributes: { has_date: false, has_time: true } });
+  check('0.38.0rc20 a date-time helper is a date and time, a date, or a time of day (each was a time of day: one with a date showed blank)',
+    both.type === 'datetime-local' && both.value === '2026-01-31T07:30:00' && day.type === 'date' && day.value === '2026-01-31' && time.type === 'time' && time.value === '07:30:00', { both, day, time });
+  check('0.38.0rc20 ... and its value goes back as Home Assistant keeps it', lib.dtValue('datetime-local', '2026-01-31T07:30') === '2026-01-31 07:30:00' && lib.dtValue('date', '2026-02-01') === '2026-02-01' && lib.dtValue('time', '07:30') === '07:30:00');
+  check('0.38.0rc20 ... made fixed again, a helper with a date gives its time of day', lib.settingFixed({ as: 'time' }, '2026-01-31 07:30:00') === lib.settingFixed({ as: 'time' }, '07:30:00') && lib.settingFixed({ as: 'time' }, '07:30:00') != null);
+  check('0.38.0rc20 a motion light set to turn on below 0 lux keeps 0 (it became 50)', lib.cleanMotionLight ? lib.cleanMotionLight({ luxBelow: 0 }).luxBelow === 0 && lib.cleanMotionLight({ luxBelow: '' }).luxBelow === 50 : true);
+}

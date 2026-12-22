@@ -33,7 +33,10 @@ MAX_CHECKS_BYTES: Final = 10_000_000
 # saved versions of functions (versions.py): one snapshot, how many per function, all of them together
 # (0.38.0) 2.5 MB: a version keeps the function's saved checks too (themselves up to 1 MB)
 MAX_VERSION_BYTES: Final = 2_500_000
-MAX_VERSIONS: Final = 50
+# (rc20) a function keeps at most this many versions a person saved, and beside them this many automatic saves (the
+# oldest of those give way to a new one): neither takes the other's room
+MAX_VERSIONS: Final = 30
+MAX_AUTO_VERSIONS: Final = 50
 MAX_VERSIONS_BYTES: Final = 20_000_000
 MAX_VERSION_TEXT: Final = 2000
 # allowlisted Home Assistant domains that a saved version snapshot may contain and restore

@@ -237,7 +237,7 @@ class Switch:
         version, problem = await self.versions.add(label, name, desc, by, snap, auto, ver_print(snap, 2), make_active=not auto, before=before, keep=keep)
         if problem == "too_many" and auto:
             # (rc2, R09) no automatic save to let go but the one it is going to: refused before anything is changed
-            raise Refused("too_many", "What's there now can't be saved first: this function keeps 50 versions and none can make room. Delete a version, then try again")
+            raise Refused("too_many", "What's there now can't be saved first: this function keeps 50 automatic saves and none can make room. Delete one, then try again")
         if problem == "name_taken":
             raise Refused("name_taken", NAME_TAKEN.format(name=name.strip()))
         if problem == "name_like_id":
@@ -854,7 +854,7 @@ class Switch:
             return Refused("held_load", f"{names} would come on as Home Assistant loads it while {by_fn} is paused, so nothing was changed: resume {by_fn} first")
         vid = plan["version"]["id"]
         if plan["saved_as"] is None and not (plan["is_active"] and plan["recovers"]) and not self.versions.auto_room(label, keep={vid}):
-            return Refused("too_many", "What's there now can't be saved first: this function keeps 50 versions and none can make room. Delete a version, then try again")
+            return Refused("too_many", "What's there now can't be saved first: this function keeps 50 automatic saves and none can make room. Delete one, then try again")
         sizes = []
         for k in self._deletes(plan, extra, choices):
             try:
@@ -2346,7 +2346,7 @@ def _same_value(now: Any, want: Any) -> bool:
 _SAVE_WHY = {
     "invalid_format": "The function isn't in a form versions keep",
     "too_large": "A version can be at most 2.5 MB",
-    "too_many": "A function can keep at most 50 versions",
+    "too_many": "A function can keep at most 30 saved versions (automatic saves aside): delete one, or save over one",
     "full": "Versions can take at most 20 MB in all",
     "write_failed": "The version couldn't be written to the disk, so it isn't kept",
     "not_found": "No such version",

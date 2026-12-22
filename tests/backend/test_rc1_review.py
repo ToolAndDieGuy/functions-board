@@ -337,13 +337,13 @@ async def test_failed_previous_pointer(hass, tmp_path, monkeypatch):
     assert not r["made_active"] or r.get("warning") or h.versions.fn_of(h.label).get("prev"), r
 
 
-async def test_auto_save_target_retention(hass, tmp_path):
+async def test_auto_save_target_retention(hass, tmp_path, monkeypatch):
     from custom_components.functions_board import versions
 
     h = await make_home(hass, tmp_path)
     first = await h.switch.save(h.label, "Winter")
-    for i in range(versions.MAX_VERSIONS - 2):
-        await h.switch.save(h.label, f"Named {i}")
+    # (rc20: automatic saves have a limit of their own; one of them here, so the only one is the destination)
+    monkeypatch.setattr(versions, "MAX_AUTO_VERSIONS", 1)
     await edit_auto(h, "a1", mode="queued")
     r = await h.switch.apply(h.label, first["id"], attended=False)
     prev = r["back"]["id"]
@@ -351,7 +351,7 @@ async def test_auto_save_target_retention(hass, tmp_path):
     await edit_auto(h, "a1", mode="restart")
     # (rc2: no room but the destination itself: refused before anything is written, the home and the destination
     # as they were)
-    with pytest.raises(Refused, match="Delete a version"):
+    with pytest.raises(Refused, match="Delete one"):
         await h.switch.go_back(h.label)
     assert auto_cfg(hass, A)["mode"] == "restart" and await h.versions.async_get(h.label, prev)
 

@@ -505,9 +505,10 @@ export const versionsPart = {
 
     // ---- making a version active (Full manager, 0.38.0): the integration plans it from what is there now, a person
     // reviews the plan, and the integration carries it out as reviewed and reads it back (switching.py)
-    async _verRestore(id) {
+    // (of: the function it is a version of, when that may not be the one open: a message's Undo)
+    async _verRestore(id, of) {
       if (!this._full()) { this._toast(T('ver_restore_full')); return; }
-      const label = this._data.ui.current, m = this._$.modal;
+      const label = of || this._data.ui.current, m = this._$.modal;
       m.hidden = false;
       m.innerHTML = `${dialogOpen({ help: 'versions#making-a-version-active', title: `${T('ver_restore_h0')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
       const box = m.firstElementChild;
@@ -732,7 +733,7 @@ export const versionsPart = {
         // (rc11) what another function's pause holds stays off until that one's Resume
         Object.keys(res.elsewhere || {}).length ? [T('on_held_elsewhere', { names: Object.keys(res.elsewhere).map((id) => this._nameOf(id)).join(', '), by: [...new Set(Object.values(res.elsewhere))].join(', ') })] : []);
       const list = failed.slice(0, 3).map((r) => (r.why ? r.name + ': ' + r.why : r.name)).join('; ');
-      const undo = back ? [{ text: T('undo'), fn: () => this._verRestore(back.id) }] : [];
+      const undo = back ? [{ text: T('undo'), fn: () => this._verRestore(back.id, label) }] : [];
       this._toast([res.ok ? T('ver_restored', { name }) + (more.filter(Boolean).length || snapSaid ? '.' : '') : T('ver_restored_part', { name, n: failed.length, list }) + ' ' + T('ver_not_active')].concat(more, [snapSaid]).filter(Boolean).join(' '), undo);
       // (0.37.1) in part: all of it as a list to read, copy and check again (the toast names three and goes)
       if (!res.ok) {

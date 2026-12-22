@@ -74,8 +74,9 @@ reviews it:
   What's shared with another function, or used outside this one, only leaves the function.
 - **What's there now is saved first** as `Auto-save N, before "name"` when it isn't a saved version already (which
   automations are on and the saved checks count: one turned off by hand since, or a check changed, is saved first),
-  and a snapshot of the whole home is taken first, so either can bring it back. A function that keeps 50 versions
-  with no automatic one to let go (the one it's going to is never let go) is refused: delete a version first.
+  and a snapshot of the whole home is taken first, so either can bring it back. A function that keeps 50 automatic
+  saves with none to let go (the one it's going to is never let go) is refused: delete one first. The versions you
+  saved yourself don't count toward those 50.
 - A device it uses that is gone, whose replacement was picked on the board, is replaced each time without asking
   again.
 - If something still fails part way, Home Assistant shows an error naming what wasn't done, and the Changes event

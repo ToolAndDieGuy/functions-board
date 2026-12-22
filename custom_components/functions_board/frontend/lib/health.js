@@ -148,8 +148,11 @@ export function findRunIssues(traces, idOf) {
     const skipped = runs.filter((r) => r.script_execution === 'failed_single' || r.script_execution === 'failed_max_runs').length;
     if (skipped) out.push({ kind: 'skipped', id, n: skipped, of: runs.length });
     if (runs.length >= BUSY_RUNS) {
-      const secs = (Date.parse(last.timestamp.start) - Date.parse(runs[runs.length - 1].timestamp.start)) / 1000;
-      if (secs <= BUSY_SECS) out.push({ kind: 'busy', id, n: runs.length, secs: Math.max(1, Math.round(secs)), at: last.timestamp.start });
+      // (0.38.0rc20) the newest BUSY_RUNS of them: measured to the oldest run kept, an automation keeping more traces
+      // than that never looked busy
+      const secs = (Date.parse(last.timestamp.start) - Date.parse(runs[BUSY_RUNS - 1].timestamp.start)) / 1000;
+      const n = runs.filter((r) => (Date.parse(last.timestamp.start) - Date.parse(r.timestamp.start)) / 1000 <= BUSY_SECS).length;
+      if (secs <= BUSY_SECS) out.push({ kind: 'busy', id, n, secs: Math.max(1, Math.round(secs)), at: last.timestamp.start });
     }
   });
   const rank = { error: 0, skipped: 1, busy: 2 };

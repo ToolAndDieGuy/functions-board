@@ -39,7 +39,7 @@ export const functionsPart = {
         const u = await this._label(id, c.label, true, true, rec);
         w.cat = u.cat;
         this._keep(rec, { label: c.label, text: T('add_to_6', { id, fnName: this._fnName(c.label) }) });
-        this._toast(T('added_to_5', { fnName: this._fnName(c.label), id }), [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(T('added_to_5', { fnName: this._fnName(c.label), id }), [{ text: T('undo'), fn: this._undoLast() }]);
       } catch (e) { this._keep(rec, { label: c.label, text: T('add_to_6', { id, fnName: this._fnName(c.label) }) }); this._toast(T('created_but_could_not_label', { id })); }
     },
     // Home Assistant's automation and script editors write the labels, category and area from their save
@@ -265,7 +265,7 @@ export const functionsPart = {
       if (this._page && this._data.functions.length) { if (this._model && this._model.label === label) { this._model = null; this._clearWorld(); } this._pageSync(); }
       else if (this._data.ui.current) this._open(this._data.ui.current);
       else { this._leavePage(); this._renderHeader(); this._setEmpty(); }
-      this._toast(T('hid_its_label_and_items', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('hid_its_label_and_items', { name }), [{ text: T('undo'), fn: this._undoLast() }]);
     },
     async _deleteItemDialog(id) {
       if (!this._full()) return;

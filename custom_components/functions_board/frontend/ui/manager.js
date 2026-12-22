@@ -182,7 +182,7 @@ export const managerPart = {
       if (!r.done.length) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why })); return; }
       this._mgr.left = this._mgr.left.filter((x) => x !== id);
       this._renderManager();
-      this._toast(T('added_to_2', { nameOf: this._nameOf(id), fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
+      this._toast(T('added_to_2', { nameOf: this._nameOf(id), fnName: this._fnName(label) }), [{ text: T('undo'), fn: this._undoLast() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
     },
     async _leftNew(id) {
       const g = this._mgr, base = this._suggestName([id]);
@@ -194,7 +194,7 @@ export const managerPart = {
         await this._loadRegistries();
         this._renderList();
         this._renderManager();
-        this._toast(T('created', { name }), [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._open(r.label); } }]);
+        this._toast(T('created', { name }), [{ text: T('undo'), fn: this._undoLast() }, { text: T('go_there'), fn: () => { this._open(r.label); } }]);
       } catch (e) { this._toast(T('could_not_create', { message: errText(e) })); }
     },
     _candHTML(c, i) {
@@ -382,7 +382,7 @@ export const managerPart = {
       this._renderManager();
       if (!r) return;
       if (!r.done.length) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why })); return; }
-      this._toast(T('added_to', { count: P('n_items', r.done.length), fnName: this._fnName(to), extra: r.skipped.length ? T('skipped', { count: P('n_items', r.skipped.length), why: r.skipped[0].why }) : '' }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('added_to', { count: P('n_items', r.done.length), fnName: this._fnName(to), extra: r.skipped.length ? T('skipped', { count: P('n_items', r.skipped.length), why: r.skipped[0].why }) : '' }), [{ text: T('undo'), fn: this._undoLast() }]);
       if (this._data.ui.current === to) this._open(to, true);
     },
     _pickIcon(members) {
@@ -436,7 +436,7 @@ export const managerPart = {
         const msg = (done.length === 1 ? T('imported_2', { names: names[0] }) : T('imported', { count: P('n_functions', done.length) }))
           + (skipped.length ? T('skipped', { count: P('n_pieces', skipped.length), why: skipped[0].why }) : '')
           + (failed.length ? T('failed', { failed: failed.join(', ') }) : '');
-        this._toast(msg, [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(msg, [{ text: T('undo'), fn: this._undoLast() }]);
         if (!this._model) this._open(done[0]);
         else if (done.includes(this._data.ui.current)) this._open(this._data.ui.current, true);
       }
@@ -459,7 +459,7 @@ export const managerPart = {
       const rec = this._rec();
       rec.note({ now: async () => ids.every((l) => this._data.functions.includes(l)), before: false, after: true, undo: async () => ids.forEach((l) => this._takeOff(l)), redo: async () => { ids.forEach((l) => { if (!this._data.functions.includes(l)) this._data.functions.push(l); }); this._save(); } });
       this._keep(rec, { label: null, text: T('add_as_functions', { count: P('n_labels', ids.length) }) });
-      this._toast(T('added', { count: P('n_functions', ids.length) }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('added', { count: P('n_functions', ids.length) }), [{ text: T('undo'), fn: this._undoLast() }]);
       if (!this._model) this._open(ids[0]);
     },
 
@@ -561,7 +561,7 @@ export const managerPart = {
       const here = label === this._data.ui.current && !!this._model;
       const msg = T('added_to', { count: P('n_items', res.done.length), fnName: this._fnName(label), extra: res.skipped.length ? T('skipped', { count: P('n_items', res.skipped.length), why: res.skipped[0].why }) : '' });
       const acts = [];
-      if (res.done.length) acts.push({ text: T('undo'), fn: () => this._undo() });
+      if (res.done.length) acts.push({ text: T('undo'), fn: this._undoLast() });
       if (here) { this._pageToBoard(); await this._open(label, true); } else await this._open(label);
       this._toast(msg, acts);
     },

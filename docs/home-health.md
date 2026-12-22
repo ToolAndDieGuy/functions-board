@@ -153,8 +153,12 @@ Where it comes from:
   hours (Home Assistant was off, or the integration wasn't set up) is a gap. A week or a month with more than a tenth
   of it in gaps isn't counted as watched, so nothing is said about it from what the integration kept; a row says how
   much of its window wasn't watched ("not watched for 2 days of it").
-- **An edited template starts again.** When the board sees that a template changed since it last looked (or an
-  automation was turned on again after being off), its week and month start again from then.
+- **An edited template starts again.** When the board sees that a template changed since it last looked, its week
+  and month start again from then.
+- **Time an automation was off isn't counted against it.** While it was off (turned off by hand, or with its
+  function paused), nobody was listening for its template, so that time counts as not watched, as the time Home
+  Assistant was down does. A function paused for a few hours now and then is still listed; one off for more than a
+  tenth of the week or month makes no claim for it.
 - The recorder's week counts only when the recorder has the sensor from the week's start. If it only has the last few
   days (it was set up recently, or the sensor is excluded), it doesn't count.
 - A template counts only once it has existed for the whole week or month, and only as far back as something has been

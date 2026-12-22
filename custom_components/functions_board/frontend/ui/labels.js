@@ -345,10 +345,10 @@ export const labelsPart = {
         const refresh = async () => { this._store.changed('reg'); await this._ha.quiet(this._loadRegistries(), 'reading the registries again after a label change is undone or redone'); if (this._lm) this._lmDraw(); };
         const stepText = ok ? text : T('lm_part_step', { text });
         this._keep(rec, { label: null, text: stepText, onUndo: refresh, onRedo: refresh });
-        if (ok) this._toast([text, snapSaid].filter(Boolean).join(' '), [{ text: T('undo'), fn: () => this._undo() }]);
+        if (ok) this._toast([text, snapSaid].filter(Boolean).join(' '), [{ text: T('undo'), fn: this._undoLast() }]);
         else {
           if (this._lm === g) g.err = T('lm_part', { text, done, n, err });
-          this._toast(T('lm_part', { text, done, n, err }), [{ text: T('lm_undo_done'), fn: () => this._undo() }]);
+          this._toast(T('lm_part', { text, done, n, err }), [{ text: T('lm_undo_done'), fn: this._undoLast() }]);
         }
       }
       this._store.changed('reg');
@@ -426,7 +426,7 @@ export const labelsPart = {
       const rec = this._rec();
       rec.note({ now: async () => this._data.functions.includes(lid), before: false, after: true, undo: async () => this._takeOff(lid), redo: async () => { if (!this._data.functions.includes(lid)) this._data.functions.push(lid); this._save(); } });
       this._keep(rec, { label: null, text: T('add_as_functions', { count: P('n_labels', 1) }) });
-      this._toast(T('lm_fn_made', { name: this._lmName(lid) }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('lm_fn_made', { name: this._lmName(lid) }), [{ text: T('undo'), fn: this._undoLast() }]);
       if (this._lm) this._lmDraw();
     },
     _lmFnOpen(lid) {

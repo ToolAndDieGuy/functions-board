@@ -61,8 +61,11 @@ const VALUE_DOMAINS = ['input_number', 'input_datetime'];
 export function valueForm(dom, x) {
   if (x == null || x === '') return x ?? null;
   if (dom === 'input_number') { const n = Number(x); return Number.isFinite(n) ? n : x; }
-  const t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(x).trim());
-  return t ? [t[1], t[2], t[3] || '00'].map((y) => y.padStart(2, '0')).join(':') : x;
+  // (0.38.0rc20) a helper with a date: '2026-01-31 07:05' and '2026-01-31T07:05:00' are one moment
+  const s = String(x).trim(), d = /^(\d{4}-\d\d-\d\d)(?:[T ](.+))?$/.exec(s);
+  const time = (v) => { const t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(v); return t ? [t[1], t[2], t[3] || '00'].map((y) => y.padStart(2, '0')).join(':') : null; };
+  if (d) return d[2] == null ? d[1] : time(d[2]) ? d[1] + ' ' + time(d[2]) : x;
+  return time(s) || x;
 }
 const labelLook = (l) => (l ? Object.fromEntries(LABEL_FIELDS.map((k) => [k, l[k] ?? null])) : 'gone');
 
@@ -641,7 +644,10 @@ export class Recorder {
     const set = async (x) => {
       const id = await at(TARGET_WAIT_MS);
       if (!id) throw gone(who);
-      return dom === 'input_datetime' ? this.w.service('input_datetime', 'set_datetime', { entity_id: id, time: x })
+      // (0.38.0rc20) as the helper holds it: a date and a time, a date, or a time of day (Home Assistant refuses a
+      // time alone for one that has a date)
+      const key = /^\d{4}-\d\d-\d\d[T ]/.test(String(x)) ? 'datetime' : /^\d{4}-\d\d-\d\d$/.test(String(x)) ? 'date' : 'time';
+      return dom === 'input_datetime' ? this.w.service('input_datetime', 'set_datetime', { entity_id: id, [key]: x })
         : this.w.service('input_number', 'set_value', { entity_id: id, value: +x });
     };
     const before = stateOf(eid);
