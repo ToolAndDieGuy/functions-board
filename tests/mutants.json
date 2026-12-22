@@ -16788,8 +16788,8 @@
  {
   "name": "rc15 a second save that fails does not say what is there (0.38.0rc15)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "f\"It was made, turned off, and stays off until it is finished: its own config isn't saved yet. {err}\"",
-  "replace": "str(err)",
+  "find": "                    raise\n        except Refused as err:\n            raise Refused(err.code, f\"It was made, turned off, and stays off until it is finished: its own config isn't saved yet. {err}\"",
+  "replace": "                    raise\n        except Refused as err:\n            raise Refused(err.code, str(err)",
   "suite": "backend",
   "expect": "test_a_second_save_that_fails_is_finished_by_trying_again"
  },
@@ -16844,7 +16844,7 @@
  {
   "name": "rc16 the labels it was made for are not waited for (0.38.0rc16)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "if joins is None and (names := self.loads.lacks(key, there[\"needs\"])):",
+  "find": "if joins is None and (names := self.loads.lacks(key, (unfinished.read(first) or {}).get(\"needs\", []))):",
   "replace": "if False and (names := []):",
   "suite": "backend",
   "expect": "test_its_config_alone_put_back_it_still_waits_for_its_label"
@@ -16988,7 +16988,7 @@
  {
   "name": "rc17 a version that has it whole leaves it unfinished (0.38.0rc17)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                await self.gw.config_finish(o[\"dom\"], o[\"key\"], o[\"cfg\"], joins=o[\"joins\"] or [], off=o[\"off\"])\n",
+  "find": "                await self.gw.config_finish(o[\"dom\"], o[\"key\"], o[\"cfg\"], o[\"first\"], joins=o[\"joins\"] or [], off=o[\"off\"])\n",
   "replace": "                pass\n",
   "suite": "backend",
   "expect": "test_whoever_has_all_of_it_finishes_it"
@@ -17004,8 +17004,8 @@
  {
   "name": "rc18 one not finished does not say so (0.38.0rc18)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "first = unfinished.marked(cfg, of, joins or ())",
-  "replace": "first = {**cfg, \"initial_state\": False}",
+  "find": "first = {**unfinished.marked(cfg, of, joins or ()), \"id\": str(key)}",
+  "replace": "first = {**cfg, \"initial_state\": False, \"id\": str(key)}",
   "suite": "backend",
   "expect": "test_it_says_so_in_home_assistant_and_no_more_once_finished"
  },
@@ -17028,8 +17028,8 @@
  {
   "name": "rc18 what someone changed between the two saves is gone over (0.38.0rc18)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "        if there is None:\n            raise Refused(\"changed\"",
-  "replace": "        if there is None and False:\n            raise Refused(\"changed\"",
+  "find": "        if not same(await self.config_stored(dom, key), first):\n            raise Refused(\"changed\"",
+  "replace": "        if False:\n            raise Refused(\"changed\"",
   "suite": "backend",
   "expect": "test_changed_while_it_is_being_finished_it_is_left"
  },
@@ -17100,8 +17100,8 @@
  {
   "name": "rc18 all made again and not switched, the copy stays (0.38.0rc18)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                            notes.append({\"key\": \"state\"",
-  "replace": "                            raise Refused(\"failed\", \"x\")\n                            notes.append({\"key\": \"state\"",
+  "find": "                if not ok and dom == \"automation\":\n",
+  "replace": "                if False:\n",
   "suite": "backend",
   "expect": "test_keep_partial_restore"
  },
@@ -17121,5 +17121,21 @@
   "replace": "while False and waited < RELOAD_SECONDS",
   "suite": "backend",
   "expect": "test_a_reading_waits_for_one_being_loaded_again"
+ },
+ {
+  "name": "rc19 an edit that left the note in is written over (0.38.0rc19)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        if not same(await self.config_stored(dom, key), first):\n            raise Refused(\"changed\"",
+  "replace": "        if unfinished.read(await self.config_stored(dom, key)) is None:\n            raise Refused(\"changed\"",
+  "suite": "backend",
+  "expect": "test_an_edit_while_it_is_made_again_stays"
+ },
+ {
+  "name": "rc19 what a deletion ends comes back with a restart (0.38.0rc19)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            self._save()  # (rc19: at once",
+  "replace": "            pass  # (rc19: at once",
+  "suite": "backend",
+  "expect": "test_what_a_deletion_ends_is_over_on_the_disk"
  }
 ]

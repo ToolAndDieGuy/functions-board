@@ -170,5 +170,3 @@ async def test_an_old_copy_never_claims_the_one_made_after(hass, tmp_path, monke
         await h.switch.restore_kept(kid)
     await soon(h)
     assert not h.reader.is_on(eid) and not states and not seen and h.kept.get(kid)
-
-

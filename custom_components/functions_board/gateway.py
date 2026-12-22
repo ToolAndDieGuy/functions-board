@@ -370,46 +370,50 @@ class Gateway:
             raise Refused("failed", f"The {dom} configs couldn't be read: {err}") from err
         return out
 
-    async def config_save(self, dom: str, key: str, cfg: dict[str, Any], *, joins: Iterable[str] | None = None, off: bool = False, of: str | None = None) -> bool:
+    async def config_save(self, dom: str, key: str, cfg: dict[str, Any], *, joins: Iterable[str] | None = None, off: bool = False, of: str | None = None) -> dict[str, Any] | None:
         """Save a config under its id, as Home Assistant's editor does: checked, written, and that item reloaded.
         joins (rc14): the labels an automation saved with it is about to be given (None: nothing is said of them); off:
         it is to be off; of (rc16): the kept copy it is made from. One a pause holds is never loaded turned on: refused
         where its config says to come on, and one made anew is made off first, with a note that it isn't finished
-        (unfinished.py). → True (rc18): that is how it is now, and once it has its labels `config_finish` gives it this
-        config."""
+        (unfinished.py). → (rc18) how one made off is kept now: once it has its labels, `config_finish` is given that,
+        and gives it this config. None: it has this config."""
         if dom != "automation" or self.loads is None:
             await self._config_save(dom, key, cfg)
-            return False
+            return None
         self.ready("full")
         how = await self.loads.may_load(key, cfg, joins, off, of)
         if unfinished.read(cfg) is not None:
             how = "as it is"  # (what it is made from wasn't finished itself: it says so, and is off)
-        elif unfinished.read(await self.config_stored(dom, key)) is not None:
-            return True  # (made off before, and still not finished: as it is till it is)
+        elif unfinished.read(there := await self.config_stored(dom, key)) is not None:
+            return there  # (made off before, and still not finished: as it is till it is)
         self.loads.begun(key)
         if how != "off":
             await self._config_save(dom, key, cfg)
-            return False
-        first = unfinished.marked(cfg, of, joins or ())
+            return None
+        first = {**unfinished.marked(cfg, of, joins or ()), "id": str(key)}
         try:
             await self._config_save(dom, key, first)
         except Refused:
-            if not same(await self.config_stored(dom, key), {**first, "id": str(key)}):
+            if not same(await self.config_stored(dom, key), first):
                 raise
             # (written all the same, though it answered no)
-        return True
+        return first
 
-    async def config_finish(self, dom: str, key: str, cfg: dict[str, Any], *, joins: Iterable[str] | None = None, off: bool = False) -> None:
+    async def config_finish(self, dom: str, key: str, cfg: dict[str, Any], first: dict[str, Any], *, joins: Iterable[str] | None = None, off: bool = False) -> None:
         """(rc18) The last step of making one that was made off: its own config, over the one that says it isn't
-        finished. Home Assistant keeps it off, as it was. joins None: nothing gave it labels, so it must have those it
-        was made for already."""
-        there = unfinished.read(await self.config_stored(dom, key))
-        if there is None:
-            raise Refused("changed", "It was changed since, so nothing more was done to it")
-        if joins is None and (names := self.loads.lacks(key, there["needs"])):
+        finished. Home Assistant keeps it off, as it was. first: how config_save left it; edited since, with that note
+        still there or not, the edit stays (rc19). joins None: nothing gave it labels, so it must have those it was made
+        for already."""
+        if joins is None and (names := self.loads.lacks(key, (unfinished.read(first) or {}).get("needs", []))):
             raise Refused("unfinished", f"It stays off: it is made for {' and '.join(names)}, and doesn't have {'that label' if len(names) == 1 else 'those labels'} yet. Put its settings back too, or turn it on yourself")
         try:
             await self.loads.born(key)
+        except Refused as err:
+            raise Refused(err.code, f"It was made, turned off, and stays off until it is finished: its own config isn't saved yet. {err}") from err
+        # (looked at last, after every wait: what Home Assistant's own editor saved meanwhile isn't written over)
+        if not same(await self.config_stored(dom, key), first):
+            raise Refused("changed", "It was edited while it was being made again, so that edit was left as it is, and it is off")
+        try:
             try:
                 await self._config_save(dom, key, cfg)
             except Refused:

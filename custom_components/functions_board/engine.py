@@ -576,8 +576,8 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
                     cfg, tpl = relabel_config(it.get("cfg"), labels)
                     if tpl:
                         notes.append({"key": key, "name": s["name"], "why": "label_template", "labels": tpl})
-                    if await gw.config_save(kind, str(it["id"]), cfg, joins=joins(s), off=key in ctx.off, of=ctx.of):
-                        open_[key] = {"dom": kind, "key": str(it["id"]), "cfg": cfg, "joins": joins(s), "off": key in ctx.off}
+                    if first := await gw.config_save(kind, str(it["id"]), cfg, joins=joins(s), off=key in ctx.off, of=ctx.of):
+                        open_[key] = {"dom": kind, "key": str(it["id"]), "cfg": cfg, "first": first, "joins": joins(s), "off": key in ctx.off}
                     wrote[key] = cfg
             elif kind == "helper":
                 dom, hid = item_id[: item_id.index(":")], item_id[item_id.index(":") + 1 :]
@@ -717,7 +717,7 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
         try:
             if own in settings and (own not in done or any(n["key"] == own and n["why"] == "labels_held" for n in notes)):
                 raise Refused("unfinished", "It was made, turned off, and stays off until it is finished: its settings weren't put back yet")
-            await gw.config_finish(o["dom"], o["key"], o["cfg"], joins=o["joins"], off=o["off"])
+            await gw.config_finish(o["dom"], o["key"], o["cfg"], o["first"], joins=o["joins"], off=o["off"])
         except Refused as err:
             if err.code in FATAL:
                 raise

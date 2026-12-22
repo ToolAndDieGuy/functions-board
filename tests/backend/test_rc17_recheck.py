@@ -197,13 +197,13 @@ async def test_changed_while_it_is_being_finished_it_is_left(hass, tmp_path, mon
     kid = await _gone(h)
     real = h.gw.config_finish
 
-    async def finish(dom, key, own, **kw):
+    async def finish(dom, key, own, first, **kw):
         await h.gw._config_save(dom, key, {**cfg, "mode": "queued"})
-        return await real(dom, key, own, **kw)
+        return await real(dom, key, own, first, **kw)
 
     monkeypatch.setattr(h.gw, "config_finish", finish)
     r = await h.switch.restore_kept(kid)
-    assert not r["ok"] and "changed since" in r["rows"][0]["why"] and h.kept.get(kid)
+    assert not r["ok"] and "edited while it was being made again" in r["rows"][0]["why"] and h.kept.get(kid)
     assert (await h.gw.config_stored("automation", "a2"))["mode"] == "queued"
 
 
