@@ -17111,7 +17111,7 @@
   "find": "x.why === 'onoff_later'",
   "replace": "x.why === 'never'",
   "suite": "board-regress",
-  "only": "0.38.0 Parked and kept in Home health",
+  "only": "0.38.0 Home health: Parked and kept",
   "expect": "0.38.0rc18 ... and one all made again that Home Assistant"
  },
  {
