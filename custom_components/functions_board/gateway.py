@@ -58,7 +58,9 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.json import json_bytes
 
+from . import unfinished
 from .const import HELPER_COLLECTIONS, MODE_FULL
+from .prints import same
 
 # what has a config Home Assistant keeps in a file of its own, written through its config view
 CONFIG_DOMAINS = frozenset({"automation", "script", "scene"})
@@ -368,36 +370,55 @@ class Gateway:
             raise Refused("failed", f"The {dom} configs couldn't be read: {err}") from err
         return out
 
-    async def config_save(self, dom: str, key: str, cfg: dict[str, Any], *, joins: Iterable[str] | None = None, off: bool = False, of: str | None = None) -> None:
+    async def config_save(self, dom: str, key: str, cfg: dict[str, Any], *, joins: Iterable[str] | None = None, off: bool = False, of: str | None = None) -> bool:
         """Save a config under its id, as Home Assistant's editor does: checked, written, and that item reloaded.
         joins (rc14): the labels an automation saved with it is about to be given (None: nothing is said of them); off:
-        it is to be off; of (rc16): the kept copy it is made from. One a pause holds is never loaded
-        turned on: refused where its config says to come on, and one made anew is made off first, then given its own
-        config (Home Assistant keeps one off that was). (rc16) It is known as unfinished from before the first write
-        until it has both its config and those labels, and stays off till then (pause.py, `making`)."""
+        it is to be off; of (rc16): the kept copy it is made from. One a pause holds is never loaded turned on: refused
+        where its config says to come on, and one made anew is made off first, with a note that it isn't finished
+        (unfinished.py). → True (rc18): that is how it is now, and once it has its labels `config_finish` gives it this
+        config."""
         if dom != "automation" or self.loads is None:
             await self._config_save(dom, key, cfg)
-            return
+            return False
         self.ready("full")
-        if await self.loads.may_load(key, cfg, joins, off) == "off":
-            await self.loads.begin(key, joins or (), off=off, of=of)
-            try:
-                await self._config_save(dom, key, {**cfg, "initial_state": False})
-            except Refused:
-                # (kept all the same, though it answered no: it is there, and unfinished)
-                if await self.config_stored(dom, key) is None:
-                    self.loads.not_made(key)
-                raise
-            try:
-                await self.loads.born(key)
-                await self._config_save(dom, key, cfg)
-            except Refused as err:
-                raise Refused(err.code, f"It was made, turned off, and stays off until it is finished: its own config isn't saved yet (it has initial_state: false in its place). {err}") from err
-        else:
-            if joins is not None:
-                self.loads.asks(key, joins)
+        how = await self.loads.may_load(key, cfg, joins, off, of)
+        if unfinished.read(cfg) is not None:
+            how = "as it is"  # (what it is made from wasn't finished itself: it says so, and is off)
+        elif unfinished.read(await self.config_stored(dom, key)) is not None:
+            return True  # (made off before, and still not finished: as it is till it is)
+        self.loads.begun(key)
+        if how != "off":
             await self._config_save(dom, key, cfg)
-        self.loads.saved(key)
+            return False
+        first = unfinished.marked(cfg, of, joins or ())
+        try:
+            await self._config_save(dom, key, first)
+        except Refused:
+            if not same(await self.config_stored(dom, key), {**first, "id": str(key)}):
+                raise
+            # (written all the same, though it answered no)
+        return True
+
+    async def config_finish(self, dom: str, key: str, cfg: dict[str, Any], *, joins: Iterable[str] | None = None, off: bool = False) -> None:
+        """(rc18) The last step of making one that was made off: its own config, over the one that says it isn't
+        finished. Home Assistant keeps it off, as it was. joins None: nothing gave it labels, so it must have those it
+        was made for already."""
+        there = unfinished.read(await self.config_stored(dom, key))
+        if there is None:
+            raise Refused("changed", "It was changed since, so nothing more was done to it")
+        if joins is None and (names := self.loads.lacks(key, there["needs"])):
+            raise Refused("unfinished", f"It stays off: it is made for {' and '.join(names)}, and doesn't have {'that label' if len(names) == 1 else 'those labels'} yet. Put its settings back too, or turn it on yourself")
+        try:
+            await self.loads.born(key)
+            try:
+                await self._config_save(dom, key, cfg)
+            except Refused:
+                if not same(await self.config_stored(dom, key), {**cfg, "id": str(key)}):
+                    raise
+        except Refused as err:
+            raise Refused(err.code, f"It was made, turned off, and stays off until it is finished: its own config isn't saved yet. {err}") from err
+        await self.loads.landed(key)
+        self.loads.finished(key, off)
 
     async def _config_save(self, dom: str, key: str, cfg: dict[str, Any]) -> None:
         async def run() -> None:

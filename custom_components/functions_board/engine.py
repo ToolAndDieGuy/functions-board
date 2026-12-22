@@ -437,6 +437,7 @@ class Context:
         joins: list[str] | None = None,
         off: Iterable[str] = (),
         of: str | None = None,
+        later: bool = False,
     ) -> None:
         """still(step): is what this goes over still what the plan read (and one found gone, gone still)?
         record(step): what is about to be deleted, whole, for the gateway to keep.
@@ -444,8 +445,10 @@ class Context:
         set_board / set_checks / relabel_board: the board's own data.
         joins (rc14): labels everything carried out is given afterwards (a version's function).
         off (rc14): the keys of automations that are to be off once they are there.
-        of (rc16): the kept copy this is made from."""
+        of (rc16): the kept copy this is made from.
+        later (rc18): whoever asks finishes what was made off itself (`res["open"]`), once it has done the rest."""
         self.of = of
+        self.later = later
         self.joins = joins or []
         self.off = set(off)
         self.still = still
@@ -459,7 +462,8 @@ class Context:
 async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = None) -> dict[str, Any]:  # noqa: C901, PLR0912, PLR0915
     """Carry out the ticked steps. → {done: [key], failed: [{key, name, error, code}], skipped: [key] (an entity's
     settings with nothing to put them on), made: {'<domain>:<old id>': new id} (helpers made again), notes, held:
-    [{key, name, needs}], wrote: {key: config as saved}, kept: {key: id of the copy a delete kept}}."""
+    [{key, name, needs}], wrote: {key: config as saved}, kept: {key: id of the copy a delete kept}, open: {key: what
+    config_finish is to be given, of the automations made off and not finished}}."""
     ctx = ctx or Context()
     done: list[str] = []
     failed: list[dict[str, Any]] = []
@@ -475,6 +479,7 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
     dead: set[str] = set()
     taken: set[str] = set()
     moved: dict[str, str] = {}
+    open_: dict[str, dict[str, Any]] = {}
 
     def map_labels(names: Any) -> list[str]:
         # a label that couldn't be made again isn't put on anything
@@ -483,13 +488,19 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
     # (rc14) the labels an automation is about to have, for the gateway: what it is saved into may be paused
     settings = {s["key"]: s.get("target") or {} for s in steps if s.get("tick") and s["kind"] == "entity"}
 
+    def own_of(key: str) -> str:
+        # an automation's own settings among the steps (of a kept copy, the only ones there are: renamed since or not)
+        return next(iter(settings), "") if ctx.of else f"entity:{_rest(key)}"
+
     def joins(s: dict[str, Any]) -> list[str] | None:
         # (rc17) None: its settings aren't part of this, so nothing is said of its labels (none at all is something said)
-        own = settings.get(f"entity:{_rest(s['key'])}")
+        own = settings.get(own_of(s["key"]))
         return None if own is None and not ctx.joins else [*ctx.joins, *map_labels((own or {}).get("labels"))]
 
     def map_cats(c: Any) -> dict[str, str]:
         return {scope: cats.get(f"{scope}:{cid}") or cid for scope, cid in (c or {}).items()}
+
+    names_of = {s["key"]: s["name"] for s in steps}
 
     async def record_of(s: dict[str, Any]) -> dict[str, Any] | None:
         if ctx.record is None:
@@ -565,7 +576,8 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
                     cfg, tpl = relabel_config(it.get("cfg"), labels)
                     if tpl:
                         notes.append({"key": key, "name": s["name"], "why": "label_template", "labels": tpl})
-                    await gw.config_save(kind, str(it["id"]), cfg, joins=joins(s), off=key in ctx.off, of=ctx.of)
+                    if await gw.config_save(kind, str(it["id"]), cfg, joins=joins(s), off=key in ctx.off, of=ctx.of):
+                        open_[key] = {"dom": kind, "key": str(it["id"]), "cfg": cfg, "joins": joins(s), "off": key in ctx.off}
                     wrote[key] = cfg
             elif kind == "helper":
                 dom, hid = item_id[: item_id.index(":")], item_id[item_id.index(":") + 1 :]
@@ -651,9 +663,6 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
                         # (an entity id taken since by another: its settings go back on under the id it has now)
                 if msg:
                     await gw.entity_update(eid, msg, who=who)
-                # (rc17) it has all the labels it is to have: one being made waits for no other
-                if s.get("target") and "labels" in fields and t.get("platform") == "automation" and (loads := getattr(gw, "loads", None)) is not None:
-                    loads.joined(str(t.get("unique_id")))
             elif kind in ("device", "area"):
                 lheld = [k for k in s.get("labelNeeds") or [] if k not in done]
                 if lheld:
@@ -702,7 +711,20 @@ async def apply(steps: list[dict[str, Any]], gw: Gateway, ctx: Context | None = 
             bad.add(key)
             if kind == "label" and how == "make":
                 dead.add(key[6:])
-    return {"done": done, "failed": failed, "skipped": skipped, "made": made, "notes": notes, "held": held, "wrote": wrote, "kept": kept}
+    # (rc18) what was made off gets its own config last, once it has its settings, where those are part of this
+    for key, o in ({} if ctx.later else open_).items():
+        own = own_of(key)
+        try:
+            if own in settings and (own not in done or any(n["key"] == own and n["why"] == "labels_held" for n in notes)):
+                raise Refused("unfinished", "It was made, turned off, and stays off until it is finished: its settings weren't put back yet")
+            await gw.config_finish(o["dom"], o["key"], o["cfg"], joins=o["joins"], off=o["off"])
+        except Refused as err:
+            if err.code in FATAL:
+                raise
+            done.remove(key)
+            wrote.pop(key, None)
+            failed.append({"key": key, "name": names_of[key], "error": str(err), "unsure": False, "code": err.code})
+    return {"open": open_, "done": done, "failed": failed, "skipped": skipped, "made": made, "notes": notes, "held": held, "wrote": wrote, "kept": kept}
 
 
 def result(steps: list[dict[str, Any]], res: dict[str, Any]) -> list[dict[str, Any]]:

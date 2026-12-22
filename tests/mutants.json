@@ -10998,7 +10998,7 @@
  {
   "name": "put back: a part not done is a toast again (0.37.1)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "      if (!of('done').some((x) => x.why) && !failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) {",
+  "find": "      if (!failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) {",
   "replace": "      if (said) {",
   "suite": "board-regress",
   "expect": "0.37.1 not all put back: a list",
@@ -15106,8 +15106,8 @@
  {
   "name": "rc2 R15: a member turned off in the registry read as not there (0.38.0rc2)",
   "file": "custom_components/functions_board/reader.py",
-  "find": "cfg = await self.config_now(dom, k, reads)",
-  "replace": "cfg = self.live_config(dom, k)",
+  "find": "cfg = await self.config_now(dom, k, reads)\n                while",
+  "replace": "cfg = self.live_config(dom, k)\n                while",
   "suite": "backend",
   "expect": "test_disabled_capture"
  },
@@ -15924,8 +15924,8 @@
  {
   "name": "rc11 pause: what is settled is kept (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "            if w is None or now is w:\n                self._drop(rid)",
-  "replace": "            if w is None:\n                self._drop(rid)",
+  "find": "            if w is None or now is w:\n                self.data[\"wants\"].pop(rid, None)",
+  "replace": "            if w is None:\n                self.data[\"wants\"].pop(rid, None)",
   "suite": "backend",
   "expect": "test_a_pause_holds_whatever_the_order"
  },
@@ -15988,7 +15988,7 @@
  {
   "name": "rc11 pause: put in or taken out of a paused function, nothing happens (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "        if self.data[\"holds\"] or self.data[\"wants\"] or self.data[\"making\"]:\n            self.soon()",
+  "find": "        if self.data[\"holds\"] or self.data[\"wants\"]:\n            self.soon()",
   "replace": "        return",
   "suite": "backend",
   "expect": "test_a_pause_holds_whatever_the_order"
@@ -16507,8 +16507,8 @@
  {
   "name": "rc13 made again in part is forgotten (0.38.0rc13)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "            if not ok and made:\n",
-  "replace": "            if ok and made:\n",
+  "find": "{\"unique_id\": str(item.get(\"id\")), \"settings\": False} if mine else",
+  "replace": "None if mine else",
   "suite": "backend",
   "expect": "test_made_again_in_part_is_remembered"
  },
@@ -16558,13 +16558,13 @@
   "find": "        return {**fine, \"how\": \"off\"}",
   "replace": "        return fine",
   "suite": "backend",
-  "expect": "test_made_again_into_a_pause"
+  "expect": "test_put_back_makes_one_again_into_a_pause"
  },
  {
   "name": "rc14 one made off keeps the pause's off (0.38.0rc14)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "{\"on\": not off, \"needs\"",
-  "replace": "{\"on\": False, \"needs\"",
+  "find": "{\"on\": not off or rid in",
+  "replace": "{\"on\": False and rid in",
   "suite": "backend",
   "expect": "test_put_back_makes_one_again_into_a_pause"
  },
@@ -16716,8 +16716,8 @@
  {
   "name": "rc14 one a version has off is made on (0.38.0rc14)",
   "file": "custom_components/functions_board/switching.py",
-  "find": ".get(\"on\") is False]))",
-  "replace": ".get(\"on\") is None and False]))",
+  "find": ".get(\"on\") is False], later=True)",
+  "replace": ".get(\"on\") is None and False], later=True)",
   "suite": "backend",
   "expect": "test_one_a_version_has_off_is_made_off"
  },
@@ -16772,7 +16772,7 @@
  {
   "name": "rc15 a copy half made goes over an edit (0.38.0rc15)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "if not isinstance(there, dict) or self.pauses.made_from(uid) != rec[\"id\"] or not same({**(item.get(\"cfg\") or {}), \"initial_state\": False}, there):",
+  "find": "if note.get(\"of\") != rec[\"id\"] or not same(unfinished.marked(item.get(\"cfg\") or {}, rec[\"id\"], note[\"needs\"]), there):",
   "replace": "if False:",
   "suite": "backend",
   "expect": "test_a_copy_half_made_never_goes_over_an_edit"
@@ -16786,17 +16786,9 @@
   "expect": "test_a_copy_half_made_gets_its_settings_too"
  },
  {
-  "name": "rc15 a copy cut short is taken for another's (0.38.0rc15)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                made = {\"unique_id\": str(item.get(\"id\")), \"settings\": False}\n",
-  "replace": "                made = None\n",
-  "suite": "backend",
-  "expect": "test_a_copy_half_made_gets_its_settings_too"
- },
- {
   "name": "rc15 a second save that fails does not say what is there (0.38.0rc15)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "f\"It was made, turned off, and stays off until it is finished: its own config isn't saved yet (it has initial_state: false in its place). {err}\"",
+  "find": "f\"It was made, turned off, and stays off until it is finished: its own config isn't saved yet. {err}\"",
   "replace": "str(err)",
   "suite": "backend",
   "expect": "test_a_second_save_that_fails_is_finished_by_trying_again"
@@ -16820,8 +16812,8 @@
  {
   "name": "rc15 a dry run is silent about one that comes on for a moment (0.38.0rc15)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "return {**fine, \"brief\": off and on is True}",
-  "replace": "return fine",
+  "find": "{**fine, \"brief\": off and on is True}\n",
+  "replace": "fine\n",
   "suite": "backend",
   "expect": "test_a_dry_run_says_what_comes_on_for_a_moment"
  },
@@ -16844,66 +16836,34 @@
  {
   "name": "rc16 one made in part comes on (0.38.0rc16)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "return m is not None and not m[\"free\"] and self._left(entry) is not None",
-  "replace": "return False",
+  "find": "            return False\n        return self._says_so(entry)",
+  "replace": "            return False\n        return False",
   "suite": "backend",
   "expect": "test_what_fails_part_way_stays_off"
  },
  {
   "name": "rc16 the labels it was made for are not waited for (0.38.0rc16)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "return {\"staged\": staged, \"needs\": needs} if staged or needs else None",
-  "replace": "return {\"staged\": staged, \"needs\": needs} if staged else None",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "if joins is None and (names := self.loads.lacks(key, there[\"needs\"])):",
+  "replace": "if False and (names := []):",
   "suite": "backend",
-  "expect": "test_what_fails_part_way_stays_off"
- },
- {
-  "name": "rc16 its own config is not waited for (0.38.0rc16)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "return {\"staged\": staged, \"needs\": needs} if staged or needs else None",
-  "replace": "return {\"staged\": staged, \"needs\": needs} if needs else None",
-  "suite": "backend",
-  "expect": "test_one_with_a_borrowed_config_stays_off_though_nothing_holds_it"
+  "expect": "test_its_config_alone_put_back_it_still_waits_for_its_label"
  },
  {
   "name": "rc16 a save whose answer was lost never counts (0.38.0rc16)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "staged = runs.get(\"initial_state\") is False",
-  "replace": "pass",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "                if not same(await self.config_stored(dom, key), {**cfg, \"id\": str(key)}):\n                    raise",
+  "replace": "                raise",
   "suite": "backend",
-  "expect": "test_forgotten_and_cut_short_it_stays_off"
+  "expect": "test_a_second_save_that_fails_is_finished_by_trying_again"
  },
  {
   "name": "rc16 a label deleted is waited for (0.38.0rc16)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "if x not in entry.labels and there.async_get_label(x) is not None]",
-  "replace": "if x not in entry.labels]",
+  "find": "and (lab := there.async_get_label(x)) is not None]",
+  "replace": "and (lab := there.async_get_label(x) or type(\"L\", (), {\"name\": x}))]",
   "suite": "backend",
   "expect": "test_a_label_deleted_is_needed_no_more"
- },
- {
-  "name": "rc16 what is being made is forgotten at a restart (0.38.0rc16)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "\"exempt\": list(dict.fromkeys(exempt)), \"making\": making}",
-  "replace": "\"exempt\": list(dict.fromkeys(exempt)), \"making\": {}}",
-  "suite": "backend",
-  "expect": "test_what_fails_part_way_stays_off"
- },
- {
-  "name": "rc16 what is being made is not on the disk first (0.38.0rc16)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "            await self._save_now()\n        except WriteFailed as err:",
-  "replace": "            pass\n        except WriteFailed as err:",
-  "suite": "backend",
-  "expect": "test_what_is_being_made_is_on_the_disk_before_it_is_made"
- },
- {
-  "name": "rc16 refused at the first write it is unfinished (0.38.0rc16)",
-  "file": "custom_components/functions_board/gateway.py",
-  "find": "                    self.loads.not_made(key)\n",
-  "replace": "                    pass\n",
-  "suite": "backend",
-  "expect": "test_what_is_being_made_is_on_the_disk_before_it_is_made"
  },
  {
   "name": "rc16 one not loaded yet is given its own config (0.38.0rc16)",
@@ -16916,23 +16876,23 @@
  {
   "name": "rc16 a person cannot turn an unfinished one on (0.38.0rc16)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "update(free=True, on=None)",
-  "replace": "update(on=None)",
+  "find": "            exempt.append(e.id)\n            self._save()\n        elif",
+  "replace": "            pass\n        elif",
   "suite": "backend",
   "expect": "test_a_person_turns_an_unfinished_one_on"
  },
  {
   "name": "rc16 Turn on leaves an unfinished one off (0.38.0rc16)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "                    m[\"free\"] = True\n",
-  "replace": "                    pass\n",
+  "find": "self.data[\"exempt\"].append(open_.pop(eid).id)",
+  "replace": "open_.pop(eid)",
   "suite": "backend",
   "expect": "test_a_person_turns_an_unfinished_one_on"
  },
  {
   "name": "rc16 an unfinished one is said to be on (0.38.0rc16)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "if on and (why := self.why_unfinished(eid)) is not None and eid not in res[\"failed\"]:",
+  "find": "if on and eid not in res[\"failed\"] and (why := self.why_unfinished(eid)) is not None:",
   "replace": "if False:",
   "suite": "backend",
   "expect": "test_home_assistant_does_not_turn_an_unfinished_one_on"
@@ -16946,41 +16906,25 @@
   "expect": "test_one_that_is_there_is_not_turned_on_where_its_label_failed"
  },
  {
-  "name": "rc16 one deleted is still being made (0.38.0rc16)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "if (key := self.reader.deleted_key(str(event.data[\"entity_id\"]))) is not None and",
-  "replace": "if (key := None) is not None and",
-  "suite": "backend",
-  "expect": "test_one_half_made_then_deleted_and_made_by_someone_else"
- },
- {
   "name": "rc16 a copy is taken for what it looks like (0.38.0rc16)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "if made is None and kind == \"automation\" and self.pauses.made_from(str(item.get(\"id\"))) == kid:",
-  "replace": "if made is None and kind == \"automation\" and same(await self.reader.stored(dom, item.get(\"id\")), {**(item.get(\"cfg\") or {}), \"initial_state\": False}):",
+  "find": "(unfinished.read(await self.reader.stored(dom, item.get(\"id\"))) or {}).get(\"of\") == kid",
+  "replace": "await self.reader.stored(dom, item.get(\"id\")) is not None",
   "suite": "backend",
   "expect": "test_a_copy_never_goes_over_what_a_version_made"
  },
  {
-  "name": "rc16 whose a noted one is goes unasked (0.38.0rc16)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "self.pauses.made_from(uid) != rec[\"id\"] or",
-  "replace": "",
-  "suite": "backend",
-  "expect": "test_what_nobody_knows_to_be_the_copys_is_not_gone_over"
- },
- {
   "name": "rc16 trying again goes over what someone changed (0.38.0rc16)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                out[f] = cur.get(f)\n",
-  "replace": "                pass\n",
+  "find": "out.update({f: cur.get(f) for f in theirs})",
+  "replace": "pass",
   "suite": "backend",
   "expect": "test_trying_again_keeps_what_was_changed_since"
  },
  {
   "name": "rc16 trying again takes off a label put on since (0.38.0rc16)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "out[\"labels\"] = sorted((now | (want - was)) - (was - want))",
+  "find": "out[\"labels\"] = sorted({*(cur.get(\"labels\") or []), *(target.get(\"labels\") or [])})",
   "replace": "pass",
   "suite": "backend",
   "expect": "test_trying_again_keeps_what_was_changed_since"
@@ -16988,8 +16932,8 @@
  {
   "name": "rc16 trying again puts its own category back (0.38.0rc16)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "if nc.get(s) == sc.get(s) else nc.get(s)",
-  "replace": "if True else None",
+  "find": "{**(target.get(\"categories\") or {}), **(cur.get(\"categories\") or {})}",
+  "replace": "{**(cur.get(\"categories\") or {}), **(target.get(\"categories\") or {})}",
   "suite": "backend",
   "expect": "test_trying_again_keeps_what_was_changed_since"
  },
@@ -17034,14 +16978,6 @@
   "expect": "test_one_renamed_with_the_config_it_runs_is_no_risk"
  },
  {
-  "name": "rc17 a step takes back what it was made for (0.38.0rc17)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "m[\"needs\"] = list(dict.fromkeys([*m[\"needs\"], *joins]))",
-  "replace": "m[\"needs\"] = list(joins)",
-  "suite": "backend",
-  "expect": "test_a_second_function_it_could_not_be_put_in_is_waited_for_too"
- },
- {
   "name": "rc17 its settings left out are taken for no labels (0.38.0rc17)",
   "file": "custom_components/functions_board/engine.py",
   "find": "return None if own is None and not ctx.joins else [*ctx.joins,",
@@ -17050,108 +16986,140 @@
   "expect": "test_its_config_alone_put_back_it_still_waits_for_its_label"
  },
  {
-  "name": "rc17 given all its labels it waits for others (0.38.0rc17)",
-  "file": "custom_components/functions_board/engine.py",
-  "find": "                    loads.joined(str(t.get(\"unique_id\")))\n",
-  "replace": "                    pass\n",
-  "suite": "backend",
-  "expect": "test_given_the_labels_it_is_to_have_it_waits_for_no_other"
- },
- {
   "name": "rc17 a version that has it whole leaves it unfinished (0.38.0rc17)",
   "file": "custom_components/functions_board/switching.py",
-  "find": "                self.pauses.done(str(reg_by[eid][\"unique_id\"]))\n",
+  "find": "                await self.gw.config_finish(o[\"dom\"], o[\"key\"], o[\"cfg\"], joins=o[\"joins\"] or [], off=o[\"off\"])\n",
   "replace": "                pass\n",
   "suite": "backend",
   "expect": "test_whoever_has_all_of_it_finishes_it"
  },
  {
-  "name": "rc17 a label refused is not waited for (0.38.0rc17)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "                    self.pauses.asks(str(meant[eid][1]), [label])",
-  "replace": "                    pass",
-  "suite": "backend",
-  "expect": "test_a_function_it_could_not_be_put_in_is_waited_for_though_its_config_is_as_saved"
- },
- {
-  "name": "rc17 what was written at once is not gone by (0.38.0rc17)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "        self._kept, self._kept_making = \"\", None\n        await",
-  "replace": "        await",
-  "suite": "backend",
-  "expect": "test_the_write_ahead_is_what_is_gone_by"
- },
- {
-  "name": "rc17 finished is written a second later (0.38.0rc17)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "1 if keys == self._kept_making else 0",
-  "replace": "1",
-  "suite": "backend",
-  "expect": "test_one_restored_off_then_turned_on_is_on_after_a_restart"
- },
- {
-  "name": "rc17 nothing made is left on the disk (0.38.0rc17)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "        if self.data[\"making\"].pop(str(key), None) is not None:\n            self._save()",
-  "replace": "        self.data[\"making\"].pop(str(key), None)",
-  "suite": "backend",
-  "expect": "test_the_write_ahead_is_what_is_gone_by"
- },
- {
-  "name": "rc17 one begun that is not there stays (0.38.0rc17)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "                await self._never_made()\n",
-  "replace": "",
-  "suite": "backend",
-  "expect": "test_one_begun_that_is_not_there_is_let_go"
- },
- {
-  "name": "rc17 one not loaded yet is let go (0.38.0rc17)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "                if await self.gw.config_stored(\"automation\", key) is None:\n                    self.not_made(key)",
-  "replace": "                self.not_made(key)",
-  "suite": "backend",
-  "expect": "test_one_begun_that_is_not_there_is_let_go"
- },
- {
-  "name": "rc17 a copy keeps what it made though that is deleted (0.38.0rc17)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "if event.data.get(\"action\") == \"remove\" and isinstance(eid, str)",
-  "replace": "if False and isinstance(eid, str)",
-  "suite": "backend",
-  "expect": "test_an_old_copy_never_claims_the_one_made_after"
- },
- {
-  "name": "rc17 any deletion is taken for what a copy made (0.38.0rc17)",
-  "file": "custom_components/functions_board/kept.py",
-  "find": "(str(made.get(\"unique_id\")) == key if key is not None else made.get(\"entity_id\") == entity_id)",
-  "replace": "True",
-  "suite": "backend",
-  "expect": "test_a_copy_whose_state_alone_failed_is_still_finished"
- },
- {
-  "name": "rc17 a row done does not say it stays off (0.38.0rc17)",
-  "file": "custom_components/functions_board/putback.py",
-  "find": "r[\"state\"] not in (\"not\", \"done\")",
-  "replace": "r[\"state\"] != \"not\"",
-  "suite": "backend",
-  "expect": "test_its_config_alone_put_back_it_still_waits_for_its_label"
- },
- {
   "name": "rc17 what it waits for is not looked at as it is loaded (0.38.0rc17)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "*(m[\"needs\"] if m is not None and joins is None and not m[\"free\"] else ())",
+  "find": "*(self.needs(e) if joins is None else ())",
   "replace": "*()",
   "suite": "backend",
   "expect": "test_a_config_that_says_to_come_on_is_refused_for_the_function_it_waits_for"
  },
  {
-  "name": "rc17 one put back that stays off is a toast (0.38.0rc17)",
-  "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "if (!of('done').some((x) => x.why) && !failed.length",
-  "replace": "if (!failed.length",
+  "name": "rc18 one not finished does not say so (0.38.0rc18)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "first = unfinished.marked(cfg, of, joins or ())",
+  "replace": "first = {**cfg, \"initial_state\": False}",
+  "suite": "backend",
+  "expect": "test_it_says_so_in_home_assistant_and_no_more_once_finished"
+ },
+ {
+  "name": "rc18 a copy that is not made off cannot be told from another (0.38.0rc18)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        if of and e is None:\n            return first\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_one_no_pause_holds_is_finished_by_its_copy"
+ },
+ {
+  "name": "rc18 its own config is saved though its settings are not on it (0.38.0rc18)",
+  "file": "custom_components/functions_board/engine.py",
+  "find": "if own in settings and (own not in done",
+  "replace": "if False and (own not in done",
+  "suite": "backend",
+  "expect": "test_a_copy_half_made_gets_its_settings_too"
+ },
+ {
+  "name": "rc18 what someone changed between the two saves is gone over (0.38.0rc18)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        if there is None:\n            raise Refused(\"changed\"",
+  "replace": "        if there is None and False:\n            raise Refused(\"changed\"",
+  "suite": "backend",
+  "expect": "test_changed_while_it_is_being_finished_it_is_left"
+ },
+ {
+  "name": "rc18 what is made from an unfinished one is finished with that (0.38.0rc18)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            how = \"as it is\"  # (what it is made from",
+  "replace": "            pass  # (what it is made from",
+  "suite": "backend",
+  "expect": "test_a_copy_of_one_not_finished_is_no_more_finished"
+ },
+ {
+  "name": "rc18 it is decided before Home Assistant has loaded its own config (0.38.0rc18)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "        await self.loads.landed(key)\n",
+  "replace": "        pass\n",
+  "suite": "backend",
+  "expect": "test_saved_on_restore"
+ },
+ {
+  "name": "rc18 a want of before is kept for one not finished (0.38.0rc18)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            if self.unfinished(e):\n                self._drop(rid)",
+  "replace": "            if self.unfinished(e) and False:\n                self._drop(rid)",
+  "suite": "backend",
+  "expect": "test_what_a_hand_wanted_of_it_goes_with_the_next_pause"
+ },
+ {
+  "name": "rc18 turned on by hand it cannot be finished (0.38.0rc18)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": " or e.id in self.data[\"exempt\"]):\n                return  # (or",
+  "replace": " ):\n                return  # (or",
+  "suite": "backend",
+  "expect": "test_one_not_finished_and_turned_on_by_hand_is_finished_on"
+ },
+ {
+  "name": "rc18 off again it is still counted as on by hand (0.38.0rc18)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            exempt.remove(e.id)  # (one not",
+  "replace": "            pass  # (one not",
+  "suite": "backend",
+  "expect": "test_turned_on_by_hand_then_off_it_is_unfinished_again"
+ },
+ {
+  "name": "rc18 Turn on goes over the pause of another function (0.38.0rc18)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "if attended and not self.masked_by(e)]",
+  "replace": "if attended]",
+  "suite": "backend",
+  "expect": "test_a_persons_word_does_not_go_over_another_functions_pause"
+ },
+ {
+  "name": "rc18 one disabled is waited for (0.38.0rc18)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "self.reader.is_on(eid) is False or e.disabled_by is not None or",
+  "replace": "self.reader.is_on(eid) is False or",
+  "suite": "backend",
+  "expect": "test_one_disabled_is_finished_too"
+ },
+ {
+  "name": "rc18 a dry run says a version finishes what it saved unfinished (0.38.0rc18)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "if unfinished.read(items[k].get(\"cfg\")) is None]",
+  "replace": "if True]",
+  "suite": "backend",
+  "expect": "test_whoever_has_all_of_it_finishes_it"
+ },
+ {
+  "name": "rc18 all made again and not switched, the copy stays (0.38.0rc18)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "                            notes.append({\"key\": \"state\"",
+  "replace": "                            raise Refused(\"failed\", \"x\")\n                            notes.append({\"key\": \"state\"",
+  "suite": "backend",
+  "expect": "test_keep_partial_restore"
+ },
+ {
+  "name": "rc18 one asked again is said to be done (0.38.0rc18)",
+  "file": "custom_components/functions_board/frontend/ui/parked.js",
+  "find": "x.why === 'onoff_later'",
+  "replace": "x.why === 'never'",
   "suite": "board-regress",
-  "only": "0.38.0 Put back by the integration",
-  "expect": "0.38.0rc17 all of it put back"
+  "only": "0.38.0 Parked and kept in Home health",
+  "expect": "0.38.0rc18 ... and one all made again that Home Assistant"
+ },
+ {
+  "name": "rc18 a reading does not wait for one being loaded again (0.38.0rc18)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "while cfg is None and waited < RELOAD_SECONDS",
+  "replace": "while False and waited < RELOAD_SECONDS",
+  "suite": "backend",
+  "expect": "test_a_reading_waits_for_one_being_loaded_again"
  }
 ]

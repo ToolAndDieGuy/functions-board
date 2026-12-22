@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **An automation made again only in part says so itself.** Its own config is now saved last, and until then it has a
+  note in its description, which you can read in Home Assistant, that it isn't finished and stays off. Before, the
+  integration kept that in a record of its own. So a kept copy is never taken for another automation made since under the
+  same ID, also when that happened with the integration turned off, or when what was made was deleted or renamed
+  unheard; and nothing wanted of the old one turns the new one on.
+- A label put on by hand no longer finishes such an automation by itself: try again, or turn it on yourself.
+- A copy that is all made again goes even when Home Assistant didn't turn the automation on or off as it was: that is
+  asked again by itself, and said.
+
+### Fixed
+
+- Reading a function (its versions, a save) in the moment Home Assistant loads one of its automations again waits for it,
+  instead of saying it isn't loaded.
+
 ## 0.38.0rc17 (2026-12-22)
 
 ### Added

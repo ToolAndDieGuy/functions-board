@@ -134,7 +134,7 @@ async def test_made_again_in_part_is_remembered(hass: HomeAssistant, tmp_path: P
     monkeypatch.setattr(home.gw, "entity_update", refuse)
     out = await home.switch.restore_kept(kid)
     assert not out["ok"]
-    assert home.kept.get(kid)["made"], "what was made is noted with the copy"
+    assert home.switch.copies()[0]["part"] and home.reader.note(A)["of"] == kid, "what was made says which copy it is from"
     monkeypatch.setattr(home.gw, "entity_update", real)
     out = await home.switch.restore_kept(kid)
     assert out["ok"], out

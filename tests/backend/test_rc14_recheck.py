@@ -177,17 +177,19 @@ async def test_a_second_save_that_fails_is_finished_by_trying_again(hass, tmp_pa
     states, seen = _watch(hass, B)
     with monkeypatch.context() as m:
         saves = _second_save_fails(h, m, written=written)
-        if source == "version":
+        if written:  # (rc18: said to have failed, and kept all the same: looked at, so it is done)
+            await _restore(h, source, item)
+        elif source == "version":
             with pytest.raises(HomeAssistantError, match="its own config isn't saved yet"):
                 await _restore(h, source, item)
         else:
             rows = (await _restore(h, source, item))["rows"]
-            assert "its own config isn't saved yet" in rows[0]["why"]
+            assert "its own config isn't saved yet" in "".join(r["why"] for r in rows)
     assert saves == [False, None]
     await settle(hass)
     if source == "kept":
-        assert h.kept.get(kid)["made"]["settings"] is False
-    if not (source != "kept" and written):  # (it was kept all the same: a snapshot's plan finds only the settings to do)
+        assert bool(h.kept.get(kid)) is not written and [k["part"] for k in h.switch.copies()] == ([] if written else [True])
+    if not written:
         await _restore(h, source, item)
     await settle(hass)
     await soon(h)
@@ -204,15 +206,19 @@ async def test_a_second_save_that_fails_is_finished_by_trying_again(hass, tmp_pa
 
 
 async def test_a_copy_half_made_gets_its_settings_too(hass, tmp_path, monkeypatch):
-    """... those Home Assistant had forgotten, and with what was made not noted (stopped in between), and renamed."""
+    """... those Home Assistant had forgotten and refuses to set at first, and it is renamed meanwhile."""
     h = await _home(hass, tmp_path)
     kid = await _gone(h)
     er.async_get(hass).deleted_entities.clear()
     await h.switch.pause(h.label, hold="maintenance")
     with monkeypatch.context() as m:
-        _second_save_fails(h, m)
-        assert (await h.switch.restore_kept(kid))["ok"] is False
-    await h.kept.note(kid, made=None)
+
+        async def refuse(*_a, **_k):
+            raise Refused("failed", "Not now")
+
+        m.setattr(h.gw, "entity_update", refuse)
+        r = await h.switch.restore_kept(kid)
+        assert r["ok"] is False and "its settings weren't put back yet" in r["rows"][0]["why"]
     [eid] = [e.entity_id for e in h.reg.entities.values() if e.unique_id == "a2" and e.platform == "automation"]
     assert h.label not in h.reg.async_get(eid).labels
     h.reg.async_update_entity(eid, new_entity_id="automation.renamed")

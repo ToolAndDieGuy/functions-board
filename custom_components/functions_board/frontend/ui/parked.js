@@ -148,8 +148,8 @@ export const parkedPart = {
           return;
         }
         const theirs = ((r && r.notes) || []).filter((x) => x.why === 'kept_theirs').flatMap((x) => x.fields || []);
-        const words = { name: T('kept_f_name'), icon: T('kept_f_icon'), area_id: T('kept_f_area'), labels: T('kept_f_labels'), categories: T('kept_f_category') };
-        this._toast(!(r && r.ok) ? T('kept_back_part', { name, list: '' }) : theirs.length ? T('kept_back_theirs', { name, list: theirs.map((f) => words[f] || f).join(', ') }) : T('kept_back_done', { name }));
+        const words = { name: T('kept_f_name'), icon: T('kept_f_icon'), area_id: T('kept_f_area'), categories: T('kept_f_category') };
+        this._toast(!(r && r.ok) ? T('kept_back_part', { name, list: '' }) : (r.notes || []).some((x) => x.why === 'onoff_later') ? T('kept_back_later', { name }) : theirs.length ? T('kept_back_theirs', { name, list: theirs.map((f) => words[f] || f).join(', ') }) : T('kept_back_done', { name }));
       }, kid);
     },
     // a kept copy's settings as a file (a helper set up through a form, to set it up again by hand)

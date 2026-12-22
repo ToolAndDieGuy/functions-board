@@ -28,9 +28,9 @@ def fast(monkeypatch):
 
 
 def test_what_is_kept_is_made_sound() -> None:
-    assert _clean(None) == _clean([]) == _clean({"holds": 3, "wants": [], "exempt": "x"}) == {"holds": {}, "wants": {}, "exempt": [], "making": {}}
+    assert _clean(None) == _clean([]) == _clean({"holds": 3, "wants": [], "exempt": "x"}) == {"holds": {}, "wants": {}, "exempt": []}
     got = _clean({"holds": {"porch": {"m": {"token": "t1", "at": 5, "by": "Pat"}, "": {}, "n": 3}, "x": {}, 4: {}}, "wants": {"r1": {"on": True}, "r2": {"on": "yes"}, "r3": 1}, "exempt": ["r1", "r1", 2]})
-    assert got == {"holds": {"porch": {"m": {"token": "t1", "at": 5, "by": "Pat"}}}, "wants": {"r1": {"on": True}, "r2": {"on": None}}, "exempt": ["r1"], "making": {}}
+    assert got == {"holds": {"porch": {"m": {"token": "t1", "at": 5, "by": "Pat"}}}, "wants": {"r1": {"on": True}, "r2": {"on": None}}, "exempt": ["r1"]}
     # a hold kept with no token gets one
     assert len(_clean({"holds": {"porch": {"m": {}}}})["holds"]["porch"]["m"]["token"]) == 12
 
@@ -57,7 +57,7 @@ async def test_the_plan_is_worked_out_from_the_facts(hass, tmp_path):
     p = h.board.pause
     a, b = h.reg.async_get(A).id, h.reg.async_get(B).id
     held = {h.label: {"m": {"token": "t", "at": 0, "by": ""}}}
-    do = lambda facts: {r["entity_id"]: r["do"] for r in p.plan({"holds": {}, "wants": {}, "exempt": [], "making": {}, **facts})}  # noqa: E731
+    do = lambda facts: {r["entity_id"]: r["do"] for r in p.plan({"holds": {}, "wants": {}, "exempt": [], **facts})}  # noqa: E731
     assert do({}) == {}
     assert do({"holds": held}) == {A: "turn_off", B: "turn_off"}
     assert do({"holds": held, "wants": {a: {"on": True}}, "exempt": [a]}) == {A: None, B: "turn_off"}
@@ -99,7 +99,7 @@ async def test_deleting_a_function_ends_its_pause(hass, tmp_path):
     lr.async_get(hass).async_delete(h.label)
     await hass.async_block_till_done()
     await soon(h)
-    assert h.reader.is_on(A) and h.reader.is_on(B) and h.board.pause.data == {"holds": {}, "wants": {}, "exempt": [], "making": {}}
+    assert h.reader.is_on(A) and h.reader.is_on(B) and h.board.pause.data == {"holds": {}, "wants": {}, "exempt": []}
 
 
 async def test_one_home_assistant_loads_on_while_held_is_turned_off_and_said(hass, tmp_path):

@@ -12,7 +12,6 @@ from pytest_homeassistant.common import flush_store
 
 from custom_components.functions_board import pause, putback
 from custom_components.functions_board.gateway import Refused
-from custom_components.functions_board.storage import WriteFailed
 
 from fb_home import edit_auto, soon, waiting
 from test_blueprint_versions import _apply
@@ -81,7 +80,7 @@ async def _moved(hass, tmp_path, monkeypatch, source, step):
 async def test_what_fails_part_way_stays_off(hass, tmp_path, monkeypatch, source, step):
     h = await _moved(hass, tmp_path, monkeypatch, source, step)
     assert "stays off until it is finished" in h.said
-    assert "on" not in h.states and not h.seen and h.reg.async_get(B).labels == {h.other}
+    assert "on" not in h.states and not h.seen and h.reg.async_get(B).labels == ({h.label} if step == "write" and source == "snapshot" else {h.label, h.other} if step == "write" else {h.other})
     # nothing else that happens finishes it: another function's pause, its own Resume, a restart
     await h.switch.pause(h.other, hold="x")
     await h.switch.resume(h.other, hold="x")
@@ -95,7 +94,7 @@ async def test_what_fails_part_way_stays_off(hass, tmp_path, monkeypatch, source
     await _restore(h, source, h.item)
     await settle(hass)
     await soon(h)
-    assert h.reader.is_on(B) and h.label in h.reg.async_get(B).labels and p.data["making"] == {} == p.data["wants"]
+    assert h.reader.is_on(B) and h.label in h.reg.async_get(B).labels and not h.reader.notes() and p.data["wants"] == {}
 
 
 async def test_tried_again_during_the_pause_it_waits_for_the_end(hass, tmp_path, monkeypatch):
@@ -103,19 +102,8 @@ async def test_tried_again_during_the_pause_it_waits_for_the_end(hass, tmp_path,
     await _restore(h, "version", h.item)
     await settle(hass)
     await soon(h)
-    assert "on" not in h.states and B in waiting(h) and h.board.pause.data["making"] == {}
+    assert "on" not in h.states and B in waiting(h) and not h.reader.notes()
     await h.switch.resume(h.label, hold="maintenance")
-    assert h.reader.is_on(B)
-
-
-async def test_a_label_put_on_by_hand_finishes_it(hass, tmp_path, monkeypatch):
-    h = await _moved(hass, tmp_path, monkeypatch, "snapshot", "label")
-    await h.switch.resume(h.label, hold="maintenance")
-    await soon(h)
-    assert not h.reader.is_on(B)
-    h.reg.async_update_entity(B, labels={h.label})
-    await settle(hass)
-    await soon(h)
     assert h.reader.is_on(B)
 
 
@@ -124,7 +112,11 @@ async def test_a_label_deleted_is_needed_no_more(hass, tmp_path, monkeypatch):
     lr.async_get(hass).async_delete(h.label)
     await settle(hass)
     await soon(h)
-    assert h.reader.is_on(B) and h.board.pause.data["making"] == {}
+    assert not h.reader.is_on(B) and h.board.pause.unfinished(h.reg.async_get(B)), "it is off till someone finishes it"
+    [row] = (await h.board.putback.apply(h.item, _ticks(putback.public(await h.board.putback.plan(h.item)), [f"automation:{B}"])))["rows"]
+    await settle(hass)
+    await soon(h)
+    assert row["state"] == "done" and h.reader.is_on(B) and not h.reader.notes()
 
 
 @pytest.mark.parametrize("how", ["hand", "board"])
@@ -180,11 +172,12 @@ async def test_forgotten_and_cut_short_it_stays_off(hass, tmp_path, monkeypatch,
         await _said(h, source, item)
     await settle(hass)
     await soon(h)
-    assert "on" not in states and not seen and h.board.pause.unfinished(h.reg.async_get(B))
-    await _restore(h, source, item)
+    assert "on" not in states and not seen and h.board.pause.unfinished(h.reg.async_get(B)) is not written
+    if not written:
+        await _restore(h, source, item)
     await settle(hass)
     await soon(h)
-    assert "on" not in states and h.label in h.reg.async_get(B).labels and h.board.pause.data["making"] == {}
+    assert "on" not in states and h.label in h.reg.async_get(B).labels and not h.reader.notes()
     await h.switch.resume(h.label, hold="maintenance")
     assert h.reader.is_on(B)
 
@@ -207,31 +200,6 @@ async def test_one_with_a_borrowed_config_stays_off_though_nothing_holds_it(hass
     await settle(hass)
     await soon(h)
     assert row["state"] == "done" and h.reader.is_on(B)
-
-
-async def test_what_is_being_made_is_on_the_disk_before_it_is_made(hass, tmp_path, monkeypatch):
-    h = await _home(hass, tmp_path)
-    kid = await _gone(h)
-    await h.switch.pause(h.label)
-    with monkeypatch.context() as m:
-
-        async def full(_data):
-            raise WriteFailed("no room")
-
-        m.setattr(h.board.pause.store, "save_now", full)
-        r = await h.switch.restore_kept(kid)
-        assert not r["ok"] and "nothing was made" in r["rows"][0]["why"]
-    assert await h.gw.config_stored("automation", "a2") is None and h.board.pause.data["making"] == {} and h.kept.get(kid)
-    # refused at the first write: nothing is there, so nothing is unfinished
-    with monkeypatch.context() as m:
-
-        async def refuse(*_a):
-            raise Refused("invalid", "Not like that")
-
-        m.setattr(h.gw, "_config_save", refuse)
-        assert not (await h.switch.restore_kept(kid))["ok"]
-    assert h.board.pause.data["making"] == {}
-    assert (await h.switch.restore_kept(kid))["ok"]
 
 
 async def test_one_not_loaded_in_time_is_not_given_its_own_config(hass, tmp_path, monkeypatch):
@@ -271,8 +239,7 @@ async def test_a_copy_never_goes_over_what_a_version_made(hass, tmp_path):
     assert not states and not seen and h.kept.get(kid) and (await h.gw.config_stored("automation", "a2"))["initial_state"] is False
 
 
-@pytest.mark.parametrize("noted", [True, False])
-async def test_one_half_made_then_deleted_and_made_by_someone_else(hass, tmp_path, monkeypatch, noted):
+async def test_one_half_made_then_deleted_and_made_by_someone_else(hass, tmp_path, monkeypatch):
     h = await _home(hass, tmp_path)
     cfg = await h.gw.config_stored("automation", "a2")
     kid = await _gone(h)
@@ -280,17 +247,13 @@ async def test_one_half_made_then_deleted_and_made_by_someone_else(hass, tmp_pat
     with monkeypatch.context() as m:
         _second_save_fails(h, m)
         assert not (await h.switch.restore_kept(kid))["ok"]
-    assert h.board.pause.made_from("a2") == kid
-    if not noted:
-        await h.kept.note(kid, made=None)
+    assert h.reader.note(B)["of"] == kid
     await h.gw._view_call("automation", "DELETE", "a2")
     await settle(hass)
-    assert h.board.pause.data["making"] == {}
     await h.gw._config_save("automation", "a2", {**cfg, "initial_state": False})
     await settle(hass)
     with pytest.raises(Refused) as err:
         await h.switch.restore_kept(kid)
-    # (rc17: what the copy had made is gone, noted or not, so this is another's)
     assert err.value.code == "taken" and h.kept.get(kid)
     assert (await h.gw.config_stored("automation", "a2"))["initial_state"] is False
 
@@ -320,7 +283,7 @@ async def test_trying_again_keeps_what_was_changed_since(hass, tmp_path, monkeyp
     e = h.reg.async_get(r["entity_id"])
     want = {**saved, **({field: theirs[field] | ({h.label, extra} if field == "labels" else set())} if field == "labels" else {field: theirs[field]} if field else {})}
     assert r["ok"] and {f: getattr(e, f) for f in saved} == want and h.kept.get(kid) is None
-    assert [n["fields"] for n in r["notes"] if n["why"] == "kept_theirs"] == ([[field]] if field else [])
+    assert [n["fields"] for n in r["notes"] if n["why"] == "kept_theirs"] == ([[field]] if field and field != "labels" else [])
 
 
 # ---------- R15-04: on for a moment as it is enabled again

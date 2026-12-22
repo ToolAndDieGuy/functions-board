@@ -20,7 +20,6 @@ identity), "state" (its last state and attributes), "on" (an automation: was it 
 
 from __future__ import annotations
 
-import logging
 import time
 from typing import Any
 import uuid
@@ -30,8 +29,6 @@ from homeassistant.helpers.json import json_bytes
 
 from .gateway import Refused
 from .storage import Kept, WriteFailed
-
-_LOGGER = logging.getLogger(__name__)
 
 MAX_KEPT = 500
 MAX_KEPT_BYTES = 10_000_000
@@ -74,8 +71,7 @@ class KeptItems:
 
     def list(self, label: str | None = None) -> list[dict[str, Any]]:
         """What the list says of each copy (a function's, or all)."""
-        # (rc16) part: made again, and not all of it: making it again does what is left
-        return [{**{k: r.get(k) for k in META}, "part": bool(r.get("made"))} for r in self.items if label is None or r.get("label") == label]
+        return [{k: r.get(k) for k in META} for r in self.items if label is None or r.get("label") == label]
 
     def get(self, kid: str) -> dict[str, Any] | None:
         """One copy, whole."""
@@ -159,23 +155,6 @@ class KeptItems:
                 raise Refused("failed", f"What is kept couldn't be written: {err}") from err
             self.items = items
             return True
-
-    async def unmade(self, dom: str, key: str | None, entity_id: str) -> None:
-        """(rc17) What was made from a copy, in part, is deleted: whatever is made under its id after is another's, and
-        making the copy again begins anew. In memory at once, whether or not it can be written."""
-
-        def its(r: dict[str, Any]) -> bool:
-            made = r.get("made")
-            return isinstance(made, dict) and ((r.get("item") or {}).get("dom") or r["kind"]) == dom and (str(made.get("unique_id")) == key if key is not None else made.get("entity_id") == entity_id)
-
-        if not any(its(r) for r in self.items):
-            return
-        async with self.store.lock:
-            self.items = [{**r, "made": None} if its(r) else r for r in self.items]
-            try:
-                await self.store.save_now({"items": self.items})
-            except WriteFailed as err:
-                _LOGGER.warning("Functions Board: what is kept couldn't be written: %s", err)
 
     def fits(self, sizes: list[int]) -> bool:
         """(rc2, R08; rc3, C05) Is there room for these copies, by their sizes (`size_of`): each one keepable, and all

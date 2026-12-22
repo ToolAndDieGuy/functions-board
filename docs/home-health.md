@@ -226,13 +226,14 @@ value, and whether an automation was on. Each copy has:
 
 - **Finish making it**, in place of the next, on a copy that was made again only in part. When not all of it could be
   done, the board lists each thing with why; the copy stays, and finishing it does only what is left. What you changed
-  on it meanwhile (its name, icon, area, labels, category) stays yours. If you changed its config, or it was deleted and
+  on it meanwhile (another name, icon, area or category, or more labels) stays yours. If you changed its config, or it was deleted and
   something else is there under its ID, the copy isn't put over it, and stays kept.
 - **Make it again** (Full manager): made again in Home Assistant from the copy, under the same ID, with what the copy
   holds. If something is there under its ID again, it isn't put over it. Its value, and an automation on or off as
   it was, are set once Home Assistant has loaded what it made (it waits a few seconds for that). The copy goes only
   once all of it is back: if part couldn't be put back, the copy stays and the result says what, and **Make it
-  again** later only does what's left.
+  again** later only does what's left. If all of it is there and Home Assistant only didn't turn it on or off, the copy
+  goes too: that is asked again by itself, and the function's Pause switch lists it under `not_switched`.
   A copy keeps who each thing its steps name was. If one of them is renamed since, or another thing has its entity ID
   now, the copy isn't made again (its steps would act on the wrong thing): it says which, and stays kept. A label
   or category made again goes back only on what had it, by who each was, not on whatever has that entity ID now.
