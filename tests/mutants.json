@@ -17370,5 +17370,13 @@
   "suite": "board-regress",
   "only": "0.38.0rc21 the live",
   "expect": "rc21 a mark drawn before the sandbox started"
+ },
+ {
+  "name": "rc22 actions: a target that isn't one function's is taken",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    if None in found or len(found) != 1:",
+  "replace": "    if len(found) != 1:",
+  "suite": "backend",
+  "expect": "test_make_version_active_by_the_functions_version_entity"
  }
 ]
