@@ -48,7 +48,9 @@ didn't).
 The options are the versions a person saved, oldest first. An auto-save (one taken before a switch) is among them
 only while it's the version the function was last made from. The state is unknown when the function was never made
 active from a version, or that version was deleted. The `version_id` attribute is the version's ID, and
-`version_ids` gives each option's version ID (it isn't kept in the history).
+`version_ids` gives each option's version ID (it isn't kept in the history). A version named "unknown" or
+"unavailable" is shown with the start of its ID after it ("unknown (3a4b)"), since the bare word as a state means no
+value to Home Assistant.
 
 An option is the version **named so now**. Two versions of a function can't share a name (a save or a rename to a
 name another has is refused), but a name can be used again once its version is deleted, and then it's the new

@@ -55,7 +55,8 @@ where it went differently.
   it). What the check itself sets counts as captured, but not where a condition read it before the check set it: that
   read was of your home as it is now. A check saved from a run captures the function's pieces and
   anything else the run read (the sun a sun condition looks at), so this is mostly an older check's;
-- it has a step or an expectation this board doesn't know (made by a newer board, or damaged): that part is left out,
+- it has a step or an expectation this board doesn't know (made by a newer board, or damaged; it is stored as it
+  was, whatever this board saves): that part is left out,
   so it isn't the whole check;
 - a value it acts on or expects (a state, an MQTT topic or payload, an answer) was too long to keep and was cut.
 

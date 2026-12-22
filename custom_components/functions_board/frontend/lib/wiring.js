@@ -227,9 +227,12 @@ export function splitDismissed(problems, dismissed, now, covers) {
   list.forEach((d) => {
     if (d.ever) { out.push(d); return; }
     if (!covers || covers(d.k)) {
+      // (rc21) gone for a day, it is forgotten whether or not the problem is back by the time anyone looks: looked at
+      // first for being there, one back after a week away stayed dismissed (and the integration's Repair, which goes
+      // by the same day, said otherwise)
+      if (d.gone && now - d.gone >= PROB_FORGET_MS) { changed = true; return; }
       if (have.has(d.k)) { if (d.gone) { d = { k: d.k, at: d.at }; changed = true; } }
       else if (!d.gone) { d = { k: d.k, at: d.at, gone: now }; changed = true; }
-      else if (now - d.gone > PROB_FORGET_MS) { changed = true; return; }
     }
     out.push(d);
   });
@@ -908,10 +911,12 @@ export function srcKey(src) {
 /* ---------- the arrow editor (7.5): YAML previews, and finding and removing what an arrow stands for ---------- */
 // a text that YAML (PyYAML, as Home Assistant reads it) would read as something else (a number, a yes or no, a date,
 // a time of day, nothing) is quoted; y and n stay plain, as PyYAML reads them as text
-const Y_TYPED = /^(?:yes|no|true|false|on|off|null|~|[-+]?(?:\d[\d_]*)?(?:\.[\d_]*)?(?:e[-+]?\d+)?|[-+]?0x[\da-f_]+|[-+]?0o?[0-7_]+|[-+]?\.inf|\.nan|[-+]?\d[\d_]*(?::[0-5]?\d)+(?:\.[\d_]*)?|\d{4}-\d\d?-\d\d?(?:[t ].*)?)$/i;
+const Y_TYPED = /^(?:yes|no|true|false|on|off|null|~|[-+]?(?:\d[\d_]*)?(?:\.[\d_]*)?(?:e[-+]?\d+)?|[-+]?0x[\da-f_]+|[-+]?0b[01_]+|[-+]?0o?[0-7_]+|[-+]?\.inf|\.nan|[-+]?\d[\d_]*(?::[0-5]?\d)+(?:\.[\d_]*)?|\d{4}-\d\d?-\d\d?(?:[t ].*)?)$/i;
 export function yScalar(v) {
   if (v === null || v === undefined) return 'null';
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  // (rc21) a number written with an exponent gets its point (1.0e-7): PyYAML reads 1e-7 as text
+  if (typeof v === 'number') return String(v).replace(/^(-?\d+)(e[-+]\d+)$/, '$1.0$2');
+  if (typeof v === 'boolean') return String(v);
   const s = String(v);
   const plain = s !== '' && !/^[\s\-?:,[\]{}#&*!|>'"%@`]|\s$|:$|: | #|[\n\r\t]|[\x00-\x1f\x7f]/.test(s) && !(/[\d.~]/.test(s) || s.length <= 5 ? Y_TYPED.test(s) : false);
   return plain ? s : JSON.stringify(s);

@@ -9,19 +9,22 @@ import { P, T } from './i18n.js';
 // A Home Assistant duration ({hours, minutes, seconds}, "HH:MM:SS", or seconds) as words: "1 h 30 min"
 export function fmtDiffDur(v) {
   if (v == null || v === '') return null;
+  // (rc21) to the millisecond: rounded to seconds, a wait of 250 ms made 900 ms read "Waits 0 s instead of 0 s"
   let total = null;
-  if (typeof v === 'number' && Number.isFinite(v)) total = Math.round(v);
+  if (typeof v === 'number' && Number.isFinite(v)) total = v;
   else if (typeof v === 'string') {
-    const m = v.trim().match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
+    const m = v.trim().match(/^(\d+):(\d{1,2})(?::(\d{1,2}(?:\.\d+)?))?$/);
     if (m) total = (+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0));
-    else if (/^\d+(\.\d+)?$/.test(v.trim())) total = Math.round(+v.trim());
+    else if (/^\d+(\.\d+)?$/.test(v.trim())) total = +v.trim();
     else return v.trim();
   } else if (typeof v === 'object' && !Array.isArray(v)) {
-    const h = +(v.hours || 0), mi = +(v.minutes || 0), s = +(v.seconds || 0), d = +(v.days || 0);
-    if ([h, mi, s, d].some((x) => !Number.isFinite(x))) return JSON.stringify(v);
-    total = Math.round(d * 86400 + h * 3600 + mi * 60 + s);
+    const h = +(v.hours || 0), mi = +(v.minutes || 0), s = +(v.seconds || 0), d = +(v.days || 0), ms = +(v.milliseconds || 0);
+    if ([h, mi, s, d, ms].some((x) => !Number.isFinite(x))) return JSON.stringify(v);
+    total = d * 86400 + h * 3600 + mi * 60 + s + ms / 1000;
   }
   if (total == null || !Number.isFinite(total)) return String(v);
+  const allMs = Math.round(total * 1000), milli = ((allMs % 1000) + 1000) % 1000;
+  total = (allMs - milli) / 1000;
   const parts = [];
   const days = Math.floor(total / 86400); total %= 86400;
   const hrs = Math.floor(total / 3600); total %= 3600;
@@ -29,7 +32,8 @@ export function fmtDiffDur(v) {
   if (days) parts.push(T('vd_u_d', { n: days }));
   if (hrs) parts.push(T('vd_u_h', { n: hrs }));
   if (mins) parts.push(T('vd_u_min', { n: mins }));
-  if (secs || !parts.length) parts.push(T('vd_u_s', { n: secs }));
+  if (secs || (!parts.length && !milli)) parts.push(T('vd_u_s', { n: secs }));
+  if (milli) parts.push(T('vd_u_ms', { n: milli }));
   return parts.join(' ');
 }
 
@@ -164,12 +168,12 @@ function actKey(a) {
 // Pair items from two lists by exact canon match first, then by structural key, then positional
 function pairLists(listA, listB, keyFn) {
   const usedA = new Set(), usedB = new Set();
-  const pairs = []; // [idxA, idxB]
+  const pairs = [], same = []; // [idxA, idxB]: changed in place; the same in both
   // 1. exact matches
   listA.forEach((a, i) => {
     const ca = canon(a);
     const j = listB.findIndex((b, idx) => !usedB.has(idx) && canon(b) === ca);
-    if (j >= 0) { usedA.add(i); usedB.add(j); }
+    if (j >= 0) { usedA.add(i); usedB.add(j); same.push([i, j]); }
   });
   // 2. same structural key (modified in place)
   listA.forEach((a, i) => {
@@ -184,7 +188,9 @@ function pairLists(listA, listB, keyFn) {
   const remB = listB.map((_, i) => i).filter((i) => !usedB.has(i));
   const removed = remA.map((i) => ({ idx: i, item: listA[i] }));
   const added = remB.map((j) => ({ idx: j, item: listB[j] }));
-  return { pairs, removed, added };
+  // (rc21) what is in both, in another order: the first list's order isn't the second's
+  const both = same.concat(pairs).sort((x, y) => x[0] - y[0]);
+  return { pairs, removed, added, moved: both.some((x, i) => i && x[1] < both[i - 1][1]) };
 }
 
 // a trigger, condition or action that's still there, changed: what it was and what it is, how long it must last,
@@ -311,6 +317,10 @@ export function diffConfigs(before, after, kind, opts = {}) {
     ap.pairs.forEach(([i, j]) => diffActionPair(aA[i], aB[j], nm, out));
     ap.added.forEach(({ item }) => out.push({ kind: 'added', area: 'action', text: T('vd_act_added', { what: actSummary(item, nm) }) }));
     ap.removed.forEach(({ item }) => out.push({ kind: 'removed', area: 'action', text: T('vd_act_removed', { what: actSummary(item, nm) }) }));
+    // (rc21) the same steps in another order is a change of its own (on then off, made off then on, leaves the light
+    // on): matched wherever they were, a reorder was said only as "other settings changed", and not at all beside a
+    // rename
+    if (ap.moved) out.push({ kind: 'changed', area: 'action', text: T('vd_act_order') });
     if (canon(a.variables) !== canon(b.variables)) {
       out.push({ kind: 'changed', area: 'setting', text: T('vd_vars_changed') });
     }

@@ -5607,6 +5607,21 @@ test('0.26.0 the debugger reads as far back as picked: 15 minutes to 24 hours, k
   await ctx.close();
 });
 
+test('0.38.0rc21 the live condition marks go as the sandbox starts, with no redraw asked for', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const e = await el(page, (b) => { const x = b._model.edges.find((y) => y.conds && y.conds.length); return x && x.id; });
+  await el(page, (b, id) => { b._cond = new Map([[id, { ok: true, items: [] }]]); b._drawEdges(); }, e);
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await until(() => el(page, (b) => (b._sbxOn() && !b._sbx.busy) || null), 8000);
+  await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
+  const left = await until(() => el(page, (b) => (b.shadowRoot.querySelectorAll('g.cres:not(.sbxc)').length === 0) || null), 3000);
+  check('0.38.0rc21 a mark drawn before the sandbox started is gone once it has', !!left, await el(page, (b) => b.shadowRoot.querySelectorAll('g.cres:not(.sbxc)').length));
+  check('0.38.0rc21 ... no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.25.0 the sandbox never shows the board\'s live condition marks, even before they\'re cleared', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

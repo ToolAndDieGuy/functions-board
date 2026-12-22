@@ -655,6 +655,8 @@ export class FunctionsBoard extends HTMLElement {
           ui: Object.assign({ current: null, list: true, outside: true, suggest: true, legend: false }, d.ui || {}),
         };
         this._markSaved();
+        // (rc21) a first board the integration didn't take: none of it counts as stored, and it is saved again
+        if (this._sync.notStored()) this._save();
         await Promise.all([this._loadRegistries('warm'), this._loadDescriptions()]);
         // the problem counts on the list, soon after the page is up (then as states and configs change)
         this._clock.once('probscan0', 2000, () => this._scanProblems());

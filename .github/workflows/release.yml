@@ -48,6 +48,8 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
           # a version ending a1, b1, rc1 … is a pre-release, wherever it is published from
           if printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(a|b|rc)[0-9]+$'; then pre=yes; else pre=no; fi
+          # anything else that isn't a plain X.Y.Z is no version this publishes (0.38.0-rc20 would have gone out as a release)
+          if [ "$pre" = "no" ] && ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "::error::$v is neither a release (0.38.0) nor a pre-release (0.38.0rc1)"; exit 1; fi
           echo "pre=$pre" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.ref }}" != "refs/heads/main" ]; then
             # from a branch: only a pre-release

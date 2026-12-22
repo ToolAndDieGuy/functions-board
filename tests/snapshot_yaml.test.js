@@ -70,3 +70,10 @@ check('0.16.2 YAML: ordinary text stays plain', ['open', 'mdi:garage', 'light.ki
   check('0.38.0 a scene is written as Home Assistant\'s scenes.yaml has it (a list, with its id and what it sets)', /^scene:\n  - id: evening\n    name: Evening\n    entities:\n      light\.porch:\n        state: "?on"?/m.test(out), out);
   check('0.38.0 a helper set up through a form is named in a comment and has no YAML; a UI helper is as before; a value and registry settings are no YAML', /^# Helpers set up through a form \(no YAML of their own\): Door open \(template\)$/m.test(out) && !/template_type|binary_sensor:/.test(out) && /^input_boolean:\n  guest:\n    name: Guest$/m.test(out) && !/value|reg:/.test(out), out);
 }
+
+// 0.38.0rc21: a text that reads as a binary number is quoted, and a number with an exponent keeps its point
+{
+  const { toYaml: ty } = require('./lib/board-lib');
+  const y = ty({ a: '0b101', b: 1e-7, c: 5, d: 'x' });
+  check('0.38.0rc21 "0b101" stays text and 1e-7 stays a number when PyYAML reads the preview', y === 'a: "0b101"\nb: 1.0e-7\nc: 5\nd: x', y);
+}

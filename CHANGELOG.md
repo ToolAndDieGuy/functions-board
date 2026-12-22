@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Compare and Make active say when an automation's or script's steps are in another order, and give a wait shorter
+  than a second in milliseconds.
+- Home health no longer calls two automations a conflict when no one moment can start both: the same time on days
+  that share none, a number below one bound and above a higher one, an event told apart by a plain value in its data.
+- A version named "unknown" or "unavailable" is shown in the Version select with the start of its ID after it. As
+  the select's state, the bare word means no value to Home Assistant.
+- `scripts/bump.js` takes only a release (0.38.0) or a pre-release (0.38.0rc1), as the release workflow does.
+
+### Fixed
+
+- Put back wrote the board's list of functions, its layouts and its saved checks over whatever a board saved while it
+  ran, and said done. They are now written only over what you reviewed; anything saved meanwhile is left and listed.
+- Put back left a function under an ID no label has when labels came back under each other's old IDs (renamed in a
+  chain, or swapped).
+- Saving one check deleted the function's stored checks that this version of the board can't read (a newer board's).
+  They are kept as they are, and the Checks tab says how many.
+- A check saved just after the saved checks couldn't be read went into the layout, where it was lost at the next
+  reload. Checks are not written until they have been read, and then join what is stored.
+- A board from before the integration kept its data was called moved when the integration had refused it, and two
+  people's first visits could each write their own over the other's.
+- A problem dismissed, gone for more than a day and back again stayed dismissed if nobody had opened the board in
+  between.
+- Replace changed a webhook's ID in a saved check when it read like the entity replaced, and left a set step's
+  attributes and a recorded answer under the old ID.
+- The sandbox: a time trigger on the day the clocks change (it could fire over and over until the sandbox stopped,
+  or skip a day); a dated helper read in the browser's time zone, and one with only a date ignored; finishing,
+  cancelling or pausing an idle timer (it fired events Home Assistant doesn't), and starting one (it fired none); a
+  state like "22 °C" read as the number 22; a trigger written inside a `triggers:` group not followed (nor seen by
+  Home health and "Templates not true in a while").
+- The live "passes right now" marks stayed on the arrows after the sandbox started, until the next redraw.
+- A YAML preview wrote the text 0b101 and the number 1e-7 so that Home Assistant would read each as the other kind.
+
 ## 0.38.0rc20 (2026-12-22)
 
 ### Added

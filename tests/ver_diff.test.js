@@ -156,3 +156,14 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   check('0.38.0rc13 on a saved version\'s tab the way out of YAML and the Blueprints page open; nothing that changes the function does', ['yaml-move', 'yaml-copy', 'yaml-make', 'bp-open'].every((a) => VER_OK_ACTS.test(a)) && !['remove', 'pause', 'frame', 'on-all'].some((a) => VER_OK_ACTS.test(a)));
   check('0.38.0rc13 a scene only a deleted version had is among what may go with it', VER_DOMAINS.has('scene'));
 }
+
+// 0.38.0rc21 (an outside bug hunt): the same steps in another order is said, beside a rename too; durations to the ms
+{
+  const on = { action: 'light.turn_on', target: { entity_id: 'light.porch' } }, off = Object.assign({}, on, { action: 'light.turn_off' });
+  const said = (a, b) => diffConfigs(a, b, 'automation').map((x) => x.text);
+  const both = said({ alias: 'A', actions: [on, off] }, { alias: 'B', actions: [off, on] });
+  check('0.38.0rc21 steps in another order are said, beside a rename too (a rename hid it)', both.length === 2 && both.some((t) => /another order/.test(t)) && said({ actions: [on, off] }, { actions: [off, on] }).join() === both.find((t) => /another order/.test(t)), both);
+  check('0.38.0rc21 ... and a step put between two others is no reorder', !said({ actions: [on, off] }, { actions: [on, { delay: 1 }, off] }).some((t) => /another order/.test(t)));
+  const ms = said({ actions: [{ delay: { milliseconds: 250 } }] }, { actions: [{ delay: { milliseconds: 900 } }] });
+  check('0.38.0rc21 a wait of milliseconds is said in milliseconds ("0 s instead of 0 s")', ms.length === 1 && /900 ms/.test(ms[0]) && /250 ms/.test(ms[0]) && fmtDiffDur(1.5) === '1 s 500 ms' && fmtDiffDur(0) === '0 s' && fmtDiffDur('00:15:00') === '15 min', ms);
+}

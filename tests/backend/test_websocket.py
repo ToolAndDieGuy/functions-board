@@ -714,3 +714,17 @@ async def test_checks_saved_while_older_ones_move_in_are_kept(hass: HomeAssistan
     await hass.async_block_till_done()
     stored = hass_storage[f"{STORAGE_KEY}.checks"]["data"]["functions"]
     assert set(stored) == {"garage", "porch"}, stored
+
+
+async def test_a_first_board_is_moved_in_only_once(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.38.0rc21) Two people's first visits each read the store empty: the second one's board, asked for an empty
+    store only, is not written over the first's."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/set", "data": {"v": 1, "functions": ["first"], "layouts": {}}, "if_empty": True})
+    first = await ws.receive_json()
+    assert first["success"] and not (first["result"] or {}).get("taken")
+    await ws.send_json_auto_id({"type": "functions_board/set", "data": {"v": 1, "functions": ["second"], "layouts": {}}, "if_empty": True})
+    assert (await ws.receive_json())["result"] == {"taken": True}
+    await ws.send_json_auto_id({"type": "functions_board/get"})
+    assert (await ws.receive_json())["result"]["data"]["functions"] == ["first"]

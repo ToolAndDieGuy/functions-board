@@ -328,3 +328,11 @@ const { check } = require('./lib/check');
   const rc = replaceInChecks([c], { 'automation.old': 'automation.new' }, {});
   check('0.37.1b5 a check that expects the old one to run and the new one not to: a conflict, said and left as it is', rc.conflicts.length === 1 && rc.conflicts[0].keys.includes('automation.new') && rc.checks[0] === c, rc.conflicts);
 }
+
+// 0.38.0rc21 (an outside bug hunt): in a saved check only an entity's id is replaced
+{
+  const c = { id: 'c', name: 'c', steps: [{ op: 'set', id: 'sensor.x', attrs: { entity_id: 'light.old' } }, { op: 'webhook', id: 'light.old' }, { op: 'run', id: 'script.old' }], answers: [{ key: 'script.old', text: 'q', value: true }], expect: [{ k: 'state', id: 'light.old', state: 'on' }] };
+  const r = replaceInChecks([c], { 'light.old': 'light.new', 'script.old': 'script.new' }, {}).checks[0];
+  check('0.38.0rc21 a webhook\'s id that reads like the old entity stays its own', r.steps[1].id === 'light.old' && r.steps[2].id === 'script.new', r.steps);
+  check('0.38.0rc21 a set step\'s attributes and a recorded answer follow the replacement', r.steps[0].attrs.entity_id === 'light.new' && r.answers[0].key === 'script.new', r);
+}

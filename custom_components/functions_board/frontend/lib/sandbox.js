@@ -1,4 +1,4 @@
-import { ENTITY_RE, EXACT_RE, SAFE_ID, SBX_PRESS, TPL_RE, canon, shorten, toList, trigFlat } from './constants.js';
+import { ENTITY_RE, EXACT_RE, SAFE_ID, SBX_PRESS, TPL_RE, canon, shorten, toList, trigFlat, trigList } from './constants.js';
 import { P, T } from './i18n.js';
 import { canonJSON } from './builders.js';
 
@@ -37,7 +37,32 @@ export function localAt(ms, hms, tz) {
   for (let i = 0; i < 3; i++) { const q = tzParts(t, tz); t = wall - (Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - t); }
   return t;
 }
+// (rc21) the moment a wall-clock date and time of day is, in the home's zone (a day past the month's end is the next
+// month's), and the next time a time of day comes round after a moment: the first of the local days around it whose
+// time (moved by off) is later. A day was taken for 24 hours: on the day the clocks go back, 00:10 asked at 00:30 gave
+// 00:10 of that same day, already gone, and a time trigger set for it fired until the sandbox stopped it; on the day
+// they go forward, 08:00 asked at night gave the day after's
+export function localOn(y, mo, d, hms, tz) {
+  const wall = Date.UTC(y, mo - 1, d, hms[0], hms[1], hms[2] || 0);
+  let t = wall;
+  for (let i = 0; i < 3; i++) { const q = tzParts(t, tz); t = wall - (Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - t); }
+  return t;
+}
+export function nextLocal(from, hms, tz, off) {
+  const p = tzParts(from, tz);
+  for (let k = -3; k <= 4; k++) { const t = localOn(p.y, p.mo, p.d + k, hms, tz) + (off || 0); if (t > from) return t; }
+  return null;
+}
 export const tzOffset = (ms, tz) => { const q = tzParts(ms, tz); return Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - Math.floor(ms / 1000) * 1000; };
+// (rc21) a number as Home Assistant's numeric_state reads one (Python's float of the whole value): "22 °C" is no
+// number. Read by its leading digits, it was 22, and crossed a threshold of 20 that Home Assistant never sees crossed
+export function numWhole(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  const t = String(v == null ? '' : v).trim().replace(/(\d)_(?=\d)/g, '$1');
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)) return null;
+  const n = parseFloat(t);
+  return isFinite(n) ? n : null;
+}
 export function parseHMS(v) {
   const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(v == null ? '' : v).trim());
   return m ? [+m[1], +m[2], +(m[3] || 0)] : null;
@@ -960,7 +985,7 @@ export class Sandbox {
   // a list of triggers, a device one on an entity as the trigger it stands for, an MQTT device one as the MQTT
   // trigger it is (0.13.0); the same object each time
   _asTrigs(list) {
-    return toList(list).filter((t) => t && typeof t === 'object').map((t0) => {
+    return trigList(toList(list)).map((t0) => {
       // (an MQTT trigger with its settings under options, as Home Assistant's editor writes one since 2026.12: read flat)
       const t = trigFlat(t0);
       if ((t.trigger || t.platform) !== 'device') return t;
@@ -1246,6 +1271,12 @@ export class Sandbox {
     } else await this._dispatch(() => this._onState(id, old, nu, lid));
     return lid;
   }
+  // does any config in the sandbox name this text (an event's type, say)? Asked once for each
+  _named(text) {
+    const m = this._namedM || (this._namedM = new Map());
+    if (!m.has(text)) m.set(text, [...this.items.values()].some((it) => { try { return JSON.stringify(it.cfg || null).includes(text); } catch (e) { return true; } }));
+    return m.get(text);
+  }
   async fireEvent(type, data, cause, byYou) {
     const lid = this._log({ kind: 'event', key: 'event:' + type, text: type, data, cause, by: byYou ? 'you' : null });
     const ev = { event_type: type, data: data || {} };
@@ -1437,18 +1468,15 @@ export class Sandbox {
     if (!s) return null;
     if (t.value_template) {
       const r = await this.o.tpl(String(t.value_template), Object.assign(this._vars(run), { state: this.obj0(id, s) }), this, { override: { [id]: s } });
-      const v = r.ok ? parseFloat(r.value) : NaN;
-      return isFinite(v) ? v : null;
+      return r.ok ? numWhole(r.value) : null;
     }
-    const v = parseFloat(this._sval(t, s));
-    return isFinite(v) ? v : null;
+    return numWhole(this._sval(t, s));
   }
   _limit(x) {
     if (x == null) return null;
     if (typeof x === 'number') return x;
-    if (EXACT_RE.test(String(x))) { const s = this.get(String(x)); const v = s ? parseFloat(s.state) : NaN; return isFinite(v) ? v : null; }
-    const v = parseFloat(x);
-    return isFinite(v) ? v : null;
+    if (EXACT_RE.test(String(x))) { const s = this.get(String(x)); return s ? numWhole(s.state) : null; }
+    return numWhole(x);
   }
   _inRange(t, v) {
     if (v == null) return false;
@@ -1800,22 +1828,23 @@ export class Sandbox {
       if (!s) return null;
       if (String(ref).startsWith('input_datetime.')) {
         const A = s.attributes || {};
+        // (rc21) a date is a day in the home's zone, not the browser's, and one with no time is that day's midnight
+        // (Home Assistant's time trigger): read by the browser, a helper set for 09:00 was hours off or already past
+        if (A.has_date) {
+          const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(String(s.state));
+          if (!m) return null;
+          const ms = localOn(+m[1], +m[2], +m[3], A.has_time === false ? [0, 0, 0] : [+(m[4] || 0), +(m[5] || 0), +(m[6] || 0)], this.tz) + off;
+          return isFinite(ms) && ms > from ? ms : null;
+        }
         if (A.has_time === false) return null;
-        if (A.has_date) { const ms = Date.parse(String(s.state).replace(' ', 'T')) + off; return isFinite(ms) && ms > from ? ms : null; }
         const hms = parseHMS(s.state);
-        if (!hms) return null;
-        let t = localAt(from, hms, this.tz) + off;
-        if (t <= from) t = localAt(from + 86400000, hms, this.tz) + off;
-        return t;
+        return hms ? nextLocal(from, hms, this.tz, off) : null;
       }
       const ms = Date.parse(s.state) + off;
       return isFinite(ms) && ms > from ? ms : null;
     }
     const hms = parseHMS(ref);
-    if (!hms) return null;
-    let t = localAt(from, hms, this.tz) + off;
-    if (t <= from) t = localAt(from + 86400000, hms, this.tz) + off;
-    return t;
+    return hms ? nextLocal(from, hms, this.tz, off) : null;
   }
   _armTime(it, t, i) {
     const p = this._plat(t);
@@ -2410,19 +2439,42 @@ export class Sandbox {
     const key = 'timer:' + id;
     const clear = () => this.timers.filter((x) => x.slot === key).forEach((x) => this._drop(x));
     const finish = async (ev) => { clear(); await this.setState(id, 'idle', { finishes_at: null, remaining: '0:00:00', last_transition: ev === 'timer.cancelled' ? 'cancelled' : 'finished' }, cid); await this.fireEvent(ev, { entity_id: id }, cid); };
-    if (s === 'start' || s === 'change') {
-      let ms = durMs(d.duration != null ? d.duration : s === 'start' && cur.state === 'paused' ? A.remaining : A.duration);
-      if (s === 'change') { const left = A.finishes_at ? Date.parse(A.finishes_at) - this.now : 0; ms = left + (ms || 0); }
+    // (rc21) each operation as Home Assistant's timer does it (components/timer/entity.py): finish and cancel on an
+    // idle timer do nothing (an idle finish fired timer.finished, and started what listens for it); pause is only of a
+    // running one; change of one not running is refused; and every one that does something fires its event after the
+    // state is written (start fired none, so what listens for timer.started never ran)
+    // (a start, a pause and a change say so only where something could hear it: a config that names the event. Said
+    // every time, each timer started put an event nobody waits for on the timeline and the board)
+    const running = cur.state === 'active', ev = (name) => (this._named(name) ? this.fireEvent(name, { entity_id: id }, cid) : null);
+    const arm = (at) => this._at(at, () => this._task(async () => { await this.setState(id, 'idle', { finishes_at: null, remaining: '0:00:00', last_transition: 'finished' }, cid); await this.fireEvent('timer.finished', { entity_id: id }, cid); }), null, T('sbx_timer_label', { name: this._name(id) }), id).slot = key;
+    if (s === 'start') {
+      let ms = durMs(d.duration != null ? d.duration : cur.state === 'paused' ? A.remaining : A.duration);
       if (ms == null) ms = 0;
       clear();
-      const at = this.now + ms;
-      await this.setState(id, 'active', { finishes_at: this.iso(at), remaining: hms(ms), last_transition: cur.state === 'active' ? 'restarted' : 'started' }, cid);
-      this._at(at, () => this._task(async () => { await this.setState(id, 'idle', { finishes_at: null, remaining: '0:00:00', last_transition: 'finished' }, cid); await this.fireEvent('timer.finished', { entity_id: id }, cid); }), null, T('sbx_timer_label', { name: this._name(id) }), id).slot = key;
+      const again = running || cur.state === 'paused';
+      await this.setState(id, 'active', { finishes_at: this.iso(this.now + ms), remaining: hms(ms), last_transition: again ? 'restarted' : 'started' }, cid);
+      arm(this.now + ms);
+      await ev(again ? 'timer.restarted' : 'timer.started');
       return;
     }
-    if (s === 'cancel') return finish('timer.cancelled');
-    if (s === 'finish') return finish('timer.finished');
-    if (s === 'pause') { const left = A.finishes_at ? Date.parse(A.finishes_at) - this.now : 0; clear(); await this.setState(id, 'paused', { remaining: hms(left), finishes_at: null, last_transition: 'paused' }, cid); }
+    if (s === 'change') {
+      const by = durMs(d.duration) || 0, left = running && A.finishes_at ? Date.parse(A.finishes_at) - this.now : null;
+      if (left == null || left + by < 0) { this._log({ kind: 'note', key: id, cause: cid, warn: true, gap: 'action', text: T('sbx_timer_refused', { name: this._name(id) }) }); return; }
+      clear();
+      await this.setState(id, 'active', { finishes_at: this.iso(this.now + left + by), remaining: hms(left + by) }, cid);
+      arm(this.now + left + by);
+      await ev('timer.changed');
+      return;
+    }
+    if (s === 'cancel') { if (cur.state !== 'idle') await finish('timer.cancelled'); return; }
+    if (s === 'finish') { if (cur.state !== 'idle') await finish('timer.finished'); return; }
+    if (s === 'pause') {
+      if (!running || !A.finishes_at) return;
+      const left = Date.parse(A.finishes_at) - this.now;
+      clear();
+      await this.setState(id, 'paused', { remaining: hms(left), finishes_at: null, last_transition: 'paused' }, cid);
+      await ev('timer.paused');
+    }
   }
   async _waitTpl(a, run) {
     const tpl = String(a.wait_template), ms = a.timeout != null ? durMs(await this._render(a.timeout, run)) : null;

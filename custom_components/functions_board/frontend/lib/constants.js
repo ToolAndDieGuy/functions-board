@@ -98,6 +98,19 @@ export const toList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 // trigger, and one flat copy per options-form trigger (the same one each time it's asked for), so everything that reads
 // a trigger's topic reads both forms. Reading only: nothing is written back in another form.
 const FLAT = new WeakMap();
+// (rc21) a list of triggers as Home Assistant runs it: an item that is only { triggers: [...] } (as YAML and
+// blueprints may write one) is its triggers, in place, one level deep (Home Assistant's own rule: config_validation's
+// _is_trigger_sublist). What the board is handed is the config as written, so a grouped trigger was followed by
+// nothing: not the sandbox, not Home health, not the template watch
+export function trigList(list) {
+  const out = [], real = (t) => t && typeof t === 'object' && !Array.isArray(t);
+  [].concat(list == null ? [] : list).forEach((t) => {
+    if (!real(t)) return;
+    if ('triggers' in t && Object.keys(t).length === 1) [].concat(t.triggers || []).filter(real).forEach((x) => out.push(x));
+    else out.push(t);
+  });
+  return out;
+}
 export function trigFlat(t) {
   if (!t || typeof t !== 'object' || Array.isArray(t) || (t.trigger || t.platform) !== 'mqtt') return t;
   const o = t.options;

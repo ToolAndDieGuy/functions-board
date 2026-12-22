@@ -74,3 +74,57 @@ async def test_a_look_put_off_comes_within_its_limit(hass: HomeAssistant) -> Non
     assert looks, "put off at every ask, it never came"
     soon.cancel()
     assert not soon.waiting
+
+
+# ---- 0.38.0rc21: an outside bug hunt of the whole repository
+
+
+async def test_put_back_leaves_board_data_a_board_saved_meanwhile() -> None:
+    """A board adds a function while Put back takes its snapshot first: the list as the review saw it was written
+    over that, with a row saying done."""
+    from contextlib import asynccontextmanager  # noqa: PLC0415
+    from types import SimpleNamespace  # noqa: PLC0415
+    from unittest.mock import AsyncMock, patch  # noqa: PLC0415
+
+    from custom_components.functions_board import BoardData  # noqa: PLC0415
+    from custom_components.functions_board.putback import PutBack, step_sig  # noqa: PLC0415
+
+    b = BoardData(store=None, data={"functions": ["a"], "layouts": {}})
+
+    @asynccontextmanager
+    async def batch(cause):
+        b.data = {**b.data, "functions": ["a", "garage"]}
+        b.fn_rev += 1
+        yield
+
+    reader = SimpleNamespace(ents=lambda: [], stored=AsyncMock(), functions=lambda: list(b.data["functions"]))
+    pb = PutBack(None, lambda: b, SimpleNamespace(batch=batch), reader)
+    pb._target = AsyncMock(return_value={"board:data": {"functions": ["kitchen"], "layouts": {}}})
+    pb._now = AsyncMock(side_effect=lambda: {"board:data": {"functions": list(b.data["functions"]), "layouts": {}}})
+    steps = await pb.plan("s")
+    with patch.object(BoardData, "notify"), patch.object(BoardData, "save"):
+        res = await pb._apply_now("s", {s["key"]: step_sig(s) for s in steps})
+    assert b.data["functions"] == ["a", "garage"], "what the other board saved is still there"
+    row = next(r for r in res["rows"] if r["key"] == "board:data")
+    assert row["state"] != "done" and row["code"] == "changed", row
+
+
+def test_labels_made_again_in_a_chain_each_go_where_they_belong() -> None:
+    """Label a comes back as b and b as c (renamed, then made again from their names): b's place is being left, so a
+    is no clash. Decided one at a time, a's function stayed under an id no label has."""
+    from custom_components.functions_board.engine import label_moves  # noqa: PLC0415
+
+    assert label_moves(["a", "b"], {"a": "b", "b": "c"}) == ({"a": "b", "b": "c"}, [])
+    assert label_moves(["a", "b"], {"a": "b", "b": "a"}) == ({"a": "b", "b": "a"}, []), "a swap"
+    assert label_moves(["a", "x"], {"a": "x"}) == ({}, ["a"]), "held by one that stays: both kept where they are"
+    assert label_moves(["a", "b", "x"], {"a": "b", "b": "x"}) == ({}, ["a", "b"]), "... and so is what waited for its place"
+    assert label_moves(["a", "b"], {"a": "z", "b": "z"}) == ({"a": "z"}, ["b"]), "two for one place: the first"
+
+
+def test_a_version_named_as_no_value_is_shown_apart() -> None:
+    """A version named "unknown" or "unavailable" is not the select's bare state: that word is Home Assistant's own
+    for no value at all."""
+    from custom_components.functions_board.entities import option_names  # noqa: PLC0415
+
+    vs = [{"id": "1234abcd", "name": "unknown"}, {"id": "5678abcd", "name": "Unavailable"}, {"id": "9999abcd", "name": "Winter"}]
+    assert option_names(vs, None) == {"unknown (1234)": "1234abcd", "Unavailable (5678)": "5678abcd", "Winter": "9999abcd"}

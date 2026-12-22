@@ -1,4 +1,4 @@
-import { humanize, analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, scalar, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
+import { humanize, analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, nextLocal, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, scalar, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
 
 export const sandboxPart = {
     /* ======================================================================================================
@@ -130,6 +130,9 @@ export const sandboxPart = {
       this._refreshStates();
       this._renderNodebar();
       this._renderLegend();
+      // (rc21) the live "passes right now" marks go as the sandbox starts, not at the arrows' next redraw: until
+      // then they stood on the sandbox's board, saying of the real home what the sandbox's own states may not
+      this._testConds();
     },
     // extra (0.11.3): a script not saved yet (a builder's, tried), or one in place of its saved config; or a list of them,
     // with helpers' settings as states (0.24.0: a function's pinned values, tried together). dw: the drawer it's
@@ -843,7 +846,7 @@ export const sandboxPart = {
         if (c.condition !== 'time') return;
         [['after', c.after], ['before', c.before]].forEach(([w, v]) => { if (v != null && !EXACT_RE.test(String(v))) put(eng._timeAt(v, eng.now), T('sbx_time_edge', { name: this._boxName(it.id), w: w === 'after' ? T('sbx_after') : T('sbx_before'), t: String(v) })); });
       }));
-      put(localAt(eng.now + 86400000, [0, 0, 0], eng.tz), T('sbx_midnight'));
+      put(nextLocal(eng.now, [0, 0, 0], eng.tz), T('sbx_midnight'));
       const opts = [...out].sort((a, b) => a[0] - b[0]).slice(0, 30).map(([at, l]) => ({ v: String(at), l: T('sbx_jump_l', { t: this._sbxWhen(at), what: l, d: fmtDurLong(at - eng.now) }) }));
       const sel = this._$.drawer.querySelector('.sbjump-sel'), inp = this._$.drawer.querySelector('input.sbjump');
       this._sbxOpts('sbjump', opts, sel.value !== SBX_OTHER || (inp && inp.value) ? true : 'pick');

@@ -113,6 +113,9 @@ def status_of(now: dict[str, bool | None], ref: dict[str, bool] | None, held: bo
     return "all_off" if len(off) == len(ids) else "partly_on"
 
 
+NO_VALUE = frozenset({"unknown", "unavailable"})
+
+
 def option_names(versions: list[dict[str, Any]], current: str | None) -> dict[str, str]:
     """The Version select's options, {name: version id}: every version a person saved (an auto-save only while it is
     the one the function was last made from), oldest first. (rc5, A2) A name two of them share (kept from before a
@@ -128,7 +131,10 @@ def option_names(versions: list[dict[str, Any]], current: str | None) -> dict[st
     taken = {k for k in keys if keys.count(k) == 1}
     out: dict[str, str] = {}
     for v, name, key in zip(shown, names, keys):
-        if keys.count(key) > 1:
+        # (rc21) ... and a version named "unknown" or "unavailable" is shown with its id's start too: as the select's
+        # state, the bare word is Home Assistant's own for no value, so has_value() and every "is it available" test
+        # took a working select for a broken one
+        if keys.count(key) > 1 or key in NO_VALUE:
             n = 4
             while f"{name} ({v['id'][:n]})".casefold() in taken and n < len(v["id"]):
                 n += 2

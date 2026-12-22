@@ -1,10 +1,11 @@
+
+import { trigList } from './constants.js';
 // Templates not true in a while (0.37.0). Pure: the board hands it, for each template binary sensor and each
 // automation with a template trigger, when it was made, when the integration first saw it (tplwatch.py), when it was
 // last true, and whether the recorder has anything on it; this says which haven't been true in a week or a month.
 //
 // It is an observation, never a proof: a smoke alarm's template is meant to stay false. So each can be dismissed:
 // at a week, until it has been a month; at a month, until its template is edited.
-
 export const TRUE_WEEK = 7 * 86400000;
 export const TRUE_MONTH = 30 * 86400000;
 // how a template trigger describes the run it started (Home Assistant's template/trigger.py)
@@ -20,7 +21,7 @@ export function tplSig(texts) {
 
 // an automation's template triggers: their templates, and whether it has no other kind of trigger
 export function templateTriggers(cfg) {
-  const list = [].concat((cfg && (cfg.triggers !== undefined ? cfg.triggers : cfg.trigger)) || []).filter((t) => t && typeof t === 'object');
+  const list = trigList([].concat((cfg && (cfg.triggers !== undefined ? cfg.triggers : cfg.trigger)) || []));
   const on = list.filter((t) => t.enabled !== false);
   const isTpl = (t) => (t.trigger || t.platform) === 'template' && typeof t.value_template === 'string';
   const tpl = on.filter(isTpl);

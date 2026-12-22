@@ -490,6 +490,7 @@ class FakeHA {
       case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION, parking: this._engine.parking() };
       case 'functions_board/set': {
         this._admin();
+        if (m.if_empty && Array.isArray((this.store.data || {}).functions)) return { taken: true };
         const data = clone(m.data); delete data.revs;
         this.store.data = data;
         const layouts = data.layouts && typeof data.layouts === 'object' ? data.layouts : {};

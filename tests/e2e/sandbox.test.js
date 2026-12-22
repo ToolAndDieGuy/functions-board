@@ -122,7 +122,10 @@ test('sandbox', async ({ browser }) => {
   check('0.7.1 the arrows it went along are lit, the timer\'s trigger arrow among them', fl && fl.trigLit);
   check('0.7.1 each step has its number, on the board and in the timeline', fl && fl.nums >= 6 && fl.rows === fl.n, fl && [fl.nums, fl.rows, fl.n]);
   check('0.7.1 the checks it made show as passed on their arrows', fl && fl.ok >= 2, fl && fl.ok);
-  check('0.7.1 what isn\'t on the board gets a temporary box (the timer.cancelled event)', fl && fl.ghosts.some((g) => /timer\.cancelled/.test(g) && /not on this board/.test(g)), fl && fl.ghosts);
+  // (0.38.0rc21) the door closing cancels a timer that has just finished: Home Assistant's timer does nothing then and
+  // fires no event, so neither does the sandbox (it showed a timer.cancelled box here; the temporary boxes themselves
+  // are held by the board's regress suite)
+  check('0.38.0rc21 cancelling a timer that has already finished fires nothing, as Home Assistant\'s does', fl && !fl.ghosts.some((g) => /timer\.cancelled/.test(g)), fl && fl.ghosts);
   check('0.7.1 the bar says what each step is by name, not by id', fl && /Step \d+ of \d+/.test(fl.bar) && /Garage: left open triggered/.test(fl.bar) && /Garage: left open runs Close garage/.test(fl.bar) && !/(automation|script)\.[a-z]/.test(fl.bar), fl && fl.bar);
   check('0.7.1 what it didn\'t touch stays readable, a little dimmed', fl && fl.dim && await el(page, (b) => getComputedStyle(b._els.get('automation.garage_start_open_timer')).opacity > 0.3));
   const ghostClear = await el(page, (b) => {
@@ -148,8 +151,11 @@ test('sandbox', async ({ browser }) => {
     return { k, inView: r.left >= v.left && r.right <= right && r.top >= v.top && r.bottom <= v.bottom, r: [r.left, r.top, r.right, r.bottom], v: [v.left, v.top, right, v.bottom] };
   });
   check('0.7.2 the board follows the flow: a step out of view is brought into it', seen.inView, seen);
-  await fbq(page, '.flow .ghost').first().dispatchEvent('click');
-  check('0.7.1 clicking a temporary box goes to its step', await el(page, (b) => { const s = b._flow.steps[b._flow.at]; return s.links.some((l) => l.b[0] === '~') || (s.box || '')[0] === '~'; }));
+  // (0.38.0rc21: this flow has no temporary box any more, see above; with one, a click on it goes to its step)
+  if (await fbq(page, '.flow .ghost').count()) {
+    await fbq(page, '.flow .ghost').first().dispatchEvent('click');
+    check('0.7.1 clicking a temporary box goes to its step', await el(page, (b) => { const s = b._flow.steps[b._flow.at]; return s.links.some((l) => l.b[0] === '~') || (s.box || '')[0] === '~'; }));
+  }
   await fbq(page, '.litbar [data-act="lit-clear"]').click();
   check('0.7.1 Clear: the board is back to normal, temporary boxes gone', await el(page, (b) => !b._flow && !b._lit && !b._$.flow.querySelector('.ghost, .fnum') && !b._$.flowx.querySelector('path') && b._$.litbar.hidden));
   const rows = await fbq(page, '.drawer .sbtl .dbrow').count();
