@@ -191,7 +191,7 @@ async def ws_set(
     # (rc21) ... and only into a store with no functions list yet when asked so: a second person's first visit, having
     # read the store empty a moment before, wrote their own over the board the first had just moved in
     def taken() -> bool:
-        return False
+        return bool(msg.get("if_empty")) and isinstance(_board(hass).data.get("functions"), list)
 
     if taken():
         connection.send_result(msg["id"], {"taken": True})

@@ -17336,7 +17336,7 @@
   "find": "    return numWhole(this._sval(t, s));",
   "replace": "    { const v = parseFloat(this._sval(t, s)); return isFinite(v) ? v : null; }",
   "suite": "sandbox",
-  "expect": "rc21 \"22 °C\" is no number"
+  "expect": "is no number to a numeric trigger"
  },
  {
   "name": "rc21 problems: a dismissal gone a day is kept when its problem is back",
@@ -17352,7 +17352,7 @@
   "find": "|[-+]?0b[01_]+",
   "replace": "",
   "suite": "snapshot_yaml",
-  "expect": "rc21 \"0b101\" stays text"
+  "expect": "stays text and 1e-7 stays a number"
  },
  {
   "name": "rc21 entities: a version named unknown is the select's bare state",
