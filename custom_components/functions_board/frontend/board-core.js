@@ -2957,14 +2957,14 @@ export class FunctionsBoard extends HTMLElement {
         return;
       }
       // or from one of a box's points: from a right-hand one out of the box, from a left-hand one into it
-      const port = e.target.closest('.port');
+      const port = !this._linking && e.target.closest('.port');
       if (port) {
         const key = port.closest('.node').dataset.key;
         this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         this._listen(true);
         this._startLink(key, true, port.classList.contains('pl'));
-        if (this._linking) { this._linking.sx = e.clientX; this._linking.sy = e.clientY; }
-        return;
+        if (this._linking) { this._linking.sx = e.clientX; this._linking.sy = e.clientY; this._linking.port = true; return; }
+        // (a box no arrow can start from: its point is part of the box)
       }
       if (this._linking) {
         const node = e.target.closest('.node'), L = this._linking;
@@ -3127,6 +3127,8 @@ export class FunctionsBoard extends HTMLElement {
         const moved = Math.hypot(e.clientX - (L.sx || e.clientX), e.clientY - (L.sy || e.clientY)) > 6;
         if (node && node.dataset.key !== L.from) { this._endLink(); this._linkDialog(L.rev ? node.dataset.key : L.from, L.rev ? L.from : node.dataset.key); }
         else if (moved) this._endLink();
+        // a click or a tap on one of a box's points, not dragged, is on the box: it is small, and right at the box's edge
+        else if (L.port) { this._endLink(); this._$.toast.hidden = true; this._select(L.from); this._inspFollow(true); }
         else L.drag = false;  // a click on the handle: now click the other box
         return;
       }

@@ -394,7 +394,7 @@ test('0.5.4 touch: a box moves only after a hold; a quick swipe pans', async ({ 
   await touch('touchStart', p.cx + 60, p.cy);
   await touch('touchEnd');
   await page.waitForTimeout(400);
-  check('0.5.4 a tap still selects the box', (await el(page, (b) => b._sel)) === key, await el(page, (b) => b._sel));
+  check('0.5.4 a tap still selects the box (0.38.0rc25: on the point at its edge too, which a drag draws an arrow from)', (await el(page, (b) => b._sel)) === key && await el(page, (b) => !b._linking), await el(page, (b) => [b._sel, b._linking]));
   check('0.5.4 touch: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -2469,7 +2469,8 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   // a goal card opens the studio on that goal
   await fbq(page, '.modal .rcpcard[data-kind="yesno"]').click();
   await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
-  check('0.17.0 a goal card opens the studio on its goal, with Save off while nothing is made yet', (await el(page, (b) => b._tsw.goal)) === 'yesno' && (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()));
+  // (this goal's first answers make something already, so it can be saved; one with a question still open can't)
+  check('0.17.0 a goal card opens the studio on its goal, with Save on as its first answers make a helper', (await el(page, (b) => b._tsw.goal)) === 'yesno' && await el(page, (b) => !!b._twMade()) && !(await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()));
   await el(page, (b) => { if (b._page) b._pageToBoard(); });
 
   await el(page, (b) => b._twOpen({ goal: 'yesno' }));

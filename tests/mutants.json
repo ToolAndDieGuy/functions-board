@@ -17383,5 +17383,14 @@
   "suite": "board-regress",
   "only": "0.22.0 Write gateway",
   "expect": "the integration off: a config and a pause are refused"
+ },
+ {
+  "name": "rc25 a tap on a box's point starts an arrow",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        else if (L.port) { this._endLink();",
+  "replace": "        else if (false) { this._endLink();",
+  "suite": "board-regress",
+  "only": "0.5.4 touch",
+  "expect": "0.5.4 a tap still selects the box"
  }
 ]

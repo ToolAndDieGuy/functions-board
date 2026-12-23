@@ -1,4 +1,4 @@
-style {150121 chars, #135b4df2}
+style {149470 chars, #7aae2fc4}
 div.board.m-panel.pc.tracing
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -65,7 +65,6 @@ div.board.m-panel.pc.tracing
         span.lbt | Help and diagnostics
       div.ver
         span | Functions board v<version>
-        button.lnk data-act="mode-info" | Organize only: change
   div.scrim data-act="togglelist"
   section.main
     header.bar
@@ -77,9 +76,6 @@ div.board.m-panel.pc.tracing
         ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
         div.tt
           div.ttl | Garage
-        button.modechip data-act="mode-info" title="This board organizes only: it doesn't edit, delete or test. What that means, and how to change it"
-          ha-icon icon="mdi:shield-lock-outline"
-          span | Organize only
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
         span.hbrk
@@ -515,14 +511,14 @@ Related, not in this function. Select it to add it."
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
               ha-icon icon="mdi:shield-check-outline"
-              span | A function is a Home Assistant label; the board adds and removes labels and categories, and Pause turns a function's automations off until you resume them. It doesn't edit or delete your automations, scripts or helpers.
+              span | A function is a Home Assistant label. Nothing changes until you ask: the board shows what will change first, keeps a snapshot of your home before its first change, and Undo takes a change back.
         div.cardhint hidden
           ha-icon icon="mdi:information-outline"
           span | This card works best in a panel view. For a full page in the sidebar, install the Functions Board integration.
           button data-act="hint-x" title="Dismiss" | ×
         div.frameov hidden
         div.framebar aria-label="Selected frame actions" hidden role="toolbar"
-        div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
+        div.lh hidden style="left: #; top: #;" title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
         div.zoom
           button data-act="zoomout" title="Zoom out" | −
@@ -557,7 +553,7 @@ Related, not in this function. Select it to add it."
             button.fbb.fbb-secondary data-act="toggle" type="button"
               ha-icon icon="mdi:pause-circle-outline"
               span | Turn off
-            button.fbb.fbb-secondary data-act="test" disabled title="Tests need Full manager: switch it on in the Functions Board integration's options" type="button"
+            button.fbb.fbb-secondary data-act="test" type="button"
               ha-icon icon="mdi:flask-outline"
               span | Test
             button.fbb.fbb-icon aria-haspopup="menu" aria-label="More" data-act="node-more" title="More" type="button"
