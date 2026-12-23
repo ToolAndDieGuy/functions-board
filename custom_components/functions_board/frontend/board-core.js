@@ -2378,7 +2378,7 @@ export class FunctionsBoard extends HTMLElement {
       this._renderPause(); this._renderList();
     }
     // (0.37.0b8) How many of the open function's automations are off, beside its name, in the words its Home card uses:
-    // a count, never "paused" (that word is the board's own Pause, which the toolbar's button says). Only automations
+    // a count ("Paused" only while somebody pauses it: _offSay). Only automations
     // Home Assistant has a state for; not in a version tab, which shows what was saved, not what is on now.
     _offState() {
       const p = this._ver ? null : this._pauseState();
@@ -2417,19 +2417,32 @@ export class FunctionsBoard extends HTMLElement {
       if (this._model && this._model.label === label) this._renderPause();
     }
     _onRefDrop(label) { if (this._onRef && this._onRef.label === label) { this._onRef = null; this._renderPause(); } }
-    _offSig(o, s) { return o ? o.off.length + '/' + o.n + '/' + o.na.length + (s && s.state === 'saved' ? '/' + s.ref.id + '/' + s.added : '') : ''; }
-    _offChip() {
-      const o = this._offState(), s = o && this._onNow(), saved = !!s && s.state === 'saved';
-      const words = o ? offWords(o.off.length, o.n, o.na.length) + (saved ? T('off_as_saved') + (s.added ? P('off_as_saved_new', s.added) : '') : '') : '';
-      const short = !o ? '' : !o.off.length ? P('home_na', o.na.length) : o.off.length >= o.n ? T('off_short_all') : T('off_short', { k: o.off.length, n: o.n });
-      return `<span class="offslot" data-sig="${esc(this._offSig(o, s))}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" data-short="${esc(short)}" title="${esc(saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'))}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(words)}</span></button>` : ''}</span>`;
+    // (0.38.0rc25) ... in words, or null with nothing to say: Paused while somebody pauses it (as its Home card says; with
+    // how many are on all the same, turned on by hand), else how many are off. s: where they stand (_onNow)
+    _offSay(s) {
+      if (!s) return null;
+      const o = this._offState();
+      if (s.state === 'paused') {
+        const na = s.na ? P('home_na', s.na) : '';
+        return { cls: ' pz', icon: 'mdi:pause-circle-outline', words: [s.on ? T('off_paused_on', { k: s.on, n: s.n }) : T('home_paused'), na].filter(Boolean).join(' · '), short: T('home_paused'), title: T('paused_by', { by: s.by }), list: !!o };
+      }
+      if (!o) return null;
+      const saved = s.state === 'saved';
+      return { cls: '', icon: 'mdi:power-off', words: offWords(o.off.length, o.n, o.na.length) + (saved ? T('off_as_saved') + (s.added ? P('off_as_saved_new', s.added) : '') : ''),
+        short: !o.off.length ? P('home_na', o.na.length) : o.off.length >= o.n ? T('off_short_all') : T('off_short', { k: o.off.length, n: o.n }),
+        title: saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'), list: true };
+    }
+    _offChip(x = this._offSay(this._onNow())) {
+      const at = x && `class="offchip${x.cls}" data-short="${esc(x.short)}" title="${esc(x.title)}"`, inner = x && `<ha-icon icon="${x.icon}"></ha-icon><span>${esc(x.words)}</span>`;
+      // (paused with every one of them on again by hand: there is no list of which are off)
+      return `<span class="offslot" data-sig="${esc(JSON.stringify(x))}">${!x ? '' : x.list ? `<button ${at} data-act="off-list" aria-haspopup="menu">${inner}</button>` : `<span ${at}>${inner}</span>`}</span>`;
     }
     // ... kept in step as automations are turned on and off (from _renderPause, which every state change reaches)
-    _renderOff() {
+    _renderOff(s) {
       const slot = this._$.title.querySelector('.offslot');
       if (!slot) return;
-      const o = this._offState(), sig = this._offSig(o, o && this._onNow());
-      if (slot.dataset.sig !== sig) slot.outerHTML = this._offChip();
+      const x = this._offSay(s);
+      if (slot.dataset.sig !== JSON.stringify(x)) slot.outerHTML = this._offChip(x);
       // (0.37.0rc3) the Versions panel says whether on and off are as the active version has them: it follows too
       this._verOnFollow();
     }
@@ -2448,7 +2461,7 @@ export class FunctionsBoard extends HTMLElement {
       const b = this._$.pause, s = this._onNow();
       // which version to go by is read once some are off
       if (s && s.off && !s.ref) this._onRefLoad(s.label);
-      this._renderOff();
+      this._renderOff(s);
       if (!s || (!s.n && s.state !== 'paused')) { b.hidden = true; return; }
       b.hidden = false;
       if (b.dataset.confirm) return;
@@ -4237,33 +4250,17 @@ export class FunctionsBoard extends HTMLElement {
     }
     _closeModal() { this._txClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant (also in the README)
+    // what the board changes, for Help: what holds for all of it, then in groups that open (0.38.0rc25; one list of
+    // two dozen before)
     _promise() {
-      const li = [
-        T('creating_a_function_creates_a'),
-        T('adding_or_removing_a_piece'),
-        T('lm_promise'),
-        T('pause_and_resume_turn_the'),
-        T('pq_promise'),
-        T('park_promise'),
-        T('missing_promise'),
-        T('new_automations_scripts_helpers_and'),
-        T('hide_from_board_leaves_the'),
-        T('it_can_also_delete'),
-        T('ver_promise_full'),
-        T('kept_promise'),
-        T('tests_promise'),
-        T('nb_promise'),
-        T('tune_promise'),
-        T('ts_promise'),
-        T('ver_del_promise'),
-      ];
-      li.push(T('the_debugger_watch_triggers_monitor'));
-      li.push(T('show_node_red_flows_in'));
-      li.push(T('ver_promise'));
-      li.push(T('snap_promise'));
-      li.push(T('every_change_is_shown_before'));
-      li.push(T('privacy_promise'));
-      return li;
+      return {
+        all: [T('every_change_is_shown_before'), T('privacy_promise')],
+        groups: [
+          { key: 'fn', title: T('promise_h_fn'), li: [T('creating_a_function_creates_a'), T('adding_or_removing_a_piece'), T('new_automations_scripts_helpers_and'), T('hide_from_board_leaves_the'), T('lm_promise'), T('pause_and_resume_turn_the'), T('pq_promise')] },
+          { key: 'edit', title: T('promise_h_edit'), li: [T('tune_promise'), T('nb_promise'), T('ts_promise'), T('ver_promise_full'), T('park_promise'), T('it_can_also_delete'), T('kept_promise'), T('ver_del_promise'), T('tests_promise')] },
+          { key: 'read', title: T('promise_h_read'), li: [T('the_debugger_watch_triggers_monitor'), T('ver_promise'), T('snap_promise'), T('missing_promise'), T('show_node_red_flows_in')] },
+        ],
+      };
     }
     _expText(x, got) {
       const nm = esc(this._checkName(x.id)), g = got == null ? '' : ' ' + T('chk_got', { got: esc(got) });

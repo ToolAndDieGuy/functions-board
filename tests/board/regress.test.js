@@ -12578,3 +12578,60 @@ test('0.38.0rc25 The GUI looked over on a phone: buttons at the right, tabs on o
   check('0.38.0rc25 looked over on a phone: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.38.0rc25 Five things said better: Paused by the name, Make active first, Nothing uses, two long texts folded', async ({ browser }) => {
+  const { ctx, page } = await imported(browser, { viewport: { width: 412, height: 860 } });
+  const garage = await openFn(page, /garage/i);
+  await onBoard(page);
+  // paused: said beside the name as on Home, not as so many off; one turned on by hand meanwhile is said
+  const pz = await el(page, (b, l) => {
+    const autos = [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key), was = b._pauses, onOff = b._onOff.bind(b);
+    const off = new Set(autos); b._onOff = (id) => (off.has(id) ? false : onOff(id));
+    const read = () => { b._renderPause(); const c = b._$.title.querySelector('.offchip'); return c ? { text: c.textContent.trim(), short: c.dataset.short, title: c.title, pz: c.classList.contains('pz'), tag: c.tagName, wide: Math.round(c.getBoundingClientRect().width) } : null; };
+    const r = { n: autos.length }; b._pauses = {}; r.off = read();
+    b._pauses = { [l]: { paused: true, holds: ['@person'], held_by: [], waiting: autos.slice(), pending: [], members: [] } }; r.paused = read();
+    off.delete(autos[0]); r.one = read();
+    off.clear(); r.allOn = read();
+    b._pauses = {}; r.none = read();
+    delete b._onOff; b._pauses = was; b._renderPause();
+    return r;
+  }, garage);
+  check('0.38.0rc25 a paused function says Paused beside its name, and by whom; all off with no pause still says how many are off',
+    pz.paused && pz.paused.text === 'Paused' && pz.paused.short === 'Paused' && pz.paused.pz && /^Paused by /.test(pz.paused.title) && pz.paused.wide > 20 && pz.off && pz.off.text === `All ${pz.n} automations off` && !pz.off.pz && pz.none === null, pz);
+  check('0.38.0rc25 ... with one turned on by hand meanwhile it says so; with every one on it still says Paused, with no list of which are off to open',
+    pz.one && pz.one.text === `Paused, 1 of ${pz.n} on` && pz.one.tag === 'BUTTON' && pz.allOn && pz.allOn.text === `Paused, ${pz.n} of ${pz.n} on` && pz.allOn.tag === 'SPAN', pz);
+  // a version's row: Make active first, on the first line on a phone
+  await el(page, (b) => b._lensGo('versions'));
+  for (const name of ['One', 'Two']) {
+    await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+    await fbq(page, '.modal input[name="vname"]').fill(name);
+    await fbq(page, '.modal [data-act="ver-save"]').click();
+    await until(() => el(page, (b, n) => ([...b._$.drawer.querySelectorAll('.vrow.on .vh b')].some((x) => x.textContent === n) ? 1 : null), name), 8000);
+  }
+  await until(() => el(page, (b) => (b._$.drawer.querySelector('.vrow:not(.on) .vb [data-act="ver-restore"]') ? 1 : null)), 8000);
+  const vb = await el(page, (b) => { const x = [...b._$.drawer.querySelectorAll('.vrow:not(.on) .vb')].pop(); const k = x ? [...x.querySelectorAll('button')] : []; return { acts: k.map((e) => e.dataset.act), top: k.length ? k.map((e) => Math.round(e.getBoundingClientRect().top)) : [] }; });
+  check('0.38.0rc25 Make active is the first of a saved version\'s buttons, on the first line on a phone', vb.acts[0] === 'ver-restore' && vb.top[0] === Math.min(...vb.top), vb);
+  await el(page, (b) => b._closeDrawer());
+  // Help: what holds for all of it, then three groups, closed, each opening onto its list
+  await el(page, (b) => b._aboutModal());
+  await fbq(page, '.modal .dlg.about').waitFor({ timeout: 8000 });
+  const help = () => el(page, (b) => { const d = b._$.modal.querySelector('.dlg.about'), f = [...d.querySelectorAll('details')]; return { p: [...d.querySelectorAll('p')].slice(0, 2).map((x) => x.textContent), f: f.map((x) => [x.open, x.querySelectorAll('li').length, x.getBoundingClientRect().height > 60]) }; });
+  const h0 = await help();
+  await fbq(page, '.modal .dlg.about details summary').first().click();
+  const h1 = await help();
+  check('0.38.0rc25 Help says first what holds for every change, then lists what the board changes in three groups that open',
+    /^Every change is shown/.test(h0.p[0]) && /^Nothing leaves/.test(h0.p[1]) && h0.f.length === 3 && h0.f.every((x) => !x[0] && !x[2] && x[1] >= 5) && h1.f[0][0] && h1.f[0][2] && !h1.f[1][0], { h0, h1 });
+  await el(page, (b) => b._closeModal());
+  // Sort into functions opens on the groups
+  await el(page, (b) => b._openManager());
+  await until(() => el(page, (b) => (b._$.page.querySelector('.mgr .mgh') ? 1 : null)), 20000);
+  const so = await el(page, (b) => { const d = b._$.page.querySelector('.mgr .fbfold'), g = b._$.page.querySelector('.mgr .mgh'), i = b._$.page.querySelector('.mintro'); return { open: d && d.open, how: d ? /belong|trigger, change or call/.test(d.textContent) : null, gap: Math.round(g.getBoundingClientRect().top - i.getBoundingClientRect().top) }; });
+  check('0.38.0rc25 Sort into functions opens on the groups: how they are made is folded over them', so.open === false && so.how && so.gap < 160, so);
+  // Home health: the part that lists helpers and blueprints says neither alone
+  await el(page, (b) => b._showPage({ page: 'health', parts: ['unused'] }));
+  await until(() => el(page, (b) => (b._$.page.querySelector('.fbsec[data-key="orph"]') ? 1 : null)), 20000);
+  const hh = await el(page, (b) => { const n = b._hh.res.orphans.length, m = b._hh.res.blueprints.length; b._hh.res.looked.complete = true; if (!n) b._hh.res.orphans = ['input_boolean.a_forgotten']; if (!m) b._hh.res.blueprints = [{ dom: 'script', path: 'x/y.yaml', name: 'Y' }]; b._hhDraw(); const s = b._$.page.querySelector('.fbsec[data-key="orph"]'); return { name: s.getAttribute('aria-label'), subs: [...s.querySelectorAll('.hhsub')].map((x) => x.textContent) }; });
+  check('0.38.0rc25 Home health: Nothing uses, with helpers and blueprints each under their own heading and count', hh.name === 'Nothing uses' && hh.subs.length === 2 && /^\d+ helpers? nothing uses$/.test(hh.subs[0]) && /^\d+ blueprints? nothing uses$/.test(hh.subs[1]), hh);
+  check('0.38.0rc25 five things: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

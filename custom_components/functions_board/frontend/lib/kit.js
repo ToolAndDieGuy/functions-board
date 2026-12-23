@@ -129,6 +129,12 @@ export function tag(text, tone = 'neutral') {
   return `<span class="fbtag fbtag-${esc(tone)}">${text}</span>`;
 }
 
+// Words or rows that open when asked for (0.38.0rc25): the title says what is in it. Drawn again, it stays as it was
+// left (morph keeps a <details> open).
+export function fold({ title, body, key, cls = '' }) {
+  return `<details class="fbfold${cls ? ' ' + cls : ''}"${key != null ? ` data-key="${esc(key)}"` : ''}><summary>${title}</summary>${body}</details>`;
+}
+
 // A section in a dialog or drawer: its title (sentence case) and what's in it.
 export function section({ title, body, key }) {
   return `<section class="fbsec"${key != null ? ` data-key="${esc(key)}"` : ''}><h4>${title}</h4>${body}</section>`;

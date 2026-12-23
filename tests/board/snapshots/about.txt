@@ -1,4 +1,4 @@
-style {151984 chars, #72e80b69}
+style {152098 chars, #d85065c2}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -8,7 +8,7 @@ div.board.m-panel.pc
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
-      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
+      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
       button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
@@ -89,7 +89,7 @@ div.board.m-panel.pc
           ha-icon icon="mdi:dots-vertical"
         span.hbrk
         span.hchips
-          span.offslot data-sig
+          span.offslot data-sig="null"
       div.barx
         div.viewsw
           div.fbseg.olsw aria-label="How this function is shown" role="radiogroup"
@@ -417,30 +417,38 @@ Related, not in this function. Select it to add it."
           ha-icon icon="mdi:close"
       div.dbd
         h4 | What it changes
-        ul
-          li | Creating a function creates a Home Assistant label, and matching categories if you tick that option.
-          li | Adding or removing a piece adds or removes that label. Items keep their other labels and stay where they are; a category is only set on items that don't have one.
-          li | The Labels tool adds a label to what you pick or takes it off, merges one label into another (deleting the first) and deletes a label nothing has. A function's label is never merged away or deleted there. Each is one Undo.
-          li | Pause and Resume turn the function's automations off and on. Resume turns on only the ones Pause turned off.
-          li | Turn off, on a quiet automation in the problems list, turns that automation off; Undo turns it back on.
-          li | Put it back, on a parked piece, gives it the function's label again in place of the function's parking label (a label the integration makes for what a version switch parked). Nothing else about it changes.
-          li | The integration raises a Repair (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label that's gone, and takes it away once nothing is missing. Automations that are turned off, and problems dismissed here, are left out.
-          li | New automations, scripts, helpers and scenes are made in Home Assistant's own editors, in the drawer; the board labels what they create.
-          li | Hide from board leaves the label, everything in it and the layout alone.
-          li | It can delete, when you ask: a function (its label and layout, and its categories if you choose), a function together with its automations, scripts and helpers, or a single item. Devices are never deleted.
-          li | Making a version active has the integration write its automations', scripts' and scenes' configs and its helpers' settings back through Home Assistant's own config code (automations.yaml, scripts.yaml and scenes.yaml are rewritten), set its settings' values, names, areas and labels, relabel what it had, and park, take out or delete what was added since, as you choose (a copy of anything deleted is kept). It lists every change first, and saves what's there before as a version of its own. YAML you wrote by hand is never edited.
-          li | Deleting a parked piece, or one a version doesn't have: the integration keeps a copy first in .storage/functions_board.kept, and Make it again writes it back under the same ID. Moving a piece out of YAML keeps such a copy too, and never edits your YAML files.
-          li | Tests: a helper changed through its own actions, a simulated state (Home Assistant's copy only; the device keeps its real state), a fired event, an automation or script run, a test notification. Each is written to the logbook and can't be undone; it asks first, every time.
-          li | The notification builder writes the script it makes when you save it, and adds it to the function.
-          li | The Edit panel saves an automation's or script's config through Home Assistant's config API when you save it (automations.yaml or scripts.yaml is rewritten), and a helper's settings through Home Assistant's helper update: only the values and steps you changed, added, moved or deleted, everything else as it was (a step changed in Home Assistant's own editor, opened on that step, is saved as that editor wrote it). Make this a setting makes a number or date/time helper (labelled with the function), gives it the value, and changes the automation to read it; a setting's value you change in Edit is set at once with the helper's own action (set_value or set_datetime).
-          li | Template Studio and the automation recipes make what you build when you save it: a template helper through Home Assistant's own helper setup, or an automation through its config API (automations.yaml is rewritten), and add it to the function. Undo takes it back.
-          li | Deleting a saved version can also delete, only if you tick it, an automation, script or helper only that version has.
-          li | The debugger, Watch triggers, monitor boxes and the live checks on arrows only read: watching a trigger never runs the automation.
-          li | Show Node-RED flows (in the Key, off until you switch it on) reads your Node-RED app's flows in your browser to draw what they use. The flows last read (names and entity IDs, no flow code) are kept by the integration for every board.
-          li | Versions: saving one has the integration read the function inside Home Assistant and keep a copy in .storage/functions_board.versions. Saving, opening and trying a version in the sandbox change nothing.
-          li | Before it changes anything, it keeps a snapshot of what it can change (in its own storage, never in the diagnostics); taking one changes nothing. Putting one back changes only what you tick.
-          li | Every change is shown before it happens, and Undo (Ctrl+Z) takes it back, except tests and deleting a helper that an integration set up.
-          li | Nothing leaves your Home Assistant: the board talks only to it, keeps its data in Home Assistant's own storage, and sends no telemetry. Diagnostics are a file you download, anonymized or not as you choose.
+        p | Every change is shown before it happens, and Undo (Ctrl+Z) takes it back, except tests and deleting a helper that an integration set up.
+        p | Nothing leaves your Home Assistant: the board talks only to it, keeps its data in Home Assistant's own storage, and sends no telemetry. Diagnostics are a file you download, anonymized or not as you choose.
+        details.fbfold data-key="fn"
+          summary | Functions, labels and pausing
+          ul
+            li | Creating a function creates a Home Assistant label, and matching categories if you tick that option.
+            li | Adding or removing a piece adds or removes that label. Items keep their other labels and stay where they are; a category is only set on items that don't have one.
+            li | New automations, scripts, helpers and scenes are made in Home Assistant's own editors, in the drawer; the board labels what they create.
+            li | Hide from board leaves the label, everything in it and the layout alone.
+            li | The Labels tool adds a label to what you pick or takes it off, merges one label into another (deleting the first) and deletes a label nothing has. A function's label is never merged away or deleted there. Each is one Undo.
+            li | Pause and Resume turn the function's automations off and on. Resume turns on only the ones Pause turned off.
+            li | Turn off, on a quiet automation in the problems list, turns that automation off; Undo turns it back on.
+        details.fbfold data-key="edit"
+          summary | Editing, versions, deleting and tests
+          ul
+            li | The Edit panel saves an automation's or script's config through Home Assistant's config API when you save it (automations.yaml or scripts.yaml is rewritten), and a helper's settings through Home Assistant's helper update: only the values and steps you changed, added, moved or deleted, everything else as it was (a step changed in Home Assistant's own editor, opened on that step, is saved as that editor wrote it). Make this a setting makes a number or date/time helper (labelled with the function), gives it the value, and changes the automation to read it; a setting's value you change in Edit is set at once with the helper's own action (set_value or set_datetime).
+            li | The notification builder writes the script it makes when you save it, and adds it to the function.
+            li | Template Studio and the automation recipes make what you build when you save it: a template helper through Home Assistant's own helper setup, or an automation through its config API (automations.yaml is rewritten), and add it to the function. Undo takes it back.
+            li | Making a version active has the integration write its automations', scripts' and scenes' configs and its helpers' settings back through Home Assistant's own config code (automations.yaml, scripts.yaml and scenes.yaml are rewritten), set its settings' values, names, areas and labels, relabel what it had, and park, take out or delete what was added since, as you choose (a copy of anything deleted is kept). It lists every change first, and saves what's there before as a version of its own. YAML you wrote by hand is never edited.
+            li | Put it back, on a parked piece, gives it the function's label again in place of the function's parking label (a label the integration makes for what a version switch parked). Nothing else about it changes.
+            li | It can delete, when you ask: a function (its label and layout, and its categories if you choose), a function together with its automations, scripts and helpers, or a single item. Devices are never deleted.
+            li | Deleting a parked piece, or one a version doesn't have: the integration keeps a copy first in .storage/functions_board.kept, and Make it again writes it back under the same ID. Moving a piece out of YAML keeps such a copy too, and never edits your YAML files.
+            li | Deleting a saved version can also delete, only if you tick it, an automation, script or helper only that version has.
+            li | Tests: a helper changed through its own actions, a simulated state (Home Assistant's copy only; the device keeps its real state), a fired event, an automation or script run, a test notification. Each is written to the logbook and can't be undone; it asks first, every time.
+        details.fbfold data-key="read"
+          summary | What only reads, and what it keeps
+          ul
+            li | The debugger, Watch triggers, monitor boxes and the live checks on arrows only read: watching a trigger never runs the automation.
+            li | Versions: saving one has the integration read the function inside Home Assistant and keep a copy in .storage/functions_board.versions. Saving, opening and trying a version in the sandbox change nothing.
+            li | Before it changes anything, it keeps a snapshot of what it can change (in its own storage, never in the diagnostics); taking one changes nothing. Putting one back changes only what you tick.
+            li | The integration raises a Repair (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label that's gone, and takes it away once nothing is missing. Automations that are turned off, and problems dismissed here, are left out.
+            li | Show Node-RED flows (in the Key, off until you switch it on) reads your Node-RED app's flows in your browser to draw what they use. The flows last read (names and entity IDs, no flow code) are kept by the integration for every board.
         h4 | Where things are kept
         p | Frames, notes and positions are shared between administrators (Functions Board integration). Nothing leaves your Home Assistant.
         h4 | How the arrows are drawn

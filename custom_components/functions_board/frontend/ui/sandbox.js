@@ -1,4 +1,4 @@
-import { humanize, analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, nextLocal, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, scalar, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
+import { humanize, analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, fold, helpBtn, lessMotion, localAt, nextLocal, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, scalar, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
 
 export const sandboxPart = {
     /* ======================================================================================================
@@ -100,7 +100,7 @@ export const sandboxPart = {
           + `<div class="okbox"><ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${T('sbxi_safe')}</span></div>`
           + `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('sbxi_bottom')}</span></div>`
           + `<ul class="sbxs">${li([T('sbxi_s1'), T('sbxi_s2'), T('sbxi_s3')])}</ul>`
-          + `<details class="sbxmore"><summary>${T('sbxi_limits_h')}</summary><ol class="sbxl">${li([T('sbxi_l_board'), T('sbxi_l_devices'), T('sbxi_l_calls'), T('sbxi_l_triggers'), T('sbxi_l_ask'), T('sbxi_l_tpl'), T('sbxi_l_nodered'), T('sbxi_l_copy'), T('sbxi_l_time')])}</ol></details>`
+          + fold({ title: T('sbxi_limits_h'), body: `<ol class="sbxl">${li([T('sbxi_l_board'), T('sbxi_l_devices'), T('sbxi_l_calls'), T('sbxi_l_triggers'), T('sbxi_l_ask'), T('sbxi_l_tpl'), T('sbxi_l_nodered'), T('sbxi_l_copy'), T('sbxi_l_time')])}</ol>` })
           + `<label class="chk"><input type="checkbox" name="sbxwhole"${this._data.ui.sbxWhole ? ' checked' : ''}>${T('sbxi_whole')}</label>`
           + `<label class="chk"><input type="checkbox" name="sbxskip"${this._data.ui.sbxIntro === false ? ' checked' : ''}>${T('sbxi_skip')}</label>`,
         // already open: the dialog is to read again, and its button keeps the ticks

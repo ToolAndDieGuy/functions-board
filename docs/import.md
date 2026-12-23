@@ -29,7 +29,8 @@ and renamed is kept if you leave the page and come back.
 
 The import traces every automation and script ("Tracing every automation and script…"), and your Node-RED flows while
 the board reads them, then lists the groups it found. At the top it says how much of your setup is already in a group
-or a function ("8 of 9 automations and 3 of 4 scripts are in a group or a function").
+or a function ("8 of 9 automations and 3 of 4 scripts are in a group or a function"). **How the groups are made**, under
+it, opens to say what makes a group.
 
 Each group shows its name, what it holds ("3 automations · 1 script · 2 helpers") and where it came from (**from the
 wiring**, **from a category**, **category + wiring**, **wiring + Node-RED**, or **Already a function**). Open it to see

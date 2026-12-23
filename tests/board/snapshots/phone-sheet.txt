@@ -1,4 +1,4 @@
-style {151984 chars, #72e80b69}
+style {152098 chars, #d85065c2}
 div.board.compact.m-panel.nolist.pc.tracing style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -8,7 +8,7 @@ div.board.compact.m-panel.nolist.pc.tracing style="--fb-barh: #;"
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
-      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
+      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
       button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
@@ -89,7 +89,7 @@ div.board.compact.m-panel.nolist.pc.tracing style="--fb-barh: #;"
           ha-icon icon="mdi:dots-vertical"
         span.hbrk
         span.hchips
-          span.offslot data-sig
+          span.offslot data-sig="null"
       div.barx
         div.viewsw
           div.fbseg.olsw aria-label="How this function is shown" role="radiogroup"

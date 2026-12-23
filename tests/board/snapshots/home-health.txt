@@ -1,4 +1,4 @@
-style {151984 chars, #72e80b69}
+style {152098 chars, #d85065c2}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -8,7 +8,7 @@ div.board.m-panel.onpage.pc
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
-      button.cur.lbtn aria-current="page" data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
+      button.cur.lbtn aria-current="page" data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
       button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
@@ -417,7 +417,7 @@ Related, not in this function. Select it to add it."
                   span.fbn | 0
                 button aria-selected="false" data-act="hh-tab" data-v="gone" role="tab" type="button" | Reading what's gone
                   span.fbn | 0
-                button aria-selected="false" data-act="hh-tab" data-v="orph" role="tab" type="button" | Helpers nothing uses
+                button aria-selected="false" data-act="hh-tab" data-v="orph" role="tab" type="button" | Nothing uses
                   span.fbn | 0
                 button.on aria-selected="true" data-act="hh-tab" data-v="cfg" role="tab" type="button" | Configuration
                   span.fbn | 1
@@ -432,7 +432,7 @@ Related, not in this function. Select it to add it."
                   option value="logic" | What can't work as written (0)
                   option value="tpl" | Templates (0)
                   option value="gone" | Reading what's gone (0)
-                  option value="orph" | Helpers nothing uses (0)
+                  option value="orph" | Nothing uses (0)
                   option selected value="cfg" | Configuration (1)
                   option value="runs" | Runs (0)
                   option value="park" | Parked and kept (0)
@@ -460,8 +460,8 @@ Related, not in this function. Select it to add it."
                   span.hhn | 0
                 p.vnote | Groups, scenes, helpers and dashboards that name entities Home Assistant doesn't have any more. (Automations and scripts that do are under Configuration, or in their function's Problems.)
                 p.hhnone.muted | Nothing reads anything that's gone.
-              section.fbsec.hhpanel aria-label="Helpers nothing uses" data-key="orph" hidden role="tabpanel"
-                h4 | Helpers nothing uses
+              section.fbsec.hhpanel aria-label="Nothing uses" data-key="orph" hidden role="tabpanel"
+                h4 | Nothing uses
                   span.hhn | 0
                 p.vnote | Nothing the board looked through names these: 13 automations and scripts, the helpers that read others, groups and scenes, your dashboards (each made by Home Assistant itself, so none names a helper). You may still use one by hand, or another integration may.
                 p.hhnone.muted | Every helper is used by something the board looked through.

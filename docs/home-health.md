@@ -11,7 +11,7 @@ shows one function. [Home](home.md) shows its counts. None of it is an error by 
 - [Templates](#templates)
 - [Templates not true in a while](#templates-not-true-in-a-while)
 - [Reading what's gone](#reading-whats-gone)
-- [Helpers nothing uses](#helpers-nothing-uses)
+- [Nothing uses](#nothing-uses)
 - [Configuration](#configuration)
 - [Runs](#runs)
 - [Parked and kept](#parked-and-kept)
@@ -176,11 +176,12 @@ Groups, scenes, helpers that follow others (template, min/max, threshold) and da
 Assistant doesn't have any more: a group's member, a scene's entity, a helper's source, a dashboard's card. Automations
 and scripts that do are under [Configuration](#configuration), or in their function's [Problems](problems.md).
 
-## Helpers nothing uses
+## Nothing uses
 
-Toggles, numbers, texts, dropdowns, dates, buttons, counters, timers and schedules that **no automation, script,
-helper, group, scene, Node-RED flow or dashboard names**. It says what it looked through ("13 automations and scripts,
-the helpers that read others, groups and scenes, 1 dashboard").
+Helpers and blueprints. **Helpers nothing uses** are the toggles, numbers, texts, dropdowns, dates, buttons,
+counters, timers and schedules that **no automation, script, helper, group, scene, Node-RED flow or dashboard
+names**. It says what it looked through ("13 automations and scripts, the helpers that read others, groups and scenes,
+1 dashboard").
 
 If anything that could use a helper couldn't be read (an automation's config, what helpers read, a dashboard, or
 Node-RED's flows when they weren't read just now: Node-RED's integration is set up and the board's Node-RED is off, or

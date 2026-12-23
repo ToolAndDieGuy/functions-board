@@ -186,8 +186,6 @@ button{font:inherit;color:inherit}
 .hhpick,.fbpage label.hhpick{display:none}
 .hhpick select{width:100%;height:var(--fb-h-form);padding:0 var(--fb-s3);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:var(--fb-t-lg)}
 .hhpanel>h4{display:none}
-.ttdis{margin-top:var(--fb-s2)}
-.ttdis>summary{cursor:pointer;font-size:var(--fb-t-md);color:var(--secondary-text-color);margin-bottom:var(--fb-s2)}
 .ptrue{margin-top:var(--fb-s3)}
 @container (max-width:640px){.fbpage .hhtabs{display:none}.fbpage label.hhpick{display:block}}
 .hlook{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--fb-s4);padding:var(--fb-s4);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
@@ -208,7 +206,6 @@ button{font:inherit;color:inherit}
 
 .sbxs{margin:var(--fb-s2) 0;padding-left:calc(var(--fb-s1) * 5)}
 .sbxs li{margin:var(--fb-s1) 0}
-.sbxmore summary{cursor:pointer;font-weight:var(--fb-w-strong);margin:var(--fb-s2) 0}
 .board.compact .bar .tools{position:absolute;left:0;right:0;bottom:0;z-index:6;flex-wrap:nowrap;overflow-x:auto;justify-content:space-around;gap:0;padding:var(--fb-s1) var(--fb-s1) calc(var(--fb-s1) + env(safe-area-inset-bottom,0px));background:var(--card-background-color);border-top:1px solid var(--divider-color)}
 .board.compact .bar .tools .sep{display:none}
 .board.compact{--fb-barh:calc(52px + env(safe-area-inset-bottom,0px))}
@@ -519,6 +516,9 @@ label.fbrow{cursor:pointer}
 .fbtag-amber{background:color-mix(in srgb,var(--fb-amber) 10%,transparent);color:var(--fb-amber-ink)}
 .fbtag-blue{background:color-mix(in srgb,var(--fb-blue) 10%,transparent);color:var(--fb-blue-ink)}
 .fbtag-green{background:color-mix(in srgb,var(--fb-green) 14%,transparent);color:var(--primary-text-color)}
+.fbfold>summary{cursor:pointer;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);color:var(--secondary-text-color);padding:var(--fb-s1) 0}
+.fbfold>summary:hover{color:var(--primary-text-color)}
+.fbfold>p{margin:var(--fb-s1) 0 var(--fb-s2)}
 .fbsec{display:flex;flex-direction:column;gap:var(--fb-s2)}
 .fbsw{flex:none;position:relative;width:34px;height:20px;padding:0;border:1px solid var(--divider-color);border-radius:var(--fb-r-pill);background:var(--secondary-background-color);cursor:pointer;transition:background .15s,border-color .15s}
 .fbsw .fbswk{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--secondary-text-color);transition:transform .15s,background .15s}
@@ -1284,7 +1284,9 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 /* 0.37.0: how many of the function's automations are off, beside its name (a fact, in neutral) */
 .offslot{display:contents}
 .offchip{display:inline-flex;align-items:center;gap:var(--fb-s1);height:26px;padding:0 var(--fb-s3);border-radius:var(--fb-r2);border:1px solid var(--divider-color);background:none;color:var(--secondary-text-color);font:inherit;font-size:var(--fb-t-sm);cursor:pointer;margin-left:var(--fb-s2);white-space:nowrap;flex:none}
-.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-color)}
+.offchip.pz{color:var(--fb-amber-ink);border-color:var(--fb-amber)}
+span.offchip{cursor:default}
+button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-color)}
 .offchip ha-icon{--mdc-icon-size:16px}
 .pqchip ha-icon{--mdc-icon-size:14px}
 .pquiet{margin-top:var(--fb-s4);padding-top:var(--fb-s3);border-top:1px solid var(--divider-color)}

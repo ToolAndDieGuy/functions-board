@@ -1,4 +1,4 @@
-style {151984 chars, #72e80b69}
+style {152098 chars, #d85065c2}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -8,7 +8,7 @@ div.board.m-panel.onpage.pc
       button.cur.lbtn aria-current="page" data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
-      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
+      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
       button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
@@ -408,8 +408,11 @@ Related, not in this function. Select it to add it."
               button aria-selected="false" data-act="mgr-tab" data-v="labels" role="tab" type="button" | Labels
               button aria-selected="false" data-act="mgr-tab" data-v="pick" role="tab" type="button" | Pick items
             div.mbody
-              div.hint.mintro | Traced 9 automations and 4 scripts. Each group below is a set of automations, scripts and helpers that trigger, change or call each other, start from the same device or are named as one system (with the Node-RED flows that use them, while the board reads Node-RED), and what you filed under the same category. Where two groups may be one system, a group offers to merge them and says why; a merged group shows what it's made from and can be separated again. Rename a group, open it to untick pieces that don't belong, then import it, or tick several and import them together. Helpers that many unrelated automations use (mode flags, shared notification scripts) don't join groups.
+              div.hint.mintro
                 b | 8 of 9 automations and 3 of 4 scripts are in a group or a function.
+              details.fbfold data-key="how"
+                summary | How the groups are made
+                p | Traced 9 automations and 4 scripts. Each group below is a set of automations, scripts and helpers that trigger, change or call each other, start from the same device or are named as one system (with the Node-RED flows that use them, while the board reads Node-RED), and what you filed under the same category. Where two groups may be one system, a group offers to merge them and says why; a merged group shows what it's made from and can be separated again. Rename a group, open it to untick pieces that don't belong, then import it, or tick several and import them together. Helpers that many unrelated automations use (mode flags, shared notification scripts) don't join groups.
               h4.mgh data-k="done" | On the board
               div.cand.done data-key="0"
                 div.crow

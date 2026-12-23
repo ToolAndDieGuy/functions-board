@@ -1,4 +1,4 @@
-import { P, T, TGT_RE, analyze, btn, cssColor, dialogFoot, errText, esc, page, tabs } from '../lib/index.js';
+import { P, T, TGT_RE, analyze, btn, cssColor, dialogFoot, errText, esc, fold, page, tabs } from '../lib/index.js';
 
 export const managerPart = {
     /* ======================================================================================================
@@ -163,7 +163,7 @@ export const managerPart = {
       const kind = (c) => (c.fn ? (c.missing.length ? 'wired' : 'done') : (c.offers || []).some((o) => o.rows.some((r) => g.cands[r] && g.cands[r].fn)) ? 'wired' : 'new');
       const of = (k) => g.cands.map((c, i) => (kind(c) === k ? this._candHTML(c, i) : '')).join('');
       const groups = [['wired', T('mgr_h_wired')], ['new', T('mgr_h_new')], ['done', T('mgr_h_done')]].map(([k, h]) => { const rows = of(k); return rows ? `<h4 class="mgh" data-k="${k}">${h}</h4>${rows}` : ''; }).join('');
-      return `<div class="hint mintro"><b>${T('of_and_of_are_in', { a: cv.a[0], a2: P('n_automations', cv.a[1]), s: cv.s[0], s2: P('n_scripts', cv.s[1]) })}</b> ${T('traced_and_each_group_below', { automations: P('n_automations', s.automations), scripts: P('n_scripts', s.scripts) })}</div>${groups}${this._leftHTML()}`;
+      return `<div class="hint mintro"><b>${T('of_and_of_are_in', { a: cv.a[0], a2: P('n_automations', cv.a[1]), s: cv.s[0], s2: P('n_scripts', cv.s[1]) })}</b></div>${fold({ key: 'how', title: T('mgr_how'), body: `<p>${T('traced_and_each_group_below', { automations: P('n_automations', s.automations), scripts: P('n_scripts', s.scripts) })}</p>` })}${groups}${this._leftHTML()}`;
     },
     // automations and scripts in no group and no function, each two clicks from a function (3.2)
     _leftHTML() {

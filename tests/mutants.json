@@ -9418,7 +9418,7 @@
  {
   "name": "off: the header's count isn't kept in step (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      this._renderOff();\n      if (!s || (!s.n",
+  "find": "      this._renderOff(s);\n      if (!s || (!s.n",
   "replace": "      if (!s || (!s.n",
   "suite": "board-regress",
   "only": "0.37.0 How many automations are off",
@@ -17500,5 +17500,59 @@
   "suite": "board-regress",
   "only": "0.38.0rc25 The GUI looked over on a phone",
   "expect": "0.38.0rc25 phone: the board under its bars can't be scrolled away"
+ },
+ {
+  "name": "rc25 five: paused is said as so many off",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (s.state === 'paused') {\n        const na",
+  "replace": "      if (s.state === 'never') {\n        const na",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 Five things said better",
+  "expect": "0.38.0rc25 a paused function says Paused beside its name"
+ },
+ {
+  "name": "rc25 five: one on by hand in a pause isn't said",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "s.on ? T('off_paused_on', { k: s.on, n: s.n }) : T('home_paused')",
+  "replace": "T('home_paused')",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 Five things said better",
+  "expect": "0.38.0rc25 ... with one turned on by hand meanwhile"
+ },
+ {
+  "name": "rc25 five: Make active last on a version's row",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".vers .vb{display:flex;",
+  "replace": ".vers .vb [data-act=\"ver-restore\"]{order:9}.vers .vb{display:flex;",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 Five things said better",
+  "expect": "0.38.0rc25 Make active is the first"
+ },
+ {
+  "name": "rc25 five: Help's groups all open",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "<details class=\"fbfold",
+  "replace": "<details open class=\"fbfold",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 Five things said better",
+  "expect": "0.38.0rc25 Help says first what holds"
+ },
+ {
+  "name": "rc25 five: how the groups are made, over the groups",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "${fold({ key: 'how', title: T('mgr_how'), body: `",
+  "replace": "${((o) => `<div class=\"fbfold\">${o.body}</div>`)({ body: `",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 Five things said better",
+  "expect": "0.38.0rc25 Sort into functions opens on the groups"
+ },
+ {
+  "name": "rc25 five: the helpers have no heading of their own",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "`<h4 class=\"hhsub\">${P('hh_orphan_n', orphans.length)}</h4>` + ",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 Five things said better",
+  "expect": "0.38.0rc25 Home health: Nothing uses"
  }
 ]

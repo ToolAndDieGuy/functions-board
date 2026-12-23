@@ -91,6 +91,9 @@ many (**3 of 10 automations off**). Click it for the list of which; picking one 
 unavailable is neither on nor off: it isn't counted as off, it is said apart (**1 unavailable**), and Pause, Resume and
 the choices leave it alone. It isn't shown in a saved version's tab, which shows what was saved, not what is on now.
 
+While the function is paused it says **Paused** instead, in amber, as its card on Home does; with some of its
+automations turned on by hand meanwhile, how many (**Paused, 1 of 4 on**).
+
 The count says **as saved** only while every automation is on or off as the version the function was last saved as or
 made active from has it. One added since that version and turned off is in no arrangement the version defined, so the
 toolbar reads **Partly on** instead.

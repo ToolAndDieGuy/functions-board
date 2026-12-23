@@ -70,7 +70,7 @@ nothing has changed since it was saved. If only which automations are on differs
 this version has them** to switch them back, and Save to keep how they are now.
 
 Every other row says how it differs from now ("2 pieces differ from now", or "The same as now"), worked out for the
-newest twelve. Each row has **Show on the board**, **Compare**, **Try in sandbox** and **Make active**; **⋮** holds
+newest twelve. Each row has **Make active**, **Show on the board**, **Compare** and **Try in sandbox**; **⋮** holds
 Rename or describe, Download for debugging and Delete.
 
 Once you change something (boxes moved included), the top row says **Unsaved changes** instead, and how:

@@ -117,7 +117,7 @@ on the board, counted on Home, and raised as a Repair in Home Assistant.
 
 **[Home health](docs/home-health.md)**, across the whole home:
 
-![Home health: conflicts, what can't work as written, templates, what's gone, helpers nothing uses, configuration and runs, each a section with what it found](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/home-health.png)
+![Home health: conflicts, what can't work as written, templates, what's gone, what nothing uses, configuration and runs, each a section with what it found](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/home-health.png)
 
 - **Conflicts:** two automations giving one light opposite orders from the same cause.
 - **What can't work as written:** a state an entity is never in, an action handed the wrong kind of entity, a trigger

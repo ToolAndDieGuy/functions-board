@@ -1,7 +1,7 @@
 // The board's components (0.21.0, lib/kit.js; docs/design.md). Run: node --test tests/kit.test.js
 // What each makes, and the rules it refuses to break: kinds of button, a named icon button, two actions at most on
 // a footer's left or a row, one primary, a reason spoken with a primary that's off, attributes escaped.
-const { btn, dialog, dialogFoot, seg, tabs, field, row, tag, section, toggle, html, raw, page } = require('./lib/board-lib');
+const { btn, dialog, dialogFoot, seg, tabs, field, row, tag, section, fold, toggle, html, raw, page } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } };
 
@@ -60,6 +60,8 @@ const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } 
   check('toggle: a switch with its state and its name, spoken and as its tooltip', /^<button type="button" role="switch" class="fbsw" aria-checked="false" aria-label="Switch &quot;x&quot; on" title="Switch &quot;x&quot; on" data-act="tune-on" data-p="\[&quot;a&quot;,0\]">/.test(s), s);
   check('toggle: on, and off when it can\'t be changed', /aria-checked="true"/.test(toggle({ on: 1, label: 'x' })) && / disabled>/.test(toggle({ on: true, label: 'x', disabled: true })));
   check('toggle: a switch needs a name', throws(() => toggle({ on: true })));
+  const fo = fold({ title: 'How', body: '<p>b</p>', key: 'k"1', cls: 'x' });
+  check('fold: its title opens it, closed until it is asked for, its key escaped', fo === '<details class="fbfold x" data-key="k&quot;1"><summary>How</summary><p>b</p></details>' && fold({ title: 'T', body: '' }) === '<details class="fbfold"><summary>T</summary></details>', fo);
   // (0.37.0) a page's frame: the tool's own class kept, a lead its description, help beside it; a view under the
   // first names itself and has the way up before its name
   const pg = page({ cls: 'lmdlg', lead: 'About it', body: '<p>b</p>', help: 'labels' });

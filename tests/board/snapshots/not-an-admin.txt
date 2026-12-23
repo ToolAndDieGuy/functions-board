@@ -1,4 +1,4 @@
-style {151984 chars, #72e80b69}
+style {152098 chars, #d85065c2}
 div.board.m-panel
   div.noadmin
     ha-icon icon="mdi:shield-account-outline"

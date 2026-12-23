@@ -15,6 +15,14 @@
 - The board's **Mode** sensor is gone, and is taken out of Home Assistant by itself.
 - The actions' forms no longer have a **Without its entities** part: you pick the function, or its Version, as the
   target. In YAML, `function` with its label or name works as before.
+- **A paused function says Paused beside its name**, in amber, as its card on Home does. It said "All 4 automations
+  off" before, which could mean anything.
+- **Make active comes first** among a saved version's buttons. On a phone it was on the second line.
+- Home health's **Helpers nothing uses** is called **Nothing uses**: it lists blueprints too, each kind under its own
+  heading with its count.
+- **Sort into functions** opens on the groups: how they are made is folded under **How the groups are made**.
+- **Help** says first what holds for every change, then lists what the board changes in three groups that open, in
+  place of one list of two dozen.
 
 ### Fixed
 
