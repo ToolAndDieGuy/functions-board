@@ -1,22 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-
-- **Pause, Resume, Go back and Save a version** take one of the function's entities, or its device, as the action's target in Home Assistant's editor, as Make a version active does. Giving the function by its label still works, in YAML and under **Without its entities**.
-
-### Fixed
-
-- The sandbox's timers: one started again with no duration ran for the duration it is set up with, not the one it was last given; a change to a timer that isn't running went on with the run, where Home Assistant stops it; and a time trigger in the hour the clocks go back through fired once that night, where Home Assistant's fires twice.
-
-## Unreleased
-
-### Changed
-
-- The **Home and away** blueprint takes several things for presence (each person, say): away only when every one of them is gone, home as soon as one is. Each set can also turn on scenes and run actions of your own, such as a script. Import it again to get this; automations already made from it keep working.
-
-## 0.38.0rc22 (2026-12-22)
+## 0.38.0rc23 (2026-12-22)
 
 ### Added
 
@@ -106,6 +90,8 @@
 
 ### Changed
 
+- The **Home and away** blueprint takes several things for presence (each person, say): away only when every one of them is gone, home as soon as one is. Each set can also turn on scenes and run actions of your own, such as a script. Import it again to get this; automations already made from it keep working.
+- **Pause, Resume, Go back and Save a version** take one of the function's entities, or its device, as the action's target in Home Assistant's editor, as Make a version active does. Giving the function by its label still works, in YAML and under **Without its entities**.
 - **Make a version active** in Home Assistant's editor: pick the function's Version entity, then choose the version from a list of its saved versions. Nothing to type. Giving the function and the version as text still works, in YAML and under **Without its Version entity**.
 - The actions' forms in Home Assistant: a switch no longer has a tick box beside it, what to do with what the version doesn't have is a dropdown that starts on the function's own setting, the fields line up, and the words under each field are shorter.
 - The docs say which of Home Assistant's own actions in the automation editor acts on which of a function's entities, and when to use the board's own actions instead ([In Home Assistant](docs/home-assistant.md#in-the-automation-editor-which-action-is-which)).
@@ -251,6 +237,7 @@
 
 ### Fixed
 
+- The sandbox's timers: one started again with no duration ran for the duration it is set up with, not the one it was last given; a change to a timer that isn't running went on with the run, where Home Assistant stops it; and a time trigger in the hour the clocks go back through fired once that night, where Home Assistant's fires twice.
 - Put back wrote the board's list of functions, its layouts and its saved checks over whatever a board saved while it
   ran, and said done. They are now written only over what you reviewed; anything saved meanwhile is left and listed.
 - Put back left a function under an ID no label has when labels came back under each other's old IDs (renamed in a
