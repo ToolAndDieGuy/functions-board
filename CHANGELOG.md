@@ -4,6 +4,16 @@
 
 ### Changed
 
+- **Pause, Resume, Go back and Save a version** take one of the function's entities, or its device, as the action's target in Home Assistant's editor, as Make a version active does. Giving the function by its label still works, in YAML and under **Without its entities**.
+
+### Fixed
+
+- The sandbox's timers: one started again with no duration ran for the duration it is set up with, not the one it was last given; a change to a timer that isn't running went on with the run, where Home Assistant stops it; and a time trigger in the hour the clocks go back through fired once that night, where Home Assistant's fires twice.
+
+## Unreleased
+
+### Changed
+
 - The **Home and away** blueprint takes several things for presence (each person, say): away only when every one of them is gone, home as soon as one is. Each set can also turn on scenes and run actions of your own, such as a script. Import it again to get this; automations already made from it keep working.
 
 ## 0.38.0rc22 (2026-12-22)

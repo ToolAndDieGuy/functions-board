@@ -296,6 +296,12 @@ one is refused, saying so. Switches you make on the board aren't counted.
 For scripts and automations. Each answers with what it did; in the action's editor, turn on **response variable**
 to use it.
 
+**Which function.** Every action but Take a snapshot is for one function. In the action's editor, pick one of the
+function's entities, or its device, as the action's target. With the board's entities turned off there is nothing to
+pick: open **Without its entities** and give the function by its label. In YAML either works: a target, or
+`function` (its label's ID, or its name), as the tables below have it. An area, a label as a target, two functions
+at once or the board's own device is refused.
+
 ### Make a version active
 
 `functions_board.make_version_active`
