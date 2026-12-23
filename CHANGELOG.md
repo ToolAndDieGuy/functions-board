@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The sandbox: a numeric trigger whose sensor went from in range, through a state that is no number, back to in range started its automation, where Home Assistant's doesn't (it was in range all along).
+- An error when a function was closed while the sandbox was still carrying out a "what if" step.
+
 ## 0.38.0rc23 (2026-12-22)
 
 ### Added
