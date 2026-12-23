@@ -329,7 +329,7 @@ export const snapsPart = {
       const r = this._snr, m = this._$.page;
       const steps = r.plan || [];
       // (which snapshot, in words: from the list once it's read, as an address may be opened before it is)
-      const meta = (r.list || []).find((x) => x.id === r.id), when = !meta ? '' : this._snapLabel(meta) === this._snapWhen(meta.at) ? this._snapWhen(meta.at) : `"${this._snapLabel(meta)}" (${this._snapWhen(meta.at)})`;
+      const meta = (r.list || []).find((x) => x.id === r.id), when = meta ? this._snapWhen(meta.at) : '';
       const rowOf = (s, i) => {
         const { name, what } = this._snapStepText(s);
         const box = s.how === 'manual' ? '' : `<input type="checkbox" class="snaptick" data-i="${i}"${s.tick ? ' checked' : ''}${r.busy ? ' disabled' : ''}>`;
@@ -359,7 +359,7 @@ export const snapsPart = {
       const n = steps.filter((s) => s.tick && s.how !== 'manual').length;
       const reason = r.busy ? T('snap_rs_loading') : !n ? T('snap_rs_why_none') : '';
       this._put(m, page({ help: 'snapshots#putting-one-back', cls: 'snapdlg', lead: T('snap_rs_lead'),
-        title: when ? T('snap_rs_title', { when: esc(when) }) : T('snap_rs_title_none'),
+        title: !meta ? T('snap_rs_title_none') : meta.reason === 'named' && meta.name ? T('snap_rs_title_named', { name: esc(meta.name), when: esc(when) }) : T('snap_rs_title', { when: esc(when) }),
         back: btn({ kind: 'text', act: 'snap-back', text: T('snap_back'), icon: 'mdi:arrow-left' }), body,
         foot: dialogFoot({
           cancel: false,

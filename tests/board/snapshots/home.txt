@@ -1,4 +1,4 @@
-style {151528 chars, #a5cfdeb0}
+style {151984 chars, #72e80b69}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -451,7 +451,7 @@ Related, not in this function. Select it to add it."
                   ha-icon icon="mdi:robot-outline"
                 span.fbrm
                   span.fbrt | Garage: restart timer when reopened
-                  span.fbrs | Automation · Changes Garage open timer, in Garage. · it has no unique ID, so it can't have a label: give it an id in YAML
+                  span.fbrs | Automation · Changes Garage open timer, in Garage. · no unique ID, so it can't have a label: give it an id in YAML
                 span.fbra
                   button.fbb.fbb-secondary data-act="home-add-to" data-id="automation.garage_restart_timer_when_reopened" data-label="garage" disabled title="No unique ID: add id: to its YAML" type="button"
                     span | Add to Garage

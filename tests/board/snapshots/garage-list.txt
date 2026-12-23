@@ -1,4 +1,4 @@
-style {151528 chars, #a5cfdeb0}
+style {151984 chars, #72e80b69}
 div.board.m-panel.pc.tracing
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -367,7 +367,7 @@ Related, not in this function. Select it to add it."
           div.olhead
             div.olfind
               ha-icon icon="mdi:magnify"
-              input.olq aria-label="Find in this function" placeholder="Find in this function" type="search" value ·value=""
+              input.olq aria-label="Find a piece" placeholder="Find a piece" type="search" value ·value=""
             label.olsortl
               span.srt | Order
               select.olsort aria-label="Order" ·value="role"

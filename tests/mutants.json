@@ -17482,5 +17482,23 @@
   "suite": "board-regress",
   "only": "0.38.0rc25 The GUI looked over on a phone",
   "expect": "0.38.0rc25 phone: a page reaches the bottom"
+ },
+ {
+  "name": "rc25 look: the search box in Edit squeezed",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".tune>*{flex:none}\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over on a phone",
+  "expect": "0.38.0rc25 phone: the search box in a function's Edit"
+ },
+ {
+  "name": "rc25 look: the browser can scroll the board away",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "overflow:hidden;overflow:clip;",
+  "replace": "overflow:hidden;",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over on a phone",
+  "expect": "0.38.0rc25 phone: the board under its bars can't be scrolled away"
  }
 ]

@@ -128,7 +128,7 @@ Test buttons and monitors live on the board only. What **Layout → Show** hides
   on that piece, and switching to Board shows that box selected. Click it again, or beside the rows, to let go.
   Selecting another row moves the panel to it.
 - **Double-click** a row (or press **Enter**) to edit it, as on a box.
-- **Find in this function** keeps the rows with every word you type, in a name, an entity ID or a kind.
+- **Find a piece** keeps the rows with every word you type, in a name, an entity ID or a kind.
 - **Order**: **By what it does** (the headings), **By name**, **Problems first**, or **Newest first** (what ran or
   changed last).
 - With the keyboard: **Up** and **Down** (and **Home**, **End**) move between rows, **Space** selects, **Tab** then

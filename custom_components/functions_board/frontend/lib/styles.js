@@ -263,7 +263,9 @@ button{font:inherit;color:inherit}
 .ib{padding:var(--fb-s2)}
 .sep{width:1px;height:22px;background:var(--divider-color);margin:0 var(--fb-s1)}
 [data-confirm]{border-color:var(--fb-amber)!important;color:var(--fb-amber-ink)!important}
-.vp{position:relative;flex:1;min-width:0;overflow:hidden;touch-action:none;-webkit-touch-callout:none;background-color:var(--primary-background-color);
+/* 0.38.0rc25: clip, not only hidden: a hidden overflow can still be scrolled by the browser bringing something into view,
+   and the board (with the bar of a run's steps on it) was then half off the screen */
+.vp{position:relative;flex:1;min-width:0;overflow:hidden;overflow:clip;touch-action:none;-webkit-touch-callout:none;background-color:var(--primary-background-color);
   background-image:radial-gradient(var(--fb-dot) 1px,transparent 1px);background-size:22px 22px}
 .world{position:absolute;left:0;top:0;transform-origin:0 0}
 .edges{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
@@ -280,7 +282,7 @@ button{font:inherit;color:inherit}
 .edges path.live{stroke:var(--fb-blue);stroke-dasharray:7 5;animation:flow .5s linear infinite}
 /* arrows coloured by what they mean (prototype): sets off, changes, runs a script; checks and reads stay grey */
 .board{--fb-trig:#d95926;--fb-act:#3987e5;--fb-call:#199e70}
-.board.light{--fb-trig:#eb6834;--fb-act:#2a78d6;--fb-call:#1baf7a}
+.board.light{--fb-pin-down:0 6px 8px -4px rgba(0,0,0,.16);--fb-pin-up:0 -6px 8px -4px rgba(0,0,0,.16);--fb-trig:#eb6834;--fb-act:#2a78d6;--fb-call:#1baf7a}
 .board.light,.modal.light{--fb-amber-ink:#8a5a00;--fb-red-ink:#b3261e;--fb-blue-ink:#1f62b5;--fb-primary-ink:color-mix(in srgb,var(--primary-color) 72%,#000)}
 .board.pc .edges path.role-trigger{stroke:var(--fb-trig);stroke-width:2.2}
 .board.pc .edges path.role-action{stroke:var(--fb-act);stroke-width:1.8}
@@ -653,6 +655,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .hhdlg .hhbody{display:flex;flex-direction:column;gap:var(--fb-s5)}
 .fbsec h4 .hhn,.hhdlg .hhn{font-weight:normal;color:var(--secondary-text-color);font-size:var(--fb-t-md)}
 .hhdlg .hhnone{margin:0}
+.hhpanel>h4.hhsub{display:block}
 .hhdlg .hhsub{margin:var(--fb-s3) 0 0;font-size:var(--fb-t-md)}
 .hhdlg .hhprog{font-size:var(--fb-t-md)}
 .hhdlg .hhnew{margin:0;color:var(--fb-amber-ink)}
@@ -853,9 +856,10 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vers .vdn:empty{display:none}
 .vers .vonoff{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s1) var(--fb-s2);margin-top:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--fb-amber-ink)}
 .vers .vonoff ha-icon{--mdc-icon-size:16px}
-.vers .vb{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin-top:var(--fb-s2)}.vers .vb button{min-height:var(--fb-h-dense)}
+.vers .vb{display:flex;flex-wrap:wrap;gap:var(--fb-s1);margin-top:var(--fb-s2)}.vers .vb button{min-height:var(--fb-h-dense)}
 .vers .vb button{border:1px solid var(--divider-color);background:none;border-radius:var(--fb-r1);padding:var(--fb-s1) var(--fb-s2);cursor:pointer;display:inline-flex;align-items:center;gap:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--primary-text-color)}
-.vers .vb button.ib{padding:var(--fb-s1) var(--fb-s2)}
+.vers .vb button.ib{padding:var(--fb-s1)}
+.vers .vb [data-act="ver-over"]:disabled{display:none}
 .vers .vb button:disabled{opacity:.45;cursor:default}
 .vers .vb ha-icon{--mdc-icon-size:15px}
 .vrdlg .vplan{margin:var(--fb-s2) 0 var(--fb-s3);padding-left:calc(var(--fb-s1) * 5);font-size:var(--fb-t-md)}.vrdlg .vplan li{margin:var(--fb-s1) 0}
@@ -1329,7 +1333,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 /* 0.37.0: a step opens as Home Assistant's own editor, in place */
 .tline.opens{padding-left:var(--fb-s1)}
 .tline.drags{padding-left:0}
-.tline .tsgrip{align-self:flex-start;width:20px;margin-right:calc(-1 * var(--fb-s1))}
+.tline .tsgrip{align-self:flex-start;width:20px;height:var(--fb-h-dense);margin-right:calc(-1 * var(--fb-s1))}
 .tline.tdrag{background:var(--secondary-background-color)}
 .tline.tdropb{box-shadow:inset 0 2px 0 var(--primary-color)}
 .tline.tdropa{box-shadow:inset 0 -2px 0 var(--primary-color)}
@@ -1340,6 +1344,8 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .tbph{margin:var(--fb-s2) 0 var(--fb-s1);font-size:var(--fb-t-sm);font-weight:var(--fb-w-strong);color:var(--secondary-text-color)}
 .tbpask{display:flex;flex-direction:column;gap:var(--fb-s2)}
 .tformbox{display:block;min-height:var(--fb-h-form)}
+.tune>*{flex:none}
+.pother .lnk{display:inline-flex;align-items:center;gap:var(--fb-s2)}
 .tfind{display:flex;align-items:center;gap:var(--fb-s2);height:var(--fb-h-form);padding:0 var(--fb-s3);border:1px solid var(--divider-color);border-radius:var(--fb-r2);background:var(--card-background-color);color:var(--secondary-text-color)}
 .tfind input{flex:1;min-width:0;border:0;background:none;color:var(--primary-text-color);font:inherit;outline:none}
 .tfind:focus-within{border-color:var(--primary-color)}
@@ -1359,7 +1365,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .tvh{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--fb-s1) var(--fb-s2);font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
 .tvh .fbl{font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);color:var(--primary-text-color)}
 .tvals>.tline{padding-left:var(--fb-s4);padding-right:var(--fb-s2)}
-.tune .tsup{margin:var(--fb-s2) 0 0;font-size:var(--fb-t-sm);font-weight:var(--fb-w-strong);color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em}
+.tune .tsup{margin:var(--fb-s2) 0 0;font-size:var(--fb-t-sm);font-weight:var(--fb-w-strong);color:var(--secondary-text-color)}
 .tune .tsugh{margin-top:var(--fb-s2)}
 .tune .tsugh .tsup{margin:0}
 .tadd{display:flex;margin-left:calc(-1 * var(--fb-s2))}

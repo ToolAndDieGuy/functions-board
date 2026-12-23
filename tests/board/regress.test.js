@@ -12565,6 +12565,16 @@ test('0.38.0rc25 The GUI looked over on a phone: buttons at the right, tabs on o
   const sn = await el(page, (b) => { const g = b._$.page.querySelector('.snapgrp').getBoundingClientRect(), h = b._$.page.querySelector('.snaphead h4').getBoundingClientRect(), s = b._$.page.querySelector('.snapside').getBoundingClientRect(), st = b._$.page.getBoundingClientRect(), all = b._$.board.getBoundingClientRect(); return { left: h.left - g.left, right: g.right - s.right, band: all.bottom - st.bottom }; });
   check('0.38.0rc25 phone: a group of snapshots has room between its edge and its words', sn.left >= 8 && sn.right >= 8, sn);
   check('0.38.0rc25 phone: a page reaches the bottom (there is no toolbar under it to leave room for)', sn.band < 2, sn);
+  // the browser bringing something into view never scrolls the board itself (it was half off the screen, its bars with it)
+  const vpx = await el(page, (b) => { const v = b._$.vp; v.scrollLeft = 200; v.scrollTop = 100; const far = [...b._els.values()].pop(); if (far) far.scrollIntoView({ inline: 'end', block: 'end' }); return [v.scrollLeft, v.scrollTop]; });
+  check('0.38.0rc25 phone: the board under its bars can\'t be scrolled away by the browser', vpx[0] === 0 && vpx[1] === 0, vpx);
+  // the function's Edit with more in it than the sheet holds: its search box keeps its height
+  await openFn(page, /morning/i);
+  await el(page, (b) => b._openFnTune());
+  await fbq(page, '.drawer .tfind').waitFor({ timeout: 8000 });
+  await until(() => el(page, (b) => { const t = b._$.drawer.querySelector('.tune'); return (t && t.scrollHeight > t.clientHeight + 40) || null; }), 8000);
+  const find = await el(page, (b) => Math.round(b._$.drawer.querySelector('.tfind').getBoundingClientRect().height));
+  check('0.38.0rc25 phone: the search box in a function\'s Edit isn\'t squeezed by what is under it', find >= 38, find);
   check('0.38.0rc25 looked over on a phone: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

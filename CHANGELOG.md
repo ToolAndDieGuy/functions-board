@@ -26,12 +26,15 @@
   History, Uses), or go, when a state changed after a box had been looked at.
 - A tap or a click on one of the small points at a box's edge selects the box. It started an arrow before; dragging
   from the point still does.
+- In the sandbox on a phone, the bar that steps through a run could be half off the screen, with the board scrolled away
+  under it. The browser can't scroll the board any more.
 - History opened on the whole function shows every kind again after one box's History.
 - Template Studio starts from the label of the function that is open, not the first label there is.
 - Pictures of every view, on a phone and a wide screen, and what they showed: dialog buttons at the left on a phone;
   History's kinds on two lines; snapshot groups with no room at their edges; an empty band under each page on a
   phone; the saved versions cut off in Download diagnostics, and its one-or-the-other choice shown as two tick boxes;
-  wide gaps in Make a version active; long titles squeezed in Recipes; the groups in Sort into functions on four lines
+  the search box in a function's Edit squeezed flat; heavy shadows under headings in light mode; wide gaps in Make a
+  version active; long titles squeezed in Recipes; the groups in Sort into functions on four lines
   on a phone; counts broken in the middle in the column ("2" / "helpers").
 - Words: "never run" in place of "ran never"; Overview names an action as Edit does; a snapshot with a name is put back
   by its name; Home says why a row can't be added when it has no unique ID; texts that named a button or a place that
