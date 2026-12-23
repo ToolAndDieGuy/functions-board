@@ -17460,5 +17460,13 @@
   "replace": "            got = None",
   "suite": "backend",
   "expect": "test_a_blueprint_inputs_are_read_where_an_older_home_assistant_keeps_them"
+ },
+ {
+  "name": "rc25 forms: a choice shows its bare value in the automation editor",
+  "file": "custom_components/functions_board/services.yaml",
+  "find": "            - value: as_set\n              label: \"As set on the board: what you chose there for this function (Park, if you never changed it)\"\n",
+  "replace": "            - as_set\n",
+  "suite": "backend",
+  "expect": "test_every_choice_in_an_actions_form_says_what_it_does"
  }
 ]

@@ -150,3 +150,31 @@ async def test_every_action_takes_the_function_as_its_target(hass, tmp_path):
     for bad in ({"device_id": [board_dev.id]}, {"entity_id": [e.entity_id], "function": "nothing_named_so"}, {}):
         with pytest.raises(ServiceValidationError):
             await _call(hass, DOM, "pause", bad, response=True)
+
+
+def test_every_choice_in_an_actions_form_says_what_it_does() -> None:
+    """(0.38.0rc25) Home Assistant's automation editor doesn't load the translations of a choice (its Actions page does),
+    so one that counts on them shows its bare value there ("as_set"). Each says what it does in services.yaml itself."""
+    from pathlib import Path
+
+    import yaml
+
+    from custom_components.functions_board import services
+
+    said = yaml.safe_load((Path(services.__file__).parent / "services.yaml").read_text(encoding="utf-8"))
+    seen = []
+
+    def look(fields: dict) -> None:
+        for name, f in fields.items():
+            if "fields" in f:
+                look(f["fields"])
+            elif (sel := (f.get("selector") or {}).get("select")) is not None:
+                seen.append(name)
+                assert "translation_key" not in sel, name
+                for o in sel["options"]:
+                    assert isinstance(o, dict) and len(o["label"].split()) > 4, (name, o)
+                assert f.get("default") in [o["value"] for o in sel["options"]], name
+
+    for action in said.values():
+        look((action or {}).get("fields") or {})
+    assert seen == ["not_in_version"]

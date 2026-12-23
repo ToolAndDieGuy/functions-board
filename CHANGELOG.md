@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Make a version active, in Home Assistant's automation editor: **What the version doesn't have** showed bare values
+  (`as_set`, `park`, `leave`, `delete`). Each choice now says what it does, laid out so all four can be read at once.
+
 ## 0.38.0rc24 (2026-12-23)
 
 ### Added
