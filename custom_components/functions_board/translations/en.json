@@ -155,7 +155,7 @@
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function, by its label. (In YAML: the label's ID, or the function's name.)"
+          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         },
         "version": {
           "name": "Version",
@@ -176,12 +176,18 @@
       }
     },
     "save_version": {
+      "sections": {
+        "by_label": {
+          "name": "Without its entities",
+          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
+        }
+      },
       "name": "Save a version",
       "description": "Saves a function as it is now as a new version, and notes it as the one the function is.",
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function, by its label. (In YAML: the label's ID, or the function's name.)"
+          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         },
         "name": {
           "name": "Name",
@@ -208,6 +214,12 @@
       }
     },
     "pause": {
+      "sections": {
+        "by_label": {
+          "name": "Without its entities",
+          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
+        }
+      },
       "name": "Pause a function",
       "description": "Holds the function's automations off until every pause on it ends, as the board's Pause and the function's Pause switch do. Anyone signed in may, in either mode. Answers with what it turned off, what Pause holds now and who holds it.",
       "fields": {
@@ -217,11 +229,17 @@
         },
         "function": {
           "name": "Function",
-          "description": "The function, by its label. (In YAML: the label's ID, or the function's name.)"
+          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         }
       }
     },
     "resume": {
+      "sections": {
+        "by_label": {
+          "name": "Without its entities",
+          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
+        }
+      },
       "name": "Resume a function",
       "description": "Ends a pause: the automations it held off go back to how they should be. With another hold left, or nothing paused, nothing happens. Answers with what it turned on, what doesn't come on yet and who still holds it.",
       "fields": {
@@ -231,17 +249,23 @@
         },
         "function": {
           "name": "Function",
-          "description": "The function, by its label. (In YAML: the label's ID, or the function's name.)"
+          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         }
       }
     },
     "go_back": {
+      "sections": {
+        "by_label": {
+          "name": "Without its entities",
+          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
+        }
+      },
       "name": "Go back to the version before",
       "description": "Makes active what the function was before its last switch, as its Go back button does: whole or refused, in Full manager, for an administrator or an automation.",
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function, by its label. (In YAML: the label's ID, or the function's name.)"
+          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         },
         "dry_run": {
           "name": "Dry run",

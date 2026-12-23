@@ -37,13 +37,15 @@ async function mqttTpl(t, vars) {
 }
 
 async function runOne(sc) {
+  // (0.38.0rc23) a scenario may have its own start and zone: the nights the clocks change
+  const start = sc.start ? Date.parse(sc.start) : START, tz = sc.tz || TZ;
   const states = {};
   for (const [id, [state, attributes]] of Object.entries(sc.states)) {
-    states[id] = { state, attributes: attributes || {}, last_changed: new Date(START - 3600e3).toISOString(), last_updated: new Date(START - 3600e3).toISOString() };
+    states[id] = { state, attributes: attributes || {}, last_changed: new Date(start - 3600e3).toISOString(), last_updated: new Date(start - 3600e3).toISOString() };
   }
-  for (const id of Object.keys(sc.automations)) states['automation.' + id] = { state: 'on', attributes: {}, last_changed: new Date(START).toISOString() };
+  for (const id of Object.keys(sc.automations)) states['automation.' + id] = { state: 'on', attributes: {}, last_changed: new Date(start).toISOString() };
   const sb = new Sandbox({
-    states, items: Object.entries(sc.automations).map(([id, cfg]) => ({ id: 'automation.' + id, cfg })), now: START, tz: TZ,
+    states, items: Object.entries(sc.automations).map(([id, cfg]) => ({ id: 'automation.' + id, cfg })), now: start, tz,
     // the corpus has no templates but MQTT entities' own (mqttTpl): another one here is a mistake in the corpus
     tpl: async (t, vars, eng, opt) => (opt && opt.raw ? mqttTpl(t, vars) : { ok: false, err: 'no templates in the differential corpus: ' + t }),
     ask: async () => true, name: (id) => id, condText: (c) => (typeof c === 'string' ? c : c.condition || 'condition'),

@@ -46,10 +46,10 @@ MAKE_ACTIVE_SCHEMA = vol.Schema(
         vol.Optional("dry_run", default=False): cv.boolean,
     }
 )
-SAVE_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=100)), vol.Optional("description", default=""): TEXT})
+SAVE_SCHEMA = vol.Schema({vol.Optional("function"): cv.string, **{vol.Optional(k): vol.All(cv.ensure_list, [cv.string]) for k in TARGET_KEYS}, vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=100)), vol.Optional("description", default=""): TEXT})
 # (rc8, R7-06) Pause and Resume take who holds the pause: an automation's own id (the blueprints give theirs)
-HOLD_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Optional("hold"): vol.All(cv.string, vol.Length(min=1, max=200), vol.Match(r"^[^@]", msg="A hold can't start with @"))})
-GO_BACK_SCHEMA = vol.Schema({vol.Required("function"): cv.string, vol.Optional("dry_run", default=False): cv.boolean})
+HOLD_SCHEMA = vol.Schema({vol.Optional("function"): cv.string, **{vol.Optional(k): vol.All(cv.ensure_list, [cv.string]) for k in TARGET_KEYS}, vol.Optional("hold"): vol.All(cv.string, vol.Length(min=1, max=200), vol.Match(r"^[^@]", msg="A hold can't start with @"))})
+GO_BACK_SCHEMA = vol.Schema({vol.Optional("function"): cv.string, **{vol.Optional(k): vol.All(cv.ensure_list, [cv.string]) for k in TARGET_KEYS}, vol.Optional("dry_run", default=False): cv.boolean})
 SNAPSHOT_SCHEMA = vol.Schema({vol.Optional("name", default=""): vol.All(cv.string, vol.Length(max=100)), vol.Optional("description", default=""): TEXT})
 
 
@@ -196,24 +196,31 @@ async def _make_active(call: ServiceCall) -> ServiceResponse:
     # (rc4) asked while Home Assistant starts (an automation triggered by its start): once it has started
     await board.switch.started()
     await asker(hass, call.context)  # (rc13, an audit: M14) who may, before anything is said of what there is
-    label = targeted(hass, board, data)
+    label, picked = asked_function(hass, board, data)
     version = None
-    if label is not None:
+    if picked:
         # what the form lists is the Version entity's options: each is the version it stands for there (of two kept
         # under one name, the one whose id's start it shows)
         view = board.hub.views.get(label) if board.hub is not None else None
         vid = (view.options if view is not None else {}).get(data["version"].strip())
         version = next((v for v in board.versions.list(label) if v["id"] == vid), None) if vid else None
-        if data.get("function") and function_of(hass, board, data["function"]) != label:
-            raise ServiceValidationError("The function given and the entity picked are two different functions: give one of them")
-    elif data.get("function"):
-        label = function_of(hass, board, data["function"])
-    else:
-        raise ServiceValidationError("Which function? Pick its Version entity, or give the function")
     return await _switch_to(call, board, label, version or version_of(board, label, data["version"]), data)
 
 
-def targeted(hass: HomeAssistant, board: Any, data: Any) -> str | None:
+def asked_function(hass: HomeAssistant, board: Any, data: Any, *, also: list[str] | None = None) -> tuple[str, bool]:
+    """(rc23) The function an action is for, and whether it was picked as the action's target (one of its entities, or
+    its device) or given as `function` (its label's id, or its name). Every action that takes a function reads it here."""
+    label = targeted(hass, board, data, also)
+    if label is None:
+        if not data.get("function"):
+            raise ServiceValidationError("Which function? Pick one of its entities (or its device), or give the function")
+        return function_of(hass, board, data["function"], also=also), False
+    if data.get("function") and function_of(hass, board, data["function"], also=also) != label:
+        raise ServiceValidationError("The function given and the one picked are two different functions: give one of them")
+    return label, True
+
+
+def targeted(hass: HomeAssistant, board: Any, data: Any, also: list[str] | None = None) -> str | None:
     """(rc22) The function an action's target stands for: a function's own entity (its Version, or any other of its
     device's) or its device. None: no target. Anything else (an area, a label, two functions, something that isn't a
     function's) is refused: a version is one function's."""
@@ -233,7 +240,7 @@ def targeted(hass: HomeAssistant, board: Any, data: Any) -> str | None:
     if None in found or len(found) != 1:
         raise ServiceValidationError("Pick one function's Version entity (or its device): what was picked isn't one function's")
     label = found.pop()
-    if label not in board.reader.functions():
+    if label not in board.reader.functions() and label not in (also or ()):
         raise ServiceValidationError("That function isn't on the board any more: nothing was changed")
     return label
 
@@ -309,7 +316,7 @@ async def _save(call: ServiceCall) -> ServiceResponse:
     board = _board(hass)
     await board.switch.started()
     by = await asker(hass, call.context)
-    label = function_of(hass, board, data["function"])
+    label, _ = asked_function(hass, board, data)
     # (rc4) a name a version of this function has already is refused here: an automation that makes a version active
     # by its name would find two, and the Version entity's option for the first would mean the other once it is deleted
     if any(str(v.get("name") or "").casefold() == data["name"].strip().casefold() for v in board.versions.list(label)):
@@ -330,7 +337,7 @@ def _which(hass: HomeAssistant, label: str) -> dict[str, Any]:
 async def _pause(call: ServiceCall) -> ServiceResponse:
     """The board's Pause, as the Pause switch turned on (and with the entities turned off too)."""
     board = _board(call.hass)
-    label = function_of(call.hass, board, call.data["function"])
+    label, _ = asked_function(call.hass, board, call.data)
     res = await pause_function(call.hass, board, label, True, call.context, call.data.get("hold"))
     return {**_which(call.hass, label), "turned_off": res["done"], "paused": res["held"], "paused_count": len(res["held"]), "held_by": res["held_by"], "let_go": res["let_go"]}
 
@@ -339,7 +346,7 @@ async def _resume(call: ServiceCall) -> ServiceResponse:
     """The board's Resume: what Pause holds is turned back on. With nothing held, nothing happens."""
     board = _board(call.hass)
     # (rc14) one hidden from the board since it was paused too: its hold goes on, so it can be let go of
-    label = function_of(call.hass, board, call.data["function"], also=board.pause.held())
+    label, _ = asked_function(call.hass, board, call.data, also=board.pause.held())
     res = await pause_function(call.hass, board, label, False, call.context, call.data.get("hold"))
     return {**_which(call.hass, label), "turned_on": res["done"], "still_paused": [*res["held"], *res["waiting"]], "paused_count": len(res["held"]), "held_by": res["held_by"], "let_go": res["let_go"]}
 
@@ -350,7 +357,7 @@ async def _go_back(call: ServiceCall) -> ServiceResponse:
     board = _board(hass)
     await board.switch.started()
     await asker(hass, call.context)  # (who may, before anything is said of the function)
-    label = function_of(hass, board, data["function"])
+    label, _ = asked_function(hass, board, data)
     prev = board.versions.fn_of(label).get("prev")
     version = next((v for v in board.versions.list(label) if v["id"] == prev), None) if prev else None
     if version is None:

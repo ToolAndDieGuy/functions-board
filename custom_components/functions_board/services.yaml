@@ -42,12 +42,10 @@ make_version_active:
           selector:
             label:
 save_version:
+  target:
+    entity:
+      integration: functions_board
   fields:
-    function:
-      required: true
-      example: porch
-      selector:
-        label:
     name:
       required: true
       example: Winter
@@ -57,6 +55,13 @@ save_version:
       selector:
         text:
           multiline: true
+    by_label:
+      collapsed: true
+      fields:
+        function:
+          example: porch
+          selector:
+            label:
 take_snapshot:
   fields:
     name:
@@ -67,36 +72,51 @@ take_snapshot:
         text:
           multiline: true
 pause:
+  target:
+    entity:
+      integration: functions_board
   fields:
-    function:
-      required: true
-      example: porch
-      selector:
-        label:
     hold:
       example: maintenance
       selector:
         text:
+    by_label:
+      collapsed: true
+      fields:
+        function:
+          example: porch
+          selector:
+            label:
 resume:
+  target:
+    entity:
+      integration: functions_board
   fields:
-    function:
-      required: true
-      example: porch
-      selector:
-        label:
     hold:
       example: maintenance
       selector:
         text:
+    by_label:
+      collapsed: true
+      fields:
+        function:
+          example: porch
+          selector:
+            label:
 go_back:
+  target:
+    entity:
+      integration: functions_board
   fields:
-    function:
-      required: true
-      example: porch
-      selector:
-        label:
     dry_run:
       required: true
       default: false
       selector:
         boolean:
+    by_label:
+      collapsed: true
+      fields:
+        function:
+          example: porch
+          selector:
+            label:
