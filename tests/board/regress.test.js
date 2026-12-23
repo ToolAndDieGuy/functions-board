@@ -12679,6 +12679,7 @@ test('0.38.0rc8 an Undo of Pause Home Assistant refuses is said, and asked again
   await holds(page, bb, 'unavailable');
   await el(page, (b) => b._onDo('back'));
   const said2 = await toastSaid(page, /Unavailable just now/), p2 = await pauseOf(page, lid);
+  await holds(page, a, 'on').catch(() => null);  // (0.38.0rc25: the page is told of it after the answer, under jitter)
   check('0.38.0rc8 Resume with one unavailable: it turns on the other, says the one that waits, and the pause is over', !!said2 && (await st(a)) === 'on' && !p2.paused && p2.pending.join() === bb, { said2, p2 });
   await ctx.close();
 });
