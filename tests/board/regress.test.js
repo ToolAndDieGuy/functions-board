@@ -2083,6 +2083,7 @@ test('0.11.3 versions: deleting one offers to delete what only it has from Home 
   await fbq(page, '.modal [data-vdel]').check();
   await fbq(page, '.modal [data-act="ver-del-go"]').click();
   await until(() => (!fake.scripts[OID]) || null, 10000);
+  await until(async () => !(await rows()).some((r) => r.name === 'With it again') || null, 8000).catch(() => null);
   check('0.11.3 ... ticked, it\'s deleted from Home Assistant with the version', !fake.scripts[OID] && !(await rows()).some((r) => r.name === 'With it again'));
   // (0.37.1b6) an undo step, as deleting an item is anywhere else
   await el(page, (b) => b._undo());
@@ -11276,7 +11277,9 @@ test('0.37.1b6 a function deleted, undone while the areas can\'t be read: Undo s
   // (0.38.0rc24) what the delete set off is over first: a registry event coming late read the areas and took the fault
   await fake.idle(500);
   page.allowFail = [/area_registry\/list/];
-  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/area_registry/list', times: 1, code: 'unknown_error', message: 'Not now' }];
+  // (0.38.0rc24) every read of the areas while this Undo runs, not the first one: the board's own reload of the
+  // registries (which goes on without the areas) took a fault meant for the Undo's read whenever it came first
+  fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/area_registry/list', code: 'unknown_error', message: 'Not now' }];
   await el(page, (b) => b._undo());
   const first = { told: await said(page), back: await el(page, (b, n) => b._data.functions.some((l) => b._fnName(l) === n), name), top: await el(page, (b) => (b._undoStack[b._undoStack.length - 1] || {}).text) };
   fake.faults = [];
