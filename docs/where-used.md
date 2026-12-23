@@ -38,7 +38,7 @@ anything outside Home Assistant.
 
 ## Before you delete
 
-Deleting (Full manager) shows what it reaches first, from the same look through your home:
+Deleting shows what it reaches first, from the same look through your home:
 
 **Deleting an item** (**More → Delete**) lists what uses it, grouped by the function each is in: "These use it, and will
 refer to something that's gone". You decide; the dialog doesn't stop you. An item set up in YAML can't be deleted from

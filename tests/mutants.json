@@ -1973,15 +1973,6 @@
   "expect": "Edit on its box opens the builder"
  },
  {
-  "name": "builder: Save in Organize only mode",
-  "file": "custom_components/functions_board/frontend/ui/builders.js",
-  "find": "          primary: { act: 'nb-save', text: T('save'), disabled: !full }, reason: full ? '' : T('full_manager_only_switch_it'),",
-  "replace": "          primary: { act: 'nb-save', text: T('save'), disabled: false }, reason: full ? '' : T('full_manager_only_switch_it'),",
-  "suite": "board-regress",
-  "only": "notification builder",
-  "expect": "can't save"
- },
- {
   "name": "builder: a new script not put in the function",
   "file": "custom_components/functions_board/frontend/ui/builders.js",
   "find": "      if (!b.oid) labelled = await this._bldLabel(rec.entity((x) => x.platform === 'script' && String(x.unique_id) === oid, key), label, rec);\n",
@@ -3479,15 +3470,6 @@
   "expect": "Copy YAML is with the template"
  },
  {
-  "name": "explain: Explain's primary offered in Organize only (0.21.0)",
-  "file": "custom_components/functions_board/frontend/ui/explain.js",
-  "find": "      const primary = !this._full() ? null : tx.studio",
-  "replace": "      const primary = false ? null : tx.studio",
-  "suite": "board-regress",
-  "only": "0.21.0 Explain",
-  "expect": "no primary in Organize only"
- },
- {
   "name": "import: the primary on with nothing ticked (0.21.0)",
   "file": "custom_components/functions_board/frontend/ui/manager.js",
   "find": "T('import_selected'), disabled: !n || g.busy },",
@@ -3566,26 +3548,18 @@
   "expect": "refused, not sent"
  },
  {
-  "name": "gateway: Full manager mode not checked (0.22.0)",
+  "name": "writer: a change is sent while the integration is off (0.38.0rc25)",
   "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "  async _do(what, run) {\n    if (!this.can(what.level)) {",
-  "replace": "  async _do(what, run) {\n    if (false) {",
+  "find": "    const why = this.off();\n    if (!why) return;",
+  "replace": "    return;",
   "suite": "writer",
-  "expect": "a rename, a config, a reload or a helper is refused"
- },
- {
-  "name": "gateway: a rename counted as organising (0.22.0)",
-  "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "every((k) => k === own || k === 'labels' || k === 'categories')",
-  "replace": "every((k) => k === own || k === 'labels' || k === 'categories' || k === 'name')",
-  "suite": "writer",
-  "expect": "a rename, a config, a reload or a helper is refused"
+  "expect": "with the integration off, every change is refused"
  },
  {
   "name": "gateway: the hook before a write skipped (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "    if (this.before) await this.before(what);\n    // (0.23.1) the mode",
-  "replace": "    // (0.23.1) the mode",
+  "find": "    if (this.before) await this.before(what);\n    // (0.23.1) that may",
+  "replace": "    // (0.23.1) that may",
   "suite": "writer",
   "expect": "the hook before a write runs first"
  },
@@ -4262,12 +4236,12 @@
   "expect": "saveConfig: a read that fails"
  },
  {
-  "name": "gateway: the mode not checked again after the hook (0.23.1)",
+  "name": "writer: whether it may be made isn't looked at again after the hook (0.23.1)",
   "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "    // (0.23.1) the mode may have changed while the hook waited (a snapshot takes seconds): checked again\n    if (!this.can(what.level)) {",
-  "replace": "    // (0.23.1) the mode may have changed while the hook waited (a snapshot takes seconds): checked again\n    if (false) {",
+  "find": "    // (0.23.1) that may have changed while the hook waited (a snapshot takes seconds): checked again\n    this._allowed(what);\n",
+  "replace": "",
   "suite": "writer",
-  "expect": "a write whose mode changed to Organize only while the hook waited is refused"
+  "expect": "a write is refused, and not sent, when the integration was turned off while the hook waited"
  },
  {
   "name": "frames: a box in two frames goes to the bigger (0.23.1)",
@@ -7851,15 +7825,6 @@
   "expect": "0.37.0 Try in the sandbox opens the Sandbox lens"
  },
  {
-  "name": "tests: Run for real is on in Organize only (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tools.js",
-  "find": "text: T('test_for_real'), disabled: !full, title:",
-  "replace": "text: T('test_for_real'), disabled: false, title:",
-  "suite": "board-regress",
-  "only": "0.37.0 Test buttons belong",
-  "expect": "0.37.0 in Organize only, Run for real is off"
- },
- {
   "name": "tests: the dialog's main button runs for real (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tools.js",
   "find": "primary: { act: 'test-sbx', text: T('test_try') } }) });",
@@ -7867,15 +7832,6 @@
   "suite": "board-regress",
   "only": "0.37.0 Test buttons belong",
   "expect": "0.37.0 a test button pressed outside the sandbox asks first"
- },
- {
-  "name": "tests: a test box's button is off in Organize only (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "? [['tool-run', 'mdi:play', T('run_2'), null, tid],",
-  "replace": "? [['tool-run', 'mdi:play', T('run_2'), full, tid],",
-  "suite": "board-regress",
-  "only": "0.37.0 Test buttons belong",
-  "expect": "0.37.0 in Organize only the button on a test box is still on"
  },
  {
   "name": "tests: Test… with the sandbox open offers to run for real (0.37.0)",
@@ -9171,15 +9127,6 @@
   "suite": "board-regress",
   "only": "0.37.0 Tune: sentences",
   "expect": "Add values lists a part's values not pinned yet by their sentences"
- },
- {
-  "name": "tune rework: Make this a setting offered in Organize only (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "else if (full && settingPlan(f) && shows({ f, r }))",
-  "replace": "else if (settingPlan(f) && shows({ f, r }))",
-  "suite": "board-regress",
-  "only": "0.37.0 Tune: sentences",
-  "expect": "Organize only: a step's menu has no Make this a setting"
  },
  {
   "name": "tune rework: a step with nothing to tune isn't quiet (0.37.0)",
@@ -10964,7 +10911,7 @@
  {
   "name": "recorder: a refusal before anything was sent is waited on (0.37.1)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "const sent = !err || unsure(err) || !['not_allowed', 'no_snapshot'].includes(err.code);",
+  "find": "const sent = !err || unsure(err) || !['not_set_up', 'no_snapshot'].includes(err.code);",
   "replace": "const sent = true;",
   "suite": "recorder",
   "expect": "0.37.1 refused before anything was sent: no step, and no waiting"
@@ -13247,22 +13194,6 @@
   "expect": "0.37.2 \\(F4\\)"
  },
  {
-  "name": "gateway: Organize only lets every change through (0.38.0)",
-  "file": "custom_components/functions_board/gateway.py",
-  "find": "        return level == \"organise\" or self._board().mode == MODE_FULL",
-  "replace": "        return True",
-  "suite": "backend",
-  "expect": "test_organize_only_allows"
- },
- {
-  "name": "gateway: an action Organize only doesn't allow counted as pausing (0.38.0)",
-  "file": "custom_components/functions_board/gateway.py",
-  "find": "        level = \"organise\" if f\"{domain}.{service}\" in ORGANISE_ACTIONS else \"full\"",
-  "replace": "        level = \"organise\"",
-  "suite": "backend",
-  "expect": "test_organize_only_allows"
- },
- {
   "name": "gateway: written once the integration is deleted (0.38.0)",
   "file": "custom_components/functions_board/gateway.py",
   "find": "        if why := board.closed:\n            raise Refused(\"not_set_up\", why)\n",
@@ -13533,14 +13464,6 @@
   "replace": "            return",
   "suite": "backend",
   "expect": "test_a_batch_is_covered_once_and_a_change_alone_each_time"
- },
- {
-  "name": "gateway: an entity's name is written in Organize only (0.38.0)",
-  "file": "custom_components/functions_board/gateway.py",
-  "find": "        level = \"organise\" if set(fields) <= ORGANISE_FIELDS else \"full\"",
-  "replace": "        level = \"organise\"",
-  "suite": "backend",
-  "expect": "test_registry_settings_labels_and_values"
  },
  {
   "name": "gateway: a category named with None isn't taken off (0.38.0)",
@@ -13829,14 +13752,6 @@
   "replace": "            if it.get(\"cfg\") is None:",
   "suite": "backend",
   "expect": "test_a_piece_set_up_in_yaml_is_never_edited"
- },
- {
-  "name": "switch: on and off only needs Full manager (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
-  "find": "            self.gw.ready(\"organise\" if onoff_only else \"full\")",
-  "replace": "            self.gw.ready(\"full\")",
-  "suite": "backend",
-  "expect": "test_the_mode_and_only_on_and_off"
  },
  {
   "name": "switch: a kept copy is put over what is there again (0.38.0)",
@@ -14201,15 +14116,6 @@
   "expect": "0.38.0 Throw away asks in the row first"
  },
  {
-  "name": "parked: Delete is offered in Organize only (0.38.0)",
-  "file": "custom_components/functions_board/frontend/ui/parked.js",
-  "find": "disabled: busy || !full, title: full ? T('park_del_t') : T('eng_not_allowed') })];",
-  "replace": "disabled: busy, title: full ? T('park_del_t') : T('eng_not_allowed') })];",
-  "suite": "board-regress",
-  "only": "0.38.0 Home health: Parked and kept",
-  "expect": "0.38.0 Organize only: Put it back is there"
- },
- {
   "name": "labels: a parking label is an ordinary label (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/labels.js",
   "find": "if ((this._sync.parking || {})[lid]) return 'parked';",
@@ -14230,8 +14136,8 @@
  {
   "name": "parked: out of YAML, it can be made again before a copy is kept (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
-  "find": "disabled: y.busy || !copy || !full }))",
-  "replace": "disabled: y.busy || !full }))",
+  "find": "disabled: y.busy || !copy }))",
+  "replace": "disabled: y.busy }))",
   "suite": "board-regress",
   "only": "0.38.0 A piece set up in YAML",
   "expect": "0.38.0 step 1 keeps a copy and changes nothing"
@@ -14275,39 +14181,23 @@
  {
   "name": "writer: what the integration's engine changes isn't a change (0.38.0)",
   "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "    if (Object.prototype.hasOwnProperty.call(ENGINE_WRITES, t)) return true;\n",
+  "find": "    if (ENGINE_WRITES.has(t)) return true;\n",
   "replace": "",
   "suite": "writer",
   "expect": "0.38.0 the engine\\'s commands that change Home Assistant are changes"
  },
  {
-  "name": "writer: a parked piece put back needs Full manager (0.38.0)",
-  "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "'functions_board/parked_back': 'organise'",
-  "replace": "'functions_board/parked_back': 'full'",
-  "suite": "writer",
-  "expect": "0.38.0 ... a parked piece put back"
- },
- {
-  "name": "writer: a version is made active in Organize only (0.38.0)",
-  "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "'functions_board/version_apply': 'full'",
-  "replace": "'functions_board/version_apply': 'organise'",
-  "suite": "writer",
-  "expect": "0.38.0 Organize only: making a version active or making something again is refused"
- },
- {
   "name": "writer: what the engine did makes nothing held stale (0.38.0)",
   "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "level, touches: ['cfg:', 'reg'] }, () => this.link.ask(Object.assign({}, data, { type }), o));",
-  "replace": "level }, () => this.link.ask(Object.assign({}, data, { type }), o));",
+  "find": "'engine.'), touches: ['cfg:', 'reg'] }",
+  "replace": "'engine.') }",
   "suite": "writer",
-  "expect": "0.38.0 Full manager: the hook before, then the engine asked"
+  "expect": "0.38.0 the engine: the hook before, then it is asked"
  },
  {
   "name": "writer: any command is asked as the engine's (0.38.0)",
   "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "    if (!level) return Promise.reject(Object.assign(new Error(`${type} is not a change the engine makes`), { code: 'not_allowed' }));\n",
+  "find": "    if (!ENGINE_WRITES.has(type)) return Promise.reject(Object.assign(new Error(`${type} is not a change the engine makes`), { code: 'invalid' }));\n",
   "replace": "",
   "suite": "writer",
   "expect": "0.38.0 only the engine\\'s own changes are asked this way"
@@ -14555,8 +14445,8 @@
  {
   "name": "gateway: an action alone takes a snapshot of the whole home (0.38.0)",
   "file": "custom_components/functions_board/gateway.py",
-  "find": "        await self._do(f\"{domain}.{service}\", level, run, cover=False)",
-  "replace": "        await self._do(f\"{domain}.{service}\", level, run)",
+  "find": "await self._do(f\"{domain}.{service}\", run, cover=False)",
+  "replace": "await self._do(f\"{domain}.{service}\", run)",
   "suite": "backend",
   "expect": "test_a_batch_is_covered_once_and_a_change_alone_each_time"
  },
@@ -14893,14 +14783,6 @@
   "replace": "        if self.looped(label, context):\n            changes.said(self.hass, label, changes.FAILED, code=\"loop\")\n            raise Refused(\"loop\", \"This switch was asked for by something the function's last switch set off, so it wasn't made\")\n        if not attended",
   "suite": "backend",
   "expect": "test_a_switch_set_off_by_the_last_one_is_refused_and_not_said"
- },
- {
-  "name": "init: the entities turned off leave their devices (0.38.0)",
-  "file": "custom_components/functions_board/__init__.py",
-  "find": "        board.gateway.own_devices_drop(entry.entry_id, devices)",
-  "replace": "        pass",
-  "suite": "backend",
-  "expect": "test_the_option_turns_them_all_off_and_on"
  },
  {
   "name": "services: a dry run makes the version active (0.38.0)",
@@ -15503,22 +15385,6 @@
   "replace": "    if False:\n        return \"some_unavailable\"",
   "suite": "backend",
   "expect": "test_all_on_is_never_said_with_one_unavailable"
- },
- {
-  "name": "rc5 A5: in Organize only the Version entity offers every version (0.38.0rc5)",
-  "file": "custom_components/functions_board/select.py",
-  "find": "        if v.mode != \"full\":",
-  "replace": "        if False:",
-  "suite": "backend",
-  "expect": "test_organize_only_offers_no_version_to_choose_and_no_going_back"
- },
- {
-  "name": "rc5 A5: Go back is offered in Organize only (0.38.0rc5)",
-  "file": "custom_components/functions_board/button.py",
-  "find": "bool(self.view.prev) and self.view.mode == \"full\"",
-  "replace": "bool(self.view.prev)",
-  "suite": "backend",
-  "expect": "test_organize_only_offers_no_version_to_choose_and_no_going_back"
  },
  {
   "name": "rc5 A6: Put back doesn't wait for what it wrote to be what runs (0.38.0rc5)",
@@ -16691,8 +16557,8 @@
  {
   "name": "rc14 turned off it goes on (0.38.0rc14)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "    board.off = True\n    return True",
-  "replace": "    return True",
+  "find": "        board.pause.stop()\n    board.off = True\n",
+  "replace": "        board.pause.stop()\n",
   "suite": "backend",
   "expect": "test_turned_off_it_changes_nothing"
  },
@@ -17468,5 +17334,54 @@
   "replace": "            - as_set\n",
   "suite": "backend",
   "expect": "test_every_choice_in_an_actions_form_says_what_it_does"
+ },
+ {
+  "name": "rc25 the options that are gone stay in the entry",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "{k: v for k, v in entry.options.items() if k not in GONE_OPTIONS}",
+  "replace": "dict(entry.options)",
+  "suite": "backend",
+  "expect": "test_the_two_options_that_are_gone_are_let_go_of"
+ },
+ {
+  "name": "rc25 the Mode sensor stays in the registry",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "        gateway.own_entity_drop(\"sensor\", f\"{BOARD_DEVICE}_mode\")\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_the_two_options_that_are_gone_are_let_go_of"
+ },
+ {
+  "name": "rc25 a board opened with the integration off isn't told",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "\"set_up\": board.closed is None,",
+  "replace": "\"set_up\": True,",
+  "suite": "backend",
+  "expect": "test_turned_off_it_changes_nothing"
+ },
+ {
+  "name": "rc25 an open board isn't told the integration was turned off",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    board.notify(hass, {\"what\": \"set_up\", \"on\": False, \"client\": \"\"})\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_turned_off_it_changes_nothing"
+ },
+ {
+  "name": "rc25 gateway: whether it is set up isn't looked at again after the snapshot",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "                # (again: the hook took a moment, as the Writer's does)\n                self.ready()\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_batch_is_covered_once_and_a_change_alone_each_time"
+ },
+ {
+  "name": "rc25 board: told the integration is off, it goes on changing things",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (d.what === 'set_up') { this._setUp = !!d.on; return; }",
+  "replace": "if (d.what === 'set_up') return;",
+  "suite": "board-regress",
+  "only": "0.22.0 Write gateway",
+  "expect": "the integration off: a config and a pause are refused"
  }
 ]

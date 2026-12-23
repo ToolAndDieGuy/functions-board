@@ -99,7 +99,6 @@ button{font:inherit;color:inherit}
 .viewsw .fbseg button{display:inline-flex;align-items:center;gap:var(--fb-s1)}
 .viewsw ha-icon{--mdc-icon-size:18px}
 @container (max-width:1560px){.viewsw .fbseg button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.viewsw .fbseg button{position:relative;padding:0 var(--fb-s2)}}
-@container (max-width:1250px){.bar .title .modechip{position:relative}.bar .title .modechip span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 .outline{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;background:var(--primary-background-color);touch-action:pan-y}
 .vp.ol .world{visibility:hidden}
 .vp.ol .zoom,.vp.ol .legend,.vp.ol .frameov,.vp.ol .framebar,.vp.ol .edgebar,.vp.ol .lh,.vp.ol .cardhint,.vp.ol .empty{display:none}
@@ -196,12 +195,11 @@ button{font:inherit;color:inherit}
 .lfh{font-size:var(--fb-t-xs);font-weight:var(--fb-w-strong);color:var(--secondary-text-color)}
 .ltools{display:flex;flex-direction:column;gap:var(--fb-s1)}
 .ltools .lbtn{padding:var(--fb-s2) var(--fb-s3)}
-.modetxt{font-size:var(--fb-t-xs)}
 .ver .lnk{background:none;border:none;padding:0;color:var(--fb-primary-ink,var(--primary-color));cursor:pointer;font:inherit;font-size:var(--fb-t-xs);text-decoration:underline}
 .tools .addbtn{background:color-mix(in srgb,var(--primary-color) 70%,var(--fb-shade));color:var(--fb-on-fill);border-color:transparent}
 .tools .addbtn:hover{background:color-mix(in srgb,var(--primary-color) 60%,var(--fb-shade))}
-.modechip{display:inline-flex;align-items:center;gap:var(--fb-s1);padding:var(--fb-s1) var(--fb-s2);border:1px solid var(--divider-color);border-radius:var(--fb-r-pill);background:none;color:var(--secondary-text-color);font:inherit;font-size:var(--fb-t-sm);cursor:pointer;white-space:nowrap}
-.modechip ha-icon{--mdc-icon-size:15px}
+
+
 .sbxs{margin:var(--fb-s2) 0;padding-left:calc(var(--fb-s1) * 5)}
 .sbxs li{margin:var(--fb-s1) 0}
 .sbxmore summary{cursor:pointer;font-weight:var(--fb-w-strong);margin:var(--fb-s2) 0}
@@ -741,8 +739,8 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .node .port.pr{right:-4px}
 .board.vert .node .port.pl{top:-4px}
 .board.vert .node .port.pr{top:auto;bottom:-4px;right:auto}
-.board.full .node .port{pointer-events:auto;cursor:crosshair}
-.board.full .node .port:hover{border-color:var(--primary-color);background:var(--primary-color);transform:scale(1.5)}
+.node .port{pointer-events:auto;cursor:crosshair}
+.node .port:hover{border-color:var(--primary-color);background:var(--primary-color);transform:scale(1.5)}
 .dtext{margin:0;font-size:var(--fb-t-md);line-height:1.5}
 .dtext.dno{color:var(--fb-amber-ink)}
 .dwarn{display:flex;align-items:flex-start;gap:var(--fb-s2);font-size:var(--fb-t-md);color:var(--fb-amber-ink);margin-top:2px}
@@ -1123,7 +1121,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
    words (people learn the board by them, 0.21.0): when it's short of room the mode chip and the separators go first,
    then Undo and Redo shorten to their icons; on a phone (compact) the words sit under the icons, as in a tab bar */
 @container (max-width:1250px){.tools [data-act="undo"] span,.tools [data-act="redo"] span{display:none}}
-@container (max-width:900px){.bar .title .modechip,.bar .tools .sep{display:none}.tools button{padding:var(--fb-s2);gap:var(--fb-s1)}}
+@container (max-width:900px){.bar .tools .sep{display:none}.tools button{padding:var(--fb-s2);gap:var(--fb-s1)}}
 .board.compact .bar .tools button{flex:1 0 auto;flex-direction:column;justify-content:center;gap:2px;min-width:var(--fb-h-dense);padding:var(--fb-s1) 2px var(--fb-s1);font-size:var(--fb-t-xs);line-height:1.2}
 .board.compact .bar .tools button:not([data-act="undo"]):not([data-act="redo"]) span{display:block}
 .board.compact .bar .tools ha-icon{--mdc-icon-size:20px}
@@ -1134,7 +1132,6 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .board.compact:not(.nolist)>.scrim{display:block;position:absolute;inset:0;z-index:7;background:var(--fb-scrim)}
 .board.compact .drawer{width:100%}
 .board.compact .legend{max-width:240px}
-.board.compact .title .modechip{display:none}
 .urtop{display:none}
 .board.compact .urtop{display:flex;flex:none;gap:var(--fb-s1)}
 .board.compact .urtop span{display:none}

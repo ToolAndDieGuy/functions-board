@@ -212,8 +212,7 @@ test('a11y', async ({ browser }) => {
     const ml = await el(page, (b) => b._data.functions.find((l) => /morning/i.test(b._fnName(l))));
     await el(page, (b, l) => b._open(l), ml);
     await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.morning_lights_and_blinds')) || null), 10000);
-    // (in Full manager, as the knob and the live control are; put back after)
-    await el(page, (b) => { b.__mode = b._fbMode; b._fbMode = 'full'; return b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')); });
+    await el(page, (b) => { return b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')); });
     await fbq(page, '.drawer .tune .tset .tlive').waitFor({ timeout: 8000 });
     await audit(page, 'tune with a setting', found);
     // the step's menu that has Make this a setting, then that view
@@ -222,7 +221,7 @@ test('a11y', async ({ browser }) => {
     else await el(page, (b) => b._menuEl.querySelector('[data-act="tune-mkset"]').click());
     await fbq(page, '.drawer .tmk .tmkf').waitFor({ timeout: 5000 }); await page.waitForTimeout(300);
     await audit(page, 'make this a setting', found);
-    await el(page, (b) => { b._tuneMkBack(); b._closeDrawer(); b._fbMode = b.__mode; delete b.__mode; });
+    await el(page, (b) => { b._tuneMkBack(); b._closeDrawer(); });
     await el(page, (b, l) => b._open(l), lid);
     await fbq(page, '.nodes .node[data-key="cover.garage_door"]').waitFor({ timeout: 10000 });
     await page.evaluate(() => { window.__fbSbxAll = false; }); await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();

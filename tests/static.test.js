@@ -437,7 +437,7 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   check('... the link is called only by the board\'s _ws and _api (both refuse a write) and by the gateway', linkCalls.length === 2
     && /_ws\(msg, o\) \{ this\._readOnly\(\{ ws: msg \}\); return this\._ha\.ask\(msg, o\); \}/.test(coreSrc)
     && /_api\(method, path, body, o\) \{ this\._readOnly\(\{ api: \[method, path, body\] \}\); return this\._ha\.api\(/.test(coreSrc)
-    && /this\._w = new Writer\(this\._ha, \{ clock: this\._clock, can: \(level\) => level === 'organise' \|\| this\._full\(\)/.test(coreSrc), linkCalls);
+    && /this\._w = new Writer\(this\._ha, \{ clock: this\._clock, off: \(\) => \(this\._setUp \? '' : T\('eng_not_set_up'\)\)/.test(coreSrc), linkCalls);
   const unlistedRegs = [...new Set(regs)].filter((t) => !WS_OK.has(t));
   check('... and every registry change it is asked for is on the list of messages', regs.length > 10 && unlistedRegs.length === 0, unlistedRegs);
 }

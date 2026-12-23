@@ -803,6 +803,10 @@ class Gateway:
         name the integration gives it only: one a person gave it in Home Assistant stays theirs."""
         self._own("device.name", lambda: dr.async_get(self.hass).async_update_device(device_id, name=name))
 
+    def own_entry_move(self, entry: Any, options: dict[str, Any], minor_version: int) -> None:
+        """(0.38.0rc25) The integration's own entry moved on to a newer form of its options."""
+        self._own("entry.move", lambda: self.hass.config_entries.async_update_entry(entry, options=options, minor_version=minor_version))
+
     def own_entity_drop(self, domain: str, unique_id: str) -> None:
         """(0.38.0rc25) An entity the integration doesn't make any more, taken out of the registry (it would stay,
         listed as no longer provided)."""

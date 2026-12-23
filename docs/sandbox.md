@@ -31,7 +31,7 @@ board as it happens.
 
 **Nothing here reaches your home.** The sandbox reads your states once when it opens, and asks Home Assistant to render
 templates, which only reads. It never calls a service, fires an event, publishes to MQTT or sets a state: no device
-moves and no notification is sent. It works the same in Organize only and Full manager.
+moves and no notification is sent.
 
 Use it to:
 

@@ -6,7 +6,7 @@ export const labelsPart = {
        Home Assistant labels (automations, scripts, scenes, helpers, other entities, devices, areas), labels alike by
        name, labels nothing holds; a label's holders, taken off or added to through Home Assistant's own picker;
        merging one label into another; making a label a function. A label's name, icon and color stay Home
-       Assistant's (its Labels page). Every change is labels only (Organize only allows it), through a recorder: one
+       Assistant's (its Labels page). Every change is labels only, through a recorder: one
        Undo step each. A function's label is never merged away or deleted here: its layout, pins and checks belong to
        it (the function's own Delete is the way).
        0.36.1 (a bug hunt): a hidden function's label is protected too (its layout, checks or versions); before a merge
@@ -336,7 +336,7 @@ export const labelsPart = {
       const rec = this._rec();
       let ok = true, err = '', snapSaid = '';
       try {
-        await this._w.ready('labels', 'organise');
+        await this._w.ready('labels');
         if (fresh) snapSaid = await this._snapFresh(fresh);
         await fn(rec);
       } catch (e) { ok = false; err = errText(e); if (this._lm === g) g.err = err; }

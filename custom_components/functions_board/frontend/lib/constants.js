@@ -194,9 +194,8 @@ export const humanize = (s) => { const x = String(s).replace('.', ' ').replace(/
 // a copy of a config without the given references (from refsTo on the same config)
 
 // what the developer tools say and use (Phase 9)
-export let FULL_ONLY_TEST, TEST_WARN, DBG_FILTERS;
+export let TEST_WARN, DBG_FILTERS;
 onLang(() => {
-  FULL_ONLY_TEST = T('tests_need_full_manager_switch');
   TEST_WARN = T('tests_change_your_home_assistant');
   DBG_FILTERS = { all: [T('all'), null], state: [T('changes'), ['state', 'log']], run: [T('runs'), ['run']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
 });

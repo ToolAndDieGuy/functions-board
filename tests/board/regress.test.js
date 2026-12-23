@@ -83,7 +83,6 @@ test('0.20.1 Explain a template: from Template Studio (it left the sidebar\'s To
 
 test('0.20.1 Replace as a person would: broken entities first, likely replacements, scenes, helpers, a removed device, dashboards listed', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
   const cfgId = fake.states.get(autoKey).attributes.id;
@@ -240,14 +239,6 @@ test('8.3 undo and redo for moves and frames', async ({ browser }) => {
   check('8.3 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
-
-// switch the integration between Organize only and Full manager through its options flow
-async function setMode(page, mode) {
-  const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
-  const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-  await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode, card: false });
-  await until(() => el(page, (b, m) => b._fbMode === m, mode), 8000);
-}
 
 test('4.4 find anything; 4.6 unwired pieces explained', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
@@ -486,8 +477,7 @@ test('0.6.0 square-cornered arrows: never alongside each other, colours by meani
   });
   check('0.6.0 a box shows three points on each side', pts.dots === 6, pts.dots);
   check('0.6.0 arrows leave and enter boxes at those points', !pts.off.length, pts.off);
-  // in Full manager, dragging from a right-hand point draws an arrow out of the box, from a left-hand one into it
-  await setMode(page, 'full');
+  // dragging from a right-hand point draws an arrow out of the box, from a left-hand one into it
   await el(page, (b) => { b.__ld = []; b._linkDialog = (f, t) => { b.__ld.push([f, t]); }; b._select(null); b._fit(); });
   await page.waitForTimeout(500);
   const drag = async (fromSel, toKey) => {
@@ -501,7 +491,6 @@ test('0.6.0 square-cornered arrows: never alongside each other, colours by meani
   const ld = await el(page, (b) => b.__ld);
   check('0.6.0 drag from a box\'s right-hand point to another box: an arrow out of it', ld[0] && ld[0][0] === 'input_boolean.garage_auto_close' && ld[0][1] === GARAGE[1], ld);
   check('0.6.0 drag from a left-hand point: an arrow into it, from the box dropped on', ld[1] && ld[1][0] === 'input_boolean.garage_auto_close' && ld[1][1] === GARAGE[1], ld);
-  await setMode(page, 'organise');
   // separate chains are each laid out on their own and packed together, not spread through one set of columns
   const pk = await el(page, (b) => {
     const mk = (key, kind) => ({ key, kind, domain: key.split('.')[0], name: key, icon: 'mdi:circle', badges: new Set(), w: kind === 'outside' ? 204 : 240, h: kind === 'outside' ? 40 : 62, x: 0, y: 0 });
@@ -828,10 +817,9 @@ test('0.9.1 a simulated state stays marked when Home Assistant\'s word of it com
   const DOOR = 'cover.garage_door';
   // the answer to setting the state comes first, the state event 300 ms later (on a busy Home Assistant)
   fake.stateLag = 300;
-  // (0.22.0: a test step changes Home Assistant, so the write gateway takes it only in Full manager mode, as the
-  // board's own button does)
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it deletes and puts back)
-  await el(page, (b, k) => { b._fbMode = 'full'; return b._execTest({ kind: 'state', target: k, state: 'open' }); }, DOOR);
+  // (0.22.0: a test step changes Home Assistant, so it goes through the write gateway, as the board's
+  // own button does)
+  await el(page, (b, k) => { return b._execTest({ kind: 'state', target: k, state: 'open' }); }, DOOR);
   const mark = () => el(page, (b, k) => { const n = b._els.get(k); return !!n && n.classList.contains('sim'); }, DOOR);
   const shown = await until(async () => (await mark()) || null, 3000);
   await sleep(800);
@@ -1057,7 +1045,6 @@ test('0.10.0 an automation in the registry that isn\'t loaded: no config asked, 
 // 0.11.3 versions: make active, Save and Save as copy (found on a real home: going back to a good version from a
 // throwaway left the good one not active)
 test('0.11.3 versions: a version is made active, never overwritten but by Save; unsaved changes; Save as copy', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const LEFT = 'automation.garage_left_open', aid = fake.states.get(LEFT).attributes.id, orig = JSON.parse(JSON.stringify(fake.autos[aid]));
@@ -1263,7 +1250,6 @@ test('0.11.0 the import reads Node-RED flows while the board does: a flow\'s scr
 });
 
 test('0.11.0 deleting a function and its items never deletes what\'s shared: it stays, in its other functions', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { page } = await imported(browser);
   const furnace = await openFn(page, /furnace/i), garage = await el(page, (b) => b._data.functions.find((l) => /garage/i.test(b._fnName(l))));
   // in the furnace function: its due alert is also in the garage function; its reset script is run by an automation
@@ -1935,7 +1921,6 @@ test('0.11.3 an MQTT entity on the board follows its topic: an arrow from the to
 });
 
 test('0.11.3 the notification builder: a script made from what\'s picked, opened in it again, tried in the sandbox, undone; edited by hand it opens in Home Assistant\'s editor', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const KEY = 'script.garage_left_open_2', OID = 'garage_left_open_2';
@@ -2010,16 +1995,9 @@ test('0.11.3 the notification builder: a script made from what\'s picked, opened
   await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), KEY);
   await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' && b._dw.state.url) || null), 8000);
   check('0.11.3 edited by hand, it opens in Home Assistant\'s editor and says why', await el(page, (b) => b._$.modal.hidden && /\/config\/script\/edit\//.test(b._dw.state.url)) && /Edited by hand/.test(await fbq(page, '.toast').innerText()));
-  // Organize only: the builder opens, Save doesn't
-  fake.store.mode = 'organise';
-  await fake.notifyStore({ what: 'mode', mode: 'organise', client: '' });
-  await until(() => el(page, (b) => !b._full() || null), 5000);
-  await el(page, (b) => b._bldNew());
-  check('0.11.3 in Organize only mode the builder can\'t save', await fbq(page, '.modal [data-act="nb-save"]').isDisabled());
 });
 
 test('0.11.3 versions: Save is there when no version is noted as the one made (saved before the board noted it), and the open drawer follows a change', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const LEFT = 'automation.garage_left_open', aid = fake.states.get(LEFT).attributes.id;
@@ -2040,7 +2018,6 @@ test('0.11.3 versions: Save is there when no version is noted as the one made (s
 });
 
 test('0.11.3 versions: deleting one offers to delete what only it has from Home Assistant, unticked', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const OID = 'fb_only_in_a_version', KEY = 'script.' + OID;
@@ -2397,26 +2374,19 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   });
   check('0.13.3 opening tall About dialog keeps scroll at top (preventScroll on initial button focus)', aboutTop === 0, aboutTop);
 
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it deletes and puts back)
   const delUndoChecks = await el(page, async (b) => {
-    const prevMode = b._fbMode;
-    b._fbMode = 'full';
-    try {
-      const label = b._data.ui.current;
-      await b._deleteFnDialog(label, false);
-      await b._deleteGo();
-      await b._flushSave();
-      await b._saveChain;
-      const afterDel = (b._data.checks || {})[label] || [];
-      await b._undo();
-      await b._flushSave();
-      await b._saveChain;
-      const restoredLabel = b._data.ui.current;
-      const afterUndo = b._checksOf(restoredLabel);
-      return { afterDelLen: afterDel.length, afterUndoLen: afterUndo.length, id: afterUndo[0] && afterUndo[0].id };
-    } finally {
-      b._fbMode = prevMode;
-    }
+    const label = b._data.ui.current;
+    await b._deleteFnDialog(label, false);
+    await b._deleteGo();
+    await b._flushSave();
+    await b._saveChain;
+    const afterDel = (b._data.checks || {})[label] || [];
+    await b._undo();
+    await b._flushSave();
+    await b._saveChain;
+    const restoredLabel = b._data.ui.current;
+    const afterUndo = b._checksOf(restoredLabel);
+    return { afterDelLen: afterDel.length, afterUndoLen: afterUndo.length, id: afterUndo[0] && afterUndo[0].id };
   });
   check('0.13.3 deleting a function removes its decoupled checks and Undo restores them',
     delUndoChecks.afterDelLen === 0 && delUndoChecks.afterUndoLen === 1 && delUndoChecks.id === 'sep1', delUndoChecks);
@@ -2437,9 +2407,7 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     await fake.setState(id, 'off', { friendly_name: name });
   }
   fake.scriptByEntity = { [S_YAML]: { alias: 'Added YAML script', sequence: [] } };
-  // (Full manager in the integration too: its engine checks the mode itself, 0.38.0)
-  fake.store.mode = 'full';
-  await el(page, (b) => { b._fbMode = 'full'; b._store.changed('reg'); b._store.changed('cfg:'); });
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); });
   await fake.idle(400);
   await el(page, (b, id) => b._verRestore(id), baseVer.id);
   await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
@@ -2501,12 +2469,9 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   // a goal card opens the studio on that goal
   await fbq(page, '.modal .rcpcard[data-kind="yesno"]').click();
   await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
-  check('0.17.0 a goal card opens the studio on its goal; in Organize only, Save is off', (await el(page, (b) => b._tsw.goal)) === 'yesno' && (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()));
+  check('0.17.0 a goal card opens the studio on its goal, with Save off while nothing is made yet', (await el(page, (b) => b._tsw.goal)) === 'yesno' && (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()));
   await el(page, (b) => { if (b._page) b._pageToBoard(); });
 
-  fake.store.mode = 'full';
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._fbMode === 'full' || null), 5000);
   await el(page, (b) => b._twOpen({ goal: 'yesno' }));
   await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
   await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
@@ -2577,9 +2542,6 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
 
 test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plain-English Version Diffs, and Share YAML Export', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  fake.store.mode = 'full';
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._fbMode === 'full' || null), 5000);
   const garage = await openFn(page, /garage/i);
 
   // 1. Never-Fired / Quiet Automations: set one automation never-triggered and verify quiet chip + Problems drawer section
@@ -2664,7 +2626,6 @@ test('0.16.1 Turn off on a quiet automation can be undone: it turns it back on',
 
 test('0.16.2 the automation recipes ask what fits: states that mean "left" for the picked entity, motion and light sensors only', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   const open = async (kind) => { await el(page, (b, k) => b._arNew(k), kind); await fbq(page, '.modal .ardlg').waitFor({ timeout: 5000 }); };
   const opts = (name) => el(page, (b, n) => [...b._$.modal.querySelectorAll(`[name="${n}"] option, input[name="${n}"]`)].map((o) => o.value), name);
@@ -2903,12 +2864,6 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   // (0.24.0: then Show, what the board shows, moved out of the Key)
   check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'nr-tog']), lay);
   await page.keyboard.press('Escape');
-  // the mode
-  check('0.18.0 Organize only is shown beside the title', /Organize only/.test(await fbq(page, '.title .modechip').innerText()));
-  await fbq(page, '.title [data-act="mode-info"]').click();
-  await fbq(page, '.modal [data-act="mode-go"]').click();
-  check('0.18.0 ... and leads to the integration\'s options, where Full manager is chosen', await page.evaluate(() => location.pathname) === '/config/integrations/integration/functions_board');
-  await page.evaluate((l) => { history.pushState(null, '', '/functions/' + l); }, garage);
   // the Key: closed on a new board; open, the function is fitted beside it
   check('0.18.0 the Key starts closed', (await fbq(page, '.legend .lg').count()) === 0);
   await fbq(page, '[data-act="legend"]').click();
@@ -2997,9 +2952,6 @@ test('0.18.2 Template Studio: a time offset typed as hours:minutes:seconds (16 h
 test('0.18.2 Template Studio closed (as a save closes it) while its preview\'s flow is still being started: that flow is given up once it\'s made', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  fake.store.mode = 'full';
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._fbMode === 'full' || null), 5000);
   let release;
   fake.tplFlowGate = new Promise((r) => { release = r; });
   await el(page, (b) => b._twOpen({ goal: 'yesno' }));
@@ -3093,7 +3045,6 @@ test('0.18.3 quiet automation dismissals show under Dismissed, restore cleanly, 
 
 test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, remember clears preview, window from==to, closed Explain stays closed', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
 
   // 1. Reopening sun helper with next_midnight does not crash; >= 24h sun offset shows inline alert
@@ -3144,7 +3095,6 @@ test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, rememb
 
 test('0.19.0 Template Studio: Custom Jinja mode, Guided->Custom->Explain->Back round-trip, Scripts, Try in Sandbox, and UX polish', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
 
   // 1. Custom Jinja mode: switch tab, edit state/avail; icon field appears only for YAML helpers (not UI helpers)
@@ -3293,7 +3243,6 @@ test('0.19.0 phone: Sandbox with every section expanded and overflowing panels (
 
 test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML helper reopen preserving unique_id, and Other entity types', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
 
   // 1. Guided binary_sensor: delay_on / delay_off, Save as YAML toggle unlocks auto_off + icon + attributes
@@ -3521,7 +3470,7 @@ test('0.19.2 Studio polish: How long defaults to entity state, Explain formats T
   await ctx.close();
 });
 
-test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organize-only guard, apply across HA/layout/checks/labels, Undo, and ha-selector', async ({ browser, fake }) => {
+test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, apply across HA/layout/checks/labels, Undo, and ha-selector', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
 
@@ -3595,7 +3544,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
     b._setChecks(l, c);
   }, [garage, chkSpec]);
 
-  // 1. Open from sidebar Tools in Organize-only mode: ha-selector mounts, Apply is disabled
+  // 1. Open from sidebar Tools: ha-selector mounts
   await fbq(page, '.lnav [data-act="rep-open"]').click();
   await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const selCheck = await el(page, (b) => {
@@ -3644,10 +3593,10 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
     labels: b._rep.plan.labels.length,
     applyDisabled: b._$.page.querySelector('[data-act="rep-apply"]').disabled,
   }));
-  check('0.20.0 Current function scope finds UI automations + template helper + layout + check + label, flags YAML, excludes outside automation, and disables Apply in Organize-only mode',
+  check('0.20.0 Current function scope finds UI automations + template helper + layout + check + label, flags YAML, excludes outside automation, and offers Apply',
     fnPlan.items.includes('binary_sensor.garage_status_helper') && fnPlan.items.some((id) => id.startsWith('automation.'))
     && !fnPlan.items.includes('automation.outside_garage_watch') && fnPlan.manual.includes('automation.garage_yaml_watch')
-    && fnPlan.layouts === 1 && fnPlan.checks === 1 && fnPlan.labels === 1 && fnPlan.applyDisabled === true, fnPlan);
+    && fnPlan.layouts === 1 && fnPlan.checks === 1 && fnPlan.labels === 1 && fnPlan.applyDisabled === false, fnPlan);
 
   // Switch to Whole home scope: outside automation is now included
   await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
@@ -3656,9 +3605,8 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
   const homeIds = await el(page, (b) => b._rep.plan.items.map((x) => x.id));
   check('0.20.0 Whole home scope includes automations outside the current function', homeIds.includes('automation.outside_garage_watch'), homeIds);
 
-  // Switch back to Current function and enable Full manager mode, then Apply
+  // Switch back to Current function, then Apply
   await el(page, (b) => b._pageToBoard());
-  await setMode(page, 'full');
   await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'fn' }));
   await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
@@ -3700,7 +3648,6 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
 
 test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact drawer, Device auto-mapping, and mobile layout', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
 
   // 1. Create a broken (missing) entity reference inside a Garage automation so Problems drawer flags e_missing with Replace…
@@ -3856,8 +3803,6 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
 test('0.21.0 Replace: the job in order, one primary that says why it is off, no Preview button', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._full() || null), 5000);
   await el(page, (b) => b._repOpen({}));
   await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const first = await el(page, (b) => {
@@ -3909,8 +3854,6 @@ test('0.21.0 a new function under a name already used says so, in the dialog', a
 test('0.21.0 Template Studio: segmented mode, questions as sections, one primary with its reason', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._full() || null), 5000);
   await el(page, (b) => b._twOpen({}));
   await fbq(page, '.page .twdlg').waitFor({ timeout: 5000 });
   const look = () => el(page, (b) => {
@@ -3936,22 +3879,15 @@ test('0.21.0 Template Studio: segmented mode, questions as sections, one primary
   await ctx.close();
 });
 
-// 0.21.0 Explain on the shared dialog: it changes nothing, so in Organize only it has no primary, only Close and Copy;
-// in Full manager its one primary edits the template (as Jinja here); a box's templates are tabs
-test('0.21.0 Explain: no primary in Organize only, one that edits it in Full manager', async ({ browser, fake }) => {
+// 0.21.0 Explain on the shared dialog: its one primary edits the template (as Jinja here); a box's templates are tabs
+test('0.21.0 Explain: one primary, that edits it', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const foot = () => el(page, (b) => { const d = b._$.modal.querySelector('.txdlg'); return { prim: [...d.querySelectorAll('.fbb-primary')].map((x) => x.dataset.act), left: [...d.querySelectorAll('.dftl [data-act]')].map((x) => x.dataset.act), close: !!d.querySelector('.dftr [data-act="modal-cancel"]') }; });
   await el(page, (b) => b._txOpen({}));
   await fbq(page, '.modal .txdlg').waitFor({ timeout: 5000 });
-  const org = await foot();
-  check('0.21.0 Explain: no primary in Organize only, only Close and Copy the template', org.prim.length === 0 && org.left.join() === 'tx-copy' && org.close, org);
-  await el(page, (b) => b._closeModal());
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._full() || null), 5000);
-  await el(page, (b) => b._txOpen({}));
   const full = await foot();
-  check('0.21.0 Explain: in Full manager its one primary edits it as Jinja', full.prim.join() === 'tx-custom' && full.left.join() === 'tx-copy', full);
+  check('0.21.0 Explain: its one primary edits it as Jinja, with Copy the template and Close', full.prim.join() === 'tx-custom' && full.left.join() === 'tx-copy' && full.close, full);
   check('0.21.0 Explain: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -4024,16 +3960,16 @@ test('0.21.0 Sandbox controls: sentence-case sections, labels above, buttons, ha
   await ctx.close();
 });
 
-// 0.21.0 the builders on the shared dialog: Try in sandbox on the footer's left, Save the one primary, which in
-// Organize only is off and says why; the recipe gallery's kinds are a segmented control
-test('0.21.0 Builders: Try in sandbox on the left, Save says why it is off in Organize only', async ({ browser }) => {
+// 0.21.0 the builders on the shared dialog: Try in sandbox on the footer's left, Save the one primary;
+// the recipe gallery's kinds are a segmented control
+test('0.21.0 Builders: Try in sandbox on the left, Save the one primary', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   for (const [name, fn] of [['notification', (b) => b._bldNew()], ['recipe', (b) => b._arNew('auto_left_open')]]) {
     await el(page, (b) => b._closeModal());
     await el(page, fn);
     const f = await el(page, (b) => { const d = b._$.modal.querySelector('.nbdlg'); const go = d.querySelector('.fbb-primary'); return { left: [...d.querySelectorAll('.dftl [data-act]')].map((x) => x.dataset.act), go: go && go.dataset.act, off: go && go.disabled, why: (d.querySelector('#fbdlgwhy') || {}).textContent || '' }; });
-    check(`0.21.0 Builders (${name}): Try in sandbox on the left, Save the one primary, off in Organize only with its reason`, /-try$/.test(f.left.join()) && /-save$/.test(f.go) && f.off && /Full manager/i.test(f.why), f);
+    check(`0.21.0 Builders (${name}): Try in sandbox on the left, Save the one primary`, /-try$/.test(f.left.join()) && /-save$/.test(f.go) && !f.off, f);
   }
   await el(page, (b) => { b._closeModal(); b._rcpGallery(); });
   const g = await el(page, (b) => [...b._$.modal.querySelectorAll('.rcpdlg .fbseg [role="radio"]')].map((x) => x.dataset.v + (x.getAttribute('aria-checked') === 'true' ? '*' : '')));
@@ -4061,9 +3997,9 @@ test('0.21.0 Drawers: named header buttons, Debug\'s filters are tabs', async ({
 });
 
 // 0.22.0 the write gateway: every change to Home Assistant goes through this._w. The board's own calls only ask (a
-// change handed to them is refused before it's sent), Organize only mode lets through labels and pausing only, and
-// what the board's buttons do still works through it
-test('0.22.0 Write gateway: changes only through it, the mode checked there', async ({ browser, fake }) => {
+// change handed to them is refused before it's sent), nothing is changed while
+// the integration isn't set up (0.38.0rc25), and what the board's buttons do still works through it
+test('0.22.0 Write gateway: changes only through it, and none while the integration is off', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   fake.calls.length = 0;
@@ -4077,20 +4013,26 @@ test('0.22.0 Write gateway: changes only through it, the mode checked there', as
   check('0.22.0 a change handed to the board\'s own calls is refused, not sent', past.join() === 'not_through_gateway,not_through_gateway,not_through_gateway' && !fake.calls.some((c) => /label_registry\/create/.test(c.type || '') || (c.kind === 'api' && c.method !== 'GET')), { past, calls: fake.calls.map((c) => c.type || c.path) });
   const read = await el(page, async (b) => Array.isArray(await b._ws({ type: 'config/label_registry/list' })));
   check('0.22.0 ... a question still goes', read);
-  const org = await el(page, async (b) => {
-    b._fbMode = 'organise';
+  // the integration turned off in Home Assistant while the page is open: told so, and nothing is changed
+  await fake.notifyStore({ what: 'set_up', on: false, client: '' });
+  await until(() => el(page, (b) => b._setUp === false || null), 5000).catch(() => null);
+  const off = await el(page, async (b) => {
     const out = {};
-    try { await b._w.saveConfig('automation', 'x1', { alias: 'x' }); out.save = 'sent'; } catch (e) { out.save = e.code; }
-    try { await b._w.registry('entity', 'update', { entity_id: 'cover.garage_door', name: 'Renamed' }); out.rename = 'sent'; } catch (e) { out.rename = e.code; }
-    try { await b._w.service('automation', 'turn_off', {}, { entity_id: 'automation.garage_left_open' }); out.pause = 'sent'; } catch (e) { out.pause = e.code; }
-    out.log = b._w.log.slice(-3).map((x) => x.kind + ':' + x.ok);
-    out.imported = b._w.log.length > 3 && b._w.log.slice(0, -3).every((x) => x.ok && x.level === 'organise');
+    const go = async (k, f) => { try { await f(); out[k] = 'sent'; } catch (e) { out[k] = e.code; } };
+    await go('save', () => b._w.saveConfig('automation', 'x1', { alias: 'x' }));
+    await go('pause', () => b._w.service('automation', 'turn_off', {}, { entity_id: 'automation.garage_left_open' }));
+    out.log = b._w.log.slice(-2).map((x) => x.kind + ':' + x.ok);
+    out.imported = b._w.log.length > 2 && b._w.log.slice(0, -2).every((x) => x.ok);
     return out;
   });
-  check('0.22.0 Organize only: a config or a rename is refused, pausing goes', org.save === 'not_allowed' && org.rename === 'not_allowed' && org.pause === 'sent', org);
-  check('0.22.0 ... and the gateway\'s log says what it did and refused', org.log.join() === 'automation.save:false,entity.update:false,automation.turn_off:true', org.log);
-check('0.22.0 ... the import before it went through the gateway too, as Organize only changes (labels and categories)', org.imported, org);
-  check('0.22.0 ... nothing refused reached Home Assistant', !fake.calls.some((c) => (c.kind === 'api' && c.method === 'POST') || (c.type === 'config/entity_registry/update')), fake.calls.map((c) => c.type || c.path));
+  check('0.38.0rc25 the integration off: a config and a pause are refused, saying so', off.save === 'not_set_up' && off.pause === 'not_set_up', off);
+  check('0.22.0 ... and the gateway\'s log says what it refused', off.log.join() === 'automation.save:false,automation.turn_off:false', off.log);
+  check('0.22.0 ... the import before it went through the gateway too', off.imported, off);
+  check('0.22.0 ... nothing refused reached Home Assistant', !fake.calls.some((c) => (c.kind === 'api' && c.method === 'POST') || c.kind === 'svc' || (c.type === 'config/entity_registry/update')), fake.calls.map((c) => c.type || c.path));
+  await fake.notifyStore({ what: 'set_up', on: true, client: '' });
+  await until(() => el(page, (b) => b._setUp === true || null), 5000).catch(() => null);
+  const on = await el(page, async (b) => { try { await b._w.service('automation', 'turn_off', {}, { entity_id: 'automation.garage_left_open' }); return 'sent'; } catch (e) { return e.code; } });
+  check('0.38.0rc25 ... and on again, it goes', on === 'sent', on);
   await ctx.close();
 });
 
@@ -4123,9 +4065,7 @@ test('0.22.0 Snapshots: on opening, before the first write, and no write without
   const opened = await el(page, async (b) => { await b._snaps.opened(); return true; });
   check('0.22.1 a first write before the snapshot on opening: none is asked on opening after it', opened && !(fake.snapAsked || []).includes('open'), { asked: fake.snapAsked, kept: fake.snaps.map((x) => x.meta.reason) });
   fake.calls.length = 0;
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it deletes and puts back)
   await el(page, async (b) => {
-    b._fbMode = 'full';
     await b._w.service('automation', 'turn_off', {}, { entity_id: 'automation.garage_left_open' });
     await b._w.service('automation', 'turn_on', {}, { entity_id: 'automation.garage_left_open' });
   });
@@ -4149,8 +4089,7 @@ test('0.22.0 Snapshots: on opening, before the first write, and no write without
 test('0.22.0 Snapshots: put one back, only what\'s ticked', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
-  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const AID = Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || ''));
   const was = fake.autos[AID].alias;
@@ -4183,9 +4122,7 @@ test('0.22.0 Snapshots: put one back, only what\'s ticked', async ({ browser, fa
 test('0.22.0 Undo of a delete: through the restore engine, labels and all', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it deletes and puts back)
   const r = await el(page, async (b, label) => {
-    b._fbMode = 'full';
     const eid = b._ents.find((e) => e.entity_id.startsWith('automation.') && (e.labels || []).includes(label)).entity_id;
     const p = await b._howDelete(eid);
     await b._runItemDelete({ plan: [p], label });
@@ -4205,9 +4142,7 @@ test('0.22.0 Undo of a delete: through the restore engine, labels and all', asyn
 test('0.22.0 Recorded undo: changed elsewhere since, Undo says so and changes nothing', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it deletes and puts back)
   await el(page, async (b, label) => {
-    b._fbMode = 'full';
     const rec = b._rec();
     await rec.registry('label', 'update', { label_id: label, name: 'Garage renamed' });
     b._history(rec.step({ label, text: 'rename' }));
@@ -4391,8 +4326,7 @@ test('0.22.2 Put back: a failure after the dialog was closed is said, not thrown
   const { ctx, page } = await imported(browser);
   page.allowFail = [/^functions_board\/snapshot_take$/];
   await openFn(page, /garage/i);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
-  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   await el(page, async (b, aid) => { const cfg = Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' }); await b._w.saveConfig('automation', aid, cfg); }, Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')));
   await el(page, (b) => b._snapOpen());
@@ -4739,7 +4673,6 @@ test('0.23.0 Frames: resize over boxes from every handle, fixed size at zoom, mo
 // non-tab drawer stops watching so later outside edits trigger the changed-since check; newtab keeps watching;
 // YAML-only items with no stored config record nothing and report no error
 test('0.23.0 Editor undo: automation, script and scene edits, background snapshot, coalescing, Undo/Redo, and ignoring board saves', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
 
@@ -4949,9 +4882,8 @@ const editBox = (page, k) => until(() => el(page, (bb, key) => { const n = bb._m
 // 0.24.0 the Tune panel: Edit on an automation opens it (Home Assistant's editor one click away); a duration, a switch
 // and a service's number edited in place; Try in sandbox runs the unsaved values and its ← comes back to them; closing
 // keeps them (said so); Save writes only what changed (the rest exactly as it was, key order and all), as one undo step;
-// Undo puts it back and the panel follows; Organize only can't save; a change made elsewhere meanwhile is never saved over
-test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, a change elsewhere, Organize only', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
+// Undo puts it back and the panel follows; a change made elsewhere meanwhile is never saved over
+test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, a change elsewhere', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const K = 'automation.fb_tune';
@@ -5067,14 +4999,6 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   await fbq(page, '.drawer [data-act="tune-discard"]').click();
   await until(() => el(page, (bb) => (bb._tune.cur && !bb._tune.cur.items[0].stale && bb._tune.cur.items[0].base.alias === 'Bed light: changed unheard') || null), 6000).catch(() => null);
 
-  // Organize only: tune and try, not save
-  await el(page, (bb) => { bb._fbMode = 'organise'; });
-  await put(inp(['triggers', 0, 'for'], '[data-u="n"]'), '7');
-  const org = await el(page, (bb) => ({ save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, why: (bb._$.drawer.querySelector('.tfoot .dreason') || {}).textContent, tryOn: !!bb._$.drawer.querySelector('[data-act="tune-try"]') }));
-  check('0.24.0 Organize only: Try in sandbox still there, Save off with the reason', org.save && /Full manager/.test(org.why) && org.tryOn, org);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it deletes and puts back)
-  await el(page, (bb) => { bb._fbMode = 'full'; bb._tuneDiscard(); });
-
   // Edit, the panel's own (0.37.0: Tune has no second one): the editor in the drawer; nothing pending, no toast
   await fbq(page, '.drawer .iacts [data-act="open"]').click();
   const ha = await until(() => el(page, (bb) => (bb._dw.is('frame') && { url: bb._dw.state.url, toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent }) || null), 5000);
@@ -5090,7 +5014,6 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
 // 0.24.0 a blueprint automation is tuned by its inputs (the blueprint's own selectors), tried in the sandbox with Home
 // Assistant filling the blueprint in, saved as inputs; one set up in YAML is shown and can't be changed
 test('0.24.0 Tune panel: a blueprint\'s inputs, and one set up in YAML', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const BP = 'automation.backyard_motion_light';
@@ -5136,7 +5059,6 @@ test('0.24.0 Tune panel: a blueprint\'s inputs, and one set up in YAML', async (
 // shared by the function, which follow a step by what it is; the function's Tune: pinned values from several parts,
 // reviewed in words, tried together in the sandbox, saved as one Undo step
 test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tune', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const K = 'automation.fb_tune2', uid = 'fbfb_tune2';
@@ -5250,7 +5172,6 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
 // address Home Assistant's frontend has now (/app/<slug>; /hassio/ingress/<slug> was a 404); an On opening snapshot of
 // an unchanged home isn't kept again but is marked checked, and the Snapshots dialog says so
 test('0.23.2 click away closes the drawer; Node-RED\'s page; an unchanged snapshot marked checked', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const clickEmpty = async () => {
@@ -5430,7 +5351,6 @@ test('0.25.0 Problems: a conflict inside the function is worth a look there, wit
 });
 
 test('0.27.0 Impact Preview: deleting an item lists what uses it; deleting a function asks about what only a dashboard shows; Tune\'s Review says what else uses a change', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const TIMER = 'timer.garage_open';
@@ -5467,7 +5387,6 @@ test('0.27.0 Impact Preview: deleting an item lists what uses it; deleting a fun
 });
 
 test('0.27.0 Tune\'s Review says what else uses what\'s changed', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const made = await fake._helper('timer', 'create', { name: 'Impact timer', duration: '00:05:00', restore: false });
@@ -5680,7 +5599,6 @@ test('0.24.0 Layout → Show: what the board shows, out of the Key', async ({ br
 
 // 0.28.0 bundles: five settings read by one automation (an invented function in the garage), in a tray with one arrow
 test('0.28.0 bundles: boxes wired alike share a tray and one arrow; a member lights it, the tray moves them, one dragged out gets its own; Keep as frame; Show turns it off', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser, { viewport: { width: 1500, height: 900 } });
   const garage = await openFn(page, /garage/i);
   const ids = [];
@@ -5814,7 +5732,6 @@ test('0.28.0 a function shaped like a real tangle: bundled, laid out both ways w
 // pinned, then each other part's main values, each with a pin. (0.29.0's Quick Tune: the values worth tuning, the
 // folds and a component's Configure screen are gone; a click beside the drawer still keeps unsaved changes)
 test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed, a pin on each value, a step\'s menu, and the function\'s Tune never empty', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const K = 'automation.fb_quick', uid = 'fbfb_quick', K2 = 'automation.fb_fan', Y = 'automation.fb_quick_yaml';
@@ -6005,14 +5922,6 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   await el(page, (bb) => bb._undo());
   check('0.29.0 Undo takes back Unpin all, then the name', (await pins()).join() === [K + '|' + bSig, K2 + '|' + fSig, K + '|' + dSig].join(), await pins());
 
-  // Organize only: values can be tried, a step switched off, nothing made a setting
-  await el(page, (bb) => { bb._fbMode = 'organise'; bb._closeDrawer(); });
-  await editBox(page, K);
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
-  const om = await stepMenu(page, ['actions', 1]);
-  check('0.37.0 Organize only: a step\'s menu has no Make this a setting', om.filter((x) => !/^tune-st-/.test(x.act)).map((x) => x.act).join() === 'tune-on', om);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it deletes and puts back)
-  await el(page, (bb) => { bb._fbMode = 'full'; });
   check('0.37.0 Tune: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -6022,7 +5931,6 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
 // from one part into another in order, and every call a part makes is one the map has; turned off, the methods are
 // the board's own again
 test('0.37.0 The registry: the trace reports calls between parts in order, and every call a part makes at run time is in the map', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { USES, PARTS, CORE } = require('../../custom_components/functions_board/frontend/lib/registry.js');
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
@@ -6226,7 +6134,6 @@ test('0.30.0 connectors: off as before; on, long arrows marked at their ends, dr
 // pieces, laid out as one box by Auto-arrange with its pieces moved along; asking for a piece unfolds it; Open shows
 // only its pieces and what they're wired to, at places of their own, nothing on the whole board moved
 test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold by asking, open, back, turn back into a frame', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { loadFunction } = require('./yamlhome');
   const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
   const label = await loadFunction(fake, twinUnits(), 'Twin units');
@@ -6332,7 +6239,6 @@ test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold
 // groups of the person's own, linked values (one control setting every place, each written in its own form; out of step
 // said, and made the same), presets (saved, applied into the unsaved changes, saved as one step named for the preset)
 test('0.31.0 function editor: add values, groups, linked values, presets', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const A = 'automation.fb_fe_a', B = 'automation.fb_fe_b';
@@ -6421,7 +6327,6 @@ test('0.31.0 function editor: add values, groups, linked values, presets', async
 // function, given the value, each place's template falling back to the old value), changed live from Tune (one Undo
 // step), Undo taking all of it back, and Make it fixed again writing the helper's value back
 test('0.32.0 Make this a setting: a linked pair, live changes, Undo, fixed again', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const A = 'automation.fb_set_a', B = 'automation.fb_set_b';
@@ -6673,7 +6578,6 @@ test('0.36.2 an Undo whose check can\'t read is refused; one that stops partway 
 
 test('0.36.3 Replace: what changed since the scan isn\'t written over, two made one is left to the person, and a partial Make active isn\'t marked active', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
   const cfgId = fake.states.get(autoKey).attributes.id;
@@ -6762,7 +6666,6 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
 
 test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a pass, nothing is called unused on a partial read, and the whole home reads what\'s there now', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const open = async () => {
@@ -6817,7 +6720,6 @@ test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a p
 
 test('0.36.5 Template Studio replaces the template it was pointed at, found by what it says, never by its number', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
   const cfgId = fake.states.get(autoKey).attributes.id;
@@ -6980,8 +6882,7 @@ test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back
 
   // Snapshots: the list, and putting one back at its id
   await openFn(page, /garage/i);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
-  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before the change' }); });
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'Before the change' }); });
   const sid = fake.snaps[fake.snaps.length - 1].meta.id;
   await el(page, async (b, aid) => { const cfg = Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' }); await b._w.saveConfig('automation', aid, cfg); }, Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')));
   await fbq(page, '.lnav [data-act="snap-open"]').click();
@@ -7002,8 +6903,7 @@ test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back
   await fbq(page, '.page .snapdlg .snaptick').first().waitFor({ timeout: 15000 });
   const named = await until(async () => { const t = await fbq(page, '.page .pgh').innerText(); return /today|yesterday|\d/i.test(t) ? t : null; }, 8000).catch(() => null);
   check('0.37.0 opened at a snapshot\'s address, the board shows its plan and says which snapshot', !!named, named);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it deletes and puts back)
-  await el(page, (b) => { b._fbMode = 'full'; b._snapDraw(); });
+  await el(page, (b) => { b._snapDraw(); });
   const histBefore = await page.evaluate(() => history.length);
   await fbq(page, '.page .snapdlg [data-act="snap-go"]:not([disabled])').click();
   await until(async () => ((await at()) === '/functions/-/snapshots' && (await fbq(page, '.page .snapdlg .snaplist section.snapgrp').count()) > 0) || null, 15000).catch(() => null);
@@ -7013,8 +6913,6 @@ test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back
 
   // Replace: a page; what's picked is the page's own and stays while it shows
   await openFn(page, /garage/i);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it deletes and puts back)
-  await el(page, (b) => { b._fbMode = 'full'; });
   await el(page, (b) => b._repOpen({ from: 'cover.garage_door' }));
   await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
   const rep = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), from: b._rep && b._rep.fromEnt, cancel: b._$.page.querySelectorAll('[data-act="modal-cancel"]').length, go: b._$.page.querySelectorAll('.dft [data-act="rep-apply"]').length }));
@@ -7083,13 +6981,13 @@ test('0.37.0 Home: Not in any function yet, a function suggested only by wiring,
   check('0.37.0 ... and says what goes along with it: the helper only it uses', /with 1 helper or scene only it uses/.test(row('automation.fb37_follows_the_garage').text), row('automation.fb37_follows_the_garage').text);
   check('0.37.0 one wired to no function is offered none: only Add to…', /Not wired to a piece of any function/.test(row('automation.fb37_on_its_own').text) && row('automation.fb37_on_its_own').acts.join() === 'home-add', row('automation.fb37_on_its_own'));
   check('0.37.0 a name like a function\'s suggests nothing', /Not wired/.test(row('automation.garage_fb37_only_the_name').text) && row('automation.garage_fb37_only_the_name').acts.join() === 'home-add', row('automation.garage_fb37_only_the_name'));
-  // Add to <the function>: its label on it and on the helper only it uses, one Undo step, in Organize only
-  const mode = await el(page, (b) => b._fbMode), steps0 = await el(page, (b) => b._undoStack.length);
+  // Add to <the function>: its label on it and on the helper only it uses, one Undo step
+  const steps0 = await el(page, (b) => b._undoStack.length);
   await fbq(page, '.hloose .fbrow[data-key="automation.fb37_follows_the_garage"] [data-act="home-add-to"]').click();
   const said = await toastSaid(page, /Added FB37 follows the garage to Garage/);
   const lab = async (k) => ((await regEntry(page, k)) || {}).labels || [];
-  check('0.37.0 Add to Garage puts the function\'s label on it and on the helper only it uses, in Organize only, and says so with Undo',
-    mode !== 'full' && (await lab('automation.fb37_follows_the_garage')).includes(garage) && (await lab('input_boolean.fb37_quiet_mode')).includes(garage) && /with 1 helper/.test(said || '') && /Undo/.test(said || ''), { mode, said });
+  check('0.37.0 Add to Garage puts the function\'s label on it and on the helper only it uses, and says so with Undo',
+    (await lab('automation.fb37_follows_the_garage')).includes(garage) && (await lab('input_boolean.fb37_quiet_mode')).includes(garage) && /with 1 helper/.test(said || '') && /Undo/.test(said || ''), { said });
   check('0.37.0 ... as one step, and its row leaves the list at once', (await el(page, (b) => b._undoStack.length)) === steps0 + 1 && !(await rowsNow()).some((r) => r.id === 'automation.fb37_follows_the_garage'), await rowsNow());
   await el(page, (b) => b._undo());
   const back = await until(async () => ((await rowsNow()).some((r) => r.id === 'automation.fb37_follows_the_garage') ? true : null), 15000).catch(() => false);
@@ -7186,7 +7084,6 @@ test('0.37.0 with no functions yet, the import\'s page is over the welcome: Back
 
 test('0.37.0 Template Studio is a page: what is being made stays under a dialog and a redraw, its preview goes when it is left', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const C = require('../tpl/corpus.json');
   const garage = await openFn(page, /garage/i);
   const at = () => page.evaluate(() => location.pathname);
@@ -7415,7 +7312,6 @@ test('0.37.0 with no functions yet there is no Home: the welcome, as before', as
 
 test('0.36.11 the arrow editor saves only over the config it read; changed elsewhere meanwhile, it says so and saves nothing', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   const e = await el(page, (b) => { const x = b._model.edges.find((y) => /^automation\./.test(y.to) && y.role === 'condition' && b._arrowEnds(y)); return x && { id: x.id, ends: b._arrowEnds(x) }; });
   const oid = fake.entities.get(e.ends.owner).unique_id;
@@ -7445,7 +7341,6 @@ test('0.36.11 the arrow editor saves only over the config it read; changed elsew
 
 test('0.36.11 a new notification never takes the id of a script whose entity id was renamed', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   // script.close_garage renamed in Home Assistant: its config stays under close_garage (its unique id)
   const old = fake.entities.get('script.close_garage'), st = fake.states.get('script.close_garage'), was = JSON.stringify(fake.scripts.close_garage);
@@ -7474,7 +7369,6 @@ test('0.36.11 a new notification never takes the id of a script whose entity id 
 
 test('0.36.11 a function deleted with its items, the label\'s delete failing: what was deleted is an undo step, and the message says so', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const lid = await openFn(page, /garage/i);
   page.allowFail = [/config\/label_registry\/delete/];
   const before = [...fake.entities.values()].filter((e) => (e.labels || []).includes(lid)).map((e) => e.entity_id);
@@ -7503,7 +7397,6 @@ test('0.36.11 a function deleted with its items, the label\'s delete failing: wh
 
 test('0.36.11 the delete dialog says when it couldn\'t read, and offers to try again; an area renamed is followed', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   page.allowFail = [/config\/entity_registry\/list/];
   await page.evaluate(() => { window.__rej = []; window.addEventListener('unhandledrejection', (ev) => window.__rej.push(String((ev.reason && (ev.reason.message || ev.reason.code)) || ev.reason))); });
@@ -7529,7 +7422,6 @@ test('0.36.11 the delete dialog says when it couldn\'t read, and offers to try a
 });
 
 test('0.36.11 Make this a setting: the helper made but its entity not found in time is still an undo step', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const A = 'automation.fb_set7_a';
@@ -7671,7 +7563,6 @@ test('0.36.7 a save that fails is tried again by itself, and at once when the co
 
 test('0.36.6 a delete dialog closed while it reads stays closed; Node-RED\'s flows unread mean nothing is called unused', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
   // (D32) the plan is slow; the person closes the dialog and opens Home health meanwhile
@@ -8027,7 +7918,6 @@ test('0.37.0 History: the lenses, one list newest first, its Runs with the earli
 
 test('0.37.0 Test buttons belong to the sandbox: under its lens they act there at once; anywhere else they ask first, Try in the sandbox or Run for real', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   const key = await el(page, (b) => { b._keepTest({ kind: 'state', target: 'cover.garage_door', state: 'open' }); return [...b._model.nodes.keys()].find((k) => k.startsWith('tool:')); });
   const tid = key.slice(5);
@@ -8061,15 +7951,7 @@ test('0.37.0 Test buttons belong to the sandbox: under its lens they act there a
   const sb2 = await until(() => el(page, (b) => (b._sbxOn() && b._sbx && !b._sbx.busy && b._sbx.eng.log.some((e) => e.key === 'cover.garage_door') ? true : null)), 15000).catch(() => null);
   check('0.37.0 ... and its Try in the sandbox opens the sandbox and runs it there (the door as it is, set again: the sandbox says so)', !!sb2 && real() === 0);
   await el(page, (b) => b._closeDrawer());
-  // Organize only: no running for real, and the dialog says why; the sandbox is still there
-  await setMode(page, 'organise');
-  check('0.37.0 in Organize only the button on a test box is still on (it can be tried)', await el(page, (b, k) => { b._select(k); b._inspShow(); const x = b._$.drawer.querySelector('.iacts [data-act="tool-run"]'); return !!x && !x.disabled; }, key));
-  await press();
-  const d2 = await until(dlgOf, 5000).catch(() => null);
-  check('0.37.0 in Organize only, Run for real is off and says why; Try in the sandbox is on', !!d2 && d2.acts === 'test-confirm:off,modal-cancel,test-sbx' && /Tests need Full manager/.test(d2.text), d2);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
-  // Run for real, in Full manager: done, and asked again the next time
-  await setMode(page, 'full');
+  // Run for real: done, and asked again the next time
   await press();
   await until(dlgOf, 5000);
   await fbq(page, '.modal [data-act="test-confirm"]').click();
@@ -8668,7 +8550,6 @@ test('0.37.0 How many automations are off: a count beside the function\'s name, 
 // (0.37.0b9) Edit: a step opens as Home Assistant's own editor, in place. Home Assistant's selector is stood in for here
 // (it keeps what it's handed, and the test answers through it); tests/e2e/regress.test.js has the real one.
 test('0.37.0 Edit: a step opens as Home Assistant\'s own editor in place; steps added, moved, duplicated and deleted; a pinned step is a module in the function\'s Edit, found and dragged', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
@@ -8831,7 +8712,6 @@ test('0.37.0 Edit: a step opens as Home Assistant\'s own editor in place; steps 
 // control; a helper's icon; a helper set up through a form in Settings, edited in Home Assistant's own form for it.
 // Home Assistant's selector and form are stood in for (they keep what they're handed, the test answers through them).
 test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Take control; a helper\'s icon; a setup-flow helper in Home Assistant\'s own form', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   await page.evaluate(() => { for (const n of ['ha-selector', 'ha-form']) if (!customElements.get(n)) customElements.define(n, class extends HTMLElement {}); });
@@ -8964,7 +8844,6 @@ test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Tak
 test('0.37.0 Template Studio, mended: the template Explain was on is the one replaced; an unsaved template is kept; a new name is saved; what to look at in Custom Jinja', async ({ browser, fake }) => {
   const C = require('../tpl/corpus.json');
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
   const cfgId = fake.states.get(autoKey).attributes.id;
@@ -9065,7 +8944,6 @@ test('0.37.0 Template Studio, mended: the template Explain was on is the one rep
 
 test('0.37.0 Template Studio on a phone: the live value stays in sight while the questions scroll', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser, { mobile: true });
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   page.allowFail = [/render_template|templates are rendered|start_preview|template preview/];
   await el(page, (b) => b._twOpen({ goal: 'count' }));
@@ -9087,7 +8965,6 @@ test('0.37.0 Template Studio on a phone: the live value stays in sight while the
 test('0.37.0 Template Studio, wider: Explain beside Custom Jinja with its fixes, the goals in groups, the helper made for a goal, back to the questions, values typed for a run, Home Assistant\'s pickers', async ({ browser, fake }) => {
   const C = require('../tpl/corpus.json'), PRESETS = require('../tpl/presets.json');
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   page.allowFail = [/render_template|templates are rendered|start_preview|template preview/];
 
@@ -9242,7 +9119,6 @@ test('0.37.0 Pause and Resume stand on something defined: all on, the board\'s o
   await fake.setState(autos[0], 'on');
   await says(/Partly on/);
   const vid = fake.versions[garage][0].id;
-  await setMode(page, 'full');
   await el(page, (b, id) => { b._verRestore(id); }, vid);
   const plan = await until(() => el(page, (b) => { const u = b._$.modal.querySelector('.vplan'); return u ? u.textContent : null; }), 10000);
   check('0.37.0 Make active lists what it turns on and off', /2 are turned on:/.test(plan) && /1 is turned off:/.test(plan), plan);
@@ -9322,8 +9198,7 @@ test('0.37.0 Put back bunches rows alike under one tick and says what changed; R
   const lbl = (await ws(page, { type: 'config/label_registry/create', name: 'Audit since' })).label_id;
   await until(() => el(page, (b, l) => b._labelMap.has(l) || null, lbl), 10000);
   fake.snapEntities = true;
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
-  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const six = [...fake.entities.keys()].filter((k) => /^(automation|script|input_boolean|input_number|input_select|timer|counter)\./.test(k) && !(fake.entities.get(k).labels || []).includes(lbl)).slice(0, 6);
   for (const k of six) await ws(page, { type: 'config/entity_registry/update', entity_id: k, labels: (fake.entities.get(k).labels || []).concat([lbl]) });
@@ -9537,7 +9412,6 @@ test('0.37.0 the sandbox on a phone: a sheet with the board and its step bar abo
 // 0.37.0 (Edit's code read before the release): a save is on its way (the snapshot before a session's first change can
 // take seconds) and a value is changed meanwhile. It was taken for saved though it was never written.
 test('0.37.0 Edit: a value changed while a save is on its way stays unsaved; what was written is what the save had', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const K = 'automation.fb_race';
@@ -9609,7 +9483,6 @@ test('0.37.0 a piece the registry shows before it has a state: its config is ask
 // ---- 0.37.1: nothing the board changed is without Undo (an audit, N29, N30, N40). Each case makes one call go wrong
 // in one way (fake.faults) and looks at three things apart: what Home Assistant holds, what Undo holds, what was said.
 const tuneRace = async (browser, fake) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   page.allowFail = [/config\/automation\/config\//, /automation/];
   const lid = await openFn(page, /garage/i);
@@ -9734,7 +9607,6 @@ test('0.37.1b2 Home counts problems once Home Assistant has finished starting, a
   await ctx.close();
 });
 test('0.37.1b2 the net leaves a change set alone while its action is still at work', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const K = 'automation.fb_net2';
@@ -9758,7 +9630,6 @@ test('0.37.1b2 the net leaves a change set alone while its action is still at wo
   await ctx.close();
 });
 test('0.37.1 the net: a change set that holds a write and is never made a step becomes one by itself', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const K = 'automation.fb_net';
@@ -9787,8 +9658,7 @@ test('0.37.1 Put back in part: the result is a list, with what is not known said
   const { ctx, page } = await imported(browser);
   page.allowFail = [/config\/automation\/config\//, /config\/script\/config\//];
   await openFn(page, /garage/i);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
-  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const autos = Object.keys(fake.autos).slice(0, 2), sid = Object.keys(fake.scripts)[0];
   const was = { a: fake.autos[autos[0]].alias, b: fake.autos[autos[1]].alias, s: fake.scripts[sid].alias };
@@ -9875,7 +9745,6 @@ test('0.37.1 an action that throws is reported, and its button comes back on', a
 // into a config that names it and is otherwise unchanged; the review lists that config up front.
 test('0.37.1 Put back: a label back under a new id goes into the unchanged automation that names it, which the review lists', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   const lab = await ws(page, { type: 'config/label_registry/create', name: 'Fb zone' });
   await ws(page, { type: 'config/label_registry/update', label_id: lab.label_id, name: 'Workshop' });
@@ -9909,7 +9778,6 @@ test('0.37.1 Put back: a label back under a new id goes into the unchanged autom
 // is there (N41).
 const verSetup = async (browser, fake) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   const LEFT = 'automation.garage_left_open', STOP = 'automation.garage_closed_stop_timer', aid = (k) => fake.states.get(k).attributes.id;
   const edit = (k, more) => { fake.autos[aid(k)] = Object.assign({}, fake.autos[aid(k)], more); if (fake.autoByEntity[k]) fake.autoByEntity[k] = Object.assign({}, fake.autoByEntity[k], more); };
@@ -10006,7 +9874,6 @@ test('0.37.1 Delete version: what it offers to delete is what the version saved,
 
 test('0.37.1 Put back: a step and what it needs are ticked together (one left out would be held)', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   const lab = await ws(page, { type: 'config/label_registry/create', name: 'Fb zone' });
   await ws(page, { type: 'config/label_registry/update', label_id: lab.label_id, name: 'Workshop' });
@@ -10052,7 +9919,6 @@ const repNew = async (fake) => {
 test('0.37.1 Replace: what couldn\'t be read is listed by hand as that, never passed over or called YAML; every helper is asked about, past 500', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   page.allowFail = [/config\/automation\/config/, /automation\/config/, /functions_board\/sources/];
-  await setMode(page, 'full');
   await repNew(fake);
   // 600 YAML template helpers, the last of which reads the garage door; and one the integration couldn't look into
   for (let i = 0; i < 600; i++) {
@@ -10085,7 +9951,6 @@ test('0.37.1 Replace: what couldn\'t be read is listed by hand as that, never pa
 
 test('0.37.1 a snapshot of now before Replace, Make active and deleting a function with its items, said with its time', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   await repNew(fake);
   await fake.push();
@@ -10137,7 +10002,6 @@ test('0.37.1 a snapshot of now before Replace, Make active and deleting a functi
 test('0.37.1 no snapshot of now can be taken: Replace changes nothing, and says why', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   page.allowFail = [/snapshot/];
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   await repNew(fake);
   await fake.push();
@@ -10374,7 +10238,6 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
 // with it only once saved, in every function pinning it, and its Undo puts them back whichever function is open
 // (N19, N39); only a list, from the editor in its box now, is an answer (N22)
 test('0.37.3 Edit: pins follow a changed step only once it is saved, presets and every function too; an area is part of a step; only a list is an answer', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const lid2 = await el(page, (bb, l) => bb._data.functions.find((x) => x !== l), lid);
@@ -10445,7 +10308,6 @@ test('0.37.3 Edit: pins follow a changed step only once it is saved, presets and
 // 0.37.1, a review of the release (R11): a step changed again while its save is on its way. What is written is the
 // first change, with the pins that follow it; the second stays the draft's, with its own pins, till it is saved.
 test('0.37.1 Edit: a step changed again while its save is on its way: the pins written follow the first change only; the second stays to save', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
@@ -10496,8 +10358,6 @@ test('0.37.1 Edit: a step changed again while its save is on its way: the pins w
 test('0.37.1 Replace: another board\'s change to the layout and checks while it writes is kept, by the write and by its Undo', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._full() || null), 5000);
   await repNew(fake);
   const chk = (id, name) => ({ id, name, at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] });
   await el(page, (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 1, y: 1 }; b._save(); b._setChecks(l, [c]); }, [lid, chk('k1', 'First')]);
@@ -10530,7 +10390,6 @@ test('0.37.1 Replace: another board\'s change to the layout and checks while it 
 
 // 0.37.1, a second review (H3): Edit left while its save is on its way keeps the change made meanwhile
 test('0.37.1 Edit: left while a save is on its way, the change made meanwhile is kept, opened again and saved', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
@@ -10581,8 +10440,6 @@ test('0.37.1 Edit: left while a save is on its way, the change made meanwhile is
 test('0.37.1 Replace: places chosen that would make two entries one are refused, in the dialog and before any write', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._full() || null), 5000);
   const K = 'automation.fb_rp2', UID = 'fbfb_rp2';
   await repNew(fake);
   await addPiece(page, fake, K, { alias: 'Scene told', mode: 'single', triggers: [{ trigger: 'time', at: '06:00:00' }], conditions: [],
@@ -10618,8 +10475,6 @@ test('0.37.1 Replace: places chosen that would make two entries one are refused,
 test('0.37.3 Replace: Choose places lists every place, a place left out keeps the old one, and in part the board keeps it too', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._full() || null), 5000);
   const K = 'automation.fb_rp', UID = 'fbfb_rp';
   await fake.setState('cover.garage_door_new', 'closed', { friendly_name: 'Garage Door New' });
   fake.entities.set('cover.garage_door_new', { entity_id: 'cover.garage_door_new', unique_id: 'garage_door_new', platform: 'demo', name: null, original_name: 'Garage Door New',
@@ -10674,7 +10529,6 @@ test('0.37.3 Replace: Choose places lists every place, a place left out keeps th
 
 // ---- 0.37.1, a third review of the release: deleting, Undo and Redo
 test('0.37.1 a third review: an item is deleted as it was reviewed, Undo says what came back, and Redo never deletes what has its entity id since', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   page.allowFail = [/automation\/config/, /invalid_format/];
@@ -10721,7 +10575,6 @@ test('0.37.1 a third review: an item is deleted as it was reviewed, Undo says wh
 // labels. Since 0.38.0 the integration makes it again in one piece of work from the copy it kept: it is back, the
 // message names what wasn't put back, and its copy stays kept (Home health lists it). Undo doesn't make it again twice
 test('0.37.1 a fourth review: an Undo that made a deleted item again but not its labels says so, and its copy stays kept', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   page.allowFail = [/automation\/config/, /invalid_format/, /entity_registry/];
@@ -10818,7 +10671,6 @@ test('0.37.1 a fourth review: Undo anyway and Redo anyway act only on their own 
   await ctx.close();
 });
 test('0.37.1 a third review: deleting part of a function keeps what something staying uses', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   page.allowFail = [/automation\/config/, /invalid_format/];
@@ -10998,7 +10850,6 @@ test('0.37.1b5 deleting several items: what another of them uses waits for it, w
   await ctx.close();
 });
 test('0.37.1b5 what reads what, for Home health and Where used: also what has a state but no registry entry', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   // a template sensor from YAML with no unique id: a state, no registry entry; it reads an input_boolean
@@ -11034,7 +10885,6 @@ test('0.37.1b5 the sandbox: data that can\'t be read is said, and an answer is a
   await ctx.close();
 });
 test('0.37.1b5 Make this a setting, undone and redone: the helper made again has the value it was given', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const A = 'automation.fb_set8_a';
@@ -11097,7 +10947,6 @@ test('0.37.1b5 History: the list full, an older run read again isn\'t put in and
   await ctx.close();
 });
 test('0.37.1b5 a box\'s Turn off from its menu is an undo step', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const key = await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); return [...b._model.nodes.keys()].find((k) => k.startsWith('automation.') && b._hass.states[k] && b._hass.states[k].state === 'on'); });
@@ -11127,7 +10976,6 @@ test('0.37.1b5 a language changed: the layout worker is stopped with the rest', 
   await ctx.close();
 });
 test('0.37.1b5 Replace: in part, the old one\'s labels are no work; Node-RED read for the scan', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const s0 = fake.calls.filter((c) => c.type === 'functions_board/snapshot_take').length;
@@ -11147,7 +10995,6 @@ test('0.37.1b5 Replace: in part, the old one\'s labels are no work; Node-RED rea
   await ctx.close();
 });
 test('0.37.1b5 a folded section: a box added to it isn\'t left selected, and the section deleted shows its boxes again', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { loadFunction } = require('./yamlhome');
   const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
   const label = await loadFunction(fake, twinUnits(), 'Twin units');
@@ -11176,7 +11023,6 @@ const catOf = (fake, name) => ['automation', 'script', 'helpers'].map((sc) => ((
 const labelNamed = (fake, name) => (fake.labels.find((l) => l.name === name) || {}).label_id || null;
 const said = (page) => el(page, (b) => (b._$.toast && b._$.toast.textContent) || '');
 test('0.37.1b6 a function made with its categories: Undo and Redo through one change set', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   await fbq(page, '.list [data-act="newfn"]').first().click();
@@ -11207,7 +11053,6 @@ test('0.37.1b6 a function made with its categories: Undo and Redo through one ch
   await ctx.close();
 });
 test('0.37.1b6 an import undone and redone: exactly what it did, under the new ids', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const ids = ['cover.garage_door', 'automation.garage_left_open'];
@@ -11230,7 +11075,6 @@ test('0.37.1b6 an import undone and redone: exactly what it did, under the new i
   await ctx.close();
 });
 test('0.37.1b6 a function deleted with its categories: Undo puts the label back on what had it, Redo asks when something new has it', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const ids = ['cover.garage_door', 'automation.garage_left_open'];
@@ -11264,7 +11108,6 @@ test('0.37.1b6 a function deleted with its categories: Undo puts the label back 
   await ctx.close();
 });
 test('0.37.1b6 a function deleted, undone while the areas can\'t be read: Undo stops and says so, and Undo again carries on (the label made once)', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const name = fake.labels.find((l) => l.label_id === garage).name;
@@ -11305,7 +11148,6 @@ const delGarage = async (page, label, pick, cats = true) => {
   await el(page, (b) => b._deleteGo());
 };
 test('0.37.2 a setting\'s value: what Undo compares with is what was asked, whenever another editor set it (R1)', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const id = 'input_number.probe_minutes';
@@ -11342,7 +11184,6 @@ test('0.37.2 a setting\'s value: what Undo compares with is what was asked, when
   await ctx.close();
 });
 test('0.37.2 a function deleted, undone after its automation was renamed and another made under the old id: the label goes to the one that had it (R3)', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
   await delGarage(page, label, null, true);
@@ -11359,7 +11200,6 @@ test('0.37.2 a function deleted, undone after its automation was renamed and ano
   await ctx.close();
 });
 test('0.37.2 a function deleted and undone, a check saved on another board, then Redo: it asks, and the check stays (R4)', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
   await delGarage(page, label, null, false);
@@ -11378,7 +11218,6 @@ test('0.37.2 a function deleted and undone, a check saved on another board, then
   await ctx.close();
 });
 test('0.37.2 a function deleted with an item, its Undo refused for the item: the rest comes back, the step stays in Undo, and Undo again puts the item back (R5)', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
   await delGarage(page, label, GLO, true);
@@ -11397,7 +11236,6 @@ test('0.37.2 a function deleted with an item, its Undo refused for the item: the
   await ctx.close();
 });
 for (const reg of ['label', 'category']) test(`0.37.2 a function deleted, its ${reg}'s delete answered with nothing: a step all the same, and Undo puts it back (R6)`, async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   {
     const { ctx, page } = await imported(browser);
     const label = await openFn(page, /garage/i);
@@ -11417,7 +11255,6 @@ for (const reg of ['label', 'category']) test(`0.37.2 a function deleted, its ${
   }
 });
 test('0.37.2 a function deleted with an item, undone and redone with nothing changed: Redo doesn\'t ask, and deletes the item once (R7)', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
   await delGarage(page, label, GLO, true);
@@ -11435,7 +11272,6 @@ test('0.37.2 a function deleted with an item, undone and redone with nothing cha
 // (0.37.2, a recheck of the review's fixes) edits from another board or Home Assistant itself while Undo or Redo runs
 const chkNamed = (name) => ({ id: 'c1', name, at: 0, items: [], steps: [{ op: 'next' }], answers: [], start: { 'cover.garage_door': { state: 'closed', attributes: {} } }, expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] });
 test('0.37.2 Undo again after part of it stopped keeps a check changed on another board meanwhile (F1)', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
   await fake.ws({ type: 'functions_board/set_checks', label, checks: [chkNamed('Original')], client: 'another' });
@@ -11462,7 +11298,6 @@ test('0.37.2 Undo again after part of it stopped keeps a check changed on anothe
   await ctx.close();
 });
 for (const how of ['swap', 'add']) test(`0.37.2 Undo of a function's delete, the registry changed while it runs (${how}): the label goes to the one that had it, with what it has then (F2)`, async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
   await delGarage(page, label, null, true);
@@ -11496,7 +11331,6 @@ for (const how of ['swap', 'add']) test(`0.37.2 Undo of a function's delete, the
   await ctx.close();
 });
 test('0.37.2 a check saved on another board while Redo runs is kept, and the function only leaves the list (F3)', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
   await delGarage(page, label, null, false);
@@ -11525,7 +11359,6 @@ test('0.37.2 a check saved on another board while Redo runs is kept, and the fun
   await ctx.close();
 });
 test('0.37.2 Redo of a function\'s delete whose label delete got no answer: read back, done (F4)', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
   await delGarage(page, label, null, true);
@@ -11545,7 +11378,6 @@ test('0.37.2 Redo of a function\'s delete whose label delete got no answer: read
 // (0.37.2) a real Home Assistant's CI: the studio opened again while the last save was still labelling its helper; that
 // save then took the person off the new one (its page went back to the board)
 test('0.37.2 Template Studio: a save that ends after the studio was opened again leaves the new one where it is', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const fill = async (name) => {
@@ -11591,7 +11423,6 @@ test('0.37.2 Template Studio: a save that ends after the studio was opened again
 });
 // (0.37.1b5's Put back read-back case is the integration's since 0.38.0: tests/backend/test_putback.py)
 test('0.37.1b5 Replace opened before any function: Node-RED is read for the scan', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   await fake.setState('cover.garage_door_new', 'closed', { friendly_name: 'Garage Door New' });
@@ -11612,7 +11443,6 @@ test('0.37.1b5 Replace opened before any function: Node-RED is read for the scan
   await ctx.close();
 });
 test('0.37.1 a third review: a new template helper registered late never gives its label and spec to an older one of its name', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const OLD = 'binary_sensor.boiler';
@@ -11653,7 +11483,6 @@ test('0.37.1 a third review: a new template helper registered late never gives i
 
 // ---- 0.37.1, a third review of the release: writes and their results
 test('0.37.1 a third review: a lost answer to turning some on still turns the rest off, and success is every one as asked', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
   const A = 'automation.garage_left_open', B = 'automation.garage_closed_stop_timer';
@@ -11680,8 +11509,6 @@ test('0.37.1 a third review: a lost answer to turning some on still turns the re
 test('0.37.1 a third review: Replace of only the board\'s own layout is a step of its own, and its Undo is that step', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._full() || null), 5000);
   await repNew(fake);
   const ran = [];
   await page.exposeFunction('__fbRan', (x) => { ran.push(x); });
@@ -11715,8 +11542,7 @@ test('0.37.1 a fourth review: putting a snapshot back never makes again over one
   const { ctx, page } = await imported(browser);
   page.allowFail = [/config\/automation\/config\//];
   await openFn(page, /garage/i);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
-  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const EDIT = '2003', GONE = '2002';
   const goneCfg = JSON.parse(JSON.stringify(fake.autos[GONE]));
@@ -11779,9 +11605,7 @@ test('0.37.1 a fourth review: putting a snapshot back reads back a config as wri
   page.allowFail = [/config\/automation\/config\//];
   await openFn(page, /garage/i);
   const AID = '2003';
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
   const lid = await el(page, async (b, a) => {
-    b._fbMode = 'full';
     const l = await b._w.registry('label', 'create', { name: 'Fb spare' });
     await b._w.registry('label', 'update', { label_id: l.label_id, name: 'Spare one' });
     const cfg = await b._api('GET', `config/automation/config/${a}`);
@@ -11822,8 +11646,7 @@ test('0.37.1 a third review: putting a snapshot back leaves what another person 
   const { ctx, page } = await imported(browser);
   page.allowFail = [/config\/automation\/config\//];
   await openFn(page, /garage/i);
-  fake.store.mode = 'full';  // (the integration in Full manager, as the board shows it: since 0.38.0 it puts back)
-  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const autos = ['2003', '2002'];
   const was = autos.map((i) => fake.autos[i].alias);
@@ -11884,7 +11707,6 @@ test('0.37.1 a third review: Save over a version someone else saved over since i
 test('0.37.1 a third review: Replace says what it couldn\'t look through: a scene\'s config, the list of dashboards', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   page.allowFail = [/config\/scene\/config/, /lovelace\/dashboards\/list/];
-  await setMode(page, 'full');
   await repNew(fake);
   // a scene made in the editor, whose config read fails; and the list of dashboards refused
   await fake.setState('scene.fb_evening', 'unknown', { friendly_name: 'Evening', id: 'fbscene1', entity_id: ['cover.garage_door'] });
@@ -12121,11 +11943,6 @@ test('0.38.0 Home health: Parked and kept lists every function\'s parked pieces 
   await fbq(page, '.page .hhpanel:not([hidden]) [data-act="kept-drop-go"]').click({ timeout: 3000 }).catch(() => null);
   await toastSaid(page, /The copy of Extra script was thrown away/, 5000);
   check('0.38.0 ... and then the copy is gone, and the list says no copies are kept', !(fake.kept || []).length && /No copies are kept/.test(await fbq(page, '.page .hhpanel:not([hidden])').innerText()));
-  // Organize only: a parked piece can be put back (a label), not deleted
-  await setMode(page, 'organise');
-  await el(page, (b) => b._hhDraw());
-  check('0.38.0 Organize only: Put it back is there (it is a label), Delete is off', (await pkRows('.page .hhpanel:not([hidden])'))[0].acts.join() === 'park-back,park-del(off)', await pkRows('.page .hhpanel:not([hidden])'));
-  await setMode(page, 'full');
   // Home: counted as something to look at, and not offered a function
   await el(page, (b) => { b._hhSum = null; b._loose = null; b._showPage({ page: 'home', parts: [] }); });
   const homeSays = await until(() => el(page, (b) => { const t = [...b._$.page.querySelectorAll('.hlks .hlk')].map((x) => x.textContent); return t.some((x) => /parked/.test(x)) ? t : null; }), 20000).catch(() => null);
@@ -12377,8 +12194,7 @@ test('0.38.0 Make active: a device the version\'s steps use that is gone is name
 test('0.38.0 Put back by the integration: its plan drawn, only the ticked steps sent with their fingerprints, a change since shown again', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  fake.store.mode = 'full';
-  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'Before' }); });
   const id = fake.snaps[fake.snaps.length - 1].meta.id;
   const AID = Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')), was = fake.autos[AID].alias;
   await el(page, async (b, aid) => {
@@ -12417,7 +12233,6 @@ test('0.38.0 Put back by the integration: its plan drawn, only the ticked steps 
 // integration from the copies it kept, and get their function's label and category back under the ids those are made
 // again with (Undo sends them along); Redo deletes them again, a copy kept each time
 test('0.38.0 a function deleted with its items, undone: each item made again from its copy, with the label and category made again', async ({ browser, fake }) => {
-  fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const A = 'automation.fb_gate', AID = 'fbfb_gate';
@@ -12512,7 +12327,6 @@ test('0.38.0rc5 a version isn\'t saved or renamed to a name another version of t
 
 test('0.38.0rc13 a version saved without its blueprint: the review says it would no longer be made from it', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const BP = 'automation.backyard_motion_light', lid = await openFn(page, /garage/i);
   await fake.ws({ type: 'config/entity_registry/update', entity_id: BP, labels: [lid] });
   const v = await fake.ws({ type: 'functions_board/version_save', label: lid, name: 'Old', desc: '' });
@@ -12580,7 +12394,6 @@ test('0.38.0rc9 an Undo of Pause while another holds the pause leaves them off',
 
 test('0.38.0rc14 a paused function isn\'t hidden from the board: said, with who holds it; resumed, it is', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   await fake.hold(garage, 'maintenance', true);
   await until(() => el(page, (b, l) => b._pauseOf(l).holds.length || null, garage), 8000).catch(() => null);

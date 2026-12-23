@@ -224,7 +224,7 @@ Copy `custom_components/functions_board` into the `custom_components` folder of 
 
 ### Options
 
-**Settings → Devices & services → Functions Board → Configure** chooses what the board may change (**Organize only** or **Full manager**), whether the board is available as a dashboard card, and whether each function is a device with entities in Home Assistant (on to start).
+**Settings → Devices & services → Functions Board → Configure** chooses whether the board is available as a dashboard card, and what happens to the board's own data if you delete the integration.
 
 ### First run
 
@@ -234,22 +234,23 @@ The page opens on a short welcome. **Import from my setup** lists the systems it
 
 ## What it changes in your Home Assistant
 
-The integration starts in **Organize only** mode. Creating a function creates a label (and, when importing, files
-pieces with no category under one with the function's name); adding or removing a piece adds or removes that label;
-the **Labels** tool adds or takes off a label, merges one label into another and deletes a label nothing has;
-**Pause** turns the function's automations off and on (and **Turn off** does it for one quiet automation). It never
-edits or deletes automations, scripts, helpers or devices. It raises a Repair when a function's automations or scripts use something
-that's gone. Each function is a device of the integration's own, with entities; Pause on it pauses as the board does.
+It changes nothing by itself. What you ask for, it does through Home Assistant's own APIs, after showing you what will
+change, and **Undo** takes it back (except tests run for real and deleting a helper that an integration set up):
 
-**Full manager**, an option in the integration's settings, also lets the board delete things, edit the wiring, run
-tests that change your home for real, make a saved version active, and save what the Edit panel, the notification builder,
-Template Studio and the recipes make (Edit's **Make this a setting** makes a helper the automation reads, and sets its value
-when you change it), always through Home Assistant's own APIs. Every change is shown before it happens, and **Undo** takes it back,
-except tests and deleting a helper that an integration set up.
+- creating a function creates a label (and, when importing, files pieces with no category under one with the function's
+  name); adding or removing a piece adds or removes that label; the **Labels** tool adds or takes off a label, merges
+  one label into another and deletes a label nothing has;
+- **Pause** turns the function's automations off and on (and **Turn off** does it for one quiet automation);
+- it can delete things, edit the wiring, run tests that change your home for real, make a saved version active, and save
+  what the Edit panel, the notification builder, Template Studio and the recipes make (Edit's **Make this a setting**
+  makes a helper the automation reads, and sets its value when you change it).
+
+On its own it raises a Repair when a function's automations or scripts use something that's gone, and makes a device for
+each function, with entities; Pause on it pauses as the board does.
 
 Before the board changes anything, it keeps a **snapshot** of what it can change (automations, scripts, scenes and helpers made in the UI, labels, categories and its own data), which **Snapshots** in the left column can put back, changing only what you tick.
 
-In either mode, the sandbox, History, Why?, the problems check and Home health only read. Deleting the integration
+The sandbox, History, Why?, the problems check and Home health only read. Deleting the integration
 keeps the board's own data (its functions, layouts, checks, versions and snapshots) unless its settings say to delete it
 too ([removing it](docs/what-it-changes.md#removing-the-integration)). The full list:
 [what it changes, and privacy](docs/what-it-changes.md).

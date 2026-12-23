@@ -401,8 +401,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.version > 1:
         return False
     if entry.minor_version < 2:
-        hass.config_entries.async_update_entry(entry, options={k: v for k, v in entry.options.items() if k not in GONE_OPTIONS}, minor_version=2)
-        hass.data[DATA_KEY].gateway.own_entity_drop("sensor", f"{BOARD_DEVICE}_mode")
+        gateway = hass.data[DATA_KEY].gateway
+        gateway.own_entry_move(entry, {k: v for k, v in entry.options.items() if k not in GONE_OPTIONS}, 2)
+        gateway.own_entity_drop("sensor", f"{BOARD_DEVICE}_mode")
     return True
 
 

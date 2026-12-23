@@ -457,8 +457,7 @@ export const replacePart = {
 
       // the one primary: Replace in N places, off with its reason until there's something to replace
       const go = m.querySelector('[data-act="rep-apply"]'), why = m.querySelector('#fbdlgwhy'), count = this._repSelectedCount();
-      const reason = !this._full() ? T('full_manager_only_switch_it')
-        : r.busy ? T('rep_why_busy') : r.scanning ? T('rep_scanning') : !this._repReady() ? T('rep_why_pick')
+      const reason = r.busy ? T('rep_why_busy') : r.scanning ? T('rep_scanning') : !this._repReady() ? T('rep_why_pick')
           : !r.plan ? T('rep_scanning') : !count ? (r.plan.items.length ? T('rep_why_none_ticked') : T('rep_none_found')) : '';
       if (go) {
         go.disabled = !!reason;
@@ -831,7 +830,7 @@ export const replacePart = {
 
     async _repApply() {
       const r = this._rep;
-      if (!r || !r.plan || !this._full() || r.busy) return;
+      if (!r || !r.plan || r.busy) return;
       const p = r.plan;
       const chosen = p.items.filter((x) => !r.skip.has(x.id));
       // (0.37.1b5) in part, the old one keeps its labels (as the count and the switch say): those aren't work to do

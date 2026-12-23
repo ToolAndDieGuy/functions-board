@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, dialog, dialogFoot, dialogOpen, errText, esc, FULL_ONLY_TEST, helpBtn, NO_MONITOR, OUTCOME, P, parseLoose, scalar, shorten, T, TARGET_KEYS, TEST_WARN, TGT_RE, toList, TPL_RE, whyStopped, XW } from '../lib/index.js';
+import { btn, clock, clockShort, dialog, dialogFoot, dialogOpen, errText, esc, helpBtn, NO_MONITOR, OUTCOME, P, parseLoose, scalar, shorten, T, TARGET_KEYS, TEST_WARN, TGT_RE, toList, TPL_RE, whyStopped, XW } from '../lib/index.js';
 
 export const toolsPart = {
     /* ======================================================================================================
@@ -62,7 +62,7 @@ export const toolsPart = {
 
     // ---- tests (9.2): a helper changes through its own actions; anything else gets a simulated state (Home
     // Assistant's copy only); an event is fired; an automation or script runs; a notification is sent.
-    // Full manager only. The first test of a session asks first, and every test is written to the logbook.
+    // The first test of a session asks first, and every test is written to the logbook.
     _canTest(n) {
       if (!n || n.kind === 'tool') return false;
       const k = n.key;
@@ -102,7 +102,6 @@ export const toolsPart = {
       return [{ id: 'state', text: T('simulate_a_state'), kind: 'state', fields: [{ name: 'state', type: 'text', label: T('state'), value: st.state, options: this._stateHints(n) }] }];
     },
     async _testDialog(key, toolId) {
-      if (!this._full()) { this._toast(FULL_ONLY_TEST); return; }
       const n = this._model && this._model.nodes.get(key);
       if (!n) { this._toast(T('what_this_test_changes_isn')); return; }
       const specs = await this._testSpecs(n);
@@ -266,7 +265,6 @@ export const toolsPart = {
     },
     async _doTest(test) {
       if (this._sbxOn()) return this._sbxTest(test);
-      if (!this._full()) { this._toast(FULL_ONLY_TEST); return false; }
       let err = null;
       try { await this._execTest(test); } catch (e) { err = errText(e); }
       this._logTest(test, err);
@@ -311,7 +309,7 @@ export const toolsPart = {
       this._layoutStep(label, before, T('remove_a_box'));
     },
     // (0.37.0) Under the Sandbox lens a test button acts on the sandbox, at once: nothing there changes the home, so it
-    // needs no Full manager and no question. Anywhere else it asks first, every time: try it there, or run it for real.
+    // needs no question. Anywhere else it asks first, every time: try it there, or run it for real.
     async _toolRun(id) {
       const t = this._toolById(id);
       if (!t || t.type !== 'inject') return;
@@ -325,12 +323,12 @@ export const toolsPart = {
     // a test button pressed outside the sandbox: what it would do, and the two ways to do it
     _confirmTest(test) {
       this._pendingTest = test;
-      const m = this._$.modal, full = this._full();
+      const m = this._$.modal;
       m.hidden = false;
       m.innerHTML = dialog({ help: 'testing#tests', icon: 'mdi:test-tube', title: T('test_how_title'), lead: esc(this._describeTest(test)),
         body: `<div class="okbox"><ha-icon icon="mdi:flask-outline"></ha-icon><span>${T('test_how_try')}</span></div>`
-          + `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}${full ? '' : ' ' + esc(FULL_ONLY_TEST) + '.'}</span></div>`,
-        foot: dialogFoot({ left: [btn({ kind: 'danger', act: 'test-confirm', text: T('test_for_real'), disabled: !full, title: full ? undefined : FULL_ONLY_TEST })], primary: { act: 'test-sbx', text: T('test_try') } }) });
+          + `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div>`,
+        foot: dialogFoot({ left: [btn({ kind: 'danger', act: 'test-confirm', text: T('test_for_real') })], primary: { act: 'test-sbx', text: T('test_try') } }) });
     },
     _toolHTML(n) {
       const t = n.tool, pos = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px`;

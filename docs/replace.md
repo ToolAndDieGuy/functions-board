@@ -19,7 +19,7 @@ and Undo puts it all back. [All the documentation](README.md).
 - **Replace…** on a [problem](problems.md#the-problems-list) about something broken or gone (filled in too).
 
 Replace is a page (its address ends `/-/replace`). It reads in the order of the job, top to bottom. It only reads until
-you press **Replace**, and replacing needs Full manager. What you've picked stays while the page shows; leaving the page
+you press **Replace**. What you've picked stays while the page shows; leaving the page
 (Home, a function, the browser's Back) lets go of it, and nothing was changed. When a replacement is done you're back on
 the function's board, or on Home if none was open.
 
@@ -98,7 +98,7 @@ make again only what is still as they left it.
 
 ## Replacing
 
-**Replace in N places** (Full manager) changes them through Home Assistant's own APIs, then says how many items it
+**Replace in N places** changes them through Home Assistant's own APIs, then says how many items it
 updated (and which failed, if any). Until there's something to replace, the button is off and says why ("Pick both to
 see what changes", "Tick at least one place").
 

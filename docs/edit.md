@@ -42,7 +42,7 @@ Edit was called Tune before 0.37.0. What was **Edit** then (Home Assistant's edi
   each other part's main values. It is the **Edit** tab of [the function's own panel](board.md#the-functions-own-panel),
   beside Problems and Checks.
 
-Edit opens in the drawer beside the board (a sheet on a phone). It works in either mode, but saving needs Full manager.
+Edit opens in the drawer beside the board (a sheet on a phone).
 **Open in Home Assistant**, at the top of a box's panel, is Home Assistant's own editor for the whole automation.
 
 ## What Edit shows
@@ -180,7 +180,7 @@ An automation made from a blueprint has no steps of its own to change: they are 
 - its **inputs**, each under the blueprint's own name with Home Assistant's own picker for it;
 - **What it does**: the blueprint filled in with the inputs as they are now, by Home Assistant itself, as the same
   sentences any automation reads as. Change an input and it is read again a moment later. It is shown, not changed;
-- **Take control…** (Full manager): makes it an automation of its own. It asks first. The steps shown are saved into
+- **Take control…**: makes it an automation of its own. It asks first. The steps shown are saved into
   the automation (your unsaved input changes included), its name and description stay, and it is no longer tied to
   the blueprint, so a later change to the blueprint won't reach it. Then every step can be changed here. It is what
   **Take control** in Home Assistant's own editor does, with one difference: the toolbar's **Undo** puts the blueprint
@@ -279,7 +279,7 @@ the same without the board.
 ## Make this a setting
 
 A value written into an automation can only be changed by editing the automation. **Make … a setting** (in
-[its step's menu](#a-steps-menu), or the knob beside a linked value; Full manager) moves it into a **helper** of its own that the automation reads, so you can change it
+[its step's menu](#a-steps-menu), or the knob beside a linked value) moves it into a **helper** of its own that the automation reads, so you can change it
 from Edit, a dashboard, a voice assistant or another automation, without editing the automation.
 
 It's offered only where Home Assistant can read a helper:
@@ -342,7 +342,7 @@ back to Edit, with your changes as you left them.
 
 ## Save
 
-**Save** (Full manager) writes only what you changed. Every other step and key is saved exactly as it was read,
+**Save** writes only what you changed. Every other step and key is saved exactly as it was read,
 including ones the board doesn't know about, and an unedited config would save byte for byte the same. A step you
 changed in Home Assistant's editor is saved as that editor wrote it.
 

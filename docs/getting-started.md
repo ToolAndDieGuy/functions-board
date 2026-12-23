@@ -5,7 +5,7 @@ From nothing to your first function on a board, in about ten minutes. [All the d
 - [What you need](#what-you-need)
 - [Install](#install)
 - [Add the integration](#add-the-integration)
-- [What the board may change: Organize only and Full manager](#what-the-board-may-change-organize-only-and-full-manager)
+- [What the board may change](#what-the-board-may-change)
 - [First run: import what you already have](#first-run-import-what-you-already-have)
 - [Or start a function by hand](#or-start-a-function-by-hand)
 - [A five-minute tour](#a-five-minute-tour)
@@ -48,33 +48,22 @@ Select **Set up** in the Marketplace, or go to **Settings → Devices & services
 There is only ever one Functions Board in a Home Assistant: its functions and layouts are shared by every
 administrator.
 
-## What the board may change: Organize only and Full manager
+## What the board may change
 
-The integration starts in **Organize only**. You choose under **Settings → Devices & services → Functions Board →
-Configure**, in **What the board may change**:
+Looking changes nothing: the board, History, the sandbox, Problems, Home health, Where used, and saving and comparing
+versions only read. (The integration's own pieces aside: a device for each function, which it makes by itself.)
 
-| | Organize only | Full manager |
-|---|---|---|
-| Show functions, follow chains, debug, the sandbox, Problems, Home health, Where used, Versions (saving and comparing) | yes | yes |
-| Make functions (a label each) and add or take out pieces (adding or removing that label) | yes | yes |
-| File pieces under a category when importing | yes | yes |
-| **Pause** and **Resume** a function's automations; **Turn off** a quiet automation | yes | yes |
-| Open Home Assistant's own editors to make and edit automations, scripts and helpers | yes | yes |
-| Save from the board's own tools: Edit, the arrow editor, the notification builder, Template Studio, recipes | no | yes |
-| Delete automations, scripts, helpers, scenes and functions | no | yes |
-| Run tests that change your home for real | no | yes |
-| Make a saved version active, put a snapshot back, Replace an entity or device | no | yes |
+What you ask it to change, it changes through Home Assistant's own APIs, the same ones its editors use:
 
-In Organize only, the buttons that need Full manager are there but off, and pointing at one says why. The
-**Organize only: change** link at the foot of the function list explains the difference and opens the options.
+- it shows what will change first, and asks before it deletes anything;
+- before the first change of a session it keeps a [snapshot](snapshots.md) of everything it can change, to put back;
+- **Undo** takes a change back, except tests run for real and deleting a helper an integration set up;
+- what it deletes, it keeps a copy of ([Parked and kept](home-health.md#parked-and-kept)).
 
-Full manager writes only through Home Assistant's own APIs, the same ones its editors use, and shows every change
-before it happens. Everything except tests and deleting a helper an integration set up can be undone, and before the
-first change of a session the board keeps a [snapshot](snapshots.md) of everything it can change. Saving an
-automation or script config rewrites `automations.yaml` or `scripts.yaml` the way Home Assistant's own editor does,
-so YAML comments in those files are lost.
+Saving an automation or script config rewrites `automations.yaml` or `scripts.yaml` the way Home Assistant's own editor
+does, so YAML comments in those files are lost. YAML you keep in files of your own is only read.
 
-The full list, mode by mode: [What it changes, and privacy](what-it-changes.md).
+The full list: [What it changes, and privacy](what-it-changes.md).
 
 The same options screen has **Make the Functions card available on dashboards**, for using the board as a card
 ([the dashboard card](board.md#as-a-dashboard-card)).

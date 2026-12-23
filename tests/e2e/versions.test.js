@@ -1,5 +1,5 @@
 // Versions (0.8.0) on the test Home Assistant's garage: save a version, change things, see the difference in a
-// version's tab, try it in the sandbox, restore it (Full manager) with what was added since turned off or deleted,
+// version's tab, try it in the sandbox, restore it with what was added since turned off or deleted,
 // and a replaced device offered a replacement.  node tests/e2e/versions.test.js
 const { BASE, session, ws, svc, fbq, board, ready, until, suite, openFn, reset, importAll } = require('./lib');
 const { test } = require('./fixtures');
@@ -8,12 +8,6 @@ const el = (page, fn, arg) => board(page).evaluate(fn, arg);
 const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b), [method, p, body]);
 const LEFT = 'automation.garage_left_open', LEFT_ID = '2002';
 
-async function setMode(page, mode) {
-  const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
-  const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-  await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode, card: false });
-  await until(() => el(page, (b, m) => b._fbMode === m, mode), 8000);
-}
 const vlist = (page) => el(page, (b) => [...b._$.drawer.querySelectorAll('.vlist .vrow:not(.cur)')].map((r) => ({ id: r.dataset.id, name: r.querySelector('.vh b').textContent, on: r.classList.contains('on'), restore: (r.querySelector('[data-act="ver-restore"]') || { disabled: true }).disabled === false })));
 const settled = (page) => until(() => el(page, (b) => (b._model && !b._$.loading.hidden === false) || null), 15000);
 
@@ -55,7 +49,6 @@ test('versions', async ({ browser }) => {
   check('the snapshot holds the configs, the helper\'s settings, the members and the layout', snap.items[LEFT].cfg.alias === original.alias && snap.items[LEFT].id === LEFT_ID && !snap.items[LEFT].yaml
     && snap.items[hEnt].cfg.name === 'Garage test switch' && snap.members.includes(LEFT) && snap.items['input_boolean.garage_auto_close'].yaml === true && !!snap.layout, Object.keys(snap.items));
   check('0.38.0 ... read by the integration itself: which automations are on, and what the registry keeps of each piece', snap.fmt === 2 && snap.items[LEFT].on === true && !!snap.items[LEFT].reg && Array.isArray(snap.items[LEFT].reg.labels) && !snap.items[LEFT].reg.labels.includes(label), { fmt: snap.fmt, it: snap.items[LEFT] && Object.keys(snap.items[LEFT]) });
-  check('organise only: Restore is offered only in Full manager', !L[0].restore);
 
   // change things in Home Assistant: an automation's config, the helper's name, and a new automation in the function
   await api(page, 'POST', `config/automation/config/${LEFT_ID}`, Object.assign({}, original, { alias: 'Garage: left open (edited)' }));
@@ -106,7 +99,7 @@ test('versions', async ({ browser }) => {
   await until(() => el(page, (b) => (!b._ver && b._model) || null), 10000);
   check('the Now tab goes back to what\'s there now', await el(page, (b) => !b._$.board.classList.contains('vview') && !location.search));
 
-  // make it active (Full manager): the integration does it, and what the version doesn't have is parked
+  // make it active: the integration does it, and what the version doesn't have is parked
   const ADDED = 'automation.garage_added_later';
   const regOf = async (id) => (await ws(page, { type: 'config/entity_registry/list' })).find((e) => e.entity_id === id) || null;
   const stateOf = (id) => page.evaluate((k) => (document.querySelector('home-assistant').hass.states[k] || {}).state || null, id);
@@ -122,7 +115,6 @@ test('versions', async ({ browser }) => {
     await until(() => el(page, (b) => b._$.modal.hidden || null), 30000);
     return text;
   };
-  await setMode(page, 'full');
   await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   let picks = null;
   const dlg = await makeActive(vid, async () => { picks = await el(page, (b, k) => { const sel = b._$.modal.querySelector(`select.vextra[data-k="${k}"]`); return sel ? { values: [...sel.options].map((o) => o.value), picked: sel.value } : null; }, ADDED); });
@@ -242,7 +234,6 @@ test('versions', async ({ browser }) => {
   for (const k of (await ws(page, { type: 'functions_board/kept' })).kept) await ws(page, { type: 'functions_board/kept_drop', kept_id: k.id }).catch(() => {});
   // (the function's parking label is Home Assistant's: taken away again, so the next suite starts without it)
   await ws(page, { type: 'config/label_registry/delete', label_id: parked[0].parking }).catch(() => {});
-  await setMode(page, 'organise');
   check('no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -258,7 +249,6 @@ test('0.11.3 going back to a good version', async ({ browser }) => {
   await page.goto(BASE + '/functions');
   await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   await openFn(page, /garage/i);
-  await setMode(page, 'full');
   const label = await el(page, (b) => b._data.ui.current);
   const original = await api(page, 'GET', `config/automation/config/${LEFT_ID}`);
   await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
@@ -294,7 +284,6 @@ test('0.11.3 going back to a good version', async ({ browser }) => {
   check('0.11.3 ... and the throwaway is still there as it was saved', L.some((x) => x.id === bad.id) && kept.alias === 'Garage: left open (broken)' && (kept.actions || []).length === 0, kept);
   await api(page, 'POST', `config/automation/config/${LEFT_ID}`, original);
   await ws(page, { type: 'functions_board/version_delete', label });
-  await setMode(page, 'organise');
   check('no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -312,7 +301,6 @@ test('0.38.0rc13 a version of a blueprint automation', async ({ browser }) => {
   await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   await openFn(page, /garage/i);
   const label = await el(page, (b) => b._data.ui.current), BP = 'automation.backyard_motion_light', path = 'config/automation/config/4001';
-  await setMode(page, 'full');
   await ws(page, { type: 'config/entity_registry/update', entity_id: BP, labels: [label] });
   const original = await api(page, 'GET', path);
   const inOrder = (x) => JSON.stringify([x.use_blueprint.path, Object.entries(x.use_blueprint.input).sort()]), sameBp = (c) => !!c.use_blueprint && inOrder(c) === inOrder(original);
@@ -329,7 +317,6 @@ test('0.38.0rc13 a version of a blueprint automation', async ({ browser }) => {
   check('0.38.0rc13 real HA: Home health doesn\'t call the blueprint it is made from unused', orph != null && !/Motion-activated Light/.test(orph), orph);
   await api(page, 'POST', path, original);
   await ws(page, { type: 'functions_board/version_delete', label });
-  await setMode(page, 'organise');
   check('0.38.0rc13 real HA, a blueprint automation: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

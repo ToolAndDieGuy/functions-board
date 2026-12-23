@@ -28,8 +28,7 @@ The toolbar's **Add** menu (**Add to this function**):
 - **Existing automations, scripts, helpers…**: see [below](#adding-what-you-already-have).
 - **From a recipe…**: something built from what you pick ([Recipes](#recipes)).
 
-These work in either mode: Home Assistant's own editors do the saving, so even in Organize only you can make new
-automations, scripts and helpers from the board. If the function was made with **Also file new automations, scripts
+Home Assistant's own editors do the saving. If the function was made with **Also file new automations, scripts
 and helpers under a category**, they're filed under its category too.
 
 ## Adding what you already have
@@ -65,7 +64,7 @@ heading has **Open in a new tab** for more room. In the Home Assistant app on a 
 and Back returns to the board.
 
 **Undo for the editor.** When you open an automation, script or scene made in the UI from the board, the board keeps
-how it was. In Full manager, everything you save in that editor session becomes **one step** in the board's Undo: undo
+how it was. Everything you save in that editor session becomes **one step** in the board's Undo: undo
 it and the item goes back to how it was when you opened it. Saves in the same session grow the step; saving it back to
 exactly how it was drops the step. This works wherever the editor is (the drawer, a new tab, the phone app), and the
 board tells its own saves apart from yours. Items in YAML aren't watched: they're changed in their files.
@@ -75,7 +74,7 @@ making the editor wait.
 
 ## Drawing an arrow
 
-In **Full manager**, you can add a trigger, a condition, an action or a script call by drawing it:
+You can add a trigger, a condition, an action or a script call by drawing it:
 
 1. Select an automation or script. A handle appears on its right edge (bottom edge, top to bottom).
 2. Drag from the handle onto another box. Or use **More → Connect** and then click the other box (**Esc** cancels).
@@ -99,7 +98,7 @@ changed this way.
 
 ## Removing an arrow
 
-Click an arrow, then **Remove…** on its bar (Full manager). The dialog lists what the config says about the other box
+Click an arrow, then **Remove…** on its bar. The dialog lists what the config says about the other box
 (**What {automation}'s config says about {entity}**): each trigger, condition, target or call that makes the arrow.
 Tick what to remove; it shows the change, and saves it the way Home Assistant's editor would. Undo puts it back.
 
@@ -128,7 +127,7 @@ has the most used ones; **Browse all recipes…** opens the gallery, by what eac
 - **Template helpers**: every goal in [Template Studio](template-studio.md).
 
 Every recipe has **Try it in the sandbox before saving**, which runs what it would make in the function's
-[sandbox](sandbox.md), unsaved. Saving needs Full manager: it's written through Home Assistant's own APIs, added to the
+[sandbox](sandbox.md), unsaved. Saved, it's written through Home Assistant's own APIs, added to the
 function, and is one Undo step.
 
 A recipe's automation or script says in its description that a recipe made it. **Edit** on its box opens the recipe
@@ -155,15 +154,15 @@ from any automation or script; nothing of the board runs it.
 - **Try in sandbox** runs it in the sandbox before or after saving; its buttons can be pressed there, and nothing is
   sent.
 
-Saving (Full manager) writes the script through Home Assistant's own config API and adds it to the function. Saving
+Saving writes the script through Home Assistant's own config API and adds it to the function. Saving
 again writes over the same script; Undo puts it back as it was, or deletes it if it was new. Its description ends by
 saying the builder made it, and **Edit** on its box opens the builder again until it's edited by hand.
 
 ## Pause and Resume
 
 **Pause** in the toolbar turns off every automation in the function that's on now, stops their runs, and holds the
-function off until you **Resume**: what was on comes back on, and one you had off on purpose stays off. It works in
-either mode, and Undo takes it back.
+function off until you **Resume**: what was on comes back on, and one you had off on purpose stays off. Undo takes
+it back.
 
 The button goes by where the function's automations stand against something defined:
 
@@ -213,8 +212,6 @@ automations, and Pause would).
 Undo takes it back.
 
 ## Deleting
-
-In **Full manager**:
 
 - **More → Delete** on an automation, script, scene or helper deletes it from Home Assistant. The dialog lists what
   uses it first, grouped by function ("These use it, and will refer to something that's gone").

@@ -689,7 +689,7 @@ export class Recorder {
     let result, err = null;
     try { result = await this.w.service(domain, service, data, target); } catch (e) { err = e; }
     // a refusal before anything was sent (the mode, no snapshot) changed nothing: no need to look
-    const sent = !err || unsure(err) || !['not_allowed', 'no_snapshot'].includes(err.code);
+    const sent = !err || unsure(err) || !['not_set_up', 'no_snapshot'].includes(err.code);
     for (let waited = 0; sent && waited < SWITCH_WAIT_MS && !ids.every((id) => stateOf(id) === to); waited += SWITCH_LOOK_MS) await this.pause(SWITCH_LOOK_MS);
     const switched = ids.filter((id) => was[id] !== to && stateOf(id) === to), not = ids.filter((id) => stateOf(id) !== to);
     this.switches.push({ to, switched, not, error: err });

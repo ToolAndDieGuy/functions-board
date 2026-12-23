@@ -72,7 +72,7 @@ export const listPart = {
         // (0.38.0rc9) the project's blueprints, to read, save and import
         + nv('data-act="bp-open"', 'mdi:file-document-multiple-outline', T('bp_title'), T('bp_nav_t'), '', on('blueprints'))
         + `</nav><div class="lhead"><span>${T('functions')}</span><span><button data-act="newfn" title="${T('new_empty_function')}"><ha-icon icon="mdi:plus"></ha-icon></button></span></div>`
-        + `<div class="lfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="find" placeholder="${T('find_an_automation_helper_device')}" value="${esc(this._findQ || '')}" aria-label="${T('find_anything')}">${this._findQ ? `<button class="ib" data-act="find-x" title="${T('clear')}"><ha-icon icon="mdi:close"></ha-icon></button>` : ''}</div><div class="fns">${this._findQ ? this._findHTML() : items || `<div class="muted pad">${T('no_functions_yet_press_import')}</div>`}</div><div class="lfoot"><button class="lbtn" data-act="about" title="${T('about_and_what_the_board')}"><ha-icon icon="mdi:lifebuoy"></ha-icon><span class="lbt">${T('help_diag')}</span></button><div class="ver"><span>${T('functions_board_v', { version: VERSION })}</span>${this._full() ? `<span class="modetxt">${T('mode_full')}</span>` : `<button class="lnk" data-act="mode-info">${T('mode_organise')}: ${T('mode_change')}</button>`}</div></div>`);
+        + `<div class="lfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="find" placeholder="${T('find_an_automation_helper_device')}" value="${esc(this._findQ || '')}" aria-label="${T('find_anything')}">${this._findQ ? `<button class="ib" data-act="find-x" title="${T('clear')}"><ha-icon icon="mdi:close"></ha-icon></button>` : ''}</div><div class="fns">${this._findQ ? this._findHTML() : items || `<div class="muted pad">${T('no_functions_yet_press_import')}</div>`}</div><div class="lfoot"><button class="lbtn" data-act="about" title="${T('about_and_what_the_board')}"><ha-icon icon="mdi:lifebuoy"></ha-icon><span class="lbt">${T('help_diag')}</span></button><div class="ver"><span>${T('functions_board_v', { version: VERSION })}</span></div></div>`);
       this._pageRefresh();
       if (typing) { const f = this._$.list.querySelector('.find'); if (f) { f.focus(); f.setSelectionRange(caret, caret); } }
     },
@@ -122,13 +122,12 @@ export const listPart = {
     /* ---------- hide and delete (8.2): kept visibly apart, each with its own words ---------- */
     _fnMenu(btn, label) {
       if (this._menuEl && this._menuAnchor === btn) { this._closeMenu(); return; }
-      const full = this._full(), off = T('full_manager_only_switch_it');
       this._menu(btn, [
         { act: 'fnm-edit', data: { label }, icon: 'mdi:pencil-outline', text: T('edit_name_icon_colour') },
         { act: 'fnm-hide', data: { label }, icon: 'mdi:eye-off-outline', text: T('hide_from_board'), title: T('the_label_everything_in_it') },
         { sep: true },
-        { act: 'fnm-del', data: { label }, icon: 'mdi:label-off-outline', text: T('delete_function_2'), disabled: !full, title: full ? T('deletes_the_label_and_the') : off },
-        { act: 'fnm-delall', data: { label }, icon: 'mdi:delete-outline', text: T('delete_function_and_its_items'), disabled: !full, title: full ? T('also_deletes_its_automations_scripts') : off },
+        { act: 'fnm-del', data: { label }, icon: 'mdi:label-off-outline', text: T('delete_function_2'), title: T('deletes_the_label_and_the') },
+        { act: 'fnm-delall', data: { label }, icon: 'mdi:delete-outline', text: T('delete_function_and_its_items'), title: T('also_deletes_its_automations_scripts') },
       ], this._fnName(label));
     },
 

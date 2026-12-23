@@ -13,9 +13,6 @@ blueprint:
     why). The pause is held as this automation's own: coming home never ends a pause a person or another
     automation (a maintenance switch, say) still holds, and while one does, what a home version turns on waits
     for its Resume. Run the automation by hand to apply whichever set fits now.
-
-    Full manager mode is needed to make versions active (unless only on and off are turned); pausing works in
-    either mode.
   domain: automation
   source_url: https://github.com/ToolAndDieGuy/functions-board/blob/main/blueprints/automation/functions_board/home_away.yaml
   input:

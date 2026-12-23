@@ -22,12 +22,6 @@ const CLOSED = 'automation.garage_closed_stop_timer', CLOSE = 'script.close_gara
 
 const el = (page, fn, arg) => board(page).evaluate(fn, arg);
 const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b), [method, p, body]);
-async function setMode(page, mode) {
-  const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
-  const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-  await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode, card: false });
-  await until(() => el(page, (b, m) => b._fbMode === m, mode), 8000);
-}
 // the door closed, the timer idle and auto-close off
 async function rest(page) {
   await svc(page, 'cover', 'close_cover', {}, { entity_id: DOOR });
@@ -99,7 +93,6 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await until(async () => (await el(page, (b) => !(b._mgr && b._mgr.busy) && (b._data.functions || []).length)), 15000);
   await page.waitForTimeout(800);
   await el(page, (b) => { if (b._page) b._leavePage(); });
-  await setMode(page, 'full');
 
   // (0.37.0) Home, once its look at the whole home is there, and Home health's page
   try {
@@ -501,10 +494,9 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     await fbq(page, '.nodes .node').first().waitFor({ timeout: 15000 });
   }
 
-  // put the garage back at rest, and the integration in its default mode
+  // put the garage back at rest
   await list(page, true);
   await rest(page);
-  await setMode(page, 'organise');
   if (page.logs.length) console.log('logs', JSON.stringify(page.logs));
   await ctx.close();
   await browser.close();

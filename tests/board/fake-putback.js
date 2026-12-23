@@ -48,7 +48,6 @@ class PutBack {
   }
   async apply(sid, ticks) {
     const f = this.f;
-    if (f.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this');
     const steps = await this.plan(sid), byKey = new Map(steps.map((s) => [s.key, s])), stale = [];
     Object.entries(ticks || {}).forEach(([k, sig]) => { const s = byKey.get(k); if (!s || s.how === 'manual' || sigOf(s) !== sig) stale.push(s ? s.name : k); });
     if (stale.length) return { stale, steps: this.public(steps) };

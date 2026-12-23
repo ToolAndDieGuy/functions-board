@@ -38,9 +38,9 @@ row to open the function; the one open is highlighted.
   - **Hide from board**: takes the function off the list. Its label, everything in it and its layout stay; [Sort into
     functions](import.md) → **Labels** brings it back, and Undo does too. A paused function can't be hidden: resume it
     first.
-  - **Delete function…** (Full manager): deletes the label and the layout; the items stay where they are, without the
+  - **Delete function…**: deletes the label and the layout; the items stay where they are, without the
     label.
-  - **Delete function and its items…** (Full manager): also deletes its automations, scripts and helpers, after
+  - **Delete function and its items…**: also deletes its automations, scripts and helpers, after
     showing exactly what goes and what is kept because something else uses it ([Before you
     delete](where-used.md#before-you-delete)).
 
@@ -48,8 +48,7 @@ At the foot of the list:
 
 - **Help and diagnostics**: what the board changes, where its data is kept, links to this documentation, and the
   [diagnostics file](troubleshooting.md#the-diagnostics-file).
-- The board's version, and its mode. In Organize only, **Organize only: change** explains the difference and opens
-  the integration's options.
+- The board's version.
 
 ## Finding anything
 
@@ -65,7 +64,6 @@ and in none. Each result says which function it's in, or **In no function yet**:
 
 Above the board: the function's icon and name, then
 
-- **Organize only**, when the board is in that mode (click it for what that means).
 - **The problems chip** (red, "2 problems"): opens the [problems list](problems.md). When some are dismissed, a
   **Dismissed** chip shows how many.
 - **The quiet chip** ("4 quiet"): automations that haven't run in a while ([quiet automations](problems.md#quiet-automations)).
@@ -152,7 +150,7 @@ scene, a helper's settings, or the board's own builder for something a builder m
 
 **Click the board's empty space** (or press **Escape**) to clear the selection; the box's panel closes with it.
 
-In Full manager, a selected automation or script also shows a handle on its right edge (its bottom edge, top to
+A selected automation or script also shows a handle on its right edge (its bottom edge, top to
 bottom): drag it onto another box to [draw an arrow](building.md#drawing-an-arrow).
 
 ## The panel
@@ -166,7 +164,7 @@ At the top, under the box's name, are its actions:
 
 - **Edit**: Home Assistant's own editor (or a helper's settings), in the panel, without leaving the board. For a
   device, **Device**; for a Node-RED flow, **Open in Node-RED**.
-- **Turn off** / **Turn on** (an automation) and **Test** (Full manager), when the box has them.
+- **Turn off** / **Turn on** (an automation) and **Test**, when the box has them.
 - **⋯ More**: everything else that applies to this box ([the More menu](#the-more-menu)).
 
 With the keyboard, **Tab** from the selected box goes to these actions.
@@ -224,7 +222,7 @@ Only what applies to the box you selected is listed, in five groups:
    - **Go to …** / **Go from …**: with [connectors](big-functions.md#connectors) on, the far end of each long arrow.
    - **Details**: the entity's own dialog or settings, as **Edit** opens for an automation.
 2. **Trying it**
-   - **Test** (Full manager): change a helper, simulate a state, fire an event or run it ([Tests](testing.md#tests)).
+   - **Test**: change a helper, simulate a state, fire an event or run it ([Tests](testing.md#tests)).
    - **Watch triggers** / **Stop watching** (an automation): pulse its trigger arrows whenever one would fire,
      without running it ([Watch triggers](debugging.md#watch-triggers)).
    - **Monitor** (an event, a notification button, an MQTT topic): a box listing what arrives
@@ -233,14 +231,14 @@ Only what applies to the box you selected is listed, in five groups:
      with what each said, from the runs Home Assistant still keeps traces of.
 3. **Changing it**
    - **Turn off** / **Turn on** (an automation).
-   - **Connect** (Full manager): draw an arrow from it ([Drawing an arrow](building.md#drawing-an-arrow)).
+   - **Connect**: draw an arrow from it ([Drawing an arrow](building.md#drawing-an-arrow)).
    - **Replace…**: replace it everywhere it's used ([Replace](replace.md)).
 4. **On this board**
    - **Keep in place** / **Let Auto-arrange move it**.
    - **Add to section** / **Take out of section** (with [sections](big-functions.md#sections)).
    - **Remove** (in the function): takes the function's label off it. It stays in Home Assistant and keeps working.
    - **Add to function** (outside or related): puts the function's label on it.
-5. **Delete** (Full manager; automations, scripts, scenes and helpers): deletes it from Home Assistant, after
+5. **Delete** (automations, scripts, scenes and helpers): deletes it from Home Assistant, after
    showing what uses it ([Before you delete](where-used.md#before-you-delete)).
 
 ## Clicking an arrow
@@ -248,7 +246,7 @@ Only what applies to the box you selected is listed, in five groups:
 Click an arrow to select it. A bar names what it stands for, with:
 
 - **Open the editor** (or **Edit {name}**): opens the automation or script it comes from.
-- **Remove…** (Full manager): takes what the arrow stands for out of that config (a trigger, a condition, a target or
+- **Remove…**: takes what the arrow stands for out of that config (a trigger, a condition, a target or
   a script call), showing the YAML change first. Undo puts it back. An arrow from a helper's own settings, or from
   something that isn't an automation or script config, says so instead.
 

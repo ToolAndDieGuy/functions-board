@@ -62,7 +62,7 @@ markup of its own.
    case: "Missing", not "MISSING".
 10. **Empty state.** One sentence in the section's own place saying what will appear and how.
 11. **Toolbar.** Every button keeps its word beside its icon: people learn the board by the words. When the board is
-    short of room the mode chip and the separators go first, then Undo and Redo shorten to their icons (the pair
+    short of room the separators go first, then Undo and Redo shorten to their icons (the pair
     everyone knows). On a phone the toolbar is a bar along the bottom with each word under its icon, as in a tab
     bar, and everything fits without scrolling; Undo and Redo move up beside the function's name (0.24.0, as in a
     phone's editors: the same two buttons, `_placeUndo`), so the bar keeps room for the rest; a button asking "are

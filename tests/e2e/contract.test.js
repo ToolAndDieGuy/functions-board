@@ -53,11 +53,10 @@ function fits(fake, real, at = '') {
   return out;
 }
 
-const refused2 = async (run) => { try { await run(); return null; } catch (e) { return (e && e.code) || (String(e && e.message).match(/"code":"([a-z_]+)"/) || [])[1] || 'threw'; } };
 
 test('the fake answers like the real Home Assistant', async () => {
   await ha.reset();
-  const fake = new FakeHA({ mode: (await ha.ws({ type: 'functions_board/get' })).mode });
+  const fake = new FakeHA();
   const both = async (msg) => [await fake.ws(Object.assign({}, msg)), await ha.ws(msg)];
 
   // the snapshot is of this Home Assistant and this test config
@@ -244,12 +243,6 @@ test('the fake answers like the real Home Assistant', async () => {
     const labelsOf = async (id) => [fake.entities.get(id).labels || [], ((await ha.ws({ type: 'config/entity_registry/get', entity_id: id })) || {}).labels || []];
     const give = async (id, add, remove = []) => { const [lf, lr] = await labelsOf(id); const to = (l) => l.filter((x) => !remove.includes(x) && !add.includes(x)).concat(add); await fake.ws({ type: 'config/entity_registry/update', entity_id: id, labels: to(lf) }); await ha.ws({ type: 'config/entity_registry/update', entity_id: id, labels: to(lr) }); };
     await give(A1, [EFN]); await give(S1, [EFN]);
-    const setMode = async (mode) => {
-      fake.store.mode = mode;
-      const entries = await ha.ws({ type: 'config_entries/get', domain: 'functions_board' });
-      const flow = await ha.rest('POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-      await ha.rest('POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode, card: false });
-    };
     const deep = (f, r, d = 5) => fits(shape(f, d), shape(r, d));
     const [n0f, n0r] = await both({ type: 'functions_board/version_now', label: EFN });
     check('contract: 0.38.0 a function as the engine reads it: the same parts, and each piece with the same fields', !deep(n0f, n0r).length && JSON.stringify(n0f.snapshot.members.slice().sort()) === JSON.stringify(n0r.snapshot.members.slice().sort())
@@ -290,10 +283,7 @@ test('the fake answers like the real Home Assistant', async () => {
     check('contract: 0.38.0 ... every part of the plan the board draws its dialog from is there in both, of the same shape', !deep(plans[0], plans[1]).length && JSON.stringify(Object.keys(plans[0]).sort()) === JSON.stringify(Object.keys(plans[1]).sort())
       && JSON.stringify([plans[0].kinds, plans[0].allowed, plans[0].extra_default, plans[0].auto_n, plans[0].is_active, plans[0].refuse]) === JSON.stringify([plans[1].kinds, plans[1].allowed, plans[1].extra_default, plans[1].auto_n, plans[1].is_active, plans[1].refuse]),
       { fits: deep(plans[0], plans[1]), onlyFake: Object.keys(plans[0]).filter((k) => !(k in plans[1])), onlyReal: Object.keys(plans[1]).filter((k) => !(k in plans[0])), fake: strip(plans[0]), real: strip(plans[1]) });
-    // carried out, in Full manager: what the version doesn't have is parked, the automation is on again
-    const refusedIn = [await refused2(() => fake.ws({ type: 'functions_board/version_apply', label: EFN, version_id: sf2.id, sig: plans[0].sig })), await refused2(() => ha.ws({ type: 'functions_board/version_apply', label: EFN, version_id: sr2.id, sig: plans[1].sig }))];
-    check('contract: 0.38.0 in Organize only a version isn\'t made active: refused by both with the same code', refusedIn[0] === 'not_allowed' && refusedIn[1] === 'not_allowed', refusedIn);
-    await setMode('full');
+    // carried out: what the version doesn't have is parked, the automation is on again
     const res = [await fake.ws({ type: 'functions_board/version_apply', label: EFN, version_id: sf2.id, sig: plans[0].sig }), await ha.ws({ type: 'functions_board/version_apply', label: EFN, version_id: sr2.id, sig: plans[1].sig })];
     check('contract: 0.38.0 made active: the same result (all of it done, the version active, the same piece parked, an automatic save made first), in the same shape',
       !deep(res[0], res[1]).length && JSON.stringify(Object.keys(res[0]).sort()) === JSON.stringify(Object.keys(res[1]).sort()) && res[0].ok === true && res[1].ok === true && res[0].active === true && res[1].active === true
@@ -372,13 +362,7 @@ test('the fake answers like the real Home Assistant', async () => {
     } finally {
       // back as it was, whatever happened above (a copy left kept, or a label, would be found by the next suite)
       const quiet = (p) => p.catch(() => null);
-      const entries = await ha.ws({ type: 'config_entries/get', domain: 'functions_board' });
-      const flow = await ha.rest('POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-      await ha.rest('POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode: 'full', card: false });
       for (const k of ((await quiet(ha.ws({ type: 'functions_board/kept' }))) || { kept: [] }).kept) { await quiet(ha.ws({ type: 'functions_board/kept_restore', kept_id: k.id })); await quiet(ha.ws({ type: 'functions_board/kept_drop', kept_id: k.id })); }
-      const flow2 = await ha.rest('POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-      await ha.rest('POST', 'config/config_entries/options/flow/' + flow2.flow_id, { mode: 'organise', card: false });
-      fake.store.mode = 'organise';
       await quiet(ha.ws({ type: 'call_service', domain: 'automation', service: 'turn_on', service_data: { entity_id: [A1, A2] } }));
       await quiet(fake.service('automation', 'turn_on', { entity_id: [A1, A2] }));
       await quiet(ha.ws({ type: 'functions_board/version_delete', label: EFN })); await quiet(fake.ws({ type: 'functions_board/version_delete', label: EFN }));

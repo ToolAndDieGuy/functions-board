@@ -131,7 +131,7 @@ scripts as they were saved, on a copy of your states now, with its automations o
 
 ## Making a version active
 
-**Make active** (Full manager) makes the function what that version is. The version itself, and every other, stays as it
+**Make active** makes the function what that version is. The version itself, and every other, stays as it
 was saved. The integration does it, inside Home Assistant: it plans from what is there, the board shows you the plan,
 and the integration carries out what you reviewed and reads it back. Home Assistant itself can ask for the same thing
 (the function's **Version** select on a dashboard, an automation, an action in a script); the rules are the same
@@ -278,7 +278,7 @@ Where to see what is parked:
 - [Home health](home-health.md#parked-and-kept), for every function at once.
 
 Each row says which saved versions have the piece, with **Put it back** (back into the function as it is; an
-automation stays off until you turn it on) and **Delete** (Full manager; a copy is kept). Two things are marked as
+automation stays off until you turn it on) and **Delete** (a copy is kept). Two things are marked as
 worth a look: a piece **no saved version has** (nothing will ever put it back), and an automation that **is on** while
 parked (someone turned it on, and it runs outside any function).
 
@@ -334,7 +334,7 @@ downloaded as YAML or in a diagnostics file that isn't anonymized, it is there t
 - **Delete** (under **⋮**): only the saved version is deleted, and nothing in Home Assistant changes, unless you tick
   something below. The dialog lists what **only this version has**: items still in Home Assistant but in no function,
   no other version (of any function: every label with a saved version is looked through, including ones the board no
-longer lists) and used by nothing else, an automation or script turned off in Home Assistant's registry included. Tick any to delete it from Home Assistant too (Full manager); unticked to
+longer lists) and used by nothing else, an automation or script turned off in Home Assistant's registry included. Tick any to delete it from Home Assistant too; unticked to
   start. Each is the thing the version saved, found by its ID; what uses it is read at that moment, dashboards
   included, and if not everything can be read nothing is offered. What you tick is read again after a snapshot of how
   things are, just before it goes: if it is in a function, used or changed by then, it is left, and the toast says so.

@@ -534,7 +534,7 @@ export const wizardPart = {
       if (save) save.querySelector('span').textContent = yamlOnly ? (tw.yamlEdit ? T('tw_reload_check') : T('tw_reload_find')) : toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
       const lacks = ready && !toAuto && !yamlOnly && this._twHelper(made).missing.length > 0;
       // the one primary is off with its reason (0.21.0)
-      const reason = !this._full() ? T('full_manager_only_switch_it') : !ready ? T('tw_why_make') : tw.busy ? T('tw_why_busy') : lacks ? T('tw_why_lacks')
+      const reason = !ready ? T('tw_why_make') : tw.busy ? T('tw_why_busy') : lacks ? T('tw_why_lacks')
         : toAuto && !tw.auto ? T('tw_why_auto') : toAuto && tw.autoErr ? T('tw_why_auto_err') : toAuto && this._twAs() === 'replace' && !(tw.place >= 0) ? T('tw_why_place') : '';
       if (save) save.disabled = !!reason;
       const why = m.querySelector('#fbdlgwhy');
@@ -1379,7 +1379,7 @@ export const wizardPart = {
       tw.all = all || tw.members;
       this._twDraw();
       const k = this._twKind(), made2 = this._twMade();
-      if (made2 && this._full() && !this._twIsYaml(made2) && !(TPL_KINDS[k] && TPL_KINDS[k].noPreview)) this._twPreview(made2);
+      if (made2 && !this._twIsYaml(made2) && !(TPL_KINDS[k] && TPL_KINDS[k].noPreview)) this._twPreview(made2);
       else if (tw.pflow || tw.punsub || tw.preview || tw.plock) { tw.preview = null; this._twDraw(); this._twPreviewStop(false, tw); }
     },
 
@@ -1959,7 +1959,7 @@ export const wizardPart = {
     },
     async _twSave() {
       const tw = this._tsw, made = this._twMade(), m = this._$.page;
-      if (!tw || !made || !this._full() || tw.busy) return;
+      if (!tw || !made || tw.busy) return;
       this._clock.cancel('tw-run');
       tw.busy = true;
       this._twDraw();
