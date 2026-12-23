@@ -337,6 +337,8 @@ export const inspectorPart = {
       this._ovDraw();
       this._fitLitbar();
       if (inspKind(n) !== 'logic') { o.cfg = null; return; }
+      await this._svcWords();
+      if (!this._dw.current(st) || seq !== S.seq) return;
       try { o.cfg = (await this._fetchConfig(key)) || null; } catch (e) { o.cfg = null; o.err = errText(e); }
       if (!this._dw.current(st) || seq !== S.seq) return;
       this._ovDraw();

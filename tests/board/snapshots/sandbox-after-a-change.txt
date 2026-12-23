@@ -1,4 +1,4 @@
-style {149470 chars, #7aae2fc4}
+style {151528 chars, #a5cfdeb0}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -33,14 +33,17 @@ div.board.m-panel.pc.sbx
           ha-icon icon="mdi:plus"
     div.lfind
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find an automation, helper, device…" value ·value=""
+      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
     div.fns
       div.fnrow
         button.cur.fn data-fn="garage"
           ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
           span.fnt
             span.fnn | Garage
-            span.fnc | 3 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 3 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="garage" title="Edit, hide or delete Garage"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
@@ -48,7 +51,10 @@ div.board.m-panel.pc.sbx
           ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
           span.fnt
             span.fnn | Furnace filter
-            span.fnc | 2 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 2 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="furnace_filter" title="Edit, hide or delete Furnace filter"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
@@ -56,7 +62,10 @@ div.board.m-panel.pc.sbx
           ha-icon icon="mdi:airplane" style="color:var(--purple-color, purple)"
           span.fnt
             span.fnn | Morning
-            span.fnc | 2 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 2 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="morning" title="Edit, hide or delete Morning"
           ha-icon icon="mdi:dots-vertical"
     div.lfoot
@@ -441,9 +450,6 @@ Related, not in this function. Select it to add it."
             button.cur.fstep.lstep.on data-act="flow-go" data-i="9" title="Garage: restart timer when reopened · finished" | Garage: restart timer when reopen…
               i.fsn | 10
         div.ttip hidden
-        div.toast aria-live="polite" hidden role="status"
-          span | Imported 3 functions
-          button data-act="toast-act" data-i="0" | Undo
       div.drawer.sbxd aria-label="Sandbox · Garage" role="complementary"
         div.dhead
           span.dtitle | Sandbox · Garage
@@ -766,4 +772,7 @@ Related, not in this function. Select it to add it."
       button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" hidden title="Make the panel the whole screen" type="button"
         i
       div.page hidden
+      div.toast aria-live="polite" hidden role="status"
+        span | Imported 3 functions
+        button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

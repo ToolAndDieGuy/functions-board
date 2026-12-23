@@ -173,8 +173,8 @@ export const CORE = {
     '_runFnDelete', '_runItemDelete', '_save', '_saveTool', '_saveView', '_savedNow', '_scopeOf', '_scriptFields',
     '_select', '_selectFrame', '_setChecks', '_setEmpty', '_setFlt', '_setShow', '_sharedNow', '_sharedWhy',
     '_showBox', '_showPage', '_snap', '_snapFresh', '_snapFreshNote', '_stOf', '_stateHints', '_status', '_stepText',
-    '_suggestName', '_syncTools', '_tagOf', '_targetEntities', '_toast', '_undoLast', '_undoThis', '_usesRead',
-    '_valsOf', '_viewFor', '_visEdges', '_visibleKeys', '_ws', '_yamlWarn'],
+    '_suggestName', '_svcWords', '_syncTools', '_tagOf', '_targetEntities', '_toast', '_undoLast', '_undoThis',
+    '_usesRead', '_valsOf', '_viewFor', '_visEdges', '_visibleKeys', '_ws', '_yamlWarn'],
 };
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
@@ -299,7 +299,7 @@ export const USES = {
   },
   inspector: {
     core: ['_checksOf', '_closeDrawer', '_closeMenu', '_expText', '_fetchConfig', '_fitLitbar', '_lensOf', '_menu',
-      '_nodeActs', '_nodeMoreItems', '_put', '_showBox', '_status'],
+      '_nodeActs', '_nodeMoreItems', '_put', '_showBox', '_status', '_svcWords'],
     debug: ['_dbgOnly', '_openDebug'],
     list: ['_fnName'],
     outline: ['_olFit', '_olOn'],
@@ -417,8 +417,8 @@ export const USES = {
   tune: {
     core: ['_applyWhy', '_boxName', '_closeDrawer', '_closeMenu', '_configChanged', '_editItem', '_ensureSelector',
       '_fetchConfig', '_fitLitbar', '_flt', '_impactFor', '_impactRead', '_impactWho', '_itemId', '_keep', '_layout',
-      '_layoutStep', '_menu', '_openItem', '_put', '_readStoredConfig', '_rec', '_save', '_setFlt', '_snap', '_toast',
-      '_undoLast', '_ws'],
+      '_layoutStep', '_menu', '_openItem', '_put', '_readStoredConfig', '_rec', '_save', '_setFlt', '_snap',
+      '_svcWords', '_toast', '_undoLast', '_ws'],
     explain: ['_txOpen'],
     functions: ['_deleteItemDialog', '_label'],
     inspector: ['_inspAt', '_inspBarHtml', '_inspFnBarHtml'],

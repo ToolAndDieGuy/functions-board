@@ -4705,6 +4705,13 @@ export class FunctionsBoard extends HTMLElement {
       const d = key.split('.')[0];
       return TYPE[d] || d.replace(/_/g, ' ');
     }
+    // Home Assistant's own names for its actions ("Create persistent notification"): its frontend loads them when a page
+    // needs them, so a view that says an action in words asks first, once; without them the words come from its id
+    _svcWords() {
+      const h = this._hass;
+      if (!this._svcW) this._svcW = h && h.loadBackendTranslation ? this._ha.quiet(h.loadBackendTranslation('services'), 'the names of actions: said from their ids then', null) : Promise.resolve();
+      return this._svcW;
+    }
     // a function's own icon, in its color
     _fnIconHtml(label) { const l = this._labelMap.get(label) || {}; return `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}" aria-hidden="true"></ha-icon>`; }
     // when an automation or script last ran

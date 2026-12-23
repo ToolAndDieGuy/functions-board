@@ -1,4 +1,4 @@
-style {149470 chars, #7aae2fc4}
+style {151528 chars, #a5cfdeb0}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -33,14 +33,17 @@ div.board.m-panel.onpage.pc
           ha-icon icon="mdi:plus"
     div.lfind
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find an automation, helper, device…" value ·value=""
+      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
     div.fns
       div.fnrow
         button.fn data-fn="garage"
           ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
           span.fnt
             span.fnn | Garage
-            span.fnc | 3 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 3 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="garage" title="Edit, hide or delete Garage"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
@@ -48,7 +51,10 @@ div.board.m-panel.onpage.pc
           ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
           span.fnt
             span.fnn | Furnace filter
-            span.fnc | 2 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 2 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="furnace_filter" title="Edit, hide or delete Furnace filter"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
@@ -56,7 +62,10 @@ div.board.m-panel.onpage.pc
           ha-icon icon="mdi:airplane" style="color:var(--purple-color, purple)"
           span.fnt
             span.fnn | Morning
-            span.fnc | 2 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 2 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="morning" title="Edit, hide or delete Morning"
           ha-icon icon="mdi:dots-vertical"
     div.lfoot
@@ -212,12 +221,12 @@ div.board.m-panel.onpage.pc
               title | Garage: restart timer when reopened checks Garage open timer Condition 1: passes right now
           svg.flowx aria-hidden="true"
           div.nodes aria-label="Boxes: arrow keys follow the arrows, Enter opens, Space shows the actions" role="group"
-            div.d-script.member.node aria-label="Script Close garage Idle · ran never. Run by Garage: left open. Changes Garage Door, persistent_notification.create" aria-pressed="false" data-key="script.close_garage" role="button" style="left:1348px;top:32px;width:240px;height:62px" tabindex="0" title="Close garage — Idle · ran never"
+            div.d-script.member.node aria-label="Script Close garage Idle · never run. Run by Garage: left open. Changes Garage Door, persistent_notification.create" aria-pressed="false" data-key="script.close_garage" role="button" style="left:1348px;top:32px;width:240px;height:62px" tabindex="0" title="Close garage — Idle · never run"
               span.tag | Script
               ha-icon.ic icon="mdi:garage"
               div.txt
                 div.name | Close garage
-                div.sub | Idle · ran never
+                div.sub | Idle · never run
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
@@ -250,36 +259,36 @@ div.board.m-panel.onpage.pc
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: start open timer On · ran never. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_start_open_timer" role="button" style="left:304px;top:189px;width:240px;height:62px" tabindex="-1" title="Garage: start open timer — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: start open timer On · never run. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_start_open_timer" role="button" style="left:304px;top:189px;width:240px;height:62px" tabindex="-1" title="Garage: start open timer — On · never run"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
                 div.name | Garage: start open timer
-                div.sub | On · ran never
+                div.sub | On · never run
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: left open On · ran never. Triggered by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage" aria-pressed="false" data-key="automation.garage_left_open" role="button" style="left:1008px;top:77px;width:240px;height:62px" tabindex="-1" title="Garage: left open — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: left open On · never run. Triggered by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage" aria-pressed="false" data-key="automation.garage_left_open" role="button" style="left:1008px;top:77px;width:240px;height:62px" tabindex="-1" title="Garage: left open — On · never run"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
                 div.name | Garage: left open
-                div.sub | On · ran never
+                div.sub | On · never run
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: closed, stop timer On · ran never. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_closed_stop_timer" role="button" style="left:304px;top:103px;width:240px;height:62px" tabindex="-1" title="Garage: closed, stop timer — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: closed, stop timer On · never run. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_closed_stop_timer" role="button" style="left:304px;top:103px;width:240px;height:62px" tabindex="-1" title="Garage: closed, stop timer — On · never run"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
                 div.name | Garage: closed, stop timer
-                div.sub | On · ran never
+                div.sub | On · never run
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
@@ -324,13 +333,13 @@ Outside this function"
               span.port.pr data-y="16" style="top:16px"
               span.pl.port data-y="28" style="top:28px"
               span.port.pr data-y="28" style="top:28px"
-            div.d-automation.node.suggest aria-label="Automation Garage: restart timer when reopened Related · On · ran never. Related, not in this function. Checks Garage open timer. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_restart_timer_when_reopened" role="button" style="left:1008px;top:185px;width:240px;height:62px" tabindex="-1" title="Garage: restart timer when reopened — Related · On · ran never
+            div.d-automation.node.suggest aria-label="Automation Garage: restart timer when reopened Related · On · never run. Related, not in this function. Checks Garage open timer. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_restart_timer_when_reopened" role="button" style="left:1008px;top:185px;width:240px;height:62px" tabindex="-1" title="Garage: restart timer when reopened — Related · On · never run
 Related, not in this function. Select it to add it."
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
                 div.name | Garage: restart timer when reopened
-                div.sub | Related · On · ran never
+                div.sub | Related · On · never run
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
@@ -383,9 +392,6 @@ Related, not in this function. Select it to add it."
           ha-icon icon="mdi:flask-outline"
         div.litbar hidden
         div.ttip hidden
-        div.toast aria-live="polite" hidden role="status"
-          span | Imported 3 functions
-          button data-act="toast-act" data-i="0" | Undo
       div.drawer hidden role="complementary"
       button.shgrip aria-expanded="false" data-act="sheet-size" hidden type="button"
         i
@@ -445,7 +451,7 @@ Related, not in this function. Select it to add it."
                   ha-icon icon="mdi:robot-outline"
                 span.fbrm
                   span.fbrt | Garage: restart timer when reopened
-                  span.fbrs | Automation · Changes Garage open timer, in Garage.
+                  span.fbrs | Automation · Changes Garage open timer, in Garage. · it has no unique ID, so it can't have a label: give it an id in YAML
                 span.fbra
                   button.fbb.fbb-secondary data-act="home-add-to" data-id="automation.garage_restart_timer_when_reopened" data-label="garage" disabled title="No unique ID: add id: to its YAML" type="button"
                     span | Add to Garage
@@ -473,4 +479,7 @@ Related, not in this function. Select it to add it."
               button.fbb.fbb-secondary data-act="home-sort" title="Groups the import finds in your automations and scripts, to make functions of many at once" type="button"
                 ha-icon icon="mdi:import"
                 span | Sort them into functions
+      div.toast aria-live="polite" hidden role="status"
+        span | Imported 3 functions
+        button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

@@ -1,4 +1,4 @@
-style {149470 chars, #7aae2fc4}
+style {151528 chars, #a5cfdeb0}
 div.board.firstrun.m-panel.onpage
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -30,9 +30,9 @@ div.board.firstrun.m-panel.onpage
           ha-icon icon="mdi:plus"
     div.lfind
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find an automation, helper, device…" value ·value=""
+      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
     div.fns
-      div.muted.pad | No functions yet. Press Import to find the ones already in your setup.
+      div.muted.pad | No functions yet. Sort into functions finds the ones already in your setup.
     div.lfoot
       button.lbtn data-act="about" title="About, and what the board changes"
         ha-icon icon="mdi:lifebuoy"
@@ -140,7 +140,6 @@ div.board.firstrun.m-panel.onpage
           ha-icon icon="mdi:flask-outline"
         div.litbar hidden
         div.ttip hidden
-        div.toast aria-live="polite" hidden role="status"
       div.drawer hidden role="complementary"
       button.shgrip aria-expanded="false" data-act="sheet-size" hidden type="button"
         i
@@ -217,4 +216,5 @@ div.board.firstrun.m-panel.onpage
               span.dreason | Tick the functions to import.
               button.fbb.fbb-primary aria-describedby="fbdlgwhy" data-act="mgr-import-sel" disabled type="button"
                 span | Import selected
+      div.toast aria-live="polite" hidden role="status"
   div.modal hidden

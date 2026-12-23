@@ -219,7 +219,7 @@ export const tunePart = {
       const label = (this._data && this._data.ui.current) || (this._model && this._model.label);
       this._inspAt(n.key, 'tune');
       this._tuneLoading(n.name, n.key);
-      const seq = ++S.seq, t = await this._tuneItem(n);
+      const seq = ++S.seq, [t] = await Promise.all([this._tuneItem(n), this._svcWords()]);
       if (!this._dw.current(st) || seq !== S.seq) return;
       S.cur = { mode: 'one', label, items: [t] };
       S.review = false;
@@ -240,7 +240,7 @@ export const tunePart = {
       const seq = ++S.seq;
       // (a setup-flow helper's form is opened only in its own Edit: reading it means opening its options flow)
       const keys = [...this._model.nodes.values()].filter((n) => this._canTune(n) && !this._tuneEntryOf(n)).map((n) => n.key);
-      const items = await Promise.all(keys.map((k) => this._tuneItem(this._model.nodes.get(k))));
+      const [items] = await Promise.all([Promise.all(keys.map((k) => this._tuneItem(this._model.nodes.get(k)))), this._svcWords()]);
       if (!this._dw.current(st) || seq !== S.seq) return;
       S.cur = { mode: 'fn', label, items: items.filter((t) => t.base) };
       S.review = false;

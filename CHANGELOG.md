@@ -18,6 +18,24 @@
 
 ### Fixed
 
+- **A message's Undo can be pressed on a page.** On Home, Labels, Snapshots and the other pages, pressing Undo in the
+  message at the bottom did nothing (the press went to what was under it).
+- **A blue dot over the pages.** The handle an arrow is drawn from, on the box selected, showed over Home, Home health
+  and every other page.
+- **A function's own tabs stay its own.** Edit, Problems and Checks could turn into a box's tabs (Overview, Edit,
+  History, Uses), or go, when a state changed after a box had been looked at.
+- A tap or a click on one of the small points at a box's edge selects the box. It started an arrow before; dragging
+  from the point still does.
+- History opened on the whole function shows every kind again after one box's History.
+- Template Studio starts from the label of the function that is open, not the first label there is.
+- Pictures of every view, on a phone and a wide screen, and what they showed: dialog buttons at the left on a phone;
+  History's kinds on two lines; snapshot groups with no room at their edges; an empty band under each page on a
+  phone; the saved versions cut off in Download diagnostics, and its one-or-the-other choice shown as two tick boxes;
+  wide gaps in Make a version active; long titles squeezed in Recipes; the groups in Sort into functions on four lines
+  on a phone; counts broken in the middle in the column ("2" / "helpers").
+- Words: "never run" in place of "ran never"; Overview names an action as Edit does; a snapshot with a name is put back
+  by its name; Home says why a row can't be added when it has no unique ID; texts that named a button or a place that
+  isn't there any more.
 - Make a version active, in Home Assistant's automation editor: **What the version doesn't have** showed bare values
   (`as_set`, `park`, `leave`, `delete`). Each choice now says what it does, laid out so all four can be read at once.
 

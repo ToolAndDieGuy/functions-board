@@ -1032,7 +1032,7 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .ovkv .ovl{display:block}
 .ovprobs{margin:0 0 var(--fb-s2);padding-left:var(--fb-s5);font-size:var(--fb-t-md)}
 .ovprobs.p-error{color:var(--fb-red-ink)}.ovprobs.p-warn,.ovprobs.p-warning,.ovprobs.p-info{color:var(--fb-amber-ink)}
-.dflt{flex:none;padding:0 var(--fb-s2)}.dflt .fbtabs{gap:0}.dflt .fbtabs button{padding:var(--fb-s2)}
+.dflt{flex:none;padding:0 var(--fb-s2)}.dflt .fbtabs{gap:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.dflt .fbtabs button{flex:none;padding:var(--fb-s2)}
 .donly{flex:none;display:flex;align-items:center;gap:var(--fb-s2);flex-wrap:wrap;padding:var(--fb-s2) var(--fb-s3) 0;font-size:var(--fb-t-md)}
 .donly[hidden],.dstep[hidden]{display:none}
 .donly>span{font-weight:var(--fb-w-strong)}

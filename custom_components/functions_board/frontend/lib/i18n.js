@@ -3532,7 +3532,7 @@ export const STR = {
     vd_a_wait_trig: 'wait for a trigger',
     vd_a_wait_tpl: 'wait for a template',
     vd_a_check: 'check that {what}',
-    vd_a_if: 'an if, then',
+    vd_a_if: 'an if-then',
     vd_a_choose: { one: 'a choice of {n} option', other: 'a choice of {n} options' },
     vd_a_repeat: 'a repeat',
     vd_a_parallel: 'steps run side by side',

@@ -115,7 +115,7 @@ export const debugPart = {
       else { g.paused = false; this._dbgStart().then(() => this._renderDbg()); }
     },
     // all of the function again, after one piece's
-    _dbgAll() { const g = this._dbg; if (g && g.only) { g.only = null; this._dbgFlt = 'all'; this._renderDbg(); } },
+    _dbgAll() { const g = this._dbg; if (g && g.only) { g.only = null; this._renderDbg(); } },
     // the function's entities, and the entities behind its devices and its area, floor and label targets
     _dbgEntities() {
       const m = this._model, out = new Set();

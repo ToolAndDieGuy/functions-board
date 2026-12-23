@@ -329,7 +329,7 @@ export const snapsPart = {
       const r = this._snr, m = this._$.page;
       const steps = r.plan || [];
       // (which snapshot, in words: from the list once it's read, as an address may be opened before it is)
-      const meta = (r.list || []).find((x) => x.id === r.id), when = meta ? this._snapWhen(meta.at) : '';
+      const meta = (r.list || []).find((x) => x.id === r.id), when = !meta ? '' : this._snapLabel(meta) === this._snapWhen(meta.at) ? this._snapWhen(meta.at) : `"${this._snapLabel(meta)}" (${this._snapWhen(meta.at)})`;
       const rowOf = (s, i) => {
         const { name, what } = this._snapStepText(s);
         const box = s.how === 'manual' ? '' : `<input type="checkbox" class="snaptick" data-i="${i}"${s.tick ? ' checked' : ''}${r.busy ? ' disabled' : ''}>`;
@@ -506,7 +506,7 @@ export const snapsPart = {
       // (0.37.1) anything not done, not known or left: all of it in a dialog to read, copy and check again, where
       // the toast named three and was gone
       if (!failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }
-      const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = meta ? this._snapWhen(meta.at) : '';
+      const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = !meta ? '' : this._snapLabel(meta) === this._snapWhen(meta.at) ? this._snapWhen(meta.at) : `"${this._snapLabel(meta)}" (${this._snapWhen(meta.at)})`;
       this._resultOpen({ title: T('snap_res_title'), lead: T('snap_res_lead', { when }), help: 'snapshots#when-not-all-of-it-is-put-back', rows,
         check: async (now) => (await this._ws({ type: 'functions_board/snapshot_check', snapshot_id: id, rows: now })).rows });
     },

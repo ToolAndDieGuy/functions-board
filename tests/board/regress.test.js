@@ -5303,7 +5303,7 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   await el(page, (b, g) => b._data.functions.filter((l) => l !== g).forEach((l) => b._setChecks(l, [{ id: 'hhmore', name: 'Time passes', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 1000 }], expect: [] }])), garage);
   await el(page, (b) => { b._hhRun(); b._hhRunStop(); });
   await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
-  check('0.25.0 Cancel stops after the function in hand, and says so', /Cancelled after/.test(await text('run')) && await el(page, (b) => b._data.ui.healthRun.ha === '2020.1.0'), await text('run'));
+  check('0.25.0 Cancel stops after the function in hand, and says so', /Canceled after/.test(await text('run')) && await el(page, (b) => b._data.ui.healthRun.ha === '2020.1.0'), await text('run'));
   // a conflict row's other side is in its ⋮, above the dialog; choosing it opens Home Assistant's editor
   await fbq(page, '.page .fbsec[data-key="conf"] [data-act="hh-more"]').click();
   await fbq(page, '.menu [data-act="hh-edit"]').click({ timeout: 3000 }).catch(() => {});
@@ -7615,7 +7615,7 @@ test('0.37.0 The list: a function as rows under what each piece is to it, the bo
     sec('in').rows.includes('input_boolean.garage_auto_close') && GARAGE.every((k) => sec('logic').rows.includes(k)) && sec('logic').rows.includes('script.close_garage')
     && sec('mid').rows.includes('timer.garage_open') && sec('mid').rows.includes('cover.garage_door') && sec('out').rows.includes('light.fb38_gone') && sec('related').rows.some((k) => /restart/.test(k)), secs);
   const same = await el(page, (b) => [...b._$.outline.querySelectorAll('.olrow')].map((r) => { const k = r.dataset.key, box = b._els.get(k), sub = box && box.querySelector('.sub'); return { k, row: r.querySelector('.olsub').textContent, box: sub ? sub.textContent : null, name: r.querySelector('.olname').textContent, bname: box && box.querySelector('.name').textContent, wire: (r.querySelector('.olwire') || {}).textContent || '', conn: b._conn.get(k) || '' }; }));
-  check('0.37.0 a row says what its box says: the same name and the same state line (one model: they can\'t disagree)', same.every((x) => x.name === x.bname && (x.box === null || x.row === x.box)) && same.some((x) => /ran/.test(x.row)), same.filter((x) => x.name !== x.bname || (x.box !== null && x.row !== x.box)));
+  check('0.37.0 a row says what its box says: the same name and the same state line (one model: they can\'t disagree)', same.every((x) => x.name === x.bname && (x.box === null || x.row === x.box)) && same.some((x) => /never run/.test(x.row)), same.filter((x) => x.name !== x.bname || (x.box !== null && x.row !== x.box)));
   check('0.37.0 ... and what it is wired to, in the words the board speaks', same.every((x) => (x.conn ? x.wire === x.conn + '.' : x.wire === '')) && same.filter((x) => x.wire).length >= 8, same.map((x) => [x.k, x.wire]));
   const marks = await el(page, (b) => { const r = (k) => b._$.outline.querySelector(`.olrow[data-key="${k}"]`); return { out: [...r('cover.garage_door').querySelectorAll('.oltag')].map((t) => t.textContent), member: [...r('timer.garage_open').querySelectorAll('.oltag')].map((t) => t.textContent),
     prob: (r(Object.keys(b._hass.states).find((k) => /left_open/.test(k))).querySelector('.olprob') || {}).textContent || '', title: b._probTitle(Object.keys(b._hass.states).find((k) => /left_open/.test(k))).split('\n')[0], warn: r('light.fb38_gone').classList.contains('warn') }; });
@@ -9185,8 +9185,8 @@ test('0.37.0 Versions say how each differs from now, one menu a row; a version\'
   // a page over the board: the version's tabs are the board's, not the page's
   await el(page, (b) => b._lmOpen());
   await fbq(page, '.page').waitFor({ timeout: 5000 });
-  const overPage = await el(page, (b) => getComputedStyle(b._$.vtabs).display);
-  check('0.37.0 a version\'s tabs aren\'t drawn over a page', overPage === 'none', overPage);
+  const overPage = await el(page, (b) => getComputedStyle(b._$.vtabs).visibility);
+  check('0.37.0 a version\'s tabs aren\'t drawn over a page', overPage === 'hidden', overPage);
   check('0.37.0 nothing unknown asked (versions rows)', fake.unknown.length === 0, fake.unknown);
   check('0.37.0 no errors (versions rows)', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -12414,7 +12414,7 @@ test('0.38.0rc9 the Blueprints page: each blueprint, its YAML, a download and Ho
   await page.evaluate(() => { window.__fbOpened = []; window.open = (u) => { window.__fbOpened.push(u); return null; }; });
   await fbq(page, '.lnav [data-act="bp-open"]').click();
   await fbq(page, '.page .bplist .fbsec').first().waitFor({ timeout: 8000 });
-  const shown = await el(page, (b) => [...b._$.page.querySelectorAll('.bplist .fbsec')].map((x) => ({ name: x.querySelector('h4').textContent, say: x.querySelector('.bpsay p').textContent.length, acts: [...x.querySelectorAll('.bpacts [data-act]')].map((y) => y.dataset.act), more: !!x.querySelector('[data-act="bp-more"]') })));
+  const shown = await el(page, (b) => [...b._$.page.querySelectorAll('.bplist .fbsec')].map((x) => ({ name: x.querySelector('h4').textContent, say: x.querySelector('.bpsay p').textContent.length, acts: [...x.querySelectorAll('.bpacts [data-act]')].map((y) => y.dataset.act).filter((a) => a !== 'bp-more'), more: !!x.querySelector('[data-act="bp-more"]') })));
   check('0.38.0rc9 the Blueprints page lists every blueprint with what it does and its three actions, Home and away first, from the column',
     shown.length === 5 && shown[0].name === 'Home and away' && shown.every((x) => x.say > 80 && x.acts.join() === 'bp-import,bp-save,bp-yaml') && (await el(page, () => location.pathname.endsWith('/-/blueprints'))), shown);
   // (rc10) its purpose first, the rest under More about it

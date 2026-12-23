@@ -7737,8 +7737,8 @@
  {
   "name": "history: Show the whole function keeps the one piece (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "if (g && g.only) { g.only = null; this._dbgFlt = 'all'; this._renderDbg(); }",
-  "replace": "if (g && g.only) { this._dbgFlt = 'all'; this._renderDbg(); }",
+  "find": "if (g && g.only) { g.only = null; this._renderDbg(); }",
+  "replace": "if (g && g.only) { this._renderDbg(); }",
   "suite": "board-regress",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 ... Show the whole function is everything again"
@@ -17441,7 +17441,7 @@
  {
   "name": "rc25 look: History's kinds wrap on a phone",
   "file": "custom_components/functions_board/frontend/lib/styles.js",
-  "find": ".dflt .fbtabs{gap:0}.dflt .fbtabs button{padding:var(--fb-s2)}",
+  "find": ".dflt .fbtabs{gap:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.dflt .fbtabs button{flex:none;padding:var(--fb-s2)}",
   "replace": "",
   "suite": "board-regress",
   "only": "0.38.0rc25 The GUI looked over on a phone",
