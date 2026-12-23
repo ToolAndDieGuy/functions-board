@@ -341,6 +341,13 @@ async def test_problem_parked_and_the_boards_counts(hass: HomeAssistant, tmp_pat
 async def test_last_run_and_running(hass: HomeAssistant, tmp_path: Path) -> None:
     home = await _home(hass, tmp_path)
     er.async_get(hass).async_update_entity("sensor.porch_automations_on", disabled_by=None)
+
+    # (rc24) the action the script calls is there: with none, Home Assistant before 2026.12 raised from the run when
+    # the test ended (this test is about the run being seen, not about what it does)
+    async def _nothing(call: Any) -> None:
+        return None
+
+    hass.services.async_register("light", "toggle", _nothing)
     await _call(hass, "script", "turn_on", {"entity_id": "script.chime"})
     await _look(home)
     run = _st(hass, "sensor.porch_last_run")

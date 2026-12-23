@@ -138,3 +138,21 @@ def test_the_forms_first_choice_is_the_functions_own_setting() -> None:
 
     got = MAKE_ACTIVE_SCHEMA({"function": "porch", "version": "Winter", "not_in_version": "as_set"})
     assert got["not_in_version"] not in EXTRA_CHOICES, "anything that isn't a choice falls back to the function's setting"
+
+
+def test_a_blueprint_inputs_are_read_where_an_older_home_assistant_keeps_them() -> None:
+    """(rc24, found by the weekly run on the oldest Home Assistant supported) Before 2026.12 the entity keeps what its
+    blueprint was filled in with under a name of its own: not read, a function with such a piece couldn't be saved."""
+    from types import SimpleNamespace
+
+    import pytest
+
+    from custom_components.functions_board.reader import Reader, Unread
+
+    old = SimpleNamespace(entity_id="automation.porch", referenced_blueprint="motion.yaml", _raw_blueprint_inputs={"use_blueprint": {"path": "motion.yaml", "input": {"light": "light.porch"}}})
+    assert Reader._inputs(old) == old._raw_blueprint_inputs
+    now = SimpleNamespace(entity_id="automation.porch", referenced_blueprint="motion.yaml", raw_blueprint_inputs={"use_blueprint": {"path": "motion.yaml"}})
+    assert Reader._inputs(now) == now.raw_blueprint_inputs
+    assert Reader._inputs(SimpleNamespace(entity_id="automation.plain")) is None
+    with pytest.raises(Unread):
+        Reader._inputs(SimpleNamespace(entity_id="automation.porch", referenced_blueprint="motion.yaml"))

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The sandbox: a numeric trigger whose sensor went from in range, through a state that is no number, back to in range started its automation, where Home Assistant's doesn't (it was in range all along).
+- An error when a function was closed while the sandbox was still carrying out a "what if" step.
+- On Home Assistant 2026.11: a function with an automation or script made from a blueprint couldn't be saved as a
+  version (the board said it couldn't read what the blueprint was filled in with).
+- On Home Assistant 2026.11: a label that no longer exists could be put back on an automation, a device or an area as
+  an id that names nothing. The board refuses it there now, as Home Assistant itself does from 2026.12.
+- The sandbox on Home Assistant 2026.11: changing a running timer to more than it was started with is refused, as
+  that release refuses it.
+- Parked and kept copies: the message after Put it back, Delete or Throw away comes once the list has been read again.
+  Before, its **Undo** pressed in that moment did nothing and said nothing.
+- Template Studio: opening the studio again in the instant after pressing Save could save the newly opened one instead.
+
 ## 0.38.0rc23 (2026-12-22)
 
 ### Added

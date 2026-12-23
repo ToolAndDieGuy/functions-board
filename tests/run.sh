@@ -59,7 +59,9 @@ pysuite() {
   elif [ "$FB_HA" = "min" ]; then echo "$name: skipped (no pytest-homeassistant for this Home Assistant)"
   else WANT="$WANT $name"; echo "pytest-homeassistant is missing: sh tests/setup.sh backend" > "$R/$name.log"; fi
 }
-want backend && pysuite backend tests/backend -q
+# (0.38.0rc24) FB_PY_K: only the backend cases whose names match (pytest's -k), as tests/mutants.js asks for the one
+# case a mutant names: the whole suite for each of 500 mutants ran past the weekly job's time
+want backend && pysuite backend tests/backend -q ${FB_PY_K:+-k "$FB_PY_K"}
 # the sandbox against Home Assistant's own core, scenario by scenario (tests/diff; FB_DIFF_RANDOM=<n> FB_DIFF_SEED=<s>
 # adds random ones)
 want diff && pysuite diff tests/diff -q -c tests/diff/pytest.ini --rootdir tests/diff

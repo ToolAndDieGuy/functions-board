@@ -288,7 +288,7 @@ export const sbxFeeds = (d) => (d.rule.kind === 'template' ? toList(d.reads) : d
 // what Home Assistant refuses (0.11.2, found by the differential test): the call is made, fails, and the run stops
 // there; cfg marks an error continue_on_error doesn't carry on from (Home Assistant only carries on from its own
 // errors, not from a value its schema refuses or a plain Python error)
-export function sbxRefuse(dom, svc, cur, d, name) {
+export function sbxRefuse(dom, svc, cur, d, name, ha) {
   if (!cur) return null;
   const A = cur.attributes || {}, num = (x) => { const n = parseFloat(x); return isFinite(n) ? n : null; }, v = num(d && d.value);
   if (dom === 'input_number' && svc === 'set_value' && v != null) {
@@ -300,6 +300,10 @@ export function sbxRefuse(dom, svc, cur, d, name) {
   if (dom === 'timer' && svc === 'change') {
     const rem = durMs(A.remaining), by = durMs(d && d.duration) || 0;
     if (cur.state !== 'active' || (rem && rem + by < 0)) return { text: T('sbx_timer_refused', { name }) };
+    // (rc24, found on the oldest Home Assistant supported) before 2026.12 a timer couldn't be changed to more than
+    // it was started with either
+    const left = A.finishes_at && d && d.now != null ? Date.parse(A.finishes_at) - d.now : null, run = durMs(A.duration);
+    if (!haAtLeast(ha, '2026.12') && rem && left != null && run != null && left + by > run) return { text: T('sbx_timer_refused', { name }) };
   }
   // a number entity (0.16.2): Home Assistant's number service refuses a value outside the entity's min and max with
   // a validation error, a Home Assistant error that continue_on_error does carry on from (the sandbox clamped it)
@@ -972,6 +976,7 @@ export class Sandbox {
   // ---- start: arm the time and template triggers
   async start() {
     this._fresh();
+    this._numArmed = new Map();
     const not = [];
     // (0.36.4, D25) an automation with a trigger the sandbox doesn't follow: nothing here can say it doesn't run
     this.unfollowed = new Set();
@@ -1491,6 +1496,49 @@ export class Sandbox {
     if (EXACT_RE.test(String(x))) { const s = this.get(String(x)); return s ? numWhole(s.state) : null; }
     return numWhole(x);
   }
+  // (rc23) a numeric trigger or condition as Home Assistant's own test answers (helpers/condition: async_numeric_state):
+  // true, false, or 'err' where that raises: no such entity, a template that fails, a value or a limit that is no
+  // number. Unknown, unavailable and a missing attribute are plain false
+  async _numMatch(t, id, s, run) {
+    if (!s) return 'err';
+    if (t.attribute != null && !(t.attribute in (s.attributes || {}))) return false;
+    let raw;
+    if (t.value_template) {
+      const r = await this.o.tpl(String(t.value_template), Object.assign(this._vars(run), { state: this.obj0(id, s) }), this, { override: { [id]: s } });
+      if (!r.ok) return 'err';
+      raw = r.value;
+    } else raw = this._sval(t, s);
+    if (raw == null || raw === 'unavailable' || raw === 'unknown') return false;
+    const v = numWhole(raw);
+    if (v == null) return 'err';
+    for (const [lim, test] of [[t.below, (x) => v < x], [t.above, (x) => v > x]]) {
+      if (lim == null) continue;
+      let x = typeof lim === 'number' ? lim : null;
+      if (x == null && EXACT_RE.test(String(lim))) {
+        const e = this.get(String(lim));
+        if (!e) return 'err';
+        if (e.state === 'unavailable' || e.state === 'unknown') return false;
+        x = numWhole(e.state);
+      } else if (x == null) x = numWhole(lim);
+      if (x == null) return 'err';
+      if (!test(x)) return false;
+    }
+    return true;
+  }
+  // ... and whether a change starts a numeric trigger, as Home Assistant's keeps it (triggers/numeric_state.py): an
+  // entity is armed while it is out of range; in range and armed, it fires and is disarmed; a value that is an error
+  // changes nothing. So 15, then "" (no number), then 0 under "below 20" never fires: it was in range all along.
+  // Compared only with the value before, it fired. Found by the differential suite's random homes
+  async _numFires(armed, key, t, id, old, nu, run) {
+    let set = armed.get(key);
+    if (!set) armed.set(key, set = new Set());
+    // (as the trigger was attached: armed if out of range then)
+    if (!set.has('@' + id)) { set.add('@' + id); if ((await this._numMatch(t, id, old, run)) === false) set.add(id); }
+    const m = await this._numMatch(t, id, nu, run);
+    if (m === 'err') return false;
+    if (m === false) { set.add(id); return false; }
+    return set.delete(id);
+  }
   _inRange(t, v) {
     if (v == null) return false;
     const a = this._limit(t.above), b = this._limit(t.below);
@@ -1519,11 +1567,9 @@ export class Sandbox {
           const nv = this._sval(t, nu);
           await this._fireFor(it, i, t, vars, lid, id, async (s) => canon(this._sval(t, s)) === canon(nv));
         } else if (p === 'numeric_state' && toList(t.entity_id).includes(id)) {
-          const was = this._inRange(t, await this._numVal(t, id, old));
-          const now = this._inRange(t, await this._numVal(t, id, nu));
-          if (!was && now) {
+          if (await this._numFires(this._numArmed || (this._numArmed = new Map()), it.id + '#' + i, t, id, old, nu)) {
             const vars = { platform: 'numeric_state', entity_id: id, from_state: old ? this.obj0(id, old) : null, to_state: this.obj0(id, nu), above: t.above, below: t.below };
-            await this._fireFor(it, i, t, vars, lid, id, async (s) => this._inRange(t, await this._numVal(t, id, s)));
+            await this._fireFor(it, i, t, vars, lid, id, async (s) => (await this._numMatch(t, id, s)) === true);
           }
         } else if (p === 'template' && this._reads(t.value_template, id)) {
           await this._tplTrig(it, i, t, lid);
@@ -2166,8 +2212,9 @@ export class Sandbox {
       }
       case 'numeric_state': {
         const ents = toList(c.entity_id), vals = [];
-        for (const id of ents) vals.push(await this._numVal(c, id, this.get(id), run));
-        const ok = ents.length > 0 && vals.every((v) => this._inRange(c, v));
+        let all = ents.length > 0;
+        for (const id of ents) { vals.push(await this._numVal(c, id, this.get(id), run)); if ((await this._numMatch(c, id, this.get(id), run)) !== true) all = false; }
+        const ok = all;
         return { ok, why: ok ? '' : ents.map((id, i) => `${this._name(id)}: ${vals[i] == null ? (this.get(id) || {}).state : vals[i]}`).join(', ') };
       }
       case 'template': return this._tplCond(String(c.value_template), run);
@@ -2411,7 +2458,7 @@ export class Sandbox {
     }
     if (dom === 'timer') {
       for (const id of ents) {
-        const no = sbxRefuse('timer', s, this.get(id) || { state: 'idle', attributes: {} }, data, this._name(id));
+        const no = sbxRefuse('timer', s, this.get(id) || { state: 'idle', attributes: {} }, Object.assign({ now: this.now }, data), this._name(id), this.o.haVersion);
         if (no) throw new Error(no.text);
         await this._timer(id, s, data, cid);
       }
@@ -2571,6 +2618,7 @@ export class Sandbox {
         }
       };
       ts.forEach((t, i) => armClock(t, i));
+      const wArmed = new Map();
       return {
         cleanup: () => {
           wPend.forEach((p) => this._drop(p.timer)); wPend.clear();
@@ -2589,9 +2637,9 @@ export class Sandbox {
                 const nv = this._sval(t, nu);
                 if (t.for != null) await armFor(i, id, t.for, base, async (s) => canon(this._sval(t, s)) === canon(nv));
                 else w.res(base);
-              } else if (p === 'numeric_state' && toList(t.entity_id).includes(id) && !this._inRange(t, await this._numVal(t, id, old, run)) && this._inRange(t, await this._numVal(t, id, nu, run))) {
+              } else if (p === 'numeric_state' && toList(t.entity_id).includes(id) && await this._numFires(wArmed, i, t, id, old, nu, run)) {
                 const payload = Object.assign(base, { above: t.above, below: t.below });
-                if (t.for != null) await armFor(i, id, t.for, payload, async (s) => this._inRange(t, await this._numVal(t, id, s, run)));
+                if (t.for != null) await armFor(i, id, t.for, payload, async (s) => (await this._numMatch(t, id, s, run)) === true);
                 else w.res(payload);
               } else if (spec && this._eFires(spec, t, id, old, nu)) {
                 if (spec.btn === 'held') base.repeat_count = 0; else base.for = null;

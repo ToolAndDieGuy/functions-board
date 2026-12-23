@@ -17333,8 +17333,8 @@
  {
   "name": "rc21 sandbox: a number is read by its start",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "    return numWhole(this._sval(t, s));",
-  "replace": "    { const v = parseFloat(this._sval(t, s)); return isFinite(v) ? v : null; }",
+  "find": "    const v = numWhole(raw);\n    if (v == null) return 'err';",
+  "replace": "    const v = parseFloat(raw);\n    if (!isFinite(v)) return 'err';",
   "suite": "sandbox",
   "expect": "is no number to a numeric trigger"
  },
@@ -17418,5 +17418,55 @@
   "replace": "    label = function_of(call.hass, board, call.data[\"function\"])\n    res = await pause_function(call.hass, board, label, True",
   "suite": "backend",
   "expect": "test_every_action_takes_the_function_as_its_target"
+ },
+ {
+  "name": "rc23 sandbox: a numeric trigger goes by the value before alone",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (m === 'err') return false;\n    if (m === false) { set.add(id); return false; }",
+  "replace": "    if (m === 'err') { set.add(id); return false; }\n    if (m === false) { set.add(id); return false; }",
+  "suite": "diff",
+  "expect": "a_number_that_goes_through_no_number"
+ },
+ {
+  "name": "rc24 parked: a delete is said before the list is read again",
+  "file": "custom_components/functions_board/frontend/ui/parked.js",
+  "find": "        return () => this._toast(T('park_del_done', { name }), r && r.kept ?",
+  "replace": "        this._toast(T('park_del_done', { name }), r && r.kept ?",
+  "suite": "board-regress",
+  "only": "0.38.0 Parked: a function",
+  "expect": "rc24 a parked piece deleted is said once the list is read again"
+ },
+ {
+  "name": "rc24 Template Studio: what is saved is read after the first wait",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "      const helper = this._twHelper(made);\n      await this._twPreviewStop(false, tw);",
+  "replace": "      await this._twPreviewStop(false, tw);\n      const helper = this._twHelper();",
+  "suite": "board-regress",
+  "only": "0.37.2 Template Studio: a save that ends",
+  "expect": "rc24 Template Studio: a studio opened while a save is at its first wait"
+ },
+ {
+  "name": "rc24 gateway: a label Home Assistant doesn't have goes on an entity where its registry doesn't check",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "                self._labels_there(labels, entry.labels)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_label_home_assistant_does_not_have_is_refused_by_the_gateway_itself"
+ },
+ {
+  "name": "rc24 sandbox: a timer changed past what it was started with is taken on every Home Assistant",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "if (!haAtLeast(ha, '2026.12') && rem && left != null && run != null && left + by > run) return",
+  "replace": "if (false && rem && left != null && run != null && left + by > run) return",
+  "suite": "sandbox",
+  "expect": "rc24 a timer changed to more than it was started with"
+ },
+ {
+  "name": "rc24 reader: a blueprint's inputs aren't read where Home Assistant before 2026.12 keeps them",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "            got = getattr(ent, \"_raw_blueprint_inputs\", None) or getattr(ent, \"_blueprint_inputs\", None)",
+  "replace": "            got = None",
+  "suite": "backend",
+  "expect": "test_a_blueprint_inputs_are_read_where_an_older_home_assistant_keeps_them"
  }
 ]

@@ -600,6 +600,15 @@ class Gateway:
         # (not covered alone: which automations are on, and a helper's value, are in no snapshot)
         await self._do(f"{domain}.{service}", level, run, cover=False)
 
+    def _labels_there(self, new: Any, old: Any = ()) -> None:
+        """(rc24, found by the weekly run on the oldest Home Assistant supported) A label newly given is one Home
+        Assistant has. From 2026.12 its registries refuse one it doesn't have; before that they took any text, so a
+        label deleted a moment ago went back on as an id that names nothing. Refused here the way they refuse it."""
+        labels = lr.async_get(self.hass)
+        gone = sorted(x for x in set(new or ()) - set(old or ()) if labels.async_get_label(x) is None)
+        if gone:
+            raise ValueError(f"No label {', '.join(gone)}")
+
     async def relabel(self, kind: str, item_id: str, add: set[str] | None = None, remove: set[str] | None = None, *, who: tuple[Any, Any] | None = None) -> set[str]:
         """Add labels to an entity or a device and take others off, on what it has now; the labels it has after.
         who (rc4): an entity's platform and unique id, checked just before (`meant`)."""
@@ -611,6 +620,7 @@ class Gateway:
                 if (entry := reg.async_get(item_id)) is None:
                     raise Refused("not_found", f"No entity {item_id}")
                 labels = (set(entry.labels) | (add or set())) - (remove or set())
+                self._labels_there(labels, entry.labels)
                 if labels != set(entry.labels):
                     reg.async_update_entity(item_id, labels=labels)
                 return labels
@@ -619,6 +629,7 @@ class Gateway:
                 if (dev := devs.async_get(item_id)) is None:
                     raise Refused("not_found", f"No device {item_id}")
                 labels = (set(dev.labels) | (add or set())) - (remove or set())
+                self._labels_there(labels, dev.labels)
                 if labels != set(dev.labels):
                     devs.async_update_device(item_id, labels=labels)
                 return labels
@@ -647,6 +658,7 @@ class Gateway:
             for name, value in fields.items():
                 if name == "labels":
                     kw[name] = set(value or ())
+                    self._labels_there(kw[name], entry.labels)
                 elif name == "categories":
                     # (as Home Assistant's own command: a scope named with None is taken off, the others stay)
                     cats = dict(entry.categories)
@@ -678,8 +690,12 @@ class Gateway:
         async def run() -> None:
             try:
                 if kind == "device":
+                    dev = dr.async_get(self.hass).async_get(item_id)
+                    self._labels_there(labels, dev.labels if dev else ())
                     dr.async_get(self.hass).async_update_device(item_id, labels=set(labels))
                 elif kind == "area":
+                    area = ar.async_get(self.hass).async_get_area(item_id)
+                    self._labels_there(labels, area.labels if area else ())
                     ar.async_get(self.hass).async_update(item_id, labels=set(labels))
                 else:
                     raise Refused("invalid", f"No labels on a {kind}")

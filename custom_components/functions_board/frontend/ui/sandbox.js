@@ -623,7 +623,8 @@ export const sandboxPart = {
     // clock: advance by, jump to a time, what's due next
     _renderSbxCtl() {
       const g = this._sbx, box = this._$.drawer.querySelector('.sbctl');
-      if (!g || !box) return;
+      // (rc23, found by the weekly monkey) ... nor with no function open: one closed while a step was still being done
+      if (!g || !box || !this._model) return;
       const m = this._model, nm = (k) => this._boxName(k), byName = (a, b) => nm(a).localeCompare(nm(b));
       const ins = g.ins = g.eng.inputs();
       const read = [...new Set(ins.ents.map((x) => x.id))].filter((k) => g.eng.get(k)).sort(byName);
