@@ -3732,7 +3732,7 @@
   "name": "replace: labels not recorded, so Undo leaves them (0.22.0)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
   "find": "entry.recAdd = await this._label(lb.newKey, lb.label, true, false, rec);",
-  "replace": "entry.recAdd = await this._label(lb.newKey, lb.label, true, false);",
+  "replace": "entry.recAdd = await this._label(lb.newKey, lb.label, true, false, this._rec());",
   "suite": "board-regress",
   "only": "0.20.0 Replace entity",
   "expect": "Undo"
@@ -10434,8 +10434,8 @@
  {
   "name": "versions: the way back switches nothing off (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "off: ids.filter((k) => !ref[k] && isOn(k)), name: v.name });",
-  "replace": "off: [], name: v.name });",
+  "find": "      if (v) await this._onDo('ver', { id: v.id, name: v.name });",
+  "replace": "",
   "suite": "board-regress",
   "only": "0.37.0 Versions say",
   "expect": "the way back switches only that"
@@ -12666,8 +12666,8 @@
  {
   "name": "backend: deleting its data leaves a write waiting, which makes the store again (0.37.1b4)",
   "file": "custom_components/functions_board/storage.py",
-  "find": "    live = {k.key: k for k in list(hass.data.get(_LIVE, ()))}",
-  "replace": "    live = {}",
+  "find": "for k in {*named, *hass.data.get(_LIVE, ())} if k not in closed]",
+  "replace": "for k in named if k not in closed]",
   "suite": "backend",
   "expect": "test_deleted_with_its_data_deleted"
  },
@@ -13196,8 +13196,8 @@
  {
   "name": "storage: a store a write admitted before made meanwhile isn't removed (0.37.2, R2)",
   "file": "custom_components/functions_board/storage.py",
-  "find": "    while todo := [k for k in list(live.values()) + list(hass.data.get(_LIVE, ())) if id(k) not in gone]:",
-  "replace": "    for todo in [list(live.values())]:",
+  "find": "k in {*named, *hass.data.get(_LIVE, ())} if k not in closed]",
+  "replace": "k in {*named, *hass.data.get(_LIVE, ())} if not closed]",
   "suite": "backend",
   "expect": "test_a_version_save_waiting_for_the_lock"
  },
@@ -13860,7 +13860,7 @@
   "find": "want_on = rec.get(\"on\") if dom == \"automation\" and isinstance(rec.get(\"on\"), bool) else None",
   "replace": "want_on = None",
   "suite": "backend",
-  "expect": "test_parked_pieces_put_back_or_deleted_and_what_is_deleted_made_again"
+  "expect": "test_a_copy_made_again_waits_for_its_entity_to_load"
  },
  {
   "name": "engine commands: a setting is changed once the integration is deleted (0.38.0)",
@@ -15165,7 +15165,7 @@
   "find": "ready = await self._ready(now_id, str((made or {}).get(\"unique_id\")), dom) if (want_value or want_on is not None) else \"ok\"",
   "replace": "ready = \"ok\"",
   "suite": "backend",
-  "expect": "test_a_copy_made_again_waits_for_its_entity_to_load"
+  "expect": "test_a_helper_made_again_is_given_its_value_once_it_is_loaded"
  },
  {
   "name": "rc3 C03: a copy made again that never loaded is set anyway (0.38.0rc3)",
@@ -15173,7 +15173,7 @@
   "find": "                    if ready == \"timeout\":",
   "replace": "                    if False:",
   "suite": "backend",
-  "expect": "test_a_copy_made_again_that_never_loads_keeps_its_copy"
+  "expect": "test_a_helper_made_again_is_given_its_value_once_it_is_loaded"
  },
  {
   "name": "rc3 C04: saved checks changed while a switch runs written over (0.38.0rc3)",
@@ -15440,14 +15440,6 @@
   "expect": "test_asked_while_home_assistant_starts_it_waits_for_it"
  },
  {
-  "name": "rc4: the save action takes a name the function has (0.38.0rc4)",
-  "file": "custom_components/functions_board/services.py",
-  "find": "    if any(str(v.get(\"name\") or \"\").casefold() == data[\"name\"].strip().casefold()",
-  "replace": "    if False and any(str(v.get(\"name\") or \"\").casefold() == data[\"name\"].strip().casefold()",
-  "suite": "backend",
-  "expect": "test_save_version_refuses_a_name_the_function_has"
- },
- {
   "name": "rc4: an engine change to an entity that names nobody (0.38.0rc4)",
   "file": "custom_components/functions_board/switching.py",
   "find": "await self.gw.set_value(eid, items[k][\"value\"], ctx, who=meant.get(eid))",
@@ -15650,7 +15642,7 @@
   "expect": "test_a_version_while_something_is_on"
  },
  {
-  "name": "blueprints: pause while on stops at a function with nothing on (0.38.0rc6)",
+  "name": "blueprints: pause while on stops at a function that is gone (0.38.0rc6)",
   "file": "blueprints/automation/functions_board/pause_while_on.yaml",
   "find": "          continue_on_error: true\n",
   "replace": "",
@@ -16582,7 +16574,7 @@
   "find": "engine.Context(off=[key] if rec.get(\"on\") is False else [], of=kid)",
   "replace": "engine.Context(of=kid)",
   "suite": "backend",
-  "expect": "test_one_that_was_off_is_made_off"
+  "expect": "test_a_copy_that_was_off_stays_off_when_it_loads_too_late_to_be_told"
  },
  {
   "name": "rc14 a version makes one without saying whose it is (0.38.0rc14)",

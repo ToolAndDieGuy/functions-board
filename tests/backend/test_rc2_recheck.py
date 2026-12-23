@@ -4,9 +4,9 @@
 import asyncio
 import pytest
 from homeassistant.helpers import entity_registry as er
-from custom_components.functions_board import kept, pause
+from custom_components.functions_board import kept, pause, switching
 from custom_components.functions_board.gateway import Refused
-from fb_home import make_home, edit_auto, auto_cfg
+from fb_home import make_home, edit_auto, auto_cfg, soon
 from test_entities import _home
 from test_switching import _add_auto
 from test_rc1_review import A, B, check, service
@@ -43,12 +43,12 @@ async def test_rename_without_reuse(hass, tmp_path):
     hass.states.async_remove(LIGHT)
     await hass.async_block_till_done()
     await edit_auto(h, "a1", actions=[])
-    try:
+    # (0.38.0rc25: refused before anything is done, not begun and stopped at the write)
+    with pytest.raises(Refused, match="nothing was changed"):
         await h.switch.apply(h.label, v["id"], attended=False)
-    except Refused:
-        pass
     await hass.async_block_till_done()
     assert LIGHT not in str(auto_cfg(hass, A)["actions"]), auto_cfg(hass, A)["actions"]
+    assert [x["name"] for x in h.versions.list(h.label)] == ["Winter"]
 
 
 async def test_saved_on_restore(hass, tmp_path):
@@ -328,6 +328,55 @@ async def test_a_copy_made_again_waits_for_its_entity_to_load(hass, tmp_path, mo
     r = await h.switch.restore_kept(kid)
     assert r["ok"] and h.reader.is_on(B) is False and not h.kept.get(kid), r["rows"]
     assert calls == [("turn_off", True)], calls
+
+
+async def test_a_helper_made_again_is_given_its_value_once_it_is_loaded(hass, tmp_path, monkeypatch):
+    """(0.38.0rc25) C03 for a helper, whose value only the copy knows (an automation is made off, and waited for, by the
+    gateway since rc18): set once Home Assistant has loaded it, and the copy kept while it hasn't."""
+    h = await make_home(hass, tmp_path)
+    eid = "input_number.minutes"
+    await h.gw.set_value(eid, 9)
+    kid = (await h.switch.delete_item(eid, cause="item", label=h.label))["kept"]
+    await hass.async_block_till_done()
+    calls = []
+    original = h.gw.set_value
+
+    async def set_value(entity_id, value, context=None, **kw):
+        calls.append(hass.states.get(eid) is not None)
+        return await original(entity_id, value, context, **kw)
+
+    monkeypatch.setattr(h.gw, "set_value", set_value)
+    monkeypatch.setattr(switching, "LAND_SECONDS", 0.2)
+    with monkeypatch.context() as never:
+        _late(never, hass, eid, None)
+        r = await h.switch.restore_kept(kid)
+    assert not r["ok"] and calls == [] and h.kept.get(kid) and [x["code"] for x in r["rows"] if x["key"] == "state"] == ["not_ready"], (r["rows"], calls)
+    # loaded a moment later: what is left is its value, given once it is there
+    monkeypatch.setattr(switching, "LAND_SECONDS", 5)
+    with monkeypatch.context() as slow:
+        _late(slow, hass, eid, 0.4)
+        r = await h.switch.restore_kept(kid)
+    assert r["ok"] and calls == [True] and not h.kept.get(kid) and float(hass.states.get(eid).state) == 9, (r["rows"], calls)
+
+
+async def test_a_copy_that_was_off_stays_off_when_it_loads_too_late_to_be_told(hass, tmp_path, monkeypatch):
+    """(0.38.0rc25) Made again and finished, but not seen loaded within the wait: the copy goes, and how it is to be
+    stands by itself. One that was off is off then too, not on as a new one would be."""
+    h = await _home(hass, tmp_path)
+    await h.gw.action("automation", "turn_off", {"entity_id": B})
+    kid = (await h.switch.delete_item(B, cause="item", label=h.label))["kept"]
+    await hass.async_block_till_done()
+
+    async def timeout(*a):
+        return "timeout"
+
+    monkeypatch.setattr(h.switch, "_ready", timeout)
+    r = await h.switch.restore_kept(kid)
+    assert r["ok"] and [n["why"] for n in r["notes"]] == ["onoff_later"], r
+    assert h.board.pause._later is not None  # (it is asked again by itself)
+    await hass.async_block_till_done()  # (a look asked for meanwhile waits for the restore to end)
+    await soon(h)
+    assert h.reader.is_on(B) is False
 
 
 async def test_a_copy_made_again_that_never_loads_keeps_its_copy(hass, tmp_path, monkeypatch):

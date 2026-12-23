@@ -354,6 +354,11 @@ async def test_auto_save_target_retention(hass, tmp_path, monkeypatch):
     with pytest.raises(Refused, match="Delete one"):
         await h.switch.go_back(h.label)
     assert auto_cfg(hass, A)["mode"] == "restart" and await h.versions.async_get(h.label, prev)
+    # (0.38.0rc25) ... and the list itself keeps it, whoever asks for the save: the refusal above is a look before
+    # the switch, and an automatic save can take the last room between the two
+    with pytest.raises(Refused) as err:
+        await h.switch.save(h.label, "Auto-save", auto=True, keep={prev})
+    assert err.value.code == "too_many" and await h.versions.async_get(h.label, prev)
 
 
 async def test_resume_reused_id(hass, tmp_path):
@@ -400,6 +405,9 @@ async def test_snapshot_reused_plain(hass, tmp_path):
     await edit_auto(h, "a1", actions=[])
     pb = h.board.putback
     steps = pbmod.public(await pb.plan(sid))
+    # (0.38.0rc25: said in the plan, by hand and not ticked; offered, it was refused only as it was written)
+    step = next(s for s in steps if s["key"] == f"automation:{A}")
+    assert (step["how"], step["why"], step["tick"]) == ("manual", "needs_id", False), step
     ticks = _ticks(steps)
     if ticks:
         await pb.apply(sid, ticks)
