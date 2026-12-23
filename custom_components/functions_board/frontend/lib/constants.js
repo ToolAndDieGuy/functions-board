@@ -98,6 +98,19 @@ export const toList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 // trigger, and one flat copy per options-form trigger (the same one each time it's asked for), so everything that reads
 // a trigger's topic reads both forms. Reading only: nothing is written back in another form.
 const FLAT = new WeakMap();
+// (rc21) a list of triggers as Home Assistant runs it: an item that is only { triggers: [...] } (as YAML and
+// blueprints may write one) is its triggers, in place, one level deep (Home Assistant's own rule: config_validation's
+// _is_trigger_sublist). What the board is handed is the config as written, so a grouped trigger was followed by
+// nothing: not the sandbox, not Home health, not the template watch
+export function trigList(list) {
+  const out = [], real = (t) => t && typeof t === 'object' && !Array.isArray(t);
+  [].concat(list == null ? [] : list).forEach((t) => {
+    if (!real(t)) return;
+    if ('triggers' in t && Object.keys(t).length === 1) [].concat(t.triggers || []).filter(real).forEach((x) => out.push(x));
+    else out.push(t);
+  });
+  return out;
+}
 export function trigFlat(t) {
   if (!t || typeof t !== 'object' || Array.isArray(t) || (t.trigger || t.platform) !== 'mqtt') return t;
   const o = t.options;
@@ -154,16 +167,15 @@ export const SBX_OTHER = '\u0001other';
 // the event type after it for an event entity (0.11.1)
 export const SBX_PRESS = '\u0001press:';
 export const VER_HELPERS = new Set(['input_boolean', 'input_number', 'input_text', 'input_select', 'input_datetime', 'input_button', 'counter', 'timer', 'schedule']);
-export const VER_DOMAINS = new Set(['automation', 'script', ...VER_HELPERS]);
+export const VER_DOMAINS = new Set(['automation', 'script', 'scene', ...VER_HELPERS]);
 // what may be clicked on a saved version's board: looking, the sandbox, and the versions themselves
-export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|mode-info|legend|layout-menu|hl|hl-.+|sandbox|sbx-.+|flow-.+|lit-.+|edge|close|back|newtab|modal-.+|ver-.+|vtab.*|versions|about|diag|diag-.+|problems|prob-.+|pquiet-.+|impact|impact-.+|chk-run|chk-replay|hint-x|find-x|find-go|find-in|toast-act|tx-src|tx-copy|tx-fix|tx-hi|tx-back|ts-inspect|nr-open)$/;
-// a short fingerprint of a snapshot's items and members: equal when the function is the same as that version
+export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|mode-info|legend|layout-menu|hl|hl-.+|sandbox|sbx-.+|flow-.+|lit-.+|edge|close|back|newtab|modal-.+|ver-.+|vtab.*|versions|about|diag|diag-.+|problems|prob-.+|pquiet-.+|impact|impact-.+|chk-run|chk-replay|hint-x|find-x|find-go|find-in|toast-act|tx-src|tx-copy|tx-fix|tx-hi|tx-back|ts-inspect|nr-open|yaml-.+|bp-open)$/;
 // (0.37.1, a second review: H1) what makes an automation or script behave, in one form: its triggers, conditions and
 // steps (a singular key as the plural, one without a list as a list of one, none as an empty list), its mode (none:
-// single), how many runs at once (none: 10), its variables, fields and blueprint. Two configs alike here do the same
+// single), how many runs at once (none: 10), its variables, fields and blueprint, whether it comes up on (`initial_state`). Two configs alike here do the same
 // thing; an alias, a description or an id are not in it
 const BEHAVE = { triggers: ['triggers', 'trigger'], conditions: ['conditions', 'condition'], actions: ['actions', 'action'], sequence: ['sequence'],
-  mode: ['mode'], max: ['max'], max_exceeded: ['max_exceeded'], variables: ['variables'], trigger_variables: ['trigger_variables'], fields: ['fields'], use_blueprint: ['use_blueprint'] };
+  mode: ['mode'], max: ['max'], max_exceeded: ['max_exceeded'], variables: ['variables'], trigger_variables: ['trigger_variables'], fields: ['fields'], use_blueprint: ['use_blueprint'], initial_state: ['initial_state'] };
 const LISTS = new Set(['triggers', 'conditions', 'actions', 'sequence']);
 export const verBehaves = (cfg) => {
   const c = cfg && typeof cfg === 'object' ? cfg : {}, o = {};
@@ -176,42 +188,14 @@ export const verBehaves = (cfg) => {
   });
   return canon(o);
 };
-export const verPrint = (snap) => {
-  const body = JSON.stringify([[...(snap.members || [])].sort(), Object.keys(snap.items || {}).sort().map((k) => [k, (snap.items[k] || {}).cfg || null])]);
-  const str = canon(JSON.parse(body));
-  let h1 = 0x811c9dc5, h2 = 0x01000193;
-  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
-  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0') + str.length.toString(16);
-};
-// a function's layout as versions compare it (0.11.3): what's laid out for the boxes on the board now (a position
-// left over from a box that's gone doesn't count), its frames, notes, direction and tools, the builders' specs of
-// what's there; not where it's scrolled to or which problems were dismissed
-export const verLayoutKey = (L, keys) => {
-  const c = Object.assign({}, L || {});
-  delete c.view; delete c.dismissed; delete c.checks;
-  c.nodes = Object.fromEntries(Object.entries(c.nodes || {}).filter(([k]) => keys.has(k) || k.startsWith('tool:')));
-  c.builders = Object.fromEntries(Object.entries(c.builders || {}).filter(([k]) => keys.has(k)));
-  if (!c.dir) c.dir = 'right';
-  Object.keys(c).forEach((k) => { const x = c[k]; if (x == null || (Array.isArray(x) ? !x.length : typeof x === 'object' && !Object.keys(x).length)) delete c[k]; });
-  return canon(c);
-};
-// every device id a config names, at any depth
-export const devIdsIn = (v, out = new Set()) => {
-  if (Array.isArray(v)) v.forEach((x) => devIdsIn(x, out));
-  else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => { if (k === 'device_id') [].concat(x).forEach((d) => { if (typeof d === 'string' && /^[0-9a-f]{32}$/.test(d)) out.add(d); }); else devIdsIn(x, out); });
-  return out;
-};
-// a config with some device ids swapped for others (a replaced device)
-export const swapDevs = (v, map) => (Array.isArray(v) ? v.map((x) => swapDevs(x, map)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swapDevs(x, map)])) : typeof v === 'string' && map[v] ? map[v] : v);
 export const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => { o[kk] = x[kk]; return o; }, {}) : x));
 // an id such as garage_door.opened as words: "Garage door opened"
 export const humanize = (s) => { const x = String(s).replace('.', ' ').replace(/_/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1); };
 // a copy of a config without the given references (from refsTo on the same config)
 
 // what the developer tools say and use (Phase 9)
-export let FULL_ONLY_TEST, TEST_WARN, DBG_FILTERS;
+export let TEST_WARN, DBG_FILTERS;
 onLang(() => {
-  FULL_ONLY_TEST = T('tests_need_full_manager_switch');
   TEST_WARN = T('tests_change_your_home_assistant');
   DBG_FILTERS = { all: [T('all'), null], state: [T('changes'), ['state', 'log']], run: [T('runs'), ['run']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
 });

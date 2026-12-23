@@ -1,18 +1,22 @@
 # Home
 
-What the board opens on: every function in this home, the ones that need you first, with what's worth a look across
-the whole home above them and what no function has yet below.
+What the board opens on: every function in this home, in the order you choose, with what's worth a look across the
+whole home above them and what no function has yet below.
 
 - [Getting there](#getting-there)
 - [Worth a look](#worth-a-look)
 - [Functions](#functions)
+- [The order they are in](#the-order-they-are-in)
+- [A function's areas](#a-functions-areas)
 - [Not in any function yet](#not-in-any-function-yet)
 - [Pages and addresses](#pages-and-addresses)
 
 ## Getting there
 
 The board opens on Home when you open it from Home Assistant's sidebar. **Home** at the top of the left column goes
-back to it from anywhere. A link or bookmark to a function still opens that function.
+back to it from anywhere. A link or bookmark to a function still opens that function. Below Home, the column has the
+whole-home tools: Sort into functions, Home health, Labels, Snapshots, Replace, Template Studio, and
+[Blueprints](blueprints.md), the project's blueprints to import into Home Assistant.
 
 With no functions yet there is no Home: the board shows the welcome, and [Import](import.md) is the way in.
 
@@ -37,21 +41,66 @@ A card for each function: its name and icon, what's in it, when it last ran, how
   still starting, nothing is counted (integrations being set up have no entities or actions yet); the count comes as
   soon as it has started.
 - **N checks to look at** (amber): a saved check failed, was unsure or couldn't run.
-- **Paused** (amber): the board's own **Pause** turned its automations off, and they are all still off. A function
-  with some automations off for your own reasons is not called paused, and once one that Pause turned off is on again
-  the tag goes (the toolbar then says **Partly on**, with the way to turn the rest back on).
+- **Paused** (amber): you, or an automation, paused it with [Pause](building.md#pause-and-resume), and nobody has
+  resumed it yet. A function with some automations off for your own reasons is not called paused.
 - **3 of 10 automations off** (gray): how many of its automations are turned off right now, whoever turned them off.
   It is a count, not a warning: one may be off for the season, or left off after trying something. An automation
   that is unavailable (neither on nor off) isn't counted as off: it is said apart (**1 unavailable**). All of them off
   reads **All 10 automations off**. An automation disabled in Home Assistant's own settings isn't counted.
 
-The ones with a red or amber tag come first, in that order, then the rest by newest run; the gray count moves no
-card. A click opens the function. Every function has its card here on a phone too: the page scrolls.
+A tag moves no card: they stay in the order you chose. A click opens the function. Every function has its card here on
+a phone too: the page scrolls.
+
+## The order they are in
+
+**Sort**, at the right above the cards, says how they are sorted and opens the ways there are. The list of functions
+in the left column is in the same order.
+
+| Sort | Order |
+|---|---|
+| **A to Z** | by name; what it starts as |
+| **Problems, most first** | the most errors, then the most worth a look (said on the card), then saved checks that didn't pass |
+| **Area** | under a heading for each area, those with none last ([a function's areas](#a-functions-areas)) |
+| **Size, biggest first** | the most pieces in it, devices included |
+| **Recently ran** | the newest run of any of its automations and scripts |
+| **Recently changed** | the last edit of anything in it, or a version made active; the card says when |
+
+Functions that come out alike are by name. **Recently changed** is what the integration has noticed, up to a minute
+or so after an edit, and it counts what changed while Home Assistant was off. For a function it hasn't seen change
+yet, it is the time of its newest version, or when it was made.
+
+**Custom order…**, at the bottom of the menu, is for an order of your own:
+
+1. The menu goes, and every function gets a handle. They start in the order that was showing.
+2. Drag each one by its handle to where you want it. Held near the top or bottom, the page scrolls. Without dragging:
+   click or tap a handle for **Move to the start**, **back one**, **forward one** and **to the end**, or use the arrow
+   keys, Home and End on it.
+3. Give it a name if you like, then **Save**. **Cancel** leaves everything as it was.
+
+The menu then reads the order's name: **Custom**, unless you gave it another. You can keep up to ten, each picked from
+the same menu. With one showing, the menu also has **Change** and **Delete** for it; a deleted one comes back with the
+message's **Undo**. A function made after an order was saved is at its end, until you put it somewhere.
+
+The order and your saved ones are yours: another person signed in to Home Assistant has their own. They are the same
+on every device you use.
+
+## A function's areas
+
+A function can be given areas, for sorting by them: open it, then **⋮ → Edit name, icon, color, areas** (also in the
+**⋮** beside its name in the left column), and pick from the areas in Home Assistant. With more than one, it is under
+the first you picked, and its card names the others. One Undo takes the change back.
+
+They are kept by the board, for everyone who uses it. Nothing in Home Assistant is moved to them: a function's
+[device](home-assistant.md) is deliberately given no area, since something like *turn off every switch in the garage*
+would then reach the function's own **Pause** switch. A saved version doesn't hold them, so making one active leaves
+them as they are.
 
 ## Not in any function yet
 
 The automations and scripts no function has. It's read a moment after Home shows, and again by itself when you make
-an automation or give one a label, so there's nothing to rescan.
+an automation or give one a label, so there's nothing to rescan. A [parked](versions.md#parked-pieces) piece isn't
+listed: it belongs to the function it is parked for, and is listed there (its Problems) and in
+[Home health](home-health.md#parked-and-kept). Home's card for Home health counts the parked pieces worth a look.
 
 Each row says what it is and what it's wired to:
 
@@ -64,7 +113,7 @@ Each row says what it is and what it's wired to:
   too, so the function arrives whole.
 
 Adding puts the function's label on it (and files it under the function's category if it has none), as one **Undo**
-step. Organize only is enough. Nothing else about the automation changes.
+step. Nothing else about the automation changes.
 
 More than ten are the first ten and **Show all N**. On a narrow board the list is one row until you open it.
 **Sort them into functions** opens [Import](import.md) for making functions of many at once.

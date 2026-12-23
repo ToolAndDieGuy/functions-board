@@ -11,9 +11,10 @@ shows one function. [Home](home.md) shows its counts. None of it is an error by 
 - [Templates](#templates)
 - [Templates not true in a while](#templates-not-true-in-a-while)
 - [Reading what's gone](#reading-whats-gone)
-- [Helpers nothing uses](#helpers-nothing-uses)
+- [Nothing uses](#nothing-uses)
 - [Configuration](#configuration)
 - [Runs](#runs)
+- [Parked and kept](#parked-and-kept)
 - [What it reads](#what-it-reads)
 
 ## Opening it
@@ -152,8 +153,12 @@ Where it comes from:
   hours (Home Assistant was off, or the integration wasn't set up) is a gap. A week or a month with more than a tenth
   of it in gaps isn't counted as watched, so nothing is said about it from what the integration kept; a row says how
   much of its window wasn't watched ("not watched for 2 days of it").
-- **An edited template starts again.** When the board sees that a template changed since it last looked (or an
-  automation was turned on again after being off), its week and month start again from then.
+- **An edited template starts again.** When the board sees that a template changed since it last looked, its week
+  and month start again from then.
+- **Time an automation was off isn't counted against it.** While it was off (turned off by hand, or with its
+  function paused), nobody was listening for its template, so that time counts as not watched, as the time Home
+  Assistant was down does. A function paused for a few hours now and then is still listed; one off for more than a
+  tenth of the week or month makes no claim for it.
 - The recorder's week counts only when the recorder has the sensor from the week's start. If it only has the last few
   days (it was set up recently, or the sensor is excluded), it doesn't count.
 - A template counts only once it has existed for the whole week or month, and only as far back as something has been
@@ -171,11 +176,12 @@ Groups, scenes, helpers that follow others (template, min/max, threshold) and da
 Assistant doesn't have any more: a group's member, a scene's entity, a helper's source, a dashboard's card. Automations
 and scripts that do are under [Configuration](#configuration), or in their function's [Problems](problems.md).
 
-## Helpers nothing uses
+## Nothing uses
 
-Toggles, numbers, texts, dropdowns, dates, buttons, counters, timers and schedules that **no automation, script,
-helper, group, scene, Node-RED flow or dashboard names**. It says what it looked through ("13 automations and scripts,
-the helpers that read others, groups and scenes, 1 dashboard").
+Helpers and blueprints. **Helpers nothing uses** are the toggles, numbers, texts, dropdowns, dates, buttons,
+counters, timers and schedules that **no automation, script, helper, group, scene, Node-RED flow or dashboard
+names**. It says what it looked through ("13 automations and scripts, the helpers that read others, groups and scenes,
+1 dashboard").
 
 If anything that could use a helper couldn't be read (an automation's config, what helpers read, a dashboard, or
 Node-RED's flows when they weren't read just now: Node-RED's integration is set up and the board's Node-RED is off, or
@@ -186,7 +192,8 @@ somewhere the board doesn't know, after an update moved them), no helper is list
 You may still use one by hand, or another integration may, so it never says one is safe to remove. Before deleting
 one, look at [Where used](where-used.md).
 
-**Blueprints nothing uses** are listed here too: an automation or script blueprint from which nothing is made.
+**Blueprints nothing uses** are listed here too: an automation or script blueprint from which nothing is made, as Home
+Assistant's own search has it.
 **Blueprints** opens Home Assistant's blueprints page.
 
 ## Configuration
@@ -206,6 +213,42 @@ From the last few runs Home Assistant keeps of each automation:
 - **Skipped by its mode**: it was started again while it was still running, and its mode skipped some of its last runs
   ("skipped 3 of its last 5 runs"). Often a sign it should be `restart` or `queued`.
 - **Runs too fast**: all its kept runs came within a minute ("ran 5 times in 12 s"), often a loop or a noisy trigger.
+
+## Parked and kept
+
+**Parked.** When a version is made active, a piece it doesn't have is [parked](versions.md#parked-pieces) by default:
+out of its function, an automation turned off, nothing deleted. This tab lists every function's parked pieces, each
+with the saved versions that have it, **Put it back** and **Delete**. Two are marked, and counted on the tab and on
+Home:
+
+- a piece **no saved version has**: nothing will put it back by itself, so decide whether to put it back or delete it;
+- an automation that **is on** while parked: parked means off, so someone turned it on, and it runs outside any
+  function.
+
+**Kept copies.** Before the board deletes anything from Home Assistant (a piece a version didn't have and you chose to
+delete, a parked piece, what was added since a snapshot you put back, anything you delete from the board), the integration keeps a copy of it first: its config or settings, its name, labels and
+value, and whether an automation was on. Each copy has:
+
+- **Finish making it**, in place of the next, on a copy that was made again only in part. When not all of it could be
+  done, the board lists each thing with why; the copy stays, and finishing it does only what is left. What you changed
+  on it meanwhile (another name, icon, area or category, or more labels) stays yours. If you changed its config, or it was deleted and
+  something else is there under its ID, the copy isn't put over it, and stays kept.
+- **Make it again**: made again in Home Assistant from the copy, under the same ID, with what the copy
+  holds. If something is there under its ID again, it isn't put over it. Its value, and an automation on or off as
+  it was, are set once Home Assistant has loaded what it made (it waits a few seconds for that). The copy goes only
+  once all of it is back: if part couldn't be put back, the copy stays and the result says what, and **Make it
+  again** later only does what's left. If all of it is there and Home Assistant only didn't turn it on or off, the copy
+  goes too: that is asked again by itself, and the function's Pause switch lists it under `not_switched`.
+  A copy keeps who each thing its steps name was. If one of them is renamed since, or another thing has its entity ID
+  now, the copy isn't made again (its steps would act on the wrong thing): it says which, and stays kept. A label
+  or category made again goes back only on what had it, by who each was, not on whatever has that entity ID now.
+- **Download its settings**: in place of Make it again for a helper set up through a form, which Home Assistant lets only
+  its own form make: its settings as a file, to set it up again by hand.
+- **Throw away**: the copy is let go. It can't be made again after that.
+
+Copies are never thrown away by themselves. There is room for 500 of them, 10 MB in all; when it is full, the board
+refuses to delete rather than delete without a copy. A copy made to
+[move a piece out of YAML](versions.md#a-piece-set-up-in-yaml) is listed here too.
 
 ## What it reads
 

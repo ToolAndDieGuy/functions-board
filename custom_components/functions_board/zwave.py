@@ -20,8 +20,9 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 # (zwave_js/helpers.py, get_endpoint_device_id)
 NODE_IDENT = re.compile(r"^(\d+)-(\d+)$")
 ENDPOINT_IDENT = re.compile(r"^(\d+)-(\d+)-(g?)(\d+)$")
-# what no automation listens for: who made it, its name and location, its firmware versions
-SKIP_CC = {114, 119, 134}
+# what no automation listens for: who made it, its name and location, its firmware versions; and (rc13, an audit) a
+# lock's user codes (99): its PINs are nobody's to read here
+SKIP_CC = {99, 114, 119, 134}
 # a device's settings (Configuration): listed after every other value, so a device with hundreds of them still lists
 # what automations listen for (0.13.0)
 CONFIG_CC = 112
@@ -66,7 +67,10 @@ def zwave_values(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
     if node_id is None:
         return None
     try:
-        for entry_id in dev.config_entries:
+        # (a device belongs to one config entry from Home Assistant 2026.12, `config_entry_id`; to several before, and
+        # reading those there is deprecated)
+        own = getattr(dev, "config_entry_id", None)
+        for entry_id in [own] if own else list(getattr(dev, "config_entries", ()) or ()):
             entry = hass.config_entries.async_get_entry(entry_id)
             if entry is None or entry.domain != "zwave_js":
                 continue

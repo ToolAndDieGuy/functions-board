@@ -16,7 +16,7 @@ Three ways to test a function, from safest to most real. [All the documentation]
 |---|---|---|---|
 | [Saved checks](#saved-checks) | never | yes, replayed after every change | making sure a function keeps doing what it should |
 | [Watch triggers](#watch-triggers-a-dry-run) | never | no | seeing what would fire in real life, without running it |
-| [Tests](#tests) and [test buttons](#test-buttons) | **yes** when run for real (Full manager); never when tried in the sandbox | buttons are | trying the real thing: a real notification to a real phone, a real light |
+| [Tests](#tests) and [test buttons](#test-buttons) | **yes** when run for real; never when tried in the sandbox | buttons are | trying the real thing: a real notification to a real phone, a real light |
 
 Start with the [sandbox](sandbox.md) and saved checks. Use a test when you need to see a device actually respond.
 
@@ -55,7 +55,8 @@ where it went differently.
   it). What the check itself sets counts as captured, but not where a condition read it before the check set it: that
   read was of your home as it is now. A check saved from a run captures the function's pieces and
   anything else the run read (the sun a sun condition looks at), so this is mostly an older check's;
-- it has a step or an expectation this board doesn't know (made by a newer board, or damaged): that part is left out,
+- it has a step or an expectation this board doesn't know (made by a newer board, or damaged; it is stored as it
+  was, whatever this board saves): that part is left out,
   so it isn't the whole check;
 - a value it acts on or expects (a state, an MQTT topic or payload, an answer) was too long to keep and was cut.
 
@@ -116,7 +117,7 @@ marked, and its page says from what version to what.
 
 ## Tests
 
-**Test** on a selected box (**Full manager**; at the top of [its panel](board.md#the-panel), or under **⋯ More**) writes a test: something done to the function, in the sandbox or in your
+**Test** on a selected box (at the top of [its panel](board.md#the-panel), or under **⋯ More**) writes a test: something done to the function, in the sandbox or in your
 home:
 
 - **Change** a helper (turn a toggle on, set a number, press a button, start a timer);
@@ -148,8 +149,7 @@ Click a button's ▶ to run its test:
 
 - **Under the Sandbox lens** it acts on the sandbox, at once.
 - **Anywhere else it asks first**, every time: **Try in the sandbox** (which opens the sandbox and does it there) or
-  **Run for real**. Running for real needs Full manager; trying in the sandbox doesn't, so a test button is useful in
-  Organize only too.
+  **Run for real**.
 
 ![A test button "Garage Door → open (simulated)" wired to the garage door, and a monitor box listing a timer.finished event](images/tools.png)
 

@@ -456,8 +456,8 @@ def _template_listeners(comps: dict[str, Any], entity_id: str) -> dict[str, Any]
         return None
 
 
-_ENTITY_IN_TEXT = re.compile(r"\b[a-z0-9_]*[a-z][a-z0-9_]*\.[a-z0-9_]+\b")
-_STATES_IN_TEXT = re.compile(r"\bstates\.([a-z0-9_]*[a-z][a-z0-9_]*\.[a-z0-9_]+)\b")
+_ENTITY_IN_TEXT = re.compile(r"\b(?=[0-9_]*[a-z])[a-z0-9_]+\.[a-z0-9_]+\b")
+_STATES_IN_TEXT = re.compile(r"\bstates\.((?=[0-9_]*[a-z])[a-z0-9_]+\.[a-z0-9_]+)\b")
 
 
 def _named_entities(

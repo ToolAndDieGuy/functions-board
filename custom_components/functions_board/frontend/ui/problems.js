@@ -433,11 +433,11 @@ export const problemsPart = {
     /* ---------- problems (0.9.0) ---------- */
     _probCtx(label) {
       // no label: automations outside any function (Home health), with no layout of their own
-      const L = label ? this._layout(label) : {}, svcs = this._hass.services || {};
+      const svcs = this._hass.services || {};
       return {
         state: (id) => this._hass.states[id], ent: (id) => this._entMap.get(id), dev: (id) => this._devMap.get(id),
         area: (id) => this._areaMap && this._areaMap.get(id), floor: (id) => this._floorMap && this._floorMap.get(id), label: (id) => this._labelMap.get(id),
-        service: (d, s) => !!(svcs[d] && svcs[d][s]), paused: Array.isArray(L.paused) && L.paused.length > 0,
+        service: (d, s) => !!(svcs[d] && svcs[d][s]), paused: !!label && this._pauseOf(label).paused,
       };
     },
     // a function's problems, without the ones dismissed; keeps the dismissals' bookkeeping (and saves it)
@@ -499,7 +499,8 @@ export const problemsPart = {
           const members = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id);
           const devs = this._devs.filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id);
           const logic = members.filter((e) => /^(automation|script)\./.test(e));
-          const cfgs = await Promise.all(logic.map((e) => this._fetchConfig(e)));
+          // (0.38.0rc20) what Home Assistant has now, never a version's whose tab is open (the counts are the home's)
+          const cfgs = await Promise.all(logic.map((e) => this._liveConfig(e)));
           // the open function's own result is newer than anything read before it was built
           if (this._model && this._model.label === label && !this._ver) { this._noteProblems(label, this._model.problems || []); continue; }
           const items = logic.map((e, i) => ({ key: e, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], both: bothWays(cfgs[i]) }));
@@ -545,7 +546,7 @@ export const problemsPart = {
       try { await rec.service('automation', 'turn_off', {}, { entity_id: key }); } catch (e) { err = e; }
       // (0.37.1, N29, N30) a step whenever it was, or may have been, turned off: also when no answer came
       const kept = this._keep(rec, { label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh });
-      const undo = kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined;
+      const undo = kept ? [{ text: T('undo'), fn: this._undoLast() }] : undefined;
       if (err) this._toast(T('pq_off_err', { name: nm, e: errText(err) }), undo);
       else if (this._isOn(key)) this._toast(T('pq_off_not', { name: nm }), undo);
       else this._toast(T('pq_off_done', { name: nm }), undo);
@@ -677,12 +678,15 @@ export const problemsPart = {
       // (0.37.0) its templates that haven't been true in a while (Home health's, read in the background when not known)
       const trueSec = !dismissed && !this._ver ? this._hhTrueProbHtml(label) : '';
       if (!dismissed && !this._ver) this._hhTruePrime();
+      // (0.38.0) its parked pieces: what its active version doesn't have (the integration's list, read in the background)
+      const parkSec = !dismissed && !this._ver ? this._parkedProbHtml(label) : '';
+      if (!dismissed && !this._ver) this._parkedPrime();
       const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
       const home = !dismissed && !this._ver ? `<div class="pother"><button class="lnk" data-act="hh-open"><ha-icon icon="mdi:heart-pulse"></ha-icon>${T('prob_home_health')}</button></div>` : '';
       // (0.37.0) Problems is a tab of the function's own panel, under the function's name
       this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : esc(this._fnName(label))}</span>${helpBtn('problems', T('prob_chip_h'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + this._inspFnBarHtml('problems')
-        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${trueSec}${home}</div>`);
+        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${trueSec}${parkSec}${home}</div>`);
       this._fitLitbar && this._fitLitbar();
     },
 

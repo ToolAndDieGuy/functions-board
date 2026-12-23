@@ -58,9 +58,6 @@ async function setup(browser) {
   for (const g of groups) await el(page, (b, g) => b._importGroup(g.name, g.icon, g.color, g.ids, false, null), g);
   await page.waitForTimeout(1500);
   await el(page, (b) => { if (b._page) b._leavePage(); });
-  const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
-  const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-  await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode: 'full', card: false });
   const labels = await ws(page, { type: 'config/label_registry/list' });
   const away = labels.find((l) => l.name === 'Away mode').label_id;
   // the automatic layout runs the whole chain left to right; wrap it into two rows, as a person would drag it:

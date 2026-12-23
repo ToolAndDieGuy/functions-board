@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Functions Board",
-        "description": "Adds a Functions page to the sidebar for administrators: one whiteboard per function, showing its automations, scripts, helpers and devices wired together.\n\nIt starts in Organize only mode. A function is a Home Assistant label; the board adds and removes labels and categories, and Pause turns a function's automations off until you resume them (Turn off does the same for one quiet automation in the problems list). It doesn't create, edit or delete your automations, scripts or helpers.\n\nIn the integration's options you can switch to Full manager, which also creates and deletes automations, scripts, helpers and functions, edits the wiring in automation and script configs, and runs test changes. The board shows every change before it happens, and you can undo everything except test changes."
+        "description": "Adds a Functions page to the sidebar for administrators: each function (a Home Assistant label) as a board of its automations, scripts, helpers and devices, wired together.\n\nIt changes nothing by itself. What you change on it is shown first, a snapshot of the home is taken before the first change, and Undo takes it back.\n\nEach function also appears in Home Assistant as a device with entities, to use in dashboards and automations."
       }
     },
     "abort": {
@@ -15,25 +15,17 @@
       "init": {
         "title": "Functions Board",
         "data": {
-          "mode": "What the board may change",
           "card": "Make the Functions card available on dashboards",
           "on_delete": "When this integration is deleted"
         },
         "data_description": {
-          "mode": "Organize only: labels, categories, Pause and Resume, and turning off a quiet automation. Full manager adds: creating and deleting automations, scripts, helpers and functions; editing the wiring in automation and script configs, which rewrites automations.yaml and scripts.yaml the way Home Assistant's own editors do (YAML comments are lost); and test changes such as simulated states, fired events and test runs. Every change is shown before it happens; all but test changes can be undone.",
           "card": "Loads the board on dashboard pages so you can add a custom:functions-board card without adding a resource by hand.",
-          "on_delete": "What happens to the board's own data when you delete this integration in Settings: its list of functions and their layouts, saved checks, versions and snapshots. Keep it, and adding the integration again picks up where you left off. Delete it, and it's gone for good: this can't be undone. Your automations, scripts, helpers, scenes and labels are Home Assistant's and stay either way."
+          "on_delete": "Keep: adding the integration again picks up where you left off. Delete: its functions, layouts, checks, versions, snapshots and kept copies are gone for good. Your automations, scripts, helpers, scenes and labels stay either way."
         }
       }
     }
   },
   "selector": {
-    "mode": {
-      "options": {
-        "organise": "Organize only",
-        "full": "Full manager"
-      }
-    },
     "on_delete": {
       "options": {
         "keep": "Keep the board's data",
@@ -45,6 +37,166 @@
     "missing_refs": {
       "title": "{function}: an automation or script uses something that's gone",
       "description": "These automations and scripts in the **{function}** function use something Home Assistant no longer has:\n\n{items}\n\nIt was deleted or renamed, or what made it isn't set up. Change the automation or script to use what's there now, or open the Functions page to see it on the board. Automations that are turned off aren't checked, since they may be off on purpose. This goes away by itself once nothing is missing."
+    }
+  },
+  "entity": {
+    "select": {
+      "version": {
+        "name": "Version"
+      }
+    },
+    "switch": {
+      "pause": {
+        "name": "Pause"
+      }
+    },
+    "button": {
+      "go_back": {
+        "name": "Go back"
+      },
+      "take_snapshot": {
+        "name": "Take a snapshot"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "all_on": "All on",
+          "paused": "Paused",
+          "as_saved": "As saved",
+          "partly_on": "Partly on",
+          "all_off": "All off",
+          "some_unavailable": "Some unavailable",
+          "no_automations": "No automations"
+        }
+      },
+      "last_run": {
+        "name": "Last run"
+      },
+      "parked": {
+        "name": "Parked"
+      },
+      "automations_on": {
+        "name": "Automations on"
+      },
+      "functions_with_a_problem": {
+        "name": "Functions with a problem"
+      },
+      "last_snapshot": {
+        "name": "Last snapshot"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Missing references"
+      },
+      "changed": {
+        "name": "Changed since saved"
+      },
+      "running": {
+        "name": "Running"
+      }
+    },
+    "event": {
+      "changes": {
+        "name": "Changes",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "version_made_active": "Version made active",
+              "version_saved": "Version saved",
+              "version_deleted": "Version deleted",
+              "paused": "Paused",
+              "resumed": "Resumed",
+              "switch_failed": "Switch failed",
+              "edited": "Edited"
+            }
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "make_version_active": {
+      "name": "Make a version active",
+      "description": "Makes a function as one of its saved versions has it, as the board's Make active does: whole, or refused with nothing changed. What it is now is saved first when it isn't a saved version, and a snapshot of the whole home is taken first.",
+      "fields": {
+        "version": {
+          "name": "Version",
+          "description": "Pick the function's Version entity above, then one of its saved versions here. (In YAML: its name or its ID.)"
+        },
+        "not_in_version": {
+          "name": "What the version doesn't have",
+          "description": "What happens to what's in the function now but wasn't when the version was saved. What another function has too only leaves this one."
+        },
+        "on_off_only": {
+          "name": "Only which automations are on",
+          "description": "Turn the function's automations on and off as the version has them, and change nothing else."
+        },
+        "dry_run": {
+          "name": "Dry run",
+          "description": "Change nothing: answer with what it would do, and why it would be refused."
+        }
+      }
+    },
+    "save_version": {
+      "name": "Save a version",
+      "description": "Saves a function as it is now as a new version, and notes it as the one the function is.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The version's name. One the function has already is refused."
+        },
+        "description": {
+          "name": "Description",
+          "description": "What it is for (optional)."
+        }
+      }
+    },
+    "take_snapshot": {
+      "name": "Take a snapshot",
+      "description": "Takes a snapshot of the whole home: everything the board can change, to put back later from the board. With a name it is kept until you delete it; without, it is kept with the snapshots taken before a change (the newest few).",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "A name, to keep it until you delete it (optional)."
+        },
+        "description": {
+          "name": "Description",
+          "description": "What it is for (optional)."
+        }
+      }
+    },
+    "pause": {
+      "name": "Pause a function",
+      "description": "Holds the function's automations off until every pause on it ends, as the board's Pause and the function's Pause switch do. Anyone signed in may. Answers with what it turned off, what Pause holds now and who holds it.",
+      "fields": {
+        "hold": {
+          "name": "Hold",
+          "description": "Who holds the pause, as a name of your own, such as this automation's ID. Resume with the same hold lets go of it, and the automations come back on only when no other hold is left. Leave it out to pause as a person does."
+        }
+      }
+    },
+    "resume": {
+      "name": "Resume a function",
+      "description": "Ends a pause: the automations it held off go back to how they should be. With another hold left, or nothing paused, nothing happens. Answers with what it turned on, what doesn't come on yet and who still holds it.",
+      "fields": {
+        "hold": {
+          "name": "Hold",
+          "description": "The hold to let go of, as Pause was given it: the automations come back on only when no other hold is left. Leave it out to end the pause whoever holds it, as the board and the Pause switch do."
+        }
+      }
+    },
+    "go_back": {
+      "name": "Go back to the version before",
+      "description": "Makes active what the function was before its last switch, as its Go back button does: whole or refused, for an administrator or an automation.",
+      "fields": {
+        "dry_run": {
+          "name": "Dry run",
+          "description": "Change nothing: answer with the version it would go back to and what that would do."
+        }
+      }
     }
   }
 }

@@ -16,8 +16,6 @@ export const functionsPart = {
           'new-helper': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._helperMenu(at); } },
           'add-menu': (el, { need }) => { if (need()) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._addMenu(el); } },
           'layout-menu': (el, { need }) => { if (need() && this._model) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._layoutMenu(el); } },
-          'mode-info': () => { this._modeModal(); },
-          'mode-go': () => { this._closeModal(); this._goOptions(); },
           'mk-helper': (el, { need }) => { if (need()) this._create('helper', el.dataset.domain, el.dataset.name); },
           'mk-scene': (el, { need }) => { if (need()) this._create('scene'); },
           'mk-more': () => { this._helperMoreMenu(); },
@@ -39,7 +37,7 @@ export const functionsPart = {
         const u = await this._label(id, c.label, true, true, rec);
         w.cat = u.cat;
         this._keep(rec, { label: c.label, text: T('add_to_6', { id, fnName: this._fnName(c.label) }) });
-        this._toast(T('added_to_5', { fnName: this._fnName(c.label), id }), [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(T('added_to_5', { fnName: this._fnName(c.label), id }), [{ text: T('undo'), fn: this._undoLast() }]);
       } catch (e) { this._keep(rec, { label: c.label, text: T('add_to_6', { id, fnName: this._fnName(c.label) }) }); this._toast(T('created_but_could_not_label', { id })); }
     },
     // Home Assistant's automation and script editors write the labels, category and area from their save
@@ -83,22 +81,6 @@ export const functionsPart = {
       }
       return { id, label, add, had: r === null ? add : !add, cat };
     },
-    // (0.37.1b6) the same, written as it is: only for Versions' Make active, which is taken back by the version of what
-    // was there (saved first), not by an undo step
-    async _labelNow(id, label, add) {
-      if (id.startsWith('device:')) {
-        const did = id.slice(7), dev = this._devMap.get(did);
-        const labels = new Set((dev && dev.labels) || []);
-        if (add) labels.add(label); else labels.delete(label);
-        const r = await this._w.registry('device', 'update', { device_id: did, labels: [...labels] });
-        if (r && r.id) this._devMap.set(r.id, r);
-        return;
-      }
-      const reg = await this._ws({ type: 'config/entity_registry/get', entity_id: id });
-      const labels = new Set(reg.labels || []);
-      if (add) labels.add(label); else labels.delete(label);
-      await this._w.registry('entity', 'update', { entity_id: id, labels: [...labels] });
-    },
 
     /* ---------- drawer: native editors, traces, runs ---------- */
     // open Home Assistant's own editor or create dialog in the drawer; whatever it creates joins the function
@@ -139,7 +121,9 @@ export const functionsPart = {
       try { c = JSON.parse(sessionStorage.getItem(CAPTURE_KEY) || 'null'); sessionStorage.removeItem(CAPTURE_KEY); } catch (e) { c = null; }
       if (!c || !c.label || typeof c.since !== 'number' || Date.now() - c.at > 30 * 60000) return;
       const ents = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });
-      const made = (ents || []).filter((e) => (e.created_at || 0) > c.since).slice(0, 5);
+      // (0.38.0) never the integration's own entities: a function's device and its entities are made by the integration
+      // itself, and those of a function made meanwhile would fill the few looked at before what was made in the editor
+      const made = (ents || []).filter((e) => (e.created_at || 0) > c.since && e.platform !== 'functions_board').slice(0, 5);
       for (const e of made) if (await this._captureMatch(e.entity_id, c, e)) await this._captured(e.entity_id, c);
     },
     // does this new entity belong to what was being created?
@@ -175,19 +159,23 @@ export const functionsPart = {
         body: field({ label: T('name'), control: `<input name="name" value="${esc(l ? l.name : '')}" placeholder="${T('e_g_bathroom_heater_filter')}">` })
           + field({ label: T('description'), control: `<input name="desc" value="${esc(l && l.description ? l.description : '')}" placeholder="${T('what_this_function_does_optional')}">` })
           + `<div class="row"><div class="selbox" data-sel="icon"></div><div class="selbox" data-sel="color"></div></div>`
+          + `<div class="selbox" data-sel="areas"></div><p class="muted small">${T('fn_areas_note')}</p>`
           + (l ? '' : `<label class="chk"><input type="checkbox" name="cats" checked>${T('also_file_new_automations_scripts')}</label>`),
         foot: dialogFoot({ primary: { act: 'modal-save', text: l ? T('save') : T('create_2') } }),
       });
-      this._mountPickers(l && l.icon ? l.icon : 'mdi:puzzle-outline', l && l.color ? l.color : 'indigo');
+      this._mountPickers(l && l.icon ? l.icon : 'mdi:puzzle-outline', l && l.color ? l.color : 'indigo', label ? this._areasOf(label) : []);
       this._clock.after('focus', 50, () => { const i = m.querySelector('input[name=name]'); if (i) i.focus(); });
     },
-    _mountPickers(icon, color) {
-      this._fnIcon = icon; this._fnColor = color;
-      const m = this._$.modal, iconBox = m.querySelector('[data-sel="icon"]'), colorBox = m.querySelector('[data-sel="color"]');
+    _mountPickers(icon, color, areas) {
+      this._fnIcon = icon; this._fnColor = color; this._fnAreas = areas;
+      const m = this._$.modal, iconBox = m.querySelector('[data-sel="icon"]'), colorBox = m.querySelector('[data-sel="color"]'), areaBox = m.querySelector('[data-sel="areas"]');
       if (!iconBox || !colorBox) return;
       // plain inputs first; swapped for Home Assistant's own pickers as soon as they are loaded
       iconBox.innerHTML = `<label>${T('icon')}<input name="icon" value="${esc(icon)}"></label>`;
       colorBox.innerHTML = `<label>${T('colour')}<select name="color">${COLORS.map((c) => `<option value="${c}" ${c === color ? 'selected' : ''}>${c}</option>`).join('')}</select></label>`;
+      const all = [...this._areaMap.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      areaBox.innerHTML = `<label>${T('fn_areas')}<select name="areas" multiple>${all.map((a) => `<option value="${esc(a.area_id)}" ${areas.includes(a.area_id) ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>`;
+      areaBox.querySelector('select').addEventListener('change', (e) => { this._fnAreas = [...e.target.selectedOptions].map((o) => o.value); });
       this._ensureSelector().then((ok) => {
         if (!ok || !iconBox.isConnected) return;
         const mk = (box, selector, label, value, set) => {
@@ -198,7 +186,19 @@ export const functionsPart = {
         };
         mk(iconBox, { icon: {} }, T('icon'), this._fnIcon, (v) => { this._fnIcon = v; });
         mk(colorBox, { ui_color: {} }, T('colour'), this._fnColor, (v) => { this._fnColor = v; });
+        mk(areaBox, { area: { multiple: true } }, T('fn_areas'), this._fnAreas, (v) => { this._fnAreas = Array.isArray(v) ? v : v ? [v] : []; });
       });
+    },
+    // (0.38.0) the areas a function is filed under on Home, those Home Assistant has: kept with its layout, not on its
+    // device in Home Assistant. An area on the device would reach the function's own switch: "turn off every switch in the
+    // garage" would resume a paused function there
+    _areasOf(label) { return ((this._data.layouts[label] || {}).area_id || []).filter((a) => this._areaMap.has(a)); },
+    _areasSet(label, list, rec) {
+      const was = this._areasOf(label), to = [...new Set(list || [])];
+      if (JSON.stringify(was) === JSON.stringify(to)) return;
+      const put = (v) => { const L = this._layout(label); if (v.length) L.area_id = v.slice(); else delete L.area_id; this._save(); this._renderList(); };
+      put(to);
+      rec.note({ now: async () => this._areasOf(label), before: was, after: to, undo: async () => put(was), redo: async () => put(to) });
     },
     async _saveFn() {
       const m = this._$.modal, v = (n) => m.querySelector(`[name=${n}]`);
@@ -215,7 +215,11 @@ export const functionsPart = {
           const after = { name, icon, color, description: desc };
           const rec = this._rec();
           // (0.37.1, N29) a step also when the answer never came: the Recorder holds it then
-          try { await rec.registry('label', 'update', Object.assign({ label_id: lid }, after)); } finally { this._keep(rec, { label: lid, text: T('edit', { name: before.name }) }); }
+          // (0.38.0) its areas are the board's own: a change to them alone writes nothing to the label
+          try {
+            if (Object.keys(after).some((k) => (after[k] || '') !== (before[k] || ''))) await rec.registry('label', 'update', Object.assign({ label_id: lid }, after));
+            this._areasSet(lid, this._fnAreas, rec);
+          } finally { this._keep(rec, { label: lid, text: T('edit', { name: before.name }) }); }
           this._closeModal();
           await this._loadRegistries(); this._renderList(); this._renderHeader();
           return;
@@ -225,7 +229,7 @@ export const functionsPart = {
         // follows. Before, Undo and Redo were written here (categories deleted with failures ignored)
         const rec = this._rec(), o = { name, icon, color, desc, cats: !!(v('cats') && v('cats').checked) };
         let st = null;
-        try { st = await this._createFn(o, rec); } finally {
+        try { st = await this._createFn(o, rec); if (this._fnAreas.length) { this._layout(st.lid).area_id = this._fnAreas.slice(); this._save(); } } finally {
           if (rec.steps.length) {
             const lid = st ? st.lid : rec.steps[0].id;
             this._keep(rec, {
@@ -264,7 +268,9 @@ export const functionsPart = {
     },
     // Hide from board: the label, its items and the layout all stay; Import > Labels or the name check brings it back
     _hideFunction(label) {
-      const name = this._fnName(label), at = this._data.functions.indexOf(label);
+      const name = this._fnName(label), at = this._data.functions.indexOf(label), p = this._pauseOf(label);
+      // (0.38.0rc14) not while it is paused: hidden, nothing on the board or in Home Assistant would show that it is
+      if (p.holds.length) { this._toast(T('hide_paused', { name, by: this._heldBy(p) })); return; }
       this._takeOff(label);
       const rec = this._rec();
       rec.note({
@@ -277,10 +283,9 @@ export const functionsPart = {
       if (this._page && this._data.functions.length) { if (this._model && this._model.label === label) { this._model = null; this._clearWorld(); } this._pageSync(); }
       else if (this._data.ui.current) this._open(this._data.ui.current);
       else { this._leavePage(); this._renderHeader(); this._setEmpty(); }
-      this._toast(T('hid_its_label_and_items', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('hid_its_label_and_items', { name }), [{ text: T('undo'), fn: this._undoLast() }]);
     },
     async _deleteItemDialog(id) {
-      if (!this._full()) return;
       const m = this._$.modal;
       m.hidden = false;
       m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', title: T('delete_3'), body: `<div class="muted">${T('checking_what_uses_it')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
@@ -301,7 +306,6 @@ export const functionsPart = {
       });
     },
     async _deleteFnDialog(label, withItems) {
-      if (!this._full()) return;
       const m = this._$.modal, name = this._fnName(label);
       m.hidden = false;
       m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }), body: `<div class="muted">${T('checking_what_it_contains_and')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
@@ -350,6 +354,9 @@ export const functionsPart = {
           else if (imp && imp.ask.length) p.ask = imp.ask.map((u) => this._impactWho(u));
         });
       }
+      // (0.38.0) what a version switch parked for it: not in the function, so not deleted with it; said
+      await this._ha.quiet(this._parkedRead(), 'without it the dialog says nothing of parked pieces, which stay either way', null);
+      const parked = ((this._parkedKnown() || {}).parked || []).filter((x) => x.label === label).map((x) => x.name || x.entity_id);
       if (!still()) return;
       this._pendingDelete = { kind: 'function', label, withItems, plan, cats, ents, devs };
       const box = (L.frames || []).length, notes = (L.notes || []).length;
@@ -358,7 +365,7 @@ export const functionsPart = {
       const catLine = cats.length ? `<label class="chk"><input type="checkbox" data-delcats ${cats.every((c) => c.free) ? 'checked' : ''}>${T('also_delete_the_named', { count: esc(P('n_categories', cats.length)), name: esc(name), cats: esc(cats.map((c) => c.scope === 'helpers' ? 'helpers' : c.scope + 's').join(', ')), extra: cats.some((c) => !c.free) ? T('other_items_are_filed_there') : withItems ? '' : T('only_this_function_s_items') })}</label>` : '';
       m.innerHTML = dialog({ help: 'where-used#before-you-delete',
         icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }),
-        body: `${hold && hold.size ? `<div class="dwarn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('del_recheck_kept', hold.size))}</p></div></div>` : ''}<p class="dtext">${T('deletes_the_label')} <b>${esc(name)}</b>${T('home_assistant_removes_it_from', { n: esc(P('n_items', ents.length + devs.length)), extra: withItems ? '' : T('the_items_themselves_stay_where') })}</p><p class="dtext">${T('deletes_the_board_s_layout', { extra: box ? ', ' + P('n_frames', box) : '', extra2: notes ? ', ' + P('n_notes', notes) : '' })}</p>${withItems ? `<p class="dtext">${T('deletes_these_from_home_assistant')}</p>${items}` : ''}${catLine}<p class="dtext">${withItems && plan.some((p) => p.can && !p.undo) ? T('undo_brings_back_the_function') : T('undo_brings_it_all_back')}</p>`,
+        body: `${hold && hold.size ? `<div class="dwarn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('del_recheck_kept', hold.size))}</p></div></div>` : ''}<p class="dtext">${T('deletes_the_label')} <b>${esc(name)}</b>${T('home_assistant_removes_it_from', { n: esc(P('n_items', ents.length + devs.length)), extra: withItems ? '' : T('the_items_themselves_stay_where') })}</p><p class="dtext">${T('deletes_the_board_s_layout', { extra: box ? ', ' + P('n_frames', box) : '', extra2: notes ? ', ' + P('n_notes', notes) : '' })}</p>${withItems ? `<p class="dtext">${T('deletes_these_from_home_assistant')}</p>${items}` : ''}${catLine}${parked.length ? `<p class="dtext fnparked">${esc(P('fn_del_parked', parked.length, { list: parked.slice(0, 6).join(', ') + (parked.length > 6 ? ' …' : '') }))}</p>` : ''}<p class="dtext">${withItems && plan.some((p) => p.can && !p.undo) ? T('undo_brings_back_the_function') : T('undo_brings_it_all_back')}</p>`,
         foot: (withItems && plan.length ? this._snapFreshNote() : '') + dialogFoot({ primary: { act: 'del-go', text: withItems ? T('delete_function_and_items') : T('delete_function'), kind: 'danger', confirm: true } }),
       });
     },
@@ -410,10 +417,11 @@ export const functionsPart = {
         if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); return; }
         const q = r.now;
         try {
-          if (q.how === 'config') await this._w.deleteConfig(q.dom, q.cid);
-          else if (q.how === 'collection') await this._w.helper(q.dom, 'delete', { [q.dom + '_id']: q.item.id });
-          else if (q.how === 'entry') await this._w.deleteEntry(q.entryId);
-          Object.assign(p, { id: q.id, name: q.name, reg: q.reg, cfg: q.cfg, item: q.item, cid: q.cid, entryId: q.entryId, siblings: q.siblings, undo: q.undo, isBack: false });
+          // (0.38.0, step 2) deleted by the integration, a copy of it kept first (its Undo makes it again from the copy):
+          // one item, one with its function, or one only a saved version had (cause, kept with the copy)
+          const cause = p.cause || o.cause || 'item', label = p.label || o.label || null;
+          const r2 = await this._w.engine('functions_board/item_delete', Object.assign({ entity_id: q.id, cause }, label ? { label } : {}));
+          Object.assign(p, { id: q.id, name: q.name, reg: q.reg, cfg: q.cfg, item: q.item, cid: q.cid, entryId: q.entryId, siblings: q.siblings, undo: q.undo, isBack: false, kept: r2 && r2.kept, cause, label });
           [p.id].concat(p.siblings || []).forEach((x) => gone.add(x));
           done.push(p);
         } catch (e) { failed.push(p.name + ': ' + (errText(e))); }

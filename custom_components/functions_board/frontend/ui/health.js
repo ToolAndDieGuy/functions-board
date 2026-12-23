@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -140,8 +140,18 @@ export const healthPart = {
       const bps = {};
       for (const dom of ['automation', 'script']) bps[dom] = await this._ws({ type: 'blueprint/list', domain: dom }, { optional: 'without the blueprints, unused ones aren\'t looked for', fallback: {} });
       if (!live()) return;
-      const blueprints = findUnusedBlueprints(bps, read.logic);
+      const blueprints = [];
+      for (const b of findUnusedBlueprints(bps, read.logic)) {
+        // (0.38.0rc13) the configs read are filled in and don't name their blueprint: every one in use was listed
+        const got = await this._ws({ type: 'search/related', item_type: b.dom + '_blueprint', item_id: b.path }, { optional: 'one that can\'t be told isn\'t called unused', fallback: null });
+        if (!live()) return;
+        if (got && !(got[b.dom] || []).length) blueprints.push(b);
+      }
       r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
+      // (0.38.0) what is parked and what is kept: the integration's own lists (a section of their own)
+      await this._ha.quiet(this._parkedRead(), 'without it the section says it could not be read', null);
+      r.res.parked = this._parkedKnown();
+      if (!live()) return;
       r.logic = runs0;
       // Home's light look counts the templates not true in a while too (the listener's times and a week of the sensors'
       // history: a few calls); the traps and the attributes wait for the page
@@ -175,10 +185,11 @@ export const healthPart = {
       else {
         // (0.37.0) Check every function above; then the sections as tabs, one in sight. Every section is drawn (a tab
         // only shows it), so switching is at once and a count never disagrees with its list.
+        r.res.parked = this._parkedKnown() || r.res.parked || null;
         const n = healthCounts(r.res), cur = this._hhTab(n);
         this._hhSum = { at: Date.now(), n, complete: !!r.res.looked.complete, full: true };
-        const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title') };
-        const secs = { conf: this._hhConflictSec(), logic: this._hhLogicSec(), tpl: this._hhTplSec(), gone: this._hhGoneSec(), orph: this._hhOrphanSec(), cfg: this._hhConfigSec(), runs: this._hhRunsSec() };
+        const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title'), park: T('hh_park_title') };
+        const secs = { conf: this._hhConflictSec(), logic: this._hhLogicSec(), tpl: this._hhTplSec(), gone: this._hhGoneSec(), orph: this._hhOrphanSec(), cfg: this._hhConfigSec(), runs: this._hhRunsSec(), park: this._parkedHealthSec(r.res.parked) };
         const panel = (k) => secs[k].replace('<section class="fbsec"', `<section class="fbsec hhpanel" role="tabpanel" aria-label="${esc(unhtml(title[k]))}"${k === cur ? '' : ' hidden'}`);
         body = this._hhRunSec()
           + tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: HEALTH_TABS.map((k) => [k, title[k], n[k]]) })
@@ -399,7 +410,9 @@ export const healthPart = {
         const tt = templateTriggers(x.cfg);
         if (!tt.templates.length) return;
         const w = (watch.autos || {})[x.id] || {}, ran = Date.parse((st.attributes && st.attributes.last_triggered) || '') || null;
-        const it = { key: 'trigger|' + x.id, kind: 'trigger', id: x.id, created: made(x.id), first: ms(w.first), reset: ms(w.reset), last: Math.max(ms(w.fired) || 0, tt.only && ran ? ran : 0) || null, recorded: true, sig: tplSig(tt.templates), template: tt.templates[0], more: tt.templates.length - 1, mark: w.sig || null };
+        const it = { key: 'trigger|' + x.id, kind: 'trigger', id: x.id, created: made(x.id), first: ms(w.first), reset: ms(w.reset), last: Math.max(ms(w.fired) || 0, tt.only && ran ? ran : 0) || null, recorded: true, sig: tplSig(tt.templates), template: tt.templates[0], more: tt.templates.length - 1, mark: w.sig || null,
+          // (0.38.0rc20) the stretches it was turned off (still off: until now), which count as unwatched for it
+          offs: (w.offs || []).map((g) => [ms(g[0]), ms(g[1])]).concat(w.off_at ? [[ms(w.off_at), now]] : []) };
         if (!tt.only && ran && ran >= from && !(it.last && it.last >= from)) need.push(it);
         items.push(it);
       });
@@ -471,7 +484,7 @@ export const healthPart = {
       const r = this._hh.res.truth;
       if (!r) return section({ key: 'true', title: T('tt_title'), body: `<p class="muted" role="status">${T('tt_reading')}</p>` });
       if (r.off) return section({ key: 'true', title: T('tt_title'), body: `<p class="muted">${T('tt_off')}</p>` });
-      const dis = r.dismissed.length ? `<details class="ttdis"><summary>${esc(P('tt_dismissed_n', r.dismissed.length))}</summary>${r.dismissed.map((x) => this._hhTrueRow(x, 'health', true)).join('')}</details>` : '';
+      const dis = r.dismissed.length ? fold({ cls: 'ttdis', title: esc(P('tt_dismissed_n', r.dismissed.length)), body: r.dismissed.map((x) => this._hhTrueRow(x, 'health', true)).join('') }) : '';
       if (!r.n) return section({ key: 'true', title: this._hhHead(T('tt_title'), 0), body: this._hhNone(T('tt_zero')) });
       const body = `<p class="vnote">${P('tt_note', r.n)}</p>` + (r.missed ? `<p class="hhbad" role="status">${esc(P('tt_missed', r.missed))}</p>` : '')
         + (r.list.length ? r.list.map((x) => this._hhTrueRow(x, 'health', false)).join('') : this._hhNone(T('tt_none'))) + dis;
@@ -578,13 +591,13 @@ export const healthPart = {
       const what = [P('hh_looked_logic', looked.read), looked.helpers ? T('hh_looked_helpers') : '', T('hh_looked_groups'), looked.nodered ? T('hh_looked_nr') : '', looked.dashboards ? P('hh_looked_dash', looked.dashboards) : T('hh_looked_dash_none')].filter(Boolean).join(', ');
       // (0.36.4, B08) what couldn't be read: no helper is called unused then
       const missed = this._lookedMissed(looked);
-      const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? orphans.map((id) => row({
+      const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? `<h4 class="hhsub">${P('hh_orphan_n', orphans.length)}</h4>` + orphans.map((id) => row({
         key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(this._hhWhere(id)),
         actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'hh-go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : []),
       })).join('') : this._hhNone(T('hh_orphan_none')));
       // (0.34.0) blueprints nothing uses
       const bp = this._hh.res.blueprints || [];
-      const bpBody = bp.length ? `<h5 class="hhsub">${P('hh_bp_title', bp.length)}</h5>` + bp.map((b) => row({
+      const bpBody = bp.length ? `<h4 class="hhsub">${P('hh_bp_title', bp.length)}</h4>` + bp.map((b) => row({
         key: 'bp-' + b.dom + '-' + b.path, cls: 'hhrow', lead: '<ha-icon icon="mdi:file-document-outline"></ha-icon>', title: `<b>${esc(b.name)}</b> <small>${esc(b.path)}</small>`,
         sub: esc(b.dom === 'script' ? T('hh_bp_script') : T('hh_bp_auto')),
         actions: [btn({ kind: 'text', act: 'hh-bps', icon: 'mdi:open-in-new', text: T('hh_bp_open') })],

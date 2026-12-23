@@ -102,8 +102,8 @@ export const arrowsPart = {
       this._selectFrame(null);
       this._applyFocus();
       const bar = this._$.edgebar, ends = this._arrowEnds(e), owner = ends && m.nodes.get(ends.owner);
-      const full = this._full(), why = !ends ? (e.role === 'source' ? T('this_arrow_comes_from_the') : T('this_arrow_doesn_t_come')) : '';
-      this._put(bar, `<span class="ebtxt">${esc(this._edgeTitle(e))}</span><button data-act="arw-remove" ${!ends || !full ? 'disabled' : ''} title="${esc(!ends ? why : full ? T('remove_what_this_arrow_stands') : T('full_manager_only_switch_it'))}"><ha-icon icon="mdi:link-variant-remove"></ha-icon><span>${T('remove_2')}</span></button>${owner ? `<button data-act="arw-open" title="${T('open_in_its_editor', { name: esc(owner.name) })}"><ha-icon icon="mdi:pencil-outline"></ha-icon><span>${T('edit', { name: esc(owner.name) })}</span></button>` : ''}`);
+      const why = !ends ? (e.role === 'source' ? T('this_arrow_comes_from_the') : T('this_arrow_doesn_t_come')) : '';
+      this._put(bar, `<span class="ebtxt">${esc(this._edgeTitle(e))}</span><button data-act="arw-remove" ${!ends ? 'disabled' : ''} title="${esc(!ends ? why : T('remove_what_this_arrow_stands'))}"><ha-icon icon="mdi:link-variant-remove"></ha-icon><span>${T('remove_2')}</span></button>${owner ? `<button data-act="arw-open" title="${T('open_in_its_editor', { name: esc(owner.name) })}"><ha-icon icon="mdi:pencil-outline"></ha-icon><span>${T('edit', { name: esc(owner.name) })}</span></button>` : ''}`);
       bar.hidden = false;
       const r = this._$.vp.getBoundingClientRect();
       bar.style.left = Math.max(6, Math.min(ev.clientX - r.left - 20, this._openWidth() - bar.offsetWidth - 6)) + 'px';
@@ -119,7 +119,7 @@ export const arrowsPart = {
     async _arrowRemoveDialog(id) {
       const m = this._model, e = m && m.edges.find((x) => x.id === id), ends = e && this._arrowEnds(e);
       this._clearEdgeSel();
-      if (!ends || !this._full()) return;
+      if (!ends) return;
       const md = this._$.modal;
       md.hidden = false;
       md.innerHTML = `${dialogOpen({ help: 'building#removing-an-arrow', wide: true, title: `${T('remove_an_arrow')}` })}<div class="muted">${T('reading_the_config')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
@@ -141,7 +141,6 @@ export const arrowsPart = {
     },
     // rev: the arrow is to go into this box, from the box picked next
     _startLink(key, drag, rev) {
-      if (!this._full()) { this._toast(T('drawing_arrows_needs_full_manager')); return; }
       const n = this._model && this._model.nodes.get(key);
       if (!this._canLink(n)) return;
       this._linking = { from: key, drag: !!drag, moved: false, rev: !!rev };
@@ -299,7 +298,7 @@ export const arrowsPart = {
       if (!this._data.ui.yamlOk) { this._data.ui.yamlOk = true; this._save(); }
       this._arw = null; this._tst = null;
       this._closeModal();
-      this._toast(T('saved_through_home_assistant_s', { text }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('saved_through_home_assistant_s', { text }), [{ text: T('undo'), fn: this._undoLast() }]);
       this._configChanged();
     },
 

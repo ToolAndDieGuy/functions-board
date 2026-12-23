@@ -45,7 +45,10 @@ def _load() -> dict:
         args = ["node", str(ROOT / "tests" / "diff" / "sandbox.js"), out]
         if os.environ.get("FB_DIFF_RANDOM"):
             args += ["--random", os.environ["FB_DIFF_RANDOM"], "--seed", os.environ.get("FB_DIFF_SEED", "1")]
-        subprocess.run(args, check=True, cwd=ROOT)
+        # (0.38.0rc24) the sandbox stands in for the Home Assistant it runs beside: this one
+        from homeassistant.const import __version__ as ha  # noqa: PLC0415
+
+        subprocess.run(args, check=True, cwd=ROOT, env={**os.environ, "FB_HA_VERSION": ha})
     with open(out, encoding="utf-8") as f:
         return json.load(f)
 
@@ -80,7 +83,7 @@ def _helpers(states: dict) -> dict:
         elif dom == "input_select":
             conf[dom][obj] = {"options": attrs["options"], "initial": state}
         elif dom == "timer":
-            conf[dom][obj] = {}
+            conf[dom][obj] = {"duration": attrs["duration"]} if attrs.get("duration") else {}
     return conf
 
 
@@ -286,7 +289,7 @@ async def test_scenario(hass: HomeAssistant, freezer, mock_hass_config: None, mq
     """The sandbox does what Home Assistant does, step by step."""
     assert not sc.get("error"), sc.get("error")
     _broker_echo_later(hass, monkeypatch)
-    core = await _run_core(hass, freezer, mqtt_mock_entry, sc, DATA["start"], DATA["tz"])
+    core = await _run_core(hass, freezer, mqtt_mock_entry, sc, sc.get("start") or DATA["start"], sc.get("tz") or DATA["tz"])
     diffs = []
     for i, (step, a, b) in enumerate(zip(sc["steps"], sc["sandbox"], core)):
         if a["calls"] != b["calls"]:

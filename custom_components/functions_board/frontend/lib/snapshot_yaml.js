@@ -36,11 +36,15 @@ const comment = (lines) => lines.flatMap((l) => String(l).split(/\r\n|\r|\n/)).m
 export function snapshotYaml(snap, { name, anonymised } = {}) {
   const items = (snap && snap.items) || {}, order = ((snap && snap.members) || []).filter((k) => items[k]);
   Object.keys(items).forEach((k) => { if (!order.includes(k)) order.push(k); });
-  const doc = {};
+  const doc = {}, entries = [];
   order.forEach((k) => {
     const it = items[k], obj = k.slice(k.indexOf('.') + 1);
     if (!it || !it.cfg) return;
+    // (0.38.0) a helper set up through a form has no YAML of its own: named in a comment
+    if (it.kind === 'entry') { entries.push(`${it.name || k} (${(it.entry && it.entry.domain) || it.platform || it.dom})`); return; }
     const cfg = JSON.parse(JSON.stringify(it.cfg));
+    // (0.38.0) a scene, as Home Assistant's scenes.yaml has it
+    if (it.dom === 'scene') { (doc.scene = doc.scene || []).push(cfg); return; }
     // made from a blueprint: shown as the automation the blueprint makes (what runs); (0.36.6, D36) one Home Assistant
     // couldn't fill in is kept as its blueprint and inputs, which is what it is
     if (!inputsOnly(cfg)) delete cfg.use_blueprint;
@@ -52,6 +56,7 @@ export function snapshotYaml(snap, { name, anonymised } = {}) {
   if (name && !anonymised) head.push(T('diag_y_name', { name }));
   if (anonymised) head.push(T('diag_y_anon'));
   head.push(T('diag_y_read'));
+  if (entries.length) head.push(T('diag_y_entries', { list: entries.join(', ') }));
   return comment(head) + '\n' + (Object.keys(doc).length ? toYaml(doc) : '') + '\n';
 }
 

@@ -1,4 +1,4 @@
-import { ENTITY_RE, EXACT_RE, SAFE_ID, SBX_PRESS, TPL_RE, canon, shorten, toList, trigFlat } from './constants.js';
+import { ENTITY_RE, EXACT_RE, SAFE_ID, SBX_PRESS, TPL_RE, canon, shorten, toList, trigFlat, trigList } from './constants.js';
 import { P, T } from './i18n.js';
 import { canonJSON } from './builders.js';
 
@@ -37,7 +37,39 @@ export function localAt(ms, hms, tz) {
   for (let i = 0; i < 3; i++) { const q = tzParts(t, tz); t = wall - (Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - t); }
   return t;
 }
+// (rc21) the moment a wall-clock date and time of day is, in the home's zone (a day past the month's end is the next
+// month's), and the next time a time of day comes round after a moment: the first of the local days around it whose
+// time (moved by off) is later. A day was taken for 24 hours: on the day the clocks go back, 00:10 asked at 00:30 gave
+// 00:10 of that same day, already gone, and a time trigger set for it fired until the sandbox stopped it; on the day
+// they go forward, 08:00 asked at night gave the day after's
+export function localOn(y, mo, d, hms, tz) {
+  const wall = Date.UTC(y, mo - 1, d, hms[0], hms[1], hms[2] || 0);
+  let t = wall;
+  for (let i = 0; i < 3; i++) { const q = tzParts(t, tz); t = wall - (Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - t); }
+  return t;
+}
+export function nextLocal(from, hms, tz, off) {
+  const p = tzParts(from, tz);
+  // (a time the clocks go back through comes twice that night, an hour apart, and Home Assistant's time trigger
+  // fires at both: found by the differential suite)
+  const wall = (t) => { const q = tzParts(t, tz); return [q.y, q.mo, q.d, q.h, q.mi, q.s].join(); };
+  for (let k = -3; k <= 4; k++) {
+    const t = localOn(p.y, p.mo, p.d + k, hms, tz), same = wall(t);
+    const both = [t - 3600000, t, t + 3600000].filter((x) => wall(x) === same);
+    for (const x of both) if (x + (off || 0) > from) return x + (off || 0);
+  }
+  return null;
+}
 export const tzOffset = (ms, tz) => { const q = tzParts(ms, tz); return Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - Math.floor(ms / 1000) * 1000; };
+// (rc21) a number as Home Assistant's numeric_state reads one (Python's float of the whole value): "22 °C" is no
+// number. Read by its leading digits, it was 22, and crossed a threshold of 20 that Home Assistant never sees crossed
+export function numWhole(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  const t = String(v == null ? '' : v).trim().replace(/(\d)_(?=\d)/g, '$1');
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)) return null;
+  const n = parseFloat(t);
+  return isFinite(n) ? n : null;
+}
 export function parseHMS(v) {
   const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(v == null ? '' : v).trim());
   return m ? [+m[1], +m[2], +(m[3] || 0)] : null;
@@ -256,12 +288,22 @@ export const sbxFeeds = (d) => (d.rule.kind === 'template' ? toList(d.reads) : d
 // what Home Assistant refuses (0.11.2, found by the differential test): the call is made, fails, and the run stops
 // there; cfg marks an error continue_on_error doesn't carry on from (Home Assistant only carries on from its own
 // errors, not from a value its schema refuses or a plain Python error)
-export function sbxRefuse(dom, svc, cur, d, name) {
+export function sbxRefuse(dom, svc, cur, d, name, ha) {
   if (!cur) return null;
   const A = cur.attributes || {}, num = (x) => { const n = parseFloat(x); return isFinite(n) ? n : null; }, v = num(d && d.value);
   if (dom === 'input_number' && svc === 'set_value' && v != null) {
     const lo = num(A.min), hi = num(A.max);
     if ((lo != null && v < lo) || (hi != null && v > hi)) return { text: T('sbx_refused_range', { name, v, lo, hi }), cfg: true };
+  }
+  // (rc23) a timer that isn't running can't be changed, nor one changed to less than no time: Home Assistant refuses
+  // the call and the run stops there (found by the differential suite's random homes: the sandbox noted it and went on)
+  if (dom === 'timer' && svc === 'change') {
+    const rem = durMs(A.remaining), by = durMs(d && d.duration) || 0;
+    if (cur.state !== 'active' || (rem && rem + by < 0)) return { text: T('sbx_timer_refused', { name }) };
+    // (rc24, found on the oldest Home Assistant supported) before 2026.12 a timer couldn't be changed to more than
+    // it was started with either
+    const left = A.finishes_at && d && d.now != null ? Date.parse(A.finishes_at) - d.now : null, run = durMs(A.duration);
+    if (!haAtLeast(ha, '2026.12') && rem && left != null && run != null && left + by > run) return { text: T('sbx_timer_refused', { name }) };
   }
   // a number entity (0.16.2): Home Assistant's number service refuses a value outside the entity's min and max with
   // a validation error, a Home Assistant error that continue_on_error does carry on from (the sandbox clamped it)
@@ -762,7 +804,7 @@ export class Sandbox {
     this.busy = 0; this.seq = 0; this.steps = 0; this.halted = false; this.n = 0; this.devT = new WeakMap();
     // 0.11.2: step-through (paused runs, breakpoints), how devices answer, and what was reached (coverage)
     this.stepping = false; this.breaks = new Set(); this.paused = new Map(); this.behave = new Map();
-    this.hit = new WeakSet(); this.cres = new WeakMap(); this.fired = new Set(); this.dispatching = false; this.evOut = 0; this.evq = []; this.after = []; this.round = null;
+    this.hit = new WeakSet(); this.cres = new WeakMap(); this.fired = new Set(); this.dispatching = false; this.evOut = 0; this.evq = []; this.after = []; this.next = []; this.round = null;
     // helpers that follow what they read (sbxFollow): id → { rule, reads, mem }, and what each input feeds
     this.follow = new Map(); this.feeds = new Map();
     // MQTT entities that follow their topics (0.11.3): id → { rule, mem }, in the order Home Assistant set them up
@@ -846,8 +888,9 @@ export class Sandbox {
   }
   // ---- the clock and the work in hand
   _task(fn) { this.busy++; return Promise.resolve().then(fn).catch((e) => { if (e !== SBX_CANCEL) this._log({ kind: 'note', warn: true, text: T('sbx_error', { e: (e && e.message) || String(e) }) }); }).finally(() => { this.busy--; }); }
-  async settle() {
-    for (let i = 0; i < 6000 && this.busy > 0; i++) await new Promise((r) => setTimeout(r, i < 50 ? 0 : 10));
+  // over: how many are at work around whoever asks (its own task)
+  async settle(over = 0) {
+    for (let i = 0; i < 6000 && this.busy > over; i++) await new Promise((r) => setTimeout(r, i < 50 ? 0 : 10));
   }
   _at(at, fn, run, label, key) {
     const t = { at, fn, run, label, key, n: ++this.n };
@@ -866,6 +909,27 @@ export class Sandbox {
     if (this.dispatching) this.after.push(go);
     else if (this.round) this.round.push(go);
     else go();
+  }
+  // (0.38.0rc25) What an event starts comes a turn of the loop later: Home Assistant's event trigger hands what it
+  // starts to the loop (call_soon), where a state's starts it at once. So a run that fires an event (or starts a timer:
+  // timer.started is one) goes on as far as it goes at once before what listens for it begins. While a round of timers
+  // is in hand, that is its next turn; otherwise a turn of its own, once all in hand has gone as far as it goes. Found
+  // by the weekly random homes.
+  _soon(go) {
+    if (this.round) { this.round.push(go); return; }
+    this.next.push(go);
+    if (this.next.length === 1) this._task(async () => { await this.settle(1); await this._turns(this.next.splice(0), 1); });
+  }
+  // Turns of the loop: each thing ready goes as far as it goes at once, in order, before the next; what they hand to the
+  // loop meanwhile (_later, _soon) is the next turn's
+  async _turns(ready, over = 0) {
+    try {
+      for (let turn = 0; ready.length && turn < 1000 && !this.halted; turn++) {
+        this.round = [];
+        for (const go of ready) { go(); await this.settle(over); }
+        ready = this.round;
+      }
+    } finally { this.round = null; }
   }
   // a run that awaits here: it stops being work in hand until _later lets it go on
   _yield(run) {
@@ -893,14 +957,7 @@ export class Sandbox {
       this.now = Math.max(this.now, t0.at);
       // the timers due now, in the order they were set, as one round; what they wake goes on in the rounds after
       // (_later). A timer set meanwhile for this moment waits for the next turn of the loop.
-      let ready = this.timers.filter((t) => t.at === t0.at).map((t) => () => { if (!this.timers.includes(t)) return; this._drop(t); t.fn(); });
-      try {
-        for (let turn = 0; ready.length && turn < 1000 && !this.halted; turn++) {
-          this.round = [];
-          for (const go of ready) { go(); await this.settle(); }
-          ready = this.round;
-        }
-      } finally { this.round = null; }
+      await this._turns(this.timers.filter((t) => t.at === t0.at).map((t) => () => { if (!this.timers.includes(t)) return; this._drop(t); t.fn(); }));
     }
     this.now = Math.max(this.now, end);
     await this._timeTemplates();
@@ -920,7 +977,7 @@ export class Sandbox {
     this.pend.forEach((p) => this._drop(p.timer));
     this.pend.clear();
     this.runs.forEach((list) => list.slice().forEach((r) => this._cancel(r)));
-    this.queue.clear();
+    this.queue.clear(); this.next = [];
   }
   _offAuto(id, stopActions = true) {
     for (const [k, p] of [...this.pend]) {
@@ -934,6 +991,7 @@ export class Sandbox {
   // ---- start: arm the time and template triggers
   async start() {
     this._fresh();
+    this._numArmed = new Map();
     const not = [];
     // (0.36.4, D25) an automation with a trigger the sandbox doesn't follow: nothing here can say it doesn't run
     this.unfollowed = new Set();
@@ -960,7 +1018,7 @@ export class Sandbox {
   // a list of triggers, a device one on an entity as the trigger it stands for, an MQTT device one as the MQTT
   // trigger it is (0.13.0); the same object each time
   _asTrigs(list) {
-    return toList(list).filter((t) => t && typeof t === 'object').map((t0) => {
+    return trigList(toList(list)).map((t0) => {
       // (an MQTT trigger with its settings under options, as Home Assistant's editor writes one since 2026.12: read flat)
       const t = trigFlat(t0);
       if ((t.trigger || t.platform) !== 'device') return t;
@@ -1246,25 +1304,26 @@ export class Sandbox {
     } else await this._dispatch(() => this._onState(id, old, nu, lid));
     return lid;
   }
+  // does any config in the sandbox name this text (an event's type, say)? Asked once for each
+  _named(text) {
+    const m = this._namedM || (this._namedM = new Map());
+    if (!m.has(text)) m.set(text, [...this.items.values()].some((it) => { try { return JSON.stringify(it.cfg || null).includes(text); } catch (e) { return true; } }));
+    return m.get(text);
+  }
   async fireEvent(type, data, cause, byYou) {
     const lid = this._log({ kind: 'event', key: 'event:' + type, text: type, data, cause, by: byYou ? 'you' : null });
     const ev = { event_type: type, data: data || {} };
     await this._dispatch(async () => {
-      const ws = this._listening();
-      this.evOut = (this.evOut || 0) + 1;
-      try {
-        for (const it of this.items.values()) {
-          if (it.kind !== 'automation' || !this._on(it)) continue;
-          const ts = this._trigs(it);
-          for (let i = 0; i < ts.length; i++) {
-            const t = ts[i];
-            if (t.enabled === false || this._plat(t) !== 'event') continue;
-            if (!toList(t.event_type).includes(type) || !subsetOf(t.event_data, data)) continue;
-            await this._fire(it, i, { platform: 'event', event: ev }, lid);
-          }
-        }
-      } finally { this.evOut--; }
-      ws().forEach((w) => w.onEvent && w.onEvent(ev, lid));
+      const ws = this._listening(), hit = [];
+      for (const it of this.items.values()) {
+        if (it.kind !== 'automation' || !this._on(it)) continue;
+        this._trigs(it).forEach((t, i) => {
+          if (t.enabled !== false && this._plat(t) === 'event' && toList(t.event_type).includes(type) && subsetOf(t.event_data, data)) hit.push([it, i]);
+        });
+      }
+      const waits = ws().filter((w) => w.onEvent);
+      hit.forEach(([it, i]) => this._soon(() => { if (this._on(it)) this._task(() => this._fire(it, i, { platform: 'event', event: ev }, lid)); }));
+      if (waits.length) this._soon(() => waits.forEach((w) => this.waiters.has(w) && w.onEvent(ev, lid)));
     });
     return lid;
   }
@@ -1437,18 +1496,58 @@ export class Sandbox {
     if (!s) return null;
     if (t.value_template) {
       const r = await this.o.tpl(String(t.value_template), Object.assign(this._vars(run), { state: this.obj0(id, s) }), this, { override: { [id]: s } });
-      const v = r.ok ? parseFloat(r.value) : NaN;
-      return isFinite(v) ? v : null;
+      return r.ok ? numWhole(r.value) : null;
     }
-    const v = parseFloat(this._sval(t, s));
-    return isFinite(v) ? v : null;
+    return numWhole(this._sval(t, s));
   }
   _limit(x) {
     if (x == null) return null;
     if (typeof x === 'number') return x;
-    if (EXACT_RE.test(String(x))) { const s = this.get(String(x)); const v = s ? parseFloat(s.state) : NaN; return isFinite(v) ? v : null; }
-    const v = parseFloat(x);
-    return isFinite(v) ? v : null;
+    if (EXACT_RE.test(String(x))) { const s = this.get(String(x)); return s ? numWhole(s.state) : null; }
+    return numWhole(x);
+  }
+  // (rc23) a numeric trigger or condition as Home Assistant's own test answers (helpers/condition: async_numeric_state):
+  // true, false, or 'err' where that raises: no such entity, a template that fails, a value or a limit that is no
+  // number. Unknown, unavailable and a missing attribute are plain false
+  async _numMatch(t, id, s, run) {
+    if (!s) return 'err';
+    if (t.attribute != null && !(t.attribute in (s.attributes || {}))) return false;
+    let raw;
+    if (t.value_template) {
+      const r = await this.o.tpl(String(t.value_template), Object.assign(this._vars(run), { state: this.obj0(id, s) }), this, { override: { [id]: s } });
+      if (!r.ok) return 'err';
+      raw = r.value;
+    } else raw = this._sval(t, s);
+    if (raw == null || raw === 'unavailable' || raw === 'unknown') return false;
+    const v = numWhole(raw);
+    if (v == null) return 'err';
+    for (const [lim, test] of [[t.below, (x) => v < x], [t.above, (x) => v > x]]) {
+      if (lim == null) continue;
+      let x = typeof lim === 'number' ? lim : null;
+      if (x == null && EXACT_RE.test(String(lim))) {
+        const e = this.get(String(lim));
+        if (!e) return 'err';
+        if (e.state === 'unavailable' || e.state === 'unknown') return false;
+        x = numWhole(e.state);
+      } else if (x == null) x = numWhole(lim);
+      if (x == null) return 'err';
+      if (!test(x)) return false;
+    }
+    return true;
+  }
+  // ... and whether a change starts a numeric trigger, as Home Assistant's keeps it (triggers/numeric_state.py): an
+  // entity is armed while it is out of range; in range and armed, it fires and is disarmed; a value that is an error
+  // changes nothing. So 15, then "" (no number), then 0 under "below 20" never fires: it was in range all along.
+  // Compared only with the value before, it fired. Found by the differential suite's random homes
+  async _numFires(armed, key, t, id, old, nu, run) {
+    let set = armed.get(key);
+    if (!set) armed.set(key, set = new Set());
+    // (as the trigger was attached: armed if out of range then)
+    if (!set.has('@' + id)) { set.add('@' + id); if ((await this._numMatch(t, id, old, run)) === false) set.add(id); }
+    const m = await this._numMatch(t, id, nu, run);
+    if (m === 'err') return false;
+    if (m === false) { set.add(id); return false; }
+    return set.delete(id);
   }
   _inRange(t, v) {
     if (v == null) return false;
@@ -1478,11 +1577,9 @@ export class Sandbox {
           const nv = this._sval(t, nu);
           await this._fireFor(it, i, t, vars, lid, id, async (s) => canon(this._sval(t, s)) === canon(nv));
         } else if (p === 'numeric_state' && toList(t.entity_id).includes(id)) {
-          const was = this._inRange(t, await this._numVal(t, id, old));
-          const now = this._inRange(t, await this._numVal(t, id, nu));
-          if (!was && now) {
+          if (await this._numFires(this._numArmed || (this._numArmed = new Map()), it.id + '#' + i, t, id, old, nu)) {
             const vars = { platform: 'numeric_state', entity_id: id, from_state: old ? this.obj0(id, old) : null, to_state: this.obj0(id, nu), above: t.above, below: t.below };
-            await this._fireFor(it, i, t, vars, lid, id, async (s) => this._inRange(t, await this._numVal(t, id, s)));
+            await this._fireFor(it, i, t, vars, lid, id, async (s) => (await this._numMatch(t, id, s)) === true);
           }
         } else if (p === 'template' && this._reads(t.value_template, id)) {
           await this._tplTrig(it, i, t, lid);
@@ -1800,22 +1897,23 @@ export class Sandbox {
       if (!s) return null;
       if (String(ref).startsWith('input_datetime.')) {
         const A = s.attributes || {};
+        // (rc21) a date is a day in the home's zone, not the browser's, and one with no time is that day's midnight
+        // (Home Assistant's time trigger): read by the browser, a helper set for 09:00 was hours off or already past
+        if (A.has_date) {
+          const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(String(s.state));
+          if (!m) return null;
+          const ms = localOn(+m[1], +m[2], +m[3], A.has_time === false ? [0, 0, 0] : [+(m[4] || 0), +(m[5] || 0), +(m[6] || 0)], this.tz) + off;
+          return isFinite(ms) && ms > from ? ms : null;
+        }
         if (A.has_time === false) return null;
-        if (A.has_date) { const ms = Date.parse(String(s.state).replace(' ', 'T')) + off; return isFinite(ms) && ms > from ? ms : null; }
         const hms = parseHMS(s.state);
-        if (!hms) return null;
-        let t = localAt(from, hms, this.tz) + off;
-        if (t <= from) t = localAt(from + 86400000, hms, this.tz) + off;
-        return t;
+        return hms ? nextLocal(from, hms, this.tz, off) : null;
       }
       const ms = Date.parse(s.state) + off;
       return isFinite(ms) && ms > from ? ms : null;
     }
     const hms = parseHMS(ref);
-    if (!hms) return null;
-    let t = localAt(from, hms, this.tz) + off;
-    if (t <= from) t = localAt(from + 86400000, hms, this.tz) + off;
-    return t;
+    return hms ? nextLocal(from, hms, this.tz, off) : null;
   }
   _armTime(it, t, i) {
     const p = this._plat(t);
@@ -1844,18 +1942,23 @@ export class Sandbox {
       const s = String(v).trim();
       if (s === '*') return () => true;
       const m = /^\/(\d+)$/.exec(s);
-      if (m) return (n) => n % (+m[1]) === 0;
+      // (0.38.0rc20) every 0 is never (Home Assistant refuses it): said as that, not asked of every second
+      if (m) return +m[1] > 0 ? (n) => n % (+m[1]) === 0 : null;
       return (n) => n === +s;
     };
     let { hours: h, minutes: mi, seconds: s } = t;
     if (mi == null && h != null) mi = 0;
     if (s == null && mi != null) s = 0;
     const H = f(h, '*'), M = f(mi, '*'), S = f(s, '*');
+    if (!H || !M || !S) return null;
+    // (rc20) a pattern comes round within a day (25 hours when the clocks go back); one that hasn't by two days
+    // never will (an hour of 25, a minute of 60), and isn't looked for through 200,000 more hours
+    const until = from + 49 * 3600000;
     // second by second as time passes, each read on the home's clock, as Home Assistant's time pattern matches it: a time
     // of day the clocks skip when they go forward never comes, and one they repeat when they go back comes twice
     // (0.16.2: 0.14 counted on the clock's face, so the hour that repeats in autumn went by without a run)
     let u = Math.floor(from / 1000) * 1000 + 1000;
-    for (let i = 0; i < 200000; i++, u += 1000) {
+    for (let i = 0; i < 200000 && u <= until; i++, u += 1000) {
       const p = tzParts(u, this.tz);
       if (!H(p.h)) { u += (3599 - p.mi * 60 - p.s) * 1000; continue; }
       if (!M(p.mi)) { u += (59 - p.s) * 1000; continue; }
@@ -2119,8 +2222,9 @@ export class Sandbox {
       }
       case 'numeric_state': {
         const ents = toList(c.entity_id), vals = [];
-        for (const id of ents) vals.push(await this._numVal(c, id, this.get(id), run));
-        const ok = ents.length > 0 && vals.every((v) => this._inRange(c, v));
+        let all = ents.length > 0;
+        for (const id of ents) { vals.push(await this._numVal(c, id, this.get(id), run)); if ((await this._numMatch(c, id, this.get(id), run)) !== true) all = false; }
+        const ok = all;
         return { ok, why: ok ? '' : ents.map((id, i) => `${this._name(id)}: ${vals[i] == null ? (this.get(id) || {}).state : vals[i]}`).join(', ') };
       }
       case 'template': return this._tplCond(String(c.value_template), run);
@@ -2290,17 +2394,25 @@ export class Sandbox {
   _mark(a, branch) { const x = this.cres.get(a) || {}; x[branch] = true; this.cres.set(a, x); }
   async _repeat(r, run) {
     const outer = run.vars.repeat;
+    // (0.38.0rc20) every pass counts toward the sandbox's limit, and a run cancelled stops between passes: a repeat
+    // whose steps are none, or all switched off, counted nothing, so one that never ends (while: a condition that
+    // stays true) went round for ever without ever handing back, and the page with it
+    const pass = async () => {
+      this._step();
+      if (run.cancelled) throw SBX_CANCEL;
+      await this._nest(r.sequence, run);
+    };
     const body = async (i, item) => {
       run.vars.repeat = Object.assign({ index: i + 1, first: i === 0 }, item !== undefined ? { item } : {});
-      await this._nest(r.sequence, run);
+      await pass();
     };
     try {
       if (r.count != null) {
         const n = parseInt(await this._render(r.count, run), 10) || 0;
-        for (let i = 0; i < n; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === n - 1 }; await this._nest(r.sequence, run); }
+        for (let i = 0; i < n; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === n - 1 }; await pass(); }
       } else if (r.for_each != null) {
         const items = toList(await this._render(r.for_each, run));
-        for (let i = 0; i < items.length; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === items.length - 1, item: items[i] }; await this._nest(r.sequence, run); }
+        for (let i = 0; i < items.length; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === items.length - 1, item: items[i] }; await pass(); }
       } else if (r.while != null) {
         for (let i = 0; ; i++) { run.vars.repeat = { index: i + 1, first: i === 0 }; if (!(await this._conds(r.while, run)).ok) break; await body(i); }
       } else if (r.until != null) {
@@ -2354,7 +2466,14 @@ export class Sandbox {
       }
       return;
     }
-    if (dom === 'timer') { for (const id of ents) await this._timer(id, s, data, cid); return; }
+    if (dom === 'timer') {
+      for (const id of ents) {
+        const no = sbxRefuse('timer', s, this.get(id) || { state: 'idle', attributes: {} }, Object.assign({ now: this.now }, data), this._name(id), this.o.haVersion);
+        if (no) throw new Error(no.text);
+        await this._timer(id, s, data, cid);
+      }
+      return;
+    }
     // a scene sets what it holds (its config, when it's one made in the editor), and its own state is the time
     if (svc === 'scene.turn_on' || svc === 'scene.apply') {
       let known = true;
@@ -2396,20 +2515,54 @@ export class Sandbox {
     const hms = (ms) => { const t = Math.round(Math.max(0, ms) / 1000); return `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
     const key = 'timer:' + id;
     const clear = () => this.timers.filter((x) => x.slot === key).forEach((x) => this._drop(x));
-    const finish = async (ev) => { clear(); await this.setState(id, 'idle', { finishes_at: null, remaining: '0:00:00', last_transition: ev === 'timer.cancelled' ? 'cancelled' : 'finished' }, cid); await this.fireEvent(ev, { entity_id: id }, cid); };
-    if (s === 'start' || s === 'change') {
-      let ms = durMs(d.duration != null ? d.duration : s === 'start' && cur.state === 'paused' ? A.remaining : A.duration);
-      if (s === 'change') { const left = A.finishes_at ? Date.parse(A.finishes_at) - this.now : 0; ms = left + (ms || 0); }
-      if (ms == null) ms = 0;
+    // (rc23) what Home Assistant's timer remembers besides its state (components/timer/entity.py): the duration it is
+    // set up with, the one it runs with now (a start's own, or grown by a change; back to the first when it ends), and
+    // what was left when it was last started, changed or paused. A start with no duration of its own goes by that:
+    // one paused goes on, one running starts again for as long as it was last given. Found by the differential suite's
+    // random homes, once they had timers
+    const mem = this._tm || (this._tm = new Map());
+    if (!mem.has(id)) { const conf = durMs(A.duration) || 0; mem.set(id, { conf, run: conf, rem: cur.state === 'paused' ? durMs(A.remaining) : cur.state === 'active' && A.finishes_at ? Date.parse(A.finishes_at) - this.now : null }); }
+    const m = mem.get(id);
+    const idle = (how) => { m.rem = null; m.run = m.conf; return { finishes_at: null, remaining: '0:00:00', duration: hms(m.conf), last_transition: how }; };
+    const finish = async (ev) => { clear(); await this.setState(id, 'idle', idle(ev === 'timer.cancelled' ? 'cancelled' : 'finished'), cid); await this.fireEvent(ev, { entity_id: id }, cid); };
+    // each operation as Home Assistant's timer does it: finish and cancel on an idle timer do nothing (an idle finish
+    // fired timer.finished, and started what listens for it); pause is only of a running one; change of one not
+    // running is refused; and every one that does something fires its event after the state is written (start fired
+    // none, so what listens for timer.started never ran)
+    // (a start, a pause and a change say so only where something could hear it: a config that names the event. Said
+    // every time, each timer started put an event nobody waits for on the timeline and the board)
+    const running = cur.state === 'active', ev = (name) => (this._named(name) ? this.fireEvent(name, { entity_id: id }, cid) : null);
+    const arm = (at) => this._at(at, () => this._task(async () => { await this.setState(id, 'idle', idle('finished'), cid); await this.fireEvent('timer.finished', { entity_id: id }, cid); }), null, T('sbx_timer_label', { name: this._name(id) }), id).slot = key;
+    if (s === 'start') {
+      const own = d.duration != null ? durMs(d.duration) : null;
+      if (own) m.rem = m.run = own; else if (!m.rem) m.rem = m.run;
+      const ms = m.rem;
       clear();
-      const at = this.now + ms;
-      await this.setState(id, 'active', { finishes_at: this.iso(at), remaining: hms(ms), last_transition: cur.state === 'active' ? 'restarted' : 'started' }, cid);
-      this._at(at, () => this._task(async () => { await this.setState(id, 'idle', { finishes_at: null, remaining: '0:00:00', last_transition: 'finished' }, cid); await this.fireEvent('timer.finished', { entity_id: id }, cid); }), null, T('sbx_timer_label', { name: this._name(id) }), id).slot = key;
+      const again = running || cur.state === 'paused';
+      await this.setState(id, 'active', { finishes_at: this.iso(this.now + ms), remaining: hms(ms), duration: hms(m.run), last_transition: again ? 'restarted' : 'started' }, cid);
+      arm(this.now + ms);
+      await ev(again ? 'timer.restarted' : 'timer.started');
       return;
     }
-    if (s === 'cancel') return finish('timer.cancelled');
-    if (s === 'finish') return finish('timer.finished');
-    if (s === 'pause') { const left = A.finishes_at ? Date.parse(A.finishes_at) - this.now : 0; clear(); await this.setState(id, 'paused', { remaining: hms(left), finishes_at: null, last_transition: 'paused' }, cid); }
+    if (s === 'change') {
+      const by = durMs(d.duration) || 0, left = running && A.finishes_at ? Date.parse(A.finishes_at) - this.now : null;
+      if (left == null || (m.rem && m.rem + by < 0)) { this._log({ kind: 'note', key: id, cause: cid, warn: true, gap: 'action', text: T('sbx_timer_refused', { name: this._name(id) }) }); return; }
+      clear();
+      m.rem = left + by; m.run = Math.max(m.run, m.rem);
+      await this.setState(id, 'active', { finishes_at: this.iso(this.now + m.rem), remaining: hms(m.rem), duration: hms(m.run) }, cid);
+      arm(this.now + m.rem);
+      await ev('timer.changed');
+      return;
+    }
+    if (s === 'cancel') { if (cur.state !== 'idle') await finish('timer.cancelled'); return; }
+    if (s === 'finish') { if (cur.state !== 'idle') await finish('timer.finished'); return; }
+    if (s === 'pause') {
+      if (!running || !A.finishes_at) return;
+      m.rem = Date.parse(A.finishes_at) - this.now;
+      clear();
+      await this.setState(id, 'paused', { remaining: hms(m.rem), finishes_at: null, last_transition: 'paused' }, cid);
+      await ev('timer.paused');
+    }
   }
   async _waitTpl(a, run) {
     const tpl = String(a.wait_template), ms = a.timeout != null ? durMs(await this._render(a.timeout, run)) : null;
@@ -2475,6 +2628,7 @@ export class Sandbox {
         }
       };
       ts.forEach((t, i) => armClock(t, i));
+      const wArmed = new Map();
       return {
         cleanup: () => {
           wPend.forEach((p) => this._drop(p.timer)); wPend.clear();
@@ -2493,9 +2647,9 @@ export class Sandbox {
                 const nv = this._sval(t, nu);
                 if (t.for != null) await armFor(i, id, t.for, base, async (s) => canon(this._sval(t, s)) === canon(nv));
                 else w.res(base);
-              } else if (p === 'numeric_state' && toList(t.entity_id).includes(id) && !this._inRange(t, await this._numVal(t, id, old, run)) && this._inRange(t, await this._numVal(t, id, nu, run))) {
+              } else if (p === 'numeric_state' && toList(t.entity_id).includes(id) && await this._numFires(wArmed, i, t, id, old, nu, run)) {
                 const payload = Object.assign(base, { above: t.above, below: t.below });
-                if (t.for != null) await armFor(i, id, t.for, payload, async (s) => this._inRange(t, await this._numVal(t, id, s, run)));
+                if (t.for != null) await armFor(i, id, t.for, payload, async (s) => (await this._numMatch(t, id, s, run)) === true);
                 else w.res(payload);
               } else if (spec && this._eFires(spec, t, id, old, nu)) {
                 if (spec.btn === 'held') base.repeat_count = 0; else base.for = null;
@@ -2780,6 +2934,21 @@ export function sbxRewrite(t) {
       if (/^[a-z_]+$/.test(v)) return `fb_domain('${v}')`;
       return m;
     });
+    // (0.38.0rc20) states.light['kitchen'] → fb_obj('light.kitchen'); states.light[x] → fb_obj('light.' ~ (x)). Read
+    // as the whole domain (the next line), these indexed a list with a name and gave nothing
+    s = s.replace(/(?<![\w.])states\.([a-z_]+)\s*\[\s*\x01Q(\d+)\x02\s*\]/g, (m, d, idx) => (/^[a-z0-9_]+$/.test(lits[+idx].val) ? `fb_obj('${d}.${lits[+idx].val}')` : m));
+    {
+      const dsub = /(?<![\w.])states\.([a-z_]+)\s*\[/g;
+      let out = '', from = 0, m0;
+      while ((m0 = dsub.exec(s))) {
+        let depth = 1, j = dsub.lastIndex;
+        for (; j < s.length && depth; j++) { const ch = s[j]; if (ch === '[') depth++; else if (ch === ']') depth--; }
+        if (depth) break;
+        out += s.slice(from, m0.index) + `fb_obj('${m0[1]}.' ~ (` + s.slice(dsub.lastIndex, j - 1) + '))';
+        from = j; dsub.lastIndex = j;
+      }
+      s = out + s.slice(from);
+    }
     s = s.replace(/(?<![\w.])states\.([a-z_]+)(?![\w.(])/g, (m, d) => `fb_domain('${d}')`);
     // calls: is_state( → fb_is_state(
     s = s.replace(new RegExp('(?<![\\w.])(' + SBX_FNS.join('|') + ')\\s*\\(', 'g'), (m, f) => `fb_${f}(`);

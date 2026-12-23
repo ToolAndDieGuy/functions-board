@@ -3,7 +3,7 @@
 // tests/e2e/sandbox.test.js renders them with the real Home Assistant.
 
 const lib = require('./lib/board-lib');
-const { cleanCheck, runCheck, Sandbox, sbxRewrite, durMs, localAt, sbxEffect, sbxReads, flowPath, flowCrossings, verPrint, devIdsIn, swapDevs } = lib;
+const { cleanCheck, runCheck, Sandbox, sbxRewrite, durMs, localAt, sbxEffect, sbxReads, flowPath, flowCrossings } = lib;
 
 const { check } = require('./lib/check');
 const TZ = 'America/New_York';
@@ -344,17 +344,6 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const tr = sb.log.filter((e) => e.kind === 'trigger' && e.by === 'you');
     check('0.7.1 a run as if a trigger fired says where it would have come from (for the flow view)', tr[0].src === 'person.me' && tr[1].src === 'binary_sensor.motion', tr.map((e) => e.src));
     check('0.7.1 a condition says which entities it read', sb.log.some((e) => e.kind === 'cond' && Array.isArray(e.ents)));
-  }
-
-  // ---- versions (0.8.0): the fingerprint that says which version is active, and replaced devices
-  {
-    const D1 = 'a'.repeat(32), D2 = 'b'.repeat(32);
-    const s1 = { members: ['automation.a', 'light.b'], items: { 'automation.a': { cfg: { alias: 'A', actions: [{ device_id: D1, type: 'turn_on' }, { action: 'light.turn_on', target: { device_id: [D1, 'not-a-device'] } }] } } } };
-    const s2 = { members: ['light.b', 'automation.a'], items: { 'automation.a': { cfg: { actions: s1.items['automation.a'].cfg.actions, alias: 'A' } } }, layout: { nodes: { x: 1 } } };
-    check('0.8.0 a version\'s fingerprint ignores order and layout, and changes with any config', verPrint(s1) === verPrint(s2) && verPrint(s1) !== verPrint({ members: s1.members, items: { 'automation.a': { cfg: { alias: 'B' } } } }));
-    check('0.8.0 the devices a config names, at any depth', JSON.stringify([...devIdsIn(s1.items['automation.a'].cfg)]) === JSON.stringify([D1]));
-    const sw = swapDevs(s1.items['automation.a'].cfg, { [D1]: D2 });
-    check('0.8.0 a replaced device is swapped everywhere it\'s named, nothing else touched', JSON.stringify(sw).split(D2).length === 3 && !JSON.stringify(sw).includes(D1) && sw.alias === 'A' && sw.actions[1].target.device_id[1] === 'not-a-device', sw);
   }
 
   // ---- the flow view's helpers (0.7.1)
@@ -1288,6 +1277,29 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.16.1 a run an outside event started changes something: what that starts runs at once, and the first run then goes on (z off last)', st(sb, 'input_boolean.z') === 'off', sb.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
   }
 
+  // ---- 0.38.0rc25 what an event starts comes a turn later (Home Assistant's event trigger hands it to the loop)
+  {
+    const T = (id) => ({ action: 'input_boolean.toggle', target: { entity_id: id } }), On = (id) => ({ action: 'input_boolean.turn_on', target: { entity_id: id } });
+    const ev = (event_type) => [{ trigger: 'event', event_type }], y = 'input_boolean.y';
+    const run = async (first, then, extra) => {
+      const sb = make({ [y]: S('off'), 'input_boolean.x': S('off'), 'timer.tm': S('idle', { duration: '0:00:25' }) }, Object.assign({ 'automation.a': { triggers: ev('go'), actions: first }, 'automation.b': then }, extra));
+      await sb.start(); await sb.userEvent('go'); await sb.advance(40000);
+      return st(sb, y);
+    };
+    const one = await run([{ event: 'go2' }, On(y), T(y)], { triggers: ev('go2'), actions: [On(y)] });
+    const waited = await run([{ delay: { seconds: 30 } }, { event: 'go2' }, On(y), T(y)], { triggers: ev('go2'), actions: [On(y)] });
+    const timer = await run([{ delay: { seconds: 30 } }, { action: 'timer.start', target: { entity_id: 'timer.tm' } }, On(y), T(y)], { triggers: ev('timer.started'), actions: [On(y)] });
+    check('0.38.0rc25 a run that fires an event, or starts a timer, goes on as far as it goes at once before what listens for it begins', one === 'on' && waited === 'on' && timer === 'on', { one, waited, timer });
+    // (a run started by hand, with no change and no round of timers in hand: waited for all the same)
+    const hand = make({ [y]: S('off') }, { 'automation.a': { triggers: ev('go'), actions: [{ event: 'go2' }, On(y), T(y)] }, 'automation.b': { triggers: ev('go2'), actions: [On(y)] } });
+    await hand.start(); await hand.userRun('automation.a'); await hand.settle();
+    check('0.38.0rc25 ... the same of a run started by hand', st(hand, y) === 'on', st(hand, y));
+    const two = await run([{ event: 'go2' }, On(y)], { triggers: ev('go'), actions: [T(y)] }, { 'automation.c': { triggers: ev('go2'), actions: [On(y)] } });
+    check('0.38.0rc25 ... and after everything else the event before it started', two === 'on', two);
+    const state = await run([On('input_boolean.x'), T(y)], { triggers: [{ trigger: 'state', entity_id: 'input_boolean.x', to: 'on' }], actions: [On(y)] });
+    check('0.38.0rc25 ... while what a state starts still begins at once', state === 'off', state);
+  }
+
   // ---- 0.30.1 (#128) the order Home Assistant's loop goes in: a branch that waited hands its end back through turns, a
   // queued run starts a turn after the one before it, and a change a run an MQTT message started makes is handed out at once
   {
@@ -1633,4 +1645,64 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   // (27) an output with no rows starts unknown, not as it is today
   const h4 = sbxHistory({}, { inputs: [], outputs: ['light.out'], autos: [], from: 100000, to: 120000 });
   check('0.37.1 a third review (27): an output the recorder has nothing on starts unknown in the replay (it kept how it is today)', h4.start['light.out'] && h4.start['light.out'].state === 'unknown', h4.start);
+  // ---- 0.38.0rc20 (an outside audit): repeats with nothing in them, the subscript form by domain, patterns that never come
+  {
+    const sb = make({ 'input_boolean.flag': S('on'), 'counter.n': S('0') }, {
+      'automation.spin': { triggers: [{ trigger: 'event', event_type: 'spin' }], actions: [
+        { repeat: { while: [{ condition: 'state', entity_id: 'input_boolean.flag', state: 'on' }], sequence: [{ action: 'counter.increment', target: { entity_id: 'counter.n' }, enabled: false }] } },
+      ] },
+    });
+    await sb.start();
+    const done = await Promise.race([sb.userEvent('spin').then(() => 'ended'), new Promise((r) => setTimeout(() => r('hung'), 8000))]);
+    check('0.38.0rc20 a repeat whose steps are all switched off, under a condition that stays true, is stopped at the sandbox\'s limit (it went round for ever and the page with it)', done === 'ended' && sb.halted === true, { done, halted: sb.halted });
+    const rw = (t) => { const o = sbxRewrite(t); return typeof o === 'string' ? o : o.text; };
+    check('0.38.0rc20 states.light[\'kitchen\'] and states.sensor[x] read one entity, not the whole domain indexed by a name', rw("{{ states.light['kitchen'].state }}") === "{{ fb_obj('light.kitchen').state }}" && rw('{{ states.sensor[room].state }}') === "{{ fb_obj('sensor.' ~ (room)).state }}" && rw('{{ states.light | count }}') === "{{ fb_domain('light') | count }}", [rw("{{ states.light['kitchen'].state }}"), rw('{{ states.sensor[room].state }}')]);
+    const t0 = Date.now(), never = [sb._patternNext({ minutes: '/0' }, at('20:00')), sb._patternNext({ hours: '25' }, at('20:00')), sb._patternNext({ minutes: '60' }, at('20:00'))];
+    check('0.38.0rc20 a time pattern that never comes (every 0, an hour of 25) is none, found at once', never.every((x) => x === null) && Date.now() - t0 < 1500 && sb._patternNext({ minutes: '/15' }, at('20:00')) === at('20:15'), { never, ms: Date.now() - t0 });
+  }
+  // ---- 0.38.0rc21 (an outside bug hunt): days by the calendar, dated helpers in the home's zone, timers as Home
+  // Assistant's, a number with something after it, a trigger in a group
+  {
+    const e = Object.create(Sandbox.prototype);
+    e.tz = TZ;
+    const iso = (x) => (x == null ? null : new Date(x).toISOString().slice(0, 16)), Z = (t) => Date.parse(t + 'Z');
+    const got = [iso(e._timeAt('00:10', Z('2026-11-01T04:30'))), iso(e._timeAt('08:00', Z('2026-03-08T04:30')))];
+    check('0.38.0rc21 the next 00:10 on the day the clocks go back is tomorrow\'s, and the next 08:00 on the day they go forward is today\'s', got.join() === '2026-11-02T05:10,2026-03-08T12:00', got);
+    e.get = () => ({ state: '23:30:00', attributes: { has_date: false, has_time: true } });
+    const off = iso(e._timeAt({ entity_id: 'input_datetime.alarm', offset: '01:00:00' }, Z('2026-07-01T04:30') - 1));
+    check('0.38.0rc21 a helper\'s time moved past midnight by its offset comes round tonight, not a day late', off === '2026-07-01T04:30', off);
+    e.get = () => ({ state: '2026-07-01 09:00:00', attributes: { has_date: true, has_time: true } });
+    const dated = iso(e._timeAt('input_datetime.alarm', Z('2026-07-01T11:00')));
+    e.get = () => ({ state: '2026-07-04', attributes: { has_date: true, has_time: false } });
+    const day = iso(e._timeAt('input_datetime.alarm', Z('2026-07-01T11:00')));
+    check('0.38.0rc21 a dated helper is a time in the home\'s zone, and one with only a date is that day\'s midnight', dated === '2026-07-01T13:00' && day === '2026-07-04T04:00', { dated, day });
+    const dst = make({ 'light.porch': S('off') }, { 'automation.t': { triggers: [{ trigger: 'time', at: '00:10:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } }, { now: Z('2026-11-01T04:30') });
+    await dst.start();
+    await dst.advance(1000);
+    check('0.38.0rc21 ... so a second later nothing has run (it ran until the sandbox stopped it)', dst.log.filter((x) => x.kind === 'run').length === 0 && !dst.halted, dst.log.length);
+    const T = (ev) => ({ trigger: 'event', event_type: ev }), tm = (op) => ({ action: 'timer.' + op, target: { entity_id: 'timer.x' } }), inc = (c) => ({ action: 'counter.increment', target: { entity_id: c } });
+    const sb = make({ 'timer.x': S('idle', { duration: '0:02:00' }), 'counter.fin': S('0'), 'counter.go': S('0') }, {
+      'automation.fin': { triggers: [T('timer.finished'), T('timer.cancelled'), T('timer.paused')], actions: [inc('counter.fin')] },
+      'automation.go': { triggers: [T('timer.started')], actions: [inc('counter.go')] },
+      'automation.a': { triggers: [T('idle')], actions: [tm('finish'), tm('cancel'), tm('pause')] },
+      'automation.b': { triggers: [T('go')], actions: [tm('start')] },
+    });
+    await sb.start();
+    await sb.userEvent('idle');
+    const idle = [sb.get('counter.fin').state, sb.get('timer.x').state].join();
+    await sb.userEvent('go');
+    check('0.38.0rc21 finishing, cancelling or pausing an idle timer does nothing, and starting one says so', idle === '0,idle' && sb.get('counter.go').state === '1' && sb.get('timer.x').state === 'active', { idle, go: sb.get('counter.go').state });
+    const num = make({ 'sensor.n': S('19'), 'counter.n': S('0') }, { 'automation.n': { triggers: [{ trigger: 'numeric_state', entity_id: 'sensor.n', above: 20 }, { triggers: [{ trigger: 'state', entity_id: 'sensor.n', to: 'grouped' }] }], actions: [inc('counter.n')] } });
+    await num.start();
+    await num.userSet('sensor.n', '22 °C');
+    const unit = num.get('counter.n').state;
+    await num.userSet('sensor.n', 'grouped');
+    check('0.38.0rc21 "22 °C" is no number to a numeric trigger, and a trigger inside a group starts its automation', unit === '0' && num.get('counter.n').state === '1' && num.unfollowed.size === 0, { unit, now: num.get('counter.n').state });
+    // (0.38.0rc24, found on the oldest Home Assistant supported) before 2026.12 a running timer couldn't be changed
+    // to more than it was started with; from 2026.12 it can
+    const now = Date.parse('2026-11-17T12:00:00Z');
+    const tmr = { state: 'active', attributes: { duration: '0:02:00', remaining: '0:02:00', finishes_at: new Date(now + 90000).toISOString() } };
+    const ch = (ha, by) => !!lib.sbxRefuse('timer', 'change', tmr, { now, duration: by }, 'Timer', ha);
+    check('0.38.0rc24 a timer changed to more than it was started with is refused before 2026.12, and taken from 2026.12', ch('2026.11.1', '0:01:00') && !ch('2026.12.0', '0:01:00') && !ch('2026.11.1', '0:00:20'), [ch('2026.11.1', '0:01:00'), ch('2026.12.0', '0:01:00'), ch('2026.11.1', '0:00:20')]);
+  }
 })();

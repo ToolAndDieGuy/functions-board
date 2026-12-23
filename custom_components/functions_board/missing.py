@@ -31,13 +31,16 @@ from homeassistant.helpers import (
     issue_registry as ir,
     label_registry as lr,
 )
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 
 from .const import DOMAIN, SIGNAL_UPDATED
+from .soon import Soon
 
 ISSUE_PREFIX = "missing_refs_"
+# (0.38.0, step 3) said after each look, for the Problem entities
+SIGNAL_MISSING = "functions_board_missing"
 DELAY = 10.0  # seconds: changes come in bursts (a reload, an integration starting); look once they settle
+MOST = 60.0  # (rc20) ... and a minute after the first at the latest, however long the changes go on
 MAX_LINES = 20
 DISMISS_TTL_MS = 86_400_000  # 24 h: matches DISMISS_TTL in frontend/lib/wiring.js
 
@@ -94,7 +97,8 @@ def missing_by_function(
         if x in (ENTITY_MATCH_ALL, ENTITY_MATCH_NONE):
             return True
         if "," in x:
-            return all(entity_there(p.strip()) for p in x.split(",") if p.strip())
+            parts = [p.strip() for p in x.split(",") if p.strip()]
+            return bool(parts) and all(entity_there(p) for p in parts)
         # an entity id or a registry id (UUID), as state triggers take both
         eid = er.async_resolve_entity_id(ents, x)
         return eid is not None and (hass.states.get(eid) is not None or ents.async_get(eid) is not None)
@@ -161,7 +165,9 @@ class MissingRefs:
         self._data = data
         self._unsubs: list[CALLBACK_TYPE] = []
         self._start_unsub: CALLBACK_TYPE | None = None
-        self._later: CALLBACK_TYPE | None = None
+        self._look = Soon(hass, DELAY, MOST, self._check)
+        # (0.38.0, step 3) what the last look found, for each function's Problem entity (entities.py)
+        self.found: dict[str, list[tuple[str, str, str]]] = {}
 
     @callback
     def start(self) -> None:
@@ -189,9 +195,7 @@ class MissingRefs:
         if self._start_unsub:
             self._start_unsub()
             self._start_unsub = None
-        if self._later:
-            self._later()
-            self._later = None
+        self._look.cancel()
         for domain, issue_id in list(ir.async_get(self.hass).issues):
             if domain == DOMAIN and issue_id.startswith(ISSUE_PREFIX):
                 ir.async_delete_issue(self.hass, DOMAIN, issue_id)
@@ -217,13 +221,10 @@ class MissingRefs:
 
     @callback
     def _soon(self, *_: Any) -> None:
-        if self._later:
-            self._later()
-        self._later = async_call_later(self.hass, DELAY, self._check)
+        self._look.ask()
 
     @callback
     def _check(self, *_: Any) -> None:
-        self._later = None
         hass = self.hass
         data = self._data()
         raw_fns = data.get("functions") if isinstance(data, dict) else None
@@ -231,6 +232,8 @@ class MissingRefs:
         raw_layouts = data.get("layouts") if isinstance(data, dict) else None
         layouts = raw_layouts if isinstance(raw_layouts, dict) else {}
         found = missing_by_function(hass, fns, layouts)
+        self.found = found
+        async_dispatcher_send(hass, SIGNAL_MISSING)
         labels = lr.async_get(hass)
         for label, rows in found.items():
             lab = labels.async_get_label(label)

@@ -44,6 +44,9 @@ class _Store(Store[Any]):
         self.failed: Exception | None = None
 
     async def _async_write_data(self, data: dict[str, Any]) -> None:
+        # (Home Assistant's store writes one at a time, under a lock of its own. rc13, an audit: A07: so a write asked
+        # at once waits for a delayed one in hand, and the one before it failing isn't this one's failure)
+        self.failed = None
         try:
             await super()._async_write_data(data)
         except Exception as err:
@@ -130,21 +133,15 @@ async def remove_all(hass: HomeAssistant, names: Iterable[str]) -> list[str]:
     """(0.37.1b4) Every store of the integration's removed, for "Delete its data" when the integration is deleted: each
     named store and each Kept made this run (its pending write dropped first, so none is written again after), then any
     other file under the integration's name in .storage (one an older version kept). The names of what was removed."""
-    live = {k.key: k for k in list(hass.data.get(_LIVE, ()))}
-    for name in names:
-        key = f"{DOMAIN}.{name}" if name else DOMAIN
-        if key not in live:
-            live[key] = Kept(hass, name)
+    have = {k.key for k in list(hass.data.get(_LIVE, ()))}
+    named = [Kept(hass, name) for name in names if (f"{DOMAIN}.{name}" if name else DOMAIN) not in have]
     # (0.37.2, a review: R2) each removed once what holds it is done, and then whatever that made meanwhile (a write
     # admitted before, finishing first, can make a store of its own: another function's versions), until none is left
-    gone: set[int] = set()
-    keys = set(live)
-    while todo := [k for k in list(live.values()) + list(hass.data.get(_LIVE, ())) if id(k) not in gone]:
+    closed: set[Kept] = set()
+    while todo := [k for k in {*named, *hass.data.get(_LIVE, ())} if k not in closed]:
         for kept in todo:
-            gone.add(id(kept))
-            keys.add(kept.key)
+            closed.add(kept)
             await kept.close()
-        live = {}
 
     def sweep() -> list[str]:
         gone = []
@@ -155,4 +152,4 @@ async def remove_all(hass: HomeAssistant, names: Iterable[str]) -> list[str]:
                 gone.append(path.name)
         return gone
 
-    return sorted(keys | set(await hass.async_add_executor_job(sweep)))
+    return sorted({k.key for k in closed} | set(await hass.async_add_executor_job(sweep)))

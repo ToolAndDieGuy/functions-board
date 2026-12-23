@@ -19,7 +19,7 @@ async def test_get_and_set_layout_with_revisions(hass: HomeAssistant, hass_ws_cl
     ws = await hass_ws_client(hass)
     await ws.send_json_auto_id({"type": "functions_board/get"})
     res = await ws.receive_json()
-    assert res["success"] and res["result"] == {"data": {}, "revs": {}, "mode": "organise", "fn_rev": 0, "version": None}
+    assert res["success"] and res["result"] == {"data": {}, "revs": {}, "set_up": True, "fn_rev": 0, "version": None, "parking": {}, "changed": {}}
     lay = {"nodes": {"light.a": {"x": 1, "y": 2}}, "frames": [{"id": "f1", "title": "F"}], "notes": []}
     await ws.send_json_auto_id({"type": "functions_board/set_layout", "label": "garage", "layout": lay, "rev": 0, "client": "a"})
     res = await ws.receive_json()
@@ -103,6 +103,7 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
     tried: set[str] = set()
     for msg in (
         {"type": "functions_board/get"},
+        {"type": "functions_board/pause_state"},
         {"type": "functions_board/template_watch"},
         {"type": "functions_board/template_watch_dismiss", "key": "sensor|binary_sensor.x", "level": "week"},
         {"type": "functions_board/template_watch_marks", "marks": {}},
@@ -130,9 +131,30 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/snapshot_get", "snapshot_id": "x"},
         {"type": "functions_board/snapshot_delete", "snapshot_id": "x"},
         {"type": "functions_board/snapshot_settings"},
-        {"type": "functions_board/snapshot_part", "items": {}},
         {"type": "functions_board/snapshot_take", "reason": "open"},
         {"type": "functions_board/snapshot_current"},
+        # (0.38.0) the engine's own
+        {"type": "functions_board/version_now", "label": "a"},
+        {"type": "functions_board/version_plan", "label": "a", "version_id": "0" * 32},
+        {"type": "functions_board/version_apply", "label": "a", "version_id": "0" * 32, "sig": "s"},
+        {"type": "functions_board/version_check", "label": "a", "version_id": "0" * 32, "rows": []},
+        {"type": "functions_board/version_settings", "label": "a", "extra": "park"},
+        {"type": "functions_board/parked"},
+        {"type": "functions_board/parked_back", "label": "a", "entity_id": "automation.a"},
+        {"type": "functions_board/parked_delete", "label": "a", "entity_id": "automation.a"},
+        {"type": "functions_board/kept"},
+        {"type": "functions_board/kept_get", "kept_id": "0" * 32},
+        {"type": "functions_board/kept_drop", "kept_id": "0" * 32},
+        {"type": "functions_board/kept_restore", "kept_id": "0" * 32},
+        {"type": "functions_board/yaml_copy", "label": "garage", "entity_id": "automation.x"},
+        {"type": "functions_board/snapshot_plan", "snapshot_id": "x"},
+        {"type": "functions_board/snapshot_apply", "snapshot_id": "x", "ticks": {}},
+        {"type": "functions_board/snapshot_check", "snapshot_id": "x", "rows": []},
+        {"type": "functions_board/item_delete", "entity_id": "automation.x", "cause": "item"},
+        # (0.38.0rc7) the board's own Pause and on/off, by the engine
+        {"type": "functions_board/fn_onoff", "label": "a", "what": "pause"},
+        {"type": "functions_board/fn_onoff_check", "op": "x", "dir": "undo"},
+        {"type": "functions_board/fn_onoff_back", "op": "x", "dir": "undo"},
     ):
         tried.add(msg["type"])
         await ws.send_json_auto_id(msg)
@@ -202,7 +224,7 @@ async def test_versions_saved_listed_edited_deleted(hass: HomeAssistant, hass_ws
     got = [await ws.receive_json(), await ws.receive_json()]
     assert next(m for m in got if m.get("type") == "result")["result"]["name"] == "Winter 2"
     # too big, and a bad id
-    await ws.send_json_auto_id({"type": "functions_board/version_save", "label": "garage", "name": "Big", "snapshot": {"x": "a" * 1_100_000}})
+    await ws.send_json_auto_id({"type": "functions_board/version_save", "label": "garage", "name": "Big", "snapshot": {"x": "a" * 2_600_000}})
     assert (await ws.receive_json())["error"]["code"] == "too_large"
     await ws.send_json_auto_id({"type": "functions_board/version_get", "label": "garage", "version_id": "0" * 32})
     assert (await ws.receive_json())["error"]["code"] == "not_found"
@@ -213,11 +235,15 @@ async def test_versions_saved_listed_edited_deleted(hass: HomeAssistant, hass_ws
     assert (await ws.receive_json())["result"]["versions"] == []
 
 
-async def test_versions_limit_and_automatic_ones_make_room(hass: HomeAssistant, hass_ws_client) -> None:
-    """0.8.0: at most 50 per function; one the board saves before a restore pushes out the oldest automatic one."""
+async def test_versions_limit_and_automatic_ones_make_room(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """0.8.0: a limit per function; one the board saves before a restore pushes out the oldest automatic one.
+    (0.38.0rc20) 30 a person saved, the automatic ones aside (two here, with a limit of their own)."""
+    from custom_components.functions_board import versions as vmod  # noqa: PLC0415
+
     await _ready(hass)
+    monkeypatch.setattr(vmod, "MAX_AUTO_VERSIONS", 2)
     ws = await hass_ws_client(hass)
-    for i in range(50):
+    for i in range(32):
         await ws.send_json_auto_id({"type": "functions_board/version_save", "label": "f", "name": f"v{i}", "snapshot": {"i": i}, "auto": i < 2})
         assert (await ws.receive_json())["success"]
     await ws.send_json_auto_id({"type": "functions_board/version_save", "label": "f", "name": "one more", "snapshot": {}})
@@ -226,7 +252,7 @@ async def test_versions_limit_and_automatic_ones_make_room(hass: HomeAssistant, 
     assert (await ws.receive_json())["success"]
     await ws.send_json_auto_id({"type": "functions_board/versions", "label": "f"})
     names = [x["name"] for x in (await ws.receive_json())["result"]["versions"]]
-    assert len(names) == 50 and "v0" not in names and names[-1] == "Before restoring"
+    assert len(names) == 32 and "v0" not in names and "v2" in names and names[-1] == "Before restoring"
 
 
 async def test_versions_save_over_and_the_active_one(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
@@ -688,3 +714,17 @@ async def test_checks_saved_while_older_ones_move_in_are_kept(hass: HomeAssistan
     await hass.async_block_till_done()
     stored = hass_storage[f"{STORAGE_KEY}.checks"]["data"]["functions"]
     assert set(stored) == {"garage", "porch"}, stored
+
+
+async def test_a_first_board_is_moved_in_only_once(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.38.0rc21) Two people's first visits each read the store empty: the second one's board, asked for an empty
+    store only, is not written over the first's."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/set", "data": {"v": 1, "functions": ["first"], "layouts": {}}, "if_empty": True})
+    first = await ws.receive_json()
+    assert first["success"] and not (first["result"] or {}).get("taken")
+    await ws.send_json_auto_id({"type": "functions_board/set", "data": {"v": 1, "functions": ["second"], "layouts": {}}, "if_empty": True})
+    assert (await ws.receive_json())["result"] == {"taken": True}
+    await ws.send_json_auto_id({"type": "functions_board/get"})
+    assert (await ws.receive_json())["result"]["data"]["functions"] == ["first"]

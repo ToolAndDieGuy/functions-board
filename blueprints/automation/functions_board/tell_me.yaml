@@ -1,0 +1,86 @@
+blueprint:
+  name: "Functions Board: tell me when a switch fails or something goes missing"
+  description: >-
+    Tells you when making a version active fails (from the board, a dashboard, a voice command or an automation)
+    and when a function's automations or scripts start using something that is gone. Pick the functions' Changes
+    entities, and their Missing references entities if you want those too. By default it makes a persistent
+    notification; change what it does to send one to your phone. What it does can use the variables title and
+    message.
+  domain: automation
+  source_url: https://github.com/ToolAndDieGuy/functions-board/blob/main/blueprints/automation/functions_board/tell_me.yaml
+  input:
+    changes:
+      name: Changes
+      description: The functions' Changes event entities (event.<function>_changes).
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: functions_board
+              domain: event
+    missing:
+      name: Missing references
+      description: The functions' Missing references entities (binary_sensor.<function>_problem). Optional.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: functions_board
+              domain: binary_sensor
+              device_class: problem
+    tell:
+      name: What to do
+      description: "Uses {{ title }} and {{ message }}."
+      default:
+        - action: persistent_notification.create
+          data:
+            title: "{{ title }}"
+            message: "{{ message }}"
+      selector:
+        action: {}
+
+mode: queued
+max: 10
+
+triggers:
+  - trigger: state
+    entity_id: !input changes
+    id: change
+  - trigger: state
+    entity_id: !input missing
+    from: "off"
+    to: "on"
+    id: missing
+
+conditions:
+  # (a Changes entity coming back after a restart is no new event; neither is a Missing references entity turned on
+  # by the first look after a restart: only one that was off for a while)
+  - condition: template
+    value_template: >-
+      {% if trigger.id == 'change' %}
+        {{ trigger.from_state is not none and trigger.to_state is not none
+           and trigger.from_state.state != 'unavailable'
+           and trigger.to_state.state != trigger.from_state.state
+           and trigger.to_state.attributes.get('event_type') == 'switch_failed' }}
+      {% else %}
+        {{ trigger.from_state.last_changed < now() - timedelta(minutes=5) }}
+      {% endif %}
+
+actions:
+  # (run by hand there is nothing to tell: no trigger, and Home Assistant skips the conditions above)
+  - condition: template
+    value_template: "{{ trigger is defined and trigger.to_state is defined and trigger.to_state is not none }}"
+  - variables:
+      function: "{{ device_attr(trigger.entity_id, 'name') or trigger.to_state.name }}"
+      title: >-
+        {% if trigger.id == 'change' %}{{ function }}: a switch failed{% else %}{{ function }}: something is missing{% endif %}
+      message: >-
+        {% if trigger.id == 'change' %}
+          {%- set a = trigger.to_state.attributes -%}
+          Making "{{ a.version or 'a version' }}" active {{ 'was only partly done' if a.code == 'partly' else 'was refused' }}{{ ' (asked by ' ~ a.by ~ ')' if a.by }}: {{ a.why or a.code }}
+        {% else %}
+          {%- set rows = trigger.to_state.attributes.missing or [] -%}
+          {{ rows | map(attribute='in') | unique | join(', ') }} use{{ 's' if rows | map(attribute='in') | unique | list | count == 1 }} {{ rows | map(attribute='what') | unique | join(', ') }}, which Home Assistant no longer has.
+        {% endif %}
+  - sequence: !input tell

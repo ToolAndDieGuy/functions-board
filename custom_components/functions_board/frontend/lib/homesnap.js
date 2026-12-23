@@ -1,22 +1,13 @@
-// Snapshots of the whole home (0.22.0, class HomeSnapshots, `this._snaps` on the board): what the board can change,
-// read through Home Assistant's own APIs and handed to the integration to keep, before the board changes anything.
-// The integration adds what Home Assistant holds in memory (setup-flow helpers, labels, categories, registry
-// settings, the board's own data) and keeps each item once by its content. This module only reads: putting a
-// snapshot back is done through the write gateway.
+// Snapshots of the whole home (0.22.0, class HomeSnapshots, `this._snaps` on the board): everything the board can
+// change, kept before the board changes anything. Since 0.38.0 the integration reads the home itself (reader.py) and
+// keeps it (each item once, by its content): this service only asks for one, and knows when one is needed.
 //
 // When: on opening the board (kept only if something changed since the newest), always before the first write of a
 // session (the write gateway's hook: the write waits for it, and doesn't happen if it fails), and by name. The one
 // taken on opening is that snapshot too (0.22.1) when nothing was heard to change since it began and it's recent.
 
 import { errText } from './writer.js';
-import { isNotFound } from './link.js';
 
-// the helpers Home Assistant's UI makes as collections: their settings come from `<domain>/list`
-export const SNAP_HELPERS = ['input_boolean', 'input_number', 'input_text', 'input_select', 'input_datetime', 'input_button', 'counter', 'timer', 'schedule'];
-// a part the board sends at once (a websocket message is at most 4 MB)
-export const SNAP_PART_BYTES = 1000000;
-// configs read at the same time (0.22.1: a pool kept full, not batches waiting for their slowest)
-export const SNAP_AT_ONCE = 16;
 // how long the snapshot taken on opening stands for the first write, when nothing was heard to change since
 // (0.22.2: two minutes, from ten: a helper's settings edited elsewhere make no event the board hears)
 export const SNAP_REUSE_MS = 2 * 60 * 1000;
@@ -29,26 +20,9 @@ export const SNAP_REFRESH_MS = 30 * 60 * 1000;
 // (0.37.1, a second review: B5) how often a change asks whether the snapshot it stands on is still kept
 export const SNAP_KEPT_MS = 5 * 60 * 1000;
 
-// items in parts of at most `max` bytes (as JSON), in their order
-// (0.22.2: counted in UTF-8 bytes, as the integration counts them, not in JavaScript's UTF-16 units)
-const UTF8 = new TextEncoder();
-export function snapParts(items, max = SNAP_PART_BYTES) {
-  const parts = [];
-  let cur = {}, size = 0;
-  for (const [k, v] of Object.entries(items)) {
-    const n = UTF8.encode(JSON.stringify(v)).length + UTF8.encode(k).length + 8;
-    if (size && size + n > max) { parts.push(cur); cur = {}; size = 0; }
-    cur[k] = v; size += n;
-  }
-  if (size) parts.push(cur);
-  return parts;
-}
-
 export class HomeSnapshots {
-  // link: the board's Link (reads only, and the integration's own snapshot commands); opt: { ok(), entities(), loaded() }
+  // link: the board's Link (the integration's own snapshot commands); opt: { ok(), state(), probe(), where(), now() }
   //   ok(): whether this Home Assistant keeps snapshots (the integration is set up and new enough)
-  //   entities(): the entity registry as the board holds it; loaded(entity_id): whether Home Assistant has it loaded
-  //   (one in the registry that isn't, left over or disabled, has no config to read)
   constructor(link, opt = {}) {
     this.link = link;
     this.ok = opt.ok || (() => true);
@@ -56,8 +30,6 @@ export class HomeSnapshots {
     // question failed); probe() asks again. Without these, ok() decides
     this.state = opt.state || (() => (this.ok() ? 'yes' : 'no'));
     this.probe = opt.probe || null;
-    this.entities = opt.entities || (() => []);
-    this.loaded = opt.loaded || (() => true);
     // (0.37.0rc3) where a change was made (the function open then), kept with the snapshot taken before it
     this.where = opt.where || (() => '');
     this.now = opt.now || (() => Date.now());
@@ -65,109 +37,31 @@ export class HomeSnapshots {
     this._opened = null;  // the snapshot taken on opening: { p, gen, at }
     this._first = null;   // the snapshot before this session's first write (a promise), once asked
     this._failed = null;  // the last time that failed: { at, error }
-    this.missed = [];     // what the last gather() couldn't read (0.23.1)
     this.last = null;     // the newest snapshot this board took or found the same: { snapshot, stored }
   }
 
-  // ---- what the board reads (nothing is changed). (0.23.1) A read that fails for any reason but "not there" (a time
-  // limit, an error) is tried once more; one still failing is in this.missed, not taken as absent
-  async gather() {
-    const { items, missed } = await this._gather();
-    this.missed = missed;
-    return items;
-  }
-  // (0.36.2) what was read and what couldn't be, for this gather alone (two at once don't share what they missed)
-  async _gather() {
-    const items = {}, ents = this.entities() || [];
-    const jobs = [];
-    // not there (no stored config, a helper domain not set up): nothing; anything else is a read that failed
-    // (0.37.1, N47) and an answer that isn't the shape asked for (a config that isn't an object, a list that isn't
-    // one, a helper with no id) is a read that failed too, not something there with nothing in it
-    const read = (p, shape) => p.then((v) => (v != null && shape && !shape(v) ? { ok: false, e: new Error('not what was asked for') } : { ok: true, v }), (e) => (isNotFound(e) || (e && e.code === 'unknown_command') ? { ok: true, v: null } : { ok: false, e }));
-    const isCfg = (v) => typeof v === 'object' && !Array.isArray(v);
-    const isList = (v) => Array.isArray(v) && v.every((it) => it && typeof it === 'object' && it.id != null);
-    for (const e of ents) {
-      const dom = String(e.entity_id || '').split('.')[0];
-      // (0.37.1, N47) one switched off in Home Assistant's registry has no state, and its config is in the file all
-      // the same: it is read too. Left out, the snapshot taken before a put-back didn't hold it, so a put-back that
-      // wrote its config couldn't itself be put back for it.
-      if (!this.loaded(e.entity_id) && !e.disabled_by) continue;
-      // (0.22.0: only what Home Assistant's own editors keep, automations.yaml and scripts.yaml, so everything in a
-      // snapshot can be put back; one set up in YAML elsewhere has no stored config and lives in its files)
-      if ((dom === 'automation' || dom === 'script') && e.platform === dom && e.unique_id) {
-        jobs.push(async () => {
-          const r = await read(this.link.api('GET', `config/${dom}/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'one set up in YAML has no stored config to read' }), isCfg);
-          if (r.ok && r.v) items[dom + ':' + e.entity_id] = { dom, entity_id: e.entity_id, id: String(e.unique_id), cfg: r.v };
-          return r.ok ? null : e.entity_id;
-        });
-      } else if (dom === 'scene' && e.platform === 'homeassistant' && e.unique_id) {
-        jobs.push(async () => {
-          const r = await read(this.link.api('GET', `config/scene/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'a scene set up in YAML has no stored config' }), isCfg);
-          if (r.ok && r.v) items['scene:' + e.entity_id] = { dom, entity_id: e.entity_id, id: e.unique_id, cfg: r.v };
-          return r.ok ? null : e.entity_id;
-        });
-      }
-    }
-    for (const dom of SNAP_HELPERS) {
-      jobs.push(async () => {
-        const r = await read(this.link.ask({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers' }), isList);
-        (r.ok && Array.isArray(r.v) ? r.v : []).forEach((it) => {
-          const cfg = Object.assign({}, it); delete cfg.id;
-          items[`helper:${dom}:${it.id}`] = { dom, id: String(it.id), cfg };
-        });
-        return r.ok ? null : dom + ' helpers';
-      });
-    }
-    const run = async (list) => {
-      const failed = [];
-      let next = 0;
-      const worker = async () => { while (next < list.length) { const j = list[next++], n = await j(); if (n) failed.push({ j, n }); } };
-      await Promise.all(Array.from({ length: Math.min(SNAP_AT_ONCE, list.length) }, worker));
-      return failed;
-    };
-    const again = await run(jobs);
-    const still = again.length ? await run(again.map((x) => x.j)) : [];
-    // in a fixed order, whatever order the answers came in
-    return { items: Object.fromEntries(Object.keys(items).sort().map((k) => [k, items[k]])), missed: still.map((x) => x.n) };
-  }
-
-  // ---- what's there now, read the same way, for a restore to compare with (nothing is kept)
-  // (0.23.1) refused when a read failed: an item that just didn't come back would look gone, and putting a snapshot
-  // back would write its old config over the one that's there
+  // ---- what's there now, as a snapshot would keep it, for a put-back to compare with (nothing is kept). The
+  // integration refuses (`incomplete`) when anything couldn't be read: an item that just didn't come back would look
+  // gone, and putting a snapshot back would write its old config over the one that's there. An answer with no items
+  // in it is no answer, for the same reason
   async current() {
-    // (0.37.1, N47) what this read missed, not what the board's last one did: two at once shared the field
-    const { items, missed } = await this._gather();
-    this.missed = missed;
-    if (missed.length) throw Object.assign(new Error(`${missed.length} item${missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ', …' : ''}), so what's there now isn't known. Nothing was changed; try again.`), { code: 'incomplete' });
-    const ids = Object.keys(items).filter((k) => !k.startsWith('helper:')).map((k) => k.slice(k.indexOf(':') + 1));
-    const own = await this.link.ask({ type: 'functions_board/snapshot_current', entity_ids: ids });
-    return Object.assign({}, items, (own && own.items) || {});
+    const r = await this.link.ask({ type: 'functions_board/snapshot_current' });
+    if (!r || !r.items || typeof r.items !== 'object' || Array.isArray(r.items)) throw Object.assign(new Error('what\'s there now couldn\'t be read from Home Assistant'), { code: 'incomplete' });
+    return r.items;
   }
 
-  // ---- taking one: reason 'open' | 'write' | 'named'; o: { name, desc, cause }
-  // (0.36.2, D01) refused when anything couldn't be read: a snapshot missing an automation can't put that automation
-  // back, so it must never stand for the write that changes it (or for anything else)
+  // ---- taking one: reason 'open' | 'write' | 'named'; o: { name, desc, cause }. The integration reads the whole
+  // home and keeps it, and refuses (`incomplete`) when anything couldn't be read: a snapshot missing an automation
+  // can't put that automation back, so it must never stand for the write that changes it (or for anything else)
   async take(reason, o = {}) {
-    // (0.37.1, N47) read while nothing was heard to change. A change heard part way (a config saved, a registry
-    // edited) could leave half of it in the snapshot: read once more, and that read stands whatever is heard
-    let gen = this._gen, got = await this._gather();
-    if (this._gen !== gen) { gen = this._gen; got = await this._gather(); }
-    const { items, missed } = got;
-    this.missed = missed;
-    if (missed.length) throw Object.assign(new Error(`${missed.length} item${missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ', …' : ''}), so a snapshot couldn't hold them`), { code: 'incomplete', missed });
-    let token;
-    for (const part of snapParts(items)) {
-      const r = await this.link.ask(Object.assign({ type: 'functions_board/snapshot_part', items: part }, token ? { token } : {}));
-      token = r.token;
-    }
+    // what it is of: nothing heard to change since it was asked for
+    const gen = this._gen;
     const msg = { type: 'functions_board/snapshot_take', reason };
-    if (token) msg.token = token;
     if (o.name) msg.name = o.name;
     if (o.desc) msg.desc = o.desc;
     if (o.cause) msg.what = String(o.cause).slice(0, 100);
     const r = await this.link.ask(msg);
     this.last = r;
-    // (0.37.1) what it is of: nothing heard to change since gen, at this time
     this.lastAt = { gen, at: this.now(), id: (r && r.snapshot && r.snapshot.id) || null };
     this._keptAt = this.now();
     return r;

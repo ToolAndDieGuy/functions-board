@@ -57,7 +57,13 @@ export class Link {
     this.errors = [];
     this._last = new Map();  // key → { n, p } the latest question for it
     this._n = 0;
+    this.closed = false;
   }
+  // (0.38.0rc25) the board begins again on the same element (another language, _relang): what it asked before is
+  // answered to nobody, so nothing of its life before goes on in the new one. A registry read in flight went on, took
+  // the new store's nothing for its answer and kept it for the next start, which died on it. Subscriptions are still
+  // answered: whoever drops one needs its way to stop it.
+  close() { this.closed = true; }
   // a failure, kept (the last LINK_KEEP) and told
   report(kind, what, e) {
     const entry = { at: Date.now(), kind, what, code: String((e && (e.code || e.error)) || 'error'), message: String((e && (e.message || e.body)) || e || '') };
@@ -101,7 +107,9 @@ export class Link {
   }
   // the caller's terms: reported unless optional, the fallback instead of throwing
   _settle(kind, what, p, o) {
-    return p.catch((e) => {
+    const over = () => this.closed && kind !== 'sub', never = () => new Promise(() => {});
+    return p.then((v) => (over() ? never() : v), (e) => {
+      if (over()) return never();
       if (!o.optional) this.report(kind, what, e);
       if ('fallback' in o) return o.fallback;
       throw e;

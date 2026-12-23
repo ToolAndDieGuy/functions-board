@@ -1,5 +1,5 @@
 /*!
- * Functions board v0.37.2 for Home Assistant
+ * Functions board v0.38.0 for Home Assistant
  *
  * One page per "function": every automation, script, helper and device that makes one job work,
  * grouped by a Home Assistant label and wired together from their own configs.
@@ -30,6 +30,7 @@ import { noderedPart } from './ui/nodered.js';
 import { diagnosticsPart } from './ui/diagnostics.js';
 import { replacePart } from './ui/replace.js';
 import { snapsPart } from './ui/snaps.js';
+import { blueprintsPart } from './ui/blueprints.js';
 import { tunePart } from './ui/tune.js';
 import { healthPart } from './ui/health.js';
 import { causePart } from './ui/cause.js';
@@ -39,6 +40,7 @@ import { outlinePart } from './ui/outline.js';
 import { timelinePart } from './ui/timeline.js';
 import { inspectorPart } from './ui/inspector.js';
 import { labelsPart } from './ui/labels.js';
+import { parkedPart } from './ui/parked.js';
 
 const loaded = customElements.get('functions-board');
 if (loaded && !loaded.__fbLoader) {
@@ -64,11 +66,13 @@ if (loaded && !loaded.__fbLoader) {
     ['diagnostics', diagnosticsPart],
     ['replace', replacePart],
     ['snaps', snapsPart],
+    ['blueprints', blueprintsPart],
     ['tune', tunePart],
     ['health', healthPart],
     ['cause', causePart],
     ['sections', sectionsPart],
     ['labels', labelsPart],
+    ['parked', parkedPart],
     ['home', homePart],
     ['outline', outlinePart],
     ['timeline', timelinePart],

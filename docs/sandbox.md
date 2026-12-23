@@ -31,7 +31,7 @@ board as it happens.
 
 **Nothing here reaches your home.** The sandbox reads your states once when it opens, and asks Home Assistant to render
 templates, which only reads. It never calls a service, fires an event, publishes to MQTT or sets a state: no device
-moves and no notification is sent. It works the same in Organize only and Full manager.
+moves and no notification is sent.
 
 Use it to:
 
@@ -188,7 +188,10 @@ the sandbox as your home was a minute before that run and replays what really ch
 ## Time
 
 The sandbox has its own clock. Delays, timers, `for:` durations, time and sun triggers, time patterns and time
-conditions all run on it. Nothing moves until you move it:
+conditions all run on it, in your home's time zone, whatever the browser's is: a day is a calendar day there, 23 or
+25 hours long when the clocks change (and a time in the hour the clocks go back through comes twice that night, as it
+does in Home Assistant). A timer is Home Assistant's: started again with no duration it runs as long as it was last
+given, and a change to one that isn't running stops the run there, as Home Assistant's refusal does. Nothing moves until you move it:
 
 - **Advance** by 1 second to a week (or type `+90 min`, `+2 h`, `+1 d`).
 - **Jump to** what's coming up: a time trigger, sunrise, sunset, the edge of a time condition, midnight, or a time you

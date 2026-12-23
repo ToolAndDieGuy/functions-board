@@ -1,5 +1,5 @@
 // Plain-English version diffs (0.16.0). Run: node --test tests/ver_diff.test.js
-const { diffConfigs, diffSnapshots, fmtDiffDur } = require('./lib/board-lib');
+const { VER_DOMAINS, VER_OK_ACTS, diffConfigs, diffSnapshots, fmtDiffDur } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 // 1. Duration formatting
@@ -84,6 +84,19 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   && sd.layoutChanged === true,
   sd);
 
+// (0.38.0rc13) one made from a blueprint: its inputs, one line each; made from one on one side only, that alone
+{
+  const bp = (path, input) => ({ id: '1', alias: 'Porch', use_blueprint: { path, input } });
+  const lines = (a, b) => diffConfigs(a, b, 'automation').map((l) => l.text);
+  const inp = lines(bp('a/motion.yaml', { wait: 120, light: 'light.a' }), bp('a/motion.yaml', { wait: 60, light: 'light.a' }));
+  check('0.38.0rc13 a blueprint automation: the input that changed is named, with both values', inp.length === 1 && /Wait/.test(inp[0]) && /120/.test(inp[0]) && /60/.test(inp[0]), inp);
+  const other = lines(bp('a/motion.yaml', {}), bp('b/other.yaml', {}));
+  check('0.38.0rc13 ... another blueprint is said by both names', other.length === 1 && /b\/other\.yaml/.test(other[0]) && /a\/motion\.yaml/.test(other[0]), other);
+  const own = { id: '1', alias: 'Porch', triggers: [{ trigger: 'time', at: '07:00:00' }], actions: [{ delay: 5 }] };
+  const gone = lines(bp('a/motion.yaml', {}), own), now = lines(own, bp('a/motion.yaml', {}));
+  check('0.38.0rc13 ... a blueprint on one side only is one line saying so, not every step as new', gone.length === 1 && /Steps of its own/.test(gone[0]) && now.length === 1 && /^Made from the blueprint a\/motion\.yaml/.test(now[0]), [gone, now]);
+}
+
 // 0.16.2 a sun trigger's offset written as a mapping or in seconds reads as a duration, not "[object Object]"
 {
   const sunA = { alias: 'Porch', triggers: [{ trigger: 'sun', event: 'sunset', offset: { minutes: -30 } }], actions: [] };
@@ -107,4 +120,50 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   const off = diffSnapshots(it(true), it(false)), on = diffSnapshots(it(false), it(true));
   check('0.37.0 an automation on in one version and off in the other is said, by itself (its config the same)', off.items.length === 1 && off.items[0].lines.length === 1 && off.items[0].lines[0].text === 'Turned off' && on.items[0].lines[0].text === 'Turned on', { off, on });
   check('0.37.0 ... and nothing is said where a version doesn\'t say (one saved before versions kept it)', diffSnapshots(it(undefined), it(false)).items.length === 0 && diffSnapshots(it(true), it(true)).items.length === 0);
+}
+// (0.38.0) what a version keeps besides configs: a setting's value, what the registry keeps of a piece, scenes, and
+// the saved checks; each said only where both sides say
+{
+  const reg = (more) => Object.assign({ name: null, icon: null, area_id: null, categories: {}, labels: [], hidden_by: null, disabled_by: null, aliases: [] }, more);
+  const snap = (item, more) => Object.assign({ fmt: 2, members: ['input_number.limit'], items: { 'input_number.limit': Object.assign({ dom: 'input_number', id: 'limit', name: 'Limit', cfg: { name: 'Limit', min: 0, max: 10 } }, item) } }, more);
+  const texts = (d) => d.items.flatMap((x) => x.lines.map((l) => l.area + ': ' + l.text));
+  const v = diffSnapshots(snap({ value: '3' }), snap({ value: '7' }));
+  check('0.38.0 a setting whose value differs is said with both values (to the newer, from the older), and one a side doesn\'t keep says nothing',
+    JSON.stringify(texts(v)) === JSON.stringify(['value: Its value is 7 instead of 3']) && diffSnapshots(snap({}), snap({ value: '7' })).items.length === 0 && diffSnapshots(snap({ value: 7 }), snap({ value: '7' })).items.length === 0, texts(v));
+  const r = diffSnapshots(snap({ reg: reg({ name: 'Old', labels: ['a', 'b'], aliases: ['x'] }) }), snap({ reg: reg({ name: 'New', icon: 'mdi:star', area_id: 'kitchen', labels: ['b', 'a', 'c'], hidden_by: 'user', categories: { helpers: 'c1' } }) }));
+  check('0.38.0 what the registry keeps of a piece is said a setting a line: its name, icon, area, category, other labels (in any order), voice names, hidden',
+    JSON.stringify(texts(r)) === JSON.stringify(['reg: Renamed from "Old" to "New"', 'reg: Its icon changed', 'reg: In another area', 'reg: Filed under another category', 'reg: Its other labels changed', 'reg: Its voice names changed', 'reg: Hidden']), texts(r));
+  check('0.38.0 ... nothing where it is the same, or where a version from before doesn\'t keep it', diffSnapshots(snap({ reg: reg({ labels: ['a', 'b'] }) }), snap({ reg: reg({ labels: ['b', 'a'] }) })).items.length === 0 && diffSnapshots(snap({}), snap({ reg: reg({ name: 'New' }) })).items.length === 0);
+  const sc = (entities, name) => ({ fmt: 2, members: ['scene.evening'], items: { 'scene.evening': { dom: 'scene', id: 's1', name: 'Evening', cfg: { id: 's1', name: name || 'Evening', entities } } } });
+  const s = diffSnapshots(sc({ 'light.a': { state: 'on' }, 'light.b': { state: 'on', brightness: 100 } }), sc({ 'light.b': { state: 'on', brightness: 200 }, 'light.c': { state: 'off' } }, 'Late evening'), { name: (k) => ({ 'light.a': 'Lamp A', 'light.b': 'Lamp B', 'light.c': 'Lamp C' }[k] || k) });
+  check('0.38.0 a scene is compared by what it sets: an entity it no longer sets, one it sets differently, one it now sets too, and its name',
+    JSON.stringify(texts(s)) === JSON.stringify(['alias: Renamed from "Evening" to "Late evening"', 'action: No longer sets Lamp A', 'action: Sets Lamp B differently', 'action: Now also sets Lamp C']), texts(s));
+  const c1 = [{ id: 'c1', name: 'Opens', steps: [{ a: 1 }] }];
+  check('0.38.0 saved checks that differ are said (by themselves: no piece changed), only where both versions keep them',
+    diffSnapshots(snap({}, { checks: c1 }), snap({}, { checks: [] })).checksChanged === true && diffSnapshots(snap({}, { checks: c1 }), snap({}, { checks: c1 })).checksChanged === false && diffSnapshots(snap({}), snap({}, { checks: c1 })).checksChanged === false);
+}
+// (0.38.0rc13) an audit's: nothing said to have changed that didn't
+{
+  const auto = (more) => Object.assign({ alias: 'Gate', triggers: [], actions: [] }, more), said = (a, b) => diffConfigs(a, b, 'automation').map((l) => l.text);
+  check('0.38.0rc13 how many runs at once, written out as what it is when not written, is no change', said(auto({ mode: 'queued' }), auto({ mode: 'queued', max: 10 })).length === 0 && said(auto({ mode: 'queued' }), auto({ mode: 'queued', max: 5 })).length === 1 && said(auto({ mode: 'queued' }), auto({ mode: 'queued', max: 10, alias: 'Other' })).length === 1);
+  const act = (data) => auto({ actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' }, data }] }), t = said(act('{{ dict(brightness=10) }}'), act('{{ dict(brightness=20) }}'));
+  check('0.38.0rc13 an action whose data is one template is said as a template that changed, not a letter a line', t.length === 1 && /template/i.test(t[0]), t);
+  const lay = (layout) => ({ fmt: 2, members: [], items: {}, layout });
+  check('0.38.0rc13 a layout with only what is empty, the direction it has anyway or a pause more is the same layout', diffSnapshots(lay({ nodes: { a: { x: 1 } } }), lay({ nodes: { a: { x: 1 } }, frames: [], dir: 'right', paused: ['automation.a'], holds: ['x'], group: null })).layoutChanged === false
+    && diffSnapshots(lay(null), lay({ frames: [] })).layoutChanged === false && diffSnapshots(lay({ nodes: { a: { x: 1 } } }), lay({ nodes: { a: { x: 2 } } })).layoutChanged === true && diffSnapshots(lay({}), lay({ dir: 'down' })).layoutChanged === true);
+  const shared = require('./shared/layout.json').cases, off = shared.filter((c) => diffSnapshots(lay(c.was), lay(c.now)).layoutChanged === c.same).map((c) => c.name);
+  check('0.38.0rc13 two layouts are the same to the board when they are to the integration (tests/shared/layout.json)', shared.length > 5 && !off.length, off);
+  check('0.38.0rc13 on a saved version\'s tab the way out of YAML and the Blueprints page open; nothing that changes the function does', ['yaml-move', 'yaml-copy', 'yaml-make', 'bp-open'].every((a) => VER_OK_ACTS.test(a)) && !['remove', 'pause', 'frame', 'on-all'].some((a) => VER_OK_ACTS.test(a)));
+  check('0.38.0rc13 a scene only a deleted version had is among what may go with it', VER_DOMAINS.has('scene'));
+}
+
+// 0.38.0rc21 (an outside bug hunt): the same steps in another order is said, beside a rename too; durations to the ms
+{
+  const on = { action: 'light.turn_on', target: { entity_id: 'light.porch' } }, off = Object.assign({}, on, { action: 'light.turn_off' });
+  const said = (a, b) => diffConfigs(a, b, 'automation').map((x) => x.text);
+  const both = said({ alias: 'A', actions: [on, off] }, { alias: 'B', actions: [off, on] });
+  check('0.38.0rc21 steps in another order are said, beside a rename too (a rename hid it)', both.length === 2 && both.some((t) => /another order/.test(t)) && said({ actions: [on, off] }, { actions: [off, on] }).join() === both.find((t) => /another order/.test(t)), both);
+  check('0.38.0rc21 ... and a step put between two others is no reorder', !said({ actions: [on, off] }, { actions: [on, { delay: 1 }, off] }).some((t) => /another order/.test(t)));
+  const ms = said({ actions: [{ delay: { milliseconds: 250 } }] }, { actions: [{ delay: { milliseconds: 900 } }] });
+  check('0.38.0rc21 a wait of milliseconds is said in milliseconds ("0 s instead of 0 s")', ms.length === 1 && /900 ms/.test(ms[0]) && /250 ms/.test(ms[0]) && fmtDiffDur(1.5) === '1 s 500 ms' && fmtDiffDur(0) === '0 s' && fmtDiffDur('00:15:00') === '15 min', ms);
 }

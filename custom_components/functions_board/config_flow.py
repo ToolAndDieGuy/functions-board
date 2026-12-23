@@ -1,4 +1,4 @@
-"""Config flow for Functions Board: one click adds the page to the sidebar; options set what it may change."""
+"""Config flow for Functions Board: one click adds the page to the sidebar; options for dashboards and its data."""
 
 from __future__ import annotations
 
@@ -22,11 +22,8 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_CARD,
-    CONF_MODE,
     CONF_ON_DELETE,
     DOMAIN,
-    MODE_FULL,
-    MODE_ORGANISE,
     ON_DELETE_DELETE,
     ON_DELETE_KEEP,
 )
@@ -36,6 +33,8 @@ class FunctionsBoardConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up Functions Board."""
 
     VERSION = 1
+    # (0.38.0rc25) 2: two options are gone (see GONE_OPTIONS and async_migrate_entry)
+    MINOR_VERSION = 2
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -50,13 +49,13 @@ class FunctionsBoardConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        """What the board may change, and the dashboard card."""
+        """The dashboard card, and what becomes of the board's data."""
         return FunctionsBoardOptionsFlow()
 
 
 class FunctionsBoardOptionsFlow(OptionsFlow):
-    """Organise only or Full manager, whether dashboards can use the card, and (0.37.1b4) whether the board's own data
-    goes when the integration is deleted."""
+    """Whether dashboards can use the card, and (0.37.1b4) whether the board's own data goes when the integration is
+    deleted."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -67,15 +66,6 @@ class FunctionsBoardOptionsFlow(OptionsFlow):
         options = self.config_entry.options
         schema = vol.Schema(
             {
-                vol.Required(
-                    CONF_MODE, default=options.get(CONF_MODE, MODE_ORGANISE)
-                ): SelectSelector(
-                    SelectSelectorConfig(
-                        options=[MODE_ORGANISE, MODE_FULL],
-                        translation_key=CONF_MODE,
-                        mode=SelectSelectorMode.LIST,
-                    )
-                ),
                 vol.Required(
                     CONF_CARD, default=options.get(CONF_CARD, False)
                 ): BooleanSelector(),

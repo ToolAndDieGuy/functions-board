@@ -6,7 +6,7 @@ export const labelsPart = {
        Home Assistant labels (automations, scripts, scenes, helpers, other entities, devices, areas), labels alike by
        name, labels nothing holds; a label's holders, taken off or added to through Home Assistant's own picker;
        merging one label into another; making a label a function. A label's name, icon and color stay Home
-       Assistant's (its Labels page). Every change is labels only (Organize only allows it), through a recorder: one
+       Assistant's (its Labels page). Every change is labels only, through a recorder: one
        Undo step each. A function's label is never merged away or deleted here: its layout, pins and checks belong to
        it (the function's own Delete is the way).
        0.36.1 (a bug hunt): a hidden function's label is protected too (its layout, checks or versions); before a merge
@@ -59,18 +59,20 @@ export const labelsPart = {
     // what every label holds, from the registries the board holds
     _lmUsage() {
       const use = labelUsage(this._labels, [...this._entMap.values()], [...this._devMap.values()], [...((this._areaMap && this._areaMap.values()) || [])], (l) => !!this._lmFnState(l));
-      use.forEach((u) => { u.hid = this._lmFnState(u.label_id) === 'hidden'; });
+      // (0.38.0) a parking label is the board's own too: park is the function it holds the parked pieces of
+      use.forEach((u) => { const st = this._lmFnState(u.label_id); u.hid = st === 'hidden'; u.park = st === 'parked' ? this._sync.parking[u.label_id] : null; });
       return use;
     },
     // (0.36.1, B02) a label is a function's while the board keeps anything of that function's: on the list ('fn'), or
     // hidden with its layout or saved checks kept ('hidden'; versions are read with the check before a merge or delete)
     _lmFnState(lid) {
       if (this._data.functions.includes(lid)) return 'fn';
+      if ((this._sync.parking || {})[lid]) return 'parked';
       const c = this._lm && this._lm.chk;
       if (this._data.layouts[lid] || (this._data.checks && (this._data.checks[lid] || []).length) || (c && c.lid === lid && c.versions)) return 'hidden';
       return null;
     },
-    _lmFnTag(u) { return u.fn ? tag(u.hid ? T('lm_fn_hidden') : T('lm_fn'), 'blue') : ''; },
+    _lmFnTag(u) { return u.park ? tag(esc(T('lm_parked', { fn: this._fnName(u.park) }))) : u.fn ? tag(u.hid ? T('lm_fn_hidden') : T('lm_fn'), 'blue') : ''; },
     // (0.36.1, B01) before a merge or a delete: what refers to the label itself (not what has it), read from every
     // automation's and script's config and every dashboard; and whether everything could be read
     async _lmCheck(lid) {
@@ -98,6 +100,7 @@ export const labelsPart = {
     },
     _lmBlock(u) {
       const c = this._lm.chk;
+      if (u.park) return T('lm_park_no_merge');
       if (this._lmIsFn(u)) return T('lm_fn_no_merge');
       if (!c || c.lid !== u.label_id || c.busy) return T('lm_checking');
       if (c.incomplete) return T('lm_incomplete');
@@ -155,7 +158,8 @@ export const labelsPart = {
       // (0.36.1, B11) the same name but for case, spaces and punctuation, or maybe a plural (a guess, said so); a row
       // only opens the merge, which reads what refers to the label before anything is changed
       const shown = new Set();
-      const alike = labelsAlike(use).map(({ ids, how }) => ({ how, grp: ids.map((id) => byId.get(id)).sort((a, b) => (b.fn - a.fn) || (b.n - a.n) || (a.name < b.name ? -1 : 1)) }));
+      // (0.38.0rc13) a parking label is never offered, either way round: merged into one, whatever has the other is parked
+      const alike = labelsAlike(use.filter((u) => !u.park)).map(({ ids, how }) => ({ how, grp: ids.map((id) => byId.get(id)).sort((a, b) => (b.fn - a.fn) || (b.n - a.n) || (a.name < b.name ? -1 : 1)) }));
       let nAlike = 0;
       const alikeRows = alike.map(({ how, grp }) => {
         const keep = grp[0];
@@ -190,9 +194,10 @@ export const labelsPart = {
       const u = this._lmUsage().find((x) => x.label_id === el.dataset.lid);
       if (!u) return;
       const items = [];
-      items.push(u.fn ? { act: 'lm-merge', icon: 'mdi:call-merge', text: T('lm_merge'), data: { lid: u.label_id }, disabled: true, title: T('lm_fn_no_merge') }
+      items.push(u.fn ? { act: 'lm-merge', icon: 'mdi:call-merge', text: T('lm_merge'), data: { lid: u.label_id }, disabled: true, title: u.park ? T('lm_park_no_merge') : T('lm_fn_no_merge') }
         : { act: 'lm-merge', icon: 'mdi:call-merge', text: T('lm_merge'), data: { lid: u.label_id } });
-      if (!u.hid) items.push(u.fn ? { act: 'lm-fn-open', icon: 'mdi:puzzle-outline', text: T('lm_fn_open'), data: { lid: u.label_id } } : { act: 'lm-fn-make', icon: 'mdi:puzzle-plus-outline', text: T('lm_fn_make'), data: { lid: u.label_id } });
+      if (u.park) { if (this._data.functions.includes(u.park)) items.push({ act: 'lm-fn-open', icon: 'mdi:puzzle-outline', text: T('lm_fn_open'), data: { lid: u.park } }); }
+      else if (!u.hid) items.push(u.fn ? { act: 'lm-fn-open', icon: 'mdi:puzzle-outline', text: T('lm_fn_open'), data: { lid: u.label_id } } : { act: 'lm-fn-make', icon: 'mdi:puzzle-plus-outline', text: T('lm_fn_make'), data: { lid: u.label_id } });
       if (!u.fn && !u.n) items.push({ act: 'lm-del', icon: 'mdi:delete-outline', text: T('lm_delete'), data: { lid: u.label_id } });
       items.push({ sep: true });
       items.push({ act: 'lm-ha', icon: 'mdi:open-in-new', text: T('lm_ha') });
@@ -211,11 +216,12 @@ export const labelsPart = {
           title: esc(name(id)), sub: id.startsWith('device:') || id.startsWith('area:') ? '' : esc(id),
         })).join(''),
       })).join('');
-      const add = section({ key: 'add', title: T('lm_add_title'), body: `<p class="vnote">${T('lm_add_note', { name: esc(u.name) })}</p><div class="selbox lmadd"></div>`
-        + `<div class="lmaddgo">${btn({ kind: 'secondary', act: 'lm-add', icon: 'mdi:plus', text: T('lm_add_go', { name: u.name }), disabled: !this._lmAddIds().length || g.busy })}</div>` });
+      // (0.38.0) nothing is given a parking label here: parking is what a version switch does with what it doesn't have
+      const add = u.park ? '' : section({ key: 'add', title: T('lm_add_title'), body: `<p class="vnote">${T('lm_add_note', { name: esc(u.name) })}</p><div class="selbox lmadd"></div>`
+        + `<div class="lmaddgo">${btn({ kind: 'secondary', act: 'lm-add', icon: 'mdi:plus', text: T('lm_add_go'), disabled: !this._lmAddIds().length || g.busy })}</div>` });
       const n = g.sel.size;
       const body = ''
-        + (u.fn ? `<p class="vnote">${T('lm_one_fn', { name: esc(u.name) })} ${T('lm_one_fn_areas')}</p>` : '')
+        + (u.park ? `<p class="vnote">${T('lm_one_park', { fn: esc(this._fnName(u.park)) })}</p>` : u.fn ? `<p class="vnote">${T('lm_one_fn', { name: esc(u.name) })} ${T('lm_one_fn_areas')}</p>` : '')
         + (groups || `<p class="muted hhnone">${T('lm_nothing')}</p>`) + add;
       const foot = dialogFoot({ cancel: false, primary: { act: 'lm-off', icon: 'mdi:label-off-outline', text: n ? P('lm_off_n', n, { name: u.name }) : T('lm_off'), disabled: !n || g.busy }, reason: n ? '' : T('lm_off_why') });
       return { body, foot, title: esc(u.name), lead: esc(this._lmCounts(u)), help: 'labels#a-labels-holders' };
@@ -264,8 +270,9 @@ export const labelsPart = {
     // ---- merge one label into another
     _lmMerge(use) {
       const g = this._lm, u = use.find((x) => x.label_id === g.lid);
-      const others = use.filter((x) => x.label_id !== g.lid).sort((a, b) => a.name.localeCompare(b.name));
-      const into = use.find((x) => x.label_id === g.into);
+      // (never into a parking label: that would park whatever has the other one)
+      const others = use.filter((x) => x.label_id !== g.lid && !x.park).sort((a, b) => a.name.localeCompare(b.name));
+      const into = others.find((x) => x.label_id === g.into);
       const blocked = this._lmBlock(u);
       const pick = field({ label: T('lm_merge_pick'), control: `<select class="lminto"${this._lmIsFn(u) ? ' disabled' : ''}><option value="">${T('lm_merge_choose')}</option>${others.map((x) => `<option value="${esc(x.label_id)}"${x.label_id === g.into ? ' selected' : ''}>${esc(x.name)}${x.fn ? ' ' + esc(T('lm_fn_paren')) : ''}</option>`).join('')}</select>` });
       let say = '';
@@ -287,7 +294,7 @@ export const labelsPart = {
     // ---- delete a label (0.36.1: its own view, so what refers to it is read first)
     _lmDel(u) {
       const g = this._lm, why = u.n ? T('lm_del_held') : this._lmBlock(u);
-      const body = `<p class="vnote">${T('lm_del_say', { name: esc(u.name) })}</p>` + this._lmRefsHtml(u);
+      const body = `${u.n ? '' : `<p class="vnote">${T('lm_del_say', { name: esc(u.name) })}</p>`}` + this._lmRefsHtml(u);
       const foot = dialogFoot({ cancel: 'cancel', primary: { act: 'lm-del-go', icon: 'mdi:delete-outline', text: T('lm_delete'), disabled: !!why || g.busy, kind: 'danger' }, reason: why });
       return { body, foot, title: T('lm_del_title', { name: esc(u.name) }), lead: esc(this._lmCounts(u)), help: 'labels#labels-nothing-has' };
     },
@@ -329,7 +336,7 @@ export const labelsPart = {
       const rec = this._rec();
       let ok = true, err = '', snapSaid = '';
       try {
-        await this._w.ready('labels', 'organise');
+        await this._w.ready('labels');
         if (fresh) snapSaid = await this._snapFresh(fresh);
         await fn(rec);
       } catch (e) { ok = false; err = errText(e); if (this._lm === g) g.err = err; }
@@ -338,10 +345,10 @@ export const labelsPart = {
         const refresh = async () => { this._store.changed('reg'); await this._ha.quiet(this._loadRegistries(), 'reading the registries again after a label change is undone or redone'); if (this._lm) this._lmDraw(); };
         const stepText = ok ? text : T('lm_part_step', { text });
         this._keep(rec, { label: null, text: stepText, onUndo: refresh, onRedo: refresh });
-        if (ok) this._toast([text, snapSaid].filter(Boolean).join(' '), [{ text: T('undo'), fn: () => this._undo() }]);
+        if (ok) this._toast([text, snapSaid].filter(Boolean).join(' '), [{ text: T('undo'), fn: this._undoLast() }]);
         else {
           if (this._lm === g) g.err = T('lm_part', { text, done, n, err });
-          this._toast(T('lm_part', { text, done, n, err }), [{ text: T('lm_undo_done'), fn: () => this._undo() }]);
+          this._toast(T('lm_part', { text, done, n, err }), [{ text: T('lm_undo_done'), fn: this._undoLast() }]);
         }
       }
       this._store.changed('reg');
@@ -362,7 +369,7 @@ export const labelsPart = {
       const g = this._lm;
       if (!g) return;
       const from = g.lid, into = g.into;
-      if (!from || !into || from === into || !this._labelMap.has(into)) return;
+      if (!from || !into || from === into || !this._labelMap.has(into) || this._lmFnState(into) === 'parked') return;
       const u = await this._lmReady(from);
       if (!u || this._lm !== g) return;
       const fromName = this._lmName(from), intoName = this._lmName(into);
@@ -419,7 +426,7 @@ export const labelsPart = {
       const rec = this._rec();
       rec.note({ now: async () => this._data.functions.includes(lid), before: false, after: true, undo: async () => this._takeOff(lid), redo: async () => { if (!this._data.functions.includes(lid)) this._data.functions.push(lid); this._save(); } });
       this._keep(rec, { label: null, text: T('add_as_functions', { count: P('n_labels', 1) }) });
-      this._toast(T('lm_fn_made', { name: this._lmName(lid) }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('lm_fn_made', { name: this._lmName(lid) }), [{ text: T('undo'), fn: this._undoLast() }]);
       if (this._lm) this._lmDraw();
     },
     _lmFnOpen(lid) {

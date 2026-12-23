@@ -142,18 +142,17 @@ async def main():
             import re as _re
             check("module url carries the file's hash (5.3)", _re.fullmatch(r"/functions_board_static_v/[0-9a-f]{8}/functions-board\.js", murl or "") is not None, murl)
 
-        # ---- options: Full manager and the dashboard card (8.4, 5.3) ----
+        # ---- options: the dashboard card, and what deleting keeps (5.3) ----
         if entry_id:
             async with s.post(BASE + "/api/config/config_entries/options/flow", json={"handler": entry_id}, headers=H) as r:
                 of = await r.json()
-            check("options flow shows the form", of.get("type") == "form" and {x["name"] for x in of.get("data_schema", [])} == {"mode", "card", "on_delete"}, of)
+            check("options flow shows the form", of.get("type") == "form" and {x["name"] for x in of.get("data_schema", [])} == {"card", "on_delete"}, of)
             od = next((x for x in of.get("data_schema", []) if x.get("name") == "on_delete"), {})
             check("0.37.1b4 options: on deleting, Keep the board's data is the default", od.get("default") == "keep" and (od.get("selector") or {}).get("select", {}).get("options") == ["keep", "delete"], od)
-            async with s.post(BASE + f"/api/config/config_entries/options/flow/{of.get('flow_id')}", json={"mode": "full", "card": True}, headers=H) as r:
+            async with s.post(BASE + f"/api/config/config_entries/options/flow/{of.get('flow_id')}", json={"card": True}, headers=H) as r:
                 of2 = await r.json()
             await asyncio.sleep(2)
-            gm = await ws.call(type="functions_board/get")
-            check("options: Full manager reaches the boards", of2.get("type") == "create_entry" and gm["result"].get("mode") == "full", [of2.get("type"), gm["result"].get("mode")])
+            check("options: saved", of2.get("type") == "create_entry", of2)
             p2 = (await ws.call(type="get_panels"))["result"].get("functions") or {}
             check("panel untouched by an options change (open boards keep their state)", (p2.get("config", {}).get("_panel_custom") or {}).get("module_url") == murl, p2.get("config"))
             async with s.get(BASE + "/") as r:
@@ -164,10 +163,10 @@ async def main():
                 diag = await r.json() if r.status == 200 else {}
             dd = diag.get("data") or {}
             about = dd.get("about") or {}
-            check("diagnostics (Home Assistant's own download): anonymised, with the board's shape and no label names", about.get("mode") == "full" and about.get("anonymised") is True and "layouts" in (dd.get("board") or {}) and "fn_test" not in json.dumps(dd), {"status": r.status, "about": about, "board": json.dumps(dd.get("board"))[:300], "fn_test": "fn_test" in json.dumps(dd)})
+            check("diagnostics (Home Assistant's own download): anonymised, with the board's shape and no label names", "mode" not in about and about.get("anonymised") is True and "layouts" in (dd.get("board") or {}) and "fn_test" not in json.dumps(dd), {"status": r.status, "about": about, "board": json.dumps(dd.get("board"))[:300], "fn_test": "fn_test" in json.dumps(dd)})
             async with s.post(BASE + "/api/config/config_entries/options/flow", json={"handler": entry_id}, headers=H) as r:
                 of = await r.json()
-            async with s.post(BASE + f"/api/config/config_entries/options/flow/{of.get('flow_id')}", json={"mode": "organise", "card": False}, headers=H) as r:
+            async with s.post(BASE + f"/api/config/config_entries/options/flow/{of.get('flow_id')}", json={"card": False}, headers=H) as r:
                 await r.json()
             await asyncio.sleep(2)
             async with s.get(BASE + "/") as r:
@@ -190,7 +189,7 @@ async def main():
         check("nothing on the event bus (the recorder would store it)", not [e for e in ws.events if e["event"].get("event_type") == "functions_board_updated"], ws.events[-3:])
         r2 = await ws.call(type="functions_board/get")
         check("get returns saved data", r2.get("success") and r2["result"]["data"] == data, r2)
-        check("get returns revisions and the mode", r2["result"].get("revs") == {"fn_test": 1} and r2["result"].get("mode") == "organise", r2["result"])
+        check("get returns revisions, and that it is set up", r2["result"].get("revs") == {"fn_test": 1} and r2["result"].get("set_up") is True and "mode" not in r2["result"], r2["result"])
 
         # ---- one layout at a time, with revisions (1.4, 5.1) ----
         lay = {"nodes": {"light.y": {"x": 1, "y": 2}}, "frames": [{"id": "f1", "title": "F", "x": 0, "y": 0, "w": 300, "h": 200}], "notes": []}
@@ -324,7 +323,7 @@ async def main():
             eid2 = (f2.get("result") or {}).get("entry_id")
             async with s.post(BASE + "/api/config/config_entries/options/flow", json={"handler": eid2}, headers=H) as r:
                 of = await r.json()
-            async with s.post(BASE + f"/api/config/config_entries/options/flow/{of.get('flow_id')}", json={"mode": "organise", "card": False, "on_delete": "delete"}, headers=H) as r:
+            async with s.post(BASE + f"/api/config/config_entries/options/flow/{of.get('flow_id')}", json={"card": False, "on_delete": "delete"}, headers=H) as r:
                 of3 = await r.json()
             w3 = await ws.call(type="functions_board/set_functions", functions=["kept_till_deleted"])
             before = sorted(n for n in os.listdir(os.path.join(HA_CONFIG, ".storage")) if n == "functions_board" or n.startswith("functions_board."))

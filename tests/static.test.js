@@ -220,12 +220,22 @@ check('A1 exactly one fetch: Node-RED\'s flows, through its page in Home Assista
 check('A1 ... and its address must be a path on this Home Assistant before it\'s used', /if \(!base \|\| !SAME_ORIGIN\.test\(base\)\) return/.test(code) && code.indexOf('SAME_ORIGIN.test(base)') < code.indexOf("fetch(base + 'flows'") && /const SAME_ORIGIN = \/\^\\\/\(\?!\[\\\/\\\\\]\)\/;/.test(code), null);
 
 // A2: one outside address, the project page, only ever a plain link; windows open only pages here
-const urls = (code.match(/\b(?:https?|wss?|ftp):\/\/[^\s'"`<>)]+/g) || []);
+// (0.38.0rc9) lib/blueprints.js is data, the project's blueprint files written into a module whole: the addresses in it
+// are the files' own (their source_url, the project's), never fetched by the board. It is held apart: only those, and
+// nothing in it but the one list
+const BP = 'export const BLUEPRINTS = [';
+const bpAt = code.indexOf(BP), bpEnd = bpAt < 0 ? -1 : code.indexOf('\n];\n', bpAt);
+const bpText = bpAt < 0 ? '' : code.slice(bpAt, bpEnd + 4);
+const bpUrls = bpText.match(/\b(?:https?|wss?|ftp):\/\/[^\s'"`<>)\\]+/g) || [];
+check('A2 the blueprints module holds only the project\'s own blueprint addresses, and nothing but its list',
+  bpAt >= 0 && bpEnd > bpAt && bpUrls.length > 0 && bpUrls.every((u) => u.startsWith('https://github.com/ToolAndDieGuy/functions-board/blob/main/blueprints/automation/functions_board/')) &&
+  !/\b(fetch|XMLHttpRequest|WebSocket|import\s*\(|eval)\b/.test(bpText.replace(/"text": "(?:[^"\\]|\\.)*"/g, '').replace(/"description": "(?:[^"\\]|\\.)*"/g, '')), bpUrls.filter((u) => !u.startsWith('https://github.com/ToolAndDieGuy/functions-board/')));
+const urls = ((bpAt < 0 ? code : code.slice(0, bpAt) + code.slice(bpEnd + 4)).match(/\b(?:https?|wss?|ftp):\/\/[^\s'"`<>)]+/g) || []);
 check('A2 the only outside address is the project page', urls.length === 1 && urls[0] === 'https://github.com/ToolAndDieGuy/functions-board', urls);
 const repoUses = code.match(/REPO_URL[^\n]{0,24}/g) || [];
 check('A2 ... used only as a plain link, with nothing added to it', repoUses.length >= 2 && repoUses.filter((u) => !/^REPO_URL\s*(=|,|\}|;)/.test(u)).every((u) => /^REPO_URL(\s*\?|\}" target="_blank")/.test(u)), repoUses);
 const opens = code.match(/window\.open\(([^,)]+)/g) || [];
-check('A2 window.open only opens the board\'s or Home Assistant\'s own pages', opens.length > 0 && opens.every((o) => /window\.open\((this\._dw\.state\.url|location\.pathname \+|'\/config\/helpers\/add\?domain=' \+)/.test(o)), opens);
+check('A2 window.open only opens the board\'s or Home Assistant\'s own pages', opens.length > 0 && opens.every((o) => /window\.open\((this\._dw\.state\.url|location\.pathname \+|'\/config\/helpers\/add\?domain=' \+|'\/config\/blueprint\/dashboard\/import\?blueprint_url=' \+)/.test(o)), opens);
 check('A2 ... and the drawer only takes paths here', /_openDrawer\(url, title, opt = \{\}\) \{\s*if \(!SAME_ORIGIN\.test\(String\(url\)\)\) return;/.test(code), null);
 // (0.33.0) and the documentation's pages, built from REPO_URL by docUrl() for the version installed
 const hrefs = (code.match(/\bhref\s*=\s*["'`]?\$?\{?[^\s>]{0,40}|\.href\s*=\s*[^;]{0,50}/g) || []).filter((h) => !/REPO_URL|URL\.createObjectURL|href="#"|href="\$\{esc\(docUrl\(/.test(h));
@@ -268,14 +278,14 @@ check('A3 no outside fonts, images, styles or scripts', assets.length === 0, ass
 
 // A4: the messages it sends Home Assistant are on a list; the ones that act are pinned to their places
 const WS_OK = new Set(('automation/config blueprint/list blueprint/substitute config/area_registry/list config/area_registry/update config/auth/list '
-  + 'config/category_registry/create config/category_registry/delete config/category_registry/list config/device_registry/list '
+  + 'search/related config/category_registry/create config/category_registry/delete config/category_registry/list config/device_registry/list '
   + 'config/device_registry/update config/entity_registry/get config/entity_registry/list config/entity_registry/update '
   + 'config/floor_registry/list config/label_registry/create config/label_registry/delete config/label_registry/list '
   + 'config/label_registry/update config_entries/get device_automation/trigger/capabilities device_automation/trigger/list extract_from_target fire_event frontend/get_translations frontend/get_user_data '
   + 'frontend/set_user_data functions_board/checks functions_board/diagnostics functions_board/get functions_board/nodered functions_board/nodered_keep '
   + 'functions_board/set functions_board/set_checks functions_board/set_functions functions_board/set_layout functions_board/sources functions_board/subscribe '
-  + 'functions_board/version_active functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_overwrite functions_board/version_save '
-  + 'functions_board/snapshot_current functions_board/snapshot_delete functions_board/snapshot_get functions_board/snapshot_part functions_board/snapshot_settings functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_watch functions_board/template_watch_dismiss functions_board/template_watch_marks functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls logbook/get_events manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
+  + 'functions_board/kept functions_board/kept_get functions_board/kept_drop functions_board/fn_onoff_check functions_board/pause_state functions_board/parked functions_board/yaml_copy functions_board/version_check functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_now functions_board/version_overwrite functions_board/version_plan functions_board/version_save functions_board/version_settings '
+  + 'functions_board/item_delete functions_board/snapshot_apply functions_board/snapshot_check functions_board/snapshot_current functions_board/snapshot_delete functions_board/snapshot_get functions_board/snapshot_plan functions_board/snapshot_settings functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_watch functions_board/template_watch_dismiss functions_board/template_watch_marks functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls logbook/get_events manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
   + 'script/config subscribe_events subscribe_trigger supervisor/api template/start_preview test_condition trace/get trace/list validate_config').split(' '));
 // Home Assistant's websocket commands without a slash, so a new one is noticed even though it looks like a word
 const WS_PLAIN = /^(render_template|subscribe_trigger|fire_event|call_service|test_condition|validate_config|extract_from_target|execute_script|subscribe_events|get_states|get_config|get_services|get_panels|subscribe_entities|ping)$/;
@@ -354,18 +364,22 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   const ENGINES = {
     _rec: 'the Recorder is made on the gateway',
     _init: "Home Assistant's editor (EditorWatch): a change made there, recorded as it is seen",
-    _deleteItems: 'deleting items: what it deletes is kept, and put back by the restore engine; its callers record it as one step',
-    _restoreItems: '... a deleted item put back, through the restore engine',
-    _delRegBack: "... a deleted item's registry settings put back on it",
-    _verRestoreGo: "Versions' Make active: taken back by the version of what was there, saved first",
-    _labelNow: "... Make active's labels",
+    _deleteItems: "deleting items (0.38.0: by the integration's engine, asked through the gateway): what it deletes is kept first; its callers record it as one step",
+    _undoDelete: '... a deleted item made again from its kept copy, by the engine',
+    _verRestoreGo: "Versions' Make active (0.38.0: carried out by the integration's engine, asked through the gateway): taken back by the version of what was there, saved first",
+    _parkedBack: '(0.38.0) a parked piece put back in its function by the engine: a label, taken back by a version that parks it',
+    _parkedDelete: "... a parked piece deleted by the engine: its copy is kept first, and made again from it (the toast's Undo, Home health)",
+    _keptBack: '... what the engine deleted, made again from its kept copy',
+    _yamlMake: '... a piece taken out of YAML by its owner, made again from the copy kept of it',
     _snapGo: 'Put back a snapshot: taken back by the snapshot of now, taken first',
     _rewatch: "the label Home Assistant's save dialog took off something just made, put back under the step that added it",
     _execTest: 'a test button: a run, not a change',
     _logTest: '... its line in the logbook',
     _twReloadFind: 'reloading templates: nothing stored changes',
+    _onDo: "(0.38.0rc7) the toolbar's Pause, Resume, all on and as a version has them, by the integration's engine: what it did is kept by the engine",
+    _onBack: '... taken back, or done again, by the engine: only what is still as it left it, each the same automation',
   };
-  const WRITE = /this\._w\.(saveConfig|deleteConfig|helper|registry|service|setState|fireEvent|flowWrite|flowCreate|deleteEntry)\(|this\._w[,)]/g;
+  const WRITE = /this\._w\.(saveConfig|deleteConfig|helper|registry|service|setState|fireEvent|flowWrite|flowCreate|deleteEntry|engine)\(|this\._w[,)]/g;
   const outside = [], seen = new Set();
   for (const f of boardFiles) {
     const t = f.text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
@@ -423,7 +437,7 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   check('... the link is called only by the board\'s _ws and _api (both refuse a write) and by the gateway', linkCalls.length === 2
     && /_ws\(msg, o\) \{ this\._readOnly\(\{ ws: msg \}\); return this\._ha\.ask\(msg, o\); \}/.test(coreSrc)
     && /_api\(method, path, body, o\) \{ this\._readOnly\(\{ api: \[method, path, body\] \}\); return this\._ha\.api\(/.test(coreSrc)
-    && /this\._w = new Writer\(this\._ha, \{ clock: this\._clock, can: \(level\) => level === 'organise' \|\| this\._full\(\)/.test(coreSrc), linkCalls);
+    && /this\._w = new Writer\(this\._ha, \{ clock: this\._clock, off: \(\) => \(this\._setUp \? '' : T\('eng_not_set_up'\)\)/.test(coreSrc), linkCalls);
   const unlistedRegs = [...new Set(regs)].filter((t) => !WS_OK.has(t));
   check('... and every registry change it is asked for is on the list of messages', regs.length > 10 && unlistedRegs.length === 0, unlistedRegs);
 }
@@ -452,19 +466,62 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
 }
 
 // 0.22.0: the integration's Python changes Home Assistant in its own ways only: Repairs raised and cleared by the
-// missing-references module (and the 0.16.0 ones cleared once at start), and storage under its own name. It calls no
-// service, sets no state and changes no registry entry or config entry.
+// missing-references module (and the 0.16.0 ones cleared once at start), and storage under its own name.
+// 0.38.0: and through its own write gateway (gateway.py), as the board changes Home Assistant only through its
+// Writer: an action called, a registry entry changed, a config or a UI helper written, anywhere else is refused
+// here. The parts of Home Assistant the gateway reaches into for a config and a UI helper (its registered routes
+// and commands) are reached for there and nowhere else, so one file is all a Home Assistant release can break.
 {
   const PY = path.join(ROOT, 'custom_components', 'functions_board');
   const py = fs.readdirSync(PY).filter((f) => f.endsWith('.py')).map((f) => ({ f, t: fs.readFileSync(path.join(PY, f), 'utf8').replace(/#[^\n]*/g, '') }));
-  const repairs = [], acts = [], stores = [];
+  const repairs = [], acts = [], reach = [], stores = [];
   for (const { f, t } of py) {
     for (const m of t.matchAll(/\bir\.async_(create|delete)_issue\(/g)) repairs.push(f + ' ' + m[1]);
-    for (const m of t.matchAll(/services\.async_call\(|states\.async_(set|remove)\(|\.async_update_entity\(|\.async_remove\(\s*\w|\.async_update_device\(|\.async_update_entry\(|async_create_label|async_delete\(|async_fire\(/g)) acts.push(f + ' ' + m[0]);
+    for (const m of t.matchAll(/services\.async_call\(|states\.async_(set|remove)\(|\.async_update_entity\(|\.async_remove\(\s*\w|\.async_update_device\(|\.async_update_entry\(|async_create_label|async_delete\(|async_fire\(|\.async_(create|update|delete)_item\(/g)) acts.push(f + ' ' + m[0]);
+    for (const m of t.matchAll(/\.router\b|hass\.data\.get\(websocket_api\.DOMAIN\)|hass\.data\[websocket_api\.DOMAIN\]|\.storage_collection\b/g)) reach.push(f + ' ' + m[0]);
     for (const m of t.matchAll(/\b(?:\w*Store)\(|class \w+\(Store\b/g)) stores.push(f + ' ' + m[0]);
   }
   check('Python: Repairs are raised and cleared only for missing references (and 0.16.0\'s cleared once at start)', repairs.length > 0 && repairs.every((r) => /^missing\.py (create|delete)$|^__init__\.py delete$/.test(r)), repairs);
-  check('Python: no service called, state set, or registry or config entry changed', acts.length === 0, acts);
+  check('Python: no service called, state set, or registry, config or helper changed outside the write gateway', acts.length > 0 && acts.every((a) => a.startsWith('gateway.py ')), acts.filter((a) => !a.startsWith('gateway.py ')));
+  check('Python: Home Assistant\'s own routes and collections are reached for in the write gateway only', reach.length > 0 && reach.every((a) => a.startsWith('gateway.py ')), reach.filter((a) => !a.startsWith('gateway.py ')));
+  // (0.38.0rc13) An automation is turned on or off in one place, pause.py's reconcile(), from the facts it keeps (who
+  // pauses what, and what should be on): a version, Turn on, Undo and a copy made again hand it what they decided. The
+  // one other call is a piece parked, turned off as it leaves the function. Six rounds of review found faults in the
+  // ways between; a new feature that switches automations makes a decision there (pauses.decided).
+  {
+    const flips = py.flatMap(({ f, t }) => [...t.matchAll(/\.action\(\s*["']automation["']\s*,\s*([^,]+),/g)].map((m) => f + ' ' + m[1].replace(/["']/g, '').trim()));
+    check('Python: automations are turned on and off only by the pause\'s reconciler (pause.py), and off as one is parked', flips.some((x) => x.startsWith('pause.py ')) && flips.every((x) => x.startsWith('pause.py ') || x === 'switching.py turn_off') && flips.filter((x) => x.startsWith('switching.py ')).length === 1, flips);
+  }
+  // (0.38.0rc14) Home Assistant turns some automations on as it loads them, whoever wrote the config: the gateway asks
+  // the pauses before every config it saves, so what writes one goes in by that door and no other
+  const doors = py.filter(({ f, t }) => f !== 'gateway.py' && /\b_config_save\(|_view_call\(/.test(t)).map(({ f }) => f), gwSrc = (py.find(({ f }) => f === 'gateway.py') || {}).t || '';
+  check('Python: every automation config is saved through the gateway\'s config_save, which asks the pauses first', doors.length === 0 && (gwSrc.match(/self\._config_save\(/g) || []).length === 4 && /self\.loads\.may_load\(/.test(gwSrc) && /self\.loads\.may_enable\(/.test(gwSrc), doors);
+  // (0.38.0rc13) what a version keeps is one list, written on both sides: a kind the board doesn't know of is left out
+  // of what it offers (a scene only a deleted version had stayed behind, unsaid)
+  const kinds = (t, re) => ((re.exec(t) || [])[1] || '').match(/["'][a-z_]+["']/g) || [];
+  const pyKinds = kinds(fs.readFileSync(path.join(PY, 'const.py'), 'utf8'), /VERSION_DOMAINS[^=\n]*=\s*frozenset\(([\s\S]*?)\)\n/), jsSrc = fs.readFileSync(path.join(FRONT, 'lib/constants.js'), 'utf8');
+  const jsKinds = kinds(jsSrc, /VER_HELPERS = new Set\(\[([^\]]*)\]/).concat(kinds(jsSrc, /VER_DOMAINS = new Set\(\[([^\]]*)\]/)), norm = (l) => [...new Set(l.map((x) => x.slice(1, -1)))].sort().join();
+  check('the board and the integration keep the same kinds of piece in a version', pyKinds.length > 5 && norm(pyKinds) === norm(jsKinds), { py: norm(pyKinds), js: norm(jsKinds) });
+  // (0.38.0rc13) Two faults found once each, and held here. A listener on Home Assistant's bus that is a lambda runs
+  // in a worker thread, where nothing may be put on its clock. And a command, an action or an entity never takes the
+  // engine's lock itself: it asks the engine, whose every piece of work is whole, looked at once its turn has come
+  const lambdas = py.flatMap(({ f, t }) => [...t.matchAll(/async_listen(?:_once)?\([^\n]*\blambda\b/g)].map(() => f));
+  check('Python: nothing listens on Home Assistant\'s bus with a lambda', lambdas.length === 0, lambdas);
+  const locks = py.filter(({ f, t }) => /^(ws_engine|websocket|services|entities|switch|select|button|sensor|binary_sensor|event)\.py$/.test(f) && /\.(?:lock|batch)\(/.test(t.replace(/\.store\.lock\b/g, ''))).map(({ f }) => f);
+  check('Python: the engine\'s lock is taken by the engine only, never by a command, an action or an entity', locks.length === 0, locks);
+  // (0.38.0rc4) Whatever the engine does to an entity it says who it is meant for: an action, an entity's labels, its
+  // registry settings and a helper's value each name `who=` (its platform and unique id as read when the change was
+  // decided, or None for one with nothing to go by), and the gateway looks once more just before the change. Three
+  // rounds of review found the same mistake in new places (a thing found by its entity id, acted on after a wait);
+  // the rule is held here so the next place can't forget it.
+  const blind = [];
+  for (const { f, t } of py) {
+    if (f === 'gateway.py') continue;
+    t.split('\n').forEach((line, i) => {
+      if (/\b(?:gw|gateway)\.(?:action|entity_update|set_value)\(|\b(?:gw|gateway)\.relabel\(\s*"entity"/.test(line) && !/\bwho=/.test(line)) blind.push(f + ':' + (i + 1));
+    });
+  }
+  check('Python: every action, label, registry setting and value the engine gives an entity names who it is meant for (who=)', blind.length === 0, blind);
   // (0.22.0: every store is made through storage.py's Kept, under functions_board.<name>; the board's own first
   // store, BoardStore with its migrations, is the one other)
   check('Python: storage only under the integration\'s own name, every store made in one place',
@@ -635,6 +692,12 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const ms = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'mutants.json'), 'utf8'));
   const stale = ms.filter((x) => { try { return fs.readFileSync(path.join(ROOT, x.file), 'utf8').split(x.find).length !== 2; } catch (e) { return true; } }).map((x) => x.name);
   check('every mutant in tests/mutants.json still finds its text, once', ms.length > 30 && stale.length === 0, stale);
+  // (0.38.0rc25) ... and one of the backend's names a test that is there: with none of that name, none is run, and the
+  // break goes unseen (five tests renamed left theirs so, and only the weekly run could say it)
+  const py = fs.readdirSync(path.join(ROOT, 'tests', 'backend')).filter((f) => /^test_.*\.py$/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, 'tests', 'backend', f), 'utf8')).join('\n');
+  const names = [...py.matchAll(/^\s*(?:async )?def (test_\w+)/gm)].map((m) => m[1]);
+  const nobody = ms.filter((x) => x.suite === 'backend' && !names.some((n) => new RegExp(x.expect.replace(/\\?\[.*$/, '')).test(n))).map((x) => `${x.name}: ${x.expect}`);
+  check('every mutant of the backend names a test that is there', names.length > 500 && nobody.length === 0, nobody);
 }
 
 // 0.9.1: the real-HA suites are split between two CI jobs by --only patterns
@@ -831,6 +894,21 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('release.yml: by hand, from main or a branch, only a commit Validate passed on, and from main only its tip', /gh run list --workflow validate\.yml --commit "\$\(git rev-parse HEAD\)"/.test(block) && /select\(\.conclusion == "success"\)/.test(block) && /refs\/heads\/main" \] && \[ "\$\(git rev-parse origin\/main\)" != "\$\(git rev-parse HEAD\)" \]/.test(block), block);
 }
 
+// (0.38.0) a full release has short notes of its own, for the update Home Assistant offers; release.yml takes them
+{
+  const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'custom_components', 'functions_board', 'manifest.json'), 'utf8')).version, dir = path.join(ROOT, 'docs', 'releases');
+  const bad = [];
+  if (/^[\d.]+$/.test(v) && !fs.existsSync(path.join(dir, v + '.md'))) bad.push('no docs/releases/' + v + '.md');
+  for (const f of fs.readdirSync(dir)) {
+    const s = fs.readFileSync(path.join(dir, f), 'utf8'), ver = f.replace(/\.md$/, ''), last = s.trim().split('\n').pop();
+    if (s.length > 4000) bad.push(f + ': too long (' + s.length + ')');
+    if (!last.includes(`/blob/v${ver}/CHANGELOG.md`)) bad.push(f + ': its last line isn\'t the link to everything');
+    // (shown outside the project: a link must be a whole address, at this version)
+    for (const m of s.matchAll(/\]\(([^)]*)\)/g)) if (!m[1].startsWith(`https://github.com/ToolAndDieGuy/functions-board/blob/v${ver}/`) || !fs.existsSync(path.join(ROOT, m[1].split(`/blob/v${ver}/`)[1].split('#')[0]))) bad.push(f + ': ' + m[1]);
+  }
+  check('a full release has its own short notes, ending in the link to everything that changed', bad.length === 0 && /own = f"docs\/releases\/\{v\}\.md"/.test(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8')), bad);
+}
+
 // (0.37.1b3) the oldest Home Assistant HACS offers the board to is the oldest the weekly run tests (FB_HA_MIN), and the
 // docs say the same: HACS said 2026.11.0, which no run had ever tried
 {
@@ -838,4 +916,15 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const min = (fs.readFileSync(path.join(ROOT, 'tests', 'setup.sh'), 'utf8').match(/^FB_HA_MIN=(\S+)$/m) || [])[1];
   const said = ['README.md', 'docs/getting-started.md'].filter((f) => !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`Home Assistant **${min}** or newer`) && !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`Home Assistant ${min} or newer`));
   check('hacs.json\'s minimum Home Assistant is the one the weekly run tests (FB_HA_MIN), and the README and Getting started say it', !!min && hacs === min && said.length === 0, { hacs, min, said });
+}
+
+{
+  // (0.38.0rc9) the Blueprints page's list is the blueprint files themselves: each file, whole, is in the module
+  // (scripts/gen_blueprints.py writes it), and nothing else is
+  const dir = path.join(ROOT, 'blueprints', 'automation', 'functions_board');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.yaml')).sort();
+  const mod = fs.readFileSync(path.join(ROOT, 'custom_components', 'functions_board', 'frontend', 'lib', 'blueprints.js'), 'utf8');
+  const list = JSON.parse('[' + mod.slice(mod.indexOf('[') + 1, mod.lastIndexOf(']')).trim().replace(/,\s*$/, '') + ']');
+  const off = files.filter((f) => { const b = list.find((x) => x.file === f); return !b || b.text !== fs.readFileSync(path.join(dir, f), 'utf8'); });
+  check('the Blueprints page has every blueprint file as it is (run scripts/gen_blueprints.py after changing one)', files.length >= 5 && list.length === files.length && off.length === 0, { off, files: files.length, list: list.length });
 }

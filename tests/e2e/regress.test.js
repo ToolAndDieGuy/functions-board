@@ -227,34 +227,9 @@ test('8.1 Helper offers the types and opens the create dialog directly', async (
 });
 
 
-// switch the integration between Organize only and Full manager through its options flow
-async function setMode(page, mode) {
-  const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
-  const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-  await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode, card: false });
-  await until(() => el(page, (b, m) => b._fbMode === m, mode), 8000);
-}
-
-test('8.4 Organize only hides delete; Full manager shows it', async ({ browser }) => {
-  const { ctx, page } = await imported(browser);
-  await setMode(page, 'organise');
-  await openFn(page, /garage/i);
-  await fbq(page, '.title [data-act="fn-menu"]').click();
-  check('8.4 Organize only: delete entries shown but disabled', await fbq(page, '.menu [data-act="fnm-del"]').isDisabled() && await fbq(page, '.menu [data-act="fnm-delall"]').isDisabled());
-  await page.keyboard.press('Escape');
-  await el(page, (b) => b._select('automation.garage_left_open'));
-  check('8.4 Organize only: no Delete on a box', (await barItem(page, 'delete')).count === 0);
-  await setMode(page, 'full');
-  await el(page, (b) => b._select('automation.garage_left_open'));
-  check('8.4 Full manager reaches an open board without a reload', (await barItem(page, 'delete')).count === 1);
-  await setMode(page, 'organise');
-  check('8.4 no errors', page.logs.length === 0, page.logs);
-  await ctx.close();
-});
 
 test('8.2 delete an item, a function, and a function with its items; undo each', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   // a helper made in the UI, used by an automation outside the function
   const h = await ws(page, { type: 'input_boolean/create', name: 'FB test toggle', icon: 'mdi:flask' });
@@ -359,7 +334,6 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   // clean up
   for (const [dom, id] of [['automation', tid], ['automation', aid]]) await api(page, 'DELETE', `config/${dom}/config/${id}`).catch(() => {});
   for (const dom of ['input_boolean', 'input_number']) for (const x of await ws(page, { type: dom + '/list' })) if (/^FB /.test(x.name)) await ws(page, { type: dom + '/delete', [dom + '_id']: x.id });
-  await setMode(page, 'organise');
   check('8.2 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -776,7 +750,6 @@ async function pickEnt(page, name, val) {
 
 test('0.17.0 Template Studio: a switch you control and a number you set, through Home Assistant\'s flow, doing what they were told', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   await svc(page, 'input_boolean', 'turn_off', { entity_id: 'input_boolean.filter_due' });
   // a switch: on while the filter is due; switching it turns the flag on or off
@@ -825,7 +798,6 @@ test('0.17.0 Template Studio: a helper only YAML makes is pasted, reloaded and f
   const fs = require('fs');
   const file = path.join(process.env.FB_HA_CONFIG, 'packages', 'fb_studio.yaml');
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const label = await openFn(page, /garage/i);
   try {
     await svc(page, 'input_boolean', 'turn_off', { entity_id: 'input_boolean.filter_due' });
@@ -857,7 +829,6 @@ test('0.17.0 Template Studio: a helper only YAML makes is pasted, reloaded and f
 
 test('0.17.0 Template Studio: a yes or no goes straight into an automation as a condition, through Home Assistant\'s config API, and undo takes it out', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   const auto = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
   const before = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
@@ -900,7 +871,6 @@ test('0.17.0 Template Studio: a yes or no goes straight into an automation as a 
 
 test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s built, saved through its own helper flow and reopened in the studio', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const label = await openFn(page, /garage/i);
   const st = await page.evaluate(() => document.querySelector('home-assistant').hass.states);
   const num = Object.values(st).find((x) => x.entity_id.startsWith('sensor.') && Number.isFinite(+x.state) && x.attributes.unit_of_measurement);
@@ -941,7 +911,6 @@ test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s buil
 
 test('0.19.0 Template Studio: select, button, light brightness and cover position saved through Home Assistant\'s flow and read back', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   const madeSel = await ws(page, { type: 'input_select/create', name: 'Studio mode target', options: ['Home', 'Away', 'Night'] });
   const targetSel = 'input_select.' + madeSel.id;
@@ -1081,7 +1050,6 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
 
 test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real automation in Home Assistant, and Undo puts it back', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
   const madeBool = await ws(page, { type: 'input_boolean/create', name: 'Replace Target Flag' });
   const newEnt = 'input_boolean.' + madeBool.id;
@@ -1142,12 +1110,11 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
 
 test('0.20.1 Restoring a version keeps an automation renamed since under its new entity ID (other things may use it by now)', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const label = await openFn(page, /garage/i);
   const OLD = GARAGE[1], NEW = 'automation.garage_left_open_renamed';
   const before = (await ws(page, { type: 'automation/config', entity_id: OLD })).config;
   // a version saved now, then the automation renamed in Home Assistant and its alias changed
-  const vid = await el(page, async (b, l) => { const snap = await b._verSnapshot(l); const r = await b._ws({ type: 'functions_board/version_save', label: l, name: 'Before rename', desc: '', snapshot: snap, print: '', client: b._client() }); return r && r.id; }, label);
+  const vid = (await ws(page, { type: 'functions_board/version_save', label, name: 'Before rename', desc: '' })).id;
   await ws(page, { type: 'config/entity_registry/update', entity_id: OLD, new_entity_id: NEW });
   await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k] || null, NEW), 10000);
   await api(page, 'POST', `config/automation/config/${before.id}`, Object.assign({}, before, { alias: 'Renamed and edited' }));
@@ -1168,11 +1135,10 @@ test('0.20.1 Restoring a version keeps an automation renamed since under its new
 // saved config goes to the automation it was saved from (by its id), and the other one is not written over.
 test('0.37.1 Restoring a version never writes over another automation that has a saved one\'s old entity ID', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const label = await openFn(page, /garage/i);
   const OLD = GARAGE[1], NEW = 'automation.garage_left_open_moved';
   const before = (await ws(page, { type: 'automation/config', entity_id: OLD })).config;
-  const vid = await el(page, async (b, l) => { const snap = await b._verSnapshot(l); const r = await b._ws({ type: 'functions_board/version_save', label: l, name: 'Before', desc: '', snapshot: snap, print: '', client: b._client() }); return r && r.id; }, label);
+  const vid = (await ws(page, { type: 'functions_board/version_save', label, name: 'Before', desc: '' })).id;
   await ws(page, { type: 'config/entity_registry/update', entity_id: OLD, new_entity_id: NEW });
   await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k] || null, NEW), 10000);
   await api(page, 'POST', `config/automation/config/${before.id}`, Object.assign({}, before, { alias: 'Moved and edited' }));
@@ -1202,7 +1168,6 @@ test('0.37.1 Restoring a version never writes over another automation that has a
 // takes every config as written, and the automation runs on the helpers' values, changed live from Tune
 test('0.32.0 Make this a setting: Home Assistant takes the configs, and runs on the helpers\' values', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const lid = await openFn(page, /garage/i);
   const mk = async (type, name, more) => { const r = await ws(page, Object.assign({ type: type + '/create', name }, more || {})); return type + '.' + r.id; };
   const IN = await mk('input_boolean', 'Setting In'), OUT = await mk('input_boolean', 'Setting Out');
@@ -1348,7 +1313,6 @@ test('0.37.0 Off the page: Home Assistant serves the board\'s worker, and its la
 const deepAll = (root, sel, acc = [], n = 0) => { if (!root || n > 12) return acc; for (const x of root.querySelectorAll('*')) { if (x.matches(sel)) acc.push(x); if (x.shadowRoot) deepAll(x.shadowRoot, sel, acc, n + 1); } return acc; };
 test('0.37.0 Edit: Home Assistant\'s own editor for a step, on the real one: its labels, opening changes nothing, an edit made there is saved and the automation runs on it', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const lid = await openFn(page, /garage/i);
   const mk = async (type, name, more) => { const r = await ws(page, Object.assign({ type: type + '/create', name }, more || {})); return type + '.' + r.id; };
   const IN = await mk('input_boolean', 'Edit In'), OUT = await mk('input_boolean', 'Edit Out'), OTHER = await mk('input_boolean', 'Edit Other');
@@ -1436,7 +1400,6 @@ test('0.37.0 Edit: Home Assistant\'s own editor for a step, on the real one: its
 // options flow, Undo); a blueprint automation says what it does and Take control makes it an automation of its own.
 test('0.37.0 Edit, the rest, on the real one: a setup-flow helper in Home Assistant\'s own options form; a blueprint\'s What it does and Take control', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const lid = await openFn(page, /garage/i);
   const label = async (id) => { const reg = await regEntry(page, id); await ws(page, { type: 'config/entity_registry/update', entity_id: id, labels: [...new Set([...(reg.labels || []), lid])] }); await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, id), 10000); };
   // a min/max helper, made as Settings makes one
@@ -1494,7 +1457,6 @@ test('0.37.0 Edit, the rest, on the real one: a setup-flow helper in Home Assist
 
 test('0.37.0 Template Studio on the real one: Home Assistant\'s own editor and pickers, Explain beside Custom Jinja, a run\'s values, What if', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   const lid = await openFn(page, /garage/i);
   const haIn = (sel) => el(page, (b, s) => { const box = b._$.page.querySelector(s) || b._$.modal.querySelector(s); return !!(box && box.firstElementChild && box.firstElementChild.tagName === 'HA-SELECTOR'); }, sel);
   // ---- Custom Jinja: Home Assistant's template editor, with what Explain says of it beside it

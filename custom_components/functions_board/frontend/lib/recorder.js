@@ -61,8 +61,11 @@ const VALUE_DOMAINS = ['input_number', 'input_datetime'];
 export function valueForm(dom, x) {
   if (x == null || x === '') return x ?? null;
   if (dom === 'input_number') { const n = Number(x); return Number.isFinite(n) ? n : x; }
-  const t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(x).trim());
-  return t ? [t[1], t[2], t[3] || '00'].map((y) => y.padStart(2, '0')).join(':') : x;
+  // (0.38.0rc20) a helper with a date: '2026-01-31 07:05' and '2026-01-31T07:05:00' are one moment
+  const s = String(x).trim(), d = /^(\d{4}-\d\d-\d\d)(?:[T ](.+))?$/.exec(s);
+  const time = (v) => { const t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(v); return t ? [t[1], t[2], t[3] || '00'].map((y) => y.padStart(2, '0')).join(':') : null; };
+  if (d) return d[2] == null ? d[1] : time(d[2]) ? d[1] + ' ' + time(d[2]) : x;
+  return time(s) || x;
 }
 const labelLook = (l) => (l ? Object.fromEntries(LABEL_FIELDS.map((k) => [k, l[k] ?? null])) : 'gone');
 
@@ -641,7 +644,10 @@ export class Recorder {
     const set = async (x) => {
       const id = await at(TARGET_WAIT_MS);
       if (!id) throw gone(who);
-      return dom === 'input_datetime' ? this.w.service('input_datetime', 'set_datetime', { entity_id: id, time: x })
+      // (0.38.0rc20) as the helper holds it: a date and a time, a date, or a time of day (Home Assistant refuses a
+      // time alone for one that has a date)
+      const key = /^\d{4}-\d\d-\d\d[T ]/.test(String(x)) ? 'datetime' : /^\d{4}-\d\d-\d\d$/.test(String(x)) ? 'date' : 'time';
+      return dom === 'input_datetime' ? this.w.service('input_datetime', 'set_datetime', { entity_id: id, [key]: x })
         : this.w.service('input_number', 'set_value', { entity_id: id, value: +x });
     };
     const before = stateOf(eid);
@@ -683,7 +689,7 @@ export class Recorder {
     let result, err = null;
     try { result = await this.w.service(domain, service, data, target); } catch (e) { err = e; }
     // a refusal before anything was sent (the mode, no snapshot) changed nothing: no need to look
-    const sent = !err || unsure(err) || !['not_allowed', 'no_snapshot'].includes(err.code);
+    const sent = !err || unsure(err) || !['not_set_up', 'no_snapshot'].includes(err.code);
     for (let waited = 0; sent && waited < SWITCH_WAIT_MS && !ids.every((id) => stateOf(id) === to); waited += SWITCH_LOOK_MS) await this.pause(SWITCH_LOOK_MS);
     const switched = ids.filter((id) => was[id] !== to && stateOf(id) === to), not = ids.filter((id) => stateOf(id) !== to);
     this.switches.push({ to, switched, not, error: err });
@@ -788,9 +794,13 @@ export class Recorder {
   note({ now, before, after, undo, redo, check }) { this.steps.push({ now: now || (async () => after), before, after, undo, redo, check }); this.at = Date.now(); }
   // an undo step written as one (several kinds of change woven together: making or deleting a function, the import),
   // noted whole, with its own check; its label may be a getter (a function made again has a new label id)
+  // (0.38.0) step.say(text), once made: what the step's own work has to say, added to "Undone" or "Redone" (a deleted
+  // item made again with some of its settings refused)
   wrap(step) {
     this.note({ undo: step.undo, redo: step.redo, check: step.check });
-    return this.step({ label: Object.getOwnPropertyDescriptor(step, 'label'), text: step.text });
+    const out = this.step({ label: Object.getOwnPropertyDescriptor(step, 'label'), text: step.text });
+    step.say = (text) => { out.said = text; };
+    return out;
   }
 
   // ---- taking it back

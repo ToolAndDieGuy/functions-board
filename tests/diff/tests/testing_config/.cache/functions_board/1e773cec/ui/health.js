@@ -1,0 +1,670 @@
+import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+
+// (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
+// and not a missing default, which Template Studio says where you're writing one)
+const HH_TRAPS = new Set(['text_vs_number', 'text_eq_number', 'text_math', 'unknown', 'limited', 'not_a_list', 'immutable', 'states_dot', 'no_entity', 'attr_math', 'map_default']);
+// how many templates are read at once, and at most
+const TPL_AT_ONCE = 6, TPL_MAX = 1500;
+// (0.35.0) the attributes read: the recorder's last ten days (its default keep), a few entities at a time
+const ATTR_DAYS = 10, ATTR_AT_ONCE = 25, ATTR_MAX = 1000;
+
+// (0.37.0) templates not true in a while: the recorder's last week for the sensors, a few at a time; kept half an hour
+const TRUE_AT_ONCE = 50, TRUE_LOG_AT_ONCE = 20, TRUE_KEEP_MS = 1800000;
+
+export const healthPart = {
+    /* ======================================================================================================
+       part: health: Home health (0.25.0), from the list's Tools: what's worth a look across the whole home, where
+       Problems shows one function. Check every function (each function's saved checks replayed in the one sandbox,
+       one after another, with progress and Cancel), then what the uses engine and the health checks find
+       (lib/uses.js, lib/health.js): conflicts between automations, helpers nothing uses, configuration (couldn't load,
+       no id, the same name, broken references outside any function) and runs (from the traces Home Assistant keeps).
+       Read only: every action opens Home Assistant's own page or the function. Nothing here says something is safe
+       to remove.
+       Owns _hh (PARTS): { busy, err, res, run }; run: { i, n, label, stop, done: [{ label, failed, unsure, ok }] }.
+       0.34.0: what can't work as written (a trigger id no
+       trigger has, an action handed another kind of entity, a state an entity is never in: findLogicIssues), every
+       template's traps (Template Studio's own, parsed by Home Assistant), what reads something that's gone (groups,
+       scenes, helpers' sources, dashboards: findGoneReads) and blueprints nothing uses.
+       ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        actions: {
+          'hh-open': () => { this._hhOpen(); },
+          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },
+          'home-look': (el) => { this._hhOpen(el.dataset.v); },
+          'home-run': () => { this._hhOpen(); this._hhRun(); },
+          'hh-run': () => { this._hhRun(); },
+          'hh-run-stop': () => { this._hhRunStop(); },
+          'hh-edit': (el) => { this._hhEdit(el.dataset.key, false); },
+          'hh-traces': (el) => { this._hhEdit(el.dataset.key, true); },
+          'hh-settings': (el) => { this._hhSettings(el.dataset.key); },
+          'hh-explain': (el) => { this._hhExplain(el.dataset.i); },
+          'tt-explain': (el) => { this._hhTrueExplain(el.dataset.k); },
+          'tt-dismiss': (el) => this._hhTrueDismiss(el.dataset.k, false),
+          'tt-back': (el) => this._hhTrueDismiss(el.dataset.k, true),
+          'hh-dash': (el) => { this._hhDash(el.dataset.path); },
+          'hh-bps': () => { this._hhBlueprints(); },
+          'hh-go': (el) => { this._hhGo(el.dataset.key, el.dataset.label); },
+          'hh-fn': (el) => { this._hhFn(el.dataset.label); },
+          'hh-more': (el) => { this._hhMoreMenu(el); },
+        },
+        change: (t) => this._healthChange(t),
+        pages: { health: { draw: () => this._hhPage(), title: () => ({ icon: 'mdi:heart-pulse', text: T('hh_title') }), left: () => this._hhClosed() } },
+      };
+    },
+    // (0.37.0) Home health is a page (/-/health, a section as its next part): opening it goes there
+    // (asked for again while it shows, it looks again: what closing and opening the dialog did)
+    _hhOpen(tab) { if (this._page && this._page.page === 'health') this._hhClosed(); this._showPage({ page: 'health', parts: HEALTH_ADDR[tab] ? [HEALTH_ADDR[tab]] : [] }); },
+    // the page drawn: a look starts when it's shown, and is kept while it shows (a tab is only what's in sight)
+    _hhPage() {
+      if (this._hh) { this._hhDraw(); return; }
+      const r = this._hh = { busy: true, err: '', res: null, run: null };
+      this._hhDraw();
+      const look = async () => {
+        try { await this._hhLoad(r); } catch (e) { if (this._hh === r) r.err = errText(e); }
+        if (this._hh !== r) return;
+        r.busy = false;
+        this._hhDraw();
+      };
+      this._ha.quiet(look(), 'a failed look is said on the page', null);
+    },
+    _hhClosed() {
+      if (this._hh && this._hh.run) this._hh.run.stop = true;
+      this._hh = null;
+    },
+    // the tab in sight: the one the address names, else the first with something to say
+    _hhTab(n) {
+      const want = healthTabOf(this._page && this._page.page === 'health' && this._page.parts[0]);
+      if (want) return want;
+      return HEALTH_TABS.find((k) => n && n[k] > 0) || HEALTH_TABS[0];
+    },
+    // (0.37.0) what Home says of the whole home: the counts of the newest look this session (the page's own, or a
+    // light one made for Home: no template traps, no attributes), and when. null until there is one.
+    _hhSummary() { return this._hhSum || null; },
+    _hhPrime() {
+      if (this._hhSumBusy || (this._hhSum && Date.now() - this._hhSum.at < 600000)) return;
+      this._hhSumBusy = true;
+      const look = async () => {
+        try {
+          const r = { res: null };
+          await this._hhLoad(r, { light: true });
+          if (r.res && !(this._hhSum && this._hhSum.full)) { this._hhSum = { at: Date.now(), n: healthCounts(r.res), complete: !!r.res.looked.complete, full: false }; this._pageRefresh(); }
+        } finally { this._hhSumBusy = false; }
+      };
+      this._ha.soft(look(), 'Home\'s look at the whole home', null);
+    },
+    // the sentence on the last Check every function, for the page and for Home ('' when none was kept)
+    _hhRunLine() {
+      const last = this._data.ui.healthRun;
+      if (!last) return '';
+      // (0.36.4, B07) a run kept before 0.36.4 counted only failures: what else it found isn't known, so it's not called a pass
+      // (0.37.0: the run's time is kept in milliseconds and the snapshots' wording takes seconds: it said a day in the
+      // year 58924)
+      return `${T('hh_run_last', { when: esc(this._snapWhen(last.at / 1000)), ha: esc(last.ha || '?') })} ${last.failed ? P('hh_run_failed_n', last.failed)
+        : last.v !== 2 ? T('hh_run_old') : last.unsure || last.notrun ? P('hh_run_unsure_fns', last.unsure + last.notrun) : T('hh_run_all_ok')}`;
+    },
+    // how a function's saved checks did in that run: { failed, unsure, notrun } (null: not in it, or none kept)
+    _hhRunOf(label) { const last = this._data.ui.healthRun; return (last && last.fns && last.fns[label]) || null; },
+    async _hhLoad(r, o = {}) {
+      // (0.37.0) o.light: the look Home asks for, with no page: the same reads, without the slow ones
+      const live = o.light ? () => true : () => this._hh === r;
+      const read = await this._usesRead({ dash: true, live });
+      if (!read || !live()) return;
+      const states = this._hass.states;
+      // (0.37.1b2) what is looked over for problems is what can run: an automation or script turned off in the
+      // registry is read only so that what it uses counts as used (a helper only it names isn't "nothing uses"; a
+      // blueprint only it uses isn't unused). Looked over too, each one was "has no id", and its conflicts, broken
+      // references and template traps were listed
+      const runs0 = read.logic.filter((x) => !x.dormant);
+      const conflicts = findConflicts(runs0, (x) => this._reached(x));
+      const helpers = Object.keys(states).filter((k) => ORPHAN_DOMAINS.has(k.split('.')[0]) && !(states[k].attributes && states[k].attributes.restored));
+      // (0.36.4, B08) a helper is called unused only when everything that could use it was read
+      const orphans = read.looked.complete ? findOrphans(helpers, read.uses) : [];
+      const config = findConfigIssues(runs0.map((x) => {
+        const st = states[x.id] || {};
+        return { id: x.id, name: this._nameOf(x.id), state: st.state, hasId: x.id.startsWith('script.') || !!(st.attributes && st.attributes.id) };
+      }));
+      // broken references in automations and scripts that aren't in any function (those in one are its Problems)
+      const loose = runs0.filter((x) => !this._hhFns(x.id).length && x.cfg && (states[x.id] || {}).state !== 'unavailable');
+      const broken = findProblems(loose.map((x) => ({ key: x.id, refs: x.refs })), [], this._probCtx(null)).filter((p) => p.sev === 'error');
+      const traces = await this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'traces that can\'t be read are said, not taken as no errors', fallback: null });
+      if (!live()) return;
+      const byItem = new Map(Object.keys(states).filter((k) => k.startsWith('automation.') && states[k].attributes && states[k].attributes.id).map((k) => [String(states[k].attributes.id), k]));
+      const runs = findRunIssues(Array.isArray(traces) ? traces : [], (i) => byItem.get(String(i)) || null);
+      // (0.34.0) what can't work as written, what reads something that's gone, blueprints nothing uses
+      const logicIssues = findLogicIssues(runs0.filter((x) => x.cfg), { state: (id) => states[id] || null });
+      const exists = (id) => !!states[id] || this._entMap.has(id);
+      const gone = findGoneReads({ states, sources: read.sources, dashboards: read.dashboards, isGroup: (id) => { const e = this._entMap.get(id); return !!(e && e.platform === 'group'); },
+        dashIds: (cfg) => [...new Set(JSON.stringify(cfg || {}).match(ENTITY_RE) || [])] }, exists);
+      const bps = {};
+      for (const dom of ['automation', 'script']) bps[dom] = await this._ws({ type: 'blueprint/list', domain: dom }, { optional: 'without the blueprints, unused ones aren\'t looked for', fallback: {} });
+      if (!live()) return;
+      const blueprints = [];
+      for (const b of findUnusedBlueprints(bps, read.logic)) {
+        // (0.38.0rc13) the configs read are filled in and don't name their blueprint: every one in use was listed
+        const got = await this._ws({ type: 'search/related', item_type: b.dom + '_blueprint', item_id: b.path }, { optional: 'one that can\'t be told isn\'t called unused', fallback: null });
+        if (!live()) return;
+        if (got && !(got[b.dom] || []).length) blueprints.push(b);
+      }
+      r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
+      // (0.38.0) what is parked and what is kept: the integration's own lists (a section of their own)
+      await this._ha.quiet(this._parkedRead(), 'without it the section says it could not be read', null);
+      r.res.parked = this._parkedKnown();
+      if (!live()) return;
+      r.logic = runs0;
+      // Home's light look counts the templates not true in a while too (the listener's times and a week of the sensors'
+      // history: a few calls); the traps and the attributes wait for the page
+      if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); return; }
+      if (live()) { r.busy = false; this._hhDraw(); }
+      // every template's traps (each read by Home Assistant's own Jinja, a few at a time), and (0.35.0) the attributes
+      // read held to the recorder's history: each drawn when it's ready
+      await Promise.all([
+        this._hhTemplates(runs0, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),
+        this._hhAttrs(runs0, live).then((a) => { if (live()) { r.res.attr = a; this._hhDraw(); } }),
+        this._hhTrueRead(runs0, live).then((t) => { if (live()) { r.res.truth = t; this._hhDraw(); } }),
+      ]);
+    },
+    // the functions an item is in
+    _hhFns(id) {
+      const e = this._entMap.get(id), fset = new Set(this._data.functions);
+      return ((e && e.labels) || []).filter((l) => fset.has(l));
+    },
+    // "in Garage", "in Garage and Porch", "not in a function"
+    _hhWhere(id) {
+      const fns = this._hhFns(id);
+      return fns.length ? T('hh_in', { fns: fns.map((l) => this._fnName(l)).join(', ') }) : T('hh_in_none');
+    },
+    _hhDraw() {
+      const r = this._hh, pg = this._$.page;
+      if (!r || !this._page || this._page.page !== 'health') return;
+      let body;
+      r.more = new Map();
+      if (r.busy && !r.res) body = `<p class="muted" role="status">${T('hh_reading')}</p>`;
+      else if (!r.res) body = '';
+      else {
+        // (0.37.0) Check every function above; then the sections as tabs, one in sight. Every section is drawn (a tab
+        // only shows it), so switching is at once and a count never disagrees with its list.
+        r.res.parked = this._parkedKnown() || r.res.parked || null;
+        const n = healthCounts(r.res), cur = this._hhTab(n);
+        this._hhSum = { at: Date.now(), n, complete: !!r.res.looked.complete, full: true };
+        const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title'), park: T('hh_park_title') };
+        const secs = { conf: this._hhConflictSec(), logic: this._hhLogicSec(), tpl: this._hhTplSec(), gone: this._hhGoneSec(), orph: this._hhOrphanSec(), cfg: this._hhConfigSec(), runs: this._hhRunsSec(), park: this._parkedHealthSec(r.res.parked) };
+        const panel = (k) => secs[k].replace('<section class="fbsec"', `<section class="fbsec hhpanel" role="tabpanel" aria-label="${esc(unhtml(title[k]))}"${k === cur ? '' : ' hidden'}`);
+        body = this._hhRunSec()
+          + tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: HEALTH_TABS.map((k) => [k, title[k], n[k]]) })
+          + `<label class="hhpick"><span class="srt">${T('hh_pick_a')}</span><select class="hhsel" aria-label="${T('hh_pick_a')}">${HEALTH_TABS.map((k) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(unhtml(title[k]))}${n[k] != null ? ` (${n[k]})` : ''}</option>`).join('')}</select></label>`
+          + HEALTH_TABS.map(panel).join('');
+      }
+      this._put(pg, page({ help: 'home-health', cls: 'hhdlg', lead: T('hh_lead'),
+        body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + `<div class="hhbody">${body}</div>` }));
+    },
+    _healthChange(t) {
+      if (!t.classList || !t.classList.contains('hhsel')) return false;
+      this._showPage({ page: 'health', parts: [HEALTH_ADDR[t.value]] }, { replace: true });
+      return true;
+    },
+    // a row's ⋮: the rest of its actions, kept until the dialog is drawn again (as Problems keeps its rows')
+    _hhMoreBtn(k, items, what) {
+      if (!items.length) return '';
+      (this._hh.more || (this._hh.more = new Map())).set(k, items);
+      return btn({ kind: 'icon', act: 'hh-more', icon: 'mdi:dots-vertical', data: { k }, label: T('prob_more_a', { what: unhtml(what) }) });
+    },
+    _hhMoreMenu(el) {
+      const items = (this._hh && this._hh.more && this._hh.more.get(el.dataset.k)) || [];
+      if (items.length) this._menu(el, items.map((x) => ({ act: x.act, icon: x.icon, text: x.text, data: x.data })));
+    },
+    _hhHead(text, n) { return `${text} <span class="hhn">${n}</span>`; },
+    _hhNone(text) { return `<p class="muted hhnone">${text}</p>`; },
+    // ---- check every function
+    _hhRunSec() {
+      const r = this._hh, run = r.run, withChecks = this._data.functions.filter((l) => this._checksOf(l).length);
+      const last = this._data.ui.healthRun, ver = this._hass.config && this._hass.config.version;
+      let body = `<p class="vnote">${T('hh_run_note')}</p>`;
+      if (!withChecks.length) return section({ key: 'run', title: T('hh_run_title'), body: body + this._hhNone(T('hh_run_none')) });
+      if (run && !run.end) {
+        body += `<div class="hhprog" role="status">${T('hh_run_progress', { i: run.i + 1, n: run.n, name: esc(this._fnName(run.label)) })}</div>`
+          + btn({ kind: 'secondary', act: 'hh-run-stop', icon: 'mdi:stop', text: run.stop ? T('hh_run_stopping') : T('hh_run_stop'), disabled: run.stop });
+      } else {
+        if (last && last.ha && ver && last.ha !== ver) body += `<p class="hhnew">${T('hh_run_updated', { was: esc(last.ha), now: esc(ver) })}</p>`;
+        if (last && !run) body += `<p class="muted">${this._hhRunLine()}</p>`;
+        body += btn({ kind: 'primary', act: 'hh-run', icon: 'mdi:flask-outline', text: P('hh_run_btn', withChecks.length) });
+      }
+      if (run) {
+        const bad = run.done.filter((x) => x.failed || x.unsure || x.notrun);
+        const sum = run.end ? (run.cancelled ? T('hh_run_cancelled', { done: run.done.length, n: run.n }) : bad.length ? P('hh_run_bad_n', bad.length) : T('hh_run_good', { n: run.n })) : '';
+        body += (sum ? `<p class="${bad.length ? 'hhbad' : 'muted'}">${esc(sum)}</p>` : '')
+          + bad.map((x) => row({
+            key: 'run-' + x.label, cls: 'hhrow', lead: `<ha-icon icon="${x.failed ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>`,
+            title: `<b>${esc(this._fnName(x.label))}</b>`, sub: [x.failed ? P('hh_run_fn_failed', x.failed) : '', x.unsure ? P('hh_run_fn_unsure', x.unsure) : '', x.notrun ? P('hh_run_fn_notrun', x.notrun) : ''].filter(Boolean).join(' · '),
+            actions: [{ act: 'hh-fn', icon: 'mdi:alert-circle-outline', text: T('hh_open_problems'), data: { label: x.label } }].map((b) => btn({ kind: 'text', ...b })),
+          })).join('');
+      }
+      return section({ key: 'run', title: T('hh_run_title'), body });
+    },
+    // every function with saved checks, one after another in the one sandbox engine (never a second: 0.16.1); a
+    // Cancel (or closing) stops after the function in hand, and what's done is kept
+    async _hhRun() {
+      const r = this._hh;
+      if (!r || (r.run && !r.run.end)) return;
+      const labels = this._data.functions.filter((l) => this._checksOf(l).length);
+      const run = r.run = { i: 0, n: labels.length, label: labels[0], stop: false, done: [], end: false };
+      this._hhDraw();
+      for (let i = 0; i < labels.length; i++) {
+        if (run.stop || this._hh !== r) break;
+        Object.assign(run, { i, label: labels[i] });
+        this._hhDraw();
+        // (0.36.4, B07, D28) counted from what this replay did: a check it couldn't replay is "not run", and a
+        // function whose replay threw is too, never a pass
+        let got;
+        try { got = await this._runChecks(labels[i], null, true); }
+        catch (e) { got = null; this._ha.report('task', 'check every function', e); }
+        const n = this._checksOf(labels[i]).length;
+        run.done.push(got ? { label: labels[i], failed: got.failed, unsure: got.unsure, notrun: Math.max(0, got.n - got.done) } : { label: labels[i], failed: 0, unsure: 0, notrun: n || 1 });
+        if (!(await this._clock.sleep(0))) { run.stop = true; break; }
+      }
+      run.end = true;
+      run.cancelled = run.done.length < run.n;
+      if (!run.cancelled) {
+        const count = (k) => run.done.filter((x) => x[k]).length;
+        // (0.37.0) and how each function did, for its card on Home (a board before 0.37.0 ignores it)
+        const fns = Object.fromEntries(run.done.map((x) => [x.label, { failed: x.failed, unsure: x.unsure, notrun: x.notrun }]));
+        this._data.ui.healthRun = { v: 2, at: Date.now(), ha: (this._hass.config && this._hass.config.version) || '', n: run.n, failed: count('failed'), unsure: count('unsure'), notrun: count('notrun'), fns };
+        this._save();
+        this._renderList();
+      }
+      if (this._hh === r) this._hhDraw();
+    },
+    _hhRunStop() {
+      const r = this._hh;
+      if (!r || !r.run || r.run.end) return;
+      r.run.stop = true;
+      this._hhDraw();
+    },
+    // the list's Tools button wants a look when Home Assistant has changed version since the last full check
+    _hhStale() {
+      const last = this._data && this._data.ui && this._data.ui.healthRun, ver = this._hass && this._hass.config && this._hass.config.version;
+      return !!(last && last.ha && ver && last.ha !== ver && this._data.functions.some((l) => this._checksOf(l).length));
+    },
+    // ---- conflicts
+    _hhConflictSec() {
+      const list = this._hh.res.conflicts;
+      const body = `<p class="vnote">${T('hh_conf_note')}</p>` + (list.length ? list.map((c, i) => row({
+        key: 'conf-' + i, cls: 'hhrow', lead: '<ha-icon icon="mdi:call-split"></ha-icon>', title: this._conflictText(c),
+        sub: esc(`${this._nameOf(c.a.who)}: ${this._hhWhere(c.a.who)} · ${this._nameOf(c.b.who)}: ${this._hhWhere(c.b.who)}`),
+        actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(c.a.who) }), data: { key: c.a.who } })],
+        more: this._hhMoreBtn('conf-' + i, [{ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(c.b.who) }), data: { key: c.b.who } }], T('hh_conf_title')),
+      })).join('') : this._hhNone(T('hh_conf_none')));
+      return section({ key: 'conf', title: this._hhHead(T('hh_conf_title'), list.length), body });
+    },
+    // ---- (0.34.0) what can't work as written
+    // (0.35.0) the attributes automations and scripts read, against what the recorder's history shows each entity had
+    // (attrRefs, attrSeen, findAttrIssues: an entity with no history, or recorded without attributes, is left out)
+    async _hhAttrs(logic, live) {
+      const states = this._hass.states;
+      const refs = attrRefs(logic.filter((x) => x.cfg)).filter((x) => states[x.ent]);
+      const every = [...new Set(refs.map((x) => x.ent))].sort(), ents = every.slice(0, ATTR_MAX);
+      if (!ents.length) return { list: [], n: 0, missed: 0, capped: 0 };
+      // (0.36.4, B12) every recorded change, attribute-only ones too (significant_changes_only off): an attribute that
+      // showed only between two states is seen. (B08) a part of the history that couldn't be read is counted, and its
+      // entities aren't judged
+      const to = Date.now(), from = to - ATTR_DAYS * 86400000, hist = {}, unread = new Set();
+      for (let i = 0; i < ents.length; i += ATTR_AT_ONCE) {
+        const part = ents.slice(i, i + ATTR_AT_ONCE);
+        const got = await this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(),
+          entity_ids: part, include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: false },
+        { optional: 'a part of the history that can\'t be read is counted and its entities left out', fallback: null });
+        if (!live()) return null;
+        if (!got) part.forEach((e) => unread.add(e));
+        Object.assign(hist, got || {});
+      }
+      const list = findAttrIssues(refs.filter((x) => !unread.has(x.ent)), attrSeen(hist), { state: (id) => states[id] || null });
+      return { list, n: ents.length, to, missed: unread.size, capped: every.length - ents.length };
+    },
+    _hhLogicSec() {
+      const attr = this._hh.res.attr, list = (this._hh.res.logicIssues || []).concat(attr ? attr.list : []), nm = (k) => esc(this._nameOf(k));
+      const where = { trigger: T('hh_at_trigger'), condition: T('hh_at_condition'), action: T('hh_at_action') };
+      const body = `<p class="vnote">${T('hh_logic_note')}</p>` + (list.length ? list.map((x, i) => {
+        let title;
+        if (x.kind === 'never_state') title = x.near ? T('hh_never_near', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value), near: esc(x.near) })
+          : x.opts ? T('hh_never_opts', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value) }) : T('hh_never', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value) });
+        else if (x.kind === 'unknown_attr') {
+          const n = Math.max(1, Math.round(((attr && attr.to) - x.from) / 86400000) || 1);
+          title = x.near ? P('hh_attr_near', n, { name: nm(x.id), ent: esc(this._nameOf(x.ent)), attr: esc(x.attr), near: esc(x.near) })
+            : P('hh_attr', n, { name: nm(x.id), ent: esc(this._nameOf(x.ent)), attr: esc(x.attr) });
+        } else if (x.kind === 'wrong_kind') title = T('hh_wrong_kind', { name: nm(x.id), action: esc(x.action), ent: esc(this._nameOf(x.ent)), dom: esc(x.ent.split('.')[0]) });
+        else title = T('hh_trigger_id', { name: nm(x.id), tid: esc(x.tid) });
+        return row({ key: 'lg-' + i + '-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'never_state' ? 'mdi:help-rhombus-outline' : x.kind === 'unknown_attr' ? 'mdi:tag-off-outline' : x.kind === 'wrong_kind' ? 'mdi:swap-horizontal' : 'mdi:identifier'}"></ha-icon>`,
+          title, sub: esc(`${where[x.at] || ''} · ${this._hhWhere(x.id)}`) + (x.kind === 'unknown_attr' ? ' · ' + esc(x.has.length ? T('hh_attr_has', { list: x.has.slice(0, 8).join(', ') + (x.has.length > 8 ? T('and_more', { n: x.has.length - 8 }) : '') }) : T('hh_attr_has_none')) : ''),
+          actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.id } })] });
+      }).join('') : attr ? this._hhNone(T('hh_logic_none')) : '') + (attr ? '' : `<p class="muted" role="status">${T('hh_attr_reading')}</p>`)
+        + (attr && (attr.missed || attr.capped) ? `<p class="hhbad" role="status">${esc([attr.missed ? P('hh_attr_missed', attr.missed) : '', attr.capped ? P('hh_attr_capped', attr.capped) : ''].filter(Boolean).join(' '))}</p>` : '');
+      return section({ key: 'logic', title: this._hhHead(T('hh_logic_title'), list.length), body });
+    },
+    // ---- (0.34.0) every template's traps (Template Studio's own), each read by Home Assistant's Jinja
+    async _hhTemplates(logic, live) {
+      const all = [];
+      logic.forEach((x) => { if (x.cfg && !inputsOnly(x.cfg)) tplFields(x.cfg).forEach((f) => all.push({ id: x.id, f })); });
+      const every = [...new Set(all.map((x) => x.f.template))], texts = every.slice(0, TPL_MAX), parsed = new Map();
+      for (let i = 0; i < texts.length; i += TPL_AT_ONCE) {
+        const part = texts.slice(i, i + TPL_AT_ONCE);
+        const got = await Promise.all(part.map((t) => this._ws({ type: 'functions_board/template_parse', template: t }, { optional: 'a template that can\'t be read is counted', fallback: null })));
+        if (!live()) return null;
+        part.forEach((t, j) => parsed.set(t, got[j]));
+      }
+      const exists = (id) => !!this._hass.states[id] || this._entMap.has(id), out = [];
+      all.forEach(({ id, f }) => {
+        const p = parsed.get(f.template);
+        if (!p || !p.ok) return;
+        const traps = tplTraps(p, { limited: !!f.limited, exists }).filter((t) => HH_TRAPS.has(t.id));
+        if (traps.length) out.push({ id, place: f.place, path: f.path, template: f.template, limited: !!f.limited, traps });
+      });
+      // (0.36.4, B08) what couldn't be read (no answer) and what was past the cap are said, not taken as clear
+      return { list: out, n: texts.length, of: all.length, missed: texts.filter((t) => !parsed.get(t)).length, capped: every.length - texts.length };
+    },
+    // ---- (0.37.0) templates not true in a while (lib/tpltrue.js): template binary sensors that haven't been on, and
+    // automations no template trigger has started, in a week or a month. From what the integration has listened to
+    // (functions_board/template_watch, tplwatch.py) and, for the first week, what Home Assistant itself has kept: the
+    // recorder's history of the sensors, each automation's last_triggered and the logbook's "via template" runs.
+    // Kept for the session (_hhTrueKept: Problems reads a function's own from it). logic: [{ id, cfg }].
+    async _hhTrueRead(logic, live) {
+      const watch = await this._ws({ type: 'functions_board/template_watch' }, { optional: 'an integration from before 0.37.0 (updated, not yet restarted) has no such command: the part is left out', fallback: null });
+      if (!live()) return null;
+      if (!watch || !watch.sensors) return this._hhTrueKeep({ off: true, list: [], dismissed: [], n: 0, missed: 0 });
+      const states = this._hass.states, now = Date.now(), skew = now - (watch.now || now / 1000) * 1000, ms = (t) => (t ? t * 1000 + skew : null), from = now - TRUE_WEEK;
+      const made = (id) => { const e = this._entMap.get(id); return e && typeof e.created_at === 'number' && e.created_at > 0 ? e.created_at * 1000 : null; };
+      const items = [];
+      let missed = 0;
+      // the sensors: when each was last on, from the listener, the recorder's week, and now
+      const sens = Object.keys(watch.sensors).filter((id) => states[id]).sort();
+      // (0.37.1) 500 at a time, the command's limit: asked for up to 5,000 at once, a home with more than 500 template
+      // sensors had the whole read refused, and every sensor's template went unread
+      const src = { sources: {} };
+      for (let i = 0; i < sens.length; i += 500) {
+        const r = await this._ws({ type: 'functions_board/sources', entity_ids: sens.slice(i, i + 500) }, { optional: 'without its template a sensor is still listed, and a dismissal stands for whatever it says', fallback: null });
+        if (!live()) return null;
+        Object.assign(src.sources, (r && r.sources) || {});
+      }
+      for (let i = 0; i < sens.length; i += TRUE_AT_ONCE) {
+        const part = sens.slice(i, i + TRUE_AT_ONCE);
+        const got = await this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(),
+          entity_ids: part, include_start_time_state: true, significant_changes_only: false, minimal_response: true, no_attributes: true },
+        { optional: 'a part of the history that can\'t be read is counted: its sensors are judged by what the integration has kept alone', fallback: null });
+        if (!live()) return null;
+        if (!got) missed += part.length;
+        part.forEach((id) => {
+          const rows = (got && got[id]) || [], w = watch.sensors[id], rule = src && src.sources && src.sources[id] && src.sources[id].rule, tpl = rule && typeof rule.state === 'string' ? rule.state : '';
+          // (0.37.2, N31) when it went off, not only when it came on; (N45) the recorder's week counts only when its
+          // rows go back to the week's start (include_start_time_state gives a row there when it had the state then)
+          const last = Math.max(ms(w.on) || 0, ms(w.off) || 0, lastOnFrom(rows, now) || 0, states[id].state === 'on' ? now : 0) || null;
+          const covered = rows.length > 0 && (rows[0].lu != null ? rows[0].lu : rows[0].lc) * 1000 <= from + 1000;
+          items.push({ key: 'sensor|' + id, kind: 'sensor', id, created: made(id), first: ms(w.first), reset: ms(w.reset), last, recorded: covered, sig: tpl ? tplSig(tpl) : null, template: tpl, mark: w.sig || null });
+        });
+      }
+      // the automations with a template trigger (one turned off is off on purpose): the listener's time; last_triggered
+      // when a template is all that starts it; else the logbook's runs "via template", asked only when it ran this week
+      const need = [];
+      logic.forEach((x) => {
+        const st = states[x.id];
+        if (!x.cfg || !x.id.startsWith('automation.') || !st || st.state !== 'on') return;
+        const tt = templateTriggers(x.cfg);
+        if (!tt.templates.length) return;
+        const w = (watch.autos || {})[x.id] || {}, ran = Date.parse((st.attributes && st.attributes.last_triggered) || '') || null;
+        const it = { key: 'trigger|' + x.id, kind: 'trigger', id: x.id, created: made(x.id), first: ms(w.first), reset: ms(w.reset), last: Math.max(ms(w.fired) || 0, tt.only && ran ? ran : 0) || null, recorded: true, sig: tplSig(tt.templates), template: tt.templates[0], more: tt.templates.length - 1, mark: w.sig || null,
+          // (0.38.0rc20) the stretches it was turned off (still off: until now), which count as unwatched for it
+          offs: (w.offs || []).map((g) => [ms(g[0]), ms(g[1])]).concat(w.off_at ? [[ms(w.off_at), now]] : []) };
+        if (!tt.only && ran && ran >= from && !(it.last && it.last >= from)) need.push(it);
+        items.push(it);
+      });
+      for (let i = 0; i < need.length; i += TRUE_LOG_AT_ONCE) {
+        const part = need.slice(i, i + TRUE_LOG_AT_ONCE);
+        const rows = await this._ws({ type: 'logbook/get_events', start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(), entity_ids: part.map((x) => x.id) },
+          { optional: 'a part of the logbook that can\'t be read is counted, and its automations aren\'t judged', fallback: null });
+        if (!live()) return null;
+        part.forEach((it) => {
+          if (!rows) { it.recorded = false; it.first = null; it.created = null; missed++; return; }
+          // (0.37.1, a second review: M1) it ran this week, and the logbook has nothing for it: the logbook doesn't cover
+          // it (kept for less, or left out), so its week isn't known from there (only from what the integration watched)
+          const mine = rows.filter((r) => r.entity_id === it.id);
+          if (!mine.length) { it.recorded = false; return; }
+          const t = mine.filter((r) => typeof r.source === 'string' && r.source.endsWith(VIA_TEMPLATE)).reduce((m, r) => Math.max(m, r.when * 1000), 0);
+          if (t) it.last = Math.max(it.last || 0, t);
+        });
+      }
+      // (0.37.2, N32) the template marks seen now, to the integration: one edited since it last saw it starts its
+      // clock again (answered now, so it counts at once). A sensor whose template couldn't be read sends none
+      const marks = Object.fromEntries(items.filter((x) => x.sig && x.sig !== x.mark).map((x) => [x.key, x.sig]));
+      if (Object.keys(marks).length) {
+        const r = await this._ws({ type: 'functions_board/template_watch_marks', marks }, { optional: 'an integration from before 0.37.2 keeps no marks: an edited template is judged as before', fallback: null });
+        if (!live()) return null;
+        Object.entries((r && r.reset) || {}).forEach(([k, t]) => { const x = items.find((y) => y.key === k); if (x) x.reset = ms(t); });
+      }
+      // (0.37.2, N15) the stretches nobody was listening; (N16) a dismissal's time on this clock
+      const gaps = (watch.gaps || []).map((g) => [ms(g[0]), ms(g[1])]);
+      const dismissed = Object.fromEntries(Object.entries(watch.dismissed || {}).map(([k, d]) => [k, Object.assign({}, d, { at: ms(d.at) })]));
+      return this._hhTrueKeep(Object.assign(notTrue(items.map((x) => Object.assign(x, { sig: x.sig || '' })), dismissed, now, gaps), { n: items.length, missed, since: ms(watch.since), gaps }));
+    },
+    _hhTrueKeep(res) { this._hhTrueKept = Object.assign(res, { at: Date.now() }); return res; },
+    // for Problems: a function's own, read in the background when nothing recent is kept (every automation's config
+    // comes from the cache); the Problems drawer is drawn again when it's ready
+    _hhTruePrime() {
+      const k = this._hhTrueKept;
+      if (this._hhTrueBusy || (k && Date.now() - k.at < TRUE_KEEP_MS)) return;
+      this._hhTrueBusy = true;
+      const job = async () => {
+        try {
+          const ids = this._logicIds().filter((id) => id.startsWith('automation.'));
+          const cfgs = await Promise.all(ids.map((id) => this._ha.quiet(this._liveConfig(id), 'an automation whose config can\'t be read isn\'t judged', null)));
+          await this._hhTrueRead(ids.map((id, i) => ({ id, cfg: cfgs[i] })), () => true);
+        } finally { this._hhTrueBusy = false; }
+        if (this._dw.state && this._dw.state.mode === 'problems' && !this._page) this._openProblems(!!this._dw.state.dismissed);
+      };
+      this._ha.quiet(job(), 'whatever is not read leaves the part out of Problems', null);
+    },
+    _hhTrueOf(label) {
+      const k = this._hhTrueKept;
+      return k && !k.off ? k.list.filter((x) => this._fnsOfKey(x.id).includes(label)) : [];
+    },
+    // a row: what it is, how long it hasn't been true, Explain, and a Dismiss worded by what it does
+    _hhTrueRow(x, where, dismissed) {
+      const nm = this._nameOf(x.id);
+      const when = x.last ? T('tt_last', { t: ago(new Date(x.last).toISOString()) }) : T('tt_never');
+      const title = x.kind === 'sensor' ? (x.level === 'month' ? T('tt_sensor_month', { name: esc(nm) }) : T('tt_sensor_week', { name: esc(nm) }))
+        : x.level === 'month' ? T('tt_trigger_month', { name: esc(nm) }) : T('tt_trigger_week', { name: esc(nm) });
+      const acts = [btn({ kind: 'text', act: 'tt-explain', icon: 'mdi:code-braces', text: T('hh_tpl_explain'), data: { k: x.key }, disabled: !x.template })];
+      acts.push(dismissed ? btn({ kind: 'text', act: 'tt-back', icon: 'mdi:eye-outline', text: T('tt_bring_back'), data: { k: x.key }, label: T('tt_bring_back_a', { name: nm }) })
+        : btn({ kind: 'text', act: 'tt-dismiss', icon: 'mdi:eye-off-outline', text: x.level === 'month' ? T('tt_dis_month') : T('tt_dis_week'), title: x.level === 'month' ? T('tt_dis_month_t') : T('tt_dis_week_t'), data: { k: x.key }, label: T('tt_dis_a', { what: x.level === 'month' ? T('tt_dis_month') : T('tt_dis_week'), name: nm }) }));
+      // (0.37.2, N15) and how much of it nobody was listening (under a tenth, or it wouldn't be listed)
+      const gap = x.unwatched >= 3600000 ? (x.unwatched >= 86400000 ? P('tt_gap_d', Math.round(x.unwatched / 86400000)) : P('tt_gap_h', Math.round(x.unwatched / 3600000))) : '';
+      const sub = [when, gap, dismissed ? (x.until === 'edited' ? T('tt_until_edited') : T('tt_until_month')) : '', where === 'health' ? this._hhWhere(x.id) : ''].filter(Boolean).join(' · ');
+      return row({ key: 'tt-' + x.key, cls: where === 'health' ? 'hhrow' : 'pqrow', lead: `<ha-icon icon="${x.kind === 'sensor' ? 'mdi:toggle-switch-off-outline' : 'mdi:sleep'}"></ha-icon>`, title, sub: esc(sub), actions: acts });
+    },
+    // in Home health's Templates tab, under the traps
+    _hhTrueSec() {
+      const r = this._hh.res.truth;
+      if (!r) return section({ key: 'true', title: T('tt_title'), body: `<p class="muted" role="status">${T('tt_reading')}</p>` });
+      if (r.off) return section({ key: 'true', title: T('tt_title'), body: `<p class="muted">${T('tt_off')}</p>` });
+      const dis = r.dismissed.length ? `<details class="ttdis"><summary>${esc(P('tt_dismissed_n', r.dismissed.length))}</summary>${r.dismissed.map((x) => this._hhTrueRow(x, 'health', true)).join('')}</details>` : '';
+      if (!r.n) return section({ key: 'true', title: this._hhHead(T('tt_title'), 0), body: this._hhNone(T('tt_zero')) });
+      const body = `<p class="vnote">${P('tt_note', r.n)}</p>` + (r.missed ? `<p class="hhbad" role="status">${esc(P('tt_missed', r.missed))}</p>` : '')
+        + (r.list.length ? r.list.map((x) => this._hhTrueRow(x, 'health', false)).join('') : this._hhNone(T('tt_none'))) + dis;
+      return section({ key: 'true', title: this._hhHead(T('tt_title'), r.list.length), body });
+    },
+    // in a function's Problems, with the quiet automations: worth a look, never an error
+    _hhTrueProbHtml(label) {
+      const list = this._hhTrueOf(label);
+      if (!list.length) return '';
+      return `<div class="pquiet ptrue"><div class="pqhead"><b><ha-icon icon="mdi:code-braces"></ha-icon>${T('tt_title')}</b></div>${list.map((x) => this._hhTrueRow(x, 'problems', false)).join('')}</div>`;
+    },
+    _hhTrueFind(key) {
+      const r = (this._hh && this._hh.res && this._hh.res.truth) || this._hhTrueKept;
+      return r ? r.list.concat(r.dismissed).find((x) => x.key === key) || null : null;
+    },
+    _hhTrueExplain(key) {
+      const x = this._hhTrueFind(key);
+      if (!x || !x.template) return;
+      this._txOpen({ key: x.id, name: this._nameOf(x.id), sources: [{ place: x.kind === 'sensor' ? T('ts_src_state') : T('tt_place_trigger'), template: x.template, limited: x.kind === 'trigger' }] });
+    },
+    // dismissed (at a week: until a month; at a month: until its template is edited) or brought back: kept by the
+    // integration, shared by every board. What's shown is worked out again from what's kept.
+    async _hhTrueDismiss(key, back) {
+      const x = this._hhTrueFind(key);
+      if (!x) return;
+      const msg = Object.assign({ type: 'functions_board/template_watch_dismiss', key, client: this._client() }, back ? {} : { level: x.level, sig: x.sig });
+      let got;
+      try { got = await this._ws(msg); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
+      const all = [this._hh && this._hh.res && this._hh.res.truth, this._hhTrueKept].filter((r) => r && !r.off);
+      // (0.37.2) the integration's times are seconds, on its clock: in the browser's milliseconds, as the read does them
+      // (compared with when each was last true, a dismissal in seconds was always before it: none stood)
+      const skew = got && typeof got.now === 'number' ? Date.now() - got.now * 1000 : 0;
+      const dismissed = Object.fromEntries(Object.entries((got && got.dismissed) || {}).map(([k, d]) => [k, Object.assign({}, d, { at: d && d.at ? d.at * 1000 + skew : d && d.at })]));
+      [...new Set(all)].forEach((r) => {
+        const every = r.list.concat(r.dismissed).map((y) => Object.assign({}, y));
+        Object.assign(r, notTrue(every, dismissed, Date.now(), r.gaps));
+      });
+      this._hhTrueDrawn();
+      this._toast(back ? T('tt_back_done', { name: this._nameOf(x.id) }) : x.level === 'month' ? T('tt_dis_month_done', { name: this._nameOf(x.id) }) : T('tt_dis_week_done', { name: this._nameOf(x.id) }),
+        [{ text: T('undo'), fn: () => { this._ha.quiet(back ? this._hhTrueRedismiss(key, x) : this._hhTrueDismiss(key, true), 'it says so if it can\'t', null); } }]);
+    },
+    // (an Undo of Bring back: dismissed again as it was)
+    async _hhTrueRedismiss(key, x) {
+      await this._ws({ type: 'functions_board/template_watch_dismiss', key, client: this._client(), level: x.until === 'edited' ? 'month' : 'week', sig: x.sig });
+      this._hhTrueTheirs();
+    },
+    _hhTrueDrawn() {
+      if (this._page && this._page.page === 'health' && this._hh) this._hhDraw();
+      if (this._dw.state && this._dw.state.mode === 'problems' && !this._page) this._openProblems(!!this._dw.state.dismissed);
+      this._hhSumTrue();
+    },
+    // another board dismissed one or brought one back: what's kept here is read again when next looked at
+    _hhTrueTheirs() {
+      this._hhTrueKept = null;
+      if (this._page && this._page.page === 'health' && this._hh && this._hh.res && this._hh.res.truth && !this._hh.busy) {
+        const r = this._hh, live = () => this._hh === r;
+        const again = this._hhTrueRead(r.logic || [], live).then((t) => { if (live() && t) { r.res.truth = t; this._hhDraw(); } });
+        this._ha.quiet(again, 'whatever is not read stays as it was', null);
+      } else if (this._dw.state && this._dw.state.mode === 'problems' && !this._page) this._hhTruePrime();
+    },
+    // the Templates count Home shows follows a dismissal
+    _hhSumTrue() { if (this._hhSum && this._hhSum.full && this._hh && this._hh.res) { this._hhSum.n = healthCounts(this._hh.res); } },
+    _hhTplSec() {
+      const t = this._hh.res.tpl;
+      if (!t) return section({ key: 'tpl', title: T('hh_tpl_title'), body: `<p class="muted" role="status">${T('hh_tpl_reading')}</p>` + this._hhTrueSec() });
+      const nm = (k) => esc(this._nameOf(k));
+      this._hh.tplRows = t.list;
+      const short = [t.missed ? P('hh_tpl_missed', t.missed) : '', t.capped ? P('hh_tpl_capped', t.capped) : ''].filter(Boolean).join(' ');
+      const body = `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` + (short ? `<p class="hhbad" role="status">${esc(short)}</p>` : '') + (t.list.length ? t.list.map((x, i) => row({
+        key: 'tpl-' + i + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.traps.some((y) => y.sev === 'error') ? 'mdi:alert-circle' : 'mdi:code-braces'}"></ha-icon>`,
+        title: T('hh_tpl_row', { name: nm(x.id), place: esc(tplPlace(x.path)) }),
+        sub: x.traps.map((y) => esc(unhtml(y.text))).join(' · '),
+        actions: [btn({ kind: 'text', act: 'hh-explain', icon: 'mdi:code-braces', text: T('hh_tpl_explain'), data: { i } })],
+        more: this._hhMoreBtn('tpl-' + i, [{ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(x.id) }), data: { key: x.id } }], T('hh_tpl_title')),
+      })).join('') : this._hhNone(T('hh_tpl_none')));
+      // (0.37.0) and, under them, the templates that haven't been true in a while
+      return section({ key: 'tpl', title: this._hhHead(T('hh_tpl_title'), t.list.length), body: body + this._hhTrueSec() });
+    },
+    // Explain, on the template as it is in its automation (its traps there, with their fixes)
+    _hhExplain(i) {
+      const x = this._hh && this._hh.tplRows && this._hh.tplRows[+i];
+      if (!x) return;
+      this._closeModal();
+      this._txOpen({ key: x.id, name: this._nameOf(x.id), sources: [{ place: tplPlace(x.path), template: x.template, limited: x.limited, path: x.path }] });
+    },
+    // ---- (0.34.0) what reads something that's gone
+    _hhGoneSec() {
+      const list = this._hh.res.gone || [];
+      const body = `<p class="vnote">${T('hh_gone_note')}</p>` + (list.length ? list.map((x, i) => {
+        const ids = x.gone.slice(0, 6).join(', ') + (x.gone.length > 6 ? T('and_more', { n: x.gone.length - 6 }) : '');
+        const who = x.kind === 'dashboard' ? esc(x.title) : esc(this._nameOf(x.who));
+        const title = x.kind === 'dashboard' ? P('hh_gone_dash', x.gone.length, { name: who }) : x.kind === 'scene' ? P('hh_gone_scene', x.gone.length, { name: who })
+          : x.kind === 'group' ? P('hh_gone_group', x.gone.length, { name: who }) : P('hh_gone_helper', x.gone.length, { name: who });
+        const act = x.kind === 'dashboard' ? btn({ kind: 'text', act: 'hh-dash', icon: 'mdi:view-dashboard-outline', text: T('hh_gone_open_dash'), data: { path: x.path } })
+          : x.kind === 'scene' ? btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.who } })
+            : btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: x.who } });
+        return row({ key: 'gone-' + i + '-' + x.who, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-off"></ha-icon>', title, sub: esc(ids) + (x.kind === 'dashboard' ? '' : ' · ' + esc(this._hhWhere(x.who))), actions: [act] });
+      }).join('') : this._hhNone(T('hh_gone_none')));
+      return section({ key: 'gone', title: this._hhHead(T('hh_gone_title'), list.length), body });
+    },
+    // ---- helpers nothing uses
+    _hhOrphanSec() {
+      const { orphans, looked } = this._hh.res;
+      const what = [P('hh_looked_logic', looked.read), looked.helpers ? T('hh_looked_helpers') : '', T('hh_looked_groups'), looked.nodered ? T('hh_looked_nr') : '', looked.dashboards ? P('hh_looked_dash', looked.dashboards) : T('hh_looked_dash_none')].filter(Boolean).join(', ');
+      // (0.36.4, B08) what couldn't be read: no helper is called unused then
+      const missed = this._lookedMissed(looked);
+      const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? orphans.map((id) => row({
+        key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(this._hhWhere(id)),
+        actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'hh-go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : []),
+      })).join('') : this._hhNone(T('hh_orphan_none')));
+      // (0.34.0) blueprints nothing uses
+      const bp = this._hh.res.blueprints || [];
+      const bpBody = bp.length ? `<h5 class="hhsub">${P('hh_bp_title', bp.length)}</h5>` + bp.map((b) => row({
+        key: 'bp-' + b.dom + '-' + b.path, cls: 'hhrow', lead: '<ha-icon icon="mdi:file-document-outline"></ha-icon>', title: `<b>${esc(b.name)}</b> <small>${esc(b.path)}</small>`,
+        sub: esc(b.dom === 'script' ? T('hh_bp_script') : T('hh_bp_auto')),
+        actions: [btn({ kind: 'text', act: 'hh-bps', icon: 'mdi:open-in-new', text: T('hh_bp_open') })],
+      })).join('') : '';
+      return section({ key: 'orph', title: this._hhHead(T('hh_orphan_title'), orphans.length + bp.length), body: body + bpBody });
+    },
+    // ---- configuration
+    _hhConfigSec() {
+      const { config, broken } = this._hh.res;
+      const nm = (k) => esc(this._nameOf(k));
+      const rows = config.map((x) => {
+        const text = x.kind === 'not_loaded' ? T('hh_cfg_not_loaded', { name: nm(x.id) }) : x.kind === 'no_id' ? T('hh_cfg_no_id', { name: nm(x.id) })
+          : T('hh_cfg_same_name', { n: x.ids.length, name: nm(x.id) });
+        const sub = x.kind === 'same_name' ? esc(x.ids.join(', ')) : esc(`${x.id} · ${this._hhWhere(x.id)}`);
+        const acts = x.kind === 'same_name' ? [] : [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.id } })];
+        return row({ key: 'cfg-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'not_loaded' ? 'mdi:alert-circle' : 'mdi:file-cog-outline'}"></ha-icon>`, title: text, sub, actions: acts });
+      }).concat(broken.map((p) => row({
+        key: 'brk-' + p.kind + '-' + p.ref, cls: 'hhrow', lead: '<ha-icon icon="mdi:alert-circle"></ha-icon>', title: this._probText(p),
+        sub: esc(T('hh_in_logic', { names: p.by.map((b) => this._nameOf(b)).join(', ') })),
+        actions: p.by.slice(0, 1).map((k) => btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })),
+        more: this._hhMoreBtn('brk-' + p.kind + '-' + p.ref, p.by.slice(1).map((k) => ({ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })), unhtml(this._probText(p))),
+      })));
+      const n = config.length + broken.length;
+      return section({ key: 'cfg', title: this._hhHead(T('hh_cfg_title'), n), body: `<p class="vnote">${T('hh_cfg_note')}</p>` + (n ? rows.join('') : this._hhNone(T('hh_cfg_none'))) });
+    },
+    // ---- runs
+    _hhRunsSec() {
+      const list = this._hh.res.runs, nm = (k) => esc(this._nameOf(k));
+      const body = `<p class="vnote">${T('hh_runs_note')}</p>` + (list.length ? list.map((x) => {
+        const text = x.kind === 'error' ? T('hh_runs_error', { name: nm(x.id), msg: esc(x.msg || T('hh_runs_no_msg')) })
+          : x.kind === 'skipped' ? T('hh_runs_skipped', { name: nm(x.id), n: x.n, of: x.of }) : T('hh_runs_busy', { name: nm(x.id), n: x.n, secs: x.secs });
+        return row({
+          key: 'run-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'error' ? 'mdi:alert-circle' : x.kind === 'busy' ? 'mdi:speedometer' : 'mdi:skip-next-circle-outline'}"></ha-icon>`,
+          title: text, sub: esc(this._hhWhere(x.id)),
+          actions: [btn({ kind: 'text', act: 'hh-traces', icon: 'mdi:timeline-clock-outline', text: T('hh_traces'), data: { key: x.id } })],
+        });
+      }).join('') : this._hh.res.runsMissed ? `<p class="hhbad" role="status">${esc(T('hh_runs_missed'))}</p>` : this._hhNone(T('hh_runs_none')));
+      return section({ key: 'runs', title: this._hhHead(T('hh_runs_title'), list.length), body });
+    },
+    // ---- actions: Home Assistant's own pages, or the function (the page gives way first)
+    _hhEdit(key, traces) {
+      const n = (this._model && this._model.nodes.get(key)) || this._mkNode(key, 'outside');
+      this._closeModal();
+      // (0.37.0) Home Assistant's editor opens beside the function's board: the page gives way to it
+      if (this._model) this._pageToBoard();
+      if (!this._model) { const id = this._itemId(n); if (id) { this._goTo(`/config/${n.domain}/${traces ? 'trace' : 'edit'}/${encodeURIComponent(id)}`); return; } }
+      if (traces) this._openTraces(n); else this._openItem(n, true);
+    },
+    _hhDash(path) {
+      this._closeModal();
+      this._goTo('/' + String(path || 'lovelace').replace(/^\/+/, ''));
+    },
+    _hhBlueprints() {
+      this._closeModal();
+      this._goTo('/config/blueprint/dashboard');
+    },
+    _hhSettings(key) {
+      this._closeModal();
+      this._moreInfo(key, 'settings');
+    },
+    _hhGo(key, label) {
+      this._closeModal();
+      this._findGo(key, label);
+    },
+    async _hhFn(label) {
+      this._closeModal();
+      if (this._data.ui.current !== label || !this._model) await this._open(label); else this._pageToBoard();
+      this._openProblems();
+    },
+};

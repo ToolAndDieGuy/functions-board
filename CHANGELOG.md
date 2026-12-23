@@ -1,5 +1,566 @@
 # Changelog
 
+## 0.38.0 (2026-12-23)
+
+The short version is in [the release notes](docs/releases/0.38.0.md). This is everything.
+
+### Added
+
+- **Sort your functions on Home** ([docs](docs/home.md#the-order-they-are-in)): A to Z, problems, area, size,
+  recently ran or recently changed, from the **Sort** menu above them. **Custom order…** in it puts a handle on every
+  function to drag them into an order of your own, and **Save** keeps it: up to ten, each with a name, on every device
+  you use. The list in the left column follows.
+- **A function can have areas** ([docs](docs/home.md#a-functions-areas)), picked from Home Assistant's: **⋮ → Edit
+  name, icon, color, areas**. They are for sorting on Home, and move nothing in Home Assistant.
+- Before you make a version active, the board says which automations it has off that may come on for a moment first.
+- A copy that could only be made again in part says so in Home health, and **Finish making it** does what is left. What
+  wasn't done is listed with why, in place of a few names.
+- The Pause switch's `not_switched` attribute lists the automations Home Assistant was asked to switch and didn't: what
+  each should be, why it isn't, and whether it is asked again by itself.
+- The dry run of making a version active says which automations the version has off that come on for a moment first,
+  because their own config has `initial_state` true (`on_for_a_moment`), and what a pause would hold of the automations
+  it makes again. Two pieces of one name are told apart by their entity IDs.
+- The answer of making a version active says what waits: `waiting_for_resume`, `paused_by` and `held_elsewhere`. The
+  resume action's answer says what it let go and why (`let_go`).
+- **Blueprints in the board.** A Blueprints entry in the left column, beside Template Studio, lists the project's
+  blueprints, each with what it does: **Import into Home Assistant** opens Home Assistant's own import with the
+  blueprint as it is for the version installed, **Download** saves it, **Show the YAML** shows it.
+- The dry run of making a version active says what would wait for Resume (`wait_for_resume`) and who holds the pause
+  (`paused_by`).
+- **Who holds a pause.** A pause remembers who holds it: a person (the board, the Pause switch, the actions), and
+  each automation that paused it with a hold of its own (the `hold` field of the pause and resume actions; the
+  blueprints give theirs). The automations come back on when the last hold is let go, so a maintenance switch turned
+  off no longer ends a pause a person, or a vacation, still holds. Resume from the board or the Pause switch ends
+  every hold, and the board says whose. The Pause switch's `held_by` attribute names them.
+- The Version entity's `version_ids` attribute gives each option's version ID, for an automation that must always
+  mean one version.
+- **Actions to pause, resume and go back**: `functions_board.pause`, `functions_board.resume` and
+  `functions_board.go_back` (with a dry run), each answering with what it did. They are the function's Pause switch
+  and Go back button as actions.
+- **Five blueprints** (import them from the [Blueprints](docs/blueprints.md) page): a version while something is on
+  (a schedule, a workday sensor, a toggle); pause functions while something is on; **home and away**, a set of
+  versions across functions for each, applied together, with functions paused while away; tell me when a switch
+  fails or something goes missing; a snapshot every night.
+- **A flow that follows a function's version**: how a Node-RED flow reads which version a function is on (the
+  [Node-RED](docs/node-red.md#a-flow-that-follows-a-functions-version) page).
+- The diagnostics file has the integration's last 100 operations and each function's last switch: what kind, done
+  or refused and why, never on what or who asked.
+- **Each function is a device in Home Assistant**, with entities for dashboards, automations and voice assistants:
+  **Version** (the version it was last made from; choose one to make it active), **Pause** (the board's own Pause:
+  on pauses, off resumes), **Go back** (makes active what was there before the last switch), **Status** (all on,
+  paused, as saved, partly on, all off, some unavailable), **Missing references** (something its automations or
+  scripts use is gone), **Changed
+  since saved**, **Last run**, **Parked**, and **Changes**, an event for each version made active, saved or deleted,
+  each pause and resume, each edit and each switch that failed, with who asked. **Automations on** and **Running**
+  are there too, turned off to start. A function with Node-RED flows is named "(Node-RED hybrid)"; entity IDs use
+  the plain name. The board has a device too: Functions with a problem, Parked, Last snapshot, and **Take a
+  snapshot**.
+- **Actions for scripts and automations**: `functions_board.make_version_active` (by name or ID, what to do with what
+  the version doesn't have, only which automations are on, and a dry run that answers what it would do),
+  `functions_board.save_version` and `functions_board.take_snapshot`, each answering with what it did.
+- From Home Assistant a switch is **whole or refused**: anything that would leave it in part (a piece set up in YAML
+  that differs, a device that's gone, an entity ID something else has) refuses it with the reason, and nothing
+  changes. What's there is saved first as an auto-save, and a snapshot of the whole home is taken first.
+- A switch asked for by something its own last switch set off is refused, so an automation reacting to a function's
+  Version or Changes can't switch that function round in a loop.
+- Administrators and automations may switch versions, go back, save and take snapshots from Home Assistant; anyone
+  signed in may pause and resume.
+
+- **Versions are the integration's now.** Saving a version and making one active used to be done by the board, in your
+  browser. Both are now done by the integration, inside Home Assistant, so they no longer depend on a page staying
+  open, and Home Assistant itself will be able to ask for them. What you see is the same review, list and result; the
+  rules are stricter in a few places, below.
+- **A version keeps everything the function is.** Besides configs, helper settings, which automations are on and the
+  layout, a version now keeps: its scenes; helpers set up through a form (template, group, threshold and the like);
+  the **value** of each setting (a number, text, dropdown, toggle or date helper that nothing changes by itself);
+  each piece's name, icon, area, category, labels, voice names and whether it is hidden or disabled; and the
+  function's saved checks. It doesn't keep what the function is doing (a counter's count, a running timer, a flag
+  its own automations flip). Compare says these differences too. Versions saved before stay as they are.
+- **Parked.** A piece the version you make active doesn't have is now **parked** by default: it leaves the function,
+  an automation is turned off, and nothing is deleted. A version that has it puts it back by itself. You can still
+  choose, for each piece, to take it out and leave it as it is, or to delete it. Parked pieces are listed in the
+  function's Problems and in Home health (**Parked and kept**), each with the versions that have it, **Put it back**
+  and **Delete**; one that no saved version has, or an automation that is on while parked, is marked.
+- **Deleting keeps a copy.** When a piece is deleted this way, the integration keeps a copy first, and **Make it
+  again** (Home health, Parked and kept) brings it back under the same ID. Before, Delete was refused unless you had
+  saved a version to go back to. What couldn't come back whole from a copy is parked instead of deleted.
+- **What's there is always saved first.** Before a version is made active, what's there is saved by itself when it
+  isn't a saved version already, as "Auto-save 3, before "Winter"". There is no box to tick or forget.
+- **A piece set up in YAML** is never edited, as before, and now there is a way out: **Move … out of YAML** keeps a
+  copy, you take the piece out of your YAML file and reload, and the integration makes it again from the copy in Home
+  Assistant's own storage, as the same automation (same ID, entity, name and labels). From then on versions can
+  change it.
+- **Node-RED and blueprints, said plainly.** Where a function leans on Node-RED flows, the Versions drawer, the Save
+  dialog and the Make active dialog say that a version keeps and changes only the Home Assistant side, and say when
+  the flows have changed since the version was saved. The same for an automation whose blueprint has changed since.
+- **When Home Assistant makes a version active** (the Versions drawer, under the list): what is done with a piece the
+  version doesn't have when nobody is there to choose. It is also what the dialog picks first.
+
+### Changed
+
+- Home starts **A to Z**. What had a problem, a failed check or a pause went ahead of the rest before, and the rest
+  moved with every run, so no function kept its place. The tags are as they were, and **Problems, most first** is
+  in the menu.
+- Dragging a pinned value or a step in Edit scrolls the panel when it is held near the top or bottom.
+- **Organize only is gone: the board does all it can, always.** There is no mode to choose. Nothing changes by the
+  update itself, and the board still shows what will change first, takes a snapshot before its first change, and
+  undoes what it did. **If yours was in Organize only**, the board's tools that were off now work, and so do Home
+  Assistant's: a function's Version entity offers every saved version, and an automation of yours that chooses one,
+  or uses Go back or Make a version active, was refused before and is carried out now. Turned off in Home Assistant
+  (⋮ → **Disable**), the integration still changes nothing.
+- **Each function is always a device with entities.** The option to turn them all off is gone; if yours was off,
+  they appear with this update. Any you don't want can be turned off one by one in Home Assistant, and stay off.
+- The board's **Mode** sensor is gone, and is taken out of Home Assistant by itself.
+- The actions' forms no longer have a **Without its entities** part: you pick the function, or its Version, as the
+  target. In YAML, `function` with its label or name works as before.
+- **A paused function says Paused beside its name**, in amber, as its card on Home does. It said "All 4 automations
+  off" before, which could mean anything.
+- **Make active comes first** among a saved version's buttons. On a phone it was on the second line.
+- Home health's **Helpers nothing uses** is called **Nothing uses**: it lists blueprints too, each kind under its own
+  heading with its count.
+- **Sort into functions** opens on the groups: how they are made is folded under **How the groups are made**.
+- **Help** says first what holds for every change, then lists what the board changes in three groups that open, in
+  place of one list of two dozen.
+- The **Home and away** blueprint takes several things for presence (each person, say): away only when every one of them is gone, home as soon as one is. Each set can also turn on scenes and run actions of your own, such as a script. Import it again to get this; automations already made from it keep working.
+- **Pause, Resume, Go back and Save a version** take one of the function's entities, or its device, as the action's target in Home Assistant's editor, as Make a version active does. Giving the function by its label still works in YAML.
+- **Make a version active** in Home Assistant's editor: pick the function's Version entity, then choose the version from a list of its saved versions. Nothing to type. Giving the function and the version as text still works in YAML.
+- The actions' forms in Home Assistant: a switch no longer has a tick box beside it, what to do with what the version doesn't have is a dropdown that starts on the function's own setting, the fields line up, and the words under each field are shorter.
+- The docs say which of Home Assistant's own actions in the automation editor acts on which of a function's entities, and when to use the board's own actions instead ([In Home Assistant](docs/home-assistant.md#in-the-automation-editor-which-action-is-which)).
+- Compare and Make active say when an automation's or script's steps are in another order, and give a wait shorter
+  than a second in milliseconds.
+- Home health no longer calls two automations a conflict when no one moment can start both: the same time on days
+  that share none, a number below one bound and above a higher one, an event told apart by a plain value in its data.
+- A version named "unknown" or "unavailable" is shown in the Version select with the start of its ID after it. As
+  the select's state, the bare word means no value to Home Assistant.
+- `scripts/bump.js` takes only a release (0.38.0) or a pre-release (0.38.0rc1), as the release workflow does.
+- A function keeps up to **30 versions you saved** and, beside them, up to **50 automatic saves**. They no longer
+  share one limit of 50, so automatic saves never stop you saving a version. Versions you already have all stay.
+- "Templates not true in a while" no longer starts an automation's clock again when it is turned back on. The time it
+  was off counts as time nobody was watching it, as the time Home Assistant was down does. Before, a function you
+  pause now and then (or that a blueprint pauses) was never listed.
+- A message's **Undo** undoes the change the message is about, or says that another change came after. About thirty
+  of them undid whatever was last.
+- **An automation made again only in part says so itself.** Its own config is now saved last, and until then it has a
+  note in its description, which you can read in Home Assistant, that it isn't finished and stays off. Before, the
+  integration kept that in a record of its own. So a kept copy is never taken for another automation made since under the
+  same ID, also when that happened with the integration turned off, or when what was made was deleted or renamed
+  unheard; and nothing wanted of the old one turns the new one on.
+- A label put on by hand no longer finishes such an automation by itself: try again, or turn it on yourself.
+- A copy that is all made again goes even when Home Assistant didn't turn the automation on or off as it was: that is
+  asked again by itself, and said.
+- The integration's options say plainly what a switch that stops partway leaves, and what turning the devices off does
+  to dashboards and automations that use them.
+- **Nothing the integration puts back comes on during a pause.** An automation whose config says to come on
+  (`initial_state` true) is left out of a snapshot's Put back, and isn't made again from its copy, while a pause holds
+  it: the function to resume first is named, and the copy stays. Any other automation made again during a pause is made
+  off and comes on when the pause ends (so a version that makes one again is no longer refused for that).
+- A paused function can't be hidden from the board. One hidden some other way can still be resumed, by the `resume`
+  action and by the blueprint that paused it.
+- Turned off in Home Assistant (not deleted), the integration changes nothing: its actions are refused, Pause and saving a
+  version too.
+- The docs say that a version of an automation set up in YAML holds the values of its secrets as plain text.
+- **A pause is one thing, kept in one place.** Who pauses a function, and what should be on once nobody does, are now
+  the integration's own few facts; everything else is worked out from them, by one part that switches automations.
+  Before, a pause was a list of automations that each action edited in its own way, and the ways disagreed in rare
+  orders of events. What you'll notice:
+  - Pause always takes, also when nothing is on (a maintenance switch turned on while everything is off now holds what
+    is turned on later).
+  - A function is Paused for as long as somebody pauses it. One automation turned on by hand meanwhile stays on, and
+    the button still says Resume, for the rest.
+  - An automation put in a paused function is held off too; one taken out is let go.
+  - An automation in two paused functions comes on when neither is paused; the newest decision about it counts,
+    whichever function it came from.
+  - One that is unavailable when it should be switched is switched by itself once it's back; one Home Assistant
+    didn't switch is asked again.
+  - Undo of Pause lets go of that pause now, Undo of Resume takes it again now; what you switched in between stays.
+  - Going back to a version, and the save before a switch, go by how the automations should be, not by a pause having
+    them off.
+- The dry run of making a version active adds `wait_for_resume_ids`, and `held_elsewhere` gives entity IDs.
+- A pause in effect is carried over from the version before. Going back to an older pre-release loses a pause taken
+  since: resume first.
+- **A whole switch that would load an automation turned on while the function is paused is refused**, from Home
+  Assistant, before anything is written (a config with `initial_state: true`, one switched back on in
+  Home Assistant's settings): it could run before being turned off again. Resume first, or make the version active
+  from the board. Its dry run says so.
+- **One automation in two functions** isn't turned on by one function's version, Resume or Undo while the other's
+  pause holds it: it waits for the other's Resume.
+- The Blueprints page shows what each blueprint is for first, the rest under **More about it**.
+- **A version never ends a pause someone holds.** Made active from Home Assistant (the actions, the Version entity,
+  Go back, the blueprints) while a function is paused, its configs are written and what it has off is turned off, but
+  what it has on stays off and comes on at the Resume that ends the pause. So coming home to a function a
+  maintenance switch still holds leaves it paused. From the board, Make active is a person ending the pause, and says
+  whose holds it ended.
+- **A pause is never part of a version.** A version saved while paused doesn't keep the pause, and making one active
+  never brings back who held a pause then. (Before, a version saved while paused brought the pause back.)
+- **Text written as an ID is only ever an ID.** In the actions, a function given as lowercase letters, digits and
+  underscores is a label's ID (one deleted is refused, never read as the name of another function), and a version
+  given as 32 letters and digits is a version's ID. Write a name with its capitals or spaces, or pick the label. A
+  version can't be named like a version's ID.
+- A hold of your own can't start with `@`, and a function holds 49 at most (a person's always fits).
+- Re-import Pause while on and Home and away for their new explanations (nothing they do has changed).
+- **Re-import the blueprints** if you took them before this release. Run by hand, Pause while on and A version while
+  something is on now follow the entity's state, and do nothing when it is neither on nor off (before, a run by hand
+  resumed, or chose the off version). Home and away run by hand with nobody known to be home or away does nothing
+  (before, it took the home set). Pause while on and Home and away hold their pause as themselves.
+- In an action, a label's ID is always that label's function, even when another function is named the same as it;
+  a label that isn't a function on the board, such as one hidden from it, is refused and nothing changes. Before, an
+  automation that picked a hidden function's label could pause another function named after it.
+- A version's ID is always that version, whatever another is named. The docs now say that a version's name is the
+  version named so now: a deleted version's name can be given to a new one.
+- **The board's Pause, Resume, "Turn on" and "As saved in" are carried out by the integration**, by the same rules as
+  a function's Pause switch and the pause and resume actions: one way of doing them, not two. Each automation is
+  turned on or off by who it is, and one replaced by another under its entity ID is never switched.
+- **Their Undo asks the integration to take them back**, and it turns back only what is still as the choice left it:
+  an automation you switched yourself since is left as it is now, and Undo says which. Undo of these is kept until Home
+  Assistant restarts.
+- "As saved in" from the board is said in the function's Changes as a version made active (on and off only), as it
+  is from Home Assistant.
+- When some automations didn't switch, the message says why.
+- The setup and options text is short enough to read on a phone.
+- A function's **Parked** entity is under Diagnostic (it is 0 for almost every function).
+- **A version's name is one of a kind in its function.** Saving or renaming to a name another version has is refused,
+  on the board and from Home Assistant alike, and two saves asked at the same moment under one name keep one.
+  Versions already kept under one name stay as they are; in the Version entity they show with the start of their
+  IDs (`Winter (3a4b)`), and neither answers to the name alone. Before, the second was `Winter (2)`, and once the
+  first was deleted an automation choosing `Winter` got the other one.
+- **Status: Some unavailable.** A function with an automation that is unavailable is no longer "All on" (or All off,
+  or As saved). The attributes count on, off and unavailable.
+- The **Problem** entity is named **Missing references**, which is what it reports. Its entity ID is unchanged.
+- The actions' `function` field is Home Assistant's label picker. Every answer names the function and version it
+  took the words for, by ID and by name.
+- The setup and options text no longer says every change is reviewed first: a change Home Assistant asks for is made
+  with no review, whole or refused. What deleting the integration's data removes is listed in full.
+- **Snapshots are read and taken by the integration.** Your browser used to read every automation, script, scene and
+  helper and send them, in parts, for the integration to keep. The integration now reads them itself, inside Home
+  Assistant, so nothing of your configuration passes through your browser for a snapshot, and a big home is read
+  much faster (each automation, script and scene file once, where it was once per automation). As before, a snapshot
+  is never taken from a read that came up short, and a change it was for isn't made.
+- **Putting a snapshot back is done by the integration.** The page shows the integration's plan (what changed since,
+  what's gone, what was added since, what to look at yourself) and sends back only what you ticked; the integration
+  carries it out inside Home Assistant, as it did in your browser before: what changed since you looked it over
+  changes nothing and the list is shown again, each write goes only over what was read, and each config and helper
+  is read back afterwards. New: what was added since and is deleted is kept as a copy first, which **Home health →
+  Parked and kept** can make again.
+- **Deleting from the board is done by the integration, which keeps a copy first.** An automation, script, scene or
+  helper you delete (on its own, with its function, or with a saved version) is kept as a copy before it goes, listed
+  in **Home health → Parked and kept**. Undo makes it again from that copy, in one piece of work inside Home Assistant:
+  its config or settings, name, icon, area, labels, categories, value, and whether an automation was on. If Home
+  Assistant refuses some of its settings, it is back all the same, the message says which, and its copy stays kept.
+  Your browser's own copy of the put-back engine is gone.
+- **The integration takes a snapshot before its own changes**: making a version active, putting back or deleting a
+  parked piece, and making a kept copy again, once for the whole piece of work, whoever asked (the board, or Home
+  Assistant in a later step). So what is changed with no board open can be put back like anything else. Turning
+  automations on or off alone takes none: a snapshot holds no on or off.
+
+- Make active's choices for what the version doesn't have are **Park it**, **Take it out, leave it as it is** and
+  **Delete it (a copy is kept)**; "Turn off" is gone (parking does that, and takes the piece out of the function, so
+  the function is exactly the version). Shared pieces still only leave the function.
+- Deleting a function says which pieces are parked for it. They stay in Home Assistant, in no function; the
+  function's parking label goes with it, and Undo brings both back.
+- The Labels page shows a function's parking label ("*Function* (parked)") as the board's own: it isn't merged,
+  deleted or added to by hand. A renamed function's parking label follows.
+- "Not in any function yet" on Home leaves out parked pieces.
+- A saved version can be up to 2.5 MB (it was 1 MB), since it holds more.
+- The diagnostics file anonymizes what versions now keep: a piece's ID made from its name, a text setting's value,
+  voice names and flow names.
+
+### Fixed
+
+- **The sandbox takes an event in Home Assistant's order.** What listens for an event (or for a timer starting,
+  finishing or being cancelled) begins once the run that fired it has gone as far as it goes at once. The sandbox
+  began it straight away, so where two automations change the same thing in the same moment it could end the other way
+  round.
+- The documentation's example of being told when a version switch fails told only of the first of two failures in a row.
+- **A board whose start fails tries again by itself.** When its first question to Home Assistant went unanswered (the
+  connection dropped just then, or Home Assistant was busy), it showed the welcome page as if there were no functions,
+  until the page was loaded again, and what was made there was kept in the wrong place. Now it says it couldn't start
+  and is trying again, and it does.
+- **Another language picked just after a change** (an import, a label added) could leave the board with no functions
+  listed until the page was loaded again: something the board was still reading ended up in its new start.
+- The functions are listed without waiting more than a moment for which of them are paused, or whether snapshots are
+  kept, when Home Assistant is slow to say.
+- **A message's Undo can be pressed on a page.** On Home, Labels, Snapshots and the other pages, pressing Undo in the
+  message at the bottom did nothing (the press went to what was under it).
+- **A blue dot over the pages.** The handle an arrow is drawn from, on the box selected, showed over Home, Home health
+  and every other page.
+- **A function's own tabs stay its own.** Edit, Problems and Checks could turn into a box's tabs (Overview, Edit,
+  History, Uses), or go, when a state changed after a box had been looked at.
+- A tap or a click on one of the small points at a box's edge selects the box. It started an arrow before; dragging
+  from the point still does.
+- In the sandbox on a phone, the bar that steps through a run could be half off the screen, with the board scrolled away
+  under it. The browser can't scroll the board any more.
+- History opened on the whole function shows every kind again after one box's History.
+- Template Studio starts from the label of the function that is open, not the first label there is.
+- Pictures of every view, on a phone and a wide screen, and what they showed: dialog buttons at the left on a phone;
+  History's kinds on two lines; snapshot groups with no room at their edges; an empty band under each page on a
+  phone; the saved versions cut off in Download diagnostics, and its one-or-the-other choice shown as two tick boxes;
+  the search box in a function's Edit squeezed flat; heavy shadows under headings in light mode; wide gaps in Make a
+  version active; long titles squeezed in Recipes; the groups in Sort into functions on four lines
+  on a phone; counts broken in the middle in the column ("2" / "helpers").
+- Words: "never run" in place of "ran never"; Overview names an action as Edit does; a snapshot with a name is put back
+  by its name; Home says why a row can't be added when it has no unique ID; texts that named a button or a place that
+  isn't there any more.
+- Make a version active, in Home Assistant's automation editor: **What the version doesn't have** showed bare values
+  (`as_set`, `park`, `leave`, `delete`). Each choice now says what it does, laid out so all four can be read at once.
+- The sandbox: a numeric trigger whose sensor went from in range, through a state that is no number, back to in range started its automation, where Home Assistant's doesn't (it was in range all along).
+- An error when a function was closed while the sandbox was still carrying out a "what if" step.
+- On Home Assistant 2026.11: a function with an automation or script made from a blueprint couldn't be saved as a
+  version (the board said it couldn't read what the blueprint was filled in with).
+- On Home Assistant 2026.11: a label that no longer exists could be put back on an automation, a device or an area as
+  an id that names nothing. The board refuses it there now, as Home Assistant itself does from 2026.12.
+- The sandbox on Home Assistant 2026.11: changing a running timer to more than it was started with is refused, as
+  that release refuses it.
+- Parked and kept copies: the message after Put it back, Delete or Throw away comes once the list has been read again.
+  Before, its **Undo** pressed in that moment did nothing and said nothing.
+- Template Studio: opening the studio again in the instant after pressing Save could save the newly opened one instead.
+- The sandbox's timers: one started again with no duration ran for the duration it is set up with, not the one it was last given; a change to a timer that isn't running went on with the run, where Home Assistant stops it; and a time trigger in the hour the clocks go back through fired once that night, where Home Assistant's fires twice.
+- Put back wrote the board's list of functions, its layouts and its saved checks over whatever a board saved while it
+  ran, and said done. They are now written only over what you reviewed; anything saved meanwhile is left and listed.
+- Put back left a function under an ID no label has when labels came back under each other's old IDs (renamed in a
+  chain, or swapped).
+- Saving one check deleted the function's stored checks that this version of the board can't read (a newer board's).
+  They are kept as they are, and the Checks tab says how many.
+- A check saved just after the saved checks couldn't be read went into the layout, where it was lost at the next
+  reload. Checks are not written until they have been read, and then join what is stored.
+- A board from before the integration kept its data was called moved when the integration had refused it, and two
+  people's first visits could each write their own over the other's.
+- A problem dismissed, gone for more than a day and back again stayed dismissed if nobody had opened the board in
+  between.
+- Replace changed a webhook's ID in a saved check when it read like the entity replaced, and left a set step's
+  attributes and a recorded answer under the old ID.
+- The sandbox: a time trigger on the day the clocks change (it could fire over and over until the sandbox stopped,
+  or skip a day); a dated helper read in the browser's time zone, and one with only a date ignored; finishing,
+  cancelling or pausing an idle timer (it fired events Home Assistant doesn't), and starting one (it fired none); a
+  state like "22 °C" read as the number 22; a trigger written inside a `triggers:` group not followed (nor seen by
+  Home health and "Templates not true in a while").
+- The live "passes right now" marks stayed on the arrows after the sandbox started, until the next redraw.
+- A YAML preview wrote the text 0b101 and the number 1e-7 so that Home Assistant would read each as the other kind.
+- A snapshot found to be the same as an older one, and so not kept again, could be the next one let go, although it
+  was the newest record of how things were. The automatic snapshots now go by when each last stood for the home.
+- **Undo** on the message after making a version active asked the wrong function when you had opened another one.
+- What a pause holds is written to the disk as safely as versions and snapshots are.
+- An anonymized diagnostics file showed a function's label as itself in one place when the label was a short or
+  common word (home, tv).
+- The sandbox: a repeat with no steps (or all switched off) under a condition that stays true froze the page; a
+  template written `states.light['kitchen']` read nothing; a time pattern that never comes froze the page for seconds.
+- A setting that is a date-and-time helper with a date showed blank and couldn't be set.
+- "Make this a setting" on a time of day said "Starts at NaN".
+- With a saved version's tab open, the left column's problem counts were worked out from that version's configs.
+- The arrow editor missed a condition written the short way (`or:`, `and:`, `not:`) and a wait's trigger, and could
+  leave a step aiming at nothing when it named the same thing in two places.
+- Actions written the older way (`data_template`, `service_template`) had no arrows, problems or Where used.
+- Home health didn't call an automation busy when it keeps more than five traces.
+- A dashboard card that couldn't load its files stayed blank and tried again every second; it now says so and waits
+  longer each time.
+- The missing-reference Repairs and the template watch look within a minute of a change, however long changes keep
+  coming.
+- A motion light set to turn on below 0 lux was saved as 50.
+- An edit saved in Home Assistant's own editor in the moments the board is making that same automation again stays: it
+  was written over.
+- An automation deleted while it was still to be turned on or off is forgotten at once, also by a restart just after.
+- A kept copy whose automation is all made again always goes; what is left, turning it on or off, is asked again.
+- Reading a function (its versions, a save) in the moment Home Assistant loads one of its automations again waits for it,
+  instead of saying it isn't loaded.
+- **An automation made again in part keeps waiting for its function.** Putting back its config alone, or a retry that
+  failed, could make the board forget which function it was meant for, and it could run while that function was paused.
+  A result says what it still waits for, also when everything you asked for was done.
+- **What was finished stays finished after a restart.** An automation restored off, then turned on by you, could be
+  turned off again at the next restart, from a record that had never been cleared on the disk.
+- **An old copy never claims an automation made after.** With what a copy had half made deleted, and the very same
+  automation made again by a version or by hand, finishing the copy could turn that one on.
+- **An automation made again only in part stays off.** If Home Assistant refused its config or its labels half way, an
+  automation meant for a paused function could come on in the function it was in before, or in none. It stays off now
+  until it is finished or you turn it on, through a restart too, and the message says so.
+- **Make it again never goes over an automation the copy didn't make.** One another version had made, whose config
+  happened to look like a copy half made again, could be overwritten and turned on.
+- Finishing a copy keeps what you changed on it meanwhile: its name, icon, area, labels and category.
+- The dry run lists an automation that is on for a moment as it is enabled again, and tells two automations of one name
+  apart when they are there, not only when they are made again.
+- A version is no longer refused during a pause for an automation that was only renamed: Home Assistant loads nothing
+  when its config is the one it runs.
+- Undo leaves an automation alone that was deleted and made again since.
+- **A deleted automation made again during a pause never comes on for a moment.** Home Assistant gives one made again
+  the labels it had, which wasn't counted: a snapshot's Put back of its config without its settings, or a version of
+  another function that has it too, could have it run once while its function was paused.
+- **A kept copy whose automation was only half made again is finished when you try again.** It kept
+  `initial_state: false` in its config, so the next edit turned it off. Trying again saves its own config and gives it
+  the settings it didn't get; if you changed it in between, yours is left and the copy is kept.
+- A version with two automations of one name that would be made again on during a pause is refused before anything is
+  changed, whichever of the two it is.
+- Upgrading with a pause from before 0.38.0rc11: an automation it had turned off that is gone since is left out. Before,
+  another automation given its entity ID could be turned on.
+- An automation deleted while its function was paused, and brought back with Undo, comes on again with the rest.
+- An automation made again that is to be off (its version has it off, or it was off when it was deleted long ago) no longer
+  comes on for a moment first.
+- An automation of another function that couldn't be switched no longer makes a version fail, or shows up in its result.
+  Each automation that wasn't switched is asked again on its own count.
+- A version saved before 0.38.0rc13 with one automation that isn't loaded no longer loses what is known of its others:
+  one made from a blueprint isn't turned into a plain automation because of it.
+- A switch of one function no longer takes another's label off an automation they share, or parks it, while that other
+  function is hidden from the board.
+- Undo of a Resume never holds a function by more than it has room for: it is refused, with nothing changed. Undo and Redo
+  of what was done to a function end when its label is deleted.
+- **A version keeps an automation or script made from a blueprint as that blueprint and its inputs.** Before, it kept
+  the steps the blueprint filled in to, so making the version active left a plain automation, no longer made from its
+  blueprint. Versions saved before are given their inputs back where they can be told (the automation still has them);
+  where they can't, the review says so, and a request from Home Assistant is refused. Compare names the inputs that
+  differ. A copy kept of one set up in YAML keeps its blueprint too.
+- Home health no longer lists every blueprint as unused.
+- **Everything a second outside audit found that was a fault.** The ones that could lose or change something:
+  - Deleted with its data and added back before a restart, the integration kept what was saved on the board in memory
+    only: gone at the next restart.
+  - A helper used only as `states.input_boolean.x.state`, by an automation turned off in Settings, by a YAML template
+    with no ID, or through `entity_id: all` could be taken for one nobody uses, and parked or deleted with a switch.
+  - Delete on a parked piece looks again once it is its turn: one put back in its function meanwhile isn't deleted. A
+    parked helper set up through a form can be deleted too.
+  - Made again only in part, a deleted piece can be tried again: it goes on with what it made.
+  - A function whose label was deleted in Home Assistant is refused by the actions.
+  - The Labels page never merges a label into a function's parking label.
+- The device's entities are looked at soon after Home Assistant has started (an error in the log, and the first slow
+  look left out, at every start).
+- A version whose automation is written with the older keys (`trigger`, `action`) is no longer said not to have been made.
+- The anonymised diagnostics file leaves out a version's name in "saved before", what a text helper holds even when it is
+  only digits, the states saved checks hold, and more kinds of credentials. A lock's user codes are never listed among
+  a Z-Wave device's values.
+- **Tell me when a switch fails** no longer logs an error when what it watches is deleted or it is run by hand: import
+  the blueprint again to have it.
+- Someone who may not use the actions is told only that, before anything is said of the function or its versions.
+- A kept helper that was set up through a form offers its settings as a file (it can't be made again from here).
+- Compare: a layout that is the same and `max: 10` written out are no longer said as changes. The review says an
+  automatic save comes first whenever it does.
+- Undo of a function whose deletion was done in part no longer fails when an item's settings were refused.
+- A version made active from Home Assistant is refused when it would load an automation turned on that any function's
+  pause holds, whatever form its `initial_state` is written in, a blueprint's too.
+- Deleting a function ends its pause; pausing by the actions, the switch and the board is said by the board at once,
+  also when only who holds it changed.
+- A version with everything off, made active from Home Assistant while a maintenance switch holds the pause, no
+  longer ends that hold: the function stays paused with nothing waiting (the Pause switch on, who holds it said, the
+  board's Resume and the Home card too), so the next version's on waits for maintenance's Resume.
+- An old Undo or Redo on the board lets go only of the hold it recorded, never a pause taken again since under the
+  same name (by hand, or by a blueprint).
+- A paused automation renamed since is turned on by Resume where it is now.
+- The board's Undo or Redo of Pause, Resume, Turn on or As saved in turns nothing on while another hold keeps the
+  pause (a maintenance switch paused it since): those stay off for its Resume, and the board says who holds it.
+- Redo after an Undo that found every automation changed since does nothing, where it switched them all again.
+- As saved in, and a version's on and off only from Home Assistant, with an automation unavailable is said as not
+  done (Changes: `unavailable`), not as a version made active; the board names it.
+- **As saved in** that Home Assistant refused is said as a failed switch, not as a version made active, so the "tell
+  me" blueprint hears it.
+- A version can't be saved or renamed under a name the Version entity shows for one of two older versions sharing a
+  name (`Winter (3a4b)`), and the options never collide.
+- The options text says what a switch asked from Home Assistant does when it fails part way.
+- The board device's **Last snapshot** showed a day in January 1970 ("56 years ago"). It shows when the newest
+  snapshot was taken.
+- **Text that could mean two functions is refused.** A function renamed keeps its label's first ID; another function
+  later named after that ID answered to the same text, and the action changed the renamed one without a word. Both
+  are named in the refusal, with their IDs.
+- **Put back says done when Home Assistant runs it.** A row could say done while the automation was, for a moment,
+  still the old one or not loaded.
+- **Every change goes to the thing it was planned for.** Turning an automation on or off, labelling, renaming,
+  parking and setting a value now look at who has that entity ID at the moment the change is made. Another
+  automation or light given the ID in between (a rename, a reload) is left alone and listed. Before, a few paths
+  checked this and others didn't.
+- The toolbar's **as "version" has them** turned on whatever had an automation's old entity ID when the automation
+  was renamed after the board had read the version. It goes by who each automation is at the click.
+- An automation whose config a switch wrote is waited for until Home Assistant has loaded it. One not loaded in time,
+  or replaced by another meanwhile, is listed as not done and not switched.
+- An automation the version has **off** could come back on after a whole switch rewrote its config. On and off are
+  compared with the version once more after the configs are written.
+- **What a step names is found however it is written**: `states.light.porch.state` and `states.light['porch']` count
+  as naming the light, as a target or `states('light.porch')` did. So a version, a snapshot or a kept copy whose
+  template names something that has moved since is held, not written.
+- **Snapshots keep who each named entity is**, labelled or not. Put back no longer writes a config that names a
+  light with no labels whose entity ID is another light's now.
+- **Make it again** refuses a copy whose steps name something renamed or replaced since, saying which, and keeps the
+  copy. A label or category made again goes back only on what had it.
+- A config is not written when something it names moved between the review and the write.
+- A dry run of `functions_board.make_version_active` counts the room a kept copy needs with the asker's name in it,
+  as the switch itself does.
+- **Large homes: the entities keep up.** The check the integration makes of every function every few minutes read
+  Home Assistant's automation file once for every automation (59 seconds for 800 automations in 41 functions on a
+  test machine). It reads each file once. Reading one function, saving a version and reviewing one are quicker by
+  the same change.
+- A function's Status, Pause and the other entities could lag for as long as anything in the home kept changing
+  every second. They are looked at within a second of the first change.
+- **A script may switch versions more than once.** One that makes a version active, waits and makes another active
+  had its second switch refused as a loop. Only something started by the switch's own changes is refused, for a
+  minute. A loop that goes round by way of something else is stopped by a new limit: Home Assistant may switch one
+  function six times in a minute.
+- **A switch is carried out whole** when the script or automation that asked is stopped part way (restart mode, a
+  script turned off). Before, it could stop between two configs with nothing said.
+- **After a switch that failed part way, Go back works**, and the error names the auto-save it returns to.
+- Automatic snapshots: one the same as any kept one of its kind isn't kept again, so an automation switching between
+  two versions no longer pushes out the snapshots taken before your own edits.
+- **Versions saved before 0.38.0rc2** are given who each piece is, once, when Home Assistant has started, so the
+  protections above cover them too. Before, another light given a piece's entity ID was labelled into the function
+  when such a version was made active.
+- A delete whose answer never came keeps its copy when the thing is in fact gone.
+- A read that fails during Check again, Put it back and the other engine commands is shown as a refusal instead of
+  an unknown error.
+- A switch, Put back, Make it again, a delete, Pause and Resume take turns across the whole home, not only within one
+  function, so a snapshot put back can't cross a version being made active.
+- Asked while Home Assistant is starting, a switch, Go back, Pause, `save_version` and `take_snapshot` wait until it
+  has started instead of being refused.
+- `functions_board.save_version` refuses a name the function already has a version by.
+- Upgrading from 0.37.2 is now tested on the files that release wrote: its versions are made active, its snapshots
+  put back and what its Pause turned off turned on again.
+- **A light renamed since a version, its old entity ID given to another light, is never put in the function in its
+  place.** Making the version active from Home Assistant is refused; on the board the renamed light rejoins the
+  function where it is now, the other is left alone, and whatever names the old entity ID is held (renamed with
+  nothing taking its place too, since it would point at nothing). The read-back checks each plain piece is back in
+  the function, by who it is.
+- **An automation made again from its copy comes back on if it was on**, whatever its `initial_state` says. Its on,
+  off or value is set only once Home Assistant has loaded it (it waits a few seconds), never on something else given
+  its entity ID meanwhile; if it isn't loaded in time the copy stays, and trying again finishes it. This was the
+  backend test that failed now and then when moving an automation out of YAML.
+- Saved checks changed by someone while a version is made active are left as they are, and the result says so.
+- A switch that would delete is refused before it starts when the copies wouldn't fit by size, not only by count.
+- Two pieces of work, one started from inside the other, are each covered by a snapshot of their own.
+- Pause again after an automation was replaced by another under its entity ID remembers the new one, so Resume
+  turns it back on.
+- `make_version_active`'s dry run says what the switch itself would refuse for: no room for the
+  auto-save, no room for the copies.
+- A version that has an automation or script switched on, made active while Home Assistant's settings have it
+  switched off, switches it back on and loads it before turning it on or off.
+- **Making a version active never points it at something else given an entity ID since.** A light or other plain
+  piece of the function is now saved with who it is, not only its entity ID: deleted and its entity ID given to a new
+  one, the switch is refused from Home Assistant and, on the board, the new one is left out and whatever names it is
+  held. Putting a snapshot back does the same. (Versions saved before this keep entity IDs only.)
+- **Pause remembers who it turned off.** Resume no longer turns on an automation that was taken out of the function,
+  turned off in the registry, or replaced by another one given its entity ID; one unavailable when Pause is turned
+  off stays remembered, to be turned on when it's back.
+- **On and off only** changes nothing else: it no longer saves first or notes the version as active, leaves an
+  automation that's parked, taken out, turned off in the registry or gone as it is (and lists it), and its dry run
+  answers only what it would turn on and off.
+- **What's there now is saved first whenever a switch would lose it**: an automation turned on or off by hand since
+  the last switch, or saved checks changed since, no longer pass for the version made active last. A review planned
+  before the saved checks changed is planned again.
+- **A deleted piece made again from its copy keeps the copy until all of it is back**: when its value or its off
+  couldn't be put back, the copy stays (trying again only finishes the rest), and the result says what isn't back.
+- Two pieces of work started at once (a switch and a snapshot put back) are each covered by a snapshot of their own.
+- A switch that would delete something is refused before it starts when there's no room left to keep the copies.
+- An auto-save no longer makes room by letting go of the version being switched to; with no room, the switch is
+  refused before anything changes.
+- **Go back** knows its version in the same write as the switch, is unavailable once that version is deleted, and a
+  switch whose result couldn't be written says so.
+- A device's replacement, picked once on the board, is used every time after without asking again, and a step that
+  only names the replaced device is written too.
+- The auto-save before a switch is said in the switch's own context, so an automation reacting to it can't switch the
+  function back round.
+- `make_version_active`'s dry run splits what the version doesn't have into what would be parked, taken out and
+  deleted, and its answer lists entity IDs for what was parked and deleted.
+- An automation or script of the function turned off in the registry is saved in a version with its config (read
+  from its file); one not loaded just now refuses the save rather than being saved as missing.
+- Putting a snapshot back restores a light's last label, and a function's saved checks that were empty then.
+- A function's device is removed in the way Home Assistant asks now (the old way stops working in Home Assistant
+  2027.8).
+- **Make active:** the list of pieces the version doesn't have could collapse to nothing in a long dialog, leaving its
+  heading with no rows under it.
+- **Make active** listed a YAML piece's differences under "What will change", though YAML pieces are never changed.
+- **Make active** could leave an automation off that the version has on (or on, that it has off) when the automation's
+  config was changed by the same switch: Home Assistant puts a saved automation in the old one's place a moment later,
+  and one turned on in that moment wasn't turned on. The switch now waits for what it saved to be what runs.
+
 ## 0.37.2 (2026-12-19)
 
 ### Fixed

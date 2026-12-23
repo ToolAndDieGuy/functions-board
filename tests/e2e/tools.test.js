@@ -26,12 +26,6 @@ const el = (page, fn, arg) => board(page).evaluate(fn, arg);
 const store = async (page) => (await ws(page, { type: 'functions_board/get' })).data;
 const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b).catch((e) => { throw new Error(m + ' ' + p + ': ' + JSON.stringify(e)); }), [method, p, body]);
 const st = (page, id) => page.evaluate((k) => { const s = document.querySelector('home-assistant').hass.states[k]; return s ? { state: s.state, ctx: s.context && s.context.id, lt: s.attributes.last_triggered } : null; }, id);
-async function setMode(page, mode) {
-  const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
-  const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-  await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode, card: false });
-  await until(() => el(page, (b, m) => b._fbMode === m, mode), 8000);
-}
 const select = (page, key) => el(page, (b, k) => b._select(k), key);
 const lastRun = async (page, item) => {
   const l = await ws(page, { type: 'trace/list', domain: 'automation', item_id: item });
@@ -49,23 +43,8 @@ async function rest(page) {
 // what a case made in Home Assistant (config API paths) goes again after it, also when a check failed half-way
 const cleanup = [];
 
-test('9.2 Organise only: Test is shown, switched off', async ({ browser }) => {
-  const { ctx, page } = await imported(browser);
-  await setMode(page, 'organise');
-  await openFn(page, /garage/i);
-  await select(page, AUTO);
-  const b = await barItem(page, 'test');
-  check('9.2 Organise only: the Test button is there but off', b.count === 1 && b.disabled, b);
-  await el(page, (bb) => bb._select('automation.garage_left_open'));
-  const w = await barItem(page, 'watch');
-  check('9.2 Organise only: Watch triggers still works (it only reads)', w.count === 1 && !w.disabled, w);
-  check('9.2 no errors', page.logs.length === 0, page.logs);
-  await ctx.close();
-});
-
 test('9.2 a helper changes through its own action; the first test asks; each is logged', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await rest(page);
   await openFn(page, /garage/i);
   await select(page, AUTO);
@@ -105,7 +84,6 @@ test('9.2 a helper changes through its own action; the first test asks; each is 
 
 test('9.2 a simulated state sets off the function and stays marked until the device reports', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await rest(page);
   await openFn(page, /garage/i);
   const before = await st(page, START);
@@ -137,7 +115,6 @@ test('9.2 a simulated state sets off the function and stays marked until the dev
 
 test('9.2 an event is fired with the data its trigger expects; kept as a button; undo and redo', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await rest(page);
   const lid = await openFn(page, /garage/i);
   await select(page, 'event:timer.finished');
@@ -179,7 +156,6 @@ test('9.2 an event is fired with the data its trigger expects; kept as a button;
 
 test('9.2 run an automation with and without its conditions; a script with its fields', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await rest(page);
   const lid = await openFn(page, /garage/i);
   const r0 = await lastRun(page, '2002');
@@ -415,7 +391,6 @@ test('4.5 a run in History lights its path, with its trace a click away', async 
 
 test('9.5 a notification: test it, and what it sent lately', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await rest(page);
   const lid = await openFn(page, /garage/i);
   const aid = 'fbnotify' + Date.now();
@@ -451,7 +426,6 @@ test('9.5 a notification: test it, and what it sent lately', async ({ browser })
 
 test('7.5 draw an arrow and remove it: the config ends as it started, and both steps undo', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await rest(page);
   await ws(page, { type: 'frontend/set_user_data', key: 'functions_board_ui', value: null });
   const lid = await openFn(page, /garage/i);
@@ -514,9 +488,8 @@ test('7.5 draw an arrow and remove it: the config ends as it started, and both s
   await ctx.close();
 });
 
-test('7.5 arrows that can\'t be changed from the board say why; Organise only draws nothing', async ({ browser }) => {
+test('7.5 arrows that can\'t be changed from the board say why', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await setMode(page, 'full');
   await openFn(page, /garage/i);
   // an automation without an id (automations_manual.yaml)
   const eid = await el(page, (b) => { const e = b._model.edges.find((x) => x.to === 'automation.garage_restart_timer_when_reopened' && x.role === 'condition'); return e && e.id; });
@@ -531,11 +504,6 @@ test('7.5 arrows that can\'t be changed from the board say why; Organise only dr
     await el(page, (b, id) => b._edgeClick(id, { clientX: 300, clientY: 300 }), src);
     check('7.5 an arrow from a helper\'s own settings can\'t be removed here', await fbq(page, '.edgebar [data-act="arw-remove"]').isDisabled());
   }
-  await setMode(page, 'organise');
-  await openFn(page, /garage/i);
-  await el(page, (b) => b._select('input_boolean.garage_auto_close'));
-  const cn = await barItem(page, 'connect');
-  check('7.5 Organise only: no handle, Connect is off', (await fbq(page, '.lh').isHidden()) && cn.count === 1 && cn.disabled, cn);
   check('7.5 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -702,15 +670,4 @@ pwTest.afterEach(async ({ browser }) => {
   for (const path of cleanup.splice(0)) await api(c.page, 'DELETE', path).catch(() => {});
   await c.ctx.close();
 });
-// leave the test Home Assistant in Organise only, as the other suites expect
-pwTest.afterAll(async ({ browser }) => {
-  try {
-    const s = await session(browser, 'owner');
-    await s.page.goto(BASE + '/'); await ready(s.page);
-    const entries = await ws(s.page, { type: 'config_entries/get', domain: 'functions_board' });
-    const flow = await s.page.evaluate((h) => document.querySelector('home-assistant').hass.callApi('POST', 'config/config_entries/options/flow', { handler: h }), entries[0].entry_id);
-    await s.page.evaluate((id) => document.querySelector('home-assistant').hass.callApi('POST', 'config/config_entries/options/flow/' + id, { mode: 'organise', card: false }), flow.flow_id);
-    await s.ctx.close();
-  } catch (e) { /* best effort */ }
-  done();
-});
+pwTest.afterAll(() => { done(); });

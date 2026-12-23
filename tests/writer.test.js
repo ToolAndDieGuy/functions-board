@@ -17,14 +17,14 @@ function pretendLink(answer = () => ({})) {
 }
 const make = (o = {}) => {
   const link = pretendLink(o.answer), changed = [], before = [];
-  const mode = { full: o.full !== false };
+  const here = { off: o.off || '' };
   const w = new Writer(link, {
     clock: new Clock({ setTimeout: (fn) => { Promise.resolve().then(fn); return 1; }, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {} }),
-    can: (level) => level === 'organise' || mode.full,
+    off: () => here.off,
     changed: (keys) => changed.push(...keys),
     before: o.before || ((what) => { before.push(what.kind); }),
   });
-  return { w, link, changed, before, mode };
+  return { w, link, changed, before, here };
 };
 const refused = async (p) => { try { await p; return null; } catch (e) { return e; } };
 
@@ -49,21 +49,32 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
   const fv = flowValues(schema);
   check('flowValues: nested by section, and flat by name', JSON.stringify(fv.values) === JSON.stringify({ state: '{{ 1 }}', advanced_options: { availability: '{{ true }}' } }) && fv.flat.availability === '{{ true }}' && !('unit' in fv.flat), fv);
 
-  // ---- the mode
+  // ---- the integration turned off or gone (0.38.0rc25): nothing is changed
   {
-    const { w, link, mode } = make({ full: false });
-    await w.registry('entity', 'update', { entity_id: 'light.a', labels: ['x'] });
-    await w.registry('label', 'create', { name: 'Garage' });
-    await w.service('automation', 'turn_off', {}, { entity_id: 'automation.a' });
-    check('Organize only: labels, categories and pausing automations are written', link.calls.length === 3 && link.calls[0].args[0].type === 'config/entity_registry/update', link.calls);
-    const e1 = await refused(w.registry('entity', 'update', { entity_id: 'light.a', name: 'New name' }));
+    const { w, link, before, here } = make({ off: 'It is turned off' });
+    const e1 = await refused(w.registry('entity', 'update', { entity_id: 'light.a', labels: ['x'] }));
     const e2 = await refused(w.saveConfig('automation', '1', {}));
-    const e3 = await refused(w.service('template', 'reload', {}));
+    const e3 = await refused(w.service('automation', 'turn_off', {}, { entity_id: 'automation.a' }));
     const e4 = await refused(w.helper('input_boolean', 'delete', { input_boolean_id: 'x' }));
-    check('... a rename, a config, a reload or a helper is refused, sent nowhere and reported', [e1, e2, e3, e4].every((e) => e && e.code === 'not_allowed') && link.calls.length === 3 && link.reports.length === 4, { calls: link.calls.length, reports: link.reports });
-    mode.full = true;
+    check('with the integration off, every change is refused in its words, sent nowhere and reported', [e1, e2, e3, e4].every((e) => e && e.code === 'not_set_up' && e.message === 'It is turned off') && link.calls.length === 0 && before.length === 0 && link.reports.length === 4, { calls: link.calls.length, reports: link.reports });
+    here.off = '';
     await w.saveConfig('automation', '1', { alias: 'a' });
-    check('Full manager: it goes', link.calls.length === 4 && link.calls[3].args[0] === 'POST' && link.calls[3].args[1] === 'config/automation/config/1', link.calls[3]);
+    check('... and on again, it goes', link.calls.length === 1 && link.calls[0].args[0] === 'POST' && link.calls[0].args[1] === 'config/automation/config/1', link.calls);
+  }
+
+  // ---- the integration's engine (0.38.0): what it changes when the board asks goes through the gateway
+  check('0.38.0 the engine\'s commands that change Home Assistant are changes; its reads and the versions it keeps are not', W({ ws: { type: 'functions_board/version_apply' } }) && W({ ws: { type: 'functions_board/parked_back' } })
+    && W({ ws: { type: 'functions_board/parked_delete' } }) && W({ ws: { type: 'functions_board/kept_restore' } }) && !W({ ws: { type: 'functions_board/version_plan' } }) && !W({ ws: { type: 'functions_board/version_save' } })
+    && !W({ ws: { type: 'functions_board/version_now' } }) && !W({ ws: { type: 'functions_board/kept' } }), null);
+  check('0.38.0 putting a snapshot back and deleting an item are changes; planning and looking again are not', W({ ws: { type: 'functions_board/snapshot_apply' } }) && W({ ws: { type: 'functions_board/item_delete' } }) && !W({ ws: { type: 'functions_board/snapshot_plan' } }) && !W({ ws: { type: 'functions_board/snapshot_check' } }), null);
+  {
+    const order = [];
+    const { w, link, changed } = make({ before: (what) => { order.push('before ' + what.kind); } });
+    await w.engine('functions_board/version_apply', { label: 'garage', version_id: 'v', sig: 's' });
+    check('0.38.0 the engine: the hook before, then it is asked; configs and registries held made stale; in the log', order.join() === 'before engine.version_apply' && !!link.calls[0] && link.calls[0].args[0].sig === 's'
+      && changed.includes('cfg:') && changed.includes('reg') && w.log.slice(-1)[0].kind === 'engine.version_apply' && w.log.slice(-1)[0].ok === true, { order, changed, log: w.log });
+    const e3 = await refused(w.engine('functions_board/version_save', { label: 'garage', name: 'x' }));
+    check('0.38.0 only the engine\'s own changes are asked this way', e3 && e3.code === 'invalid' && link.calls.length === 1, e3);
   }
 
   // ---- before, after, the log
@@ -126,14 +137,14 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const none = await w.find((x) => x.unique_id === 'never', 500);
     check('... and gives up after its time', none === null, none);
   }
-  // ---- before a batch (0.22.2): the mode and the hook once, nothing sent
+  // ---- before a batch (0.22.2): may it be made, and the hook, once, nothing sent
   {
-    const { w, link, before, mode } = make();
+    const { w, link, before, here } = make();
     await w.ready('replace');
     check('ready: the hook before a write runs, and nothing is sent', before.join() === 'replace' && link.calls.length === 0, { before, calls: link.calls });
-    mode.full = false;
+    here.off = 'off';
     const e = await refused(w.ready('replace'));
-    check('ready: in Organize only, a batch of Full manager writes is refused before it starts', e && e.code === 'not_allowed' && before.length === 1, e && e.code);
+    check('ready: with the integration off, a batch is refused before it starts', e && e.code === 'not_set_up' && before.length === 1, e && e.code);
   }
   {
     const { w } = make({ before: () => { throw Object.assign(new Error('no snapshot'), { code: 'no_snapshot' }); } });
@@ -145,7 +156,6 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const events = [];
     const link = pretendLink((kind, [m, p]) => { if (p === 'config/automation/config/bad') throw new Error('denied'); return { result: 'ok' }; });
     const w = new Writer(link, {
-      can: () => true,
       onWrite: (phase, what) => events.push(`${phase}:${what.kind}:${what.dom}:${what.id}:${what.cfg ? what.cfg.alias : ''}`),
     });
     await w.saveConfig('automation', 'a1', { alias: 'First' });
@@ -153,16 +163,16 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     check('0.23.0 onWrite: start and ok on saveConfig (with dom, id, cfg), and fail when refused by HA',
       events.join(' | ') === 'start:automation.save:automation:a1:First | ok:automation.save:automation:a1:First | start:automation.save:automation:bad:Bad | fail:automation.save:automation:bad:Bad', events);
   }
-  // ---- (0.23.1, A04) the mode is checked again after the hook before a write (a snapshot takes seconds)
+  // ---- (0.23.1, A04) whether it may be made is checked again after the hook before a write (a snapshot takes seconds)
   {
-    const mode = { full: true };
+    let off = '';
     const link = pretendLink();
     const w = new Writer(link, {
       clock: new Clock({ setTimeout: (fn) => { Promise.resolve().then(fn); return 1; }, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {} }),
-      can: (level) => level === 'organise' || mode.full, changed: () => {},
-      before: async () => { mode.full = false; },
+      off: () => off, changed: () => {},
+      before: async () => { off = 'off'; },
     });
     const e = await refused(w.saveConfig('script', 'x', { alias: 'x' }));
-    check('a write whose mode changed to Organize only while the hook waited is refused, and not sent', e && e.code === 'not_allowed' && link.calls.length === 0, { e: e && e.code, calls: link.calls });
+    check('a write is refused, and not sent, when the integration was turned off while the hook waited', e && e.code === 'not_set_up' && link.calls.length === 0, { e: e && e.code, calls: link.calls });
   }
 })();

@@ -83,3 +83,19 @@ check('a template\'s mark changes with its text, and not with the same text', tp
   const old = notTrue([Object.assign({}, a, { last: NOW - 9 * DAY })], { [a.key]: { level: 'week', sig: 's1' } }, NOW, []);
   check('N16 ... one kept before dismissals had a time stands as before', old.dismissed.length === 1);
 }
+
+// ---- 0.38.0rc20: an automation turned off and on again (a function paused and resumed) starts no clock again; the
+// stretch it was off counts as unwatched for it
+{
+  const trig = (o) => it(Object.assign({ key: 'trigger|automation.x', last: NOW - 9 * DAY, recorded: true }, o));
+  check('0.38.0rc20 off for an hour yesterday: still not true in a week (Resume restarted its clock, and it was never listed)', notTrueLevel(trig({ offs: [[NOW - DAY, NOW - DAY + 3600000]] }), NOW, []) === 'week');
+  check('0.38.0rc20 ... off for three of the seven days: no claim', notTrueLevel(trig({ offs: [[NOW - 5 * DAY, NOW - 2 * DAY]] }), NOW, []) === null);
+  check('0.38.0rc20 ... off now, since last night: no claim on the month either once it adds up', notTrueLevel(trig({ last: NOW - 40 * DAY, offs: [[NOW - 6 * DAY, NOW]] }), NOW, []) === null);
+}
+
+// 0.38.0rc21: a template trigger inside a group is one of the automation's triggers
+{
+  const { templateTriggers: tt } = require('./lib/board-lib');
+  const r = tt({ triggers: [{ triggers: [{ trigger: 'template', value_template: '{{ true }}' }] }] });
+  check('0.38.0rc21 a template trigger inside a group is found', r.templates.join() === '{{ true }}' && r.only === true, r);
+}

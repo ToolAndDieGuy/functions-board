@@ -117,7 +117,7 @@ const closeAll = (page) => el(page, (b) => { if (b._closeMenu) b._closeMenu(); i
 const made = async (page) => (await page.evaluate(() => window.__xss)).map((h) => `${where[+h.tag.slice(4)] || h.tag} in ${h.path.slice(0, 120)}`);
 async function hostileBoard(browser) {
   const { FakeHA } = require('./fake-ha');
-  current.fake = new FakeHA({ mode: 'full' }); current.all.push(current.fake);
+  current.fake = new FakeHA(); current.all.push(current.fake);
   hostile(current.fake);
   const { page, ctx } = await freshBoard(browser, { reset: false, viewport: { width: 1400, height: 880 }, init: INIT });
   page.allowFail = [/./];

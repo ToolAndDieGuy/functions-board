@@ -256,7 +256,7 @@ for (const [name, cfgs, want] of phase2) { const got = loops(cfgs); check(name, 
   check('layout: frame id with a quote dropped', L.frames.length === 1 && L.frames[0].id === 'ok_1', L.frames);
   check('layout: numbers forced', L.frames[0].x === 5 && L.frames[0].w === 540 && L.frames[0].h === 120 && L.nodes['light.x'].x === 12 && L.nodes['light.x'].y === 0, L);
   check('layout: note ids checked, text kept as text', L.notes.length === 1 && L.notes[0].text === '7', L.notes);
-  check('layout: paused list keeps entity ids only', JSON.stringify(L.paused) === '["automation.a"]', L.paused);
+  check('0.38.0rc11 layout: a pause an older board kept in it is let go (the integration keeps it)', !('paused' in L), L.paused);
   check('layout: unknown keys kept for newer versions', L.extra && L.extra.kept === true);
   check('layout: garbage in gives an empty layout', JSON.stringify(cleanLayout('x').nodes) === '{}' && cleanLayout(null).frames.length === 0);
   check('esc covers quotes', esc('a"b\'c<d>&') === 'a&quot;b&#39;c&lt;d&gt;&amp;');
@@ -534,4 +534,20 @@ for (const [name, cfgs, want] of phase2) { const got = loops(cfgs); check(name, 
   check('0.30.0 ... a variables step inside a branch is a table too', step['switch.unit_b'] === 'vars' && step['sun.sun'] === '-', step);
   const auto = via({ trigger_variables: { who: 'person.sam' }, variables: { lamp: 'light.hall' }, triggers: [{ trigger: 'state', entity_id: 'binary_sensor.door' }], actions: [{ action: 'light.turn_on', target: { entity_id: '{{ lamp }}' } }] }, false);
   check('0.30.0 ... an automation\'s variables and trigger_variables are tables; its trigger is not', auto['person.sam'] === 'vars' && auto['light.hall'] === 'vars' && auto['binary_sensor.door'] === '-', auto);
+}
+
+// ---- 0.38.0rc20 (an outside audit): the older spellings of an action, and what the arrow editor finds and takes out
+{
+  const old = analyze({ triggers: [], actions: [{ service_template: "{{ 'light.turn_on' }}", data_template: { entity_id: 'light.old_way', brightness: "{{ states('sensor.lux') | int }}" } },
+    { service: 'light.turn_off', data_template: { entity_id: 'light.other' } }] }, false, (x) => x).refs.map((r) => r.ref);
+  check('0.38.0rc20 what data_template names is on the board (a templated action\'s, and a plain one\'s)', ['light.old_way', 'sensor.lux', 'light.other'].every((x) => old.includes(x)), old);
+  const cfg = { triggers: [], conditions: [{ or: [{ condition: 'state', entity_id: 'light.x', state: 'on' }] }], actions: [
+    { action: 'light.turn_on', entity_id: 'light.x', target: { entity_id: 'light.x' } },
+    { wait_for_trigger: [{ trigger: 'state', entity_id: 'light.x', to: 'off' }] },
+    { action: 'light.turn_off', target: { entity_id: ['light.x', 'light.y'] } }] };
+  const refs = refsTo(cfg, false, 'light.x'), at = refs.map((r) => r.path.join('.') + ':' + r.mode);
+  check('0.38.0rc20 the arrow editor finds a shorthand or and a wait\'s trigger, and a step naming the thing twice once', at.join() === 'conditions.0.or.0:node,actions.0:node,actions.1.wait_for_trigger.0:node,actions.2:drop', at);
+  const left = dropRefs(cfg, refs);
+  check('0.38.0rc20 ... taken out: the step that aimed only at it goes whole (it was left aiming at nothing), the other keeps its other target',
+    left.actions.length === 2 && left.actions[1].target.entity_id === 'light.y' && !JSON.stringify(left).includes('light.x'), left);
 }

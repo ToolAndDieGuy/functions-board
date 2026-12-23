@@ -84,13 +84,32 @@ export function settingHelper(plan, v, name) {
 // written as Home Assistant's editor writes one (a duration as HH:MM:SS)
 export function settingFixed(set, state) {
   const ok = state != null && state !== '' && state !== 'unknown' && state !== 'unavailable';
-  if (set.as === 'time') return ok && /^\d{1,2}:\d{2}(:\d{2})?$/.test(state) ? settingValue(set, state) : null;
+  // (0.38.0rc20) a helper with a date too: its time of day is what a time trigger or condition can be fixed to
+  if (set.as === 'time') { const t = ok && /^(?:\d{4}-\d\d-\d\d[ T])?(\d{1,2}:\d{2}(:\d{2})?)$/.exec(state); return t ? settingValue(set, t[1]) : null; }
   const n = ok && Number.isFinite(+state) ? +state : set.fb;
   if (n == null || !Number.isFinite(n)) return null;
   if (set.as === 'min') return durLike(Math.round(n * 60000) / 1000, '00:00:00');
   if (set.as === 's') return durLike(Math.round(n * 1000) / 1000, '00:00:00');
   if (set.as === 'int') return Math.round(n);
   return n;
+}
+// (0.38.0rc20) an input_datetime's control and value, by what the helper holds (its state's attributes has_date and
+// has_time): a time of day, a date, or both. Every one was shown as a time of day: one with a date showed blank and
+// couldn't be set (Home Assistant refuses a time alone for it).
+// dtInput(state) → { type: 'time' | 'date' | 'datetime-local', value } for the field; dtValue(type, v) → the value as
+// Home Assistant keeps it ('07:30:00', '2026-01-31', '2026-01-31 07:30:00')
+export function dtInput(st) {
+  const a = (st && st.attributes) || {}, s = st && typeof st.state === 'string' && !/^(unknown|unavailable)$/.test(st.state) ? st.state : '';
+  if (a.has_date && a.has_time !== false) return { type: 'datetime-local', value: s.replace(' ', 'T') };
+  if (a.has_date) return { type: 'date', value: s };
+  return { type: 'time', value: s };
+}
+export function dtValue(type, v) {
+  const s = String(v == null ? '' : v).trim();
+  if (type === 'date') return s;
+  const secs = (t) => (/^\d{1,2}:\d{2}$/.test(t) ? t + ':00' : t);
+  if (type === 'datetime-local') { const m = /^(\d{4}-\d\d-\d\d)[T ](.+)$/.exec(s); return m ? m[1] + ' ' + secs(m[2]) : s; }
+  return secs(s);
 }
 // a helper's object id from its name, as Home Assistant makes it (for the sandbox's preview, before it exists)
 export function settingSlug(name) {

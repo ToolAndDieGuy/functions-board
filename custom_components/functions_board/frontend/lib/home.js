@@ -1,31 +1,20 @@
-// The Home page's rules (0.37.0), as pure functions: what one tag a function's card wears, and the order of the cards.
+// The Home page's rules (0.37.0), as pure functions: what one tag a function's card wears, and the order of the cards
+// (0.38.0: the person's choice, one of HOME_SORTS or an order of their own, kept by BoardSync).
 //
 // A card: { label, name, probs: { e, w } | null (Problems' counts: errors, worth a look), checkBad: n (saved checks
-// that failed or couldn't tell in the last Check every function), paused: bool, ran: ms | null (its newest run) }.
+// that failed or couldn't tell in the last Check every function), paused: bool, ran: ms | null (its newest run),
+// size: n (its pieces and devices), changed: ms | null (last edited, or a version made active), areas: [names] }.
 //
 // homeTag(card) -> 'problem' | 'check' | 'paused' | 'off' | null. One tag at most, the most pressing: something
 // broken, then a check that didn't pass, then paused, then some of its automations off (card.off of card.autos).
 // "Worth a look" alone is no tag: Problems says it on the function's own page.
-// homeOrder(cards) -> a sorted copy: by that same urgency (the count of automations off is a fact, not something
-// pressing, and moves no card), then the newest run first (never run last), then by name.
+// homeOrder(cards, by, order) -> a sorted copy: by one of HOME_SORTS, or by `order` (a list of label ids; what it
+// doesn't have comes after, by name). What is alike is by name.
 import { P, T } from './i18n.js';
 
-export const HOME_TAGS = ['problem', 'check', 'paused', 'off'];
-
-// A function is paused while the board's own Pause is in effect: it turned automations off (list: the ones it turned
-// off, as the layout keeps them) and they are all still off. Automations someone has off on purpose are not a pause,
-// and once one the Pause turned off is on again the function is running, whatever the others do: Resume is still
-// offered for those, but the function isn't called paused.
-// (0.37.2, N46) isOn(id): true, false, or null when it is neither on nor off (unavailable, unknown, gone): such a one
-// says nothing either way and is left out.
-export function homePaused(list, isOn) {
-  const known = Array.isArray(list) ? list.filter((id) => isOn(id) != null) : [];
-  return known.length > 0 && known.every((id) => isOn(id) === false);
-}
-
 // How many of a function's automations are off: { n, off }. It is a fact, not a judgment: they may be off on purpose
-// (a seasonal one) or left off by mistake (after trying something), and the card says the count either way. The
-// board's own Pause in effect is said as Paused instead (homePaused), since Resume is what undoes it.
+// (a seasonal one) or left off by mistake (after trying something), and the card says the count either way. A
+// function that is paused is said as Paused instead, since Resume is what undoes it.
 // (0.37.2, N46) one neither on nor off (isOn null: unavailable, unknown) isn't counted as off: it is left out of n and
 // counted apart, as na.
 export function homeOff(autos, isOn) {
@@ -52,26 +41,26 @@ export function snapOn(snap, liveOf) {
   });
   return Object.keys(out).length ? out : null;
 }
-// (0.37.0) Where a function's automations stand against what is defined for them. A defined arrangement is: all on;
-// the board's own Pause (what it turned off, all still off); or the one a saved version kept.
-// Anything else is "partly": some off, in no arrangement anyone defined, with nothing for Resume to mean.
+// (0.37.0) Where a function's automations stand against what is defined for them: paused (the function has a hold: one
+// fact, kept by the integration, pause.py; 0.38.0rc11), all on, or as a saved version has them. Anything else is
+// "partly": some off, in no arrangement anyone defined. The same rule as the Status entity's (entities.py status_of):
+// tests/shared/status.json holds both to one table.
 //   now: { id: on? } for the automations Home Assistant has a state for (null: neither on nor off, as unavailable;
 //     (0.37.2, N46) left out of on and off, and counted as na)
-//   paused: the ids the board's Pause turned off (still remembered), or null
+//   pause: the function's pause as the integration tells it, { paused, waiting: [ids that come on at its end] }, or null
 //   ref: a saved version's { id: on? } (snapOn), or null
 // (0.37.2, N04) "saved" needs every automation off to be one the version has, off: one it doesn't know (added since)
 // being off is no arrangement it defined.
 // → { state: 'on' | 'paused' | 'saved' | 'partly', n, on, off, na,
-//     back: the ones Pause turned off that are still off, toRef: { on: [...], off: [...] } to be as the version, or null }
-export function onState(now, paused, ref) {
+//     back: the ones its Resume turns on, toRef: { on: [...], off: [...] } to be as the version, or null }
+export function onState(now, pause, ref) {
   const all = Object.keys(now || {}), ids = all.filter((k) => now[k] === true || now[k] === false);
-  const off = ids.filter((k) => !now[k]), on = ids.length - off.length;
-  const back = (Array.isArray(paused) ? paused : []).filter((k) => now && now[k] === false);
+  const off = ids.filter((k) => !now[k]), on = ids.length - off.length, held = !!(pause && pause.paused);
+  const back = held ? (pause.waiting || []).filter((k) => now && now[k] === false) : [];
   const shared = ref ? ids.filter((k) => k in ref) : [];
   const toRef = shared.length ? { on: shared.filter((k) => ref[k] && !now[k]), off: shared.filter((k) => !ref[k] && now[k]) } : null;
   const asRef = !!toRef && !toRef.on.length && !toRef.off.length && off.every((k) => k in ref);
-  // paused as the Home card says it (homePaused): everything Pause turned off is still off
-  const state = !off.length ? 'on' : back.length && back.length === paused.filter((k) => ids.includes(k)).length ? 'paused' : asRef ? 'saved' : 'partly';
+  const state = held ? 'paused' : !off.length ? 'on' : asRef ? 'saved' : 'partly';
   // (0.37.3, N04) and how many are new since the version (it doesn't have them): as saved, the membership changed
   return { state, n: ids.length, on, off: off.length, na: all.length - ids.length, back, toRef, added: ref ? ids.filter((k) => !(k in ref)).length : 0 };
 }
@@ -84,8 +73,63 @@ export function homeTag(c) {
   return null;
 }
 
-export function homeOrder(cards) {
-  const rank = (c) => { const t = homeTag(c); return t && t !== 'off' ? HOME_TAGS.indexOf(t) : HOME_TAGS.length; };
-  const ran = (c) => (typeof c.ran === 'number' && isFinite(c.ran) ? c.ran : -Infinity);
-  return (cards || []).slice().sort((a, b) => rank(a) - rank(b) || ran(b) - ran(a) || String(a.name || '').localeCompare(String(b.name || '')) || String(a.label).localeCompare(String(b.label)));
+// A to Z (the start), problems (most first), area, size (biggest first), recently ran, recently changed
+export const HOME_SORTS = ['name', 'prob', 'area', 'size', 'ran', 'changed'];
+export const ORDERS_MAX = 10;
+
+const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }) || String(a.label).localeCompare(String(b.label));
+const num = (v) => (typeof v === 'number' && isFinite(v) ? v : -Infinity);
+const down = (f) => (a, b) => { const x = f(a), y = f(b); return x === y ? 0 : y > x ? 1 : -1; };
+const SORTS = {
+  name: () => 0,
+  // errors first, then what is worth a look, then checks that didn't pass
+  prob: (a, b) => down((c) => (c.probs ? c.probs.e : 0))(a, b) || down((c) => (c.probs ? c.probs.w : 0))(a, b) || down((c) => c.checkBad || 0)(a, b),
+  area: (a, b) => { const x = (a.areas || [])[0], y = (b.areas || [])[0]; return x == null || y == null ? (x == null) - (y == null) : x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' }); },
+  size: down((c) => num(c.size)),
+  ran: down((c) => num(c.ran)),
+  changed: down((c) => num(c.changed)),
+};
+export function homeOrder(cards, by, order) {
+  const list = (cards || []).slice();
+  if (Array.isArray(order)) {
+    const at = new Map(order.map((l, i) => [l, i])), of = (c) => (at.has(c.label) ? at.get(c.label) : Infinity);
+    return list.sort((a, b) => (of(a) === of(b) ? 0 : of(a) - of(b)) || byName(a, b));
+  }
+  const f = SORTS[by] || SORTS.name;
+  return list.sort((a, b) => f(a, b) || byName(a, b));
+}
+// ... in groups, for the order that has any: by area, each under its first area's name, those with none last (area: null)
+export function homeGroups(cards, by) {
+  if (by !== 'area') return [{ area: undefined, cards }];
+  const out = [];
+  cards.forEach((c) => { const area = (c.areas || [])[0] || null, last = out[out.length - 1]; if (last && last.area === area) last.cards.push(c); else out.push({ area, cards: [c] }); });
+  return out;
+}
+
+// What a person chose, as kept: { sort: one of HOME_SORTS or an order's id, orders: [{ id, name, order: [label ids] }] },
+// made sound whatever was stored. An order that is gone leaves A to Z.
+export function cleanHomeView(v) {
+  const src = v && typeof v === 'object' ? v : {}, seen = new Set(), orders = [];
+  (Array.isArray(src.orders) ? src.orders : []).forEach((o) => {
+    if (!o || typeof o !== 'object' || !/^o[a-z0-9]{1,20}$/.test(String(o.id)) || seen.has(o.id) || orders.length >= ORDERS_MAX) return;
+    seen.add(o.id);
+    orders.push({ id: o.id, name: String(o.name == null ? '' : o.name).trim().slice(0, 40) || T('home_custom'), order: [...new Set((Array.isArray(o.order) ? o.order : []).filter((l) => typeof l === 'string' && l))].slice(0, 1000) });
+  });
+  return { sort: HOME_SORTS.includes(src.sort) || seen.has(src.sort) ? src.sort : 'name', orders };
+}
+// the order showing, or null when it is one of HOME_SORTS
+export function homeCustom(view) { return view.orders.find((o) => o.id === view.sort) || null; }
+// an order saved (over the one with its id, or a new one) and shown. A new one over ORDERS_MAX isn't: null
+export function homeOrderSave(view, o) {
+  const v = cleanHomeView(view), i = v.orders.findIndex((x) => x.id === o.id);
+  if (i < 0 && v.orders.length >= ORDERS_MAX) return null;
+  if (i < 0) v.orders.push(o); else v.orders[i] = o;
+  return cleanHomeView({ sort: o.id, orders: v.orders });
+}
+export function homeOrderDrop(view, id) { return cleanHomeView({ sort: view.sort === id ? 'name' : view.sort, orders: view.orders.filter((o) => o.id !== id) }); }
+// a name for a new one: "Custom", then "Custom 2" and on
+export function homeOrderName(view) {
+  const has = new Set(view.orders.map((o) => o.name.toLowerCase())), first = T('home_custom');
+  if (!has.has(first.toLowerCase())) return first;
+  for (let n = 2; ; n++) { const s = T('home_custom_n', { n }); if (!has.has(s.toLowerCase())) return s; }
 }

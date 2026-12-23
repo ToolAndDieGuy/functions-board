@@ -181,17 +181,6 @@ export function replaceInLayout(layout, entityMap, deviceMap) {
     out.keep = nextKeep;
   }
 
-  if (Array.isArray(out.paused)) {
-    const nextPaused = [], seenPaused = new Set();
-    out.paused.forEach((k) => {
-      const nk = em[k] || k;
-      if (nk !== k) changed = true;
-      if (!seenPaused.has(nk)) { seenPaused.add(nk); nextPaused.push(nk); }
-      else changed = true;
-    });
-    out.paused = nextPaused;
-  }
-
   if (out.builders && typeof out.builders === 'object') {
     const nextBuilders = {};
     Object.entries(out.builders).forEach(([k, spec]) => {
@@ -275,6 +264,9 @@ function sortDeep(x) {
   return x;
 }
 
+// the steps of a saved check whose id names an entity
+const STEP_ENTITY = new Set(['set', 'calendar', 'behave', 'run']);
+
 // Remap saved sandbox checks (start states, items, steps, and expectations).
 export function replaceInChecks(checks, entityMap, deviceMap) {
   if (!Array.isArray(checks) || !checks.length) return { checks, changed: false };
@@ -331,8 +323,15 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
     if (Array.isArray(copy.steps)) {
       copy.steps = copy.steps.map((s) => {
         if (!s || typeof s !== 'object') return s;
-        if (s.id && em[s.id]) { s.id = em[s.id]; changed = true; }
+        // (rc21) only where a step's id is an entity's: a webhook's id (or a Z-Wave value's) that reads like the old
+        // entity's is its own and stays
+        if (STEP_ENTITY.has(s.op) && s.id && em[s.id]) { s.id = em[s.id]; changed = true; }
         if (s.dev && dm[s.dev]) { s.dev = dm[s.dev]; changed = true; }
+        // ... and a set step's attributes are read as a starting state's are
+        if (s.attrs && typeof s.attrs === 'object') {
+          const ar = replaceInConfig({ _: s.attrs }, em, dm);
+          if (ar.changed) { s.attrs = ar.config._; changed = true; }
+        }
         if (s.op === 'press' && typeof s.key === 'string' && s.key) {
           try {
             const po = JSON.parse(s.key);
@@ -363,6 +362,8 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
         return x;
       });
     }
+    // (rc21) a recorded answer is its run's: left under the old script's id, the replay no longer found it
+    if (Array.isArray(copy.answers)) copy.answers.forEach((x) => { if (x && typeof x === 'object' && typeof x.key === 'string' && em[x.key]) { x.key = em[x.key]; changed = true; } });
     return copy;
   });
   return { checks: next, changed, conflicts };

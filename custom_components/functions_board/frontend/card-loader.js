@@ -5,7 +5,7 @@ const BOARD_URL = './functions-board.js';
 const HOST_STYLE = '<style>:host{display:block}</style>';
 const PROPS = ['panel', 'narrow', 'route', 'isPanel', 'layout'];
 
-let loading = null;
+let loading = null, fails = 0, retryAt = 0;
 const waiters = new Set();
 
 function mountReal(el) {
@@ -23,12 +23,14 @@ function mountReal(el) {
 function ensureBoard(el) {
   if (customElements.get('functions-board-app')) { mountReal(el); return; }
   waiters.add(el);
-  if (!loading) {
-    loading = import(BOARD_URL).catch((err) => {
-      loading = null;
-      console.error('Functions Board: failed to load board modules', err);
-    });
-  }
+  // (rc20) a failed load: again later, not at every state
+  if (loading || Date.now() < retryAt) return;
+  loading = import(BOARD_URL).then(() => { fails = 0; }, (err) => {
+    loading = null;
+    retryAt = Date.now() + Math.min(60000, 1000 * 2 ** ++fails);
+    console.error('Functions Board: failed to load', err);
+    waiters.forEach((w) => { if (!w._inner) w.shadowRoot.innerHTML = HOST_STYLE + '<div class="loadfail" style="padding:16px">Functions Board didn\u2019t load. Trying again.</div>'; });
+  });
 }
 
 if (!customElements.get('functions-board')) {

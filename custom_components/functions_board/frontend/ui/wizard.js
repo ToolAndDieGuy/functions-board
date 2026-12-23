@@ -456,7 +456,7 @@ export const wizardPart = {
       if (keep && base.src && !fixed(base.src.by) && !fixed(keep.by)) base.src = keep;
       if (keep && !base.src && !fixed(keep.by)) base.src = keep;
       if (keep && base.src && base.src.by === 'entity' && keep.by === 'entity') base.src = keep;
-      if (!base.src) base.src = { by: 'label', id: (this._labels[0] && this._labels[0].label_id) || '' };
+      if (!base.src) base.src = { by: 'label', id: (this._labelMap.has(this._data.ui.current) && this._data.ui.current) || (this._labels[0] && this._labels[0].label_id) || '' };
       tw.goal = id;
       tw.goalOpen = false;
       tw.offText = null;
@@ -534,7 +534,7 @@ export const wizardPart = {
       if (save) save.querySelector('span').textContent = yamlOnly ? (tw.yamlEdit ? T('tw_reload_check') : T('tw_reload_find')) : toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
       const lacks = ready && !toAuto && !yamlOnly && this._twHelper(made).missing.length > 0;
       // the one primary is off with its reason (0.21.0)
-      const reason = !this._full() ? T('full_manager_only_switch_it') : !ready ? T('tw_why_make') : tw.busy ? T('tw_why_busy') : lacks ? T('tw_why_lacks')
+      const reason = !ready ? (tw.mode === 'custom' ? T('tw_why_write') : T('tw_why_make')) : tw.busy ? T('tw_why_busy') : lacks ? T('tw_why_lacks')
         : toAuto && !tw.auto ? T('tw_why_auto') : toAuto && tw.autoErr ? T('tw_why_auto_err') : toAuto && this._twAs() === 'replace' && !(tw.place >= 0) ? T('tw_why_place') : '';
       if (save) save.disabled = !!reason;
       const why = m.querySelector('#fbdlgwhy');
@@ -1379,7 +1379,7 @@ export const wizardPart = {
       tw.all = all || tw.members;
       this._twDraw();
       const k = this._twKind(), made2 = this._twMade();
-      if (made2 && this._full() && !this._twIsYaml(made2) && !(TPL_KINDS[k] && TPL_KINDS[k].noPreview)) this._twPreview(made2);
+      if (made2 && !this._twIsYaml(made2) && !(TPL_KINDS[k] && TPL_KINDS[k].noPreview)) this._twPreview(made2);
       else if (tw.pflow || tw.punsub || tw.preview || tw.plock) { tw.preview = null; this._twDraw(); this._twPreviewStop(false, tw); }
     },
 
@@ -1959,14 +1959,16 @@ export const wizardPart = {
     },
     async _twSave() {
       const tw = this._tsw, made = this._twMade(), m = this._$.page;
-      if (!tw || !made || !this._full() || tw.busy) return;
+      if (!tw || !made || tw.busy) return;
       this._clock.cancel('tw-run');
       tw.busy = true;
       this._twDraw();
+      // (0.38.0rc24) what is saved is read before the first wait: read after it, a studio opened meanwhile was the
+      // one saved (its helper, under its name), the one whose Save was pressed never
+      const helper = this._twHelper(made);
       await this._twPreviewStop(false, tw);
       if (this._twIsYaml(made)) { tw.busy = false; await this._twReloadFind(); return; }
       if (tw.dest === 'automation') { tw.busy = false; await this._twToAuto(); return; }
-      const helper = this._twHelper();
       const name = helper.flow.name, domain = helper.domain, wanted = helper.flow;
       const label = tw.fn || null;
       // (0.37.1, N29) made before the work, so whatever it wrote before something stopped it is still an undo step
@@ -2026,7 +2028,7 @@ export const wizardPart = {
           const nowSpec = made.spec ? { kind: 'blocks', spec: made.spec } : prevSpec;
           this._keep(rec, { label, text: T('ts_step_edit', { name }), onUndo: () => { setSpec(prevSpec); this._store.changed('reg'); }, onRedo: () => { setSpec(nowSpec); this._store.changed('reg'); } });
         }
-        this._toast(late ? T('tw_late', { name }) : madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(late ? T('tw_late', { name }) : madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: this._undoLast() }]);
       } catch (e) {
         this._keep(rec, { label, text: tw.entryId ? T('ts_step_edit', { name }) : T('ts_step_new', { name }), onUndo: () => { this._store.changed('reg'); }, onRedo: () => { this._store.changed('reg'); } });
         tw.busy = false;
@@ -2089,7 +2091,7 @@ export const wizardPart = {
         this._store.changed('cfg:');
         this._twDone(tw, label);
         const said = { condition: T('tw_added_condition', { name: autoName }), trigger: T('tw_added_trigger', { name: autoName }), wait: T('tw_added_wait', { name: autoName }), variable: T('tw_added_variable', { name: autoName, v: where.name }), replace: T('tw_added_replace', { name: autoName }) }[as];
-        this._toast(said, [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(said, [{ text: T('undo'), fn: this._undoLast() }]);
       } catch (e) {
         tw.busy = false;
         tw.err = e && e.code === 'stale' ? T('chg_stale', { name: this._nameOf(key) }) : T('tw_auto_not_saved', { name: this._nameOf(key), e: errText(e) });

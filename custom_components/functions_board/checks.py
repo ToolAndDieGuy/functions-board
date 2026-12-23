@@ -194,6 +194,31 @@ class Checks:
         self._save()
         return None
 
+    def replace(self, by_label: dict[str, Any]) -> tuple[list[str], str | None]:
+        """(rc13, an audit: M06) Every function's checks replaced at once (a snapshot put back): all of them, or none
+        with why not. One at a time, two big lists trading places were for a moment too much together, and what came
+        before the one refused was already changed. → (the functions changed, why not)"""
+        want: dict[str, list[dict[str, Any]]] = {}
+        for label, checks in by_label.items():
+            cleaned = clean_checks(checks, False)
+            if cleaned is None:
+                return [], "invalid_format"
+            try:
+                if len(json_bytes(cleaned)) > MAX_CHECKS_FN_BYTES:
+                    return [], "too_large"
+            except (TypeError, ValueError, RecursionError):
+                return [], "invalid_format"
+            if cleaned:
+                want[label] = cleaned
+        if sum(len(json_bytes(v)) for v in want.values()) > MAX_CHECKS_BYTES:
+            return [], "full"
+        diff = sorted(label for label in {*self.by_label, *want} if self.by_label.get(label) != want.get(label))
+        if diff:
+            self.by_label = want
+            self.revs = {**self.revs, **{label: self.rev(label) + 1 for label in diff}}
+            self._save()
+        return diff, None
+
     async def async_migrate_from_layouts(self, layouts: Any) -> bool:
         """Move any legacy layout.checks into this store and strip them from layouts.
 
@@ -206,6 +231,10 @@ class Checks:
             return False
         moved: list[str] = []
         changed: set[str] = set()
+        async with self.store.lock:
+            return await self._migrate(layouts, moved, changed)
+
+    async def _migrate(self, layouts: dict[str, Any], moved: list[str], changed: set[str]) -> bool:
         revs0 = dict(self.revs)
         by_label = dict(self.by_label)
         invalid = {k: list(v) for k, v in self.invalid.items()}
@@ -255,6 +284,9 @@ class Checks:
         self.by_label, self.revs, self.invalid = by_label, revs, invalid
         if later:
             self._save()
+        # (rc13, an audit: M10) a function whose checks a board saved meanwhile: that list hasn't the layout's, so they stay
+        # in the layout for the next time
         for label in moved:
-            layouts[label].pop("checks", None)
+            if label not in later:
+                layouts[label].pop("checks", None)
         return True

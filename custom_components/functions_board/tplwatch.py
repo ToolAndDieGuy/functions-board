@@ -13,8 +13,12 @@ in a week" from it on day one; this keeps the same two facts for good, so it can
   went off a week ago isn't "not true in a month";
 - a heartbeat (`beat`, every hour) and the stretches nobody was listening (`gaps`: Home Assistant down, or the
   integration not set up), so a quiet that wasn't watched is never counted as watched;
-- the template's mark the board last saw (`sig`) and when its clock restarted (`reset`): a template edited, or an
-  automation turned back on, starts again rather than inheriting months of quiet;
+- the template's mark the board last saw (`sig`) and when its clock restarted (`reset`): a template edited starts
+  again rather than inheriting months of quiet;
+- (0.38.0rc20) the stretches each automation was turned off (`offs`, and `off_at` while it is): nobody was listening
+  for its triggers then, so they count as unwatched for it, as a gap does for everything. Until rc20 turning one back
+  on restarted its clock, which was right for one off for months and wrong once Pause and Resume became routine (a
+  function paused every few days was never listed again);
 - a dismissal goes with its entity: removed, it goes; renamed, it moves.
 
 It only listens. It changes nothing in Home Assistant, reads no automation's config and renders no template; it keeps
@@ -34,8 +38,9 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT
 from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES
-from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.event import async_track_time_interval
 
+from .soon import Soon
 from .storage import Kept
 
 STORAGE_VERSION = 1
@@ -51,18 +56,22 @@ VIA_TEMPLATE = " via template"
 MAX_WATCHED = 5000
 MAX_DISMISSED = 2000
 LEVELS = ("week", "month")
-KEY = re.compile(r"^(sensor|trigger)\|[a-z0-9_]+\.[a-z0-9_]+$")
+KEY = re.compile(r"^(sensor|trigger)\|[a-z0-9_]+\.[a-z0-9_]+\Z")
 # what's kept is written at most this often (a sensor that flickers doesn't write the disk each time)
 SAVE_AFTER = 30.0
 # a look at which sensors and automations there are, this long after something changed
 SCAN_AFTER = 10.0
+# (rc20) ... and this long after the first change at the latest
+SCAN_MOST = 60.0
 # (0.37.2, N15) the heartbeat: noted this often while listening; a silence longer than GAP_AFTER is a gap, nobody
 # listening. Gaps older than GAPS_FOR are let go, and at most MAX_GAPS are kept (the oldest go first)
 BEAT = 3600.0
 GAP_AFTER = 2 * BEAT + 300
 GAPS_FOR = 40 * 86400.0
 MAX_GAPS = 200
-SIG = re.compile(r"^[a-z0-9]{1,16}:[a-z0-9]{1,12}$")
+# (rc20) the stretches one automation was off, kept for as long as a gap is; the oldest go first
+MAX_OFFS = 60
+SIG = re.compile(r"^[a-z0-9]{1,16}:[a-z0-9]{1,12}\Z")
 
 
 def _clean(raw: Any, now: float) -> dict[str, Any]:
@@ -95,6 +104,13 @@ def _clean(raw: Any, now: float) -> dict[str, Any]:
                     one["sig"] = rec["sig"]
                 if (reset := num(rec.get("reset"))) is not None:
                     one["reset"] = reset
+                if part == "autos":
+                    offs = [[a, b] for g in (rec.get("offs") if isinstance(rec.get("offs"), list) else [])[-MAX_OFFS:]
+                            if isinstance(g, list | tuple) and len(g) == 2 and (a := num(g[0])) is not None and (b := num(g[1])) is not None and a < b]
+                    if offs:
+                        one["offs"] = offs
+                    if (off_at := num(rec.get("off_at"))) is not None:
+                        one["off_at"] = off_at
                 out[part][eid] = one
     dismissed = raw.get("dismissed")
     if isinstance(dismissed, dict):
@@ -114,7 +130,7 @@ class TemplateWatch:
         self.data: dict[str, Any] = {"since": time.time(), "beat": None, "gaps": [], "sensors": {}, "autos": {}, "dismissed": {}}
         self._unsubs: list[CALLBACK_TYPE] = []
         self._start_unsub: CALLBACK_TYPE | None = None
-        self._later: CALLBACK_TYPE | None = None
+        self._look = Soon(hass, SCAN_AFTER, SCAN_MOST, self._scan)
         self._pending = False
         self._loaded = False
         # (0.37.0rc3) whether Home Assistant has started: no look at what there is before that
@@ -137,7 +153,8 @@ class TemplateWatch:
         self._unsubs.append(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry, event_filter=self._registry_matters))
         # (0.37.2, N15) the heartbeat: a silence since the last one is a stretch nobody was listening
         self._beat(gap=True)
-        self._unsubs.append(async_track_time_interval(hass, self._beat, timedelta(seconds=BEAT)))
+        # (rc13, an audit: M12) at each beat too: a computer that slept for hours listened to nothing meanwhile
+        self._unsubs.append(async_track_time_interval(hass, self._beat_on, timedelta(seconds=BEAT)))
         self._unsubs.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._beat))
         if hass.state is CoreState.running:
             self._started = True
@@ -153,8 +170,12 @@ class TemplateWatch:
             self._start_unsub = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
 
     @callback
+    def _beat_on(self, *_: Any) -> None:
+        self._beat(gap=True)
+
+    @callback
     def _beat(self, *_: Any, gap: bool = False) -> None:
-        """Note that it is listening now; on starting, a silence since the last note longer than GAP_AFTER is a gap."""
+        """Note that it is listening now; a silence since the last note longer than GAP_AFTER is a gap."""
         now, last = time.time(), self.data.get("beat")
         gaps = self.data.setdefault("gaps", [])
         if gap and last is not None and now - last > GAP_AFTER:
@@ -175,9 +196,7 @@ class TemplateWatch:
         if self._start_unsub:
             self._start_unsub()
             self._start_unsub = None
-        if self._later:
-            self._later()
-            self._later = None
+        self._look.cancel()
 
     # ---- what's kept, written shortly after it changes
 
@@ -211,14 +230,11 @@ class TemplateWatch:
         # to a slow start. The look made once it has started sees what there is.
         if not self._started:
             return
-        if self._later:
-            self._later()
-        self._later = async_call_later(self.hass, SCAN_AFTER, self._scan)
+        self._look.ask()
 
     @callback
     def _scan(self, *_: Any) -> None:
         """Every template binary sensor and every automation there is now: new ones noted, gone ones let go."""
-        self._later = None
         hass, now, changed = self.hass, time.time(), False
         reg = er.async_get(hass)
         there = {
@@ -235,6 +251,8 @@ class TemplateWatch:
                     changed = True
             for eid in [e for e in kept if e not in there[part] and reg.async_get(e) is None]:
                 del kept[eid]
+                # (rc13, an audit: M12) and what was dismissed of it: another made under its entity ID starts fresh
+                self.data["dismissed"].pop(f"{'sensor' if part == 'sensors' else 'trigger'}|{eid}", None)
                 changed = True
         # (0.37.2, N31) one that was on when listening stopped and is off now went off some time in between: at the
         # latest, when listening began again
@@ -243,8 +261,29 @@ class TemplateWatch:
             if rec.get("on") and (rec.get("off") or 0) < rec["on"] and state is not None and state.state != "on":
                 rec["off"] = now
                 changed = True
+        # (rc20) an automation off now with no stretch begun (first seen off, or turned off while nobody listened): it
+        # begins now; one on with a stretch begun was turned on meanwhile: it ends now
+        for eid, rec in self.data["autos"].items():
+            state = hass.states.get(eid)
+            if state is not None and state.state in ("on", "off"):
+                changed = self._off_now(rec, state.state == "off", now) or changed
         if changed:
             self._save()
+
+    @staticmethod
+    def _off_now(rec: dict[str, Any], off: bool, now: float) -> bool:
+        """An automation is off (a stretch begins, unless one has) or on (the stretch begun ends). Was anything noted?"""
+        began = rec.get("off_at")
+        if off:
+            if began is None:
+                rec["off_at"] = now
+            return began is None
+        if began is None:
+            return False
+        del rec["off_at"]
+        if now > began:
+            rec["offs"] = [g for g in [*rec.get("offs", []), [began, now]] if g[1] > now - GAPS_FOR][-MAX_OFFS:]
+        return True
 
     @callback
     def _on_registry(self, event: Event) -> None:
@@ -285,9 +324,9 @@ class TemplateWatch:
     def _state_matters(self, data: Any) -> bool:
         eid = data["entity_id"]
         old, new = data.get("old_state"), data.get("new_state")
-        # (0.37.2, N32) an automation turned on again after being off: its clock starts again
+        # (rc20) an automation turned off, or on again: the stretch it is off is one nobody listened for it
         if eid.startswith("automation."):
-            return eid in self.data["autos"] and old is not None and new is not None and old.state == "off" and new.state == "on"
+            return eid in self.data["autos"] and old is not None and new is not None and {old.state, new.state} == {"on", "off"}
         if not eid.startswith("binary_sensor."):
             return False
         was_on, is_on = old is not None and old.state == "on", new is not None and new.state == "on"
@@ -299,8 +338,8 @@ class TemplateWatch:
         eid, old, new = event.data["entity_id"], event.data.get("old_state"), event.data.get("new_state")
         now = time.time()
         if eid.startswith("automation."):
-            self.data["autos"][eid]["reset"] = now
-            self._save()
+            if self._off_now(self.data["autos"][eid], new.state == "off", now):
+                self._save()
             return
         kept = self.data["sensors"]
         if eid not in kept:

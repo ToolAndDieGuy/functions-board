@@ -1,22 +1,33 @@
-import { ago, btn, cssColor, errText, esc, HEALTH_TABS, helpBtn, homeOff, homeOrder, homePaused, homeTag, html, looseItems, offWords, P, raw, row, T, tag } from '../lib/index.js';
+import { ago, btn, cssColor, dragPlace, errText, esc, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeGroups, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeTag, html, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, T, tag, uid } from '../lib/index.js';
 
 /* The Home page.
 
-       part: home: the Home page (0.37.0): what the board opens on. A card per function, the most pressing first
-       (lib/home.js). It reads only what the board already holds: the registries, the states, Problems' counts and the
+       part: home: the Home page (0.37.0): what the board opens on. A card per function, in the order the
+       person chose (lib/home.js; 0.38.0). It reads only what the board already holds: the registries, the states, Problems' counts and the
        layouts. A click on a card opens the function (data-fn, as a row of the list does). */
 export const homePart = {
     // what this part plugs into the board (core's _plugs() says what each piece is for)
     plug() {
       return {
+        state: () => { this._loose = null; this._harr = null; this._homeAsked = false; },
+        // (0.38.0) the order being arranged: its name as it's typed
+        input: (t) => { if (!this._harr || !t.classList.contains('harrname')) return false; this._harr.name = t.value; return true; },
         actions: {
+          'home-by': (el) => { this._homeSortMenu(el); },
+          'home-by-set': (el) => { this._closeMenu(); return this._homeSortSet(el.dataset.v); },
+          'home-arr': (el) => { this._closeMenu(); this._homeArrange(el.dataset.v || null); },
+          'home-arr-del': (el) => { this._closeMenu(); return this._homeOrderDelete(el.dataset.v); },
+          'home-arr-save': () => this._homeArrSave(),
+          'home-arr-x': () => { this._homeArrEnd(); },
+          'home-mv': (el) => { this._homeMoveMenu(el); },
+          'home-mv-to': (el) => { this._closeMenu(); this._homeMove(el.dataset.fnl, el.dataset.v); },
           'home-add': (el) => { this._homeAddMenu(el); },
           'home-add-to': (el) => this._homeAddTo(el.dataset.id, el.dataset.label),
           'home-loose-all': () => { this._homeLooseShow('all'); },
           'home-loose-open': () => { this._homeLooseShow('open'); },
           'home-sort': () => { this._openManager('detect'); },
         },
-        pages: { home: { draw: () => this._renderHome(), title: () => ({ icon: 'mdi:home-outline', text: T('home_title') }) } },
+        pages: { home: { draw: () => this._renderHome(), title: () => ({ icon: 'mdi:home-outline', text: T('home_title') }), left: () => { this._homeAsked = false; } } },
       };
     },
     // what a function's card says, from what's held
@@ -28,15 +39,137 @@ export const homePart = {
       const runs = mem.filter((e) => /^(automation|script)\./.test(e.entity_id))
         .map((e) => { const st = this._hass.states[e.entity_id]; return st && st.attributes ? Date.parse(st.attributes.last_triggered || '') : NaN; })
         .filter((t) => isFinite(t));
-      const L = this._data.layouts[lid], got = this._checksOf(lid).length ? this._hhRunOf(lid) : null;
+      const got = this._checksOf(lid).length ? this._hhRunOf(lid) : null;
       // its automations Home Assistant has a state for (one disabled in the registry has none, and isn't counted)
       const autos = homeOff(mem.map((e) => e.entity_id).filter((id) => id.startsWith('automation.') && this._hass.states[id]), (id) => this._onOff(id));
       return {
         label: lid, name: l.name || lid, icon: l.icon || 'mdi:puzzle-outline', color: l.color,
         what: [this._countText(mem.map((e) => e.entity_id)), devs ? P('n_devices', devs) : ''].filter(Boolean).join(' · '),
-        probs: this._probCount(lid), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: homePaused(L && L.paused, (id) => this._onOff(id)), autos: autos.n, off: autos.off, na: autos.na,
+        probs: this._probCount(lid), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: this._pauseOf(lid).paused, autos: autos.n, off: autos.off, na: autos.na,
         ran: runs.length ? Math.max(...runs) : null, checks: this._checksOf(lid).length,
+        size: mem.length + devs, changed: (this._sync.changed || {})[lid] || null, areas: this._areasOf(lid).map((a) => this._areaMap.get(a).name),
       };
+    },
+    // (0.38.0) the functions in the order this person chose, for Home and the left column beside it
+    _homeCards() {
+      const v = this._sync.home, own = homeCustom(v);
+      return homeOrder(this._data.functions.map((lid) => this._homeCard(lid)).filter(Boolean), v.sort, own && own.order);
+    },
+    _fnOrder() {
+      const v = this._sync.home, own = homeCustom(v);
+      // (by name or in an order of their own nothing else of a card is needed: the column is drawn often)
+      const cards = own || v.sort === 'name' ? this._data.functions.filter((l) => this._labelMap.has(l)).map((l) => ({ label: l, name: this._fnName(l) })) : null;
+      return (cards ? homeOrder(cards, v.sort, own && own.order) : this._homeCards()).map((c) => c.label);
+    },
+    _homeSorts() {
+      const say = { name: T('home_by_name'), prob: T('home_by_prob'), area: T('home_by_area'), size: T('home_by_size'), ran: T('home_by_ran'), changed: T('home_by_changed') };
+      // (without the integration nothing keeps when a function changed)
+      return HOME_SORTS.filter((k) => k !== 'changed' || this._sync.changed).map((k) => [k, say[k]]);
+    },
+    // The menu: the six orders, the person's own, and Custom order… under them
+    _homeSortMenu(el) {
+      if (this._menuEl && this._menuAnchor === el) { this._closeMenu(); return; }
+      const v = this._sync.home, own = homeCustom(v), full = v.orders.length >= ORDERS_MAX;
+      const items = this._homeSorts().map(([k, text]) => ({ act: 'home-by-set', data: { v: k }, text, checked: v.sort === k }));
+      if (v.orders.length) items.push({ sep: true });
+      v.orders.forEach((o) => items.push({ act: 'home-by-set', data: { v: o.id }, text: o.name, checked: v.sort === o.id }));
+      items.push({ sep: true });
+      if (own) {
+        items.push({ act: 'home-arr', data: { v: own.id }, icon: 'mdi:pencil-outline', text: T('home_arr_edit', { name: own.name }) });
+        items.push({ act: 'home-arr-del', data: { v: own.id }, icon: 'mdi:delete-outline', text: T('home_arr_del', { name: own.name }) });
+      }
+      items.push({ act: 'home-arr', icon: 'mdi:drag-vertical', text: full ? T('home_arr_full', { n: ORDERS_MAX }) : v.orders.length ? T('home_arr_another') : T('home_arr_new'), disabled: full });
+      this._menu(el, items, T('home_by_title'));
+    },
+    // a choice shows at once and is kept behind it; one that couldn't be kept stays for this visit, and says so
+    async _homeSortSet(k) {
+      const was = this._sync.home;
+      this._sync.home = Object.assign({}, was, { sort: k });
+      this._renderList();
+      try { await this._sync.homeChange((v) => Object.assign({}, v, { sort: HOME_SORTS.includes(k) || v.orders.some((o) => o.id === k) ? k : v.sort })); } catch (e) { this._toast(T('home_by_unsaved', { message: errText(e) })); return; }
+      this._renderList();
+    },
+    // Custom order…: every function with a grip, from the order showing now (id: an order of theirs being changed)
+    _homeArrange(id) {
+      const v = this._sync.home, own = id && v.orders.find((o) => o.id === id);
+      this._harr = { id: own ? own.id : null, name: own ? own.name : homeOrderName(v), order: this._homeCards().map((c) => c.label), said: '' };
+      this._pageRefresh();
+      this._$.page.scrollTop = 0;
+      const g = this._$.page.querySelector('.tgrip');
+      if (g) g.focus({ preventScroll: true });
+    },
+    _homeArrEnd() {
+      this._harr = null;
+      this._renderList();
+      const b = this._$.page.querySelector('[data-act="home-by"]');
+      if (b) b.focus();
+    },
+    async _homeArrSave() {
+      const a = this._harr;
+      if (!a) return;
+      const id = a.id || 'o' + uid().replace(/[^a-z0-9]/g, '').slice(0, 16);
+      let kept;
+      try { kept = await this._sync.homeChange((v) => homeOrderSave(v, { id, name: a.name.trim(), order: a.order })); } catch (e) { this._toast(T('could_not_save', { message: errText(e) })); return; }
+      // (ten already, some of them made on another device since)
+      if (!kept) { this._toast(T('home_arr_full', { n: ORDERS_MAX })); return; }
+      if (this._harr === a) this._homeArrEnd(); else this._renderList();
+    },
+    async _homeOrderDelete(id) {
+      const gone = this._sync.home.orders.find((o) => o.id === id);
+      if (!gone) return;
+      const keep = async (change) => { try { await this._sync.homeChange(change); } catch (e) { this._toast(T('could_not_save', { message: errText(e) })); return false; } this._renderList(); return true; };
+      if (!await keep((v) => homeOrderDrop(v, id))) return;
+      this._toast(T('home_arr_deleted', { name: gone.name }), [{ text: T('undo'), fn: () => keep((v) => homeOrderSave(v, gone)) }]);
+    },
+    // one function to another place: by the menu on its grip, or the arrow keys on it (how: first | back | on | last)
+    _homeMove(label, how) {
+      const o = this._harr && this._harr.order, i = o ? o.indexOf(label) : -1;
+      if (i < 0) return;
+      const to = Math.max(0, Math.min(o.length - 1, how === 'first' ? 0 : how === 'last' ? o.length - 1 : i + (how === 'back' ? -1 : 1)));
+      if (to !== i) this._homePlaced(label, movedTo(o, label, o[to], to > i));
+    },
+    _homePlaced(label, order) {
+      const a = this._harr;
+      a.order = order;
+      a.said = T('home_mv_said', { name: this._fnName(label), i: order.indexOf(label) + 1, n: order.length });
+      this._pageRefresh();
+      const g = [...this._$.page.querySelectorAll('.harr .tgrip')].find((x) => x.dataset.fnl === label);
+      if (g) { g.focus({ preventScroll: true }); g.scrollIntoView({ block: 'nearest' }); }
+    },
+    _homeMoveMenu(el) {
+      const o = this._harr ? this._harr.order : [], l = el.dataset.fnl, i = o.indexOf(l), it = (v, icon, text, off) => ({ act: 'home-mv-to', data: { fnl: l, v }, icon, text, disabled: off });
+      this._menu(el, [it('first', 'mdi:arrow-collapse-up', T('home_mv_first'), i <= 0), it('back', 'mdi:arrow-up', T('home_mv_back'), i <= 0),
+        it('on', 'mdi:arrow-down', T('home_mv_on'), i >= o.length - 1), it('last', 'mdi:arrow-collapse-down', T('home_mv_last'), i >= o.length - 1)], this._fnName(l));
+    },
+    _homeArrOn() {
+      const pg = this._$.page, all = () => [...pg.querySelectorAll('.harr')];
+      pg.querySelectorAll('.harr .tgrip').forEach((g) => {
+        if (g._fbDrag) return;
+        g._fbDrag = true;
+        g.addEventListener('pointerdown', (e) => dragPlace(e, g, {
+          host: g.closest('.harr'), all, near: 24, pane: pg, frame: (fn) => this._clock.frame(null, fn),
+          // (more than one to a row: before or after is left or right)
+          across: () => { const [a, b] = all().map((x) => x.getBoundingClientRect().top), beside = a === b; pg.querySelector('.harrs').classList.toggle('one', !beside); return beside; },
+          drop: (over, after) => { if (this._harr) this._homePlaced(g.dataset.fnl, movedTo(this._harr.order, g.dataset.fnl, over.dataset.key, after)); },
+        }));
+        g.addEventListener('keydown', (e) => {
+          const how = { ArrowUp: 'back', ArrowLeft: 'back', ArrowDown: 'on', ArrowRight: 'on', Home: 'first', End: 'last' }[e.key];
+          if (!how) return;
+          e.preventDefault(); e.stopPropagation();
+          this._homeMove(g.dataset.fnl, how);
+        });
+      });
+    },
+    // arranging: the functions alone, each its name and a grip, under a bar that stays in sight
+    _homeArrHtml() {
+      const a = this._harr;
+      // (one made or deleted meanwhile)
+      a.order = homeOrder(this._data.functions.filter((l) => this._labelMap.has(l)).map((l) => ({ label: l, name: this._fnName(l) })), null, a.order).map((c) => c.label);
+      const one = (l) => { const x = this._labelMap.get(l); return html`<div class="hcard harr" data-key="${l}"><ha-icon icon="${x.icon || 'mdi:puzzle-outline'}" style="color:${raw(cssColor(x.color))}"></ha-icon><span class="hcn">${x.name || l}</span>`
+        + html`<button type="button" class="tgrip" data-act="home-mv" data-fnl="${l}" aria-haspopup="menu" aria-label="${T('home_mv_a', { name: x.name || l })}" title="${T('home_mv_t')}"><ha-icon icon="mdi:drag-vertical"></ha-icon></button></div>`; };
+      return `<div class="pg home"><section class="hsec" aria-labelledby="fbhomearr"><div class="harrbar"><div class="harrt"><h2 id="fbhomearr">${T('home_arr_title')}</h2><p class="muted">${T('home_arr_lead')}</p></div>`
+        + `<div class="harrf"><label class="fbfld"><span class="fbl">${T('name')}</span><input class="harrname" maxlength="40" value="${esc(a.name)}"></label><span class="harrb">${btn({ kind: 'text', act: 'home-arr-x', text: T('cancel') })}${btn({ kind: 'primary', act: 'home-arr-save', text: T('save') })}</span></div>`
+        + `<span class="srt" role="status">${esc(a.said)}</span></div><div class="hcards harrs">${a.order.map(one).join('')}</div></section></div>`;
     },
     _homeTagHtml(c) {
       const t = homeTag(c);
@@ -51,7 +184,7 @@ export const homePart = {
     // only once it has been worked out.
     _homeLook() {
       const sum = this._hhSummary(), run = this._hhRunLine(), stale = this._hhStale();
-      const say = { conf: (n) => P('home_n_conf', n), logic: (n) => P('home_n_logic', n), tpl: (n) => P('home_n_tpl', n), gone: (n) => P('home_n_gone', n), orph: (n) => P('home_n_orph', n), cfg: (n) => P('home_n_cfg', n), runs: (n) => P('home_n_runs', n) };
+      const say = { conf: (n) => P('home_n_conf', n), logic: (n) => P('home_n_logic', n), tpl: (n) => P('home_n_tpl', n), gone: (n) => P('home_n_gone', n), orph: (n) => P('home_n_orph', n), cfg: (n) => P('home_n_cfg', n), runs: (n) => P('home_n_runs', n), park: (n) => P('home_n_park', n) };
       // before the traps are read (the light look), the templates not true in a while are counted by themselves
       const early = !!sum && sum.n.tpl == null && sum.n.truth > 0;
       const some = sum ? HEALTH_TABS.filter((k) => sum.n[k] > 0 || (k === 'tpl' && early)) : [];
@@ -69,7 +202,7 @@ export const homePart = {
     // wired to, if any, and a way into any function. Read a moment after Home shows, from the import's own scan of what
     // Home Assistant holds now; kept until what it was made from changes (which automations and scripts there are, whose
     // they are, a config saved) or ten minutes pass. Owns _loose (PARTS): { key, at, list, busy, all, open }.
-    _looseKey() { return this._logicIds().map((id) => id + ':' + this._fnsOfKey(id).join('+')).sort().join('|') + '#' + (this._cfgGen || 0); },
+    _looseKey() { return this._logicIds().map((id) => id + ':' + this._fnsOfKey(id).join('+') + (this._parkedFor(id) ? ':p' : '')).sort().join('|') + '#' + (this._cfgGen || 0); },
     _loosePrime() {
       const L = this._loose, key = this._looseKey();
       if (L && (L.busy || (L.list && L.key === key && Date.now() - L.at < 600000))) return;
@@ -81,7 +214,7 @@ export const homePart = {
         const { ids, roles } = await this._scanRoles((e) => this._ha.quiet(this._liveConfig(e), 'a config that can\'t be read is an automation listed with no wiring known', null));
         const devOf = (k) => (k.startsWith('device:') ? k.slice(7) : (this._entMap.get(k) || {}).device_id || null);
         const sorted = ids.slice().sort((a, b) => String(this._nameOf(a)).localeCompare(String(this._nameOf(b))));
-        job.list = looseItems(sorted, roles, (k) => this._fnsOfKey(k), devOf);
+        job.list = looseItems(sorted, roles, (k) => this._fnsOfKey(k), devOf, (k) => !!this._parkedFor(k));
         // (0.37.0rc3) the list is of what there was when the look began (job.key, from _loosePrime): an automation made
         // while it was being read changes the key, and Home looks again. Taking the key from now, as this did, called a
         // list that lacked it up to date for ten minutes
@@ -116,7 +249,7 @@ export const homePart = {
       const MAX = 10, shown = L.all ? list : list.slice(0, MAX);
       const rows = shown.map((x) => {
         const can = this._canLabel(x.id), why = can ? '' : T('no_unique_id_add_id_2'), st = this._hass.states[x.id];
-        const sub = [this._tagOf(x.id), this._looseLine(x), x.with.length ? P('loose_with', x.with.length) : ''].filter(Boolean).join(' · ');
+        const sub = [this._tagOf(x.id), this._looseLine(x), x.with.length ? P('loose_with', x.with.length) : '', can ? '' : T('loose_no_id')].filter(Boolean).join(' · ');
         const acts = [];
         if (x.suggest) acts.push(btn({ kind: 'secondary', act: 'home-add-to', text: T('loose_add_fn', { fn: this._fnName(x.suggest.fn) }), data: { id: x.id, label: x.suggest.fn }, disabled: !can, title: why }));
         acts.push(btn({ kind: 'text', act: 'home-add', text: T('loose_add'), data: { id: x.id }, disabled: !can, title: why }));
@@ -143,23 +276,30 @@ export const homePart = {
       this._renderList();
       const extra = r.done.length - 1;
       this._toast(extra > 0 ? T('loose_added_with', { name: this._nameOf(id), fn: this._fnName(label), n: P('loose_with_n', extra) }) : T('added_to_2', { nameOf: this._nameOf(id), fnName: this._fnName(label) }),
-        [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
+        [{ text: T('undo'), fn: this._undoLast() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
     },
     _homeLooseShow(k) { if (this._loose) { this._loose[k] = !this._loose[k]; this._pageRefresh(); } },
     _renderHome() {
       const pg = this._$.page;
       if (!pg || !this._page || this._page.page !== 'home') return;
-      const cards = homeOrder(this._data.functions.map((lid) => this._homeCard(lid)).filter(Boolean));
+      // (an order made on another device since this page was opened)
+      if (!this._homeAsked) { this._homeAsked = true; const was = JSON.stringify(this._sync.home); this._ha.quiet(this._sync.homeRead().then((v) => { if (JSON.stringify(v) !== was) this._renderList(); }), 'the order read at the start stands', null); }
+      if (this._harr) { this._put(pg, this._homeArrHtml()); this._homeArrOn(); return; }
+      const cards = this._homeCards(), v = this._sync.home, own = homeCustom(v), by = own ? own.name : (this._homeSorts().find(([k]) => k === v.sort) || this._homeSorts()[0])[1];
+      // the last word on a card: what it is in order by, when nothing else on it says so
+      const last = (c) => (v.sort === 'changed' ? (c.changed ? T('home_changed', { t: ago(new Date(c.changed).toISOString()) }) : '') : v.sort === 'prob' && c.probs && c.probs.w ? P('home_worth', c.probs.w)
+        : !c.checks ? T('home_no_checks') : c.checkRan && !c.checkBad ? P('home_checks_ok', c.checks) : P('home_checks', c.checks));
       const card = (c) => html`<button class="hcard" data-fn="${c.label}"><span class="hch"><ha-icon icon="${c.icon}" style="color:${raw(cssColor(c.color))}"></ha-icon><span class="hcn">${c.name}</span>${raw(this._homeTagHtml(c))}</span>`
-        + html`<span class="hcw">${c.what || T('home_empty_fn')}</span><span class="hcf"><span>${c.ran == null ? T('home_never') : T('home_ran', { t: ago(new Date(c.ran).toISOString()) })}</span><span>${!c.checks ? T('home_no_checks') : c.checkRan && !c.checkBad ? P('home_checks_ok', c.checks) : P('home_checks', c.checks)}</span></span></button>`;
+        + html`<span class="hcw">${[(v.sort === 'area' ? c.areas.slice(1) : c.areas).join(', '), c.what || T('home_empty_fn')].filter(Boolean).join(' · ')}</span><span class="hcf"><span>${c.ran == null ? T('home_never') : T('home_ran', { t: ago(new Date(c.ran).toISOString()) })}</span><span>${last(c)}</span></span></button>`;
       // a look at the whole home for the card above, a moment after Home shows (once; kept ten minutes)
       if (!this._hhSummary()) this._clock.once('hh-prime', 3000, () => { if (this._page && this._page.page === 'home') this._hhPrime(); });
       // what no function has yet, a moment after that (and again when what it was made from has changed)
       if (!this._loose || (!this._loose.busy && this._loose.key !== this._looseKey())) this._clock.once('loose-prime', this._loose ? 1500 : 3500, () => { if (this._page && this._page.page === 'home') this._loosePrime(); });
       this._put(pg, `<div class="pg home"><header class="hmhd"><p class="pglead">${T('home_lead')}</p>${helpBtn('home', T('help_this_page'))}</header>` + this._homeLook()
-        + `<section class="hsec" aria-labelledby="fbhomefns"><div class="hsh"><h2 id="fbhomefns">${T('functions')}</h2><span class="muted">${esc(P('home_fns_n', cards.length))}</span></div>`
+        + `<section class="hsec" aria-labelledby="fbhomefns"><div class="hsh"><h2 id="fbhomefns">${T('functions')}</h2><span class="muted hfn">${esc(P('home_fns_n', cards.length))}</span>${btn({ kind: 'secondary', act: 'home-by', icon: 'mdi:sort', text: T('home_by', { by }), title: T('home_by_title') }).replace('<button ', '<button aria-haspopup="menu" ')}</div>`
         // (b8) every function's card, on a phone too: the page scrolls, nothing is behind a button
-        + `<div class="hcards">${cards.map(card).join('')}</div></section>`
+        + homeGroups(cards, own ? null : v.sort).map((g) => (g.area === undefined ? '' : `<div class="hgrp" data-key="g|${esc(g.area || '')}"><h3>${esc(g.area || T('home_no_area'))}</h3>${g.area ? '' : `<span class="muted">${T('home_no_area_how')}</span>`}</div>`)
+          + `<div class="hcards" data-key="c|${esc(g.area || '')}">${g.cards.map(card).join('')}</div>`).join('') + '</section>'
         + this._homeLoose() + '</div>');
     },
 };

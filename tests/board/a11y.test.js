@@ -212,8 +212,7 @@ test('a11y', async ({ browser }) => {
     const ml = await el(page, (b) => b._data.functions.find((l) => /morning/i.test(b._fnName(l))));
     await el(page, (b, l) => b._open(l), ml);
     await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.morning_lights_and_blinds')) || null), 10000);
-    // (in Full manager, as the knob and the live control are; put back after)
-    await el(page, (b) => { b.__mode = b._fbMode; b._fbMode = 'full'; return b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')); });
+    await el(page, (b) => { return b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')); });
     await fbq(page, '.drawer .tune .tset .tlive').waitFor({ timeout: 8000 });
     await audit(page, 'tune with a setting', found);
     // the step's menu that has Make this a setting, then that view
@@ -222,7 +221,7 @@ test('a11y', async ({ browser }) => {
     else await el(page, (b) => b._menuEl.querySelector('[data-act="tune-mkset"]').click());
     await fbq(page, '.drawer .tmk .tmkf').waitFor({ timeout: 5000 }); await page.waitForTimeout(300);
     await audit(page, 'make this a setting', found);
-    await el(page, (b) => { b._tuneMkBack(); b._closeDrawer(); b._fbMode = b.__mode; delete b.__mode; });
+    await el(page, (b) => { b._tuneMkBack(); b._closeDrawer(); });
     await el(page, (b, l) => b._open(l), lid);
     await fbq(page, '.nodes .node[data-key="cover.garage_door"]').waitFor({ timeout: 10000 });
     await page.evaluate(() => { window.__fbSbxAll = false; }); await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
@@ -293,6 +292,10 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'snapshots: put back', found);
     await el(page, (b) => b._repOpen({ from: 'cover.garage_door' })); await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 }); await page.waitForTimeout(400);
     await audit(page, 'replace', found);
+    // 0.38.0rc9: the Blueprints page, one blueprint's YAML open
+    await el(page, (b) => b._showPage({ page: 'blueprints', parts: [] })); await fbq(page, '.page .bplist .fbsec').first().waitFor({ timeout: 8000 });
+    await fbq(page, '.page .bplist [data-act="bp-yaml"]').first().click(); await fbq(page, '.page .bplist pre.yprev').waitFor({ timeout: 5000 });
+    await audit(page, 'blueprints', found);
     await el(page, (b) => b._pageToBoard());
     // 0.26.0: Why?, with a chain from a change back to a person, a run among it
     { const now = Date.now() / 1000, fake = current.fake;
@@ -336,6 +339,15 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.lnav [data-act="go-home"]').click(); await page.waitForTimeout(600);
     await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy) || null), 20000).catch(() => null);
     await audit(page, 'home', found);
+    // 0.38.0: the menu of orders; every function with a handle; by area
+    await fbq(page, '.page [data-act="home-by"]').click(); await page.waitForTimeout(200);
+    await audit(page, 'home, the menu of orders', found);
+    await fbq(page, '.menu [data-act="home-by-set"][data-v="area"]').click(); await page.waitForTimeout(200);
+    await audit(page, 'home, by area', found);
+    await fbq(page, '.page [data-act="home-by"]').click();
+    await fbq(page, '.menu [data-act="home-arr"]').click(); await page.waitForTimeout(200);
+    await audit(page, 'home, arranging', found);
+    await fbq(page, '.page [data-act="home-arr-x"]').click();
     await fbq(page, '.fns .fn').first().click(); await page.waitForTimeout(1200);
     await el(page, (b) => b._openManager('detect')); await page.waitForTimeout(1500);
     await audit(page, 'import', found);

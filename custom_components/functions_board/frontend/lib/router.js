@@ -11,7 +11,7 @@
 //                   | { kind: 'lost', what } (an address that names no page of the board's)
 // routePath(route) -> the path for it, the other way ('' for Home). Both are pure: the board does the navigating.
 export const PAGE_MARK = '-';
-export const PAGES = ['health', 'labels', 'snapshots', 'replace', 'sort', 'studio'];
+export const PAGES = ['health', 'labels', 'snapshots', 'replace', 'sort', 'studio', 'blueprints'];
 
 const dec = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
 

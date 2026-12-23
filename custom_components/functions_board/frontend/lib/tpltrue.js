@@ -1,10 +1,11 @@
+
+import { trigList } from './constants.js';
 // Templates not true in a while (0.37.0). Pure: the board hands it, for each template binary sensor and each
 // automation with a template trigger, when it was made, when the integration first saw it (tplwatch.py), when it was
 // last true, and whether the recorder has anything on it; this says which haven't been true in a week or a month.
 //
 // It is an observation, never a proof: a smoke alarm's template is meant to stay false. So each can be dismissed:
 // at a week, until it has been a month; at a month, until its template is edited.
-
 export const TRUE_WEEK = 7 * 86400000;
 export const TRUE_MONTH = 30 * 86400000;
 // how a template trigger describes the run it started (Home Assistant's template/trigger.py)
@@ -20,7 +21,7 @@ export function tplSig(texts) {
 
 // an automation's template triggers: their templates, and whether it has no other kind of trigger
 export function templateTriggers(cfg) {
-  const list = [].concat((cfg && (cfg.triggers !== undefined ? cfg.triggers : cfg.trigger)) || []).filter((t) => t && typeof t === 'object');
+  const list = trigList([].concat((cfg && (cfg.triggers !== undefined ? cfg.triggers : cfg.trigger)) || []));
   const on = list.filter((t) => t.enabled !== false);
   const isTpl = (t) => (t.trigger || t.platform) === 'template' && typeof t.value_template === 'string';
   const tpl = on.filter(isTpl);
@@ -58,9 +59,16 @@ export function notTrueLevel(x, now, gaps) {
   if (born0 == null) return null;
   const born = x.reset != null ? Math.max(born0, x.reset) : born0, from = x.first != null ? Math.max(x.first, x.reset || 0) : null;
   const existed = now - born, quiet = x.last == null ? Infinity : now - x.last;
-  const watchedFor = (w) => from != null && now - from >= w && unwatched(gaps, now - w, now) <= w * TRUE_GAP_MAX;
+  // (0.38.0rc20) and the stretches its own automation was turned off (x.offs, [[a, b]] in ms; still off: b is now):
+  // nobody was listening for it then, so they count as unwatched for it. A function paused and resumed is no clock
+  // started again (it was, until rc20: one paused every few days was never listed), and one off for most of the
+  // window makes no claim
+  const mine = (gaps || []).concat(x.offs || []);
+  const watchedFor = (w) => from != null && now - from >= w && unwatched(mine, now - w, now) <= w * TRUE_GAP_MAX;
   if (existed >= TRUE_MONTH && watchedFor(TRUE_MONTH) && quiet >= TRUE_MONTH) return 'month';
-  if (existed >= TRUE_WEEK && (x.recorded || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';
+  // (rc20: the recorder kept its runs, but an automation that was off made none: its off stretches count there too)
+  const offFor = (w) => unwatched(x.offs || [], now - w, now) <= w * TRUE_GAP_MAX;
+  if (existed >= TRUE_WEEK && ((x.recorded && offFor(TRUE_WEEK)) || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';
   return null;
 }
 

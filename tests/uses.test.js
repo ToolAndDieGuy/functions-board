@@ -71,3 +71,28 @@ const home = () => buildUses({
   const k = buildUses({ dashboards: [{ id: 'z', title: 'Z', cfg: { views: [{ cards: [{ entity: 'light.gone' }] }] } }], known: (x) => (x === 'light.gone' ? null : x) });
   check('a dashboard naming what isn\'t there isn\'t a use of anything', k.of('light.gone').length === 0, null);
 }
+
+// (0.38.0) The engine in the integration decides what is shared with its own, more cautious index (uses.py). One file
+// of cases, tests/shared/uses.json, holds it to naming at least whoever this engine names
+// (tests/backend/test_uses.py). Here: what the file says is what this engine answers.
+{
+  const shared = require('./shared/uses.json');
+  const wrong = [];
+  shared.homes.forEach((h) => {
+    const ents = h.data.reg.entities, devs = new Map(h.data.reg.devices.map((d) => [d.id, d])), areas = new Map(h.data.reg.areas.map((a) => [a.area_id, a]));
+    const areaOf = (e) => e.area_id || (devs.get(e.device_id) || {}).area_id || null;
+    const reached2 = (r) => {
+      const i = String(r.ref).indexOf(':'), kind = i < 0 ? null : r.ref.slice(0, i), id = i < 0 ? null : r.ref.slice(i + 1);
+      if (kind === 'device') return ents.filter((e) => e.device_id === id).map((e) => e.entity_id);
+      if (kind === 'area') return ents.filter((e) => areaOf(e) === id).map((e) => e.entity_id);
+      if (kind === 'floor') return ents.filter((e) => (areas.get(areaOf(e)) || {}).floor_id === id).map((e) => e.entity_id);
+      if (kind === 'label') return ents.filter((e) => (e.labels || []).includes(id)).map((e) => e.entity_id);
+      return [];
+    };
+    const groups = new Set(ents.filter((e) => e.platform === 'group').map((e) => e.entity_id));
+    const states = Object.fromEntries(h.data.holders.map((x) => [x.id, { entity_id: x.id, attributes: { entity_id: x.entities } }]));
+    const u = buildUses({ logic: h.data.logic.map((x) => ({ id: x.id, refs: analyze(x.cfg, x.id.startsWith('script.'), known).refs })), reached: reached2, states, isGroup: (id) => groups.has(id), sources: h.data.sources, nodered: h.data.nodered, known });
+    Object.entries(h.expect).forEach(([t, users]) => { const got = u.of(t, ['logic', 'helper', 'group', 'nodered']).map((e) => e.kind + '|' + e.who).sort(); if (JSON.stringify(got) !== JSON.stringify(users)) wrong.push([h.name, t, got, users]); });
+  });
+  check('0.38.0 the cases shared with the engine: who uses each entity', wrong.length === 0 && shared.homes.length >= 2, wrong);
+}

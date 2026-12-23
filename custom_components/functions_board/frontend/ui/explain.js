@@ -101,7 +101,7 @@ export const explainPart = {
       if (!sources.length) { this._toast(T('ts_no_tpl_found', { name: n.name })); return; }
       this._txOpen({ key, name: n.name, sources, meta: t });
       // written as the studio writes it: it can be edited there, in the person's terms
-      if (state && this._full() && (await this._twRead(state, avail || ''))) {
+      if (state && (await this._twRead(state, avail || ''))) {
         if (this._tx && this._tx.key === key && this._$.modal.querySelector('.txdlg')) {
           this._tx.studio = true;
           const foot = this._$.modal.querySelector('.txdlg .dft');
@@ -112,12 +112,12 @@ export const explainPart = {
     _txClosed() { this._tx = null; this._clock.cancel('tx-run'); },
 
     // Explain changes nothing: Close, Copy the template, Back to the builder; the one primary edits it in the studio
-    // (in the person's terms when the studio wrote it, else as Jinja), only in Full manager
+    // (in the person's terms when the studio wrote it, else as Jinja)
     _txFoot() {
       const tx = this._tx, left = [btn({ kind: 'text', act: 'tx-copy', icon: 'mdi:content-copy', text: T('tx_copy') })];
       if (tx.fromWizard) left.unshift(btn({ kind: 'text', act: 'tx-back', icon: 'mdi:arrow-left', text: T('tx_back_builder') }));
-      else if (tx.studio && this._full()) left.push(btn({ kind: 'text', act: 'tx-custom', icon: 'mdi:pencil-box-outline', text: T('tx_edit_save') }));
-      const primary = !this._full() ? null : tx.studio ? { act: 'tx-studio', icon: 'mdi:code-braces-box', text: T('tw_open_studio') }
+      else if (tx.studio) left.push(btn({ kind: 'text', act: 'tx-custom', icon: 'mdi:pencil-box-outline', text: T('tx_edit_save') }));
+      const primary = tx.studio ? { act: 'tx-studio', icon: 'mdi:code-braces-box', text: T('tw_open_studio') }
         : tx.fromWizard ? null : { act: 'tx-custom', icon: 'mdi:pencil-box-outline', text: T('tx_edit_save') };
       return dialogFoot({ left, cancel: 'close', primary });
     },

@@ -90,7 +90,7 @@ export function tplActionRead(list) {
 
 // YAML for the helper: a small writer for the shapes it has (maps, lists, text, numbers, yes or no)
 const plain = /^[A-Za-z0-9_/][A-Za-z0-9_.\-/]*$/;
-const YAML_SPEC = /^(?:on|off|yes|no|y|n|true|false|null|~|\d[\d.e+-]*)$/i;
+const YAML_SPEC = /^(?:on|off|yes|no|y|n|true|false|null|~|\d[\d._e+-]*|0x[\da-f_]+|0o[0-7_]+)$/i;
 const ys = (v) => (typeof v === 'string' ? (plain.test(v) && !YAML_SPEC.test(v) ? v : JSON.stringify(v)) : JSON.stringify(v));
 const yk = (k) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) && !YAML_SPEC.test(k) ? k : JSON.stringify(k));
 function yaml(v, ind) {

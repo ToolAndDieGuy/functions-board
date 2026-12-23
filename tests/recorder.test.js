@@ -60,7 +60,7 @@ function home() {
       });
       if (h.svcAnswer === 'lost') throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' });
       if (h.svcAnswer === 'no') throw { code: 'service_validation_error', message: 'Not allowed' };
-      if (h.svcAnswer === 'mode') throw Object.assign(new Error('Organize only'), { code: 'not_allowed' });
+      if (h.svcAnswer === 'off') throw Object.assign(new Error('turned off'), { code: 'not_set_up' });
     },
     flowRead: async () => (h.flowFails ? null : { values: { state: '{{ 1 }}' } }),
     flowWrite: async (id, body) => { h.calls.push(['flowWrite', id]); return {}; },
@@ -242,9 +242,9 @@ function homeB() {
       check('0.37.1 Home Assistant said no and nothing switched: the error, no step', r.steps.length === 0 && !!e && e.code === 'service_validation_error', e);
     }
     {
-      const h = three(); h.svcAnswer = 'mode'; h.svc = () => 'stay';
+      const h = three(); h.svcAnswer = 'off'; h.svc = () => 'stay';
       const { r, e } = await go(h);
-      check('0.37.1 refused before anything was sent: no step, and no waiting', r.steps.length === 0 && e.code === 'not_allowed' && h.waits === 0, { waits: h.waits });
+      check('0.37.1 refused before anything was sent: no step, and no waiting', r.steps.length === 0 && e.code === 'not_set_up' && h.waits === 0, { waits: h.waits });
     }
     {
       const h = three(); h.svcAnswer = 'no'; h.svc = (id) => (id === 'automation.x' ? 'switch' : 'stay');
@@ -357,6 +357,11 @@ function homeB() {
   const step = new Recorder({}, {}).wrap(st);
   lid = 'new';
   check('wrap: the step\'s own check, and its label read when it\'s asked (a getter)', step.label === 'new' && await step.check('undo') && !(await step.check('redo')) && checked.join() === 'undo,redo' && step.text === 'make', { label: step.label, checked });
+  // (0.38.0) what the step's own work has to say, once made, is the step's (added to "Undone" or "Redone")
+  const said = { text: 'delete', undo: async () => { said.say('one wasn\'t all put back'); }, redo: async () => {} };
+  const r3 = new Recorder({}, {}), step3 = r3.wrap(said);
+  await r3.undo();
+  check('0.38.0 wrap: the step\'s work says what it found, on the step itself', typeof said.say === 'function' && step3.said === 'one wasn\'t all put back', step3);
 })();
 
 // 0.22.0: a new setup-flow helper (Template Studio's): Undo deletes its entry; Redo makes it again from the same answers

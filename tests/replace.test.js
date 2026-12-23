@@ -190,15 +190,14 @@ const { check } = require('./lib/check');
     && !rc.config.actions[0].data.entities['light.old'],
     rc);
 
-  // replaceInLayout keep & paused
+  // replaceInLayout keep
   const rl = replaceInLayout(
-    { keep: ['sensor.old', 'device:d1'], paused: ['automation.old'] },
+    { keep: ['sensor.old', 'device:d1'] },
     { 'sensor.old': 'sensor.new', 'automation.old': 'automation.new' },
     { d1: 'd2' }
   );
-  check('replaceInLayout remaps keep and paused lists',
-    rl.changed && rl.layout.keep[0] === 'sensor.new' && rl.layout.keep[1] === 'device:d2'
-    && rl.layout.paused[0] === 'automation.new', rl);
+  check('replaceInLayout remaps the keep list',
+    rl.changed && rl.layout.keep[0] === 'sensor.new' && rl.layout.keep[1] === 'device:d2', rl);
 
   // replaceInChecks press JSON key, event data, run vars, and start collision
   const rck = replaceInChecks([
@@ -328,4 +327,12 @@ const { check } = require('./lib/check');
   const c = { id: 'c1', name: 'Runs', at: 1, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: [{ k: 'ran', id: 'automation.old' }, { k: 'notran', id: 'automation.new' }] };
   const rc = replaceInChecks([c], { 'automation.old': 'automation.new' }, {});
   check('0.37.1b5 a check that expects the old one to run and the new one not to: a conflict, said and left as it is', rc.conflicts.length === 1 && rc.conflicts[0].keys.includes('automation.new') && rc.checks[0] === c, rc.conflicts);
+}
+
+// 0.38.0rc21 (an outside bug hunt): in a saved check only an entity's id is replaced
+{
+  const c = { id: 'c', name: 'c', steps: [{ op: 'set', id: 'sensor.x', attrs: { entity_id: 'light.old' } }, { op: 'webhook', id: 'light.old' }, { op: 'run', id: 'script.old' }], answers: [{ key: 'script.old', text: 'q', value: true }], expect: [{ k: 'state', id: 'light.old', state: 'on' }] };
+  const r = replaceInChecks([c], { 'light.old': 'light.new', 'script.old': 'script.new' }, {}).checks[0];
+  check('0.38.0rc21 a webhook\'s id that reads like the old entity stays its own', r.steps[1].id === 'light.old' && r.steps[2].id === 'script.new', r.steps);
+  check('0.38.0rc21 a set step\'s attributes and a recorded answer follow the replacement', r.steps[0].attrs.entity_id === 'light.new' && r.answers[0].key === 'script.new', r);
 }

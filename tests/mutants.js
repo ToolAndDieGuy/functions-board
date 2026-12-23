@@ -26,6 +26,12 @@ if (odd.length || (shard && !(shard[0] >= 1 && shard[0] <= shard[1]))) { console
 const R = process.env.FB_RESULTS || path.join(__dirname, '.results');
 const work = path.join(R, 'mutants'), keep = path.join(work, 'originals');
 fs.mkdirSync(keep, { recursive: true });
+// one run at a time: a second one put back the break the first was looking at, and the first then left its own in the code
+const lock = path.join(work, 'running');
+const other = (() => { try { const pid = Number(fs.readFileSync(lock, 'utf8')); process.kill(pid, 0); return pid; } catch (e) { return 0; } })();
+if (other) { console.error(`mutants.js: another run is going (process ${other}); wait for it, or stop it and what it runs`); process.exit(2); }
+fs.writeFileSync(lock, String(process.pid));
+process.on('exit', () => fs.rmSync(lock, { force: true }));
 const log = fs.openSync(path.join(R, 'mutants.log'), 'w');
 const say = (s) => { console.log(s); fs.writeSync(log, s + '\n'); };
 
@@ -70,7 +76,8 @@ for (const m of list) {
     // mutant gets a fresh one. Until this, every real-Home Assistant mutant in the board's files passed unseen.
     r = spawnSync('sh', ['tests/run.sh', ...(realHA(m) ? (served(m) ? ['--ha'] : ['--ha', '--keep']) : []), '--only', `^${m.suite}$`], {
       cwd: root, encoding: 'utf8',
-      env: Object.assign({}, process.env, { FB_OUT: out, FB_RETRIES: '0', FB_ONLY: m.only || '', FB_QUARANTINE: path.join(work, 'none.json') }),
+      // (0.38.0rc24) a backend mutant that names one case by its plain name runs that case, not the whole suite
+      env: Object.assign({}, process.env, { FB_OUT: out, FB_RETRIES: '0', FB_ONLY: m.only || '', FB_QUARANTINE: path.join(work, 'none.json'), FB_PY_K: m.suite === 'backend' && /^[A-Za-z0-9_|]+$/.test(m.expect) ? m.expect.split('|').join(' or ') : '' }),
     });
   } finally { restore(); }
   const rep = path.join(out, m.suite + '.xml');

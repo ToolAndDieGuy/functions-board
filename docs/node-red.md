@@ -63,6 +63,28 @@ The **Show** menu says why it can't read them:
 - the Node-RED app has no page in Home Assistant (ingress);
 - no Node-RED app is installed, or this Home Assistant has no apps (add-ons) at all.
 
+## A flow that follows a function's version
+
+Making a version active switches only the Home Assistant side of a function: its automations, scripts, helpers and
+scenes. A function with flows working on its pieces is named "(Node-RED hybrid)" in Home Assistant for that reason
+(see [Node-RED and blueprints](versions.md#node-red-and-blueprints)). Its flows can follow the switch themselves, by
+reading which version the function is on:
+
+1. **An events: state node** on the function's Version entity (`select.porch_version`). Its payload is the version's
+   name each time one is made active, from the board or from Home Assistant. Untick **Output on connect** if the flow
+   shouldn't run when Node-RED starts.
+2. **A switch node** on `msg.payload`, one output per version name (`Winter`, `Summer`), each wired to that version's
+   part of the flow: a change node setting the flow's own values, or a gate turned open or shut.
+3. Where a part of the flow should only run in one version, **a current state node** on the same entity before it,
+   with its **If state** set to the version's name, stops it in the others.
+
+For a flow that should stop while the function is paused, the same with the function's **Pause** switch
+(`switch.porch_pause`): on while Pause holds anything.
+
+A version can also be made active from a flow: an action node calling `functions_board.make_version_active` with the
+function and the version. It is whole or refused, as any switch from Home Assistant, and refused while the flow is
+reacting to that same function's last switch (see [Loops](home-assistant.md#loops)).
+
 ## What it reads, and what it keeps
 
 - It reads your Node-RED app's flows in your browser, only while the switch is on. The board never signs itself in to
@@ -71,3 +93,12 @@ The **Show** menu says why it can't read them:
   `.storage/functions_board.nodered`, so every board shows the flows until the next read.
 - Not followed: AppDaemon, pyscript and other code outside Home Assistant's own automations and scripts, and outside
   Node-RED.
+- **Versions don't keep or change flows.** A [version](versions.md#node-red-and-blueprints) of a function that leans
+  on Node-RED keeps and changes only its Home Assistant side: its automations, scripts, helpers and their values. The
+  Versions drawer and the Make active dialog name the flows and say when they have changed since a version was saved
+  (the integration keeps a fingerprint of the summary with each version, never the flows). A version that sets the
+  helpers a flow reads still changes what the flow does.
+- **In Home Assistant** (0.38.0), such a function's device is named "*Function* (Node-RED hybrid)", and making a version
+  active from there switches the Home Assistant side only, as the board does: the Changes event's
+  `version_made_active` and the `make_version_active` action's answer name the flows that weren't switched
+  ([In Home Assistant](home-assistant.md)).

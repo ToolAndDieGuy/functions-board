@@ -192,7 +192,7 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const { healthCounts, HEALTH_TABS, HEALTH_ADDR, healthTabOf } = require('./lib/board-lib');
   const res = { conflicts: [1, 2], logicIssues: [1], attr: null, tpl: null, gone: [1, 2, 3], orphans: [1], blueprints: [1, 2], config: [1], broken: [1, 2], runs: [] };
   const n = healthCounts(res);
-  check('0.37.0 counts: one per tab, in the tabs\' order', JSON.stringify(Object.keys(n).slice(0, 7)) === JSON.stringify(HEALTH_TABS) && HEALTH_TABS.length === 7, Object.keys(n));
+  check('0.37.0 counts: one per tab, in the tabs\' order', JSON.stringify(Object.keys(n).slice(0, 8)) === JSON.stringify(HEALTH_TABS) && HEALTH_TABS.length === 8, Object.keys(n));
   check('0.37.0 counts: the templates not true in a while are also counted by themselves, for Home before the traps are read (null until read)',
     n.truth === null && healthCounts(Object.assign({}, res, { truth: { list: [1, 2] } })).truth === 2 && healthCounts(Object.assign({}, res, { truth: { list: [1, 2] } })).tpl === null
     && healthCounts(Object.assign({}, res, { tpl: { list: [1] }, truth: { list: [1, 2] } })).tpl === 3, n);
@@ -200,17 +200,24 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   check('0.37.0 counts: templates not read yet are not counted (null, never 0)', n.tpl === null && healthCounts(Object.assign({}, res, { tpl: { list: [] } })).tpl === 0 && healthCounts(Object.assign({}, res, { tpl: { list: [1, 2] } })).tpl === 2, n);
   check('0.37.0 counts: the attribute findings join what can\'t work as written once the history is read', n.logic === 1 && healthCounts(Object.assign({}, res, { attr: { list: [1, 2] } })).logic === 3, n);
   check('0.37.0 addresses: every section has a word of its own, read back to its section; a word no section has is none (the first with something to say shows)',
-    HEALTH_TABS.every((k) => /^[a-z]+$/.test(HEALTH_ADDR[k]) && healthTabOf(HEALTH_ADDR[k]) === k) && new Set(HEALTH_TABS.map((k) => HEALTH_ADDR[k])).size === 7
+    HEALTH_TABS.every((k) => /^[a-z]+$/.test(HEALTH_ADDR[k]) && healthTabOf(HEALTH_ADDR[k]) === k) && new Set(HEALTH_TABS.map((k) => HEALTH_ADDR[k])).size === 8
     && HEALTH_ADDR.conf === 'conflicts' && HEALTH_ADDR.tpl === 'templates' && healthTabOf('orph') === null && healthTabOf(undefined) === null && healthTabOf(false) === null, HEALTH_ADDR);
-  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0, truth: null }), healthCounts(null));
+  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0, park: null, truth: null }), healthCounts(null));
+  // (0.38.0) parked pieces worth a look: no saved version has it, or an automation that is on while parked
+  const { parkedFlag } = require('./lib/board-lib');
+  const parked = [{ entity_id: 'automation.a', versions: [{ id: 'v' }], running: false }, { entity_id: 'automation.b', versions: [], running: false }, { entity_id: 'automation.c', versions: [{ id: 'v' }], running: true }, { entity_id: 'script.d' }];
+  check('0.38.0 a parked piece is worth a look when no saved version has it (nothing will put it back) or it is on while parked; one a version has, off, isn\'t',
+    JSON.stringify(parked.map(parkedFlag)) === JSON.stringify([null, 'orphan', 'running', 'orphan']) && parkedFlag(null) === null, parked.map(parkedFlag));
+  check('0.38.0 counts: Parked and kept has its own tab and address; it counts the pieces worth a look, and not read yet is not counted (null, never 0)',
+    HEALTH_ADDR.park === 'parked' && healthTabOf('parked') === 'park' && n.park === null && healthCounts(Object.assign({}, res, { parked: { parked, kept: [{}, {}] } })).park === 3 && healthCounts(Object.assign({}, res, { parked: { parked: [], kept: [] } })).park === 0, n);
 }
 
 // (0.37.1, a third review: 28) a trigger, step, branch or sequence turned off (enabled: false) does nothing: no conflict
 {
-  const on = { id: 'automation.coop_on', cfg: { triggers: [{ trigger: 'time', at: '10:00:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.coop' } }] } };
+  const on = { id: 'automation.coop_on', cfg: { triggers: [{ trigger: 'time', at: '10:00:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } };
   const mk = (cfg) => [on, { id: 'automation.coop_off', cfg }].map((x) => Object.assign({}, x, { refs: analyze(x.cfg, false, (e) => e).refs }));
-  const off = (o) => findConflicts(mk(o), null).filter((c) => c.entity === 'light.coop');
-  const trig = { trigger: 'time', at: '10:00:00' }, act = { action: 'light.turn_off', target: { entity_id: 'light.coop' } };
+  const off = (o) => findConflicts(mk(o), null).filter((c) => c.entity === 'light.porch');
+  const trig = { trigger: 'time', at: '10:00:00' }, act = { action: 'light.turn_off', target: { entity_id: 'light.porch' } };
   const both = off({ triggers: [Object.assign({ enabled: false }, trig)], actions: [Object.assign({ enabled: false }, act)] });
   const trigOnly = off({ triggers: [Object.assign({ enabled: false }, trig)], actions: [act] });
   const actOnly = off({ triggers: [trig], actions: [Object.assign({ enabled: false }, act)] });
@@ -221,5 +228,25 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   check('0.37.1 a third review (28): turned off (trigger and step, the trigger, the step, a sequence holding it, a branch\'s step) is no conflict; both on is; different times aren\'t',
     !both.length && !trigOnly.length && !actOnly.length && !parent.length && !branch.length && live.length === 1 && live[0].how === 'opposite' && !apart.length, { both, trigOnly, actOnly, parent, branch, live, apart });
   const refs = analyze({ triggers: [trig], actions: [Object.assign({ enabled: false }, act)] }, false, (e) => e).refs;
-  check('0.37.1 a third review (28): ... what a step turned off names is still read (deleting it still matters), marked off', refs.some((r) => r.ref === 'light.coop' && r.off === true), refs);
+  check('0.37.1 a third review (28): ... what a step turned off names is still read (deleting it still matters), marked off', refs.some((r) => r.ref === 'light.porch' && r.off === true), refs);
+}
+
+// ---- 0.38.0rc20 (an outside audit): busy is the newest five runs within a minute, however many traces are kept
+{
+  const t = (secsAgo) => ({ item_id: 'burst', domain: 'automation', state: 'stopped', script_execution: 'finished', timestamp: { start: new Date(1e12 - secsAgo * 1000).toISOString() } });
+  const runs = [0, 2, 4, 6, 8].map(t).concat([86400, 90000, 172800].map(t));
+  const got = findRunIssues(runs, (x) => 'automation.' + x).filter((x) => x.kind === 'busy');
+  check('0.38.0rc20 five runs in ten seconds are busy with older traces kept too (measured to the oldest kept, it never was)', got.length === 1 && got[0].n === 5 && got[0].secs <= 10, got);
+}
+
+// 0.38.0rc21 (an outside bug hunt): two triggers that no one moment can start both of share no cause; a time in a group does
+{
+  const { analyze: an, findConflicts: fc } = require('./lib/board-lib');
+  const n = (pair) => fc(pair.map((trigger, i) => { const cfg = { triggers: [trigger], actions: [{ action: 'light.turn_' + (i ? 'on' : 'off'), target: { entity_id: 'light.porch' } }] }; return { id: 'automation.x' + i, cfg, refs: an(cfg, false, (x) => x).refs }; })).length;
+  const T6 = (more) => Object.assign({ trigger: 'time', at: '06:00:00' }, more), N = (more) => Object.assign({ trigger: 'numeric_state', entity_id: 'sensor.lux' }, more), E = (data) => Object.assign({ trigger: 'event', event_type: 'timer.finished' }, data ? { event_data: data } : {});
+  const got = [n([T6({ weekday: ['mon'] }), T6({ weekday: ['sun'] })]), n([N({ below: 10 }), N({ above: 50 })]), n([E({ entity_id: 'timer.a' }), E({ entity_id: 'timer.b' })])];
+  check('0.38.0rc21 days that share none, bounds that can\'t both hold, an event told apart by its data: no conflict', got.join() === '0,0,0', got);
+  const still = [n([T6({ weekday: ['mon', 'sun'] }), T6({ weekday: ['sun'] })]), n([N({ below: 60 }), N({ above: 50 })]), n([E(), E({ entity_id: 'timer.b' })]), n([N({ below: '{{ 1 }}' }), N({ above: 50 })])];
+  check('0.38.0rc21 ... a shared day, bounds that overlap, one with no filter, a bound that is a template: still one', still.join() === '1,1,1,1', still);
+  check('0.38.0rc21 a time trigger inside a group is a cause like any other', n([{ triggers: [T6()] }, T6()]) === 1);
 }

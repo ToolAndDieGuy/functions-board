@@ -1,4 +1,4 @@
-import { P, T, VERSION, cssColor, esc } from '../lib/index.js';
+import { cssColor, esc, html, P, T, VERSION } from '../lib/index.js';
 
 export const listPart = {
     /* ======================================================================================================
@@ -45,14 +45,14 @@ export const listPart = {
     _renderList() {
       if (!this._data) return;
       this._$.board.classList.toggle('nolist', this._compact ? !this._listOpen : !this._data.ui.list);
-      const items = this._data.functions.map((lid) => {
+      const items = this._fnOrder().map((lid) => {
         const l = this._labelMap.get(lid);
         if (!l) return '';
         const mem = this._ents.filter((e) => (e.labels || []).includes(lid));
         const devs = this._devs.filter((d) => (d.labels || []).includes(lid)).length;
         const unav = mem.some((e) => this._hass.states[e.entity_id] && this._hass.states[e.entity_id].state === 'unavailable');
         const txt = [this._countText(mem.map((e) => e.entity_id)), devs ? P('n_devices', devs) : ''].filter(Boolean).join(' · ');
-        return `<div class="fnrow"><button class="fn ${lid === this._data.ui.current && !this._page ? 'cur' : ''}" data-fn="${esc(lid)}"><ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><span class="fnt"><span class="fnn">${esc(l.name)}</span><span class="fnc">${esc(txt) || 'empty'}</span></span>${this._probCount(lid) ? this._probBadge(this._probCount(lid)) : unav ? `<span class="dot warn" title="${T('something_in_this_function_is')}"></span>` : ''}</button><button class="ib fnmore" data-act="fn-menu" data-label="${esc(lid)}" title="${T('edit_hide_or_delete', { name: esc(l.name) })}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button></div>`;
+        return `<div class="fnrow"><button class="fn ${lid === this._data.ui.current && !this._page ? 'cur' : ''}" data-fn="${esc(lid)}"><ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><span class="fnt"><span class="fnn">${esc(l.name)}</span><span class="fnc">${txt.split(' · ').map((x, i, all) => html`<span class="nw">${x}${i < all.length - 1 ? ' ·' : ''}</span>`).join(' ') || 'empty'}</span></span>${this._probCount(lid) ? this._probBadge(this._probCount(lid)) : unav ? `<span class="dot warn" title="${T('something_in_this_function_is')}"></span>` : ''}</button><button class="ib fnmore" data-act="fn-menu" data-label="${esc(lid)}" title="${T('edit_hide_or_delete', { name: esc(l.name) })}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button></div>`;
       }).join('');
       const act = this.shadowRoot.activeElement, typing = act && act.classList && act.classList.contains('find'), caret = typing ? act.selectionStart : 0;
       // (0.37.0) the column is navigation: Home and the whole-home tools above, then the functions (the only part that
@@ -69,8 +69,10 @@ export const listPart = {
         + nv('data-act="snap-open"', 'mdi:camera-timer', T('snap_btn'), T('snap_btn_t'), '', on('snapshots'))
         + nv('data-act="rep-open"', 'mdi:swap-horizontal-bold', T('rep_menu_btn'), T('rep_menu_t'), '', on('replace'))
         + nv('data-act="tw-open"', 'mdi:code-braces-box', T('tw_menu_btn'), T('tw_menu_t'), '', on('studio'))
+        // (0.38.0rc9) the project's blueprints, to read, save and import
+        + nv('data-act="bp-open"', 'mdi:file-document-multiple-outline', T('bp_title'), T('bp_nav_t'), '', on('blueprints'))
         + `</nav><div class="lhead"><span>${T('functions')}</span><span><button data-act="newfn" title="${T('new_empty_function')}"><ha-icon icon="mdi:plus"></ha-icon></button></span></div>`
-        + `<div class="lfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="find" placeholder="${T('find_an_automation_helper_device')}" value="${esc(this._findQ || '')}" aria-label="${T('find_anything')}">${this._findQ ? `<button class="ib" data-act="find-x" title="${T('clear')}"><ha-icon icon="mdi:close"></ha-icon></button>` : ''}</div><div class="fns">${this._findQ ? this._findHTML() : items || `<div class="muted pad">${T('no_functions_yet_press_import')}</div>`}</div><div class="lfoot"><button class="lbtn" data-act="about" title="${T('about_and_what_the_board')}"><ha-icon icon="mdi:lifebuoy"></ha-icon><span class="lbt">${T('help_diag')}</span></button><div class="ver"><span>${T('functions_board_v', { version: VERSION })}</span>${this._full() ? `<span class="modetxt">${T('mode_full')}</span>` : `<button class="lnk" data-act="mode-info">${T('mode_organise')}: ${T('mode_change')}</button>`}</div></div>`);
+        + `<div class="lfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="find" placeholder="${T('find_an_automation_helper_device')}" value="${esc(this._findQ || '')}" aria-label="${T('find_anything')}">${this._findQ ? `<button class="ib" data-act="find-x" title="${T('clear')}"><ha-icon icon="mdi:close"></ha-icon></button>` : ''}</div><div class="fns">${this._findQ ? this._findHTML() : items || `<div class="muted pad">${T('no_functions_yet_press_import')}</div>`}</div><div class="lfoot"><button class="lbtn" data-act="about" title="${T('about_and_what_the_board')}"><ha-icon icon="mdi:lifebuoy"></ha-icon><span class="lbt">${T('help_diag')}</span></button><div class="ver"><span>${T('functions_board_v', { version: VERSION })}</span></div></div>`);
       this._pageRefresh();
       if (typing) { const f = this._$.list.querySelector('.find'); if (f) { f.focus(); f.setSelectionRange(caret, caret); } }
     },
@@ -113,20 +115,19 @@ export const listPart = {
       if (!r.done.length) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why || '' })); return; }
       await this._loadRegistries();
       this._pidx = null;
-      this._toast(T('added_to_4', { fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('added_to_4', { fnName: this._fnName(label) }), [{ text: T('undo'), fn: this._undoLast() }]);
       this._findGo(key, label);
     },
 
     /* ---------- hide and delete (8.2): kept visibly apart, each with its own words ---------- */
     _fnMenu(btn, label) {
       if (this._menuEl && this._menuAnchor === btn) { this._closeMenu(); return; }
-      const full = this._full(), off = T('full_manager_only_switch_it');
       this._menu(btn, [
         { act: 'fnm-edit', data: { label }, icon: 'mdi:pencil-outline', text: T('edit_name_icon_colour') },
         { act: 'fnm-hide', data: { label }, icon: 'mdi:eye-off-outline', text: T('hide_from_board'), title: T('the_label_everything_in_it') },
         { sep: true },
-        { act: 'fnm-del', data: { label }, icon: 'mdi:label-off-outline', text: T('delete_function_2'), disabled: !full, title: full ? T('deletes_the_label_and_the') : off },
-        { act: 'fnm-delall', data: { label }, icon: 'mdi:delete-outline', text: T('delete_function_and_its_items'), disabled: !full, title: full ? T('also_deletes_its_automations_scripts') : off },
+        { act: 'fnm-del', data: { label }, icon: 'mdi:label-off-outline', text: T('delete_function_2'), title: T('deletes_the_label_and_the') },
+        { act: 'fnm-delall', data: { label }, icon: 'mdi:delete-outline', text: T('delete_function_and_its_items'), title: T('also_deletes_its_automations_scripts') },
       ], this._fnName(label));
     },
 

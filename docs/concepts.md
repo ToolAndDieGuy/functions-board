@@ -8,7 +8,6 @@ The ideas behind everything else: what a function is, what the boxes and arrows 
 - [Arrows](#arrows)
 - [In the function, outside it, and related](#in-the-function-outside-it-and-related)
 - [Made in the UI, or in YAML](#made-in-the-ui-or-in-yaml)
-- [The two modes](#the-two-modes)
 - [What's shared and what's yours](#whats-shared-and-whats-yours)
 - [Undo, snapshots and versions](#undo-snapshots-and-versions)
 - [It's still Home Assistant](#its-still-home-assistant)
@@ -115,23 +114,10 @@ The board reads everything, wherever it was made. What it can change depends on 
 
 - **Made in Home Assistant's UI** (stored in `automations.yaml`, `scripts.yaml`, `scenes.yaml` or Home Assistant's own
   storage): the board can open it in Home Assistant's editor, edit it, draw arrows into it, version it, keep it in
-  snapshots and, in Full manager, save changes to it.
+  snapshots and save changes to it.
 - **Set up in your own YAML files or packages**: the board reads it and shows it, but anything that would write it is
   read only, and says so. You change it in its file. An automation in YAML without an `id` has no record of its runs
   in Home Assistant, so the board can't show its runs or traces either.
-
-## The two modes
-
-The integration's options decide what the board may change in your Home Assistant:
-
-- **Organize only** (where it starts): labels and categories, Pause and Resume, and turning off a quiet automation.
-  It never edits, saves over or deletes your automations, scripts or helpers.
-- **Full manager**: also saves from the board's own tools (Edit, the arrow editor, the builders, Template Studio),
-  deletes, runs tests that change your home, makes versions active, puts snapshots back and replaces entities.
-
-Either way, the sandbox, History, Problems, Home health, Where used and Why? only read.
-[Getting started](getting-started.md#what-the-board-may-change-organize-only-and-full-manager) has the table, and
-[What it changes](what-it-changes.md) the full list.
 
 ## What's shared and what's yours
 

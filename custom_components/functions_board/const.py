@@ -31,8 +31,12 @@ MAX_CHECKS_PER_FN: Final = 50
 MAX_CHECKS_FN_BYTES: Final = 1_000_000
 MAX_CHECKS_BYTES: Final = 10_000_000
 # saved versions of functions (versions.py): one snapshot, how many per function, all of them together
-MAX_VERSION_BYTES: Final = 1_000_000
-MAX_VERSIONS: Final = 50
+# (0.38.0) 2.5 MB: a version keeps the function's saved checks too (themselves up to 1 MB)
+MAX_VERSION_BYTES: Final = 2_500_000
+# (rc20) a function keeps at most this many versions a person saved, and beside them this many automatic saves (the
+# oldest of those give way to a new one): neither takes the other's room
+MAX_VERSIONS: Final = 30
+MAX_AUTO_VERSIONS: Final = 50
 MAX_VERSIONS_BYTES: Final = 20_000_000
 MAX_VERSION_TEXT: Final = 2000
 # allowlisted Home Assistant domains that a saved version snapshot may contain and restore
@@ -49,8 +53,16 @@ VERSION_DOMAINS: Final = frozenset(
         "counter",
         "timer",
         "schedule",
+        # (0.38.0) a version keeps scenes too
+        "scene",
     }
 )
+# (0.38.0) what is done with what a version doesn't have when it is made active: parked (the default), taken out of
+# the function and left as it is, or deleted from Home Assistant
+EXTRA_PARK: Final = "park"
+EXTRA_LEAVE: Final = "leave"
+EXTRA_DELETE: Final = "delete"
+EXTRA_CHOICES: Final = (EXTRA_PARK, EXTRA_LEAVE, EXTRA_DELETE)
 
 # snapshots of the whole home (snapshots.py, 0.22.0; per-category retention 0.23.0): defaults for automatic
 # categories (open, write), count bounds, named count cap, one item, one message from the board, one snapshot's
@@ -61,8 +73,6 @@ DEFAULT_SNAP_WRITE: Final = 20
 MIN_SNAP_KEEP: Final = 1
 MAX_SNAP_KEEP: Final = 100
 MAX_SNAP_NAMED: Final = 25
-MAX_SNAP_ITEM_BYTES: Final = 1_000_000
-MAX_SNAP_PART_BYTES: Final = 1_500_000
 MAX_SNAP_BYTES: Final = 40_000_000
 MAX_SNAPS_BYTES: Final = 80_000_000
 MAX_SNAPS_NAMED_BYTES: Final = 50_000_000
@@ -71,12 +81,18 @@ HELPER_COLLECTIONS: Final = frozenset(
     {"input_boolean", "input_number", "input_text", "input_select", "input_datetime", "input_button", "counter", "timer", "schedule"}
 )
 
-# options
-CONF_MODE: Final = "mode"
-MODE_ORGANISE: Final = "organise"
-MODE_FULL: Final = "full"
+# options. (0.38.0rc25) Two are gone: "mode" (Organize only, or Full manager: the board does all it can, always) and
+# "entities" (each function as a device with its entities: always)
+GONE_OPTIONS: Final = ("mode", "entities")
 CONF_CARD: Final = "card"
 # (0.37.1b4) what happens to the board's own data when the integration is deleted: kept (the default) or deleted
 CONF_ON_DELETE: Final = "on_delete"
 ON_DELETE_KEEP: Final = "keep"
 ON_DELETE_DELETE: Final = "delete"
+
+# (rc9, R8-06) a function's Pause in its layout: what it holds off, who each is, and who holds it. Live state, never
+# part of a version: not saved with one, not taken from one, and no difference between one and what's there.
+PAUSE_KEYS: Final = ("paused", "pausedIds", "holds", "holdTokens")
+# (0.38.0) what a function's layout keeps that is no part of a version: where the board is scrolled to, and the areas the
+# function is filed under on Home. Never saved in one, never a change since one, and left as they are by a switch
+LAYOUT_ASIDE: Final = ("view", "area_id")

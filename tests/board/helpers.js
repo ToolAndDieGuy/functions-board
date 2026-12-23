@@ -16,11 +16,11 @@ async function session(browser, who = 'owner', opts = {}) {
 }
 // reset(): the board's data back to none, as on the real Home Assistant; freshBoard(): a new fake Home Assistant,
 // as the real one is after reset (the pages of the old one stay open until the test ends)
-async function reset() { if (current.fake) { current.fake.store = { data: {}, revs: {}, mode: current.fake.store.mode }; current.fake.labels = []; current.fake.versions = {}; } }
+async function reset() { if (current.fake) { current.fake.store = { data: {}, revs: {} }; current.fake.labels = []; current.fake.versions = {}; } }
 async function freshBoard(browser, opts = {}) {
   if (opts.reset !== false && current.fake) {
     const { FakeHA } = require('./fake-ha');
-    current.fake = new FakeHA({ mode: current.fake.store.mode });
+    current.fake = new FakeHA();
     current.all.push(current.fake);
   }
   return session(browser, 'owner', opts);

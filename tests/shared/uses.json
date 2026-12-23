@@ -1,0 +1,420 @@
+{
+ "about": "Who uses what: small invented homes, and for each entity who the board's uses engine (lib/uses.js, on analyze()'s refs) names. The engine's own (uses.py) must name at least those: it may be more cautious, never less.",
+ "homes": [
+  {
+   "name": "by name, in a template, through an area, a device, a label and a floor",
+   "data": {
+    "logic": [
+     {
+      "id": "automation.door_left_open",
+      "cfg": {
+       "triggers": [
+        {
+         "trigger": "state",
+         "entity_id": "cover.garage_door",
+         "to": "open",
+         "for": "00:10:00"
+        }
+       ],
+       "actions": [
+        {
+         "action": "notify.notify",
+         "data": {
+          "message": "{{ states(\"sensor.garage_temp\") }} and {{ states.input_number[\"level\"].state }}"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "id": "automation.garage_lights",
+      "cfg": {
+       "triggers": [
+        {
+         "trigger": "state",
+         "entity_id": "binary_sensor.garage_motion",
+         "to": "on"
+        }
+       ],
+       "conditions": [
+        {
+         "condition": "state",
+         "entity_id": "input_boolean.guest_mode",
+         "state": "off"
+        }
+       ],
+       "actions": [
+        {
+         "action": "light.turn_on",
+         "target": {
+          "area_id": "garage"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "id": "script.relay_pulse",
+      "cfg": {
+       "sequence": [
+        {
+         "action": "switch.turn_on",
+         "target": {
+          "device_id": "dev1"
+         }
+        },
+        {
+         "action": "light.turn_off",
+         "target": {
+          "floor_id": "top"
+         }
+        },
+        {
+         "action": "cover.close_cover",
+         "target": {
+          "label_id": "doors"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "id": "script.lists",
+      "cfg": {
+       "sequence": [
+        {
+         "action": "homeassistant.turn_off",
+         "target": {
+          "entity_id": [
+           "light.garage",
+           "light.attic"
+          ]
+         }
+        },
+        {
+         "action": "input_boolean.turn_on",
+         "entity_id": "input_boolean.guest_mode, input_boolean.other"
+        }
+       ]
+      }
+     }
+    ],
+    "holders": [],
+    "sources": {},
+    "nodered": [],
+    "reg": {
+     "entities": [
+      {
+       "entity_id": "light.garage",
+       "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "area_id": "garage",
+       "device_id": null,
+       "labels": []
+      },
+      {
+       "entity_id": "cover.garage_door",
+       "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "area_id": null,
+       "device_id": "dev1",
+       "labels": [
+        "doors"
+       ]
+      },
+      {
+       "entity_id": "switch.dev1_relay",
+       "id": "cccccccccccccccccccccccccccccccc",
+       "area_id": null,
+       "device_id": "dev1",
+       "labels": []
+      },
+      {
+       "entity_id": "light.attic",
+       "id": "dddddddddddddddddddddddddddddddd",
+       "area_id": "attic",
+       "device_id": null,
+       "labels": []
+      },
+      {
+       "entity_id": "input_boolean.guest_mode",
+       "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+       "area_id": null,
+       "device_id": null,
+       "labels": []
+      },
+      {
+       "entity_id": "input_number.level",
+       "id": "ffffffffffffffffffffffffffffffff",
+       "area_id": null,
+       "device_id": null,
+       "labels": []
+      },
+      {
+       "entity_id": "sensor.garage_temp",
+       "id": "11111111111111111111111111111111",
+       "area_id": "garage",
+       "device_id": null,
+       "labels": []
+      }
+     ],
+     "devices": [
+      {
+       "id": "dev1",
+       "area_id": "garage",
+       "labels": []
+      }
+     ],
+     "areas": [
+      {
+       "area_id": "garage",
+       "floor_id": "ground",
+       "labels": []
+      },
+      {
+       "area_id": "attic",
+       "floor_id": "top",
+       "labels": []
+      }
+     ]
+    },
+    "known": [
+     "light.garage",
+     "cover.garage_door",
+     "switch.dev1_relay",
+     "light.attic",
+     "input_boolean.guest_mode",
+     "input_number.level",
+     "sensor.garage_temp",
+     "input_boolean.other",
+     "binary_sensor.garage_motion"
+    ]
+   },
+   "expect": {
+    "cover.garage_door": [
+     "logic|automation.door_left_open",
+     "logic|automation.garage_lights",
+     "logic|script.relay_pulse"
+    ],
+    "light.garage": [
+     "logic|automation.garage_lights",
+     "logic|script.lists"
+    ],
+    "switch.dev1_relay": [
+     "logic|automation.garage_lights",
+     "logic|script.relay_pulse"
+    ],
+    "light.attic": [
+     "logic|script.lists",
+     "logic|script.relay_pulse"
+    ],
+    "input_boolean.guest_mode": [
+     "logic|automation.garage_lights",
+     "logic|script.lists"
+    ],
+    "input_number.level": [],
+    "sensor.garage_temp": [
+     "logic|automation.door_left_open",
+     "logic|automation.garage_lights"
+    ],
+    "input_boolean.other": [
+     "logic|script.lists"
+    ],
+    "binary_sensor.garage_motion": [
+     "logic|automation.garage_lights"
+    ]
+   }
+  },
+  {
+   "name": "groups, scenes, helpers that read, and Node-RED flows",
+   "data": {
+    "logic": [
+     {
+      "id": "automation.night",
+      "cfg": {
+       "triggers": [
+        {
+         "trigger": "time",
+         "at": "input_datetime.bedtime"
+        }
+       ],
+       "actions": [
+        {
+         "action": "scene.turn_on",
+         "target": {
+          "entity_id": "scene.movie"
+         }
+        },
+        {
+         "choose": [
+          {
+           "conditions": [
+            {
+             "condition": "numeric_state",
+             "entity_id": "sensor.porch_temp",
+             "below": "input_number.cold"
+            }
+           ],
+           "sequence": [
+            {
+             "action": "input_number.set_value",
+             "target": {
+              "entity_id": "input_number.count"
+             },
+             "data": {
+              "value": 1
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "holders": [
+     {
+      "id": "group.downstairs",
+      "entities": [
+       "light.garage",
+       "light.hall"
+      ]
+     },
+     {
+      "id": "scene.movie",
+      "entities": [
+       "light.hall",
+       "input_number.scene_set"
+      ]
+     },
+     {
+      "id": "light.all_lights",
+      "entities": [
+       "light.hall",
+       "light.porch"
+      ]
+     }
+    ],
+    "sources": {
+     "sensor.garage_avg": {
+      "entities": [
+       "sensor.garage_temp",
+       "sensor.porch_temp"
+      ],
+      "how": "min_max"
+     },
+     "light.all_lights": {
+      "entities": [
+       "light.hall"
+      ],
+      "how": "group"
+     }
+    },
+    "nodered": [
+     {
+      "id": "g1",
+      "name": "Porch",
+      "tabLabel": "Outside",
+      "trig": [
+       "binary_sensor.porch_motion"
+      ],
+      "read": [
+       "sun.sun",
+       "input_number.flow_reads"
+      ],
+      "change": [
+       "light.porch",
+       "input_number.flow_sets"
+      ],
+      "calls": [
+       "script.relay_pulse"
+      ],
+      "events": []
+     }
+    ],
+    "reg": {
+     "entities": [
+      {
+       "entity_id": "light.hall",
+       "id": "22222222222222222222222222222222",
+       "area_id": null,
+       "device_id": null,
+       "labels": []
+      },
+      {
+       "entity_id": "light.all_lights",
+       "id": "33333333333333333333333333333333",
+       "area_id": null,
+       "device_id": null,
+       "labels": [],
+       "platform": "group"
+      }
+     ],
+     "devices": [],
+     "areas": []
+    },
+    "known": [
+     "light.hall",
+     "light.all_lights",
+     "group.downstairs",
+     "scene.movie",
+     "sensor.porch_temp",
+     "input_datetime.bedtime",
+     "input_number.cold",
+     "input_number.count",
+     "input_number.scene_set",
+     "light.porch",
+     "light.garage",
+     "sun.sun",
+     "binary_sensor.porch_motion",
+     "input_number.flow_reads",
+     "input_number.flow_sets"
+    ]
+   },
+   "expect": {
+    "light.hall": [
+     "group|group.downstairs",
+     "group|light.all_lights",
+     "group|scene.movie"
+    ],
+    "light.porch": [
+     "group|light.all_lights",
+     "nodered|nr:g1"
+    ],
+    "light.garage": [
+     "group|group.downstairs"
+    ],
+    "sensor.porch_temp": [
+     "helper|sensor.garage_avg",
+     "logic|automation.night"
+    ],
+    "input_datetime.bedtime": [
+     "logic|automation.night"
+    ],
+    "input_number.cold": [
+     "logic|automation.night"
+    ],
+    "input_number.count": [
+     "logic|automation.night"
+    ],
+    "input_number.scene_set": [
+     "group|scene.movie"
+    ],
+    "scene.movie": [
+     "logic|automation.night"
+    ],
+    "sun.sun": [
+     "nodered|nr:g1"
+    ],
+    "input_number.flow_reads": [
+     "nodered|nr:g1"
+    ],
+    "input_number.flow_sets": [
+     "nodered|nr:g1"
+    ],
+    "binary_sensor.porch_motion": [
+     "nodered|nr:g1"
+    ]
+   }
+  }
+ ]
+}

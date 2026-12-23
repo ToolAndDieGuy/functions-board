@@ -1,4 +1,4 @@
-import { TPL_RE, toList } from './constants.js';
+import { TPL_RE, toList, trigList } from './constants.js';
 import { FIXED_STATES } from './states.js';
 import { COMMON_ATTRS, DOMAIN_ATTRS, UNRECORDED_ATTRS } from './attrs.js';
 
@@ -39,13 +39,39 @@ export function causesOf(refs, cfg) {
   (refs || []).forEach((r) => {
     if (r.role !== 'trigger' || r.off) return;
     const to = r.tf && Array.isArray(r.tf.to) && r.tf.to.length ? new Set(r.tf.to.map(String)) : null;
-    out.push({ key: r.ref, to });
+    out.push({ key: r.ref, to, trig: r.trig || null });
   });
-  toList(cfg && (cfg.triggers || cfg.trigger)).forEach((t) => {
-    if (!t || t.enabled === false || (t.trigger || t.platform) !== 'time') return;
-    toList(t.at).forEach((at) => { const k = timeKey(at); if (k) out.push({ key: k, to: null }); });
+  // (rc21) every time trigger, one inside a group too
+  trigList(toList(cfg && (cfg.triggers || cfg.trigger))).forEach((t) => {
+    if (t.enabled === false || (t.trigger || t.platform) !== 'time') return;
+    toList(t.at).forEach((at) => { const k = timeKey(at); if (k) out.push({ key: k, to: null, trig: t }); });
   });
   return out;
+}
+// (rc21) two triggers on one cause that no single moment can start both of: a time on days that share none, a number
+// below one bound and above a higher one, an event told apart by a plain value in its data. Only what is written out
+// plainly on both: a template, or anything else that can't be read, may well be both
+const numOf = (v) => (typeof v === 'number' || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) ? +v : null);
+export function neverBoth(a, b) {
+  if (!a || !b) return false;
+  const pa = a.trigger || a.platform, pb = b.trigger || b.platform;
+  if (pa !== pb) return false;
+  if (pa === 'time') {
+    const da = toList(a.weekday).map(String), db = toList(b.weekday).map(String);
+    return da.length > 0 && db.length > 0 && !da.some((d) => db.includes(d));
+  }
+  if (pa === 'numeric_state') {
+    if ((a.attribute || '') !== (b.attribute || '') || a.value_template || b.value_template) return false;
+    const lo = (t) => (t.above == null ? -Infinity : numOf(t.above)), hi = (t) => (t.below == null ? Infinity : numOf(t.below));
+    if ([lo(a), hi(a), lo(b), hi(b)].some((x) => x == null)) return false;
+    return Math.max(lo(a), lo(b)) >= Math.min(hi(a), hi(b));
+  }
+  if (pa === 'event') {
+    const da = a.event_data, db = b.event_data, plain = (v) => (typeof v === 'string' && !TPL_RE.test(v)) || typeof v === 'number' || typeof v === 'boolean';
+    if (!da || !db || typeof da !== 'object' || typeof db !== 'object') return false;
+    return Object.keys(da).some((k) => k in db && plain(da[k]) && plain(db[k]) && da[k] !== db[k]);
+  }
+  return false;
 }
 // (0.36.4, B10) a time as Home Assistant reads it (H:MM or H:MM:SS, its own cv.time), to the second: 7:30 and 07:30:00
 // are one time, 07:30:00 and 07:30:45 two. An entity's time (at: input_datetime.x) or anything else isn't one
@@ -57,7 +83,7 @@ export function timeKey(at) {
 // (0.36.4, B09) a blueprint's automation or script as only its inputs (Home Assistant couldn't fill it in): nothing to
 // read. One the board read filled in (blueprint/substitute) is read like any other
 export const inputsOnly = (cfg) => !!(cfg && cfg.use_blueprint) && !['triggers', 'trigger', 'actions', 'action', 'sequence', 'conditions', 'condition'].some((k) => k in cfg);
-const overlap = (a, b) => a.key === b.key && (!a.to || !b.to || [...a.to].some((x) => b.to.has(x)));
+const overlap = (a, b) => a.key === b.key && (!a.to || !b.to || [...a.to].some((x) => b.to.has(x))) && !neverBoth(a.trig, b.trig);
 
 // logic: [{ id, refs, cfg }] (automations; scripts have no triggers of their own and are left out); reached(ref) → the
 // entities an action reaches past its own name. → [{ entity, a, b, cause, to, how: 'opposite' | 'values' }], each pair
@@ -148,8 +174,11 @@ export function findRunIssues(traces, idOf) {
     const skipped = runs.filter((r) => r.script_execution === 'failed_single' || r.script_execution === 'failed_max_runs').length;
     if (skipped) out.push({ kind: 'skipped', id, n: skipped, of: runs.length });
     if (runs.length >= BUSY_RUNS) {
-      const secs = (Date.parse(last.timestamp.start) - Date.parse(runs[runs.length - 1].timestamp.start)) / 1000;
-      if (secs <= BUSY_SECS) out.push({ kind: 'busy', id, n: runs.length, secs: Math.max(1, Math.round(secs)), at: last.timestamp.start });
+      // (0.38.0rc20) the newest BUSY_RUNS of them: measured to the oldest run kept, an automation keeping more traces
+      // than that never looked busy
+      const secs = (Date.parse(last.timestamp.start) - Date.parse(runs[BUSY_RUNS - 1].timestamp.start)) / 1000;
+      const n = runs.filter((r) => (Date.parse(last.timestamp.start) - Date.parse(r.timestamp.start)) / 1000 <= BUSY_SECS).length;
+      if (secs <= BUSY_SECS) out.push({ kind: 'busy', id, n, secs: Math.max(1, Math.round(secs)), at: last.timestamp.start });
     }
   });
   const rank = { error: 0, skipped: 1, busy: 2 };
@@ -261,6 +290,8 @@ export function findGoneReads(o, exists) {
 }
 
 // ---- (0.34.0) blueprints nothing uses: each one's path, against the automations' and scripts' use_blueprint
+// (0.38.0rc13) which only a config as it was written has: Home Assistant answers automation/config with the blueprint
+// filled in, so those left here are asked of Home Assistant itself (search/related, ui/health.js)
 // bps: { automation: { path: meta }, script: { path: meta } } (blueprint/list); cfgs: every config read
 // items: [{ id, cfg }]. (0.36.4, D13) by domain and path: an automation blueprint and a script blueprint can share a path
 export function findUnusedBlueprints(bps, items) {
@@ -366,9 +397,12 @@ export function findAttrIssues(refs, seen, ctx) {
 // (`res`, as ui/health.js keeps it). `tpl` is null until the templates have been read (slow: only on the page), and
 // `logic` counts the attribute findings only once the history has been read. Home's card and the page's tabs both
 // count with this, so they can't disagree.
-export const HEALTH_TABS = ['conf', 'logic', 'tpl', 'gone', 'orph', 'cfg', 'runs'];
+export const HEALTH_TABS = ['conf', 'logic', 'tpl', 'gone', 'orph', 'cfg', 'runs', 'park'];
 // each section's word in the page's address (/-/health/conflicts): what a link or a bookmark carries, so never renamed
-export const HEALTH_ADDR = { conf: 'conflicts', logic: 'steps', tpl: 'templates', gone: 'gone', orph: 'unused', cfg: 'configuration', runs: 'runs' };
+export const HEALTH_ADDR = { conf: 'conflicts', logic: 'steps', tpl: 'templates', gone: 'gone', orph: 'unused', cfg: 'configuration', runs: 'runs', park: 'parked' };
+// (0.38.0) a parked piece worth a look: no saved version has it (nothing will put it back), or it is an automation
+// that is on (parked means off: someone turned it on, and it runs outside any function)
+export const parkedFlag = (p) => (!p ? null : !(p.versions || []).length ? 'orphan' : p.running ? 'running' : null);
 export const healthTabOf = (word) => HEALTH_TABS.find((k) => HEALTH_ADDR[k] === word) || null;
 export function healthCounts(res) {
   const r = res || {}, len = (x) => (Array.isArray(x) ? x.length : 0);
@@ -380,6 +414,8 @@ export function healthCounts(res) {
     orph: len(r.orphans) + len(r.blueprints),
     cfg: len(r.config) + len(r.broken),
     runs: len(r.runs),
+    // (0.38.0) parked pieces worth a look; not read yet is not counted (null, never 0)
+    park: r.parked ? len((r.parked.parked || []).filter((p) => parkedFlag(p))) : null,
     // (0.37.0) templates not true in a while, alone: Home's light look counts these before the traps are read
     truth: r.truth ? len(r.truth.list) : null,
   };

@@ -1,0 +1,402 @@
+{
+ "about": "The board's fingerprints (lib/constants.js: canon, verPrint, verBehaves) on values both sides must write alike. The answers are the board's (0.37.2); prints.py is held to them, and tests/ver_diff.test.js holds the board to them while it has the functions.",
+ "canon": [
+  {
+   "v": null,
+   "expect": "null"
+  },
+  {
+   "v": true,
+   "expect": "true"
+  },
+  {
+   "v": false,
+   "expect": "false"
+  },
+  {
+   "v": 0,
+   "expect": "0"
+  },
+  {
+   "v": 0,
+   "expect": "0"
+  },
+  {
+   "v": 1,
+   "expect": "1"
+  },
+  {
+   "v": -1,
+   "expect": "-1"
+  },
+  {
+   "v": 1.5,
+   "expect": "1.5"
+  },
+  {
+   "v": 0.1,
+   "expect": "0.1"
+  },
+  {
+   "v": 1e+21,
+   "expect": "1e+21"
+  },
+  {
+   "v": 1e-07,
+   "expect": "1e-7"
+  },
+  {
+   "v": 123456789012345680000,
+   "expect": "123456789012345680000"
+  },
+  {
+   "v": 1,
+   "expect": "1"
+  },
+  {
+   "v": 100,
+   "expect": "100"
+  },
+  {
+   "v": 100000000000000000000,
+   "expect": "100000000000000000000"
+  },
+  {
+   "v": 1e-06,
+   "expect": "0.000001"
+  },
+  {
+   "v": 1.25e-09,
+   "expect": "1.25e-9"
+  },
+  {
+   "v": 5e-324,
+   "expect": "5e-324"
+  },
+  {
+   "v": 9007199254740992,
+   "expect": "9007199254740992"
+  },
+  {
+   "v": 255.5,
+   "expect": "255.5"
+  },
+  {
+   "v": -3.75e+22,
+   "expect": "-3.75e+22"
+  },
+  {
+   "v": "",
+   "expect": "\"\""
+  },
+  {
+   "v": "a",
+   "expect": "\"a\""
+  },
+  {
+   "v": "é",
+   "expect": "\"é\""
+  },
+  {
+   "v": "line\nbreak\ttab \"q\" \\ \u0001   ",
+   "expect": "\"line\\nbreak\\ttab \\\"q\\\" \\\\ \\u0001   \""
+  },
+  {
+   "v": "😀 astral",
+   "expect": "\"😀 astral\""
+  },
+  {
+   "v": [],
+   "expect": "[]"
+  },
+  {
+   "v": {},
+   "expect": "{}"
+  },
+  {
+   "v": [
+    1,
+    [
+     2,
+     {}
+    ],
+    "x"
+   ],
+   "expect": "[1,[2,{}],\"x\"]"
+  },
+  {
+   "v": {
+    "9": "nine",
+    "10": "ten",
+    "4294967294": "max index",
+    "b": 1,
+    "a": 2,
+    "01": "no index",
+    "4294967295": "big",
+    "é": 1,
+    "z": {
+     "y": 1,
+     "x": [
+      true,
+      null
+     ]
+    },
+    "😀": 1,
+    "Z": 1,
+    "": 0
+   },
+   "expect": "{\"9\":\"nine\",\"10\":\"ten\",\"4294967294\":\"max index\",\"\":0,\"01\":\"no index\",\"4294967295\":\"big\",\"Z\":1,\"a\":2,\"b\":1,\"z\":{\"x\":[true,null],\"y\":1},\"é\":1,\"😀\":1}"
+  },
+  {
+   "v": {
+    "alias": "Lights",
+    "triggers": [
+     {
+      "trigger": "state",
+      "entity_id": "binary_sensor.door",
+      "to": "on",
+      "for": {
+       "minutes": 1
+      }
+     }
+    ],
+    "actions": [
+     {
+      "action": "light.turn_on",
+      "data": {
+       "brightness_pct": 55.5,
+       "transition": 2
+      }
+     }
+    ]
+   },
+   "expect": "{\"actions\":[{\"action\":\"light.turn_on\",\"data\":{\"brightness_pct\":55.5,\"transition\":2}}],\"alias\":\"Lights\",\"triggers\":[{\"entity_id\":\"binary_sensor.door\",\"for\":{\"minutes\":1},\"to\":\"on\",\"trigger\":\"state\"}]}"
+  }
+ ],
+ "behaves": [
+  {
+   "cfg": null,
+   "expect": "{\"actions\":[],\"conditions\":[],\"max\":10,\"mode\":\"single\",\"sequence\":[],\"triggers\":[]}"
+  },
+  {
+   "cfg": {},
+   "expect": "{\"actions\":[],\"conditions\":[],\"max\":10,\"mode\":\"single\",\"sequence\":[],\"triggers\":[]}"
+  },
+  {
+   "cfg": "x",
+   "expect": "{\"actions\":[],\"conditions\":[],\"max\":10,\"mode\":\"single\",\"sequence\":[],\"triggers\":[]}"
+  },
+  {
+   "cfg": {
+    "trigger": {
+     "platform": "state"
+    },
+    "action": {
+     "service": "a.b"
+    }
+   },
+   "expect": "{\"actions\":[{\"service\":\"a.b\"}],\"conditions\":[],\"max\":10,\"mode\":\"single\",\"sequence\":[],\"triggers\":[{\"platform\":\"state\"}]}"
+  },
+  {
+   "cfg": {
+    "triggers": [
+     {
+      "trigger": "time",
+      "at": "07:00:00"
+     }
+    ],
+    "conditions": [],
+    "actions": [
+     {
+      "delay": 5
+     }
+    ],
+    "mode": "queued",
+    "max": 3,
+    "alias": "A",
+    "id": "1",
+    "description": "d"
+   },
+   "expect": "{\"actions\":[{\"delay\":5}],\"conditions\":[],\"max\":3,\"mode\":\"queued\",\"sequence\":[],\"triggers\":[{\"at\":\"07:00:00\",\"trigger\":\"time\"}]}"
+  },
+  {
+   "cfg": {
+    "triggers": [],
+    "actions": [],
+    "mode": "single",
+    "max": 10,
+    "variables": {},
+    "fields": {}
+   },
+   "expect": "{\"actions\":[],\"conditions\":[],\"max\":10,\"mode\":\"single\",\"sequence\":[],\"triggers\":[]}"
+  },
+  {
+   "cfg": {
+    "sequence": {
+     "action": "x.y"
+    },
+    "fields": {
+     "a": {
+      "default": 1
+     }
+    },
+    "variables": {
+     "v": 2
+    },
+    "icon": "mdi:x"
+   },
+   "expect": "{\"actions\":[],\"conditions\":[],\"fields\":{\"a\":{\"default\":1}},\"max\":10,\"mode\":\"single\",\"sequence\":[{\"action\":\"x.y\"}],\"triggers\":[],\"variables\":{\"v\":2}}"
+  },
+  {
+   "cfg": {
+    "use_blueprint": {
+     "path": "a/b.yaml",
+     "input": {
+      "x": 1
+     }
+    },
+    "alias": "bp"
+   },
+   "expect": "{\"actions\":[],\"conditions\":[],\"max\":10,\"mode\":\"single\",\"sequence\":[],\"triggers\":[],\"use_blueprint\":{\"input\":{\"x\":1},\"path\":\"a/b.yaml\"}}"
+  },
+  {
+   "cfg": {
+    "condition": "state",
+    "trigger_variables": {
+     "a": 1
+    },
+    "max_exceeded": "silent"
+   },
+   "expect": "{\"actions\":[],\"conditions\":[\"state\"],\"max\":10,\"max_exceeded\":\"silent\",\"mode\":\"single\",\"sequence\":[],\"trigger_variables\":{\"a\":1},\"triggers\":[]}"
+  },
+  {
+   "cfg": {
+    "alias": "A",
+    "triggers": [],
+    "conditions": [],
+    "actions": [],
+    "initial_state": true
+   },
+   "expect": "{\"actions\":[],\"conditions\":[],\"initial_state\":true,\"max\":10,\"mode\":\"single\",\"sequence\":[],\"triggers\":[]}"
+  }
+ ],
+ "prints": [
+  {
+   "snap": {},
+   "expect": "d08749ad117dea5f7"
+  },
+  {
+   "snap": {
+    "members": [],
+    "items": {}
+   },
+   "expect": "d08749ad117dea5f7"
+  },
+  {
+   "snap": {
+    "fmt": 1,
+    "members": [
+     "light.b",
+     "automation.a",
+     "device:abc",
+     "automation.É"
+    ],
+    "items": {
+     "automation.a": {
+      "dom": "automation",
+      "id": "1",
+      "cfg": {
+       "alias": "A",
+       "triggers": [],
+       "actions": [
+        {
+         "delay": 1
+        }
+       ]
+      },
+      "on": true
+     },
+     "input_number.n": {
+      "dom": "input_number",
+      "id": "n",
+      "cfg": {
+       "name": "N",
+       "min": 0,
+       "max": 100,
+       "step": 0.5
+      }
+     },
+     "script.y": {
+      "dom": "script",
+      "id": null,
+      "yaml": true
+     }
+    }
+   },
+   "expect": "0cda747470f9c302ce"
+  },
+  {
+   "snap": {
+    "fmt": 1,
+    "members": [
+     "automation.a"
+    ],
+    "items": {
+     "automation.a": {
+      "dom": "automation",
+      "id": "1",
+      "cfg": {
+       "alias": "A",
+       "triggers": [],
+       "actions": [
+        {
+         "delay": 2
+        }
+       ]
+      },
+      "on": false
+     }
+    }
+   },
+   "expect": "ee7c385da96eae0759"
+  },
+  {
+   "snap": {
+    "fmt": 1,
+    "members": [
+     "automation.a"
+    ],
+    "items": {
+     "automation.a": {
+      "dom": "automation",
+      "id": "1",
+      "cfg": {
+       "alias": "A",
+       "triggers": [],
+       "actions": [
+        {
+         "delay": 2
+        }
+       ]
+      },
+      "on": true
+     }
+    },
+    "layout": {
+     "nodes": {
+      "automation.a": {
+       "x": 1,
+       "y": 2
+      }
+     }
+    },
+    "devices": {
+     "abc": {
+      "name": "D"
+     }
+    }
+   },
+   "expect": "ee7c385da96eae0759"
+  }
+ ]
+}

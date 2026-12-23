@@ -1,0 +1,27 @@
+blueprint:
+  name: "Functions Board: a snapshot every night"
+  description: >-
+    Takes a snapshot of the whole home every night: every automation, script, scene and helper the board can change,
+    their labels and registry settings, and the board's own data. The board takes one before each change it makes
+    itself; this one also catches what was changed in Home Assistant's own editors. It is kept with the snapshots
+    taken before a change (the newest few, as set in the board's Snapshots), and a night with nothing changed keeps
+    none. Put one back from the board's Snapshots page.
+  domain: automation
+  source_url: https://github.com/ToolAndDieGuy/functions-board/blob/main/blueprints/automation/functions_board/nightly_snapshot.yaml
+  input:
+    at:
+      name: At
+      default: "03:00:00"
+      selector:
+        time: {}
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input at
+
+actions:
+  - action: functions_board.take_snapshot
+    data:
+      description: Taken every night

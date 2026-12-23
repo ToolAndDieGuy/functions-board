@@ -69,7 +69,7 @@ test('card-loader mounts the panel for admins and blocks full-board download for
   const FRONT = path.join(__dirname, '..', '..', 'custom_components', 'functions_board', 'frontend');
 
   const runLoader = async ({ admin, preloadBoard }) => {
-    const f = new FakeHA({ mode: 'full', admin });
+    const f = new FakeHA({ admin });
     f.dark = new WeakMap();
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();

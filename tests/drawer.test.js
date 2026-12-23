@@ -123,7 +123,7 @@ const { check } = require('./lib/check');
     check('EditorWatch: saved back to where it started, the step goes', h.steps.length === 0 && w.step === null, h.steps.length);
     h.allowed = false;
     edSave('automation:1', A3); await ew.heard('automation');
-    check('... nothing is recorded when it isn\'t allowed (Organize only, a version tab), but what\'s stored is followed', h.steps.length === 0 && JSON.stringify(w.last) === JSON.stringify(A3), w.last);
+    check('... nothing is recorded when it isn\'t allowed (the integration off, a version tab), but what\'s stored is followed', h.steps.length === 0 && JSON.stringify(w.last) === JSON.stringify(A3), w.last);
   }
 
   {

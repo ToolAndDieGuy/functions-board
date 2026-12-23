@@ -1,0 +1,93 @@
+make_version_active:
+  target:
+    entity:
+      integration: functions_board
+      domain: select
+  fields:
+    version:
+      required: true
+      example: Winter
+      selector:
+        state:
+          hide_states:
+            - unavailable
+            - unknown
+    not_in_version:
+      required: true
+      default: as_set
+      selector:
+        select:
+          # (0.38.0rc25) the words are here, not in the translations: Home Assistant loads a selector's translations on
+          # its Actions page and not in the automation editor, which showed the bare values (as_set). Laid out as a
+          # list, so what each does is read without opening anything
+          mode: list
+          options:
+            - value: as_set
+              label: "As set on the board: what you chose there for this function (Park, if you never changed it)"
+            - value: park
+              label: "Park: out of the function, its automations turned off, kept in Home Assistant to put back later"
+            - value: leave
+              label: "Leave: out of the function, otherwise untouched, so its automations keep running"
+            - value: delete
+              label: "Delete: removed from Home Assistant, with a copy kept on the board to make it again from"
+    on_off_only:
+      required: true
+      default: false
+      selector:
+        boolean:
+    dry_run:
+      required: true
+      default: false
+      selector:
+        boolean:
+save_version:
+  target:
+    entity:
+      integration: functions_board
+  fields:
+    name:
+      required: true
+      example: Winter
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+take_snapshot:
+  fields:
+    name:
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+pause:
+  target:
+    entity:
+      integration: functions_board
+  fields:
+    hold:
+      example: maintenance
+      selector:
+        text:
+resume:
+  target:
+    entity:
+      integration: functions_board
+  fields:
+    hold:
+      example: maintenance
+      selector:
+        text:
+go_back:
+  target:
+    entity:
+      integration: functions_board
+  fields:
+    dry_run:
+      required: true
+      default: false
+      selector:
+        boolean:

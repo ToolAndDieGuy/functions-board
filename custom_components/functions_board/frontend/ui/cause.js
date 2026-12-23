@@ -198,8 +198,8 @@ export const causePart = {
       const name = esc(this._causeName(z.key)), st = this._hass.states[z.key];
       const title = z.logic ? T('cz_title_run', { name }) : T('cz_title', { name, state: esc(st ? this._fmtState(z.key, st.state) : '') });
       let list = '', chain = '';
-      if (!z.list) list = `<div class="muted pad">${T('cz_reading')}</div>`;
-      else if (!z.list.length) list = `<div class="muted pad">${z.logic ? T('cz_no_runs') : T('cz_no_changes')}</div>`;
+      if (!z.list) list = `<p class="muted">${T('cz_reading')}</p>`;
+      else if (!z.list.length) list = `<p class="muted">${z.logic ? T('cz_no_runs') : T('cz_no_changes')}</p>`;
       else {
         list = `<div class="czlist" role="group" aria-label="${z.logic ? T('cz_runs_h') : T('cz_changes_h')}">${z.list.map((r, i) => this._tlRowHtml(
           { kind: z.logic ? 'run' : 'state', tone: '' },

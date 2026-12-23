@@ -9,19 +9,22 @@ import { P, T } from './i18n.js';
 // A Home Assistant duration ({hours, minutes, seconds}, "HH:MM:SS", or seconds) as words: "1 h 30 min"
 export function fmtDiffDur(v) {
   if (v == null || v === '') return null;
+  // (rc21) to the millisecond: rounded to seconds, a wait of 250 ms made 900 ms read "Waits 0 s instead of 0 s"
   let total = null;
-  if (typeof v === 'number' && Number.isFinite(v)) total = Math.round(v);
+  if (typeof v === 'number' && Number.isFinite(v)) total = v;
   else if (typeof v === 'string') {
-    const m = v.trim().match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
+    const m = v.trim().match(/^(\d+):(\d{1,2})(?::(\d{1,2}(?:\.\d+)?))?$/);
     if (m) total = (+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0));
-    else if (/^\d+(\.\d+)?$/.test(v.trim())) total = Math.round(+v.trim());
+    else if (/^\d+(\.\d+)?$/.test(v.trim())) total = +v.trim();
     else return v.trim();
   } else if (typeof v === 'object' && !Array.isArray(v)) {
-    const h = +(v.hours || 0), mi = +(v.minutes || 0), s = +(v.seconds || 0), d = +(v.days || 0);
-    if ([h, mi, s, d].some((x) => !Number.isFinite(x))) return JSON.stringify(v);
-    total = Math.round(d * 86400 + h * 3600 + mi * 60 + s);
+    const h = +(v.hours || 0), mi = +(v.minutes || 0), s = +(v.seconds || 0), d = +(v.days || 0), ms = +(v.milliseconds || 0);
+    if ([h, mi, s, d, ms].some((x) => !Number.isFinite(x))) return JSON.stringify(v);
+    total = d * 86400 + h * 3600 + mi * 60 + s + ms / 1000;
   }
   if (total == null || !Number.isFinite(total)) return String(v);
+  const allMs = Math.round(total * 1000), milli = ((allMs % 1000) + 1000) % 1000;
+  total = (allMs - milli) / 1000;
   const parts = [];
   const days = Math.floor(total / 86400); total %= 86400;
   const hrs = Math.floor(total / 3600); total %= 3600;
@@ -29,7 +32,8 @@ export function fmtDiffDur(v) {
   if (days) parts.push(T('vd_u_d', { n: days }));
   if (hrs) parts.push(T('vd_u_h', { n: hrs }));
   if (mins) parts.push(T('vd_u_min', { n: mins }));
-  if (secs || !parts.length) parts.push(T('vd_u_s', { n: secs }));
+  if (secs || (!parts.length && !milli)) parts.push(T('vd_u_s', { n: secs }));
+  if (milli) parts.push(T('vd_u_ms', { n: milli }));
   return parts.join(' ');
 }
 
@@ -164,12 +168,12 @@ function actKey(a) {
 // Pair items from two lists by exact canon match first, then by structural key, then positional
 function pairLists(listA, listB, keyFn) {
   const usedA = new Set(), usedB = new Set();
-  const pairs = []; // [idxA, idxB]
+  const pairs = [], same = []; // [idxA, idxB]: changed in place; the same in both
   // 1. exact matches
   listA.forEach((a, i) => {
     const ca = canon(a);
     const j = listB.findIndex((b, idx) => !usedB.has(idx) && canon(b) === ca);
-    if (j >= 0) { usedA.add(i); usedB.add(j); }
+    if (j >= 0) { usedA.add(i); usedB.add(j); same.push([i, j]); }
   });
   // 2. same structural key (modified in place)
   listA.forEach((a, i) => {
@@ -184,7 +188,9 @@ function pairLists(listA, listB, keyFn) {
   const remB = listB.map((_, i) => i).filter((i) => !usedB.has(i));
   const removed = remA.map((i) => ({ idx: i, item: listA[i] }));
   const added = remB.map((j) => ({ idx: j, item: listB[j] }));
-  return { pairs, removed, added };
+  // (rc21) what is in both, in another order: the first list's order isn't the second's
+  const both = same.concat(pairs).sort((x, y) => x[0] - y[0]);
+  return { pairs, removed, added, moved: both.some((x, i) => i && x[1] < both[i - 1][1]) };
 }
 
 // a trigger, condition or action that's still there, changed: what it was and what it is, how long it must last,
@@ -236,7 +242,9 @@ function diffActionPair(a, b, nm, out) {
     else if (db) out.push({ kind: 'changed', area: 'action', text: T('vd_timeout_added', { what: cap(label), dur: db }) });
     else out.push({ kind: 'changed', area: 'action', text: T('vd_timeout_removed', { what: cap(label), dur: da }) });
   }
-  const da = a.data || {}, db = b.data || {};
+  // (a template in place of the data is one text, not a letter a line)
+  const asData = (d) => (d && typeof d === 'object' && !Array.isArray(d) ? d : {}), da = asData(a.data), db = asData(b.data);
+  if (canon(a.data) !== canon(b.data) && (typeof a.data === 'string' || typeof b.data === 'string')) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_act', { what: label }) });
   const dataKeys = new Set([...Object.keys(da), ...Object.keys(db)]);
   for (const k of dataKeys) {
     if (canon(da[k]) === canon(db[k])) continue;
@@ -249,12 +257,25 @@ function diffActionPair(a, b, nm, out) {
 
 export function diffConfigs(before, after, kind, opts = {}) {
   const nm = opts.name || ((x) => x);
-  if (canon(before) === canon(after)) return [];
+  // (0.38.0rc13) what Home Assistant takes anyway, written out in one of them, is no difference
+  const runs = (c) => { if ((kind !== 'automation' && kind !== 'script') || !c || typeof c !== 'object') return c; const o = Object.assign({}, c); if (o.mode === 'single') delete o.mode; if (o.max === 10) delete o.max; return o; };
+  if (canon(runs(before)) === canon(runs(after))) return [];
   const a = before && typeof before === 'object' ? before : {};
   const b = after && typeof after === 'object' ? after : {};
   const out = [];
 
   if (kind === 'automation' || kind === 'script') {
+    // (0.38.0rc13) one made from a blueprint is its blueprint and its inputs: those are what can differ. Made from one
+    // in one and of its own steps in the other: that is the difference (its steps aren't listed one by one as new)
+    const ba = a.use_blueprint, bb = b.use_blueprint;
+    if (ba || bb) {
+      const pa = ba && ba.path, pb = bb && bb.path, ia = (ba && ba.input) || {}, ib = (bb && bb.input) || {};
+      if (!pa || !pb) return [{ kind: 'changed', area: 'setting', text: pb ? T('vd_bp_now', { path: pb }) : T('vd_bp_no_more', { path: pa }) }];
+      if (pa !== pb) out.push({ kind: 'changed', area: 'setting', text: T('vd_bp_changed', { old: pa, now: pb }) });
+      for (const k of [...new Set([...Object.keys(ia), ...Object.keys(ib)])].sort()) {
+        if (canon(ia[k]) !== canon(ib[k])) out.push({ kind: 'changed', area: 'setting', text: T('vd_field_changed', { field: humanize(k), old: shorten(valText(ia[k]), 40), now: shorten(valText(ib[k]), 40) }) });
+      }
+    }
     if ((a.alias || '') !== (b.alias || '')) {
       out.push({ kind: 'changed', area: 'alias', text: T('vd_renamed', { old: a.alias || T('vd_unnamed'), now: b.alias || T('vd_unnamed') }) });
     }
@@ -263,7 +284,8 @@ export function diffConfigs(before, after, kind, opts = {}) {
     }
     const ma = a.mode || 'single', mb = b.mode || 'single';
     if (ma !== mb) out.push({ kind: 'changed', area: 'mode', text: T('vd_mode_changed', { old: ma, now: mb }) });
-    if ((a.max || null) !== (b.max || null)) {
+    // (none written is 10)
+    if ((a.max || 10) !== (b.max || 10)) {
       out.push({ kind: 'changed', area: 'mode', text: T('vd_max_changed', { old: valText(a.max || 10), now: valText(b.max || 10) }) });
     }
     if (kind === 'automation') {
@@ -295,6 +317,10 @@ export function diffConfigs(before, after, kind, opts = {}) {
     ap.pairs.forEach(([i, j]) => diffActionPair(aA[i], aB[j], nm, out));
     ap.added.forEach(({ item }) => out.push({ kind: 'added', area: 'action', text: T('vd_act_added', { what: actSummary(item, nm) }) }));
     ap.removed.forEach(({ item }) => out.push({ kind: 'removed', area: 'action', text: T('vd_act_removed', { what: actSummary(item, nm) }) }));
+    // (rc21) the same steps in another order is a change of its own (on then off, made off then on, leaves the light
+    // on): matched wherever they were, a reorder was said only as "other settings changed", and not at all beside a
+    // rename
+    if (ap.moved) out.push({ kind: 'changed', area: 'action', text: T('vd_act_order') });
     if (canon(a.variables) !== canon(b.variables)) {
       out.push({ kind: 'changed', area: 'setting', text: T('vd_vars_changed') });
     }
@@ -302,7 +328,21 @@ export function diffConfigs(before, after, kind, opts = {}) {
     return out;
   }
 
-  // Helpers (input_*, counter, timer, schedule)
+  // (0.38.0) a scene: its name and icon, and what it sets, entity by entity
+  if (kind === 'scene') {
+    if ((a.name || '') !== (b.name || '')) out.push({ kind: 'changed', area: 'alias', text: T('vd_renamed', { old: a.name || T('vd_unnamed'), now: b.name || T('vd_unnamed') }) });
+    if ((a.icon || '') !== (b.icon || '')) out.push({ kind: 'changed', area: 'setting', text: T('vd_reg_icon') });
+    const ea = a.entities && typeof a.entities === 'object' ? a.entities : {}, eb = b.entities && typeof b.entities === 'object' ? b.entities : {};
+    for (const id of [...new Set([...Object.keys(ea), ...Object.keys(eb)])].sort()) {
+      if (!(id in ea)) out.push({ kind: 'added', area: 'action', text: T('vd_scene_added', { name: nm(id) }) });
+      else if (!(id in eb)) out.push({ kind: 'removed', area: 'action', text: T('vd_scene_removed', { name: nm(id) }) });
+      else if (canon(ea[id]) !== canon(eb[id])) out.push({ kind: 'changed', area: 'action', text: T('vd_scene_changed', { name: nm(id) }) });
+    }
+    if (!out.length) out.push({ kind: 'changed', area: 'setting', text: T('vd_other_changed') });
+    return out;
+  }
+
+  // Helpers (input_*, counter, timer, schedule; one set up through a form: its form's answers)
   const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => k !== 'id').sort();
   for (const k of keys) {
     if (canon(a[k]) === canon(b[k])) continue;
@@ -339,17 +379,46 @@ export function diffSnapshots(fromSnap, toSnap, opts = {}) {
     const itA = aI[k], itB = bI[k];
     const label = (itB && ((itB.cfg && itB.cfg.alias) || itB.name)) || (itA && ((itA.cfg && itA.cfg.alias) || itA.name)) || nm(k);
     if (!inA && inB) {
-      items.push({ key: k, name: label, status: 'added', lines: [{ kind: 'added', area: 'member', text: T('vd_item_added', { name: label }) }] });
+      items.push({ key: k, name: label, status: 'added', lines: [{ kind: 'added', area: 'member', text: T('vd_item_added') }] });
     } else if (inA && !inB) {
-      items.push({ key: k, name: label, status: 'removed', lines: [{ kind: 'removed', area: 'member', text: T('vd_item_removed', { name: label }) }] });
+      items.push({ key: k, name: label, status: 'removed', lines: [{ kind: 'removed', area: 'member', text: T('vd_item_removed') }] });
     } else if (itA && itB) {
       const lines = itA.cfg && itB.cfg && canon(itA.cfg) !== canon(itB.cfg) ? diffConfigs(itA.cfg, itB.cfg, itB.dom || itA.dom || k.split('.')[0], { name: nm }) : [];
       // (0.37.0) an automation on in one and off in the other, where both say
       if (typeof itA.on === 'boolean' && typeof itB.on === 'boolean' && itA.on !== itB.on) lines.push({ kind: 'changed', area: 'on', text: itB.on ? T('vd_on') : T('vd_off') });
+      // (0.38.0) a setting's value, and what Home Assistant's registry keeps of the piece, where both say
+      if (itA.value != null && itB.value != null && String(itA.value) !== String(itB.value)) lines.push({ kind: 'changed', area: 'value', text: T('vd_value', { old: shorten(valText(itA.value), 40), now: shorten(valText(itB.value), 40) }) });
+      if (itA.reg && itB.reg) regLines(itA.reg, itB.reg).forEach((l) => lines.push(l));
       if (lines.length) items.push({ key: k, name: label, status: 'changed', lines });
     }
   }
-  const stripView = (L) => { if (!L || typeof L !== 'object') return null; const c = Object.assign({}, L); delete c.view; delete c.dismissed; delete c.checks; return c; };
+  // (0.38.0rc13) a layout as the integration compares it (switching.layout_key): where it's scrolled to, what was
+  // dismissed, the pause and what is empty aside; laid out to the right unless it says otherwise
+  const stripView = (L) => {
+    const c = Object.assign({}, L && typeof L === 'object' ? L : {});
+    ['view', 'area_id', 'dismissed', 'checks', 'paused', 'pausedIds', 'holds', 'holdTokens'].forEach((k) => delete c[k]);
+    if (!c.dir) c.dir = 'right';
+    Object.keys(c).forEach((k) => { if (c[k] == null || (typeof c[k] === 'object' && !Object.keys(c[k]).length)) delete c[k]; });
+    return c;
+  };
   const layoutChanged = canon(stripView(fromSnap && fromSnap.layout)) !== canon(stripView(toSnap && toSnap.layout));
-  return { items, layoutChanged };
+  // (0.38.0) the function's saved checks, where both keep them (a version from before 0.38.0 doesn't)
+  const chk = (s2) => (s2 && Array.isArray(s2.checks) ? s2.checks : null), cA = chk(fromSnap), cB = chk(toSnap);
+  const checksChanged = !!(cA && cB) && canon(cA) !== canon(cB);
+  return { items, layoutChanged, checksChanged };
+}
+
+// (0.38.0) what Home Assistant's registry keeps of a piece, one line a setting that differs
+function regLines(a, b) {
+  const out = [], line = (text) => out.push({ kind: 'changed', area: 'reg', text });
+  const list = (x) => canon((x || []).slice().sort());
+  if ((a.name || '') !== (b.name || '')) line(a.name && b.name ? T('vd_renamed', { old: a.name, now: b.name }) : b.name ? T('vd_reg_named', { now: b.name }) : T('vd_reg_unnamed', { old: a.name }));
+  if ((a.icon || '') !== (b.icon || '')) line(T('vd_reg_icon'));
+  if ((a.area_id || '') !== (b.area_id || '')) line(T('vd_reg_area'));
+  if (canon(a.categories || {}) !== canon(b.categories || {})) line(T('vd_reg_cat'));
+  if (list(a.labels) !== list(b.labels)) line(T('vd_reg_labels'));
+  if (list(a.aliases) !== list(b.aliases)) line(T('vd_reg_aliases'));
+  if (!!a.hidden_by !== !!b.hidden_by) line(b.hidden_by ? T('vd_reg_hidden') : T('vd_reg_shown'));
+  if (!!a.disabled_by !== !!b.disabled_by) line(b.disabled_by ? T('vd_reg_disabled') : T('vd_reg_enabled'));
+  return out;
 }

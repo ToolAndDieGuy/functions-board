@@ -13,11 +13,18 @@ function pretend(o = {}) {
       if (st.fail && /set/.test(m.type)) throw new Error('offline');
       if (st.failOn && st.failOn(m)) throw Object.assign(new Error('connection lost'), { code: 3 });
       switch (m.type) {
-        case 'functions_board/get': if (st.noIntegration) throw new Error('unknown command'); return { data: JSON.parse(JSON.stringify(st.data)), revs: Object.assign({}, st.revs), mode: 'full', fn_rev: st.fnRev || 0 };
+        case 'functions_board/get': if (st.noIntegration) throw Object.assign(new Error('unknown command'), { code: 'unknown_command' }); return Object.assign({ data: JSON.parse(JSON.stringify(st.data)), revs: Object.assign({}, st.revs), set_up: st.off !== true, fn_rev: st.fnRev || 0 }, st.parking ? { parking: Object.assign({}, st.parking) } : {}, st.changed ? { changed: Object.assign({}, st.changed) } : {});
         case 'functions_board/checks': return m.label ? { checks: st.checks[m.label] || [], rev: (st.checkRevs || {})[m.label] || 0 } : { checks: JSON.parse(JSON.stringify(st.checks)), revs: Object.assign({}, st.checkRevs || {}) };
         case 'frontend/get_user_data': return { value: st.user[m.key] || null };
         case 'frontend/set_user_data': st.user[m.key] = m.value; return null;
-        case 'functions_board/set': st.data = m.data; return null;
+        case 'functions_board/set': {
+          if (st.refuseSet) throw Object.assign(new Error('too_large'), { code: 'too_large' });
+          if (st.setFirst) { st.data = st.setFirst; st.setFirst = null; }
+          if (m.if_empty && Array.isArray(st.data.functions)) return { taken: true };
+          st.data = m.data;
+          st.revs = Object.fromEntries(Object.keys(m.data.layouts || {}).map((l) => [l, (st.revs[l] || 0) + 1]));
+          return null;
+        }
         case 'functions_board/set_functions': {
           if (st.fnGate) await st.fnGate;
           st.sent = m; st.fnRev = st.fnRev || 0;
@@ -52,7 +59,7 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
   {
     const { st, sync } = pretend();
     const r = await sync.load();
-    check('load: the integration keeps it (shared), its revisions, its own store for checks, the mode', sync.mode === 'shared' && sync.perLayout && sync.sepChecks && sync.revs.garage === 3 && r.fbMode === 'full' && r.data.functions[0] === 'garage', { mode: sync.mode, r });
+    check('load: the integration keeps it (shared), its revisions, its own store for checks, and that it is set up', sync.mode === 'shared' && sync.perLayout && sync.sepChecks && sync.revs.garage === 3 && r.setUp === true && r.data.functions[0] === 'garage', { mode: sync.mode, r });
     sync.markSaved(r.data);
     const d = r.data;
     check('write: nothing changed, nothing written', (await sync.write(d)).length === 0 && writes(st).length === 0, writes(st));
@@ -84,6 +91,17 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     await sync.takeRemote(d);
     check('takeRemote: another board\'s layouts taken in; one this board changed and hasn\'t written keeps its change', !!d.layouts.porch && !!d.layouts.garage.nodes.mine && !d.layouts.garage.nodes.other, d.layouts);
   }
+  // (0.38.0) the parking labels the integration made come with the board's data, and follow it
+  {
+    const { st, sync } = pretend({});
+    const none = Object.keys(sync.parking).length;
+    st.parking = { garage_parked: 'garage' };
+    const r = await sync.load(); sync.markSaved(r.data);
+    const first = Object.assign({}, sync.parking);
+    st.parking = { garage_parked: 'garage', porch_parked: 'porch' };
+    await sync.takeRemote(r.data);
+    check('0.38.0 the parking labels (whose each is) come with the board\'s data and are kept up when it is read again', none === 0 && JSON.stringify(first) === '{"garage_parked":"garage"}' && sync.parking.porch_parked === 'porch', { first, now: sync.parking });
+  }
   {
     const { sync } = pretend({ checks: { garage: [{ id: 'c1', name: 'Check', at: 1, items: ['automation.a'], steps: [{ op: 'set', id: 'light.a', state: 'on' }], expect: [{ k: 'state', id: 'light.a', state: 'on' }] }] } });
     const r = await sync.load(); sync.markSaved(r.data);
@@ -101,6 +119,37 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     r.data.functions.push('y');
     await sync.write(r.data);
     check('without the integration: kept in this person\'s own data, all of it', sync.mode === 'user' && st.user.functions_board.functions.join() === 'x,y', st.user);
+    // (0.38.0rc25) a question that failed says nothing of what is kept: not "no integration", nor "no view of their own"
+    for (const [what, type] of [['the board\'s data', 'functions_board/get'], ['the person\'s data', 'frontend/get_user_data']]) {
+      const p = pretend(); p.st.failOn = (m) => m.type === type;
+      const got = await p.sync.load().then(() => 'loaded', (e) => e.message);
+      check(`load: ${what} not read (the connection lost) is a start that failed, not a board with nothing kept`, got === 'connection lost' && !writes(p.st).length, got);
+    }
+  }
+  {
+    // 0.38.0: the order for Home is kept under a key of its own, each change made on what is stored now
+    const { st, sync } = pretend();
+    const r = await sync.load(); sync.markSaved(r.data);
+    check('0.38.0 nothing chosen yet: A to Z, and nothing written', sync.home.sort === 'name' && !sync.home.orders.length && !writes(st).length, sync.home);
+    // another device saves an order, while this page stays open
+    const theirs = { id: 'othem', name: 'Custom', order: ['garage'] };
+    st.user.functions_board_home = { sort: 'othem', orders: [theirs] };
+    r.data.ui.zoom = 2; await sync.write(r.data);
+    check('0.38.0 this page\'s own view written since leaves an order made on another device alone', st.user.functions_board_home.orders.length === 1 && st.user.functions_board_ui.ui.zoom === 2, st.user);
+    await sync.homeChange((v) => Object.assign({}, v, { sort: 'size' }));
+    check('0.38.0 ... and so does a choice made here: it is made on what is stored now', st.user.functions_board_home.sort === 'size' && st.user.functions_board_home.orders.length === 1 && sync.home.sort === 'size' && sync.home.orders.length === 1, st.user.functions_board_home);
+    await Promise.all(['oa', 'ob'].map((id) => sync.homeChange((v) => ({ sort: id, orders: v.orders.concat({ id, name: id, order: [] }) }))));
+    check('0.38.0 two changes at once: both are kept', st.user.functions_board_home.orders.map((o) => o.id).join() === 'othem,oa,ob' && sync.home.sort === 'ob', st.user.functions_board_home);
+    const n = writes(st).length;
+    check('0.38.0 a change that isn\'t to be made writes nothing', (await sync.homeChange(() => null)) === null && writes(st).length === n);
+    st.fail = true;
+    const bad = await sync.homeChange((v) => Object.assign({}, v, { sort: 'ran' })).then(() => 'kept', (e) => e.message);
+    st.fail = false;
+    const after = await sync.homeChange((v) => Object.assign({}, v, { sort: 'area' })).then((v) => v, () => ({}));
+    check('0.38.0 one that couldn\'t be written says so, and the next still goes', bad === 'offline' && after.sort === 'area' && st.user.functions_board_home.sort === 'area', [bad, after]);
+    st.changed = { garage: 5 };
+    await sync.takeRemote(r.data);
+    check('0.38.0 when each function changed comes with the board\'s data; an integration that doesn\'t say is null', JSON.stringify(sync.changed) === '{"garage":5}' && pretend().sync.changed === null, sync.changed);
   }
   {
     const { st, sync } = pretend({ data: {}, revs: {}, user: { functions_board: { functions: ['old'], layouts: { old: { nodes: {} } } } } });
@@ -319,5 +368,49 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     await sync.write(d);
     check('0.37.1b5 the functions list being written isn\'t replaced by an older one read meanwhile (as a layout and a function\'s checks aren\'t)',
       shown === 'garage,porch' && st.data.functions.join() === 'garage,porch' && !sync.flying.has('fns'), { shown, stored: st.data.functions });
+  }
+})();
+
+// 0.38.0rc21 (an outside bug hunt of the whole repository): a first board is moved only into an empty store and only
+// called moved when it was; a checks read that failed isn't an older integration; a stored check this board can't read
+// goes back as it was stored
+(async () => {
+  const old = { functions_board: { functions: ['old'], layouts: { old: { nodes: {} } } } };
+  {
+    const { st, sync } = pretend({ data: {}, revs: {}, user: old });
+    st.refuseSet = true;
+    const r = await sync.load();
+    check('0.38.0rc21 a first board the integration refused is not called moved, and is saved again', !r.migrated && r.data.functions.join() === 'old' && sync.notStored() === true && sync.notStored() === false && !Array.isArray(st.data.functions), { r });
+  }
+  {
+    const { st, sync } = pretend({ data: {}, revs: {}, user: old });
+    st.setFirst = { functions: ['theirs'], layouts: {} };
+    const r = await sync.load();
+    check('0.38.0rc21 a first board moved in by someone else meanwhile is kept, not written over', !r.migrated && r.data.functions.join() === 'theirs' && st.data.functions.join() === 'theirs', { r, data: st.data });
+  }
+  const row = (id, steps) => ({ id, name: id, steps: steps || [{ op: 'next' }], expect: [{ k: 'state', id: 'light.x', state: 'on' }] });
+  {
+    const { st, sync } = pretend({ checks: { garage: [row('first')] } });
+    let fails = 2;
+    st.failOn = (m) => m.type === 'functions_board/checks' && fails-- > 0;
+    const raw = sync.link.ask;
+    sync.link.ask = (m, o = {}) => raw(m).catch((e) => { if ('fallback' in o) return o.fallback; throw e; });
+    const data = (await sync.load()).data;
+    sync.markSaved(data);
+    data.checks.garage = [row('second')];
+    await sync.write(data);
+    const ids = (st.sentChecks ? st.sentChecks.checks : []).map((c) => c.id).join();
+    check('0.38.0rc21 a check made after the saved checks couldn\u2019t be read joins them, in their own store', sync.sepChecks && ids === 'first,second' && !('checks' in (st.data.layouts.garage || {})), { ids, calls: st.calls });
+  }
+  {
+    const future = row('later', [{ op: 'future', x: 1 }]), mixed = row('mixed', [{ op: 'next' }, { op: 'future' }]);
+    const { st, sync } = pretend({ checks: { garage: [future, mixed] } });
+    const data = (await sync.load()).data;
+    sync.markSaved(data);
+    const shown = data.checks.garage.map((c) => c.id).join();
+    data.checks.garage = data.checks.garage.concat([row('new')]);
+    await sync.write(data);
+    const sent = st.sentChecks.checks;
+    check('0.38.0rc21 a stored check this board can\u2019t read goes back as it was stored', shown === 'mixed' && sync.hidden('garage') === 1 && sent.length === 3 && JSON.stringify(sent.find((c) => c.id === 'later')) === JSON.stringify(future) && JSON.stringify(sent.find((c) => c.id === 'mixed')) === JSON.stringify(mixed), { shown, sent });
   }
 })();

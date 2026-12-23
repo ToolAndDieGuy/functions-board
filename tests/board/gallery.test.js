@@ -84,16 +84,14 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
   const { ctx, page } = await session(browser);
   await importAll(page);
   const lid = await openFn(page, /garage/i);
-  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
-  await until(() => el(page, (b) => b._full() || null), 5000);
   // each opened as its button would, by the method the button calls
   const open = {
     'new function': ['_fnModal', null],
     'edit function': ['_fnModal', lid],
     'delete function': ['_deleteFnDialog', lid, false],
     'delete function and items': ['_deleteFnDialog', lid, true],
-    'Organize only': ['_modeModal'],
     'save a version': ['_verNewDlg'],
+    'move a piece out of YAML': ['_yamlMove', 'automation.garage_left_open', lid],
     'import a check': ['_checkImportDlg'],
     'Explain a template': ['_txOpen', {}],
     'Sandbox': ['_sbxIntro'],

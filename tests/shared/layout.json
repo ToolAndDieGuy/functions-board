@@ -1,0 +1,186 @@
+{
+ "about": "When two layouts of a function are the same to a version: the integration's rule (switching.layout_key) and the board's (diffSnapshots in lib/ver_diff.js) are held to these.",
+ "cases": [
+  {
+   "name": "nothing kept and nothing in it",
+   "was": null,
+   "now": {
+    "frames": []
+   },
+   "same": true
+  },
+  {
+   "name": "the direction it has anyway",
+   "was": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    }
+   },
+   "now": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    },
+    "dir": "right"
+   },
+   "same": true
+  },
+  {
+   "name": "what is empty",
+   "was": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    }
+   },
+   "now": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    },
+    "frames": [],
+    "notes": [],
+    "builders": {},
+    "panel": null
+   },
+   "same": true
+  },
+  {
+   "name": "where it is scrolled to, what was dismissed, the pause",
+   "was": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    }
+   },
+   "now": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    },
+    "view": {
+     "z": 2
+    },
+    "dismissed": [
+     "x"
+    ],
+    "paused": [
+     "automation.a"
+    ],
+    "holds": [
+     "@person"
+    ],
+    "checks": [
+     {}
+    ]
+   },
+   "same": true
+  },
+  {
+   "name": "a box moved",
+   "was": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    }
+   },
+   "now": {
+    "nodes": {
+     "automation.a": {
+      "x": 5,
+      "y": 2
+     }
+    }
+   },
+   "same": false
+  },
+  {
+   "name": "top to bottom",
+   "was": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    }
+   },
+   "now": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    },
+    "dir": "down"
+   },
+   "same": false
+  },
+  {
+   "name": "a frame",
+   "was": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    }
+   },
+   "now": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    },
+    "frames": [
+     {
+      "id": "f",
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   "same": false
+  },
+  {
+   "name": "its areas",
+   "was": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    }
+   },
+   "now": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    },
+    "area_id": [
+     "garage"
+    ]
+   },
+   "same": true
+  }
+ ]
+}

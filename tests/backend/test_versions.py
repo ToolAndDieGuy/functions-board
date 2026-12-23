@@ -123,7 +123,7 @@ async def test_saved_over_it_is_the_new_one_and_the_old_snapshot_goes(hass: Home
 async def test_a_new_version_that_stops_takes_nothing_with_it(hass: HomeAssistant, hass_storage, stop_at, monkeypatch) -> None:
     """Full, an automatic version makes room by pushing the oldest automatic one out. If its own save stops, the
     one it would have pushed out is still there, with its snapshot, and so is which version is the active one."""
-    monkeypatch.setattr(vmod, "MAX_VERSIONS", 2)
+    monkeypatch.setattr(vmod, "MAX_AUTO_VERSIONS", 1)
     vs = vmod.Versions(hass)
     old, _ = await vs.add("f", "Before restoring", "", "u", _snap("old"), auto=True, print_="p0")
     await vs.set_active("f", old["id"], "p0")

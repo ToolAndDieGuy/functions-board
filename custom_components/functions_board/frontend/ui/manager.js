@@ -1,4 +1,4 @@
-import { P, T, TGT_RE, analyze, btn, cssColor, dialogFoot, errText, esc, page, tabs } from '../lib/index.js';
+import { P, T, TGT_RE, analyze, btn, cssColor, dialogFoot, errText, esc, fold, page, tabs } from '../lib/index.js';
 
 export const managerPart = {
     /* ======================================================================================================
@@ -163,7 +163,7 @@ export const managerPart = {
       const kind = (c) => (c.fn ? (c.missing.length ? 'wired' : 'done') : (c.offers || []).some((o) => o.rows.some((r) => g.cands[r] && g.cands[r].fn)) ? 'wired' : 'new');
       const of = (k) => g.cands.map((c, i) => (kind(c) === k ? this._candHTML(c, i) : '')).join('');
       const groups = [['wired', T('mgr_h_wired')], ['new', T('mgr_h_new')], ['done', T('mgr_h_done')]].map(([k, h]) => { const rows = of(k); return rows ? `<h4 class="mgh" data-k="${k}">${h}</h4>${rows}` : ''; }).join('');
-      return `<div class="hint mintro"><b>${T('of_and_of_are_in', { a: cv.a[0], a2: P('n_automations', cv.a[1]), s: cv.s[0], s2: P('n_scripts', cv.s[1]) })}</b> ${T('traced_and_each_group_below', { automations: P('n_automations', s.automations), scripts: P('n_scripts', s.scripts) })}</div>${groups}${this._leftHTML()}`;
+      return `<div class="hint mintro"><b>${T('of_and_of_are_in', { a: cv.a[0], a2: P('n_automations', cv.a[1]), s: cv.s[0], s2: P('n_scripts', cv.s[1]) })}</b></div>${fold({ key: 'how', title: T('mgr_how'), body: `<p>${T('traced_and_each_group_below', { automations: P('n_automations', s.automations), scripts: P('n_scripts', s.scripts) })}</p>` })}${groups}${this._leftHTML()}`;
     },
     // automations and scripts in no group and no function, each two clicks from a function (3.2)
     _leftHTML() {
@@ -182,7 +182,7 @@ export const managerPart = {
       if (!r.done.length) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why })); return; }
       this._mgr.left = this._mgr.left.filter((x) => x !== id);
       this._renderManager();
-      this._toast(T('added_to_2', { nameOf: this._nameOf(id), fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
+      this._toast(T('added_to_2', { nameOf: this._nameOf(id), fnName: this._fnName(label) }), [{ text: T('undo'), fn: this._undoLast() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
     },
     async _leftNew(id) {
       const g = this._mgr, base = this._suggestName([id]);
@@ -194,12 +194,12 @@ export const managerPart = {
         await this._loadRegistries();
         this._renderList();
         this._renderManager();
-        this._toast(T('created', { name }), [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._open(r.label); } }]);
+        this._toast(T('created', { name }), [{ text: T('undo'), fn: this._undoLast() }, { text: T('go_there'), fn: () => { this._open(r.label); } }]);
       } catch (e) { this._toast(T('could_not_create', { message: errText(e) })); }
     },
     _candHTML(c, i) {
       const g = this._mgr, open = g.expanded.has(i), done = c.fn && !c.missing.length, lock = !!c.fn || g.busy;
-      const src = { category: T('from_a_category'), wiring: T('from_the_wiring'), both: T('category_wiring'), function: T('on_the_board_2'), nodered: T('wiring_node_red'), merged: T('merged') }[c.source] || '';
+      const src = { category: T('from_a_category'), wiring: T('from_the_wiring'), both: T('category_wiring'), nodered: T('wiring_node_red'), merged: T('merged') }[c.source] || '';
       const over = c.overlap && c.overlap.length ? c.overlap.slice(0, 2).map((o) => T('already_in_2', { n: o.n, fnName: esc(this._fnName(o.l)) })).join(' · ') : '';
       let act;
       if (done) act = `<span class="onb">${T('on_the_board')}</span>`;
@@ -212,7 +212,7 @@ export const managerPart = {
       // with a function open, a row's pieces can go into it (0.22.1)
       const cur = this._mgrOpenFn(), toOpen = cur && c.fn !== cur ? `<button class="ib" data-act="mgr-to-open" data-ci="${i}" ${g.busy ? 'disabled' : ''} title="${esc(T('mgr_to_open', { fnName: this._fnName(cur) }))}"><ha-icon icon="mdi:tray-arrow-down"></ha-icon></button>` : '';
       const nr = open ? c.nr.map((f) => `<div class="mrow2"><span class="tag">${T('node_red')}</span><span class="mn"><b>${esc(f.name)}</b><small>${esc(f.off ? T('node_red_flow_off', { tab: f.tabLabel }) : T('node_red_flow_in', { tab: f.tabLabel }))}</small></span></div>`).join('') : '';
-      return `<div class="cand ${done ? 'done' : ''}" data-key="${esc(c.key)}"><div class="crow"><input type="checkbox" data-csel="${i}" ${g.sel.has(i) ? 'checked' : ''} ${done || g.busy ? 'disabled' : ''} title="${T('select_for_import_selected')}"><ha-icon icon="${esc(c.icon)}"></ha-icon><input class="cname" data-cname="${i}" value="${esc(c.name)}" ${lock ? 'disabled' : ''} title="${c.fn ? T('already_a_function') : T('function_name_click_to_rename')}"><span class="ccount">${esc(this._countText(c.members.filter((id) => c.keep.has(id))))}${c.fn && c.missing.length ? T('not_in_it_yet', { count: c.missing.length }) : ''}</span>${over ? `<span class="csrc">${over}</span>` : ''}<span class="csrc">${src}</span><button class="ib" data-act="mgr-merge-menu" data-ci="${i}" ${into && !g.busy ? '' : 'disabled'} title="${T('merge_into')}"><ha-icon icon="mdi:call-merge"></ha-icon></button>${toOpen}<button class="ib" data-act="mgr-expand" data-ci="${i}" title="${T('the_pieces', { extra: open ? T('hide') : T('show') })}"><ha-icon icon="${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}"></ha-icon></button>${act}</div>${made || offers ? `<div class="cmerge">${made}${offers}</div>` : ''}${open ? `<div class="cmem">${c.members.map((id) => this._memRow(i, c, id)).join('')}${nr}</div>` : ''}</div>`;
+      return `<div class="cand ${done ? 'done' : ''}" data-key="${esc(c.key)}"><div class="crow"><input type="checkbox" data-csel="${i}" ${g.sel.has(i) ? 'checked' : ''} ${done || g.busy ? 'disabled' : ''} title="${T('select_for_import_selected')}"><ha-icon icon="${esc(c.icon)}"></ha-icon><input class="cname" data-cname="${i}" value="${esc(c.name)}" ${lock ? 'disabled' : ''} title="${c.fn ? T('already_a_function') : T('function_name_click_to_rename')}"><span class="ccount">${esc(this._countText(c.members.filter((id) => c.keep.has(id))))}${c.fn && c.missing.length ? T('not_in_it_yet', { count: c.missing.length }) : ''}</span>${over ? `<span class="csrc">${over}</span>` : ''}${src ? `<span class="csrc">${src}</span>` : ''}<button class="ib" data-act="mgr-merge-menu" data-ci="${i}" ${into && !g.busy ? '' : 'disabled'} title="${T('merge_into')}"><ha-icon icon="mdi:call-merge"></ha-icon></button>${toOpen}<button class="ib" data-act="mgr-expand" data-ci="${i}" title="${T('the_pieces', { extra: open ? T('hide') : T('show') })}"><ha-icon icon="${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}"></ha-icon></button>${act}</div>${made || offers ? `<div class="cmerge">${made}${offers}</div>` : ''}${open ? `<div class="cmem">${c.members.map((id) => this._memRow(i, c, id)).join('')}${nr}</div>` : ''}</div>`;
     },
 
     // every automation's and script's refs, as the import groups by them: Map(id -> Map(ref -> Set(role))). Shared with
@@ -382,7 +382,7 @@ export const managerPart = {
       this._renderManager();
       if (!r) return;
       if (!r.done.length) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why })); return; }
-      this._toast(T('added_to', { count: P('n_items', r.done.length), fnName: this._fnName(to), extra: r.skipped.length ? T('skipped', { count: P('n_items', r.skipped.length), why: r.skipped[0].why }) : '' }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('added_to', { count: P('n_items', r.done.length), fnName: this._fnName(to), extra: r.skipped.length ? T('skipped', { count: P('n_items', r.skipped.length), why: r.skipped[0].why }) : '' }), [{ text: T('undo'), fn: this._undoLast() }]);
       if (this._data.ui.current === to) this._open(to, true);
     },
     _pickIcon(members) {
@@ -436,7 +436,7 @@ export const managerPart = {
         const msg = (done.length === 1 ? T('imported_2', { names: names[0] }) : T('imported', { count: P('n_functions', done.length) }))
           + (skipped.length ? T('skipped', { count: P('n_pieces', skipped.length), why: skipped[0].why }) : '')
           + (failed.length ? T('failed', { failed: failed.join(', ') }) : '');
-        this._toast(msg, [{ text: T('undo'), fn: () => this._undo() }]);
+        this._toast(msg, [{ text: T('undo'), fn: this._undoLast() }]);
         if (!this._model) this._open(done[0]);
         else if (done.includes(this._data.ui.current)) this._open(this._data.ui.current, true);
       }
@@ -444,7 +444,7 @@ export const managerPart = {
 
     _mgrLabels() {
       const avail = this._labels.filter((l) => !this._data.functions.includes(l.label_id)).sort((a, b) => a.name.localeCompare(b.name));
-      if (!avail.length) return `<div class="muted pad">${T('every_label_is_already_on')}</div>`;
+      if (!avail.length) return `<p class="muted">${T('every_label_is_already_on')}</p>`;
       const count = (lid) => this._ents.filter((e) => (e.labels || []).includes(lid)).length + this._devs.filter((d) => (d.labels || []).includes(lid)).length;
       return `<div class="hint mintro">${T('labels_you_already_use_adding')}</div>${avail.map((l) => `<label class="lrow"><input type="checkbox" data-lsel="${esc(l.label_id)}" ${this._mgr.lsel.has(l.label_id) ? 'checked' : ''}>`
           + `<ha-icon icon="${esc(l.icon || 'mdi:label-outline')}" style="color:${cssColor(l.color)}"></ha-icon><span class="mn"><b>${esc(l.name)}</b>`
@@ -459,7 +459,7 @@ export const managerPart = {
       const rec = this._rec();
       rec.note({ now: async () => ids.every((l) => this._data.functions.includes(l)), before: false, after: true, undo: async () => ids.forEach((l) => this._takeOff(l)), redo: async () => { ids.forEach((l) => { if (!this._data.functions.includes(l)) this._data.functions.push(l); }); this._save(); } });
       this._keep(rec, { label: null, text: T('add_as_functions', { count: P('n_labels', ids.length) }) });
-      this._toast(T('added', { count: P('n_functions', ids.length) }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(T('added', { count: P('n_functions', ids.length) }), [{ text: T('undo'), fn: this._undoLast() }]);
       if (!this._model) this._open(ids[0]);
     },
 
@@ -532,7 +532,7 @@ export const managerPart = {
       const html = shown.map((r) => {
         const inFn = !!target && r.labels.includes(target);
         return `<label class="pick ${inFn ? 'infn' : ''}"><input type="checkbox" data-pick="${esc(r.key)}" ${inFn || this._pick.has(r.key) ? 'checked' : ''} ${inFn ? 'disabled' : ''}>`
-          + `<span class="tag">${esc(r.tag)}</span><span class="mn"><b>${esc(r.name)}</b><small>${esc(r.sub)}${inFn ? T('already_in_this_function') : ''}</small></span></label>`;
+          + `<span class="tag">${esc(r.tag)}</span><span class="mn"><b>${esc(r.name)}</b><small>${inFn ? T('already_in_this_function') : ''}${esc(r.sub)}</small></span></label>`;
       }).join('');
       const more = rows.length - shown.length;
       box.innerHTML = (html || `<div class="muted pad">${T('nothing_matches')}</div>`)
@@ -561,7 +561,7 @@ export const managerPart = {
       const here = label === this._data.ui.current && !!this._model;
       const msg = T('added_to', { count: P('n_items', res.done.length), fnName: this._fnName(label), extra: res.skipped.length ? T('skipped', { count: P('n_items', res.skipped.length), why: res.skipped[0].why }) : '' });
       const acts = [];
-      if (res.done.length) acts.push({ text: T('undo'), fn: () => this._undo() });
+      if (res.done.length) acts.push({ text: T('undo'), fn: this._undoLast() });
       if (here) { this._pageToBoard(); await this._open(label, true); } else await this._open(label);
       this._toast(msg, acts);
     },
