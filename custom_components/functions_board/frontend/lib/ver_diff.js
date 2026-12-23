@@ -379,9 +379,9 @@ export function diffSnapshots(fromSnap, toSnap, opts = {}) {
     const itA = aI[k], itB = bI[k];
     const label = (itB && ((itB.cfg && itB.cfg.alias) || itB.name)) || (itA && ((itA.cfg && itA.cfg.alias) || itA.name)) || nm(k);
     if (!inA && inB) {
-      items.push({ key: k, name: label, status: 'added', lines: [{ kind: 'added', area: 'member', text: T('vd_item_added', { name: label }) }] });
+      items.push({ key: k, name: label, status: 'added', lines: [{ kind: 'added', area: 'member', text: T('vd_item_added') }] });
     } else if (inA && !inB) {
-      items.push({ key: k, name: label, status: 'removed', lines: [{ kind: 'removed', area: 'member', text: T('vd_item_removed', { name: label }) }] });
+      items.push({ key: k, name: label, status: 'removed', lines: [{ kind: 'removed', area: 'member', text: T('vd_item_removed') }] });
     } else if (itA && itB) {
       const lines = itA.cfg && itB.cfg && canon(itA.cfg) !== canon(itB.cfg) ? diffConfigs(itA.cfg, itB.cfg, itB.dom || itA.dom || k.split('.')[0], { name: nm }) : [];
       // (0.37.0) an automation on in one and off in the other, where both say

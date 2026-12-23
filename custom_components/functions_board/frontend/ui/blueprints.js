@@ -36,10 +36,10 @@ export const blueprintsPart = {
           btn({ kind: 'text', act: 'bp-yaml', text: open ? T('bp_yaml_hide') : T('bp_yaml_show'), icon: open ? 'mdi:chevron-up' : 'mdi:code-tags', data: { f: b.file } }),
         ].join('');
         const moreBtn = rest ? btn({ kind: 'text', act: 'bp-more', text: more ? T('bp_less') : T('bp_more'), icon: more ? 'mdi:chevron-up' : 'mdi:chevron-down', data: { f: b.file } }).replace('<button ', `<button aria-expanded="${more ? 'true' : 'false'}" `) : '';
-        return section({ key: b.file, title: html`${b.name}`, body: html`<div class="bpsay">${raw(say)}${raw(moreBtn)}</div><div class="bpacts">${raw(acts)}</div>`
+        return section({ key: b.file, title: html`${b.name}`, body: html`<div class="bpsay">${raw(say)}</div><div class="bpacts">${raw(acts)}${raw(moreBtn)}</div>`
           + (open ? html`<pre class="yprev" tabindex="0" role="region" aria-label="${T('bp_yaml_of', { name: b.name })}">${b.text}</pre>` : '') });
       }).join('');
-      this._put(this._$.page, page({ cls: 'bplist', title: T('bp_title'), lead: T('bp_lead'), help: 'blueprints', body: cards }));
+      this._put(this._$.page, page({ cls: 'bplist', lead: T('bp_lead'), help: 'blueprints', body: cards }));
     },
     _bpMore(file) {
       if (!this._bp || !this._bpOf(file)) return;

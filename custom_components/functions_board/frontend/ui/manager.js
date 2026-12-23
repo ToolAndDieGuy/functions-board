@@ -199,7 +199,7 @@ export const managerPart = {
     },
     _candHTML(c, i) {
       const g = this._mgr, open = g.expanded.has(i), done = c.fn && !c.missing.length, lock = !!c.fn || g.busy;
-      const src = { category: T('from_a_category'), wiring: T('from_the_wiring'), both: T('category_wiring'), function: T('on_the_board_2'), nodered: T('wiring_node_red'), merged: T('merged') }[c.source] || '';
+      const src = { category: T('from_a_category'), wiring: T('from_the_wiring'), both: T('category_wiring'), nodered: T('wiring_node_red'), merged: T('merged') }[c.source] || '';
       const over = c.overlap && c.overlap.length ? c.overlap.slice(0, 2).map((o) => T('already_in_2', { n: o.n, fnName: esc(this._fnName(o.l)) })).join(' · ') : '';
       let act;
       if (done) act = `<span class="onb">${T('on_the_board')}</span>`;
@@ -212,7 +212,7 @@ export const managerPart = {
       // with a function open, a row's pieces can go into it (0.22.1)
       const cur = this._mgrOpenFn(), toOpen = cur && c.fn !== cur ? `<button class="ib" data-act="mgr-to-open" data-ci="${i}" ${g.busy ? 'disabled' : ''} title="${esc(T('mgr_to_open', { fnName: this._fnName(cur) }))}"><ha-icon icon="mdi:tray-arrow-down"></ha-icon></button>` : '';
       const nr = open ? c.nr.map((f) => `<div class="mrow2"><span class="tag">${T('node_red')}</span><span class="mn"><b>${esc(f.name)}</b><small>${esc(f.off ? T('node_red_flow_off', { tab: f.tabLabel }) : T('node_red_flow_in', { tab: f.tabLabel }))}</small></span></div>`).join('') : '';
-      return `<div class="cand ${done ? 'done' : ''}" data-key="${esc(c.key)}"><div class="crow"><input type="checkbox" data-csel="${i}" ${g.sel.has(i) ? 'checked' : ''} ${done || g.busy ? 'disabled' : ''} title="${T('select_for_import_selected')}"><ha-icon icon="${esc(c.icon)}"></ha-icon><input class="cname" data-cname="${i}" value="${esc(c.name)}" ${lock ? 'disabled' : ''} title="${c.fn ? T('already_a_function') : T('function_name_click_to_rename')}"><span class="ccount">${esc(this._countText(c.members.filter((id) => c.keep.has(id))))}${c.fn && c.missing.length ? T('not_in_it_yet', { count: c.missing.length }) : ''}</span>${over ? `<span class="csrc">${over}</span>` : ''}<span class="csrc">${src}</span><button class="ib" data-act="mgr-merge-menu" data-ci="${i}" ${into && !g.busy ? '' : 'disabled'} title="${T('merge_into')}"><ha-icon icon="mdi:call-merge"></ha-icon></button>${toOpen}<button class="ib" data-act="mgr-expand" data-ci="${i}" title="${T('the_pieces', { extra: open ? T('hide') : T('show') })}"><ha-icon icon="${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}"></ha-icon></button>${act}</div>${made || offers ? `<div class="cmerge">${made}${offers}</div>` : ''}${open ? `<div class="cmem">${c.members.map((id) => this._memRow(i, c, id)).join('')}${nr}</div>` : ''}</div>`;
+      return `<div class="cand ${done ? 'done' : ''}" data-key="${esc(c.key)}"><div class="crow"><input type="checkbox" data-csel="${i}" ${g.sel.has(i) ? 'checked' : ''} ${done || g.busy ? 'disabled' : ''} title="${T('select_for_import_selected')}"><ha-icon icon="${esc(c.icon)}"></ha-icon><input class="cname" data-cname="${i}" value="${esc(c.name)}" ${lock ? 'disabled' : ''} title="${c.fn ? T('already_a_function') : T('function_name_click_to_rename')}"><span class="ccount">${esc(this._countText(c.members.filter((id) => c.keep.has(id))))}${c.fn && c.missing.length ? T('not_in_it_yet', { count: c.missing.length }) : ''}</span>${over ? `<span class="csrc">${over}</span>` : ''}${src ? `<span class="csrc">${src}</span>` : ''}<button class="ib" data-act="mgr-merge-menu" data-ci="${i}" ${into && !g.busy ? '' : 'disabled'} title="${T('merge_into')}"><ha-icon icon="mdi:call-merge"></ha-icon></button>${toOpen}<button class="ib" data-act="mgr-expand" data-ci="${i}" title="${T('the_pieces', { extra: open ? T('hide') : T('show') })}"><ha-icon icon="${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}"></ha-icon></button>${act}</div>${made || offers ? `<div class="cmerge">${made}${offers}</div>` : ''}${open ? `<div class="cmem">${c.members.map((id) => this._memRow(i, c, id)).join('')}${nr}</div>` : ''}</div>`;
     },
 
     // every automation's and script's refs, as the import groups by them: Map(id -> Map(ref -> Set(role))). Shared with
@@ -444,7 +444,7 @@ export const managerPart = {
 
     _mgrLabels() {
       const avail = this._labels.filter((l) => !this._data.functions.includes(l.label_id)).sort((a, b) => a.name.localeCompare(b.name));
-      if (!avail.length) return `<div class="muted pad">${T('every_label_is_already_on')}</div>`;
+      if (!avail.length) return `<p class="muted">${T('every_label_is_already_on')}</p>`;
       const count = (lid) => this._ents.filter((e) => (e.labels || []).includes(lid)).length + this._devs.filter((d) => (d.labels || []).includes(lid)).length;
       return `<div class="hint mintro">${T('labels_you_already_use_adding')}</div>${avail.map((l) => `<label class="lrow"><input type="checkbox" data-lsel="${esc(l.label_id)}" ${this._mgr.lsel.has(l.label_id) ? 'checked' : ''}>`
           + `<ha-icon icon="${esc(l.icon || 'mdi:label-outline')}" style="color:${cssColor(l.color)}"></ha-icon><span class="mn"><b>${esc(l.name)}</b>`
@@ -532,7 +532,7 @@ export const managerPart = {
       const html = shown.map((r) => {
         const inFn = !!target && r.labels.includes(target);
         return `<label class="pick ${inFn ? 'infn' : ''}"><input type="checkbox" data-pick="${esc(r.key)}" ${inFn || this._pick.has(r.key) ? 'checked' : ''} ${inFn ? 'disabled' : ''}>`
-          + `<span class="tag">${esc(r.tag)}</span><span class="mn"><b>${esc(r.name)}</b><small>${esc(r.sub)}${inFn ? T('already_in_this_function') : ''}</small></span></label>`;
+          + `<span class="tag">${esc(r.tag)}</span><span class="mn"><b>${esc(r.name)}</b><small>${inFn ? T('already_in_this_function') : ''}${esc(r.sub)}</small></span></label>`;
       }).join('');
       const more = rows.length - shown.length;
       box.innerHTML = (html || `<div class="muted pad">${T('nothing_matches')}</div>`)

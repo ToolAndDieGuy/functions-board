@@ -587,11 +587,11 @@ export class FunctionsBoard extends HTMLElement {
       <div class="sbxpill" hidden><ha-icon icon="mdi:flask-outline"></ha-icon>${T('sbx_pill')}</div>
       <div class="litbar" hidden></div>
       <div class="ttip" hidden></div>
-      <div class="toast" role="status" aria-live="polite" hidden></div>
     </div>
     <div class="drawer" hidden></div>
     <button type="button" class="shgrip" data-act="sheet-size" aria-expanded="false" hidden><i></i></button>
     <div class="page" hidden></div>
+    <div class="toast" role="status" aria-live="polite" hidden></div>
     </div>
   </section>
   <div class="modal" hidden></div>
@@ -1714,10 +1714,10 @@ export class FunctionsBoard extends HTMLElement {
         else if (st.state === 'unavailable') r = { text: T('unavailable_2', { tn }), warn: true };
         else if (n.domain === 'automation') {
           const run = (st.attributes.current || 0) > 0;
-          r = { text: T('ran_3', { n: (st.state === 'on' ? T('on') : T('off')) + (run ? T('running_3') : ''), last_triggered: ago(st.attributes.last_triggered) }), off: st.state !== 'on', run };
+          r = { text: `${(st.state === 'on' ? T('on') : T('off')) + (run ? T('running_3') : '')} · ${this._ranText(st)}`, off: st.state !== 'on', run };
         } else if (n.domain === 'script') {
           const run = st.state === 'on';
-          r = { text: T('ran_2', { extra: run ? T('running_2') : T('idle'), last_triggered: ago(st.attributes.last_triggered) }), run };
+          r = { text: `${run ? T('running_2') : T('idle')} · ${this._ranText(st)}`, run };
         } else {
           let v;
           try { v = this._hass.formatEntityState ? this._hass.formatEntityState(st) : st.state; } catch (e) { v = st.state; }
@@ -4705,6 +4705,10 @@ export class FunctionsBoard extends HTMLElement {
       const d = key.split('.')[0];
       return TYPE[d] || d.replace(/_/g, ' ');
     }
+    // a function's own icon, in its color
+    _fnIconHtml(label) { const l = this._labelMap.get(label) || {}; return `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}" aria-hidden="true"></ha-icon>`; }
+    // when an automation or script last ran
+    _ranText(st) { const at = st.attributes.last_triggered; return at ? T('ran_when', { when: ago(at) }) : T('ran_never'); }
     _countText(ids) {
       const c = { a: 0, s: 0, h: 0, o: 0 };
       ids.forEach((id) => { const t = this._scopeOf(id); if (t === 'automation') c.a++; else if (t === 'script') c.s++; else if (t === 'helpers') c.h++; else c.o++; });

@@ -91,7 +91,13 @@ button{font:inherit;color:inherit}
 .board.compact .fbpage.mgr .dft{position:sticky}
 .board.compact .fbpage.mgr .picks{max-height:60vh}
 .board.compact .fbpage.mgr .crow{flex-wrap:wrap}
-.board.compact .fbpage.mgr .crow .cname{flex-basis:60%}
+.board.compact .fbpage.mgr .crow{gap:var(--fb-s1) var(--fb-s3)}
+.board.compact .fbpage.mgr .crow .cname{flex:1 1 50%;min-width:0}
+.board.compact .fbpage.mgr .crow .ccount{order:2;flex:1 0 100%}
+.board.compact .fbpage.mgr .crow .csrc{order:3}
+.board.compact .fbpage.mgr .crow .ib{order:4}
+.board.compact .fbpage.mgr .crow .go,.board.compact .fbpage.mgr .crow .onb{order:5;margin-left:auto}
+.board.compact .fbpage.mgr .crow .ib[data-act="mgr-expand"],.board.compact .fbpage.mgr .crow .ib[data-act="mgr-left"]{order:0}
 .board.compact .fbpage.mgr .crow .csrc{white-space:normal}
 .viewsw{display:flex;align-items:center;flex:none}
 .viewsw[hidden]{display:none}
@@ -173,7 +179,7 @@ button{font:inherit;color:inherit}
 .fbpage .dftr{display:flex;align-items:center;gap:var(--fb-s2);margin-left:auto}
 .fbpage .dreason{font-size:var(--fb-t-sm);color:var(--secondary-text-color);text-align:right}
 .fbpage .dreason:empty{display:none}
-.board.compact .fbpage .dft{flex-wrap:wrap}
+.board.compact .fbpage .dft{flex-wrap:wrap;justify-content:flex-end}
 .board.compact .fbpage .dreason{order:-1;flex-basis:100%;text-align:left}
 .board.compact .fbpage .dftr{display:contents}
 .hhtabs{margin-top:var(--fb-s2)}
@@ -207,6 +213,7 @@ button{font:inherit;color:inherit}
 .board.compact .bar .tools .sep{display:none}
 .board.compact{--fb-barh:calc(52px + env(safe-area-inset-bottom,0px))}
 .board.compact .stage{margin-bottom:var(--fb-barh)}
+.board.compact:has(.tools[hidden]) .stage{margin-bottom:0}
 .board.compact .bar{flex-wrap:wrap}
 /* (0.37.0) Board | List and Undo, Redo stay whole and in sight on a narrow board: beside the name when there is room,
    on a line of their own under it when there isn't (the Home Assistant app's menu button, a long name, a problems
@@ -458,13 +465,16 @@ button{font:inherit;color:inherit}
 .fbdlg .dx{flex:none}
 .fbdlg .dbd{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--fb-s3);padding:0 var(--fb-s5) var(--fb-s4);font-size:var(--fb-t-md);line-height:var(--fb-lh)}
 .fbdlg .dbd p{margin:0}
+.fbdlg .dbd>h4{margin:var(--fb-s2) 0 0;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
 .fbdlg .dft{display:flex;align-items:center;gap:var(--fb-s2);padding:var(--fb-s3) var(--fb-s5) var(--fb-s4);border-top:1px solid var(--divider-color)}
 .fbdlg .dftl{display:flex;gap:var(--fb-s1);margin-right:auto}
 .fbdlg .dftr{display:flex;align-items:center;gap:var(--fb-s2);margin-left:auto}
 .fbdlg .dreason{font-size:var(--fb-t-sm);color:var(--secondary-text-color);text-align:right}
-.board.compact .fbdlg .dft{flex-wrap:wrap}
+.board.compact .fbdlg .dft{flex-wrap:wrap;justify-content:flex-end}
+.fbdlg>.snapfirst{margin:0;padding:0 var(--fb-s5) var(--fb-s3)}
 .board.compact .fbdlg .dreason{order:-1;flex-basis:100%;text-align:left}
-.board.compact .fbdlg .dftl .fbb:has(ha-icon) span{display:none}
+/* with two buttons on the right there's no room for the words on the left too; with one there is */
+.board.compact .fbdlg .dft:has(.dftr .fbb~.fbb) .dftl .fbb:has(ha-icon) span{display:none}
 .board.compact .fbdlg .dftr{display:contents}
 .fbdlg .dreason:empty{display:none}
 .fbseg{align-self:flex-start;display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border:1px solid var(--divider-color);border-radius:var(--fb-r-pill);background:var(--primary-background-color)}
@@ -619,7 +629,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .prow .pby{color:var(--secondary-text-color)}
 .prow .pby button.lnk,.probs .pother button.lnk{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--fb-primary-ink);text-decoration:underline;cursor:pointer}
 .dlg.diag h4+p{margin-top:0}
-.dlg.diag .dvers{display:flex;flex-direction:column;gap:var(--fb-s1);margin-top:var(--fb-s2);max-height:180px;overflow:auto}
+.dlg.diag .dvers{display:flex;flex-direction:column;gap:var(--fb-s1);margin-top:var(--fb-s2);max-height:180px;overflow:auto;flex:none}
 .hint{font-size:var(--fb-t-sm);color:var(--secondary-text-color);line-height:1.5}
 .btns{display:flex;justify-content:flex-end;gap:var(--fb-s2);align-items:center}
 .btns .cnt{margin-right:auto}
@@ -641,8 +651,9 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .lbtn.hhstale{position:relative}
 .hhdot{width:8px;height:8px;border-radius:50%;background:var(--fb-amber);margin-left:auto;flex:none}
 .hhdlg .hhbody{display:flex;flex-direction:column;gap:var(--fb-s5)}
-.hhdlg .hhn{font-weight:normal;color:var(--secondary-text-color);font-size:var(--fb-t-md)}
+.fbsec h4 .hhn,.hhdlg .hhn{font-weight:normal;color:var(--secondary-text-color);font-size:var(--fb-t-md)}
 .hhdlg .hhnone{margin:0}
+.hhdlg .hhsub{margin:var(--fb-s3) 0 0;font-size:var(--fb-t-md)}
 .hhdlg .hhprog{font-size:var(--fb-t-md)}
 .hhdlg .hhnew{margin:0;color:var(--fb-amber-ink)}
 .hhdlg .hhbad{margin:0;color:var(--fb-red-ink)}
@@ -678,6 +689,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .mgh{margin:var(--fb-s2) 0 0;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);color:var(--secondary-text-color)}
 .mintro{padding:var(--fb-s2) 0 2px}
 .dlg label.mcats,.fbpage label.mcats{display:flex;flex-direction:row;align-items:center;gap:var(--fb-s2);font-size:var(--fb-t-sm);max-width:520px}
+.nw{white-space:nowrap}
 .cand{border:1px solid var(--divider-color);border-radius:var(--fb-r2);background:var(--card-background-color);flex:none}
 .cand.done{filter:saturate(.3)}
 .cand.done .crow>*:not(.ccount):not(.csrc):not(.onb){opacity:.7}
@@ -794,7 +806,9 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vtabs{position:absolute;left:12px;right:12px;top:10px;z-index:8;display:flex;flex-direction:column;gap:var(--fb-s2);pointer-events:none}
 .vtabs>*{pointer-events:auto}
 /* 0.37.0rc3: a version's tabs belong to the board: not over a page, and not over a panel that covers the board */
-.board.onpage .vtabs,.vtabs.covered{display:none}
+/* 0.38.0rc25: a page covers the canvas whole: nothing drawn over the canvas (the handle, a tray's bar, tabs) shows on it */
+.board.onpage .vp{visibility:hidden}
+.vtabs.covered{display:none}
 .vtabs:not([hidden])~.sbxpill{top:58px}
 /* 0.37.1: over the list the pill lay on the list's own head (Find, Sort). There it is a strip of its own above the
    list, and the list starts under it */
@@ -839,7 +853,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vers .vdn:empty{display:none}
 .vers .vonoff{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s1) var(--fb-s2);margin-top:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--fb-amber-ink)}
 .vers .vonoff ha-icon{--mdc-icon-size:16px}
-.vers .vb{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin-top:var(--fb-s2)}
+.vers .vb{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin-top:var(--fb-s2)}.vers .vb button{min-height:var(--fb-h-dense)}
 .vers .vb button{border:1px solid var(--divider-color);background:none;border-radius:var(--fb-r1);padding:var(--fb-s1) var(--fb-s2);cursor:pointer;display:inline-flex;align-items:center;gap:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--primary-text-color)}
 .vers .vb button.ib{padding:var(--fb-s1) var(--fb-s2)}
 .vers .vb button:disabled{opacity:.45;cursor:default}
@@ -1018,7 +1032,7 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .ovkv .ovl{display:block}
 .ovprobs{margin:0 0 var(--fb-s2);padding-left:var(--fb-s5);font-size:var(--fb-t-md)}
 .ovprobs.p-error{color:var(--fb-red-ink)}.ovprobs.p-warn,.ovprobs.p-warning,.ovprobs.p-info{color:var(--fb-amber-ink)}
-.dflt{flex:none;padding:0 var(--fb-s2)}
+.dflt{flex:none;padding:0 var(--fb-s2)}.dflt .fbtabs{gap:0}.dflt .fbtabs button{padding:var(--fb-s2)}
 .donly{flex:none;display:flex;align-items:center;gap:var(--fb-s2);flex-wrap:wrap;padding:var(--fb-s2) var(--fb-s3) 0;font-size:var(--fb-t-md)}
 .donly[hidden],.dstep[hidden]{display:none}
 .donly>span{font-weight:var(--fb-w-strong)}
@@ -1073,7 +1087,8 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .aref pre,.adlg pre.yprev,.bplist pre.yprev{margin:var(--fb-s2) 0 0;padding:var(--fb-s2) var(--fb-s3);border-radius:var(--fb-r1);background:var(--primary-background-color);font-family:var(--ha-font-family-code,monospace);font-size:var(--fb-t-sm);white-space:pre-wrap;word-break:break-word;color:var(--primary-text-color)}
 .adlg pre.yprev{margin:0}
 .bplist .bpsay p{margin:0 0 var(--fb-s2);font-size:var(--fb-t-md);color:var(--primary-text-color)}
-.bplist .bpacts{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin-top:var(--fb-s2)}
+.bplist .fbsec{padding:var(--fb-s4);border:1px solid var(--divider-color);border-radius:var(--fb-r2);background:var(--card-background-color)}
+.bplist .bpacts{display:flex;flex-wrap:wrap;gap:var(--fb-s2)}
 .bplist pre.yprev{max-height:60vh;overflow:auto;white-space:pre;word-break:normal}
 .adlg .aval b{color:var(--fb-red-ink)}
 /* v0.5: Node-RED flows (2.7) */
@@ -1095,11 +1110,12 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .board.m-panel.narrow .hamenu{display:inline-flex!important}
 .empty.wel{pointer-events:auto;overflow:auto}
 .welcome{max-width:560px;text-align:left;color:var(--primary-text-color);line-height:1.5;background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:var(--fb-r2);padding:var(--fb-s5) calc(var(--fb-s1) * 7)}
+.welcome button{white-space:nowrap}
 .welcome>ha-icon{--mdc-icon-size:36px;color:var(--secondary-text-color)}
 .welcome h2{margin:var(--fb-s2) 0;font-size:var(--fb-t-xl);font-weight:var(--fb-w-strong)}
 .welcome p,.welcome ol{font-size:var(--fb-t-lg);margin:var(--fb-s2) 0}
 .welcome ol{padding-left:calc(var(--fb-s1) * 5)}.welcome li{margin:var(--fb-s2) 0}
-.wbtns{display:flex;gap:var(--fb-s2);margin:var(--fb-s4) 0 var(--fb-s2)}
+.wbtns{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin:var(--fb-s4) 0 var(--fb-s2)}
 .wbtns button{padding:var(--fb-s2) var(--fb-s4);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:none;cursor:pointer;font-size:var(--fb-t-lg)}
 .wbtns button.primary{background:var(--fb-primary-fill);border-color:var(--fb-primary-fill);color:var(--fb-on-fill)}
 .welcome .safe{display:flex;gap:var(--fb-s2);align-items:flex-start;font-size:var(--fb-t-md);color:var(--secondary-text-color)}
@@ -1108,6 +1124,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .ver .ib{padding:2px}.ver ha-icon{--mdc-icon-size:16px;color:var(--secondary-text-color)}
 .dlg.about{width:min(560px,94%)}
 .dlg.about h3 .muted{font-size:var(--fb-t-md);font-weight:normal}
+.dlg.about li+li{margin-top:var(--fb-s1)}
 .dlg.about h4{margin:var(--fb-s2) 0 0;font-size:var(--fb-t-lg);font-weight:var(--fb-w-strong)}
 .dlg.about ul{margin:0;padding-left:var(--fb-s4);line-height:var(--fb-lh)}
 .lnk{margin-right:auto;font-size:var(--fb-t-md);color:var(--fb-primary-ink)}
@@ -1167,6 +1184,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .twdlg .twgoals{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--fb-s2)}
 .twdlg .twgoal{display:flex;gap:var(--fb-s2);align-items:flex-start;text-align:left;height:auto;padding:var(--fb-s2) var(--fb-s3);border-radius:var(--fb-r1);white-space:normal}
 .twdlg .twgoal span{display:flex;flex-direction:column;gap:2px}
+.twdlg .twgoal b{color:var(--primary-text-color)}
 .twdlg .twgoal small{font-size:var(--fb-t-sm);color:var(--secondary-text-color);font-weight:normal}
 .twdlg .twchips{display:flex;gap:var(--fb-s2);flex-wrap:wrap}
 .twdlg .twents{max-height:180px;overflow:auto}
@@ -1252,6 +1270,9 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .rcpdlg .rcpctop{display:flex;align-items:center;gap:var(--fb-s2);width:100%}
 .rcpdlg .rcpctop ha-icon{--mdc-icon-size:18px;color:var(--primary-color);flex:none}
 .rcpdlg .rcpctop b{flex:1;font-size:var(--fb-t-md)}
+.rcpdlg .rcpcard .tsbadge{align-self:flex-start;margin-top:auto;font-style:normal}
+.board.compact .rcpdlg .fbseg{width:100%;box-sizing:border-box;flex-wrap:nowrap;overflow-x:auto}.board.compact .rcpdlg .fbseg button{padding-left:var(--fb-s2);padding-right:var(--fb-s2);white-space:nowrap}
+.board.compact .rcpdlg .rcpbar input{flex:1 1 100%}
 .rcpdlg .rcpcard>span{font-size:var(--fb-t-sm);line-height:1.4;color:var(--secondary-text-color)}
 /* 0.16.0: quiet automations, impact inspector, plain-English version diff, share package */
 .pqchip{display:inline-flex;align-items:center;gap:var(--fb-s1);padding:var(--fb-s1) var(--fb-s2);border-radius:var(--fb-r2);border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:var(--fb-t-sm);cursor:pointer;flex:none}
@@ -1431,7 +1452,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .imp-role{font-size:var(--fb-t-xs);padding:1px var(--fb-s2);border-radius:var(--fb-r1);background:color-mix(in srgb,var(--primary-color) 14%,transparent);color:var(--primary-text-color)}
 .imp-via{font-size:var(--fb-t-xs);color:var(--secondary-text-color)}
 .imp-acts{display:flex;gap:var(--fb-s2);flex-wrap:wrap;align-items:center;margin-top:2px}
-.imp-acts .chip{padding:2px var(--fb-s2);font-size:var(--fb-t-sm)}
+.imp-acts .chip{padding:2px var(--fb-s2);font-size:var(--fb-t-sm)}.impact .chip ha-icon{--mdc-icon-size:16px}
 .vcdlg{width:min(680px,94vw);max-height:86vh;display:flex;flex-direction:column;gap:var(--fb-s3)}
 .vcdlg .vclist{overflow:auto;display:flex;flex-direction:column;gap:var(--fb-s2);max-height:52vh}
 .vdiff-box{display:flex;flex-direction:column;gap:var(--fb-s2);margin:var(--fb-s2) 0}
@@ -1477,7 +1498,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .snapdlg .snapgrp>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:2px solid var(--secondary-text-color);border-bottom:2px solid var(--secondary-text-color);transform:rotate(45deg)}
 .snapdlg .snapgrp[open]>summary::after{transform:rotate(-135deg)}
 .snapdlg .snapgrp>.fbrow{border-radius:0;border-width:1px 0 0}
-.snapdlg .snaptake{display:flex;gap:var(--fb-s2);align-items:stretch}.snapdlg .snaptake input{flex:1;min-width:0}.snapdlg .snaplist{display:flex;flex-direction:column;gap:var(--fb-s5)}.snapdlg .snaphead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s3);min-height:var(--fb-h-dense)}.snapdlg .snapside{color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep{display:inline-flex;flex-direction:row;align-items:center;gap:var(--fb-s2);color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep select{padding:var(--fb-s1) var(--fb-s2);font-size:var(--fb-t-md)}.snapdlg .snapask{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--fb-amber);border-radius:var(--fb-r1);background:color-mix(in srgb,var(--fb-amber) 10%,transparent);color:var(--fb-amber-ink)}.snapdlg .snapask span{flex:1;min-width:12em}.snapdlg .snapask .fbb{flex:none;min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .fbrow.snapdel{border-color:var(--fb-red);background:color-mix(in srgb,var(--fb-red) 8%,transparent)}.snapdlg .fbrow.snapdel .fbrt{color:var(--fb-red-ink)}.snapdlg .fbrow .fbra .fbb:not(.fbb-icon){min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .snapgrp>.fbb{align-self:flex-start}.snapdlg .snapspace{margin:0;font-size:var(--fb-t-sm)}.board.compact .snapdlg .fbrow{flex-wrap:wrap}.board.compact .snapdlg .fbrow .fbra{flex-basis:100%;justify-content:flex-end}
+.snapdlg .snaptake{display:flex;gap:var(--fb-s2);align-items:stretch}.snapdlg .snaptake input{flex:1;min-width:0}.snapdlg .snaplist{display:flex;flex-direction:column;gap:var(--fb-s5)}.snapdlg .snaphead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s3);min-height:var(--fb-h-form);padding:var(--fb-s1) var(--fb-s3) 0}.snapdlg .snapgrp{gap:var(--fb-s1)}.snapdlg .snapgrp>.muted{padding:0 var(--fb-s3) var(--fb-s3)}.snapdlg .snapside{color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep{display:inline-flex;flex-direction:row;align-items:center;gap:var(--fb-s2);color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep select{padding:var(--fb-s1) var(--fb-s2);font-size:var(--fb-t-md)}.snapdlg .snapask{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--fb-amber);border-radius:var(--fb-r1);background:color-mix(in srgb,var(--fb-amber) 10%,transparent);color:var(--fb-amber-ink)}.snapdlg .snapask span{flex:1;min-width:12em}.snapdlg .snapask .fbb{flex:none;min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .fbrow.snapdel{border-color:var(--fb-red);background:color-mix(in srgb,var(--fb-red) 8%,transparent)}.snapdlg .fbrow.snapdel .fbrt{color:var(--fb-red-ink)}.snapdlg .fbrow .fbra .fbb:not(.fbb-icon){min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .snapgrp>.fbb{align-self:flex-start}.snapdlg .snapspace{margin:0;font-size:var(--fb-t-sm)}.board.compact .snapdlg .fbrow{flex-wrap:wrap}.board.compact .snapdlg .fbrow .fbra{flex-basis:100%;justify-content:flex-end}
 /* (0.37.3) forced colors (Windows' contrast themes): backgrounds and shadows are taken away, and with them what marks
    a box or a row as picked, a lens or a choice as on. An outline in the system's highlight color says it instead */
 @media (forced-colors:active){.node.sel,.node.now,.olrow.sel,.olrow.now,.olrow.lit,.dbrow.on,.fbseg button.on,.tools .lens.on,.fbtabs button[aria-selected="true"],.sbtabs [role="tab"][aria-selected="true"],.sbviews [role="tab"][aria-selected="true"]{outline:2px solid Highlight;outline-offset:-2px}.fbtag{border:1px solid CanvasText}}`;

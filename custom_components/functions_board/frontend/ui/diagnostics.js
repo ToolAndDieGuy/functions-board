@@ -44,7 +44,7 @@ export const diagnosticsPart = {
       const fnName = label ? esc(this._fnName(label)) : '';
       const vrow = (v) => `<label class="chk"><input type="checkbox" name="dver" value="${esc(v.id)}"${v.id === verId ? ' checked' : ''}>${esc(v.name)} <span class="muted">· ${esc(this._verWhen(v.at))}</span></label>`;
       m.innerHTML = `${dialogOpen({ help: 'troubleshooting#the-diagnostics-file', cls: 'diag', icon: 'mdi:file-download-outline', title: `${T('diag_h')}` })}<p class="dtext">${T('diag_lead')}</p>`
-        + `<h4>${T('diag_names_h')}</h4><label class="chk"><input type="checkbox" name="danon">${T('diag_anon')}</label><label class="chk"><input type="checkbox" name="dreal">${T('diag_real')}</label>`
+        + `<h4>${T('diag_names_h')}</h4><label class="chk"><input type="radio" name="danon">${T('diag_anon')}</label><label class="chk"><input type="radio" name="dreal">${T('diag_real')}</label>`
         + `<div class="hint dwarn" hidden>${T('diag_real_warn')}</div>`
         + `<h4>${T('diag_incl_h')}</h4><p class="muted dincl">${T('diag_always')}</p>`
         + (label ? `<label class="chk dincl"><input type="checkbox" name="dsnap">${T('diag_snap', { fnName })}</label>` : '')

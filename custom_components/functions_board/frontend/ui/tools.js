@@ -613,7 +613,7 @@ export const toolsPart = {
         action: T('imp_role_action'), call: T('imp_role_call'), template: T('imp_role_template'),
       })[r] || r;
       const fnChips = (id, fns) => (fns.length
-        ? fns.map((l) => `<button class="chip" data-act="impact-go" data-label="${esc(l)}" data-key="${esc(id)}"><ha-icon icon="mdi:sitemap-outline"></ha-icon>${esc(this._fnName(l))}</button>`).join('')
+        ? fns.map((l) => `<button class="chip" data-act="impact-go" data-label="${esc(l)}" data-key="${esc(id)}">${this._fnIconHtml(l)}${esc(this._fnName(l))}</button>`).join('')
         : `<span class="muted small">${T('imp_no_fn')}</span><button class="chip" data-act="impact-ha" data-key="${esc(id)}"><ha-icon icon="mdi:open-in-new"></ha-icon>${T('imp_open_ha')}</button>`);
 
       const summaryParts = [];
@@ -628,7 +628,7 @@ export const toolsPart = {
       const unreadNote = unread && summaryParts.length ? `<div class="dwarn imp-unread" role="status"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(T('imp_more_unread', { what: unread }))}</p></div></div>` : '';
 
       const secFns = ownFns.length
-        ? `<div class="imp-sec"><h4>${T('imp_sec_fns')} (${ownFns.length})</h4><div class="imp-acts">${ownFns.map((l) => `<button class="chip" data-act="impact-go" data-label="${esc(l)}" data-key="${esc(key)}"><ha-icon icon="mdi:sitemap-outline"></ha-icon>${esc(this._fnName(l))}</button>`).join('')}</div></div>` : '';
+        ? `<div class="imp-sec"><h4>${T('imp_sec_fns')} (${ownFns.length})</h4><div class="imp-acts">${ownFns.map((l) => `<button class="chip" data-act="impact-go" data-label="${esc(l)}" data-key="${esc(key)}">${this._fnIconHtml(l)}${esc(this._fnName(l))}</button>`).join('')}</div></div>` : '';
       const secLogic = logicHits.length
         ? `<div class="imp-sec"><h4>${T('imp_sec_logic')} (${logicHits.length})</h4>${logicHits.map((x) => `<div class="imp-row"><div class="imp-top"><span class="tag">${esc(this._tagOf(x.id))}</span><b>${esc(x.name)}</b><small>${esc(x.id)}</small></div><div class="imp-roles">${x.roles.map((r) => `<span class="imp-role">${esc(roleLbl(r))}</span>`).join('')}${x.via.length ? `<span class="imp-via">${esc(T('imp_via', { what: x.via.map((v) => this._impactVia(v)).join(', ') }))}</span>` : ''}</div><div class="imp-acts">${fnChips(x.id, x.fns)}</div></div>`).join('')}</div>` : '';
       const secGroups = groupHits.length

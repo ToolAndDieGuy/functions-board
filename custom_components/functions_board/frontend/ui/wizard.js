@@ -456,7 +456,7 @@ export const wizardPart = {
       if (keep && base.src && !fixed(base.src.by) && !fixed(keep.by)) base.src = keep;
       if (keep && !base.src && !fixed(keep.by)) base.src = keep;
       if (keep && base.src && base.src.by === 'entity' && keep.by === 'entity') base.src = keep;
-      if (!base.src) base.src = { by: 'label', id: (this._labels[0] && this._labels[0].label_id) || '' };
+      if (!base.src) base.src = { by: 'label', id: (this._labelMap.has(this._data.ui.current) && this._data.ui.current) || (this._labels[0] && this._labels[0].label_id) || '' };
       tw.goal = id;
       tw.goalOpen = false;
       tw.offText = null;
@@ -534,7 +534,7 @@ export const wizardPart = {
       if (save) save.querySelector('span').textContent = yamlOnly ? (tw.yamlEdit ? T('tw_reload_check') : T('tw_reload_find')) : toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
       const lacks = ready && !toAuto && !yamlOnly && this._twHelper(made).missing.length > 0;
       // the one primary is off with its reason (0.21.0)
-      const reason = !ready ? T('tw_why_make') : tw.busy ? T('tw_why_busy') : lacks ? T('tw_why_lacks')
+      const reason = !ready ? (tw.mode === 'custom' ? T('tw_why_write') : T('tw_why_make')) : tw.busy ? T('tw_why_busy') : lacks ? T('tw_why_lacks')
         : toAuto && !tw.auto ? T('tw_why_auto') : toAuto && tw.autoErr ? T('tw_why_auto_err') : toAuto && this._twAs() === 'replace' && !(tw.place >= 0) ? T('tw_why_place') : '';
       if (save) save.disabled = !!reason;
       const why = m.querySelector('#fbdlgwhy');

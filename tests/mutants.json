@@ -272,8 +272,8 @@
  {
   "name": "board: a box's last run reads differently (a dash for the dot)",
   "file": "custom_components/functions_board/frontend/lib/i18n.js",
-  "find": "ran_3: '{n} · ran {last_triggered}',",
-  "replace": "ran_3: '{n} - ran {last_triggered}',",
+  "find": "    ran_never: 'never run',",
+  "replace": "    ran_never: 'ran never',",
   "suite": "board-snapshots",
   "expect": "S1 garage: as in its snapshot"
  },
@@ -7737,8 +7737,8 @@
  {
   "name": "history: Show the whole function keeps the one piece (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "if (g && g.only) { g.only = null; this._renderDbg(); }",
-  "replace": "if (g && g.only) { this._renderDbg(); }",
+  "find": "if (g && g.only) { g.only = null; this._dbgFlt = 'all'; this._renderDbg(); }",
+  "replace": "if (g && g.only) { this._dbgFlt = 'all'; this._renderDbg(); }",
   "suite": "board-regress",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 ... Show the whole function is everything again"
@@ -10406,13 +10406,13 @@
   "expect": "its sandbox starts with that automation off"
  },
  {
-  "name": "versions: tabs drawn over a page (0.37.0)",
+  "name": "a page: what is drawn over the canvas shows over it too (0.37.0, 0.38.0rc25)",
   "file": "custom_components/functions_board/frontend/lib/styles.js",
-  "find": ".board.onpage .vtabs,.vtabs.covered{display:none}",
-  "replace": ".vtabs.covered{display:none}",
+  "find": ".board.onpage .vp{visibility:hidden}\n",
+  "replace": "",
   "suite": "board-regress",
-  "only": "0.37.0 Versions say",
-  "expect": "tabs aren't drawn over a page"
+  "only": "0.38.0rc25 The GUI",
+  "expect": "0.38.0rc25 with a page showing, nothing drawn over the canvas shows on it"
  },
  {
   "name": "versions: Show on the board leaves the panel over the board on a phone (0.37.0)",
@@ -17392,5 +17392,95 @@
   "suite": "board-regress",
   "only": "0.5.4 touch",
   "expect": "0.5.4 a tap still selects the box"
+ },
+ {
+  "name": "rc25 look: a page's message is inside what the page makes inert",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      $.vp.inert = on;\n",
+  "replace": "      $.vp.inert = on; $.toast.inert = on;\n",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over: a page",
+  "expect": "0.38.0rc25 a message's Undo can be pressed while a page shows"
+ },
+ {
+  "name": "rc25 look: a box's tabs over the function's",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      if (bar && bar.classList.contains('ifn')) { this._inspFnRefresh(); return; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over: a page",
+  "expect": "0.38.0rc25 the function's panel keeps its own tabs"
+ },
+ {
+  "name": "rc25 look: the whole function's History keeps a box's tab",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "        if (g.only && !o.key) this._dbgFlt = 'all';\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over: a page",
+  "expect": "0.38.0rc25 History opened on the whole function after one box shows every kind"
+ },
+ {
+  "name": "rc25 look: the studio starts from the first label",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "(this._labelMap.has(this._data.ui.current) && this._data.ui.current) || ",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over: a page",
+  "expect": "0.38.0rc25 a goal in Template Studio starts from the label"
+ },
+ {
+  "name": "rc25 look: Custom Jinja asks for answers to questions",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "tw.mode === 'custom' ? T('tw_why_write') : T('tw_why_make')",
+  "replace": "tw.mode === 'none' ? T('tw_why_write') : T('tw_why_make')",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over: a page",
+  "expect": "0.38.0rc25 ... and Custom Jinja with nothing written"
+ },
+ {
+  "name": "rc25 look: History's kinds wrap on a phone",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".dflt .fbtabs{gap:0}.dflt .fbtabs button{padding:var(--fb-s2)}",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over on a phone",
+  "expect": "0.38.0rc25 phone: History's five kinds are on one line"
+ },
+ {
+  "name": "rc25 look: a dialog's buttons at the left on a phone",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .fbdlg .dft{flex-wrap:wrap;justify-content:flex-end}",
+  "replace": ".board.compact .fbdlg .dft{flex-wrap:wrap}",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over on a phone",
+  "expect": "0.38.0rc25 phone: a dialog's buttons are at its right"
+ },
+ {
+  "name": "rc25 look: the snapshot's line in Delete at the edge",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".fbdlg>.snapfirst{margin:0;padding:0 var(--fb-s5) var(--fb-s3)}",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over on a phone",
+  "expect": "0.38.0rc25 phone: the line about the snapshot in Delete"
+ },
+ {
+  "name": "rc25 look: a group of snapshots with no room",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "min-height:var(--fb-h-form);padding:var(--fb-s1) var(--fb-s3) 0}",
+  "replace": "min-height:var(--fb-h-form)}",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over on a phone",
+  "expect": "0.38.0rc25 phone: a group of snapshots has room"
+ },
+ {
+  "name": "rc25 look: an empty band under a page",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact:has(.tools[hidden]) .stage{margin-bottom:0}\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 The GUI looked over on a phone",
+  "expect": "0.38.0rc25 phone: a page reaches the bottom"
  }
 ]

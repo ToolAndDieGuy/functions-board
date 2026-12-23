@@ -12497,3 +12497,74 @@ test('0.38.0rc8 an Undo of Pause Home Assistant refuses is said, and asked again
   check('0.38.0rc8 Resume with one unavailable: it turns on the other, says the one that waits, and the pause is over', !!said2 && (await st(a)) === 'on' && !p2.paused && p2.pending.join() === bb, { said2, p2 });
   await ctx.close();
 });
+
+// 0.38.0rc25, a look over every view with pictures of each: what was found not right
+test('0.38.0rc25 The GUI looked over: a page covers the canvas whole and a message on it can be pressed; the function\'s own tabs stay its own', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i), KEY = 'automation.garage_left_open';
+  // the handle an arrow is drawn from, on the box selected, isn't drawn over a page
+  await el(page, (b, k) => { b._centerOn(k); b._select(k); b._inspFollow(true); }, KEY);
+  await until(() => el(page, (b) => { const h = b.shadowRoot.querySelector('.lh'); return (h && !h.hidden && h.offsetWidth > 0) || null; }), 5000);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && !b._$.page.hidden) || null), 5000);
+  const over = await el(page, (b) => { const h = b.shadowRoot.querySelector('.lh'), r = h.getBoundingClientRect(), e = b.shadowRoot.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { vis: getComputedStyle(h).visibility, page: !!(e && e.closest('.page')) }; });
+  check('0.38.0rc25 with a page showing, nothing drawn over the canvas shows on it (the arrow handle did, a blue dot)', over.vis === 'hidden' && over.page, over);
+  // a message's Undo on a page is pressed, not what is under it
+  await el(page, (b) => { window.__pressed = 0; b._toast('Done', [{ text: 'Undo', fn: () => { window.__pressed++; } }]); });
+  await fbq(page, '.toast button').click({ timeout: 4000 }).catch(() => null);
+  check('0.38.0rc25 a message\'s Undo can be pressed while a page shows', (await page.evaluate(() => window.__pressed)) === 1);
+  await openFn(page, /garage/i);
+  // the function's panel after a box's: its tabs are its own, a state changing included
+  await el(page, (b, k) => { b._select(k); b._inspFollow(true); }, KEY);
+  await fbq(page, '.drawer .iacts').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._closeDrawer(); b._select(null); });
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  await fbq(page, '.drawer .ibar.ifn').waitFor({ timeout: 8000 });
+  await el(page, (b) => b._renderNodebar());
+  const tabsOf = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.ibar [role="tab"]')].map((x) => x.dataset.v).join());
+  check('0.38.0rc25 the function\'s panel keeps its own tabs (Edit, Problems, Checks) when a state changes, a box looked at before it or not', (await tabsOf()) === 'tune,problems,checks', await tabsOf());
+  // History of the whole function after one box's: every kind, not the tab that fitted the box
+  await el(page, (b, k) => b._openDebug({ key: k, tab: 'run' }), KEY);
+  await el(page, (b) => b._closeDrawer());
+  await el(page, (b) => b._openDebug());
+  check('0.38.0rc25 History opened on the whole function after one box shows every kind', (await el(page, (b) => b._dbgFlt)) === 'all' || (await fbq(page, '.drawer .dflt [aria-selected="true"]').getAttribute('data-v')) === 'all');
+  await el(page, (b) => b._closeDrawer());
+  // Template Studio starts from the function that is open
+  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
+  check('0.38.0rc25 a goal in Template Studio starts from the label of the function that is open', (await el(page, (b) => b._tsw.spec.src.id)) === lid, await el(page, (b) => b._tsw.spec.src));
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="custom"]').click();
+  await el(page, (b) => { b._tsw.customState = ''; b._twDraw(); });
+  check('0.38.0rc25 ... and Custom Jinja with nothing written says to write a template', /Write a template first/.test(await fbq(page, '.twdlg #fbdlgwhy').textContent()));
+  check('0.38.0rc25 looked over: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.38.0rc25 The GUI looked over on a phone: buttons at the right, tabs on one line, groups with room, no empty band', async ({ browser }) => {
+  const { ctx, page } = await imported(browser, { viewport: { width: 412, height: 860 } });
+  await openFn(page, /garage/i);
+  await onBoard(page);
+  const tops = (sel) => el(page, (b, s) => [...b.shadowRoot.querySelectorAll(s)].map((x) => Math.round(x.getBoundingClientRect().top)), sel);
+  await el(page, (b) => b._openDebug());
+  await fbq(page, '.drawer .dflt [role="tab"]').first().waitFor({ timeout: 8000 });
+  const t = await tops('.drawer .dflt [role="tab"]');
+  check('0.38.0rc25 phone: History\'s five kinds are on one line', t.length === 5 && Math.max(...t) - Math.min(...t) < 4, t);
+  await el(page, (b) => b._closeDrawer());
+  await el(page, (b) => b._deleteItemDialog('automation.garage_left_open'));
+  await fbq(page, '.modal .dftr .fbb-danger').waitFor({ timeout: 8000 });
+  const foot = await el(page, (b) => { const f = b._$.modal.querySelector('.dft').getBoundingClientRect(), k = b._$.modal.querySelector('.dftr .fbb-danger').getBoundingClientRect(); return f.right - k.right; });
+  check('0.38.0rc25 phone: a dialog\'s buttons are at its right, as they are with something at the left', foot < 40, foot);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._deleteFnDialog(b._data.ui.current, true));
+  await fbq(page, '.modal .snapfirst').waitFor({ timeout: 8000 });
+  const pad = await el(page, (b) => { const d = b._$.modal.querySelector('.fbdlg').getBoundingClientRect(), p = b._$.modal.querySelector('.snapfirst'); return p.getBoundingClientRect().left + parseFloat(getComputedStyle(p).paddingLeft) - d.left; });
+  check('0.38.0rc25 phone: the line about the snapshot in Delete is in line with the rest of the dialog', pad >= 16, pad);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._showPage({ page: 'snapshots', parts: [] }));
+  await fbq(page, '.page .snaphead h4').first().waitFor({ timeout: 8000 });
+  const sn = await el(page, (b) => { const g = b._$.page.querySelector('.snapgrp').getBoundingClientRect(), h = b._$.page.querySelector('.snaphead h4').getBoundingClientRect(), s = b._$.page.querySelector('.snapside').getBoundingClientRect(), st = b._$.page.getBoundingClientRect(), all = b._$.board.getBoundingClientRect(); return { left: h.left - g.left, right: g.right - s.right, band: all.bottom - st.bottom }; });
+  check('0.38.0rc25 phone: a group of snapshots has room between its edge and its words', sn.left >= 8 && sn.right >= 8, sn);
+  check('0.38.0rc25 phone: a page reaches the bottom (there is no toolbar under it to leave room for)', sn.band < 2, sn);
+  check('0.38.0rc25 looked over on a phone: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

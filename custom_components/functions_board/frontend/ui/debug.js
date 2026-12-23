@@ -84,6 +84,8 @@ export const debugPart = {
       this._capture = null;
       const narrow = (g) => {
         if (o.keep) return;
+        // (0.38.0rc25) the whole function after one box: every kind again, not the tab that fitted the box
+        if (g.only && !o.key) this._dbgFlt = 'all';
         g.only = o.key && this._model.nodes.has(o.key) ? o.key : null;
         // narrowed to one box it is that box's History tab
         if (g.only) this._inspAt(g.only, 'history');
@@ -113,7 +115,7 @@ export const debugPart = {
       else { g.paused = false; this._dbgStart().then(() => this._renderDbg()); }
     },
     // all of the function again, after one piece's
-    _dbgAll() { const g = this._dbg; if (g && g.only) { g.only = null; this._renderDbg(); } },
+    _dbgAll() { const g = this._dbg; if (g && g.only) { g.only = null; this._dbgFlt = 'all'; this._renderDbg(); } },
     // the function's entities, and the entities behind its devices and its area, floor and label targets
     _dbgEntities() {
       const m = this._model, out = new Set();

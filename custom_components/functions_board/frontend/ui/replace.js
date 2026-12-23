@@ -165,7 +165,7 @@ export const replacePart = {
       const rows = list.slice(0, 8).map((b) => row({
         key: 'rb-' + b.ref, act: 'rep-broken', data: { v: b.ref }, pressed: cur === b.ref, cls: 'repbrow',
         title: esc(name(b)),
-        sub: esc((b.kind === 'deleted' || r.mode === 'device' ? T('rep_b_used_by', { by: b.by.slice(0, 2).join(', ') }) : b.ref + ' · ' + b.by.slice(0, 2).join(', ')) + (b.by.length > 2 ? ' …' : '')),
+        sub: esc((b.kind === 'deleted' || r.mode === 'device' ? T('rep_b_used_by', { by: b.by.slice(0, 2).join(', ') }) : (name(b) === b.ref ? '' : b.ref + ' · ') + b.by.slice(0, 2).join(', ')) + (b.by.length > 2 ? ' …' : '')),
         meta: tag(words[b.kind], b.kind === 'unavail' || b.kind === 'disabled' ? 'amber' : 'red') + `<span class="repuse">${esc(P('rep_b_places', b.n))}</span>`,
       })).join('');
       return `<div class="repbroken"><div class="replab">${T('rep_b_h')}</div>${rows}${list.length > 8 ? `<div class="hint">${esc(P('rep_b_more', list.length - 8))}</div>` : ''}</div>`;

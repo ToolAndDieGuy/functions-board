@@ -597,7 +597,7 @@ export const healthPart = {
       })).join('') : this._hhNone(T('hh_orphan_none')));
       // (0.34.0) blueprints nothing uses
       const bp = this._hh.res.blueprints || [];
-      const bpBody = bp.length ? `<h5 class="hhsub">${P('hh_bp_title', bp.length)}</h5>` + bp.map((b) => row({
+      const bpBody = bp.length ? `<h4 class="hhsub">${P('hh_bp_title', bp.length)}</h4>` + bp.map((b) => row({
         key: 'bp-' + b.dom + '-' + b.path, cls: 'hhrow', lead: '<ha-icon icon="mdi:file-document-outline"></ha-icon>', title: `<b>${esc(b.name)}</b> <small>${esc(b.path)}</small>`,
         sub: esc(b.dom === 'script' ? T('hh_bp_script') : T('hh_bp_auto')),
         actions: [btn({ kind: 'text', act: 'hh-bps', icon: 'mdi:open-in-new', text: T('hh_bp_open') })],

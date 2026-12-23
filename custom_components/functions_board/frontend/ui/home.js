@@ -116,7 +116,7 @@ export const homePart = {
       const MAX = 10, shown = L.all ? list : list.slice(0, MAX);
       const rows = shown.map((x) => {
         const can = this._canLabel(x.id), why = can ? '' : T('no_unique_id_add_id_2'), st = this._hass.states[x.id];
-        const sub = [this._tagOf(x.id), this._looseLine(x), x.with.length ? P('loose_with', x.with.length) : ''].filter(Boolean).join(' · ');
+        const sub = [this._tagOf(x.id), this._looseLine(x), x.with.length ? P('loose_with', x.with.length) : '', can ? '' : T('loose_no_id')].filter(Boolean).join(' · ');
         const acts = [];
         if (x.suggest) acts.push(btn({ kind: 'secondary', act: 'home-add-to', text: T('loose_add_fn', { fn: this._fnName(x.suggest.fn) }), data: { id: x.id, label: x.suggest.fn }, disabled: !can, title: why }));
         acts.push(btn({ kind: 'text', act: 'home-add', text: T('loose_add'), data: { id: x.id }, disabled: !can, title: why }));

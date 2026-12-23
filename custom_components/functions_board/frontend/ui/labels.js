@@ -218,7 +218,7 @@ export const labelsPart = {
       })).join('');
       // (0.38.0) nothing is given a parking label here: parking is what a version switch does with what it doesn't have
       const add = u.park ? '' : section({ key: 'add', title: T('lm_add_title'), body: `<p class="vnote">${T('lm_add_note', { name: esc(u.name) })}</p><div class="selbox lmadd"></div>`
-        + `<div class="lmaddgo">${btn({ kind: 'secondary', act: 'lm-add', icon: 'mdi:plus', text: T('lm_add_go', { name: u.name }), disabled: !this._lmAddIds().length || g.busy })}</div>` });
+        + `<div class="lmaddgo">${btn({ kind: 'secondary', act: 'lm-add', icon: 'mdi:plus', text: T('lm_add_go'), disabled: !this._lmAddIds().length || g.busy })}</div>` });
       const n = g.sel.size;
       const body = ''
         + (u.park ? `<p class="vnote">${T('lm_one_park', { fn: esc(this._fnName(u.park)) })}</p>` : u.fn ? `<p class="vnote">${T('lm_one_fn', { name: esc(u.name) })} ${T('lm_one_fn_areas')}</p>` : '')
@@ -294,7 +294,7 @@ export const labelsPart = {
     // ---- delete a label (0.36.1: its own view, so what refers to it is read first)
     _lmDel(u) {
       const g = this._lm, why = u.n ? T('lm_del_held') : this._lmBlock(u);
-      const body = `<p class="vnote">${T('lm_del_say', { name: esc(u.name) })}</p>` + this._lmRefsHtml(u);
+      const body = `${u.n ? '' : `<p class="vnote">${T('lm_del_say', { name: esc(u.name) })}</p>`}` + this._lmRefsHtml(u);
       const foot = dialogFoot({ cancel: 'cancel', primary: { act: 'lm-del-go', icon: 'mdi:delete-outline', text: T('lm_delete'), disabled: !!why || g.busy, kind: 'danger' }, reason: why });
       return { body, foot, title: T('lm_del_title', { name: esc(u.name) }), lead: esc(this._lmCounts(u)), help: 'labels#labels-nothing-has' };
     },

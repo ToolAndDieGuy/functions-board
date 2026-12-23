@@ -116,7 +116,7 @@ export const buildersPart = {
         cls: 'rcpdlg', wide: true, icon: 'mdi:book-open-variant', title: T('rcp_gallery_h'), lead: T('rcp_gallery_lead'),
         body: `<div class="rcpbar">${seg({ act: 'rcp-cat', value: b.cat, label: T('rcp_cats_a'), options: cats })}
           <input name="rcpq" value="${esc(b.q)}" placeholder="${esc(T('rcp_search_ph'))}" aria-label="${esc(T('rcp_search_ph'))}"></div>
-        <div class="rcpgrid">${items.map((r) => `<button class="rcpcard" data-act="${r.act}" data-kind="${r.kind}"><div class="rcpctop"><ha-icon icon="${r.icon}"></ha-icon><b>${esc(r.title)}</b><span class="tsbadge">${esc(badgeLabel(r.badge))}</span></div><span>${esc(r.desc)}</span></button>`).join('') || `<div class="muted">${T('rcp_none')}</div>`}</div>`,
+        <div class="rcpgrid">${items.map((r) => `<button class="rcpcard" data-act="${r.act}" data-kind="${r.kind}"><div class="rcpctop"><ha-icon icon="${r.icon}"></ha-icon><b>${esc(r.title)}</b></div><span>${esc(r.desc)}</span><em class="tsbadge">${esc(badgeLabel(r.badge))}</em></button>`).join('') || `<div class="muted">${T('rcp_none')}</div>`}</div>`,
         foot: dialogFoot({ left: [btn({ kind: 'text', act: 'tw-open', icon: 'mdi:code-braces-box', text: T('tw_menu_btn') })], cancel: 'close' }),
       });
     },
