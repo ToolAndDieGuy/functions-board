@@ -17333,8 +17333,8 @@
  {
   "name": "rc21 sandbox: a number is read by its start",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "    return numWhole(this._sval(t, s));",
-  "replace": "    { const v = parseFloat(this._sval(t, s)); return isFinite(v) ? v : null; }",
+  "find": "    const v = numWhole(raw);\n    if (v == null) return 'err';",
+  "replace": "    const v = parseFloat(raw);\n    if (!isFinite(v)) return 'err';",
   "suite": "sandbox",
   "expect": "is no number to a numeric trigger"
  },
@@ -17418,5 +17418,13 @@
   "replace": "    label = function_of(call.hass, board, call.data[\"function\"])\n    res = await pause_function(call.hass, board, label, True",
   "suite": "backend",
   "expect": "test_every_action_takes_the_function_as_its_target"
+ },
+ {
+  "name": "rc23 sandbox: a numeric trigger goes by the value before alone",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (m === 'err') return false;\n    if (m === false) { set.add(id); return false; }",
+  "replace": "    if (m === 'err') { set.add(id); return false; }\n    if (m === false) { set.add(id); return false; }",
+  "suite": "diff",
+  "expect": "a_number_that_goes_through_no_number"
  }
 ]
