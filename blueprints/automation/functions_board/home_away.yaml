@@ -3,10 +3,12 @@ blueprint:
   description: >-
     Puts your functions into their away versions when everyone has left, and back into their home versions when
     someone is home: a set of saved versions across functions for each, applied together. Functions can also be
-    paused while away and resumed on return.
+    paused while away and resumed on return, and each set can also turn on scenes and run actions of your own
+    (a script, a notification).
 
-    Presence is zone.home (away when nobody is in it), a person or a group of people (away when not home), or a
-    toggle or binary sensor (away when off). Each version is made active as from the function's Version entity,
+    Presence is one thing or several: zone.home (away when nobody is in it), people or a group of people (away
+    when not home), toggles or binary sensors (away when off). With several, it is away only when every one of
+    them is, and home as soon as one is. Each version is made active as from the function's Version entity,
     with what was there saved first; one that fails doesn't stop the rest (the function's Changes entity says
     why). The pause is held as this automation's own: coming home never ends a pause a person or another
     automation (a maintenance switch, say) still holds, and while one does, what a home version turns on waits
@@ -19,11 +21,14 @@ blueprint:
   input:
     presence:
       name: Presence
-      description: zone.home, a person, a group of people, or a toggle or binary sensor that is on when someone is home.
+      description: >-
+        zone.home, a group of people, or a toggle or binary sensor that is on when someone is home. Or several: each
+        person, say. Away is when every one of them is gone; home is when any one of them is.
       selector:
         entity:
+          multiple: true
           filter:
-            - domain: [zone, person, group, input_boolean, binary_sensor]
+            - domain: [zone, person, group, device_tracker, input_boolean, binary_sensor]
     away_versions:
       name: Away
       description: The version each function takes when everyone has left.
@@ -71,6 +76,36 @@ blueprint:
       selector:
         label:
           multiple: true
+    away_scenes:
+      name: Scenes when away
+      description: Turned on when everyone has left, after the versions and the pause. Optional.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: scene
+    away_actions:
+      name: Then do, when away
+      description: Actions of your own, run last when everyone has left (a script, a notification). Optional.
+      default: []
+      selector:
+        action: {}
+    home_scenes:
+      name: Scenes when home
+      description: Turned on when someone is home, after the versions. Optional.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: scene
+    home_actions:
+      name: Then do, when home
+      description: Actions of your own, run last when someone is home. Optional.
+      default: []
+      selector:
+        action: {}
     away_after:
       name: Away after
       description: How long everyone must have been gone first.
@@ -101,16 +136,24 @@ trigger_variables:
 
 triggers:
   - trigger: template
+    # (away: every one of them known and none of them home; one that is unknown or unavailable is not gone)
     value_template: >-
-      {% set s = states(presence) %}
-      {{ s not in ['unknown', 'unavailable']
-         and not (s in ['home', 'on'] or (presence.startswith('zone.') and s | int(0) > 0)) }}
+      {% set ns = namespace(home=false, unknown=false) %}
+      {% for p in ([presence] if presence is string else presence) %}{% set s = states(p) %}
+      {% if s in ['unknown', 'unavailable'] %}{% set ns.unknown = true %}
+      {% elif s in ['home', 'on'] or (p.startswith('zone.') and s | int(0) > 0) %}{% set ns.home = true %}{% endif %}
+      {% endfor %}
+      {{ not ns.home and not ns.unknown }}
     for: !input away_after
     id: away
   - trigger: template
     value_template: >-
-      {% set s = states(presence) %}
-      {{ s in ['home', 'on'] or (presence.startswith('zone.') and s | int(0) > 0) }}
+      {% set ns = namespace(home=false, unknown=false) %}
+      {% for p in ([presence] if presence is string else presence) %}{% set s = states(p) %}
+      {% if s in ['unknown', 'unavailable'] %}{% set ns.unknown = true %}
+      {% elif s in ['home', 'on'] or (p.startswith('zone.') and s | int(0) > 0) %}{% set ns.home = true %}{% endif %}
+      {% endfor %}
+      {{ ns.home }}
     for: !input home_after
     id: home
 
@@ -119,14 +162,26 @@ variables:
   home_versions: !input home_versions
   pause_away: !input pause_away
   on_off_only: !input on_off_only
+  away_scenes: !input away_scenes
+  home_scenes: !input home_scenes
   # (this automation's own hold: coming home lets go of the pause it began, never of one a person or another
   # automation holds)
   hold: "{{ this.attributes.id | default(this.entity_id, true) }}"
   # (run by hand: whichever set fits now; nobody known to be either way, nothing)
   now_home: >-
-    {% set s = states(presence) %}
-    {{ s in ['home', 'on'] or (presence.startswith('zone.') and s | int(0) > 0) }}
-  now_known: "{{ states(presence) not in ['unknown', 'unavailable'] }}"
+    {% set ns = namespace(home=false, unknown=false) %}
+    {% for p in ([presence] if presence is string else presence) %}{% set s = states(p) %}
+    {% if s in ['unknown', 'unavailable'] %}{% set ns.unknown = true %}
+    {% elif s in ['home', 'on'] or (p.startswith('zone.') and s | int(0) > 0) %}{% set ns.home = true %}{% endif %}
+    {% endfor %}
+    {{ ns.home }}
+  now_known: >-
+    {% set ns = namespace(home=false, unknown=false) %}
+    {% for p in ([presence] if presence is string else presence) %}{% set s = states(p) %}
+    {% if s in ['unknown', 'unavailable'] %}{% set ns.unknown = true %}
+    {% elif s in ['home', 'on'] or (p.startswith('zone.') and s | int(0) > 0) %}{% set ns.home = true %}{% endif %}
+    {% endfor %}
+    {{ ns.home or not ns.unknown }}
   which: >-
     {% if trigger is defined and trigger.id is defined and trigger.id in ['home', 'away'] %}{{ trigger.id }}
     {% elif now_known %}{{ 'home' if now_home else 'away' }}{% else %}none{% endif %}
@@ -161,6 +216,16 @@ actions:
               data:
                 function: "{{ repeat.item }}"
                 hold: "{{ hold }}"
+      - if:
+          - condition: template
+            value_template: "{{ away_scenes | length > 0 }}"
+        then:
+          - action: scene.turn_on
+            continue_on_error: true
+            target:
+              entity_id: "{{ away_scenes }}"
+      - choose: []
+        default: !input away_actions
     else:
       - repeat:
           for_each: "{{ pause_away }}"
@@ -179,3 +244,13 @@ actions:
                 function: "{{ repeat.item.function }}"
                 version: "{{ repeat.item.version }}"
                 on_off_only: "{{ on_off_only }}"
+      - if:
+          - condition: template
+            value_template: "{{ home_scenes | length > 0 }}"
+        then:
+          - action: scene.turn_on
+            continue_on_error: true
+            target:
+              entity_id: "{{ home_scenes }}"
+      - choose: []
+        default: !input home_actions

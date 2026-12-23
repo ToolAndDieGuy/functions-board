@@ -70,12 +70,20 @@ every hold. It pauses a function whose automations are all off too: whatever is 
 
 Puts your functions into their away versions when everyone has left, and into their home versions when someone is
 home. For each, list the functions and the version each takes: together, they are a set of versions across
-functions, applied at once. Functions can also be paused while away and resumed on return.
+functions, applied at once. Functions can also be paused while away and resumed on return, and each set can turn on
+scenes and run actions of your own.
 
-- **Presence**:
+- **Presence**, one thing or several:
   - `zone.home`: away when nobody is in it;
-  - a person or a group of people: away when not home (at work counts as away);
+  - a person, a device tracker or a group of people: away when not home (at work counts as away);
   - a toggle or binary sensor: away when off.
+
+  With several (each person of the house, say), it is away only when **every one** of them is gone, and home as soon
+  as any one is. One that is unknown or unavailable isn't counted as gone, so a phone that drops off doesn't empty
+  the house.
+- **Scenes when away**, **Scenes when home**: scenes turned on after the versions (and the pause).
+- **Then do, when away**, **Then do, when home**: any actions, run last: a script, a notification, a lock. Arriving
+  while the away actions still run stops them there.
 - **Away after** (10 minutes to start) and **Home after** keep a quick trip to the mailbox from switching
   everything.
 - Each version is made active as from the function's Version entity: whole or refused, with what was there saved
