@@ -9698,6 +9698,8 @@ test('0.37.1 automations switched: the first half done and the second refused is
   const n1 = await el(page, (b) => b._undoStack.length);
   fake.faults = [{ how: 'lost', on: (kind, m) => kind === 'svc' && m.service === 'turn_off', times: 1 }];
   await el(page, (b) => b._onDo('pause'));
+  // (0.38.0rc24) the pause is the integration's fact: the board has it when it is told (later, under jitter)
+  await until(() => el(page, (b) => (b._onNow().state === 'paused') || null), 8000).catch(() => null);
   const paused = await el(page, (b, l) => ({ list: b._pauseOf(l).waiting.length, state: b._onNow().state, steps: b._undoStack.length, toast: (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '' }), lid);
   check('0.37.1 Pause with its answer lost and every automation off: paused, a step, said as done', paused.state === 'paused' && paused.list >= 1 && paused.steps === n1 + 1 && !/may still switch/.test(paused.toast), paused);
   check('0.37.1 nothing unknown asked (automations switched)', fake.unknown.length === 0, fake.unknown);
@@ -10911,6 +10913,8 @@ test('0.37.1b2 Home health looks for problems only in what can run; an automatio
   // the control: the same automation turned back on (a state, its id) has its problems listed
   fake.entities.set(D, Object.assign({}, fake.entities.get(D), { disabled_by: null }));
   await fake.setState(D, 'on', { friendly_name: 'Garage: left open', id: DID });
+  // (0.38.0rc24) its state has reached the page (later than this, under jitter)
+  await holds(page, D, 'on');
   const on = await look();
   check('0.37.1b2 ... turned back on, its problems are listed (the broken reference, the duplicate name)', on.broken.includes(D) && on.config.includes(D), on);
   await ctx.close();
@@ -11622,7 +11626,7 @@ test('0.37.1 a third review: a new template helper registered late never gives i
       late = { e, s: fake.states.get(e.entity_id) };
       fake.entities.delete(e.entity_id); fake.states.delete(e.entity_id);
       await fake.push();
-      setTimeout(async () => { fake.entities.set(late.e.entity_id, late.e); fake.states.set(late.e.entity_id, late.s); await fake.push(); await fake.emit('entity_registry_updated', { action: 'create', entity_id: late.e.entity_id }); }, 9000);
+      setTimeout(async () => { fake.entities.set(late.e.entity_id, late.e); fake.states.set(late.e.entity_id, late.s); await fake.push(); await fake.emit('entity_registry_updated', { action: 'create', entity_id: late.e.entity_id }); }, 14000);  // (0.38.0rc24: was 9 s, 3 s after the board stops looking; a look begun late under load found it)
     }
     return r;
   };
@@ -11634,7 +11638,7 @@ test('0.37.1 a third review: a new template helper registered late never gives i
   await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
   await fbq(page, '.twdlg input[name="tw_name"]').fill('Boiler');
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  const said = await toastSaid(page, /hasn't registered/, 15000);
+  const said = await toastSaid(page, /hasn't registered/, 25000);
   const now1 = await el(page, (b, [l, k]) => ({ labels: (b._entMap.get(k) || {}).labels || [], spec: !!((b._data.layouts[l] || {}).builders || {})[k] }), [garage, OLD]);
   check('0.37.1 a third review (18): registered late, the older "Boiler" gets neither the label nor the spec (it got both), and it is said', !!said && !now1.labels.includes(garage) && !now1.spec && !!late, { said, now1 });
   const NEW = late && late.e.entity_id;
