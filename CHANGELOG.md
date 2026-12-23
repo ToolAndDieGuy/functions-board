@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The **Home and away** blueprint takes several things for presence (each person, say): away only when every one of them is gone, home as soon as one is. Each set can also turn on scenes and run actions of your own, such as a script. Import it again to get this; automations already made from it keep working.
+
 ## 0.38.0rc22 (2026-12-22)
 
 ### Added

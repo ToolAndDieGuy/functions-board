@@ -15634,10 +15634,10 @@
   "expect": "test_home_and_away_pauses_while_away_and_resumes"
  },
  {
-  "name": "blueprints: a zone with people in it is away (0.38.0rc6)",
+  "name": "blueprints: nobody is ever home (0.38.0rc6)",
   "file": "blueprints/automation/functions_board/home_away.yaml",
-  "find": "    value_template: >-\n      {% set s = states(presence) %}\n      {{ s in ['home', 'on'] or (presence.startswith('zone.') and s | int(0) > 0) }}\n    for: !input home_after",
-  "replace": "    value_template: >-\n      {% set s = states(presence) %}\n      {{ s in ['home', 'on'] }}\n    for: !input home_after",
+  "find": "      {{ ns.home }}\n    for: !input home_after",
+  "replace": "      {{ false }}\n    for: !input home_after",
   "suite": "backend",
   "expect": "test_home_and_away_pauses_while_away_and_resumes"
  },
@@ -17378,5 +17378,13 @@
   "replace": "        pass",
   "suite": "backend",
   "expect": "test_make_version_active_by_the_functions_version_entity"
+ },
+ {
+  "name": "rc23 home and away: one not known counts as gone",
+  "file": "blueprints/automation/functions_board/home_away.yaml",
+  "find": "      {{ not ns.home and not ns.unknown }}",
+  "replace": "      {{ not ns.home }}",
+  "suite": "backend",
+  "expect": "test_home_and_away_by_several_people_with_scenes_and_actions"
  }
 ]

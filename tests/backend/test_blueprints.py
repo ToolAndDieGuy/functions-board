@@ -207,6 +207,34 @@ async def test_home_and_away_pauses_while_away_and_resumes(hass, tmp_path):
     assert h.reader.is_on(A) and h.reader.is_on(B) and not h.switch.holds(h.label)
 
 
+async def test_home_and_away_by_several_people_with_scenes_and_actions(hass, tmp_path):
+    """(0.38.0rc23) Presence as a list: away only when every one is gone (one unknown is not gone), home as soon as
+    one is. Each set turns on its scenes and runs its own actions, last."""
+    h = await _home(hass, tmp_path)
+    did = heard(hass, "fb_did")
+    scenes = []
+    hass.services.async_register("scene", "turn_on", lambda call: scenes.append(sorted(call.data["entity_id"])))
+    for p in ("person.a", "person.b"):
+        hass.states.async_set(p, "home")
+    await with_blueprint(h, "bp9", "home_away.yaml", {
+        "presence": ["person.a", "person.b"], "pause_away": [h.label], "away_after": {"seconds": 0},
+        "away_scenes": ["scene.away"], "away_actions": [{"event": "fb_did", "event_data": {"which": "away"}}],
+        "home_scenes": ["scene.home"], "home_actions": [{"event": "fb_did", "event_data": {"which": "home"}}],
+    })
+    hass.states.async_set("person.a", "not_home")
+    await settle(hass)
+    assert h.reader.is_on(A) and not scenes, "one of two gone: still home"
+    hass.states.async_set("person.b", "unavailable")
+    await settle(hass)
+    assert h.reader.is_on(A) and not scenes, "one gone and one not known: not away"
+    hass.states.async_set("person.b", "not_home")
+    await settle(hass)
+    assert h.reader.is_on(A) is False and scenes == [["scene.away"]] and [e["which"] for e in did] == ["away"]
+    hass.states.async_set("person.a", "home")
+    await settle(hass)
+    assert h.reader.is_on(A) and scenes[-1] == ["scene.home"] and [e["which"] for e in did] == ["away", "home"]
+
+
 async def test_tell_me_when_something_goes_missing_but_not_at_the_first_look(hass, tmp_path):
     h = await _home(hass, tmp_path)
     told = heard(hass, "fb_told")
