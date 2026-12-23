@@ -61,7 +61,7 @@ export class EditorWatch {
   // record(r): the undo step, r = { key, name, label, undo, redo, check }; returns { live(), top(), drop(), amend() }:
   //   live: still on the undo stack; top: the last step on it; drop: taken off (it changed nothing in the end);
   //   amend: its after changed (a later save in the same editor session).
-  // allowed(): a step may be recorded now (Full manager, no version tab). snapshot(dom): a snapshot started in the
+  // allowed(): a step may be recorded now (the integration set up, no version tab). snapshot(dom): a snapshot started in the
   // background on opening; never waited for.
   constructor({ read, save, record, allowed = () => true, snapshot = () => {} }) {
     this.read = read; this.save = save; this.record = record; this.allowed = allowed; this.snapshot = snapshot;

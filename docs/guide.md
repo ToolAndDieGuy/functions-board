@@ -8,7 +8,7 @@ every page, and [Getting started](getting-started.md) is the place to begin.
 - **The left column**: [Home](home.md) and the pages for the whole home (Home health, Labels, Snapshots, Replace
   entity / device, Template Studio), then your functions, with **Find** for anything in them and **+** for a new
   function. At its foot, Help and diagnostics and the board's mode. [The board](board.md#the-function-list)
-- **A function's header**: its name, the mode, the problems and quiet chips, and **⋮** (edit, hide, delete). Then the
+- **A function's header**: its name, the problems and quiet chips, and **⋮** (edit, hide, delete). Then the
   toolbar: **Add**, **Undo**, **Redo**, **Layout**, the lenses **Now**, **History**, **Sandbox** and **Versions**, **Edit**, **Pause**.
   [The toolbar](board.md#the-toolbar)
 - **On a narrow screen** the list opens from the list button and the toolbar is a bar along the bottom.
@@ -74,7 +74,7 @@ the timer runs out while it's still open, and a furnace filter countdown.
 <table>
 <tr>
 <td width="44%" valign="top"><b>The Key</b> says what each color, line, dot, outline and mark means.<br><br><img src="images/key.png" alt="The Key: arrow colors and styles for triggers, checks, changes, script calls, helper inputs, loops and test buttons, then outlines and state marks"></td>
-<td width="56%" valign="top"><b>A function's menu</b> edits it, hides it from the board, or deletes it, with or without its automations, scripts and helpers (Full manager).<br><br><img src="images/menu.png" alt="The menu of the Garage function: Edit name, icon, color; Hide from board; Delete function; Delete function and its items"></td>
+<td width="56%" valign="top"><b>A function's menu</b> edits it, hides it from the board, or deletes it, with or without its automations, scripts and helpers.<br><br><img src="images/menu.png" alt="The menu of the Garage function: Edit name, icon, color; Hide from board; Delete function; Delete function and its items"></td>
 </tr>
 </table>
 
@@ -142,7 +142,7 @@ When a device dies or an entity is renamed, **Replace…** changes everything th
 
 ## Testing
 
-Saved checks replayed after every change, tests that act for real (Full manager), and test buttons on the board.
+Saved checks replayed after every change, tests that act for real, and test buttons on the board.
 
 ![A test button wired to the garage door, and a monitor box listing a timer.finished event](images/tools.png)
 

@@ -326,13 +326,13 @@ export const snapsPart = {
       return { name, what: needs.length ? what + ' ' + T('snap_rs_needs', { list: needs.map((x) => x.name).join(', ') }) : what, kind: s.kind };
     },
     _snapDrawPlan() {
-      const r = this._snr, m = this._$.page, full = this._full();
+      const r = this._snr, m = this._$.page;
       const steps = r.plan || [];
       // (which snapshot, in words: from the list once it's read, as an address may be opened before it is)
       const meta = (r.list || []).find((x) => x.id === r.id), when = meta ? this._snapWhen(meta.at) : '';
       const rowOf = (s, i) => {
         const { name, what } = this._snapStepText(s);
-        const box = s.how === 'manual' ? '' : `<input type="checkbox" class="snaptick" data-i="${i}"${s.tick ? ' checked' : ''}${full && !r.busy ? '' : ' disabled'}>`;
+        const box = s.how === 'manual' ? '' : `<input type="checkbox" class="snaptick" data-i="${i}"${s.tick ? ' checked' : ''}${r.busy ? ' disabled' : ''}>`;
         return row({ key: s.key, lead: box, title: esc(name), sub: esc(what), label: s.how !== 'manual' });
       };
       // (0.37.0rc3) five or more alike (the same kind of thing, the same to say of each) are one line with a tick for
@@ -344,7 +344,7 @@ export const snapsPart = {
         return [...by.entries()].map(([k, b]) => {
           if (b.xs.length < 5) return b.xs.map(([s, i]) => rowOf(s, i)).join('');
           const on = b.xs.filter(([s]) => s.tick).length;
-          return `<details class="snapgrp" data-key="grp|${esc(k)}"><summary><input type="checkbox" class="snaptick snapgt" data-is="${b.xs.map(([, i]) => i).join(',')}" aria-label="${esc(T('snap_grp_all', { n: b.xs.length, kind: kp[b.t.kind] }))}"${on === b.xs.length ? ' checked' : ''}${full && !r.busy ? '' : ' disabled'}><span class="fbrm"><span class="fbrt">${esc(T('snap_grp', { n: b.xs.length, kind: kp[b.t.kind] }))}</span><span class="fbrs">${esc(b.t.what)}${on && on < b.xs.length ? ' · ' + esc(T('snap_grp_some', { on })) : ''}</span></span></summary>${b.xs.map(([s, i]) => rowOf(s, i)).join('')}</details>`;
+          return `<details class="snapgrp" data-key="grp|${esc(k)}"><summary><input type="checkbox" class="snaptick snapgt" data-is="${b.xs.map(([, i]) => i).join(',')}" aria-label="${esc(T('snap_grp_all', { n: b.xs.length, kind: kp[b.t.kind] }))}"${on === b.xs.length ? ' checked' : ''}${r.busy ? ' disabled' : ''}><span class="fbrm"><span class="fbrt">${esc(T('snap_grp', { n: b.xs.length, kind: kp[b.t.kind] }))}</span><span class="fbrs">${esc(b.t.what)}${on && on < b.xs.length ? ' · ' + esc(T('snap_grp_some', { on })) : ''}</span></span></summary>${b.xs.map(([s, i]) => rowOf(s, i)).join('')}</details>`;
         }).join('');
       };
       const groups = [
@@ -357,9 +357,9 @@ export const snapsPart = {
         + (r.plan && !steps.length ? `<p class="muted">${T('snap_rs_none')}</p>` : '')
         + groups.map(([title, list], g) => section({ key: 'g' + g, title, body: bunched(list) })).join('');
       const n = steps.filter((s) => s.tick && s.how !== 'manual').length;
-      const reason = !full ? T('full_manager_only_switch_it') : r.busy ? T('snap_rs_loading') : !n ? T('snap_rs_why_none') : '';
+      const reason = r.busy ? T('snap_rs_loading') : !n ? T('snap_rs_why_none') : '';
       this._put(m, page({ help: 'snapshots#putting-one-back', cls: 'snapdlg', lead: T('snap_rs_lead'),
-        title: when ? T('snap_rs_title', { when: esc(when) }) : T('snap_rs_title_none'),
+        title: !meta ? T('snap_rs_title_none') : meta.reason === 'named' && meta.name ? T('snap_rs_title_named', { name: esc(meta.name), when: esc(when) }) : T('snap_rs_title', { when: esc(when) }),
         back: btn({ kind: 'text', act: 'snap-back', text: T('snap_back'), icon: 'mdi:arrow-left' }), body,
         foot: dialogFoot({
           cancel: false,
@@ -464,7 +464,7 @@ export const snapsPart = {
     },
     async _snapGo() {
       const r = this._snr;
-      if (!r || !r.plan || r.busy || !this._full()) return;
+      if (!r || !r.plan || r.busy) return;
       const steps = r.plan.filter((s) => s.tick && s.how !== 'manual');
       if (!steps.length) return;
       r.busy = true; r.err = '';
@@ -506,7 +506,7 @@ export const snapsPart = {
       // (0.37.1) anything not done, not known or left: all of it in a dialog to read, copy and check again, where
       // the toast named three and was gone
       if (!failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }
-      const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = meta ? this._snapWhen(meta.at) : '';
+      const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = !meta ? '' : this._snapLabel(meta) === this._snapWhen(meta.at) ? this._snapWhen(meta.at) : `"${this._snapLabel(meta)}" (${this._snapWhen(meta.at)})`;
       this._resultOpen({ title: T('snap_res_title'), lead: T('snap_res_lead', { when }), help: 'snapshots#when-not-all-of-it-is-put-back', rows,
         check: async (now) => (await this._ws({ type: 'functions_board/snapshot_check', snapshot_id: id, rows: now })).rows });
     },

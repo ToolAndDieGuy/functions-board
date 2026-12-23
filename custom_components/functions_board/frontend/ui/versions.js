@@ -44,7 +44,7 @@ export const versionsPart = {
        A snapshot is what Home Assistant's own APIs return: the configs of the function's automations and scripts,
        its UI helpers' settings, which items are in it, its layout, and the devices its steps use. Saving one changes
        nothing. A version opens in a tab of its own (read-only, marked against what's there now), can be tried in
-       the sandbox, and in Full manager can be restored through the same config APIs Home Assistant's editors use,
+       the sandbox, and can be restored through the same config APIs Home Assistant's editors use,
        after a dialog that lists every change; what's there before is saved first if the person ticks that box. ---------- */
     _verOK() { return this._storeMode === 'shared'; },
     async _verList(label) { return (await this._verListAll(label)).vs; },
@@ -81,7 +81,7 @@ export const versionsPart = {
     _verName(v) { return v && v.auto && v.n && v.before != null ? T('ver_auto_name', { n: v.n, name: v.before }) : (v && v.name) || ''; },
     // why the integration's engine refused, in words (its own sentence where the board has none for the code)
     _engWhy(e) {
-      const say = { unreadable: () => T('eng_unreadable', { e: errText(e) }), kept_full: () => T('eng_kept_full'), not_started: () => T('eng_not_started'), not_set_up: () => T('eng_not_set_up'), not_allowed: () => T('eng_not_allowed'), ambiguous: () => T('eng_ambiguous', { e: errText(e) }), taken: () => T('eng_taken'), yaml_there: () => T('eng_yaml_there') }[e && e.code];
+      const say = { unreadable: () => T('eng_unreadable', { e: errText(e) }), kept_full: () => T('eng_kept_full'), not_started: () => T('eng_not_started'), not_set_up: () => T('eng_not_set_up'), ambiguous: () => T('eng_ambiguous', { e: errText(e) }), taken: () => T('eng_taken'), yaml_there: () => T('eng_yaml_there') }[e && e.code];
       return say ? say() : errText(e);
     },
     // a saved version's snapshot, kept while the version is as it was saved
@@ -153,11 +153,13 @@ export const versionsPart = {
       let r;
       try { r = await this._verResolve(label); } catch (e) { if (!gone()) this._put(box, `<div class="lgerr">${esc(errText(e))}</div>`); return; }
       if (gone()) return;
-      const { vs, active, base, guess, layoutOnly } = r, full = this._full(), viewing = this._ver && this._ver.label === label ? this._ver.id : null;
+      const { vs, active, base, guess, layoutOnly } = r, viewing = this._ver && this._ver.label === label ? this._ver.id : null;
       this._verCache = { label, vs, active: active ? active.id : null, base: base ? base.id : null, print: r.prints['2'] || '', fn: r.fn, keeps: this._verKeeps(r.now) };
       const row = (v, top, mine) => `<div class="vrow${active && active.id === v.id ? ' on' : ''}${top ? ' top' : ''}${viewing === v.id ? ' view' : ''}" data-id="${esc(v.id)}"><div class="vh"><b>${esc(this._verName(v))}</b>${active && active.id === v.id ? `<span class="vbadge">${T('ver_active')}</span>` : ''}${v.auto ? `<span class="vauto">${T('ver_auto')}</span>` : ''}</div>${v.desc ? `<div class="vdesc">${esc(v.desc)}</div>` : ''}<div class="vm">${esc(this._verWhen(v.at))}${v.by ? ' · ' + esc(v.by) : ''}</div><div class="vdn" data-key="dn" data-id="${esc(v.id)}">${esc(this._verDnText(label, v))}</div>${active && active.id === v.id ? onNote : ''}`
-        + `<div class="vb"><button data-act="ver-open" data-id="${esc(v.id)}"><ha-icon icon="mdi:tab"></ha-icon>${T('ver_open')}</button><button data-act="ver-compare" data-id="${esc(v.id)}" title="${T('ver_cmp_t')}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx" data-id="${esc(v.id)}"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button>`
-        + (mine || `<button data-act="ver-restore" data-id="${esc(v.id)}"${full && !(active && active.id === v.id) ? '' : ' disabled'} title="${full ? (active && active.id === v.id ? T('ver_is_active') : T('ver_restore_t')) : T('ver_restore_full')}"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${T('ver_restore')}</button>`)
+        // (0.38.0rc25) what a row is mostly opened for comes first: Make active (on the active one, Save)
+        + '<div class="vb">'
+        + (mine || `<button data-act="ver-restore" data-id="${esc(v.id)}"${active && active.id === v.id ? ' disabled' : ''} title="${active && active.id === v.id ? T('ver_is_active') : T('ver_restore_t')}"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${T('ver_restore')}</button>`)
+        + `<button data-act="ver-open" data-id="${esc(v.id)}"><ha-icon icon="mdi:tab"></ha-icon>${T('ver_open')}</button><button data-act="ver-compare" data-id="${esc(v.id)}" title="${T('ver_cmp_t')}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx" data-id="${esc(v.id)}"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button>`
         // (0.37.0rc3) what is used less (rename, download, delete) is under one menu: a row is one line of buttons
         + `<button class="ib" data-act="ver-more" data-id="${esc(v.id)}" aria-haspopup="menu" aria-label="${esc(T('ver_more_t', { name: this._verName(v) }))}" title="${esc(T('ver_more_t', { name: this._verName(v) }))}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button></div></div>`;
       // Save (over the active version, or the one unsaved changes came from: what's there now, its layout too) and
@@ -193,7 +195,7 @@ export const versionsPart = {
       const opt = (v, text) => `<option value="${v}"${extra === v ? ' selected' : ''}>${text}</option>`;
       box.hidden = false;
       this._put(box, (flows.length ? `<div class="dwarn vnr" data-key="nr"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(T('ver_warn_nodered', { flows: flows.join(', ') }))}</span></div>` : '')
-        + field({ cls: 'vextrafn', label: T('vset_extra'), hint: T('vset_extra_hint'), control: `<select name="vextra-fn"${this._full() ? '' : ' disabled'}>${opt('park', T('vset_park'))}${opt('leave', T('vset_leave'))}${opt('delete', T('vset_delete'))}</select>` }));
+        + field({ cls: 'vextrafn', label: T('vset_extra'), hint: T('vset_extra_hint'), control: `<select name="vextra-fn">${opt('park', T('vset_park'))}${opt('leave', T('vset_leave'))}${opt('delete', T('vset_delete'))}</select>` }));
     },
     // (0.38.0) what a version of this function can't keep or change, from what the integration read of it: its Node-RED
     // flows, the blueprints its automations are made from, what is set up in YAML (said where a version is saved)
@@ -337,9 +339,7 @@ export const versionsPart = {
       m.hidden = false;
       m.innerHTML = dialog({ help: 'versions#renaming-and-deleting', icon: 'mdi:delete-outline', title: T('ver_del_h', { name: esc(v.name) }), lead: T('ver_del_text'), body: `<div class="muted">${T('ver_del_checking')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
       let only = [], unread = false;
-      if (this._full()) {
-        try { ({ plans: only, unread } = await this._verOnlyHere(label, id)); } catch (e) { only = []; this._toast(T('ver_del_not_checked', { e: errText(e) })); }
-      }
+      try { ({ plans: only, unread } = await this._verOnlyHere(label, id)); } catch (e) { only = []; this._toast(T('ver_del_not_checked', { e: errText(e) })); }
       if (this._verEditing !== id || m.hidden) return;
       this._verDelPlan = only;
       const list = (unread ? `<p class="hint vdelunread">${T('ver_del_unread')}</p>` : '') + (only.length ? `<p class="dtext">${T('ver_del_only')}</p><div class="dlist">${only.map((p, i) => `<label class="drow"><input type="checkbox" data-vdel="${i}"><span class="tag">${esc(this._tagOf(p.id))}</span><span class="mn"><b>${esc(p.name)}</b><small>${esc(p.id)}${p.undo ? '' : T('can_t_be_undone')}</small></span></label>`).join('')}</div>` : '');
@@ -352,7 +352,7 @@ export const versionsPart = {
       // again just before, the same thing (by its id), as it was shown, in no function and no other version, and used by
       // nothing: one that isn't is left, and said. When none of that can be read, only the version is deleted
       let also = [], left = [], snapSaid = '';
-      if (asked.length && this._full()) {
+      if (asked.length) {
         try {
           snapSaid = await this._snapFresh('version.delete');
           const { plans } = await this._verOnlyHere(label, id), same = (a, b) => canon([a.ident, a.cfg || a.item || null]) === canon([b.ident, b.cfg || b.item || null]);
@@ -363,7 +363,7 @@ export const versionsPart = {
       try { await this._ws({ type: 'functions_board/version_delete', label, version_id: id, client: this._client() }); } catch (e) { this._toast(T('ver_not_saved', { e: errText(e) })); return; }
       this._closeModal();
       this._verDelPlan = [];
-      // what only this version had, ticked: deleted from Home Assistant too (Full manager)
+      // what only this version had, ticked: deleted from Home Assistant too
       const said = [];
       if (also.length) {
         const { done, failed } = await this._deleteItems(also, { cause: 'version_delete', label });
@@ -498,14 +498,13 @@ export const versionsPart = {
       const d = V && V.diff;
       el.innerHTML = `<div class="vtrow"><button class="vtab${V ? '' : ' on'}" data-act="vtab" data-id=""><span class="vdot"></span>${T('ver_current_tab')}<span class="vact">${T('ver_active')}</span></button>`
         + tabs.map((t) => `<span class="vtab${V && V.id === t.id ? ' on' : ''}"><button data-act="vtab" data-id="${esc(t.id)}"><ha-icon icon="mdi:history"></ha-icon>${esc(t.name)}</button><button class="ib" data-act="vtab-win" data-id="${esc(t.id)}" title="${T('ver_new_window')}"><ha-icon icon="mdi:open-in-new"></ha-icon></button><button class="ib" data-act="vtab-x" data-id="${esc(t.id)}" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></span>`).join('') + '</div>'
-        + (V ? `<div class="vban"><ha-icon icon="mdi:history"></ha-icon><span>${T('ver_banner', { name: esc(V.name), when: esc(this._verWhen(V.at)) })}${d ? ' ' + T('ver_diff', { changed: d.changed.size, only: d.only.size, added: d.added.length }) : ''}</span><button data-act="ver-compare" data-id="${esc(V.id)}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx-cur"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button>${this._full() ? `<button data-act="ver-restore" data-id="${esc(V.id)}"><ha-icon icon="mdi:backup-restore"></ha-icon>${T('ver_restore')}</button>` : ''}</div>` : '');
+        + (V ? `<div class="vban"><ha-icon icon="mdi:history"></ha-icon><span>${T('ver_banner', { name: esc(V.name), when: esc(this._verWhen(V.at)) })}${d ? ' ' + T('ver_diff', { changed: d.changed.size, only: d.only.size, added: d.added.length }) : ''}</span><button data-act="ver-compare" data-id="${esc(V.id)}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx-cur"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button><button data-act="ver-restore" data-id="${esc(V.id)}"><ha-icon icon="mdi:backup-restore"></ha-icon>${T('ver_restore')}</button></div>` : '');
     },
 
-    // ---- making a version active (Full manager, 0.38.0): the integration plans it from what is there now, a person
+    // ---- making a version active (0.38.0): the integration plans it from what is there now, a person
     // reviews the plan, and the integration carries it out as reviewed and reads it back (switching.py)
     // (of: the function it is a version of, when that may not be the one open: a message's Undo)
     async _verRestore(id, of) {
-      if (!this._full()) { this._toast(T('ver_restore_full')); return; }
       const label = of || this._data.ui.current, m = this._$.modal;
       m.hidden = false;
       m.innerHTML = `${dialogOpen({ help: 'versions#making-a-version-active', title: `${T('ver_restore_h0')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
@@ -637,7 +636,7 @@ export const versionsPart = {
         + (plain.items.length ? `<h4>${T('ver_restore_changes_h')}</h4>${this._verDiffHtml(plain)}` : '')
         + ((plan.writeShared || []).length ? `<div class="dwarn vwshared"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_write_shared', { list: plan.writeShared.map((x) => nm(x.k) + ' (' + esc(this._verWhy(x.why)) + ')').join(', ') })}</span></div>` : '')
         + (plan.missing.length ? `<h4>${T('ver_dev_h')}</h4><div class="hint">${T('ver_dev_hint')}</div>${devs}` : '')
-        + (addLogic.length || addOther.length || plan.shared.length ? `<h4>${T('ver_added_h')}</h4><div class="hint vscope">${T('ver_shared_scope')}${plan.unread ? ' ' + T('ver_shared_unread') : ''}</div>${plan.shared.length ? `<div class="hint">${T('ver_added_shared', { list: plan.shared.map((x) => nm(x.k) + ' (' + esc(this._verWhy(x.why)) + ')').join(', ') })}</div>` : ''}${addLogic.length ? `<div class="hint vaddhint">${T('ver_added_hint')}</div><div class="vaddlist">${addRows}</div>` : ''}${addOther.length ? `<div class="hint">${T('ver_added_other', { list: names(addOther) })}</div>` : ''}` : '')
+        + (addLogic.length || addOther.length || plan.shared.length ? `<h4>${T('ver_added_h')}</h4>${plan.shared.length ? `<div class="hint">${T('ver_added_shared', { list: plan.shared.map((x) => nm(x.k) + ' (' + esc(this._verWhy(x.why)) + ')').join(', ') })}</div>` : ''}${addLogic.length ? `<div class="hint vaddhint">${T('ver_added_hint')}</div><div class="vaddlist">${addRows}</div>` : ''}${addOther.length ? `<div class="hint">${T('ver_added_other', { list: names(addOther) })}</div>` : ''}<div class="hint vscope">${T('ver_shared_scope')}${plan.unread ? ' ' + T('ver_shared_unread') : ''}</div>` : '')
         // (0.38.0) what's there now is never lost: already a saved version, or saved first by the integration as an
         // automatic one (numbered, named for the version it is saved before)
         + (plan.saved_as ? `<div class="hint vsavedas">${T('ver_now_saved_as', { name: esc(this._verName(plan.saved_as)) })}</div>` : plan.auto_n == null ? '' : `<div class="hint vautosave">${T('ver_auto_first', { n: plan.auto_n })}</div>`)

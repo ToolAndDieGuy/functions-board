@@ -305,7 +305,6 @@ class Engine {
   }
   async apply(m) {
     const label = m.label, plan = await this.plan(label, m.version_id, m.keys);
-    if (this.f.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this');
     if (m.sig != null && plan.sig !== m.sig) return { replanned: plan };
     if (plan.ambiguous.length) throw HAError('ambiguous', 'Two entities answer to one saved piece, so nothing was changed');
     const { items, read, liveOf, snap, version } = plan._x, rows = [], notes = [], name = (k) => plan.names[k] || k, devmap = m.devmap || {};
@@ -595,10 +594,10 @@ async function engine(fake, m) {
     case 'kept': fake._admin(); return { kept: (fake.kept || []).filter((r) => m.label == null || r.label === m.label).map((r) => ({ id: r.id, at: r.at, by: r.by, cause: r.cause, label: r.label, kind: r.kind, key: r.key, name: r.name, size: r.size, entity_id: r.entity_id, part: !!r.made })), room: { count: (fake.kept || []).length, bytes: (fake.kept || []).reduce((n, r) => n + r.size, 0), max_count: 500, max_bytes: 10000000 } };
     case 'kept_get': { fake._admin(); const r = (fake.kept || []).find((x) => x.id === m.kept_id); if (!r) throw HAError('not_found', 'No such copy'); return clone(r); }
     case 'kept_drop': { fake._admin(); gone(); if (!(fake.kept || []).some((x) => x.id === m.kept_id)) throw HAError('not_found', 'No such copy'); fake.kept = fake.kept.filter((x) => x.id !== m.kept_id); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return { ok: true }; }
-    case 'kept_restore': { fake._admin(); gone(); if (fake.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this'); const out = (fake.engine && fake.engine.restore ? fake.engine.restore(m) : null) || await E.restoreKept(m.kept_id, m.ids || {}); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return out; }
+    case 'kept_restore': { fake._admin(); gone(); const out = (fake.engine && fake.engine.restore ? fake.engine.restore(m) : null) || await E.restoreKept(m.kept_id, m.ids || {}); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return out; }
     // (0.38.0, step 2) the board's Delete: deleted with a copy kept first
-    case 'item_delete': { fake._admin(); gone(); if (fake.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this'); if (!fake.entities.has(m.entity_id) && !fake.states.has(m.entity_id)) throw HAError('invalid', 'It can\'t be deleted here'); const kept = await E.keep(m.entity_id, m.label || null, m.cause); await fake.notifyStore({ what: 'kept', label: m.label || null, client: m.client || '' }); return { kept }; }
-    case 'yaml_copy': { fake._admin(); gone(); if (fake.store.mode !== 'full') throw HAError('not_allowed', 'Full manager is needed for this'); const out = await E.yamlCopy(m.label, m.entity_id); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return out; }
+    case 'item_delete': { fake._admin(); gone(); if (!fake.entities.has(m.entity_id) && !fake.states.has(m.entity_id)) throw HAError('invalid', 'It can\'t be deleted here'); const kept = await E.keep(m.entity_id, m.label || null, m.cause); await fake.notifyStore({ what: 'kept', label: m.label || null, client: m.client || '' }); return { kept }; }
+    case 'yaml_copy': { fake._admin(); gone(); const out = await E.yamlCopy(m.label, m.entity_id); await fake.notifyStore({ what: 'kept', client: m.client || '' }); return out; }
     default: return undefined;
   }
 }

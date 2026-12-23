@@ -172,8 +172,6 @@ A trigger-based helper's triggers are edited in Home Assistant's own trigger edi
 
 ## Where it goes
 
-In **Full manager**:
-
 - **Save helper** makes it through Home Assistant's own template helper setup (as under **Settings → Devices & services
   → Helpers → Template**), availability included, and adds it to the function. A yes or no can be a plain on/off
   sensor, or a switch, light, fan, lock or cover you control; a number can be a sensor or a number you set. For those,

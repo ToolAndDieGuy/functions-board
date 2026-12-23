@@ -6,10 +6,8 @@ and wired together from their own configs.
 
 The integration serves the page, adds it to the sidebar (administrators only)
 and stores the functions list and layouts so every administrator sees the same
-boards. What the page itself may change in Home Assistant depends on the mode
-set in the integration's options: Organise only (labels, categories, Pause) or
-Full manager (also creating, deleting, editing wiring and test injections),
-always through Home Assistant's own APIs and always after showing what changes.
+boards. What the page changes in Home Assistant goes through Home Assistant's
+own APIs, after showing what changes, with a snapshot taken first and Undo.
 """
 
 from __future__ import annotations
@@ -27,14 +25,14 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, HomeAssistant
-from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
 from . import changes, services, websocket
-from .entities import PLATFORMS, Hub
+from .entities import BOARD_DEVICE, PLATFORMS, Hub
 from .checks import Checks
 from .gateway import Gateway, Refused
 from .kept import KeptItems
@@ -52,11 +50,9 @@ from .const import (
     BOARD_FILE,
     CARD_LOADER_FILE,
     CONF_CARD,
-    CONF_ENTITIES,
-    CONF_MODE,
     CONF_ON_DELETE,
+    GONE_OPTIONS,
     DOMAIN,
-    MODE_ORGANISE,
     ON_DELETE_DELETE,
     ON_DELETE_KEEP,
     PANEL_ICON,
@@ -98,7 +94,6 @@ class BoardData:
     store: Kept
     data: dict[str, Any] = field(default_factory=dict)
     revs: dict[str, int] = field(default_factory=dict)
-    mode: str = MODE_ORGANISE
     static: bool = False
     static_digest: str | None = None
     # the digests this run serves, each from its own copy of the frontend (0.16.2): see _frontend_snapshot
@@ -118,7 +113,7 @@ class BoardData:
     # (0.37.1b4) the integration was deleted (and not added again since): the commands that change its data refuse
     removed: bool = False
     # (rc14, the maintainer's choice) the integration was turned off (unloaded, not deleted): nobody listens, so nothing
-    # is changed either, not even what Organize only allows
+    # is changed either
     off: bool = False
     # (0.36.5) saves of the functions list, so a board writing from an older read is told and puts its changes on
     # what's stored. (0.37.1, N42) kept in the store with the list it counts ("fn_rev"), as each layout's is with its
@@ -347,7 +342,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Serve the page and add it to the sidebar."""
     board = hass.data[DATA_KEY]
     board.removed = board.off = False
-    board.mode = entry.options.get(CONF_MODE, MODE_ORGANISE)
     version = str((await async_get_integration(hass, DOMAIN)).version)
     board.version = version
     cache = Path(hass.config.cache_path(DOMAIN))
@@ -392,14 +386,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.switch.start()
     if board.pause:
         board.pause.start()
-    # (0.38.0, step 3) each function as a device with its entities, and the board's own; turned off in the options,
-    # the devices it made before are taken off (with their entities)
-    if entry.options.get(CONF_ENTITIES, True):
-        board.hub = hub = Hub(hass, lambda: board, entry)
-        await hub.async_start()
-        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    elif devices := [d.id for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)]:
-        board.gateway.own_devices_drop(entry.entry_id, devices)
+    # (0.38.0, step 3) each function as a device with its entities, and the board's own
+    board.hub = hub = Hub(hass, lambda: board, entry)
+    await hub.async_start()
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # (a page left open while it was turned off: it may change things again)
+    board.notify(hass, {"what": "set_up", "on": True, "client": ""})
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """(0.38.0rc25) The options that are gone are taken out of what is kept, and the sensor that showed one of them out
+    of the entity registry. (An older version finds neither, and goes by its defaults.)"""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        gateway = hass.data[DATA_KEY].gateway
+        gateway.own_entry_move(entry, {k: v for k, v in entry.options.items() if k not in GONE_OPTIONS}, 2)
+        gateway.own_entity_drop("sensor", f"{BOARD_DEVICE}_mode")
     return True
 
 
@@ -417,17 +421,8 @@ def _apply_card(hass: HomeAssistant, board: BoardData, on: bool) -> None:
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Apply new options in place (no reload, so open boards keep their state) and tell them the mode."""
-    board = hass.data[DATA_KEY]
-    # (0.38.0, step 3) the entities turned on or off: set up again, with or without them
-    if bool(entry.options.get(CONF_ENTITIES, True)) != (board.hub is not None):
-        hass.config_entries.async_schedule_reload(entry.entry_id)
-        return
-    board.mode = entry.options.get(CONF_MODE, MODE_ORGANISE)
-    _apply_card(hass, board, bool(entry.options.get(CONF_CARD)))
-    board.notify(hass, {"what": "mode", "mode": board.mode, "client": ""})
-    if board.hub is not None:
-        board.hub.refresh()
+    """Apply new options in place (no reload, so open boards keep their state)."""
+    _apply_card(hass, hass.data[DATA_KEY], bool(entry.options.get(CONF_CARD)))
 
 
 def _clear_old_repairs(hass: HomeAssistant) -> None:
@@ -449,9 +444,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.hub = None
     frontend.async_remove_panel(hass, PANEL_URL, warn_if_unknown=False)
     _apply_card(hass, board, False)
-    if board.mode != MODE_ORGANISE:
-        board.mode = MODE_ORGANISE
-        board.notify(hass, {"what": "mode", "mode": board.mode, "client": ""})
     if board.missing:
         board.missing.stop()
         board.missing = None
@@ -462,6 +454,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if board.pause:
         board.pause.stop()
     board.off = True
+    # (a page left open: it changes nothing till the integration is set up again)
+    board.notify(hass, {"what": "set_up", "on": False, "client": ""})
     return True
 
 

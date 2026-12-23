@@ -1,4 +1,4 @@
-style {150121 chars, #135b4df2}
+style {152098 chars, #d85065c2}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -8,7 +8,7 @@ div.board.m-panel.onpage.pc
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
-      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
+      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
       button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
@@ -33,14 +33,17 @@ div.board.m-panel.onpage.pc
           ha-icon icon="mdi:plus"
     div.lfind
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find an automation, helper, device…" value ·value=""
+      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
     div.fns
       div.fnrow
         button.fn data-fn="garage"
           ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
           span.fnt
             span.fnn | Garage
-            span.fnc | 3 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 3 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="garage" title="Edit, hide or delete Garage"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
@@ -48,7 +51,10 @@ div.board.m-panel.onpage.pc
           ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
           span.fnt
             span.fnn | Furnace filter
-            span.fnc | 2 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 2 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="furnace_filter" title="Edit, hide or delete Furnace filter"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
@@ -56,7 +62,10 @@ div.board.m-panel.onpage.pc
           ha-icon icon="mdi:airplane" style="color:var(--purple-color, purple)"
           span.fnt
             span.fnn | Morning
-            span.fnc | 2 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 2 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="morning" title="Edit, hide or delete Morning"
           ha-icon icon="mdi:dots-vertical"
     div.lfoot
@@ -65,7 +74,6 @@ div.board.m-panel.onpage.pc
         span.lbt | Help and diagnostics
       div.ver
         span | Functions board v<version>
-        button.lnk data-act="mode-info" | Organize only: change
   div.scrim data-act="togglelist"
   section.main
     header.bar
@@ -213,12 +221,12 @@ div.board.m-panel.onpage.pc
               title | Garage: restart timer when reopened checks Garage open timer Condition 1: passes right now
           svg.flowx aria-hidden="true"
           div.nodes aria-label="Boxes: arrow keys follow the arrows, Enter opens, Space shows the actions" role="group"
-            div.d-script.member.node aria-label="Script Close garage Idle · ran never. Run by Garage: left open. Changes Garage Door, persistent_notification.create" aria-pressed="false" data-key="script.close_garage" role="button" style="left:1348px;top:32px;width:240px;height:62px" tabindex="0" title="Close garage — Idle · ran never"
+            div.d-script.member.node aria-label="Script Close garage Idle · never run. Run by Garage: left open. Changes Garage Door, persistent_notification.create" aria-pressed="false" data-key="script.close_garage" role="button" style="left:1348px;top:32px;width:240px;height:62px" tabindex="0" title="Close garage — Idle · never run"
               span.tag | Script
               ha-icon.ic icon="mdi:garage"
               div.txt
                 div.name | Close garage
-                div.sub | Idle · ran never
+                div.sub | Idle · never run
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
@@ -251,36 +259,36 @@ div.board.m-panel.onpage.pc
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: start open timer On · ran never. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_start_open_timer" role="button" style="left:304px;top:189px;width:240px;height:62px" tabindex="-1" title="Garage: start open timer — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: start open timer On · never run. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_start_open_timer" role="button" style="left:304px;top:189px;width:240px;height:62px" tabindex="-1" title="Garage: start open timer — On · never run"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
                 div.name | Garage: start open timer
-                div.sub | On · ran never
+                div.sub | On · never run
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: left open On · ran never. Triggered by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage" aria-pressed="false" data-key="automation.garage_left_open" role="button" style="left:1008px;top:77px;width:240px;height:62px" tabindex="-1" title="Garage: left open — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: left open On · never run. Triggered by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage" aria-pressed="false" data-key="automation.garage_left_open" role="button" style="left:1008px;top:77px;width:240px;height:62px" tabindex="-1" title="Garage: left open — On · never run"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
                 div.name | Garage: left open
-                div.sub | On · ran never
+                div.sub | On · never run
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: closed, stop timer On · ran never. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_closed_stop_timer" role="button" style="left:304px;top:103px;width:240px;height:62px" tabindex="-1" title="Garage: closed, stop timer — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: closed, stop timer On · never run. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_closed_stop_timer" role="button" style="left:304px;top:103px;width:240px;height:62px" tabindex="-1" title="Garage: closed, stop timer — On · never run"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
                 div.name | Garage: closed, stop timer
-                div.sub | On · ran never
+                div.sub | On · never run
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
@@ -325,13 +333,13 @@ Outside this function"
               span.port.pr data-y="16" style="top:16px"
               span.pl.port data-y="28" style="top:28px"
               span.port.pr data-y="28" style="top:28px"
-            div.d-automation.node.suggest aria-label="Automation Garage: restart timer when reopened Related · On · ran never. Related, not in this function. Checks Garage open timer. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_restart_timer_when_reopened" role="button" style="left:1008px;top:185px;width:240px;height:62px" tabindex="-1" title="Garage: restart timer when reopened — Related · On · ran never
+            div.d-automation.node.suggest aria-label="Automation Garage: restart timer when reopened Related · On · never run. Related, not in this function. Checks Garage open timer. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_restart_timer_when_reopened" role="button" style="left:1008px;top:185px;width:240px;height:62px" tabindex="-1" title="Garage: restart timer when reopened — Related · On · never run
 Related, not in this function. Select it to add it."
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
                 div.name | Garage: restart timer when reopened
-                div.sub | Related · On · ran never
+                div.sub | Related · On · never run
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
@@ -360,7 +368,7 @@ Related, not in this function. Select it to add it."
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
               ha-icon icon="mdi:shield-check-outline"
-              span | A function is a Home Assistant label; the board adds and removes labels and categories, and Pause turns a function's automations off until you resume them. It doesn't edit or delete your automations, scripts or helpers.
+              span | A function is a Home Assistant label. Nothing changes until you ask: the board shows what will change first, keeps a snapshot of your home before its first change, and Undo takes a change back.
         div.cardhint hidden
           ha-icon icon="mdi:information-outline"
           span | This card works best in a panel view. For a full page in the sidebar, install the Functions Board integration.
@@ -384,9 +392,6 @@ Related, not in this function. Select it to add it."
           ha-icon icon="mdi:flask-outline"
         div.litbar hidden
         div.ttip hidden
-        div.toast aria-live="polite" hidden role="status"
-          span | Imported 3 functions
-          button data-act="toast-act" data-i="0" | Undo
       div.drawer hidden role="complementary"
       button.shgrip aria-expanded="false" data-act="sheet-size" hidden type="button"
         i
@@ -394,7 +399,6 @@ Related, not in this function. Select it to add it."
         div.bplist.fbpage aria-describedby="fbpglead"
           header.phd
             div.phl
-              h2.pgh | Blueprints
               p.dlead | Automations ready to fill in, made for the board: pick functions and versions, and Home Assistant does the rest. Import one into Home Assistant, then make an automation from it under Settings, Automations & scenes, Blueprints.
             a.dhelp.fbb.fbb-icon aria-label="Help: this page (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/blueprints.md" title="Help: this page (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
@@ -403,9 +407,6 @@ Related, not in this function. Select it to add it."
               h4 | Home and away
               div.bpsay
                 p | Puts your functions into their away versions when everyone has left, and back into their home versions when someone is home: a set of saved versions across functions for each, applied together.
-                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="home_away.yaml" type="button"
-                  ha-icon icon="mdi:chevron-down"
-                  span | More about it
               div.bpacts
                 button.fbb.fbb-secondary data-act="bp-import" data-f="home_away.yaml" title="Opens Home Assistant's own import, in a new tab, with this blueprint as it is for the version of the board installed" type="button"
                   ha-icon icon="mdi:import"
@@ -416,13 +417,13 @@ Related, not in this function. Select it to add it."
                 button.fbb.fbb-text data-act="bp-yaml" data-f="home_away.yaml" type="button"
                   ha-icon icon="mdi:code-tags"
                   span | Show the YAML
+                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="home_away.yaml" type="button"
+                  ha-icon icon="mdi:chevron-down"
+                  span | More about it
             section.fbsec data-key="pause_while_on.yaml"
               h4 | Pause functions while something is on
               div.bpsay
                 p | Pauses functions while an entity is on, and resumes them when it is off: a maintenance toggle, a guest mode, a vacation switch.
-                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="pause_while_on.yaml" type="button"
-                  ha-icon icon="mdi:chevron-down"
-                  span | More about it
               div.bpacts
                 button.fbb.fbb-secondary data-act="bp-import" data-f="pause_while_on.yaml" title="Opens Home Assistant's own import, in a new tab, with this blueprint as it is for the version of the board installed" type="button"
                   ha-icon icon="mdi:import"
@@ -433,13 +434,13 @@ Related, not in this function. Select it to add it."
                 button.fbb.fbb-text data-act="bp-yaml" data-f="pause_while_on.yaml" type="button"
                   ha-icon icon="mdi:code-tags"
                   span | Show the YAML
+                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="pause_while_on.yaml" type="button"
+                  ha-icon icon="mdi:chevron-down"
+                  span | More about it
             section.fbsec data-key="version_while_on.yaml"
               h4 | A version while something is on
               div.bpsay
                 p | Makes one saved version of a function active while an entity is on, and another while it is off: a schedule helper (summer and winter, weekday and weekend), a workday sensor, a guest-mode toggle.
-                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="version_while_on.yaml" type="button"
-                  ha-icon icon="mdi:chevron-down"
-                  span | More about it
               div.bpacts
                 button.fbb.fbb-secondary data-act="bp-import" data-f="version_while_on.yaml" title="Opens Home Assistant's own import, in a new tab, with this blueprint as it is for the version of the board installed" type="button"
                   ha-icon icon="mdi:import"
@@ -450,13 +451,13 @@ Related, not in this function. Select it to add it."
                 button.fbb.fbb-text data-act="bp-yaml" data-f="version_while_on.yaml" type="button"
                   ha-icon icon="mdi:code-tags"
                   span | Show the YAML
+                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="version_while_on.yaml" type="button"
+                  ha-icon icon="mdi:chevron-down"
+                  span | More about it
             section.fbsec data-key="tell_me.yaml"
               h4 | Tell me when a switch fails or something goes missing
               div.bpsay
                 p | Tells you when making a version active fails (from the board, a dashboard, a voice command or an automation) and when a function's automations or scripts start using something that is gone.
-                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="tell_me.yaml" type="button"
-                  ha-icon icon="mdi:chevron-down"
-                  span | More about it
               div.bpacts
                 button.fbb.fbb-secondary data-act="bp-import" data-f="tell_me.yaml" title="Opens Home Assistant's own import, in a new tab, with this blueprint as it is for the version of the board installed" type="button"
                   ha-icon icon="mdi:import"
@@ -467,13 +468,13 @@ Related, not in this function. Select it to add it."
                 button.fbb.fbb-text data-act="bp-yaml" data-f="tell_me.yaml" type="button"
                   ha-icon icon="mdi:code-tags"
                   span | Show the YAML
+                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="tell_me.yaml" type="button"
+                  ha-icon icon="mdi:chevron-down"
+                  span | More about it
             section.fbsec data-key="nightly_snapshot.yaml"
               h4 | A snapshot every night
               div.bpsay
                 p | Takes a snapshot of the whole home every night: every automation, script, scene and helper the board can change, their labels and registry settings, and the board's own data.
-                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="nightly_snapshot.yaml" type="button"
-                  ha-icon icon="mdi:chevron-down"
-                  span | More about it
               div.bpacts
                 button.fbb.fbb-secondary data-act="bp-import" data-f="nightly_snapshot.yaml" title="Opens Home Assistant's own import, in a new tab, with this blueprint as it is for the version of the board installed" type="button"
                   ha-icon icon="mdi:import"
@@ -484,4 +485,10 @@ Related, not in this function. Select it to add it."
                 button.fbb.fbb-text data-act="bp-yaml" data-f="nightly_snapshot.yaml" type="button"
                   ha-icon icon="mdi:code-tags"
                   span | Show the YAML
+                button.fbb.fbb-text aria-expanded="false" data-act="bp-more" data-f="nightly_snapshot.yaml" type="button"
+                  ha-icon icon="mdi:chevron-down"
+                  span | More about it
+      div.toast aria-live="polite" hidden role="status"
+        span | Imported 3 functions
+        button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

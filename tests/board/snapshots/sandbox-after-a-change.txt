@@ -1,4 +1,4 @@
-style {150121 chars, #135b4df2}
+style {152098 chars, #d85065c2}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -8,7 +8,7 @@ div.board.m-panel.pc.sbx
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
-      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
+      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
       button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
@@ -33,14 +33,17 @@ div.board.m-panel.pc.sbx
           ha-icon icon="mdi:plus"
     div.lfind
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find an automation, helper, device…" value ·value=""
+      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
     div.fns
       div.fnrow
         button.cur.fn data-fn="garage"
           ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
           span.fnt
             span.fnn | Garage
-            span.fnc | 3 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 3 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="garage" title="Edit, hide or delete Garage"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
@@ -48,7 +51,10 @@ div.board.m-panel.pc.sbx
           ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
           span.fnt
             span.fnn | Furnace filter
-            span.fnc | 2 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 2 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="furnace_filter" title="Edit, hide or delete Furnace filter"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
@@ -56,7 +62,10 @@ div.board.m-panel.pc.sbx
           ha-icon icon="mdi:airplane" style="color:var(--purple-color, purple)"
           span.fnt
             span.fnn | Morning
-            span.fnc | 2 automations · 1 script · 2 helpers
+            span.fnc
+              span.nw | 2 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="morning" title="Edit, hide or delete Morning"
           ha-icon icon="mdi:dots-vertical"
     div.lfoot
@@ -65,7 +74,6 @@ div.board.m-panel.pc.sbx
         span.lbt | Help and diagnostics
       div.ver
         span | Functions board v<version>
-        button.lnk data-act="mode-info" | Organize only: change
   div.scrim data-act="togglelist"
   section.main
     header.bar
@@ -77,14 +85,11 @@ div.board.m-panel.pc.sbx
         ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
         div.tt
           div.ttl | Garage
-        button.modechip data-act="mode-info" title="This board organizes only: it doesn't edit, delete or test. What that means, and how to change it"
-          ha-icon icon="mdi:shield-lock-outline"
-          span | Organize only
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
         span.hbrk
         span.hchips
-          span.offslot data-sig
+          span.offslot data-sig="null"
       div.barx
         div.viewsw
           div.fbseg.olsw aria-label="How this function is shown" role="radiogroup"
@@ -374,7 +379,7 @@ Related, not in this function. Select it to add it."
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
               ha-icon icon="mdi:shield-check-outline"
-              span | A function is a Home Assistant label; the board adds and removes labels and categories, and Pause turns a function's automations off until you resume them. It doesn't edit or delete your automations, scripts or helpers.
+              span | A function is a Home Assistant label. Nothing changes until you ask: the board shows what will change first, keeps a snapshot of your home before its first change, and Undo takes a change back.
         div.cardhint hidden
           ha-icon icon="mdi:information-outline"
           span | This card works best in a panel view. For a full page in the sidebar, install the Functions Board integration.
@@ -445,9 +450,6 @@ Related, not in this function. Select it to add it."
             button.cur.fstep.lstep.on data-act="flow-go" data-i="9" title="Garage: restart timer when reopened · finished" | Garage: restart timer when reopen…
               i.fsn | 10
         div.ttip hidden
-        div.toast aria-live="polite" hidden role="status"
-          span | Imported 3 functions
-          button data-act="toast-act" data-i="0" | Undo
       div.drawer.sbxd aria-label="Sandbox · Garage" role="complementary"
         div.dhead
           span.dtitle | Sandbox · Garage
@@ -770,4 +772,7 @@ Related, not in this function. Select it to add it."
       button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" hidden title="Make the panel the whole screen" type="button"
         i
       div.page hidden
+      div.toast aria-live="polite" hidden role="status"
+        span | Imported 3 functions
+        button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

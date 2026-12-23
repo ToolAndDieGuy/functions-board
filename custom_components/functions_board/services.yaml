@@ -40,13 +40,6 @@ make_version_active:
       default: false
       selector:
         boolean:
-    by_label:
-      collapsed: true
-      fields:
-        function:
-          example: porch
-          selector:
-            label:
 save_version:
   target:
     entity:
@@ -61,13 +54,6 @@ save_version:
       selector:
         text:
           multiline: true
-    by_label:
-      collapsed: true
-      fields:
-        function:
-          example: porch
-          selector:
-            label:
 take_snapshot:
   fields:
     name:
@@ -86,13 +72,6 @@ pause:
       example: maintenance
       selector:
         text:
-    by_label:
-      collapsed: true
-      fields:
-        function:
-          example: porch
-          selector:
-            label:
 resume:
   target:
     entity:
@@ -102,13 +81,6 @@ resume:
       example: maintenance
       selector:
         text:
-    by_label:
-      collapsed: true
-      fields:
-        function:
-          example: porch
-          selector:
-            label:
 go_back:
   target:
     entity:
@@ -119,10 +91,3 @@ go_back:
       default: false
       selector:
         boolean:
-    by_label:
-      collapsed: true
-      fields:
-        function:
-          example: porch
-          selector:
-            label:

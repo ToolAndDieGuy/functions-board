@@ -155,7 +155,7 @@ def ws_get(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """The shared functions list and layouts, each layout's revision, the mode, and (0.36.9) the integration's version,
+    """The shared functions list and layouts, each layout's revision, whether the integration is set up, and (0.36.9) the integration's version,
     so a page older than it can say to reload."""
     board = _board(hass)
     connection.send_result(
@@ -163,7 +163,8 @@ def ws_get(
         {
             "data": board.data,
             "revs": board.revs,
-            "mode": board.mode,
+            # (0.38.0rc25) turned off in Home Assistant, or deleted: the board shows, and changes nothing
+            "set_up": board.closed is None,
             "fn_rev": board.fn_rev,
             "version": board.version,
             # (0.38.0) every function's parking label: {parking label id: the function's label}

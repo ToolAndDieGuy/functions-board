@@ -1,6 +1,8 @@
-import { RENDER_SECS, identify, sameIdentity, platformOf, OFF_LIMIT, VERSION, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
+import { RENDER_SECS, identify, sameIdentity, platformOf, OFF_LIMIT, VERSION, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
+// how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
+const START_WAIT_MS = 1500;
 
 export class FunctionsBoard extends HTMLElement {
     /* ======================================================================================================
@@ -44,7 +46,7 @@ export class FunctionsBoard extends HTMLElement {
       this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client(), wrote: () => this._snaps && this._snaps.heard() });
       this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, state: () => this._snapState, probe: () => this._snapProbe(),
         where: () => (this._data && this._data.ui.current && !this._page ? this._fnName(this._data.ui.current) : '') });
-      this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
+      this._w = new Writer(this._ha, { clock: this._clock, off: () => (this._setUp ? '' : T('eng_not_set_up')), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
       // the side drawer (0.24.0, lib/drawer.js): one thing open in it, each mode's leaving in one place; and Home
       // Assistant's editor watched while the board has it open, for Undo (1c, 0.23.0)
       // (0.37.0, the rebuild's fifth phase) a big function's layout and its arrows' routes are worked out off the
@@ -70,7 +72,7 @@ export class FunctionsBoard extends HTMLElement {
       this._ew = new EditorWatch({
         read: (dom, id) => this._readStoredConfig(dom, id),
         save: (dom, id, cfg) => this._w.saveConfig(dom, id, cfg),
-        allowed: () => this._full() && !this._ver,
+        allowed: () => this._setUp && !this._ver,
         snapshot: (dom) => { if (this._snapOK) this._ha.soft(this._snaps.beforeWrite({ kind: dom + '.edit' }), 'a snapshot before editing in Home Assistant', null); },
         record: (r) => {
           const rec = this._rec();
@@ -120,6 +122,8 @@ export class FunctionsBoard extends HTMLElement {
       if (this._twClosed) this._twClosed();
       if (this._ro) this._ro.disconnect();
       this._clock.stop();
+      // (0.38.0rc25) nor does anything still waiting for Home Assistant's answer go on in the new start
+      this._ha.close();
       // (0.37.1b5) the layout worker too: dropped without being stopped, it ran on beside the new one
       if (this._off) this._off.stop();
       const keep = new Set(['_hass', '_config', '_panelObj', '_route', '_narrow', '_isPanel', '_layoutMode',
@@ -138,7 +142,8 @@ export class FunctionsBoard extends HTMLElement {
       this._hass = hass;
       setLang(hass.language);
       // the user picked another language in their profile: start the page again in it (4.9)
-      if (this._$ && this._lang !== LANG && !this._booting) this._relang();
+      // (0.38.0rc25) never in the middle of an action: it is done first, and the next word from Home Assistant does this
+      if (this._$ && this._lang !== LANG && !this._booting && !this._acting) this._relang();
       if (!this._$) this._build();
       // light or dark as Home Assistant is, from the first page on (0.21.0: it waited for a function's arrows, so the
       // welcome, the list and the first Import were drawn with dark mode's colors on a light page)
@@ -146,7 +151,7 @@ export class FunctionsBoard extends HTMLElement {
       this._$.board.classList.toggle('light', light);
       this._$.modal.classList.toggle('light', light);
       if (hass.user && !hass.user.is_admin) { this._renderNoAdmin(); return; }
-      if (!this._data) { if (!this._booting) this._boot(); return; }
+      if (!this._data) { if (!this._booting && !this._clock.has('boot')) this._boot(); return; }
       this._clock.once('states', 1000, () => { this._cfgLate(); this._refreshStates(); });
       this._clock.once('probscan', 60000, () => this._scanProblems());
       // (0.37.1b2) Home Assistant done starting: the counts again at once (while it starts, there are none)
@@ -316,9 +321,14 @@ export class FunctionsBoard extends HTMLElement {
       this._store.put('data', true, asked);
       const r = await this._sync.load();
       this._storeMode = this._sync.mode;
-      this._fbMode = r.fbMode;
+      this._setUp = r.setUp;
       this._migrated = r.migrated;
-      if (this._storeMode === 'shared') { await this._snapProbe(); await this._pausesRead(); }
+      if (this._storeMode === 'shared') {
+        // (0.38.0rc25) neither keeps the functions waiting for long: an answer that takes its time is taken in when it
+        // comes (what is paused then shows; a write asks about snapshots again)
+        const rest = Promise.all([this._snapProbe(), this._pausesRead()]);
+        if (!(await Promise.race([rest.then(() => true), this._clock.sleep(START_WAIT_MS).then(() => false)]))) rest.then(() => { if (this._data && this._$) { this._renderPause(); this._renderList(); } });
+      }
       return r.data;
     }
     // (0.22.0: an integration that keeps snapshots answers this) (0.36.2, D31) one that doesn't know the question keeps
@@ -334,7 +344,6 @@ export class FunctionsBoard extends HTMLElement {
       return st;
     }
     _client() { if (!this._cid) this._cid = uid() + uid(); return this._cid; }
-    _full() { return this._fbMode === 'full'; }
     _markSaved(part) { this._sync.markSaved(this._data, part); }
     _save() {
       if (!this._data) return;
@@ -363,7 +372,7 @@ export class FunctionsBoard extends HTMLElement {
       const asked = this._store.stamp();
       const r = await this._sync.takeRemote(this._data);
       this._store.put('data', true, asked);
-      if (r && r.fbMode) this._fbMode = r.fbMode;
+      if (r && r.setUp != null) this._setUp = r.setUp;
       if (label && this._sync.sepChecks) await this._sync.takeRemoteChecks(this._data, label);
     }
     _doSave() {
@@ -404,7 +413,8 @@ export class FunctionsBoard extends HTMLElement {
       // another open board (another admin, or this admin on another device) saved: take its changes
       const d = msg || {};
       if (this._storeMode !== 'shared' || !this._data) return;
-      if (d.what === 'mode') { this._fbMode = d.mode === 'full' ? 'full' : 'organise'; this._$.board.classList.toggle('full', this._fbMode === 'full'); this._renderHeader(); this._renderNodebar(); return; }
+      // (0.38.0rc25) the integration turned off (or on again) while this page is open: it changes nothing meanwhile
+      if (d.what === 'set_up') { this._setUp = !!d.on; return; }
       if (d.client && d.client === this._client()) return;
       if (!['versions', 'nodered', 'tplwatch', 'pause'].includes(d.what)) this._snaps.heard();
       // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
@@ -441,7 +451,7 @@ export class FunctionsBoard extends HTMLElement {
         const r = await this._sync.takeRemote(this._data);
         // the board data is as new as this question: registries asked before it delete nothing it names
         this._store.put('data', true, asked);
-        if (r && r.fbMode) this._fbMode = r.fbMode;
+        if (r && r.setUp != null) this._setUp = r.setUp;
         this._staleCheck();
         this._renderList();
         if (this._data.ui.current && this._data.functions.includes(this._data.ui.current)) this._open(this._data.ui.current, true);
@@ -521,10 +531,10 @@ export class FunctionsBoard extends HTMLElement {
       this._clock.after('snap-wait', 300, () => { if (!done) this._toast(T('snap_wait'), null, 'snap'); });
       try { return await p; } finally { done = true; this._clock.cancel('snap-wait'); this._toastOff('snap'); }
     }
-    _fatal(e) {
-      console.error('functions-board', e);
+    _fatal(e, again) {
+      console[again ? 'warn' : 'error']('functions-board', e);
       this._$.empty.hidden = false;
-      this._$.empty.innerHTML = `<div><b>${T('the_functions_board_couldn_t')}</b><br>${esc(errText(e))}</div>`;
+      this._$.empty.innerHTML = `<div><b>${T('the_functions_board_couldn_t')}</b><br>${esc(errText(e))}${again ? '<br>' + T('boot_again') : ''}</div>`;
     }
     _twoStep(el, text, fn) {
       // (what it starts is handed back, so the button is busy until it is done: _onClick)
@@ -587,11 +597,11 @@ export class FunctionsBoard extends HTMLElement {
       <div class="sbxpill" hidden><ha-icon icon="mdi:flask-outline"></ha-icon>${T('sbx_pill')}</div>
       <div class="litbar" hidden></div>
       <div class="ttip" hidden></div>
-      <div class="toast" role="status" aria-live="polite" hidden></div>
     </div>
     <div class="drawer" hidden></div>
     <button type="button" class="shgrip" data-act="sheet-size" aria-expanded="false" hidden><i></i></button>
     <div class="page" hidden></div>
+    <div class="toast" role="status" aria-live="polite" hidden></div>
     </div>
   </section>
   <div class="modal" hidden></div>
@@ -645,6 +655,7 @@ export class FunctionsBoard extends HTMLElement {
     /* ---------- data loading ---------- */
     async _boot() {
       this._booting = true;
+      let up = false;
       try {
         const d = await this._loadData();
         this._data = {
@@ -664,6 +675,7 @@ export class FunctionsBoard extends HTMLElement {
         this._renderLegend();
         this._applyMode();
         this._renderList();
+        up = true; this._bootFails = 0;
         if (this._migrated) this._toast(T('moved_your_functions_and_layouts'));
         const want = this._mode() === 'panel' ? this._routeLabel() : null;
         if (want && !this._data.functions.includes(want)) this._toast(T('there_s_no_function_on_2', { want }));
@@ -684,7 +696,15 @@ export class FunctionsBoard extends HTMLElement {
         if (this._regWarm) this._clock.after('warm', 600, () => this._refreshWarm());
         // a snapshot on opening the board, once the page is up (kept only if something changed since the newest)
         if (this._snapOK && !this._snapOpened) { this._snapOpened = true; this._clock.after('snap-open', 5000, () => this._ha.soft(this._snaps.opened(), 'a snapshot on opening the board', null)); }
-      } catch (e) { this._fatal(e); }
+      } catch (e) {
+        // (0.38.0rc25) what it starts from couldn't be read: nothing was shown, so nothing is held, and it starts again
+        // by itself in 1, 2, 4 … 30 seconds (it stayed as it was until the page was loaded again)
+        if (!up) {
+          this._unsubscribe(); this._data = null;
+          this._clock.after('boot', Math.min(30000, 1000 * 2 ** (this._bootFails = (this._bootFails || 0) + 1) / 2), () => { if (!this._data && !this._booting) this._boot(); });
+        }
+        this._fatal(e, !up);
+      }
       this._booting = false;
     }
 
@@ -1667,7 +1687,7 @@ export class FunctionsBoard extends HTMLElement {
         + `<span class="tag">${esc(this._tagOf(n.key))}</span> <ha-icon class="ic" icon="${esc(n.icon)}"></ha-icon> <div class="txt"><div class="name">${esc(n.name)}</div> `
         + (n.kind === 'outside' ? '' : '<div class="sub"></div>') + '</div> '
         + (b ? `<div class="badges">${b}</div>` : '')
-        // the points arrows leave from (right) and enter by (left); in Full manager, drag from one to draw an arrow
+        // the points arrows leave from (right) and enter by (left); drag from one to draw an arrow
         // (top to bottom: in by the top edge, out by the bottom one)
         + (PROTO().ortho ? (() => { const V = this._vert(), at = V ? 'left' : 'top'; return portYs(V ? n.w : n.h).map((y) => `<span class="port pl" data-y="${y - 4}" style="${at}:${y - 4}px"></span><span class="port pr" data-y="${y - 4}" style="${at}:${y - 4}px"></span>`).join(''); })() : '') + '</div>';
     }
@@ -1690,7 +1710,7 @@ export class FunctionsBoard extends HTMLElement {
     _autosize(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
 
     _status(n) {
-      if (n.kind === 'tool') return { text: n.tool.type === 'inject' ? (this._full() ? T('test_button') : T('test_button_full_manager_only')) : T('monitor') };
+      if (n.kind === 'tool') return { text: n.tool.type === 'inject' ? T('test_button') : T('monitor') };
       if (n.kind === 'nodered') {
         const tabLabel = n.nr.tabLabel, count = P('n_nodes', n.nr.size);
         return n.nr.off ? { text: T('node_red_off', { tabLabel, count }), off: true } : { text: T('node_red_3', { tabLabel, count }) };
@@ -1714,10 +1734,10 @@ export class FunctionsBoard extends HTMLElement {
         else if (st.state === 'unavailable') r = { text: T('unavailable_2', { tn }), warn: true };
         else if (n.domain === 'automation') {
           const run = (st.attributes.current || 0) > 0;
-          r = { text: T('ran_3', { n: (st.state === 'on' ? T('on') : T('off')) + (run ? T('running_3') : ''), last_triggered: ago(st.attributes.last_triggered) }), off: st.state !== 'on', run };
+          r = { text: `${(st.state === 'on' ? T('on') : T('off')) + (run ? T('running_3') : '')} · ${this._ranText(st)}`, off: st.state !== 'on', run };
         } else if (n.domain === 'script') {
           const run = st.state === 'on';
-          r = { text: T('ran_2', { extra: run ? T('running_2') : T('idle'), last_triggered: ago(st.attributes.last_triggered) }), run };
+          r = { text: `${run ? T('running_2') : T('idle')} · ${this._ranText(st)}`, run };
         } else {
           let v;
           try { v = this._hass.formatEntityState ? this._hass.formatEntityState(st) : st.state; } catch (e) { v = st.state; }
@@ -1833,7 +1853,6 @@ export class FunctionsBoard extends HTMLElement {
       this._renderTrays();
       this._secMark();
       this._$.board.classList.toggle('pc', !!PR.color);
-      this._$.board.classList.toggle('full', !!this._full());
       const light = !(this._hass && this._hass.themes && this._hass.themes.darkMode);
       this._$.board.classList.toggle('light', light);
       this._$.modal.classList.toggle('light', light);
@@ -2086,9 +2105,9 @@ export class FunctionsBoard extends HTMLElement {
     // (_nodeMoreItems).
     _nodeActs(n) {
       if (n.kind === 'tool') {
-        const tid = `data-tid="${esc(n.tool.id)}"`, inj = n.tool.type === 'inject', full = this._full() ? null : FULL_ONLY_TEST;
+        const tid = `data-tid="${esc(n.tool.id)}"`, inj = n.tool.type === 'inject';
         return inj
-          ? [['tool-run', 'mdi:play', T('run_2'), null, tid], ['tool-edit', 'mdi:pencil-outline', T('edit_2'), full, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]]
+          ? [['tool-run', 'mdi:play', T('run_2'), null, tid], ['tool-edit', 'mdi:pencil-outline', T('edit_2'), null, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]]
           : [['mon-clear', 'mdi:broom', T('clear'), null, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]];
       }
       if (this._sbxOn()) {
@@ -2127,7 +2146,6 @@ export class FunctionsBoard extends HTMLElement {
       const st = this._hass.states[n.key];
       const logic = n.domain === 'automation' || n.domain === 'script';
       const ent = !n.key.includes(':') || n.domain === 'device';
-      const full = this._full();
       const groups = [[], [], [], [], []];
       // why it's as it is, or what started its last run (0.26.0): first, as it's what's asked most of a box
       if (st && !n.key.includes(':') && n.kind !== 'tool') groups[0].push({ act: 'cause', icon: 'mdi:help-circle-outline', text: logic ? T('cz_why_run') : T('cz_why_state', { state: this._fmtState(n.key, st.state) }) });
@@ -2141,19 +2159,19 @@ export class FunctionsBoard extends HTMLElement {
       if (!logic && n.domain !== 'device' && ent && n.kind !== 'nodered' && this._editOf(n)) groups[0].push({ act: 'open', icon: 'mdi:information-outline', text: T('details') });
       // (0.37.0) Home Assistant's own history of an entity: the panel's History tab is the board's
       if (!logic && st && !n.key.includes(':')) groups[0].push({ act: 'history', icon: 'mdi:chart-line', text: T('history_ha') });
-      if (this._canTest(n)) groups[1].push({ act: 'test', icon: 'mdi:flask-outline', text: T('test_2'), disabled: !full, title: full ? undefined : FULL_ONLY_TEST });
+      if (this._canTest(n)) groups[1].push({ act: 'test', icon: 'mdi:flask-outline', text: T('test_2') });
       if (n.domain === 'automation' && st) groups[1].push(this._watching(n.key) ? { act: 'watch', icon: 'mdi:eye-off-outline', text: T('stop_watching') } : { act: 'watch', icon: 'mdi:eye-outline', text: T('watch_triggers') });
       if (/^(event|nact):/.test(n.key) || (n.key.startsWith('mqtt:') && (this._hass.config.components || []).includes('mqtt'))) groups[1].push({ act: 'monitor', icon: 'mdi:monitor-eye', text: T('monitor') });
       if (n.key.startsWith('svc:notify.') || (n.domain === 'notify' && st)) groups[1].push({ act: 'messages', icon: 'mdi:message-text-clock-outline', text: T('messages') });
       if (n.domain === 'automation' && st) groups[2].push({ act: 'toggle', icon: st.state === 'on' ? 'mdi:pause-circle-outline' : 'mdi:play-circle-outline', text: st.state === 'on' ? T('turn_off') : T('turn_on') });
-      if (this._canLink(n)) groups[2].push({ act: 'connect', icon: 'mdi:vector-polyline-plus', text: T('connect'), disabled: !full, title: full ? undefined : T('drawing_arrows_needs_full_manager') });
+      if (this._canLink(n)) groups[2].push({ act: 'connect', icon: 'mdi:vector-polyline-plus', text: T('connect') });
       if (!n.key.includes(':') || n.domain === 'device') groups[2].push({ act: 'rep-box', icon: 'mdi:swap-horizontal-bold', text: T('rep_btn') });
       const kept = (this._layout(this._model.label).keep || []).includes(n.key);
       groups[3].push({ act: 'keep', icon: kept ? 'mdi:pin-off-outline' : 'mdi:pin-outline', text: kept ? T('unpin') : T('keep_in_place') });
       groups[3].push(...this._secMoreItems(n));
       if (n.kind === 'member') groups[3].push({ act: 'remove', icon: 'mdi:link-variant-off', text: T('remove') });
       else if (ent) groups[3].push({ act: 'add', icon: 'mdi:link-variant-plus', text: T('add_to_function') });
-      if (full && !n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) groups[4].push({ act: 'delete', icon: 'mdi:delete-outline', text: T('delete_3') });
+      if (!n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) groups[4].push({ act: 'delete', icon: 'mdi:delete-outline', text: T('delete_3') });
       return groups.filter((g) => g.length).reduce((out, g) => (out.length ? out.concat([{ sep: true }], g) : g), []);
     }
     _nodeMore(anchor) {
@@ -2166,7 +2184,7 @@ export class FunctionsBoard extends HTMLElement {
     _positionNodebar() {
       // the handle to draw an arrow from (7.5), on the selected box's right edge (not in the list, which has no arrows)
       const lh = this._$.lh, n = this._model && this._sel && !this._olOn() ? this._model.nodes.get(this._sel) : null;
-      const show = !!n && this._full() && this._canLink(n);
+      const show = !!n && this._canLink(n);
       lh.hidden = !show;
       if (!show) return;
       // out by the right edge, or the bottom one top to bottom
@@ -2327,9 +2345,7 @@ export class FunctionsBoard extends HTMLElement {
       if (!this._data.functions.length) {
         e.hidden = false;
         e.classList.add('wel');
-        e.innerHTML = `<div class="welcome"><ha-icon icon="mdi:sitemap-outline"></ha-icon><h2>${T('welcome_to_functions')}</h2><p>${T('a_function_is_everything_that')}</p><ol><li><b>${T('import_2')}</b> ${T('finds_the_functions_already_in')}</li><li>${T('or_start_a')} <b>${T('new_function_3')}</b> ${T('and_build_it_with_home')}</li><li>${T('open_a_function_to_see')}</li></ol><div class="wbtns"><button class="primary" data-act="import">${T('import_from_my_setup')}</button><button data-act="newfn">${T('new_function_2')}</button></div><p class="wdocs"><a class="lnk" href="${esc(docUrl('getting-started'))}" target="_blank" rel="noopener">${T('help_welcome')}</a></p><p class="safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${this._full()
-            ? T('a_function_is_a_home_2')
-            : T('a_function_is_a_home')}</span></p></div>`;
+        e.innerHTML = `<div class="welcome"><ha-icon icon="mdi:sitemap-outline"></ha-icon><h2>${T('welcome_to_functions')}</h2><p>${T('a_function_is_everything_that')}</p><ol><li><b>${T('import_2')}</b> ${T('finds_the_functions_already_in')}</li><li>${T('or_start_a')} <b>${T('new_function_3')}</b> ${T('and_build_it_with_home')}</li><li>${T('open_a_function_to_see')}</li></ol><div class="wbtns"><button class="primary" data-act="import">${T('import_from_my_setup')}</button><button data-act="newfn">${T('new_function_2')}</button></div><p class="wdocs"><a class="lnk" href="${esc(docUrl('getting-started'))}" target="_blank" rel="noopener">${T('help_welcome')}</a></p><p class="safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${T('a_function_is_a_home')}</span></p></div>`;
         return;
       }
       if (this._model && !this._visibleKeys().size) {
@@ -2352,7 +2368,7 @@ export class FunctionsBoard extends HTMLElement {
       if (!l) { this._put(t, `<span class="muted">${T('functions')}</span>`); this._$.tools.hidden = true; return; }
       this._$.tools.hidden = false;
       this._olSwitch();
-      this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div>${this._full() ? '' : `<button class="modechip" data-act="mode-info" title="${T('mode_chip_t')}"><ha-icon icon="mdi:shield-lock-outline"></ha-icon><span>${T('mode_organise')}</span></button>`}<button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button><span class="hbrk"></span><span class="hchips">${this._offChip()}${this._probChip()}</span>`);
+      this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div><button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button><span class="hbrk"></span><span class="hchips">${this._offChip()}${this._probChip()}</span>`);
       this._renderPause();
     }
 
@@ -2382,7 +2398,7 @@ export class FunctionsBoard extends HTMLElement {
       this._renderPause(); this._renderList();
     }
     // (0.37.0b8) How many of the open function's automations are off, beside its name, in the words its Home card uses:
-    // a count, never "paused" (that word is the board's own Pause, which the toolbar's button says). Only automations
+    // a count ("Paused" only while somebody pauses it: _offSay). Only automations
     // Home Assistant has a state for; not in a version tab, which shows what was saved, not what is on now.
     _offState() {
       const p = this._ver ? null : this._pauseState();
@@ -2421,19 +2437,32 @@ export class FunctionsBoard extends HTMLElement {
       if (this._model && this._model.label === label) this._renderPause();
     }
     _onRefDrop(label) { if (this._onRef && this._onRef.label === label) { this._onRef = null; this._renderPause(); } }
-    _offSig(o, s) { return o ? o.off.length + '/' + o.n + '/' + o.na.length + (s && s.state === 'saved' ? '/' + s.ref.id + '/' + s.added : '') : ''; }
-    _offChip() {
-      const o = this._offState(), s = o && this._onNow(), saved = !!s && s.state === 'saved';
-      const words = o ? offWords(o.off.length, o.n, o.na.length) + (saved ? T('off_as_saved') + (s.added ? P('off_as_saved_new', s.added) : '') : '') : '';
-      const short = !o ? '' : !o.off.length ? P('home_na', o.na.length) : o.off.length >= o.n ? T('off_short_all') : T('off_short', { k: o.off.length, n: o.n });
-      return `<span class="offslot" data-sig="${esc(this._offSig(o, s))}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" data-short="${esc(short)}" title="${esc(saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'))}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(words)}</span></button>` : ''}</span>`;
+    // (0.38.0rc25) ... in words, or null with nothing to say: Paused while somebody pauses it (as its Home card says; with
+    // how many are on all the same, turned on by hand), else how many are off. s: where they stand (_onNow)
+    _offSay(s) {
+      if (!s) return null;
+      const o = this._offState();
+      if (s.state === 'paused') {
+        const na = s.na ? P('home_na', s.na) : '';
+        return { cls: ' pz', icon: 'mdi:pause-circle-outline', words: [s.on ? T('off_paused_on', { k: s.on, n: s.n }) : T('home_paused'), na].filter(Boolean).join(' · '), short: T('home_paused'), title: T('paused_by', { by: s.by }), list: !!o };
+      }
+      if (!o) return null;
+      const saved = s.state === 'saved';
+      return { cls: '', icon: 'mdi:power-off', words: offWords(o.off.length, o.n, o.na.length) + (saved ? T('off_as_saved') + (s.added ? P('off_as_saved_new', s.added) : '') : ''),
+        short: !o.off.length ? P('home_na', o.na.length) : o.off.length >= o.n ? T('off_short_all') : T('off_short', { k: o.off.length, n: o.n }),
+        title: saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'), list: true };
+    }
+    _offChip(x = this._offSay(this._onNow())) {
+      const at = x && `class="offchip${x.cls}" data-short="${esc(x.short)}" title="${esc(x.title)}"`, inner = x && `<ha-icon icon="${x.icon}"></ha-icon><span>${esc(x.words)}</span>`;
+      // (paused with every one of them on again by hand: there is no list of which are off)
+      return `<span class="offslot" data-sig="${esc(JSON.stringify(x))}">${!x ? '' : x.list ? `<button ${at} data-act="off-list" aria-haspopup="menu">${inner}</button>` : `<span ${at}>${inner}</span>`}</span>`;
     }
     // ... kept in step as automations are turned on and off (from _renderPause, which every state change reaches)
-    _renderOff() {
+    _renderOff(s) {
       const slot = this._$.title.querySelector('.offslot');
       if (!slot) return;
-      const o = this._offState(), sig = this._offSig(o, o && this._onNow());
-      if (slot.dataset.sig !== sig) slot.outerHTML = this._offChip();
+      const x = this._offSay(s);
+      if (slot.dataset.sig !== JSON.stringify(x)) slot.outerHTML = this._offChip(x);
       // (0.37.0rc3) the Versions panel says whether on and off are as the active version has them: it follows too
       this._verOnFollow();
     }
@@ -2452,7 +2481,7 @@ export class FunctionsBoard extends HTMLElement {
       const b = this._$.pause, s = this._onNow();
       // which version to go by is read once some are off
       if (s && s.off && !s.ref) this._onRefLoad(s.label);
-      this._renderOff();
+      this._renderOff(s);
       if (!s || (!s.n && s.state !== 'paused')) { b.hidden = true; return; }
       b.hidden = false;
       if (b.dataset.confirm) return;
@@ -2913,18 +2942,6 @@ export class FunctionsBoard extends HTMLElement {
       if (!el.closest('.menu')) return el;
       return this._$.tools.querySelector(`[data-act="${act}"]`) || el;
     }
-    // Organise only: what it means, and the way to Full manager (the integration's own options)
-    _modeModal() {
-      const m = this._$.modal;
-      m.hidden = false;
-      m.innerHTML = dialog({ help: 'concepts#the-two-modes', icon: 'mdi:shield-lock-outline', title: T('mode_organise'), lead: T('mode_explain'), body: `<p>${T('mode_how')}</p>`, foot: dialogFoot({ cancel: 'close', primary: { act: 'mode-go', text: T('mode_go') } }) });
-      const b = m.querySelector('[data-act="mode-go"]');
-      if (b) b.focus();
-    }
-    _goOptions() {
-      history.pushState(null, '', '/config/integrations/integration/functions_board');
-      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
-    }
     // a new direction lays the whole function out again: boxes kept in place are let go too, since where they were
     // kept makes no sense turned a quarter turn. Undo puts the direction, the places and what was kept back
     _setDir(dir) {
@@ -2973,14 +2990,14 @@ export class FunctionsBoard extends HTMLElement {
         return;
       }
       // or from one of a box's points: from a right-hand one out of the box, from a left-hand one into it
-      const port = this._full() && e.target.closest('.port');
+      const port = !this._linking && e.target.closest('.port');
       if (port) {
         const key = port.closest('.node').dataset.key;
         this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         this._listen(true);
         this._startLink(key, true, port.classList.contains('pl'));
-        if (this._linking) { this._linking.sx = e.clientX; this._linking.sy = e.clientY; }
-        return;
+        if (this._linking) { this._linking.sx = e.clientX; this._linking.sy = e.clientY; this._linking.port = true; return; }
+        // (a box no arrow can start from: its point is part of the box)
       }
       if (this._linking) {
         const node = e.target.closest('.node'), L = this._linking;
@@ -3143,6 +3160,8 @@ export class FunctionsBoard extends HTMLElement {
         const moved = Math.hypot(e.clientX - (L.sx || e.clientX), e.clientY - (L.sy || e.clientY)) > 6;
         if (node && node.dataset.key !== L.from) { this._endLink(); this._linkDialog(L.rev ? node.dataset.key : L.from, L.rev ? L.from : node.dataset.key); }
         else if (moved) this._endLink();
+        // a click or a tap on one of a box's points, not dragged, is on the box: it is small, and right at the box's edge
+        else if (L.port) { this._endLink(); this._$.toast.hidden = true; this._select(L.from); this._inspFollow(true); }
         else L.drag = false;  // a click on the handle: now click the other box
         return;
       }
@@ -4250,39 +4269,18 @@ export class FunctionsBoard extends HTMLElement {
       return ids;
     }
     _closeModal() { this._txClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
-    // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
+    // what the board changes in Home Assistant (also in the README)
+    // what the board changes, for Help: what holds for all of it, then in groups that open (0.38.0rc25; one list of
+    // two dozen before)
     _promise() {
-      const full = this._full();
-      const li = [
-        T('creating_a_function_creates_a'),
-        T('adding_or_removing_a_piece'),
-        T('lm_promise'),
-        T('pause_and_resume_turn_the'),
-        T('pq_promise'),
-        T('park_promise'),
-        T('missing_promise'),
-        T('new_automations_scripts_helpers_and'),
-        T('hide_from_board_leaves_the'),
-      ];
-      if (full) {
-        li.push(T('full_manager_is_on_the'));
-        li.push(T('ver_promise_full'));
-        li.push(T('kept_promise'));
-        li.push(T('tests_full_manager_a_helper'));
-        li.push(T('nb_promise'));
-        li.push(T('tune_promise'));
-        li.push(T('ts_promise'));
-        li.push(T('ver_del_promise'));
-      } else {
-        li.push(T('this_install_is_set_to'));
-      }
-      li.push(T('the_debugger_watch_triggers_monitor'));
-      li.push(T('show_node_red_flows_in'));
-      li.push(T('ver_promise'));
-      li.push(T('snap_promise'));
-      li.push(T('every_change_is_shown_before'));
-      li.push(T('privacy_promise'));
-      return li;
+      return {
+        all: [T('every_change_is_shown_before'), T('privacy_promise')],
+        groups: [
+          { key: 'fn', title: T('promise_h_fn'), li: [T('creating_a_function_creates_a'), T('adding_or_removing_a_piece'), T('new_automations_scripts_helpers_and'), T('hide_from_board_leaves_the'), T('lm_promise'), T('pause_and_resume_turn_the'), T('pq_promise')] },
+          { key: 'edit', title: T('promise_h_edit'), li: [T('tune_promise'), T('nb_promise'), T('ts_promise'), T('ver_promise_full'), T('park_promise'), T('it_can_also_delete'), T('kept_promise'), T('ver_del_promise'), T('tests_promise')] },
+          { key: 'read', title: T('promise_h_read'), li: [T('the_debugger_watch_triggers_monitor'), T('ver_promise'), T('snap_promise'), T('missing_promise'), T('show_node_red_flows_in')] },
+        ],
+      };
     }
     _expText(x, got) {
       const nm = esc(this._checkName(x.id)), g = got == null ? '' : ' ' + T('chk_got', { got: esc(got) });
@@ -4724,6 +4722,17 @@ export class FunctionsBoard extends HTMLElement {
       const d = key.split('.')[0];
       return TYPE[d] || d.replace(/_/g, ' ');
     }
+    // Home Assistant's own names for its actions ("Create persistent notification"): its frontend loads them when a page
+    // needs them, so a view that says an action in words asks first, once; without them the words come from its id
+    _svcWords() {
+      const h = this._hass;
+      if (!this._svcW) this._svcW = h && h.loadBackendTranslation ? this._ha.quiet(h.loadBackendTranslation('services'), 'the names of actions: said from their ids then', null) : Promise.resolve();
+      return this._svcW;
+    }
+    // a function's own icon, in its color
+    _fnIconHtml(label) { const l = this._labelMap.get(label) || {}; return `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}" aria-hidden="true"></ha-icon>`; }
+    // when an automation or script last ran
+    _ranText(st) { const at = st.attributes.last_triggered; return at ? T('ran_when', { when: ago(at) }) : T('ran_never'); }
     _countText(ids) {
       const c = { a: 0, s: 0, h: 0, o: 0 };
       ids.forEach((id) => { const t = this._scopeOf(id); if (t === 'automation') c.a++; else if (t === 'script') c.s++; else if (t === 'helpers') c.h++; else c.o++; });

@@ -13,12 +13,6 @@ const el = (page, fn, arg) => board(page).evaluate(fn, arg);
 const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b), [method, p, body]);
 const OID = 'garage_open_notify', KEY = 'script.' + OID, CLOSE = 'script.close_garage';
 
-async function setMode(page, mode) {
-  const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
-  const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-  await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode, card: false });
-  await until(() => el(page, (b, m) => b._fbMode === m, mode), 8000);
-}
 // the test phone's webhook (hasetup.js registered it): its pushes are read on the mobile app's websocket channel
 function phoneWebhook() {
   const f = path.join(__dirname, '..', '..', 'ha', 'config', '.storage', 'core.config_entries');
@@ -36,7 +30,6 @@ test('builder', async ({ browser }) => {
   await page.goto(BASE + '/functions');
   await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   const garage = await openFn(page, /garage/i);
-  await setMode(page, 'full');
   const webhook = phoneWebhook();
   check('the test phone is registered, pushing over its websocket', !!webhook);
   await page.evaluate((w) => {
@@ -119,7 +112,6 @@ test('builder', async ({ browser }) => {
   const url = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' && b._dw.state.url) || null), 10000);
   check('edited by hand, it opens in Home Assistant\'s editor', /\/config\/script\/edit\//.test(url || '') && await el(page, (b) => b._$.modal.hidden), url);
   await el(page, (b) => b._closeDrawer());
-  await setMode(page, 'organise');
 });
 // 0.16.2 the motion light recipe, run by Home Assistant itself: it turns on the lights that were off, and later turns
 // off only those: a light a person had on, or turned off and on again by hand while it waited, stays on

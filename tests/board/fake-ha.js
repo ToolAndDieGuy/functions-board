@@ -47,7 +47,7 @@ const BLUEPRINTS = {
 };
 
 class FakeHA {
-  // opts: { mode: 'full'|'organise', admin: true, store: {data, revs} }
+  // opts: { admin: true, store: {data, revs} }
   constructor(opts = {}) {
     const s = snapshot();
     this.states = new Map(clone(s.states).map((x) => [x.entity_id, x]));
@@ -70,7 +70,7 @@ class FakeHA {
     this.scripts = clone(s.scripts);
     this.autoByEntity = clone(s.autoByEntity);
     this.entries = clone(s.entries);
-    this.store = { data: clone((opts.store && opts.store.data) || {}), revs: clone((opts.store && opts.store.revs) || {}), mode: opts.mode || s.mode || 'organise' };
+    this.store = { data: clone((opts.store && opts.store.data) || {}), revs: clone((opts.store && opts.store.revs) || {}) };
     this.versions = {};
     this._engine = new Engine(this);
     this.checks = {};
@@ -487,7 +487,7 @@ class FakeHA {
       case 'search/related': { const dm = m.item_type.replace('_blueprint', ''), mine = Object.entries(dm === 'automation' ? this.autos : this.scripts).filter(([, c]) => c.use_blueprint && c.use_blueprint.path === m.item_id).map(([id]) => { const e = [...this.entities.values()].find((x) => x.platform === dm && String(x.unique_id) === id); return e && e.entity_id; }).filter(Boolean); return mine.length ? { [dm]: mine } : {}; }
       case 'blueprint/substitute': if (this.bpSubstitute) return this.bpSubstitute(m); throw new HAError('not_found', 'Blueprint not found');
       // the integration's own commands (websocket.py)
-      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION, parking: this._engine.parking() };
+      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), set_up: true, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION, parking: this._engine.parking() };
       case 'functions_board/set': {
         this._admin();
         if (m.if_empty && Array.isArray((this.store.data || {}).functions)) return { taken: true };
@@ -789,7 +789,7 @@ class FakeHA {
     }
     // new options apply in place and open boards are told the mode (__init__.py, the options update listener)
     if (p === 'config/config_entries/options/flow/fakeflow' && method === 'DELETE') return { message: null };
-    if (p === 'config/config_entries/options/flow/fakeflow' && method === 'POST') { if (body && body.mode) { this.store.mode = body.mode; await this.notifyStore({ what: 'mode', mode: this.store.mode, client: '' }); } return { type: 'create_entry' }; }
+    if (p === 'config/config_entries/options/flow/fakeflow' && method === 'POST') return { type: 'create_entry' };
     return this._unknown(`${method} ${p}`);
   }
 

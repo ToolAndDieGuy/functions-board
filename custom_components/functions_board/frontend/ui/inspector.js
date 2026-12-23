@@ -1,4 +1,4 @@
-import { actSummary, btn, clock, condSummary, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, OUTCOME, P, row, section, T, tabs, tag, toList, trigSummary, unhtml } from '../lib/index.js';
+import { btn, clock, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, OUTCOME, P, row, section, T, tabs, tag, toList, unhtml } from '../lib/index.js';
 
 // how many triggers, checks or steps Overview says in words before "and N more"
 const OV_FEW = 4;
@@ -170,6 +170,8 @@ export const inspectorPart = {
       }
       if (lens) return;
       const bar = d.querySelector('.ibar');
+      // (0.38.0rc25) the function's own panel has its own tabs: a box looked at before it is no part of them
+      if (bar && bar.classList.contains('ifn')) { this._inspFnRefresh(); return; }
       if (bar) this._put(bar, this._inspBarInner(this._inspState().key, bar.dataset.tab));
     },
     // Tab from the selected box or row goes to the box's actions in the panel (its first button, else its tab)
@@ -335,17 +337,19 @@ export const inspectorPart = {
       this._ovDraw();
       this._fitLitbar();
       if (inspKind(n) !== 'logic') { o.cfg = null; return; }
+      await this._svcWords();
+      if (!this._dw.current(st) || seq !== S.seq) return;
       try { o.cfg = (await this._fetchConfig(key)) || null; } catch (e) { o.cfg = null; o.err = errText(e); }
       if (!this._dw.current(st) || seq !== S.seq) return;
       this._ovDraw();
     },
     // a config's triggers, checks and steps, each as a few sentences
     _ovLogic(cfg) {
-      const nm = (k) => this._boxName(k), few = (xs, say) => {
+      const few = (xs, sec) => {
         const all = toList(xs).filter((x) => x && typeof x === 'object');
-        return { n: all.length, lines: all.slice(0, OV_FEW).map((x) => say(x, nm)).filter(Boolean), more: Math.max(0, all.length - OV_FEW) };
+        return { n: all.length, lines: all.slice(0, OV_FEW).map((node) => this._tuneSentence({ sec, node })).filter(Boolean), more: Math.max(0, all.length - OV_FEW) };
       };
-      return { trig: few(cfg.triggers || cfg.trigger, trigSummary), cond: few(cfg.conditions || cfg.condition, condSummary), act: few(cfg.actions || cfg.action || cfg.sequence, actSummary) };
+      return { trig: few(cfg.triggers || cfg.trigger, 'trigger'), cond: few(cfg.conditions || cfg.condition, 'condition'), act: few(cfg.actions || cfg.action || cfg.sequence, 'action') };
     },
     _ovDraw() {
       const S = this._inspState(), o = S.ov, d = this._$.drawer;

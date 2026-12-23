@@ -189,7 +189,7 @@ async def test_the_first_slow_look_when_home_assistant_starts(hass: HomeAssistan
     """A05: set up while Home Assistant starts, the slow look comes once it has."""
     home = await make_home(hass, tmp_path)
     hass.set_state(CoreState.starting)
-    entry = MockConfigEntry(domain="functions_board", title="Functions Board", data={}, options={"mode": "full"})
+    entry = MockConfigEntry(domain="functions_board", title="Functions Board", data={}, options={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()

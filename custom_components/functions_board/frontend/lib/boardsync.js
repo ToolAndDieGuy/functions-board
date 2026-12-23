@@ -93,13 +93,20 @@ export class BoardSync {
   // what's stored, as last written or read (so nothing already there is written again)
   forget() { this.last = { shared: null, fns: null, layouts: new Map(), checks: new Map(), ui: null, user: null }; }
 
-  // ---- start: { data: { functions, layouts, checks, ui }, fbMode, migrated }
+  // ---- start: { data: { functions, layouts, checks, ui }, setUp, migrated } (setUp: the integration is there, and on)
   async load() {
     let r = null;
-    try { r = await this.link.ask({ type: 'functions_board/get' }, { optional: 'without the integration, the board keeps its data in this user’s own data' }); } catch (e) { r = null; }
-    const ud = await this.link.ask({ type: 'frontend/get_user_data', key: this.key }, { fallback: null });
+    try { r = await this.link.ask({ type: 'functions_board/get' }, { optional: 'without the integration, the board keeps its data in this user’s own data' }); } catch (e) {
+      // (0.38.0rc25) only Home Assistant not knowing the question means there is no integration. One that failed (no
+      // answer in time, the connection lost) says nothing about what is kept: it was taken for an integration that isn't
+      // there, and the board showed the welcome with no functions, keeping what was made next in the person's own data.
+      // The start fails instead, and is tried again (_boot)
+      if (!(e && e.code === 'unknown_command')) throw e;
+    }
+    // (neither is a person's own data that couldn't be read "none": their view would be written over with a new one)
+    const ud = await this.link.ask({ type: 'frontend/get_user_data', key: this.key });
     const legacy = (ud && ud.value) || {};
-    if (!r) { this.mode = 'user'; return { data: legacy, fbMode: 'organise', migrated: false }; }
+    if (!r) { this.mode = 'user'; return { data: legacy, setUp: false, migrated: false }; }
     this.mode = 'shared';
     this.perLayout = !!r.revs;
     this.revs = Object.assign({}, r.revs || {});
@@ -122,7 +129,7 @@ export class BoardSync {
     const checks = {};
     this.opaque = new Map();
     if (got) Object.entries(chRes.checks).forEach(([k, v]) => { const list = this._checksIn(k, v); if (list.length) checks[k] = list; });
-    const uiData = await this.link.ask({ type: 'frontend/get_user_data', key: this.key + '_ui' }, { fallback: null });
+    const uiData = await this.link.ask({ type: 'frontend/get_user_data', key: this.key + '_ui' });
     if (!Array.isArray(shared.functions) && (Array.isArray(legacy.functions) || legacy.layouts)) {
       // a board from before the integration kept its data: it's moved there, once
       // (rc21) only into a store that has none yet (two people's first visits each wrote theirs, the second over the
@@ -153,7 +160,7 @@ export class BoardSync {
     }
     return {
       data: { functions: shared.functions || [], layouts: shared.layouts || {}, checks, ui: (uiData && uiData.value && uiData.value.ui) || legacy.ui || {} },
-      fbMode: r.mode === 'full' ? 'full' : 'organise', migrated,
+      setUp: r.set_up !== false, migrated,
     };
   }
 
@@ -352,7 +359,7 @@ export class BoardSync {
     });
     this.last.shared = this.sharedJson(d);
     if (this.sepChecks) await this.takeRemoteChecks(d, null);
-    return { fbMode: r && r.mode ? (r.mode === 'full' ? 'full' : 'organise') : null };
+    return { setUp: r ? r.set_up !== false : null };
   }
   // one function's saved checks (label) or every function's (null), as another board saved them; true when taken
   async takeRemoteChecks(d, label) {

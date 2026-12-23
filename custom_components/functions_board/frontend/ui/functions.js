@@ -16,8 +16,6 @@ export const functionsPart = {
           'new-helper': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._helperMenu(at); } },
           'add-menu': (el, { need }) => { if (need()) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._addMenu(el); } },
           'layout-menu': (el, { need }) => { if (need() && this._model) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._layoutMenu(el); } },
-          'mode-info': () => { this._modeModal(); },
-          'mode-go': () => { this._closeModal(); this._goOptions(); },
           'mk-helper': (el, { need }) => { if (need()) this._create('helper', el.dataset.domain, el.dataset.name); },
           'mk-scene': (el, { need }) => { if (need()) this._create('scene'); },
           'mk-more': () => { this._helperMoreMenu(); },
@@ -268,7 +266,6 @@ export const functionsPart = {
       this._toast(T('hid_its_label_and_items', { name }), [{ text: T('undo'), fn: this._undoLast() }]);
     },
     async _deleteItemDialog(id) {
-      if (!this._full()) return;
       const m = this._$.modal;
       m.hidden = false;
       m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', title: T('delete_3'), body: `<div class="muted">${T('checking_what_uses_it')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
@@ -289,7 +286,6 @@ export const functionsPart = {
       });
     },
     async _deleteFnDialog(label, withItems) {
-      if (!this._full()) return;
       const m = this._$.modal, name = this._fnName(label);
       m.hidden = false;
       m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }), body: `<div class="muted">${T('checking_what_it_contains_and')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });

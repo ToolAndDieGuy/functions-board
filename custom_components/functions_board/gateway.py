@@ -5,8 +5,6 @@ Repairs. The engine that makes a version active, puts a snapshot back and takes 
 run with no browser open; every change it makes goes through this class, as every change the board makes goes
 through its Writer. The rules are the Writer's:
 
-- the mode decides what may change: `organise` (Organize only) is labels and turning automations on and off;
-  `full` (Full manager) is everything else;
 - nothing is written once the integration is deleted, or before Home Assistant has started;
 - what was asked is kept in `log`, with how it went;
 - `before` runs before a change (the snapshot of the whole home, 0.38.0 step 2): once for a batch, else for each.
@@ -59,17 +57,14 @@ from homeassistant.helpers import (
 from homeassistant.helpers.json import json_bytes
 
 from . import unfinished
-from .const import HELPER_COLLECTIONS, MODE_FULL
+from .const import DOMAIN, HELPER_COLLECTIONS
 from .prints import same
 
 # what has a config Home Assistant keeps in a file of its own, written through its config view
 CONFIG_DOMAINS = frozenset({"automation", "script", "scene"})
-# the actions Organize only allows (the Writer's ORGANISE_SVC)
-ORGANISE_ACTIONS = frozenset({"automation.turn_on", "automation.turn_off"})
 LOG_KEPT = 200
-# an entity's settings a person gives it, which the gateway writes; labels and categories alone are Organize only's
+# an entity's settings a person gives it, which the gateway writes
 ENTITY_FIELDS = frozenset({"name", "icon", "area_id", "labels", "categories", "hidden_by", "disabled_by", "aliases", "new_entity_id"})
-ORGANISE_FIELDS = frozenset({"labels", "categories"})
 # the helpers whose value is a setting a person gives them, and the action that sets it
 VALUE_ACTIONS = {
     "input_number": ("set_value", "value"),
@@ -82,7 +77,7 @@ VALUE_ACTIONS = {
 
 class Refused(HomeAssistantError):
     """A change the gateway didn't make, with why as a short code the engine and the board can act on:
-    not_set_up, not_started, not_allowed, route_gone, invalid, not_found, failed, no_snapshot (the `before` hook
+    not_set_up, not_started, route_gone, invalid, not_found, failed, no_snapshot (the `before` hook
     couldn't cover the change), not_kept and kept_full (a delete with no copy kept, or no room for one), pages (a
     form with more than one page)."""
 
@@ -122,7 +117,7 @@ class Gateway:
     """Every change the integration's Python makes to Home Assistant."""
 
     def __init__(self, hass: HomeAssistant, board: Callable[[], Any]) -> None:
-        """board(): what the integration holds (its mode, and whether it was deleted)."""
+        """board(): what the integration holds (whether it is set up)."""
         self.hass = hass
         self._board = board
         self.log: deque[dict[str, Any]] = deque(maxlen=LOG_KEPT)
@@ -144,11 +139,7 @@ class Gateway:
 
     # ---- what may be changed
 
-    def can(self, level: str) -> bool:
-        """Does the mode allow a change of this level?"""
-        return level == "organise" or self._board().mode == MODE_FULL
-
-    def ready(self, level: str = "full") -> None:
+    def ready(self) -> None:
         """Refuse now what would be refused at the first write: a batch asks before it changes anything."""
         board = self._board()
         if why := board.closed:
@@ -156,8 +147,6 @@ class Gateway:
         # (started, not starting: while it starts, what a change would be made on isn't all there yet)
         if self.hass.state is not CoreState.running:
             raise Refused("not_started", "Home Assistant hasn't started yet")
-        if not self.can(level):
-            raise Refused("not_allowed", "Full manager is needed for this")
 
     def lock(self, label: str | None = None) -> asyncio.Lock:
         """One piece of the engine's work at a time (rc4: in the whole home, not only on one function): a switch, a
@@ -185,16 +174,16 @@ class Gateway:
         if entry is None or (platform is not None and entry.platform != platform) or str(entry.unique_id) != str(uid):
             raise Refused("moved", f"{entity_id} isn't what it was when this was decided (another thing has that entity id now, or nothing does), so nothing was done to it")
 
-    async def _do(self, kind: str, level: str, run: Callable[[], Any], *, cover: bool = True) -> Any:
+    async def _do(self, kind: str, run: Callable[[], Any], *, cover: bool = True) -> Any:
         """One change: allowed, covered (unless it is one a snapshot holds nothing of), made, and noted either way."""
-        entry: dict[str, Any] = {"at": int(time.time() * 1000), "kind": kind, "level": level, "ok": False}
+        entry: dict[str, Any] = {"at": int(time.time() * 1000), "kind": kind, "ok": False}
         self.log.append(entry)
         try:
-            self.ready(level)
+            self.ready()
             if cover and self._depth_now() == 0 and self.before is not None:
                 await self._cover(kind)
-                # (the mode again: the hook took a moment, as the Writer's does)
-                self.ready(level)
+                # (again: the hook took a moment, as the Writer's does)
+                self.ready()
             out = await run()
         except Refused as err:
             entry["error"] = err.code
@@ -221,13 +210,13 @@ class Gateway:
         return depth if owner is not None and owner is asyncio.current_task() else 0
 
     @contextlib.asynccontextmanager
-    async def batch(self, cause: str, level: str = "full") -> AsyncIterator[None]:
+    async def batch(self, cause: str) -> AsyncIterator[None]:
         """Several changes as one piece of work: allowed, and covered by `before` once, before the first is made."""
-        self.ready(level)
+        self.ready()
         depth = self._depth_now()
         if depth == 0:
             await self._cover(cause)
-            self.ready(level)
+            self.ready()
         token = self._depth.set((asyncio.current_task(), depth + 1))
         try:
             yield
@@ -269,7 +258,7 @@ class Gateway:
                 raise
             return kid
 
-        return await self._do(kind, "full", kept_then_deleted)
+        return await self._do(kind, kept_then_deleted)
 
     async def find(self, test: Callable[[er.RegistryEntry], bool], seconds: float = 6.0) -> er.RegistryEntry | None:
         """The registry entry a change made, once Home Assistant has it (None after `seconds`)."""
@@ -380,7 +369,7 @@ class Gateway:
         if dom != "automation" or self.loads is None:
             await self._config_save(dom, key, cfg)
             return None
-        self.ready("full")
+        self.ready()
         how = await self.loads.may_load(key, cfg, joins, off, of)
         if unfinished.read(cfg) is not None:
             how = "as it is"  # (what it is made from wasn't finished itself: it says so, and is off)
@@ -432,7 +421,7 @@ class Gateway:
             if status != 200:
                 raise Refused("failed", f"Home Assistant answered {status} for {dom} {key}")
 
-        await self._do(f"{dom}.save", "full", run)
+        await self._do(f"{dom}.save", run)
 
     async def config_delete(self, dom: str, key: str, record: dict[str, Any] | None) -> str:
         """Delete a config Home Assistant's own file holds, `record` (what it is, whole) kept first; the copy's id."""
@@ -480,7 +469,7 @@ class Gateway:
             except Exception as err:
                 raise Refused("invalid", str(err)) from err
 
-        return await self._do(f"{dom}.create", "full", run)
+        return await self._do(f"{dom}.create", run)
 
     async def helper_update(self, dom: str, item_id: str, settings: dict[str, Any]) -> dict[str, Any]:
         """A helper's settings, whole, as Home Assistant's own form sends them."""
@@ -496,7 +485,7 @@ class Gateway:
             except Exception as err:
                 raise Refused("invalid", str(err)) from err
 
-        return await self._do(f"{dom}.update", "full", run)
+        return await self._do(f"{dom}.update", run)
 
     async def helper_delete(self, dom: str, item_id: str, record: dict[str, Any] | None) -> str:
         """Delete a helper made in Home Assistant's pages, `record` kept first; the copy's id."""
@@ -570,7 +559,7 @@ class Gateway:
                     with contextlib.suppress(Exception):
                         flows.async_abort(result["flow_id"])
 
-        await self._do("entry.options", "full", run)
+        await self._do("entry.options", run)
 
     async def entry_delete(self, entry_id: str, record: dict[str, Any] | None) -> str:
         """Delete a helper set up through a form, `record` kept first; the copy's id."""
@@ -588,7 +577,6 @@ class Gateway:
         """Call an action (turning automations on or off, a helper's value) and wait for it.
         who (rc4): {entity id: (platform, unique id)} for each entity it is for, checked just before the call
         (`meant`); an entity id with None has no identity to go by."""
-        level = "organise" if f"{domain}.{service}" in ORGANISE_ACTIONS else "full"
 
         async def run() -> None:
             ids = (data or {}).get("entity_id")
@@ -598,7 +586,7 @@ class Gateway:
             await self.hass.services.async_call(domain, service, dict(data or {}), blocking=True, context=context)
 
         # (not covered alone: which automations are on, and a helper's value, are in no snapshot)
-        await self._do(f"{domain}.{service}", level, run, cover=False)
+        await self._do(f"{domain}.{service}", run, cover=False)
 
     def _labels_there(self, new: Any, old: Any = ()) -> None:
         """(rc24, found by the weekly run on the oldest Home Assistant supported) A label newly given is one Home
@@ -635,7 +623,7 @@ class Gateway:
                 return labels
             raise Refused("invalid", f"No labels on a {kind}")
 
-        return await self._do(f"{kind}.labels", "organise", run)
+        return await self._do(f"{kind}.labels", run)
 
     # ---- the registries: an entity's settings, labels and categories themselves
 
@@ -645,7 +633,6 @@ class Gateway:
         bad = set(fields) - ENTITY_FIELDS
         if bad:
             raise Refused("invalid", f"Not an entity setting: {', '.join(sorted(bad))}")
-        level = "organise" if set(fields) <= ORGANISE_FIELDS else "full"
 
         async def run() -> str:
             self.meant(entity_id, who)
@@ -682,7 +669,7 @@ class Gateway:
             except Exception as err:
                 raise Refused("invalid", str(err)) from err
 
-        return await self._do("entity.update", level, run)
+        return await self._do("entity.update", run)
 
     async def registry_labels(self, kind: str, item_id: str, labels: set[str]) -> None:
         """A device's or an area's labels, as given."""
@@ -704,7 +691,7 @@ class Gateway:
             except Exception as err:
                 raise Refused("not_found" if isinstance(err, KeyError) else "invalid", str(err)) from err
 
-        await self._do(f"{kind}.labels", "organise", run)
+        await self._do(f"{kind}.labels", run)
 
     async def label_create(self, fields: dict[str, Any]) -> str:
         """A label made; its id."""
@@ -717,7 +704,7 @@ class Gateway:
             except Exception as err:
                 raise Refused("invalid", str(err)) from err
 
-        return await self._do("label.create", "organise", run)
+        return await self._do("label.create", run)
 
     async def label_update(self, label_id: str, fields: dict[str, Any]) -> None:
         """A label's name, icon, color and description."""
@@ -731,7 +718,7 @@ class Gateway:
             except Exception as err:
                 raise Refused("invalid", str(err)) from err
 
-        await self._do("label.update", "organise", run)
+        await self._do("label.update", run)
 
     async def label_delete(self, label_id: str, record: dict[str, Any] | None) -> str:
         """A label deleted (Home Assistant takes it off whatever has it), `record` kept first; the copy's id."""
@@ -753,7 +740,7 @@ class Gateway:
             except Exception as err:
                 raise Refused("invalid", str(err)) from err
 
-        return await self._do("category.create", "organise", run)
+        return await self._do("category.create", run)
 
     async def category_update(self, scope: str, category_id: str, fields: dict[str, Any]) -> None:
         """A category's name and icon."""
@@ -764,7 +751,7 @@ class Gateway:
             except Exception as err:
                 raise Refused("not_found" if isinstance(err, KeyError) else "invalid", str(err)) from err
 
-        await self._do("category.update", "organise", run)
+        await self._do("category.update", run)
 
     async def category_delete(self, scope: str, category_id: str, record: dict[str, Any] | None) -> str:
         """A category deleted, `record` kept first; the copy's id."""
@@ -801,7 +788,7 @@ class Gateway:
     def _own(self, kind: str, run: Callable[[], Any]) -> Any:
         """A change to what the integration itself shows in Home Assistant (its own devices): no mode and no
         snapshot, since it is nobody's configuration; noted like any other."""
-        entry: dict[str, Any] = {"at": int(time.time() * 1000), "kind": kind, "level": "own", "ok": False}
+        entry: dict[str, Any] = {"at": int(time.time() * 1000), "kind": kind, "ok": False}
         self.log.append(entry)
         try:
             out = run()
@@ -816,9 +803,23 @@ class Gateway:
         name the integration gives it only: one a person gave it in Home Assistant stays theirs."""
         self._own("device.name", lambda: dr.async_get(self.hass).async_update_device(device_id, name=name))
 
+    def own_entry_move(self, entry: Any, options: dict[str, Any], minor_version: int) -> None:
+        """(0.38.0rc25) The integration's own entry moved on to a newer form of its options."""
+        self._own("entry.move", lambda: self.hass.config_entries.async_update_entry(entry, options=options, minor_version=minor_version))
+
+    def own_entity_drop(self, domain: str, unique_id: str) -> None:
+        """(0.38.0rc25) An entity the integration doesn't make any more, taken out of the registry (it would stay,
+        listed as no longer provided)."""
+
+        def run() -> None:
+            reg = er.async_get(self.hass)
+            if (eid := reg.async_get_entity_id(domain, DOMAIN, unique_id)) is not None:
+                reg.async_remove(eid)
+
+        self._own("entity.drop", run)
+
     def own_devices_drop(self, entry_id: str, device_ids: list[str]) -> None:
-        """The integration's devices taken off (a function that isn't one any more, or every one when its entities
-        are turned off in the options), with their entities: a device of the integration's own belongs to its entry
+        """The integration's devices taken off (a function that isn't one any more), with their entities: a device of the integration's own belongs to its entry
         alone, so it is removed whole (Home Assistant removes its entities with it). (rc2: taking the entry off it,
         as before, is going away in Home Assistant 2027.8)"""
 

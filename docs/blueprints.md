@@ -57,7 +57,7 @@ Makes one saved version of a function active while an entity is on, and another 
 
 Pauses functions while an entity is on, and resumes them when it is off: a maintenance toggle, a guest mode, a
 vacation switch. It is the board's own [Pause](home-assistant.md#pause): what was on is turned off and
-remembered, and only that is turned back on. It works in Organize only.
+remembered, and only that is turned back on.
 
 It holds the pause as itself: turned off, it lets go of its own hold only, so a function a person paused, or another
 automation still holds, stays paused until they let go too. Two of these on one function (maintenance and vacation,
@@ -95,8 +95,8 @@ scenes and run actions of your own.
 - Arriving while the away set is still being applied stops it there and applies the home set (a switch already under
   way finishes first).
 - Run the automation by hand to apply whichever set fits now.
-- **Only turn automations on and off** keeps every switch to which automations are on. Then Organize only is enough,
-  and no auto-saves are made.
+- **Only turn automations on and off** keeps every switch to which automations are on. No auto-saves
+  are made then.
 
 To make the sets: set each function up as you want it while away and save it as a version (say **Away**), the same
 for **Home**, then list them in the blueprint.

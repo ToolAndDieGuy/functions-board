@@ -13,6 +13,7 @@ from homeassistant.helpers import label_registry as lr
 from homeassistant.util.yaml import load_yaml
 
 from custom_components.functions_board import switching
+from custom_components.functions_board.gateway import Refused
 from fb_home import auto_cfg, edit_auto, waiting
 from test_entities import _call, _home, _look
 from test_switching import _add_auto
@@ -39,10 +40,8 @@ def test_there_are_five_and_each_is_a_blueprint_home_assistant_reads():
         text = (HERE / name).read_text()
         for svc, spec in SERVICES.items():
             if f"functions_board.{svc}" in text:
-                # (a field may sit in a folded section of the form: make_version_active's function does)
-                fields = spec.get("fields") or {}
-                named = set(fields) | {k for v in fields.values() if isinstance(v, dict) for k in (v.get("fields") or {})}
-                assert named >= {"function"} or svc == "take_snapshot", svc
+                # (0.38.0rc25: the form asks for the function as the target; the blueprints give it as `function`)
+                assert spec.get("target") or svc == "take_snapshot", svc
         for called in {x.split("functions_board.", 1)[1].split()[0].strip("'\"") for x in text.split() if x.startswith(("functions_board.", "'functions_board.", '"functions_board.'))}:
             assert called in SERVICES, (name, called)
 
@@ -113,14 +112,19 @@ async def test_tell_me_when_a_switch_fails(hass, tmp_path):
     await h.switch.save(h.label, "Winter")
     told = heard(hass, "fb_told")
     await with_blueprint(h, "bp3", "tell_me.yaml", {"changes": ["event.porch_changes"], "tell": [{"event": "fb_told", "event_data": {"title": "{{ title }}", "message": "{{ message }}"}}]})
-    # a switch that is refused (Organize only), asked by a script: told, with why
-    h.board.mode = "organise"
+    # a switch that is refused, asked by a script: told, with why
+    real = h.switch.preflight
+
+    async def refused(*a, **k):
+        return Refused("too_many", "a pretend refusal")
+
+    h.switch.preflight = refused
     with pytest.raises(Exception):  # noqa: B017 - the refusal itself is the action's
         await _call(hass, "functions_board", "make_version_active", {"function": "Porch", "version": "Winter"})
     await settle(hass)
     assert len(told) == 1 and told[0]["title"] == "Porch: a switch failed" and 'Making "Winter" active was refused' in told[0]["message"], told
     # a version saved is no failure: nothing said
-    h.board.mode = "full"
+    h.switch.preflight = real
     await h.switch.save(h.label, "Spring")
     await settle(hass)
     assert len(told) == 1

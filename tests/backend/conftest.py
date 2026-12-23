@@ -4,7 +4,12 @@ root: sh tests/run.sh --only backend
 
 from __future__ import annotations
 
+import asyncio
+import os
+import threading
+
 import pytest
+from homeassistant.core import HomeAssistant
 
 # import this repo's custom_components first, before the plugin's own testing_config shadows it
 import custom_components  # noqa: F401
@@ -37,3 +42,54 @@ def board_made_snapshots(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
         fb_store.register(hass)
 
     monkeypatch.setattr(websocket, "async_register", register)
+
+
+# how long one test may take (the slowest takes seconds) before the run is ended, saying which it was and what it waits for
+TEST_SECONDS = 240
+
+
+@pytest.fixture(autouse=True)
+def names_what_hangs(request: pytest.FixtureRequest):  # noqa: ANN201
+    """(0.38.0rc25) A test that waits for ever ended the whole suite at its time limit, half an hour later, with no word
+    of which it was."""
+    loops: list[asyncio.AbstractEventLoop] = []
+
+    def over() -> None:
+        capture = request.config.pluginmanager.getplugin("capturemanager")
+        capture.suspend_global_capture(in_=True)
+        print(f"\nHUNG: {request.node.nodeid} took more than {TEST_SECONDS} s. What was waiting:", flush=True)  # noqa: T201
+        for loop in loops:
+            for task in asyncio.all_tasks(loop):
+                at = " < ".join(f"{f.f_code.co_filename.rsplit('/', 1)[-1]}:{f.f_lineno}" for f in task.get_stack())
+                print(f"  {task.get_name()}: {at}", flush=True)  # noqa: T201
+        os._exit(3)
+
+    if "event_loop" in request.fixturenames or "hass" in request.fixturenames:
+        loops.append(request.getfixturevalue("hass").loop)
+    timer = threading.Timer(TEST_SECONDS, over)
+    timer.daemon = True
+    timer.start()
+    yield
+    timer.cancel()
+
+
+@pytest.fixture(autouse=True)
+def waiting_inside_the_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """(0.38.0rc25) A test that puts something in the middle of a piece of the engine's work (an edit made elsewhere
+    meanwhile) waits there for Home Assistant to be done with it, while that work holds the engine's lock. Waiting for
+    everything, it waited for the engine's other work too (what pause.py does a moment after a change), which waits for
+    that lock: for ever, when the moment fell right. From inside the engine's work, only what isn't the engine's is
+    waited for. The integration itself never waits so."""
+    real = HomeAssistant.async_block_till_done
+    ours = "functions_board "
+
+    async def done(self: HomeAssistant, wait_background_tasks: bool = False) -> None:
+        me = asyncio.current_task()
+        if me is None or not me.get_name().startswith(ours):
+            await real(self, wait_background_tasks)
+            return
+        await asyncio.sleep(0)
+        while tasks := [t for t in self._tasks if t is not me and not t.get_name().startswith(ours) and not t.done()]:
+            await asyncio.wait(tasks)
+
+    monkeypatch.setattr(HomeAssistant, "async_block_till_done", done)

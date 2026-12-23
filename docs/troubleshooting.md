@@ -34,8 +34,6 @@ Answers to the questions people ask most, what the board's messages mean, and ho
 
 Point at it: the tooltip says why. Usually:
 
-- **"Full manager only"**: the board is in Organize only. **Settings → Devices & services → Functions Board →
-  Configure** changes it ([the two modes](concepts.md#the-two-modes)).
 - **Pause is off while the sandbox is open**: close the sandbox first.
 - **Save is off in Edit**: something changed somewhere else since you opened it ([Edit](edit.md#save)), or nothing has
   changed.
@@ -144,7 +142,7 @@ limit needs fewer notes or frames.
 
 ## Saving rewrote my automations.yaml
 
-Saving an automation or script through Home Assistant's config API (as the board's tools do in Full manager, and as Home
+Saving an automation or script through Home Assistant's config API (as the board's tools do, and as Home
 Assistant's own editor does) rewrites `automations.yaml` or `scripts.yaml`, so YAML comments there are lost. Put
 automations you want to keep comments in into your own YAML files or packages: the board reads those, and won't write
 them.

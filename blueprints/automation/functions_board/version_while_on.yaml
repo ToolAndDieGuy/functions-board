@@ -5,8 +5,6 @@ blueprint:
     helper (summer and winter, weekday and weekend), a workday sensor, a guest-mode toggle. Each switch is whole or
     refused, as from the function's Version entity, and what was there is saved first. With "Only turn automations
     on and off" nothing else changes: no auto-save, and the version isn't noted as active.
-
-    The integration must be in Full manager mode (unless only on and off are turned).
   domain: automation
   source_url: https://github.com/ToolAndDieGuy/functions-board/blob/main/blueprints/automation/functions_board/version_while_on.yaml
   input:

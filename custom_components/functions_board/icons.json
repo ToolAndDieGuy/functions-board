@@ -27,8 +27,7 @@
       "parked": { "default": "mdi:parking" },
       "automations_on": { "default": "mdi:robot-outline" },
       "functions_with_a_problem": { "default": "mdi:alert-circle-outline" },
-      "last_snapshot": { "default": "mdi:camera-outline" },
-      "mode": { "default": "mdi:shield-edit-outline" }
+      "last_snapshot": { "default": "mdi:camera-outline" }
     },
     "binary_sensor": {
       "changed": { "default": "mdi:content-save-alert-outline", "state": { "off": "mdi:content-save-check-outline" } }

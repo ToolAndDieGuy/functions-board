@@ -4048,26 +4048,6 @@
     "parent_id": null,
     "user_id": null
    }
-  },
-  {
-   "entity_id": "sensor.functions_board_mode",
-   "state": "organise",
-   "attributes": {
-    "options": [
-     "organise",
-     "full"
-    ],
-    "device_class": "enum",
-    "friendly_name": "Functions Board Mode"
-   },
-   "last_changed": "2026-12-20T19:49:31.009900+00:00",
-   "last_reported": "2026-12-20T19:49:31.009900+00:00",
-   "last_updated": "2026-12-20T19:49:31.009900+00:00",
-   "context": {
-    "id": "01MAAG1381QPYKK91H1GVNV77N",
-    "parent_id": null,
-    "user_id": null
-   }
   }
  ],
  "entities": [
@@ -10158,33 +10138,6 @@
    "platform": "functions_board",
    "translation_key": "last_snapshot",
    "unique_id": "board_last_snapshot"
-  },
-  {
-   "area_id": null,
-   "categories": {},
-   "config_entry_id": "01M80PQ7VVMCVJD34R32444SFM",
-   "config_subentry_id": null,
-   "created_at": 1797796153.782503,
-   "device_id": "3ae8e6538a8bf98c56b2c8967be5a9f3",
-   "disabled_by": null,
-   "entity_category": "diagnostic",
-   "entity_id": "sensor.functions_board_mode",
-   "hidden_by": null,
-   "icon": null,
-   "id": "24ac6dcceffc7874fd04cf8fff8dee4a",
-   "labels": [],
-   "modified_at": 1797796171.008981,
-   "name": null,
-   "next_name_part": "device",
-   "options": {
-    "conversation": {
-     "should_expose": false
-    }
-   },
-   "original_name": "Mode",
-   "platform": "functions_board",
-   "translation_key": "mode",
-   "unique_id": "board_mode"
   }
  ],
  "devices": [
@@ -22886,7 +22839,6 @@
    "num_subentries": 0
   }
  ],
- "mode": "organise",
  "triggerPlatforms": {
   "air_quality.pm25_changed": {
    "fields": {

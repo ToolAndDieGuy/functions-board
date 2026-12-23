@@ -1,11 +1,11 @@
-style {150121 chars, #135b4df2}
+style {152098 chars, #d85065c2}
 div.board.firstrun.m-panel
   aside.list
     nav.lnav aria-label="Functions Board"
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
-      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
+      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
       button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
@@ -30,16 +30,15 @@ div.board.firstrun.m-panel
           ha-icon icon="mdi:plus"
     div.lfind
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find an automation, helper, device…" value ·value=""
+      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
     div.fns
-      div.muted.pad | No functions yet. Press Import to find the ones already in your setup.
+      div.muted.pad | No functions yet. Sort into functions finds the ones already in your setup.
     div.lfoot
       button.lbtn data-act="about" title="About, and what the board changes"
         ha-icon icon="mdi:lifebuoy"
         span.lbt | Help and diagnostics
       div.ver
         span | Functions board v<version>
-        button.lnk data-act="mode-info" | Organize only: change
   div.scrim data-act="togglelist"
   section.main
     header.bar
@@ -115,7 +114,7 @@ div.board.firstrun.m-panel
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
               ha-icon icon="mdi:shield-check-outline"
-              span | A function is a Home Assistant label; the board adds and removes labels and categories, and Pause turns a function's automations off until you resume them. It doesn't edit or delete your automations, scripts or helpers.
+              span | A function is a Home Assistant label. Nothing changes until you ask: the board shows what will change first, keeps a snapshot of your home before its first change, and Undo takes a change back.
         div.cardhint hidden
           ha-icon icon="mdi:information-outline"
           span | This card works best in a panel view. For a full page in the sidebar, install the Functions Board integration.
@@ -139,9 +138,9 @@ div.board.firstrun.m-panel
           ha-icon icon="mdi:flask-outline"
         div.litbar hidden
         div.ttip hidden
-        div.toast aria-live="polite" hidden role="status"
       div.drawer hidden role="complementary"
       button.shgrip aria-expanded="false" data-act="sheet-size" hidden type="button"
         i
       div.page hidden
+      div.toast aria-live="polite" hidden role="status"
   div.modal hidden

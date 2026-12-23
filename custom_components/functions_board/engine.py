@@ -35,7 +35,7 @@ from .prints import same
 KINDS = ("label", "category", "helper", "entry", "automation", "script", "scene", "entity", "device", "area", "board")
 CONFIGS = frozenset({"automation", "script", "scene"})
 # a write refused for one of these refuses every write after it: the batch stops
-FATAL = frozenset({"no_snapshot", "not_allowed", "not_set_up", "not_started", "kept_full"})
+FATAL = frozenset({"no_snapshot", "not_set_up", "not_started", "kept_full"})
 # the registry fields a put-back writes (a device's and an area's labels only: what the board changes on them)
 REG = {"entity": ("name", "icon", "area_id", "labels", "categories"), "device": ("labels",), "area": ("labels",)}
 

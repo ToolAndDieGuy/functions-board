@@ -96,7 +96,7 @@ SCENES = """
 LABEL = "porch"
 
 
-async def make_home(hass: HomeAssistant, tmp_path: Path, mode: str = "full") -> SimpleNamespace:
+async def make_home(hass: HomeAssistant, tmp_path: Path) -> SimpleNamespace:
     """The home above, set up, with its function made."""
     (tmp_path / "configuration.yaml").write_text(CONFIG)
     (tmp_path / "automations.yaml").write_text(AUTOS)
@@ -115,12 +115,9 @@ async def make_home(hass: HomeAssistant, tmp_path: Path, mode: str = "full") -> 
     assert await async_setup_component(hass, "functions_board", {})
     await hass.async_block_till_done()
     board = hass.data[DATA_KEY]
-    board.mode = mode
     gw = board.gateway
     labels = lr.async_get(hass)
     assert labels.async_create("Porch").label_id == LABEL
-    was = board.mode
-    board.mode = "full"
     minutes = await gw.helper_create("input_number", {"name": "Minutes", "min": 0, "max": 60, "step": 1, "mode": "slider"})
     armed = await gw.helper_create("input_boolean", {"name": "Armed"})
     await hass.async_block_till_done()
@@ -129,7 +126,6 @@ async def make_home(hass: HomeAssistant, tmp_path: Path, mode: str = "full") -> 
         assert reg.async_get(eid) is not None, eid
         reg.async_update_entity(eid, labels={LABEL})
     board.data = {**board.data, "functions": [LABEL], "layouts": {LABEL: {"nodes": {"automation.porch_on": {"x": 10, "y": 20}}, "view": {"z": 1}}}}
-    board.mode = was
     await hass.async_block_till_done()
     return SimpleNamespace(
         hass=hass, path=tmp_path, board=board, gw=gw, reader=board.reader, switch=board.switch, versions=board.versions, kept=board.kept, label=LABEL, reg=reg,

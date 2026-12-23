@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -484,7 +484,7 @@ export const healthPart = {
       const r = this._hh.res.truth;
       if (!r) return section({ key: 'true', title: T('tt_title'), body: `<p class="muted" role="status">${T('tt_reading')}</p>` });
       if (r.off) return section({ key: 'true', title: T('tt_title'), body: `<p class="muted">${T('tt_off')}</p>` });
-      const dis = r.dismissed.length ? `<details class="ttdis"><summary>${esc(P('tt_dismissed_n', r.dismissed.length))}</summary>${r.dismissed.map((x) => this._hhTrueRow(x, 'health', true)).join('')}</details>` : '';
+      const dis = r.dismissed.length ? fold({ cls: 'ttdis', title: esc(P('tt_dismissed_n', r.dismissed.length)), body: r.dismissed.map((x) => this._hhTrueRow(x, 'health', true)).join('') }) : '';
       if (!r.n) return section({ key: 'true', title: this._hhHead(T('tt_title'), 0), body: this._hhNone(T('tt_zero')) });
       const body = `<p class="vnote">${P('tt_note', r.n)}</p>` + (r.missed ? `<p class="hhbad" role="status">${esc(P('tt_missed', r.missed))}</p>` : '')
         + (r.list.length ? r.list.map((x) => this._hhTrueRow(x, 'health', false)).join('') : this._hhNone(T('tt_none'))) + dis;
@@ -591,13 +591,13 @@ export const healthPart = {
       const what = [P('hh_looked_logic', looked.read), looked.helpers ? T('hh_looked_helpers') : '', T('hh_looked_groups'), looked.nodered ? T('hh_looked_nr') : '', looked.dashboards ? P('hh_looked_dash', looked.dashboards) : T('hh_looked_dash_none')].filter(Boolean).join(', ');
       // (0.36.4, B08) what couldn't be read: no helper is called unused then
       const missed = this._lookedMissed(looked);
-      const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? orphans.map((id) => row({
+      const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? `<h4 class="hhsub">${P('hh_orphan_n', orphans.length)}</h4>` + orphans.map((id) => row({
         key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(this._hhWhere(id)),
         actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'hh-go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : []),
       })).join('') : this._hhNone(T('hh_orphan_none')));
       // (0.34.0) blueprints nothing uses
       const bp = this._hh.res.blueprints || [];
-      const bpBody = bp.length ? `<h5 class="hhsub">${P('hh_bp_title', bp.length)}</h5>` + bp.map((b) => row({
+      const bpBody = bp.length ? `<h4 class="hhsub">${P('hh_bp_title', bp.length)}</h4>` + bp.map((b) => row({
         key: 'bp-' + b.dom + '-' + b.path, cls: 'hhrow', lead: '<ha-icon icon="mdi:file-document-outline"></ha-icon>', title: `<b>${esc(b.name)}</b> <small>${esc(b.path)}</small>`,
         sub: esc(b.dom === 'script' ? T('hh_bp_script') : T('hh_bp_auto')),
         actions: [btn({ kind: 'text', act: 'hh-bps', icon: 'mdi:open-in-new', text: T('hh_bp_open') })],

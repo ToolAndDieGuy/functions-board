@@ -162,7 +162,6 @@ class View:
     unswitched: list[dict[str, Any]] = field(default_factory=list)  # (rc15) asked for, and not done by Home Assistant
     holding: bool = False
     unavailable: int = 0
-    mode: str | None = None
     problems: list[tuple[str, str, str]] = field(default_factory=list)
     parked: list[str] = field(default_factory=list)
     last_run: datetime | None = None
@@ -196,7 +195,7 @@ class Hub:
         self._board = board
         self.entry = entry
         self.views: dict[str, View] = {}
-        self.board_view: dict[str, Any] = {"problems": [], "parked": 0, "last_snapshot": None, "mode": None}
+        self.board_view: dict[str, Any] = {"problems": [], "parked": 0, "last_snapshot": None}
         self._adders: list[Callable[[list[str]], None]] = []
         self._unsubs: list[CALLBACK_TYPE] = []
         self._quick: CALLBACK_TYPE | None = None
@@ -380,7 +379,6 @@ class Hub:
         v.holding, v.held, v.held_by = pv["paused"], pv["waiting"], self.switch.hold_names(pv["holds"])
         v.unswitched = self._board().pause.unswitched(label)
         v.unavailable = sum(1 for x in now.values() if x is None)
-        v.mode = self._board().mode
         v.status = status_of(now, v.ref_on, v.holding)
         missing = getattr(self._board(), "missing", None)
         v.problems = list((missing.found if missing is not None else {}).get(label) or [])
@@ -414,7 +412,6 @@ class Hub:
         found = missing.found if missing is not None else {}
         self.board_view["problems"] = [self.views[lab].name for lab in self.views if found.get(lab)]
         self.board_view["parked"] = sum(len(v.parked) for v in self.views.values())
-        self.board_view["mode"] = board.mode
 
     def _devices(self, labels: list[str]) -> None:
         """Each function's device named as it is now; the devices of what isn't a function any more taken off."""
@@ -550,7 +547,7 @@ class Hub:
 
 async def pause_function(hass: HomeAssistant, board: Any, label: str, on: bool, context: Context | None, hold: str | None = None) -> dict[str, Any]:
     """The board's Pause (on) or Resume (off), asked from Home Assistant: by a function's Pause switch, or by the
-    pause and resume actions (which work with the entities turned off too). Anyone signed in may, in either mode.
+    pause and resume actions. Anyone signed in may.
     → {done: turned off (or on) now, held: what waits for the pause's end after}. An error when some of them didn't
     switch (the pause is taken, or let go, all the same). (rc8, R7-06) `hold`: who holds the pause (an
     automation's own id; none: a person); Resume with a hold lets go of that hold only, and turns the automations on
@@ -574,7 +571,7 @@ async def pause_function(hass: HomeAssistant, board: Any, label: str, on: bool, 
 
 async def go_back_function(hass: HomeAssistant, board: Any, label: str, context: Context | None) -> dict[str, Any]:
     """What the function was before its last switch, made active again: by its Go back button or the go_back action.
-    An administrator or an automation, in Full manager; whole or refused, as any switch from Home Assistant."""
+    An administrator or an automation; whole or refused, as any switch from Home Assistant."""
     sw = board.switch
     await sw.started()
     by = await asker(hass, context)

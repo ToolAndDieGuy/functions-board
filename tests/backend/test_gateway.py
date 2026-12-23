@@ -45,7 +45,7 @@ AUTOS = """
 """
 
 
-async def _home(hass: HomeAssistant, tmp_path: Path, mode: str = "full", parts: tuple[str, ...] = ("config",)) -> tuple[Gateway, SimpleNamespace]:
+async def _home(hass: HomeAssistant, tmp_path: Path, parts: tuple[str, ...] = ("config",)) -> tuple[Gateway, SimpleNamespace]:
     """A home whose files are in a folder of its own, set up as Home Assistant reads them, and a gateway on it."""
     (tmp_path / "configuration.yaml").write_text(CONFIG)
     (tmp_path / "automations.yaml").write_text(AUTOS)
@@ -56,7 +56,7 @@ async def _home(hass: HomeAssistant, tmp_path: Path, mode: str = "full", parts: 
     for dom in ("http", *parts, "input_boolean", "input_number", "automation", "script", "scene"):
         assert await async_setup_component(hass, dom, conf), dom
     await hass.async_block_till_done()
-    board = SimpleNamespace(mode=mode, closed=None)
+    board = SimpleNamespace(closed=None)
     gw = Gateway(hass, lambda: board)
     gw.keeper = _Keeper()
     return gw, board
@@ -201,17 +201,8 @@ async def test_a_ui_helper_made_changed_and_deleted_through_its_own_collection(h
     assert await _refused(gw.helper_create("timer", {"name": "x"})) == "route_gone"
 
 
-async def test_organize_only_allows_labels_and_switching_automations_and_nothing_else(hass: HomeAssistant, tmp_path: Path) -> None:
-    gw, _ = await _home(hass, tmp_path, mode="organise")
-    before = (tmp_path / "automations.yaml").read_text()
-    assert await _refused(gw.config_save("automation", "a1", {**_auto(hass).raw_config, "description": "no"})) == "not_allowed"
-    assert await _refused(gw.config_delete("automation", "a1", _rec("automation:automation.a_one"))) == "not_allowed"
-    assert await _refused(gw.helper_create("input_number", {"name": "N", "min": 0, "max": 1})) == "not_allowed"
-    assert await _refused(gw.action("input_boolean", "turn_on", {"entity_id": "input_boolean.flag"})) == "not_allowed"
-    assert (tmp_path / "automations.yaml").read_text() == before and gw.helper_list("input_number") == []
-    assert hass.states.get("input_boolean.flag").state == "off"
-    # reading is allowed in any mode
-    assert (await gw.config_stored("automation", "a1"))["alias"] == "A one"
+async def test_switching_automations_and_labels(hass: HomeAssistant, tmp_path: Path) -> None:
+    gw, _ = await _home(hass, tmp_path)
     # pausing, and labels
     await gw.action("automation", "turn_off", {"entity_id": "automation.a_one"})
     assert hass.states.get("automation.a_one").state == "off"
@@ -234,7 +225,7 @@ async def test_organize_only_allows_labels_and_switching_automations_and_nothing
 async def test_a_label_home_assistant_does_not_have_is_refused_by_the_gateway_itself(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """(rc24) Home Assistant before 2026.12 took any text as a label: its registries' own check is taken away here,
     as on that release, and the gateway still refuses one that doesn't exist."""
-    gw, _ = await _home(hass, tmp_path, mode="full")
+    gw, _ = await _home(hass, tmp_path)
     monkeypatch.setattr(er, "_validate_area_and_labels", lambda *a, **k: None, raising=False)
     lr.async_get(hass).async_create("Garage")
     assert await gw.relabel("entity", "automation.a_one", add={"garage"}) == {"garage"}
@@ -247,7 +238,7 @@ async def test_a_label_home_assistant_does_not_have_is_refused_by_the_gateway_it
 
 
 async def test_a_device_gets_and_loses_a_label(hass: HomeAssistant, tmp_path: Path) -> None:
-    gw, _ = await _home(hass, tmp_path, mode="organise")
+    gw, _ = await _home(hass, tmp_path)
     entry = MockConfigEntry(domain="demo")
     entry.add_to_hass(hass)
     dev = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("demo", "opener")})
@@ -296,7 +287,7 @@ async def test_the_integration_makes_its_gateway_when_it_starts(hass: HomeAssist
     from custom_components.functions_board import DATA_KEY  # noqa: PLC0415
 
     board = hass.data[DATA_KEY]
-    assert isinstance(board.gateway, Gateway) and board.gateway.can("organise") and not board.gateway.can("full")
+    assert isinstance(board.gateway, Gateway) and board.gateway._board() is board
 
 
 async def test_what_is_deleted_is_kept_first(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -351,12 +342,21 @@ async def test_a_batch_is_covered_once_and_a_change_alone_each_time(hass: HomeAs
         async with gw.batch("x"):
             raise AssertionError("never entered")
     assert err.value.code == "no_snapshot"
-    board.mode = "organise"
+    # the integration turned off: refused before the snapshot is asked for, and also when that happens while it is taken
     gw.before = before
+    board.closed = "turned off"
     with pytest.raises(Refused) as err:
         async with gw.batch("x"):
             raise AssertionError("never entered")
-    assert err.value.code == "not_allowed" and seen[-1] == "version.restore"
+    assert err.value.code == "not_set_up" and seen[-1] == "version.restore"
+    board.closed = None
+
+    async def meanwhile(cause: str) -> None:
+        board.closed = "turned off"
+
+    gw.before = meanwhile
+    assert await _refused(gw.entity_update("automation.a_one", {"icon": "mdi:sun"})) == "not_set_up"
+    assert er.async_get(hass).async_get("automation.a_one").icon == "mdi:star"
 
 
 async def test_registry_settings_labels_and_values(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -385,12 +385,7 @@ async def test_registry_settings_labels_and_values(hass: HomeAssistant, tmp_path
     await gw.set_value("input_boolean.flag", "on")
     assert hass.states.get("input_number.level").state == "4.0" and hass.states.get("input_boolean.flag").state == "on" and made["id"] == "level"
     assert await _refused(gw.set_value("light.x", 1)) == "invalid"
-    # labels and categories are Organize only's; a name isn't
-    board.mode = "organise"
     await gw.entity_update("automation.renamed", {"labels": []})
-    assert await _refused(gw.entity_update("automation.renamed", {"name": "No"})) == "not_allowed"
-    assert await _refused(gw.set_value("input_number.level", 5)) == "not_allowed"
-    board.mode = "full"
     kid = await gw.label_delete(lid, {"kind": "label", "key": f"label:{lid}", "item": {"name": "Garage door"}})
     assert lr.async_get(hass).async_get_label(lid) is None and gw.keeper.kept[kid]["key"] == f"label:{lid}"
     await gw.category_delete("automation", cid, _rec(f"category:automation:{cid}"))

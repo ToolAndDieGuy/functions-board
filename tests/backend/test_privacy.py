@@ -41,7 +41,7 @@ def test_network_is_off_in_these_tests() -> None:
 async def _home(hass: HomeAssistant) -> dict[str, str]:
     """A home whose every name and ID carries the marker; the board's store and a version full of it."""
     assert await async_setup_component(hass, "http", {})
-    entry = MockConfigEntry(domain="functions_board", title="Functions Board", data={}, options={"mode": "full"})
+    entry = MockConfigEntry(domain="functions_board", title="Functions Board", data={}, options={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     other = MockConfigEntry(domain="demo", title="Bramblewood hub")

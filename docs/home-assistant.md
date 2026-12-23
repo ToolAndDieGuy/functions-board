@@ -90,9 +90,6 @@ refuses an ID whose version is gone rather than take another. Two kept under one
 the start of their IDs, `Winter (3a4b)` and `Winter (9c1d)`, and neither answers to `Winter` alone; rename or delete
 one and the other is `Winter`. Such a label can't be given to another version as its name.
 
-In **Organize only** a version can't be made active, so the only option is the version the function is on, and Go
-back is unavailable. Pause, Status and the rest work in either mode.
-
 Choosing a version makes it active the way the board's **Make active** does, with these differences, since nobody
 reviews it:
 
@@ -121,14 +118,14 @@ reviews it:
 - Each thing it turns on or off, labels or renames is still the thing the plan was made for at the moment it is
   changed: another automation or light given that entity ID meanwhile is left alone, and the switch says so.
 
-The integration must be in **Full manager** for this. Choosing the version the function is already on makes it as
+Choosing the version the function is already on makes it as
 that version has it again.
 
 ### Pause
 
 Pause is the board's own: while somebody pauses a function, its automations are held off, and when nobody does any
 more each goes back to how it should be: what was on comes back on, what was off before stays off. Anyone signed in
-may use it, in either mode.
+may use it.
 
 The switch is **on while anybody pauses the function**. Turning it on always takes, even when none of the function's
 automations is on: whatever is turned on later is held off too. `held_by` says who pauses it, `paused` lists the
@@ -288,7 +285,6 @@ one is refused, saying so. Switches you make on the board aren't counted.
 | **Functions with a problem** | sensor | How many functions have something their automations or scripts use gone, and which. |
 | **Parked** | sensor | How many pieces are parked, in every function. |
 | **Last snapshot** | sensor | When the newest snapshot of the whole home was taken. |
-| **Mode** | sensor | Organize only or Full manager (set in the integration's options). |
 | **Take a snapshot** | button | Takes a snapshot of the whole home, kept with those taken before a change. |
 
 ## Actions
@@ -297,8 +293,7 @@ For scripts and automations. Each answers with what it did; in the action's edit
 to use it.
 
 **Which function.** Every action but Take a snapshot is for one function. In the action's editor, pick one of the
-function's entities, or its device, as the action's target. With the board's entities turned off there is nothing to
-pick: open **Without its entities** and give the function by its label. In YAML either works: a target, or
+function's entities, or its device, as the action's target. In YAML either works: a target, or
 `function` (its label's ID, or its name), as the tables below have it. An area, a label as a target, two functions
 at once or the board's own device is refused.
 
@@ -308,9 +303,7 @@ at once or the board's own device is refused.
 
 In the action's editor, pick the function's **Version** entity as the target, then choose one of its saved versions
 from the list under **Version**: nothing to type. (The function's device works as the target too.) The list is the
-Version entity's own options, so in Organize only it holds just the version the function is on. With the board's
-entities turned off there is no Version entity to pick: open **Without its Version entity** and give the function by
-its label, and type the version's name. In YAML either way works, as it always has: a target, or `function`.
+Version entity's own options. In YAML either way works, as it always has: a target, or `function`.
 
 | Field | |
 |---|---|
@@ -318,7 +311,7 @@ its label, and type the version's name. In YAML either way works, as it always h
 | `function` | In place of a target. The function: pick its label in the action's editor (that gives its ID), or write its label's ID or its name. A label's ID is always that label's function, even when another function is named the same as it (a function renamed keeps its label's first ID); a label that isn't a function on the board, such as one hidden from it, is refused and nothing changes. Text written the way an ID is (lowercase letters, digits and underscores) is only ever an ID: one deleted is refused, never read as a name. Write a name with its capitals or spaces as it shows. |
 | `version` | The version, by ID or by name. An ID is always that version, and 32 letters and digits are only ever an ID (one deleted is refused; no version can be named so); a name is the version named so now (see [Version](#version)). Two kept under one name from before that rule: give the ID. |
 | `not_in_version` | What to do with what's in the function now and not in the version: `park`, `leave` (take it out of the function and leave it as it is) or `delete` (a copy is kept). Left out, or `as_set` (the form's first choice), the function's own setting. |
-| `on_off_only` | Only turn its automations on and off as the version has them, and change nothing else: no auto-save, no snapshot of what's written, and the version isn't noted as active. An automation parked, taken out of the function, turned off in the registry, gone or unavailable is left as it is and listed. Allowed in Organize only. |
+| `on_off_only` | Only turn its automations on and off as the version has them, and change nothing else: no auto-save, no snapshot of what's written, and the version isn't noted as active. An automation parked, taken out of the function, turned off in the registry, gone or unavailable is left as it is and listed. |
 | `dry_run` | Change nothing: answer with what it would do, the auto-save it would take, and why it would be refused. |
 
 ```yaml
@@ -334,7 +327,7 @@ The answer: what it would write, make again, put back in, turn on and off, and s
 split as it would be carried out (`park`, `take_out`, `delete`: what can't come back whole from a copy is parked
 instead of deleted, and what isn't an automation, script, scene or helper only leaves); what would only leave the
 function because it's shared; pieces set up in YAML (left as they are); `refused`, the reason it would be refused, or
-none, which includes what the switch itself checks before it starts (the mode, room for the auto-save, room for
+none, which includes what the switch itself checks before it starts (room for the auto-save, room for
 the copies of what it would delete); the Node-RED flows it wouldn't switch and the blueprints changed since. With `on_off_only`, only `turn_on`,
 `turn_off` and `left_alone` (each with why). While the function is paused, what it would turn on is under
 `wait_for_resume` instead (their names; `wait_for_resume_ids` their entity IDs), and `paused_by` says who holds the
@@ -372,8 +365,7 @@ under one name keep one.
 ### Pause and resume
 
 `functions_board.pause` and `functions_board.resume`, each with `function` and an optional `hold`: the board's Pause
-and Resume, exactly as the function's [Pause](#pause) switch turned on and off, and there when the entities are turned
-off too. Anyone signed in may use them, in either mode.
+and Resume, exactly as the function's [Pause](#pause) switch turned on and off. Anyone signed in may use them.
 
 `hold` is who holds the pause, as a name of your own (the blueprints give their automation's ID). Left out, it's a
 person's. Resume with a hold lets go of that hold only and turns the automations on when no other hold is left; with
@@ -408,7 +400,7 @@ If some of them didn't turn off or on, it's an error naming them; the ones that 
 ### Go back
 
 `functions_board.go_back` with `function`: makes active what the function was before its last switch, as its
-[Go back](#go-back) button does (whole or refused, in Full manager, for an administrator or an automation). With
+[Go back](#go-back) button does (whole or refused, for an administrator or an automation). With
 `dry_run: true` it changes nothing and answers with the version it would go back to and what that would do, in the
 shape of [Make a version active](#make-a-version-active)'s dry run. Done, it answers the `version` and `version_id`
 it went back to, `made_active`, and what it parked or deleted. With nothing to go back to it is refused.

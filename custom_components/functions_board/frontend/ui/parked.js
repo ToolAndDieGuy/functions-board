@@ -70,14 +70,14 @@ export const parkedPart = {
     },
     // ---- a parked piece, as a row: whose it is, which versions have it, and what to do with it
     _parkedRow(p, withFn) {
-      const pk = this._pk, flag = parkedFlag(p), ask = pk.ask === 'pd|' + p.entity_id, busy = pk.busy === p.entity_id, full = this._full();
+      const pk = this._pk, flag = parkedFlag(p), ask = pk.ask === 'pd|' + p.entity_id, busy = pk.busy === p.entity_id;
       const held = (p.versions || []).map((v) => this._verName(v)), data = { of: p.label, id: p.entity_id };   // (data-of: whose it is; data-fn on a button would open that function)
       const sub = ask ? T('park_del_ask') : [withFn ? T('park_for', { fn: this._fnName(p.label) }) : '',
         held.length ? T('park_in_versions', { list: held.slice(0, 3).join(', ') + (held.length > 3 ? T('and_more', { n: held.length - 3 }) : '') }) : T('park_no_version'),
         p.running ? T('park_running') : ''].filter(Boolean).join(' · ');
       const actions = ask ? [btn({ kind: 'danger', act: 'park-del-go', icon: 'mdi:delete-outline', text: T('park_del_yes'), data, disabled: busy }), btn({ kind: 'text', act: 'park-no', text: T('cancel') })]
         : [btn({ kind: 'text', act: 'park-back', icon: 'mdi:undo-variant', text: T('park_back'), data, disabled: busy, title: T('park_back_t') }),
-          btn({ kind: 'text', act: 'park-del', icon: 'mdi:delete-outline', text: T('park_del'), data, disabled: busy || !full, title: full ? T('park_del_t') : T('eng_not_allowed') })];
+          btn({ kind: 'text', act: 'park-del', icon: 'mdi:delete-outline', text: T('park_del'), data, disabled: busy, title: T('park_del_t') })];
       return row({ key: 'pk-' + p.entity_id, cls: 'pkrow' + (flag ? ' flag' : ''), lead: `<ha-icon icon="${flag ? 'mdi:alert' : 'mdi:parking'}"></ha-icon>`, title: `<b>${esc(p.name || p.entity_id)}</b>`, sub: esc(sub), actions });
     },
     // the function's Problems: its parked pieces (nothing parked: no section)
@@ -88,12 +88,12 @@ export const parkedPart = {
     },
     // ---- a kept copy, as a row: what it is of, why it was kept, to make again or to throw away
     _keptRow(k) {
-      const pk = this._pk, ask = pk.ask === 'kd|' + k.id, busy = pk.busy === k.id, full = this._full(), data = { id: k.id };
+      const pk = this._pk, ask = pk.ask === 'kd|' + k.id, busy = pk.busy === k.id, data = { id: k.id };
       const cause = k.cause === 'version' ? T('kept_c_version') : k.cause === 'park' ? T('kept_c_park') : k.cause === 'yaml' ? T('kept_c_yaml') : k.cause === 'snapshot' ? T('kept_c_snapshot') : k.cause === 'item' ? T('kept_c_item') : k.cause === 'function' ? T('kept_c_function') : k.cause === 'version_delete' ? T('kept_c_version_delete') : T('kept_c_other');
       const sub = ask ? T('kept_drop_ask') : [k.label && this._labelMap.has(k.label) ? this._fnName(k.label) : '', cause, k.at ? ago(new Date(k.at).toISOString()) : '', k.by ? T('kept_by', { by: k.by }) : '', k.part ? T('kept_part') : ''].filter(Boolean).join(' · ');
       const actions = ask ? [btn({ kind: 'danger', act: 'kept-drop-go', icon: 'mdi:delete-outline', text: T('kept_drop_yes'), data, disabled: busy }), btn({ kind: 'text', act: 'park-no', text: T('cancel') })]
         // (a helper set up through a form can't be made again here: its settings are there to read instead)
-        : [k.kind === 'entry' ? btn({ kind: 'text', act: 'kept-save', icon: 'mdi:download', text: T('kept_save'), data, disabled: busy, title: T('kept_save_t') }) : btn({ kind: 'text', act: 'kept-back', icon: 'mdi:restore', text: k.part ? T('kept_back_rest') : T('kept_back'), data, disabled: busy || !full, title: full ? T('kept_back_t') : T('eng_not_allowed') }),
+        : [k.kind === 'entry' ? btn({ kind: 'text', act: 'kept-save', icon: 'mdi:download', text: T('kept_save'), data, disabled: busy, title: T('kept_save_t') }) : btn({ kind: 'text', act: 'kept-back', icon: 'mdi:restore', text: k.part ? T('kept_back_rest') : T('kept_back'), data, disabled: busy, title: T('kept_back_t') }),
           btn({ kind: 'text', act: 'kept-drop', icon: 'mdi:delete-outline', text: T('kept_drop'), data, disabled: busy })];
       return row({ key: 'kp-' + k.id, cls: 'pkrow', lead: '<ha-icon icon="mdi:content-save-outline"></ha-icon>', title: `<b>${esc(k.name || k.entity_id || k.key)}</b>`, sub: esc(sub), actions });
     },
@@ -188,15 +188,15 @@ export const parkedPart = {
     _yamlDraw() {
       const y = this._pk.yaml, m = this._$.modal;
       if (!y) return;
-      const copy = this._yamlCopyOf(y.id), name = (copy && copy.name) || this._nameOf(y.id), full = this._full();
+      const copy = this._yamlCopyOf(y.id), name = (copy && copy.name) || this._nameOf(y.id);
       const step = (n, text, action) => `<li class="ymstep" data-key="ym${n}"><span class="ymt">${text}</span>${action || ''}</li>`;
       m.hidden = false;
       this._put(m, dialog({
         cls: 'ymdlg', icon: 'mdi:file-move-outline', help: 'versions#a-piece-set-up-in-yaml', title: esc(T('ym_title', { name })), lead: T('ym_lead'),
         body: y.done ? `<p class="dtext" role="status">${esc(T('ym_done', { name }))}</p>` : '<ol class="ymsteps">'
-          + step(1, copy ? esc(T('ym_step1_done', { t: copy.at ? ago(new Date(copy.at).toISOString()) : '' })) : T('ym_step1'), copy ? '' : btn({ kind: 'secondary', act: 'yaml-copy', icon: 'mdi:content-save-outline', text: T('ym_step1_go'), disabled: y.busy || !full, title: full ? undefined : T('eng_not_allowed') }))
+          + step(1, copy ? esc(T('ym_step1_done', { t: copy.at ? ago(new Date(copy.at).toISOString()) : '' })) : T('ym_step1'), copy ? '' : btn({ kind: 'secondary', act: 'yaml-copy', icon: 'mdi:content-save-outline', text: T('ym_step1_go'), disabled: y.busy }))
           + step(2, T('ym_step2'), '')
-          + step(3, T('ym_step3'), btn({ kind: 'secondary', act: 'yaml-make', icon: 'mdi:restore', text: T('ym_step3_go'), disabled: y.busy || !copy || !full }))
+          + step(3, T('ym_step3'), btn({ kind: 'secondary', act: 'yaml-make', icon: 'mdi:restore', text: T('ym_step3_go'), disabled: y.busy || !copy }))
           + `</ol><div class="aval hint" role="status">${esc(y.err || '')}</div>`,
         foot: dialogFoot({ cancel: 'close' }),
       }));

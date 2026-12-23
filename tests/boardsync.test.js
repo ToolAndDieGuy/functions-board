@@ -13,7 +13,7 @@ function pretend(o = {}) {
       if (st.fail && /set/.test(m.type)) throw new Error('offline');
       if (st.failOn && st.failOn(m)) throw Object.assign(new Error('connection lost'), { code: 3 });
       switch (m.type) {
-        case 'functions_board/get': if (st.noIntegration) throw new Error('unknown command'); return Object.assign({ data: JSON.parse(JSON.stringify(st.data)), revs: Object.assign({}, st.revs), mode: 'full', fn_rev: st.fnRev || 0 }, st.parking ? { parking: Object.assign({}, st.parking) } : {});
+        case 'functions_board/get': if (st.noIntegration) throw Object.assign(new Error('unknown command'), { code: 'unknown_command' }); return Object.assign({ data: JSON.parse(JSON.stringify(st.data)), revs: Object.assign({}, st.revs), set_up: st.off !== true, fn_rev: st.fnRev || 0 }, st.parking ? { parking: Object.assign({}, st.parking) } : {});
         case 'functions_board/checks': return m.label ? { checks: st.checks[m.label] || [], rev: (st.checkRevs || {})[m.label] || 0 } : { checks: JSON.parse(JSON.stringify(st.checks)), revs: Object.assign({}, st.checkRevs || {}) };
         case 'frontend/get_user_data': return { value: st.user[m.key] || null };
         case 'frontend/set_user_data': st.user[m.key] = m.value; return null;
@@ -59,7 +59,7 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
   {
     const { st, sync } = pretend();
     const r = await sync.load();
-    check('load: the integration keeps it (shared), its revisions, its own store for checks, the mode', sync.mode === 'shared' && sync.perLayout && sync.sepChecks && sync.revs.garage === 3 && r.fbMode === 'full' && r.data.functions[0] === 'garage', { mode: sync.mode, r });
+    check('load: the integration keeps it (shared), its revisions, its own store for checks, and that it is set up', sync.mode === 'shared' && sync.perLayout && sync.sepChecks && sync.revs.garage === 3 && r.setUp === true && r.data.functions[0] === 'garage', { mode: sync.mode, r });
     sync.markSaved(r.data);
     const d = r.data;
     check('write: nothing changed, nothing written', (await sync.write(d)).length === 0 && writes(st).length === 0, writes(st));
@@ -119,6 +119,12 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     r.data.functions.push('y');
     await sync.write(r.data);
     check('without the integration: kept in this person\'s own data, all of it', sync.mode === 'user' && st.user.functions_board.functions.join() === 'x,y', st.user);
+    // (0.38.0rc25) a question that failed says nothing of what is kept: not "no integration", nor "no view of their own"
+    for (const [what, type] of [['the board\'s data', 'functions_board/get'], ['the person\'s data', 'frontend/get_user_data']]) {
+      const p = pretend(); p.st.failOn = (m) => m.type === type;
+      const got = await p.sync.load().then(() => 'loaded', (e) => e.message);
+      check(`load: ${what} not read (the connection lost) is a start that failed, not a board with nothing kept`, got === 'connection lost' && !writes(p.st).length, got);
+    }
   }
   {
     const { st, sync } = pretend({ data: {}, revs: {}, user: { functions_board: { functions: ['old'], layouts: { old: { nodes: {} } } } } });

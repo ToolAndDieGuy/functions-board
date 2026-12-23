@@ -84,6 +84,8 @@ export const debugPart = {
       this._capture = null;
       const narrow = (g) => {
         if (o.keep) return;
+        // (0.38.0rc25) the whole function after one box: every kind again, not the tab that fitted the box
+        if (g.only && !o.key) this._dbgFlt = 'all';
         g.only = o.key && this._model.nodes.has(o.key) ? o.key : null;
         // narrowed to one box it is that box's History tab
         if (g.only) this._inspAt(g.only, 'history');

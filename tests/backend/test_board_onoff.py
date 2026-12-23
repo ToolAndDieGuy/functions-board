@@ -105,8 +105,7 @@ async def test_resume_by_the_engine_and_an_operation_that_is_gone(hass, tmp_path
     assert sorted(r["on"]) == sorted([A, B]) and r["held"] == []
     gone = await ws(hass, c, type="functions_board/fn_onoff_back", op="nope", dir="undo")
     assert not gone["success"] and gone["error"]["code"] == "not_found" and "restarted" in gone["error"]["message"]
-    # Organize only is enough; with the integration deleted, refused
-    h.board.mode = "organise"
+    # with the integration deleted, refused
     assert (await ws(hass, c, type="functions_board/fn_onoff", label=h.label, what="pause"))["success"]
     h.board.removed = True
     no = await ws(hass, c, type="functions_board/fn_onoff", label=h.label, what="resume")

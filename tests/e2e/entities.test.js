@@ -11,12 +11,6 @@ const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.que
 const state = (page, id) => page.evaluate((x) => document.querySelector('home-assistant').hass.states[x] || null, id);
 const LEFT = 'automation.garage_left_open', LEFT_ID = '2002';
 
-async function setMode(page, mode) {
-  const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
-  const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-  await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode, card: false, entities: true });
-  await until(() => el(page, (b, m) => b._fbMode === m, mode), 8000);
-}
 const action = (page, service, data) => ws(page, { type: 'call_service', domain: 'functions_board', service, service_data: data, return_response: true }).then((r) => r && r.response);
 const alias = async (page) => (await api(page, 'GET', `config/automation/config/${LEFT_ID}`)).alias;
 
@@ -29,7 +23,6 @@ test('entities', async ({ browser }) => {
   await page.goto(BASE + '/functions');
   await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   await openFn(page, /garage/i);
-  await setMode(page, 'full');
   const label = await el(page, (b) => b._data.ui.current);
   const original = await api(page, 'GET', `config/automation/config/${LEFT_ID}`);
 

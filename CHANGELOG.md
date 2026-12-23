@@ -2,8 +2,59 @@
 
 ## Unreleased
 
+### Changed
+
+- **Organize only is gone: the board does all it can, always.** There is no mode to choose. Nothing changes by the
+  update itself, and the board still shows what will change first, takes a snapshot before its first change, and
+  undoes what it did. **If yours was in Organize only**, the board's tools that were off now work, and so do Home
+  Assistant's: a function's Version entity offers every saved version, and an automation of yours that chooses one,
+  or uses Go back or Make a version active, was refused before and is carried out now. Turned off in Home Assistant
+  (⋮ → **Disable**), the integration still changes nothing.
+- **Each function is always a device with entities.** The option to turn them all off is gone; if yours was off,
+  they appear with this update. Any you don't want can be turned off one by one in Home Assistant, and stay off.
+- The board's **Mode** sensor is gone, and is taken out of Home Assistant by itself.
+- The actions' forms no longer have a **Without its entities** part: you pick the function, or its Version, as the
+  target. In YAML, `function` with its label or name works as before.
+- **A paused function says Paused beside its name**, in amber, as its card on Home does. It said "All 4 automations
+  off" before, which could mean anything.
+- **Make active comes first** among a saved version's buttons. On a phone it was on the second line.
+- Home health's **Helpers nothing uses** is called **Nothing uses**: it lists blueprints too, each kind under its own
+  heading with its count.
+- **Sort into functions** opens on the groups: how they are made is folded under **How the groups are made**.
+- **Help** says first what holds for every change, then lists what the board changes in three groups that open, in
+  place of one list of two dozen.
+
 ### Fixed
 
+- **A board whose start fails tries again by itself.** When its first question to Home Assistant went unanswered (the
+  connection dropped just then, or Home Assistant was busy), it showed the welcome page as if there were no functions,
+  until the page was loaded again, and what was made there was kept in the wrong place. Now it says it couldn't start
+  and is trying again, and it does.
+- **Another language picked just after a change** (an import, a label added) could leave the board with no functions
+  listed until the page was loaded again: something the board was still reading ended up in its new start.
+- The functions are listed without waiting more than a moment for which of them are paused, or whether snapshots are
+  kept, when Home Assistant is slow to say.
+- **A message's Undo can be pressed on a page.** On Home, Labels, Snapshots and the other pages, pressing Undo in the
+  message at the bottom did nothing (the press went to what was under it).
+- **A blue dot over the pages.** The handle an arrow is drawn from, on the box selected, showed over Home, Home health
+  and every other page.
+- **A function's own tabs stay its own.** Edit, Problems and Checks could turn into a box's tabs (Overview, Edit,
+  History, Uses), or go, when a state changed after a box had been looked at.
+- A tap or a click on one of the small points at a box's edge selects the box. It started an arrow before; dragging
+  from the point still does.
+- In the sandbox on a phone, the bar that steps through a run could be half off the screen, with the board scrolled away
+  under it. The browser can't scroll the board any more.
+- History opened on the whole function shows every kind again after one box's History.
+- Template Studio starts from the label of the function that is open, not the first label there is.
+- Pictures of every view, on a phone and a wide screen, and what they showed: dialog buttons at the left on a phone;
+  History's kinds on two lines; snapshot groups with no room at their edges; an empty band under each page on a
+  phone; the saved versions cut off in Download diagnostics, and its one-or-the-other choice shown as two tick boxes;
+  the search box in a function's Edit squeezed flat; heavy shadows under headings in light mode; wide gaps in Make a
+  version active; long titles squeezed in Recipes; the groups in Sort into functions on four lines
+  on a phone; counts broken in the middle in the column ("2" / "helpers").
+- Words: "never run" in place of "ran never"; Overview names an action as Edit does; a snapshot with a name is put back
+  by its name; Home says why a row can't be added when it has no unique ID; texts that named a button or a place that
+  isn't there any more.
 - Make a version active, in Home Assistant's automation editor: **What the version doesn't have** showed bare values
   (`as_set`, `park`, `leave`, `delete`). Each choice now says what it does, laid out so all four can be read at once.
 
@@ -35,7 +86,7 @@
   mean one version.
 - **Actions to pause, resume and go back**: `functions_board.pause`, `functions_board.resume` and
   `functions_board.go_back` (with a dry run), each answering with what it did. They are the function's Pause switch
-  and Go back button as actions, and work with the entities turned off.
+  and Go back button as actions.
 - **Five blueprints** (import them from the [Blueprints](docs/blueprints.md) page): a version while something is on
   (a schedule, a workday sensor, a toggle); pause functions while something is on; **home and away**, a set of
   versions across functions for each, applied together, with functions paused while away; tell me when a switch
@@ -52,8 +103,8 @@
   since saved**, **Last run**, **Parked**, and **Changes**, an event for each version made active, saved or deleted,
   each pause and resume, each edit and each switch that failed, with who asked. **Automations on** and **Running**
   are there too, turned off to start. A function with Node-RED flows is named "(Node-RED hybrid)"; entity IDs use
-  the plain name. The board has a device too: Functions with a problem, Parked, Last snapshot, Mode and **Take a
-  snapshot**. Untick it in the integration's **Configure** to take them all away.
+  the plain name. The board has a device too: Functions with a problem, Parked, Last snapshot, and **Take a
+  snapshot**.
 - **Actions for scripts and automations**: `functions_board.make_version_active` (by name or ID, what to do with what
   the version doesn't have, only which automations are on, and a dry run that answers what it would do),
   `functions_board.save_version` and `functions_board.take_snapshot`, each answering with what it did.
@@ -98,8 +149,8 @@
 ### Changed
 
 - The **Home and away** blueprint takes several things for presence (each person, say): away only when every one of them is gone, home as soon as one is. Each set can also turn on scenes and run actions of your own, such as a script. Import it again to get this; automations already made from it keep working.
-- **Pause, Resume, Go back and Save a version** take one of the function's entities, or its device, as the action's target in Home Assistant's editor, as Make a version active does. Giving the function by its label still works, in YAML and under **Without its entities**.
-- **Make a version active** in Home Assistant's editor: pick the function's Version entity, then choose the version from a list of its saved versions. Nothing to type. Giving the function and the version as text still works, in YAML and under **Without its Version entity**.
+- **Pause, Resume, Go back and Save a version** take one of the function's entities, or its device, as the action's target in Home Assistant's editor, as Make a version active does. Giving the function by its label still works in YAML.
+- **Make a version active** in Home Assistant's editor: pick the function's Version entity, then choose the version from a list of its saved versions. Nothing to type. Giving the function and the version as text still works in YAML.
 - The actions' forms in Home Assistant: a switch no longer has a tick box beside it, what to do with what the version doesn't have is a dropdown that starts on the function's own setting, the fields line up, and the words under each field are shorter.
 - The docs say which of Home Assistant's own actions in the automation editor acts on which of a function's entities, and when to use the board's own actions instead ([In Home Assistant](docs/home-assistant.md#in-the-automation-editor-which-action-is-which)).
 - Compare and Make active say when an automation's or script's steps are in another order, and give a wait shorter
@@ -201,8 +252,6 @@
   first was deleted an automation choosing `Winter` got the other one.
 - **Status: Some unavailable.** A function with an automation that is unavailable is no longer "All on" (or All off,
   or As saved). The attributes count on, off and unavailable.
-- In **Organize only**, the Version entity offers only the version the function is on and Go back is unavailable,
-  instead of choices that each answered "Full manager is needed".
 - The **Problem** entity is named **Missing references**, which is what it reports. Its entity ID is unchanged.
 - The actions' `function` field is Home Assistant's label picker. Every answer names the function and version it
   took the words for, by ID and by name.
@@ -460,7 +509,7 @@
 - Two pieces of work, one started from inside the other, are each covered by a snapshot of their own.
 - Pause again after an automation was replaced by another under its entity ID remembers the new one, so Resume
   turns it back on.
-- `make_version_active`'s dry run says what the switch itself would refuse for: not in Full manager, no room for the
+- `make_version_active`'s dry run says what the switch itself would refuse for: no room for the
   auto-save, no room for the copies.
 - A version that has an automation or script switched on, made active while Home Assistant's settings have it
   switched off, switches it back on and loads it before turning it on or off.

@@ -74,9 +74,9 @@ async def test_a_version_planned_and_made_active_as_reviewed(hass: HomeAssistant
     # what it refuses, as a code
     bad = await _ask(ws, type="version_plan", label=home.label, version_id="0" * 32)
     assert not bad["success"] and bad["error"]["code"] == "not_found"
-    home.board.mode = "organise"
+    home.board.off = True
     bad = await _ask(ws, type="version_apply", label=home.label, version_id=v["id"], sig="x")
-    assert bad["error"]["code"] == "not_allowed"
+    assert bad["error"]["code"] == "not_set_up"
 
 
 async def test_a_function_saved_and_saved_over_from_the_integrations_own_read(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
@@ -256,7 +256,4 @@ async def test_a_yaml_piece_copied_to_move_it_over_the_websocket(hass: HomeAssis
     assert [(k["id"], k["cause"]) for k in kept] == [(got["kept"], "yaml")]
     still = await _ask(ws, type="kept_restore", kept_id=got["kept"])
     assert still["error"]["code"] == "yaml_there"
-    # Organize only: no copy is taken to move something (making it again would be refused)
-    home.board.mode = "organise"
-    assert (await _ask(ws, type="yaml_copy", label=home.label, entity_id="automation.hall_light"))["error"]["code"] == "not_allowed"
 

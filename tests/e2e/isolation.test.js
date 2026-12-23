@@ -30,6 +30,8 @@ test('a test that changes things and fails half way', async () => {
   await ha.ws({ type: 'config/entity_registry/update', entity_id: LAMP, name: 'Leak light', icon: 'mdi:flask' });
   // ... and one given another entity id (the next suite on this Home Assistant looks for the old one)
   await ha.ws({ type: 'config/entity_registry/update', entity_id: 'input_boolean.garage_auto_close', new_entity_id: 'input_boolean.garage_auto_close_leak' });
+  // and the owner's language
+  await ha.ws({ type: 'frontend/set_user_data', key: 'language', value: { language: 'nl' } });
   // a template helper made through its setup in Settings (a config entry, as Template Studio and an import make one)
   const f0 = await ha.rest('POST', 'config/config_entries/flow', { handler: 'template' });
   const f1 = await ha.rest('POST', `config/config_entries/flow/${f0.flow_id}`, { next_step_id: 'binary_sensor' });
@@ -51,6 +53,8 @@ test('the next test finds everything as it was', async () => {
   check('isolation: a helper it made is gone', !(await ha.ws({ type: 'input_boolean/list' })).some((h) => h.name === 'Leak switch'));
   check('isolation: a scene it made is gone', !states.some((s) => s.attributes && s.attributes.id === 'fbleakscene'));
   check('isolation: a template helper it made through its setup is gone', !(await ha.ws({ type: 'config_entries/get', domain: 'template' })).some((e) => e.title === 'Leak busy'));
+  const lang = ((await ha.ws({ type: 'frontend/get_user_data', key: 'language' })) || {}).value;
+  check('isolation: the language it set is put back', ((lang && lang.language) || 'en') === 'en', lang);
   const reg = await regOf();
   check('isolation: an entity it renamed has its name and icon back', reg.name === before.reg.name && reg.icon === before.reg.icon, { was: before.reg, now: reg });
   const ids = (await ha.ws({ type: 'config/entity_registry/list' })).map((e) => e.entity_id);

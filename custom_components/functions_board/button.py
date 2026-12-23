@@ -25,8 +25,7 @@ class GoBackButton(FunctionEntity, ButtonEntity):
 
     @property
     def available(self) -> bool:
-        # (rc5, A5) and only where it can be done: going back makes a version active, which is Full manager's
-        return self.view is not None and bool(self.view.prev) and self.view.mode == "full"
+        return self.view is not None and bool(self.view.prev)
 
     async def async_press(self) -> None:
         await self.hub.go_back(self.label, self._context)

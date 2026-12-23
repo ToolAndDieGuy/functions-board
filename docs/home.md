@@ -67,7 +67,7 @@ Each row says what it is and what it's wired to:
   too, so the function arrives whole.
 
 Adding puts the function's label on it (and files it under the function's category if it has none), as one **Undo**
-step. Organize only is enough. Nothing else about the automation changes.
+step. Nothing else about the automation changes.
 
 More than ten are the first ten and **Show all N**. On a narrow board the list is one row until you open it.
 **Sort them into functions** opens [Import](import.md) for making functions of many at once.

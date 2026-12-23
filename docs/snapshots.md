@@ -26,7 +26,7 @@ Almost everything the board does is a step:
 - Pause, Resume and turning an automation off or on;
 - Replace; making a version active; putting a snapshot back;
 - deleting automations, scripts, scenes and helpers;
-- **saves made in Home Assistant's editor** opened from the board (Full manager): one step per editor session,
+- **saves made in Home Assistant's editor** opened from the board: one step per editor session,
   wherever the editor is ([Editing in Home Assistant's editor](building.md#editing-in-home-assistants-editor)).
 
 What isn't a step: [tests](testing.md#tests) (they change your home for real, and are written to the logbook), deleting a
@@ -186,7 +186,7 @@ of each. Named snapshots are never pruned.
 
 ## Putting one back
 
-**What changed since…** on a snapshot (putting back needs Full manager) opens the snapshot at an address of its own (`/-/snapshots/<id>`; **Back** is the list
+**What changed since…** on a snapshot opens the snapshot at an address of its own (`/-/snapshots/<id>`; **Back** is the list
 again) and compares the snapshot with how things are now ("Comparing it with how things are now…")
 and says, in words:
 

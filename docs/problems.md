@@ -96,7 +96,7 @@ The problems list shows them in a section of their own, apart from the red and a
 ran ("Last ran 45 days ago", or "Has never run") and:
 
 - **Show** it on the board;
-- **Turn off** (Undo turns it back on). This works in either mode;
+- **Turn off** (Undo turns it back on);
 - **Dismiss** and **Ignore for good**, as for problems.
 
 Nothing here is broken; it may just not be needed. When an automation last ran is what Home Assistant keeps

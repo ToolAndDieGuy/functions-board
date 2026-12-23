@@ -85,11 +85,10 @@ export const buildersPart = {
     },
     // the Recipes menu: what it can build, then the gallery of every recipe
     _bldMenu(btn) {
-      const fullHint = this._full() ? '' : ' ' + T('full_manager_only_switch_it');
       this._menu(btn, [
-        { act: 'nb-new', icon: 'mdi:bell-plus-outline', text: T('nb_button'), title: T('nb_new_t') + fullHint },
-        { act: 'ar-new', data: { kind: 'auto_left_open' }, icon: 'mdi:door-open', text: T('ar_left_open'), title: T('ar_left_open_d') + fullHint },
-        { act: 'ar-new', data: { kind: 'auto_motion_light' }, icon: 'mdi:motion-sensor', text: T('ar_motion_light'), title: T('ar_motion_light_d') + fullHint },
+        { act: 'nb-new', icon: 'mdi:bell-plus-outline', text: T('nb_button'), title: T('nb_new_t') },
+        { act: 'ar-new', data: { kind: 'auto_left_open' }, icon: 'mdi:door-open', text: T('ar_left_open'), title: T('ar_left_open_d') },
+        { act: 'ar-new', data: { kind: 'auto_motion_light' }, icon: 'mdi:motion-sensor', text: T('ar_motion_light'), title: T('ar_motion_light_d') },
         { sep: true },
         { act: 'rcp-gallery', icon: 'mdi:book-open-variant', text: T('rcp_gallery_btn'), title: T('rcp_gallery_t') },
       ], T('rcp_h'));
@@ -117,7 +116,7 @@ export const buildersPart = {
         cls: 'rcpdlg', wide: true, icon: 'mdi:book-open-variant', title: T('rcp_gallery_h'), lead: T('rcp_gallery_lead'),
         body: `<div class="rcpbar">${seg({ act: 'rcp-cat', value: b.cat, label: T('rcp_cats_a'), options: cats })}
           <input name="rcpq" value="${esc(b.q)}" placeholder="${esc(T('rcp_search_ph'))}" aria-label="${esc(T('rcp_search_ph'))}"></div>
-        <div class="rcpgrid">${items.map((r) => `<button class="rcpcard" data-act="${r.act}" data-kind="${r.kind}"><div class="rcpctop"><ha-icon icon="${r.icon}"></ha-icon><b>${esc(r.title)}</b><span class="tsbadge">${esc(badgeLabel(r.badge))}</span></div><span>${esc(r.desc)}</span></button>`).join('') || `<div class="muted">${T('rcp_none')}</div>`}</div>`,
+        <div class="rcpgrid">${items.map((r) => `<button class="rcpcard" data-act="${r.act}" data-kind="${r.kind}"><div class="rcpctop"><ha-icon icon="${r.icon}"></ha-icon><b>${esc(r.title)}</b></div><span>${esc(r.desc)}</span><em class="tsbadge">${esc(badgeLabel(r.badge))}</em></button>`).join('') || `<div class="muted">${T('rcp_none')}</div>`}</div>`,
         foot: dialogFoot({ left: [btn({ kind: 'text', act: 'tw-open', icon: 'mdi:code-braces-box', text: T('tw_menu_btn') })], cancel: 'close' }),
       });
     },
@@ -139,7 +138,7 @@ export const buildersPart = {
     _bldShow() {
       const b = this._bld;
       if (!b || b.mode !== 'notify' || !this._data || this._data.ui.current !== b.label) return;
-      const s = b.spec, tg = this._bldTargets(), m = this._$.modal, full = this._full();
+      const s = b.spec, tg = this._bldTargets(), m = this._$.modal;
       b.targets = tg; b.sel = {}; b.kept = {};
       const ck = (name, value, on, text, more) => `<label class="chk"><input type="checkbox" name="${name}" value="${esc(value)}"${on ? ' checked' : ''}${more || ''}>${text}</label>`;
       const os = (p) => (p.os === 'ios' ? 'iOS' : 'Android');
@@ -173,7 +172,7 @@ export const buildersPart = {
         <div class="aval" role="alert"></div></div>`,
         foot: dialogFoot({
           left: (b.oid ? [btn({ kind: 'text', act: 'nb-ha', icon: 'mdi:open-in-new', text: T('nb_ha') })] : []).concat([btn({ kind: 'text', act: 'nb-try', icon: 'mdi:flask-outline', text: T('ver_try'), title: T('nb_try_t') })]),
-          primary: { act: 'nb-save', text: T('save'), disabled: !full }, reason: full ? '' : T('full_manager_only_switch_it'),
+          primary: { act: 'nb-save', text: T('save') },
         }),
       });
       this._bldMount();
@@ -293,7 +292,6 @@ export const buildersPart = {
       return id;
     },
     async _bldSave() {
-      if (!this._full()) return;
       this._bldRead();
       const b = this._bld, m = this._$.modal, val = m.querySelector('.aval'), goBtn = m.querySelector('[data-act="nb-save"]');
       const spec = cleanNotify(b.spec), why = this._bldWhy(spec, b.name, b.spec);
@@ -376,7 +374,7 @@ export const buildersPart = {
     _arShow() {
       const b = this._bld;
       if (!b || b.mode !== 'auto' || !this._data || this._data.ui.current !== b.label) return;
-      const s = b.spec, m = this._$.modal, full = this._full();
+      const s = b.spec, m = this._$.modal;
       b.sel = {}; b.kept = {};
       const mine = new Set(this._model ? this._model.nodes.keys() : []);
       const dc = (k) => { const st = this._hass.states[k]; return (st && st.attributes && st.attributes.device_class) || ''; };
@@ -432,7 +430,7 @@ export const buildersPart = {
         <div class="aval" role="alert"></div></div>`,
         foot: dialogFoot({
           left: (b.oid ? [btn({ kind: 'text', act: 'ar-ha', icon: 'mdi:open-in-new', text: T('ar_open_ha') })] : []).concat([btn({ kind: 'text', act: 'ar-try', icon: 'mdi:flask-outline', text: T('ver_try'), title: T('ar_try_t') })]),
-          primary: { act: 'ar-save', text: T('save'), disabled: !full }, reason: full ? '' : T('full_manager_only_switch_it'),
+          primary: { act: 'ar-save', text: T('save') },
         }),
       });
       if (b.kind === 'auto_left_open') this._bldMount();
@@ -512,7 +510,6 @@ export const buildersPart = {
       return null;
     },
     async _arSave() {
-      if (!this._full()) return;
       this._arRead();
       const b = this._bld, m = this._$.modal, val = m.querySelector('.aval'), goBtn = m.querySelector('[data-act="ar-save"]');
       const spec = cleanAutoRecipe(b.kind, b.spec), why = this._arWhy(b.kind, spec, b.name);
