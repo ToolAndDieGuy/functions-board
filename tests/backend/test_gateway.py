@@ -231,6 +231,21 @@ async def test_organize_only_allows_labels_and_switching_automations_and_nothing
     assert er.async_get(hass).async_get("automation.a_one").labels == {"other"}
 
 
+async def test_a_label_home_assistant_does_not_have_is_refused_by_the_gateway_itself(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """(rc24) Home Assistant before 2026.12 took any text as a label: its registries' own check is taken away here,
+    as on that release, and the gateway still refuses one that doesn't exist."""
+    gw, _ = await _home(hass, tmp_path, mode="full")
+    monkeypatch.setattr(er, "_validate_area_and_labels", lambda *a, **k: None, raising=False)
+    lr.async_get(hass).async_create("Garage")
+    assert await gw.relabel("entity", "automation.a_one", add={"garage"}) == {"garage"}
+    assert await _refused(gw.relabel("entity", "automation.a_one", add={"never_made"})) == "failed"
+    assert await _refused(gw.entity_update("automation.a_one", {"labels": ["garage", "never_made"]})) == "failed"
+    assert er.async_get(hass).async_get("automation.a_one").labels == {"garage"}
+    # one it has already, whose label is gone since, isn't in the way of a change to the rest
+    lr.async_get(hass).async_create("Other")
+    assert await gw.relabel("entity", "automation.a_one", add={"other"}) == {"garage", "other"}
+
+
 async def test_a_device_gets_and_loses_a_label(hass: HomeAssistant, tmp_path: Path) -> None:
     gw, _ = await _home(hass, tmp_path, mode="organise")
     entry = MockConfigEntry(domain="demo")

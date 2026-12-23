@@ -1121,7 +1121,8 @@ test('0.11.3 versions: a version is made active, never overwritten but by Save; 
   check('0.11.3 Save asks first, naming the version it replaces, and offers Save as copy instead', /Save over "Good"\?/.test(over) && /Save as copy/.test(over), over);
   await fbq(page, '.modal [data-act="ver-over-go"]').click();
   await until(() => el(page, (b) => b._$.modal.hidden || null), 8000);
-  R = await rows();
+  // (0.38.0rc24) the list is drawn again when the save's answer is in: later than the dialog going, under jitter
+  R = await until(async () => { const r = await rows(); return r[0] && r[0].id === good.id ? r : null; }, 8000).catch(() => rows());
   check('0.11.3 ... Good now holds the change and is active; the throwaway is untouched', R[0].id === good.id && R[0].on && (await snapOf(good.id)).alias === 'Garage: left open (better)' && (await snapOf(bad.id)).alias === 'Garage: left open (broken)', R);
   // unsaved changes, then make the throwaway active: they are saved first, by the integration, as an automatic save
   // (0.38.0: numbered and named for what it is saved before; nothing to tick, so nothing to forget)
@@ -9718,6 +9719,7 @@ test('0.37.1b2 Home counts problems once Home Assistant has finished starting, a
   const was = fake.config.state;
   fake.config.state = 'STARTING';
   await fake.push();
+  await until(() => el(page, (b) => (b._hass.config.state === 'STARTING') || null), 8000).catch(() => null);
   await el(page, async (b) => { b._probs.clear(); await b._scanProblems(); });
   const starting = await el(page, (b, l) => b._probs.get(l) || null, morning);
   check('0.37.1b2 while Home Assistant starts, no count is made (it counted what wasn\'t set up yet as errors)', starting === null, starting);
@@ -10997,6 +10999,7 @@ test('0.37.1b5 what reads what, for Home health and Where used: also what has a 
   // a template sensor from YAML with no unique id: a state, no registry entry; it reads an input_boolean
   await fake.setState('sensor.fb_yaml_t', '1', { friendly_name: 'Yaml t' });
   fake.sources['sensor.fb_yaml_t'] = { entities: ['input_boolean.fb_only_yaml'], domains: [], all: false, how: 'template' };
+  await holds(page, 'sensor.fb_yaml_t', '1');
   const n = fake.calls.length;
   const asked = await el(page, async (b) => { await b._usesRead({}); return true; });
   const sent = fake.calls.slice(n).filter((c) => c.type === 'functions_board/sources').flatMap((c) => c.msg.entity_ids || []);
@@ -11238,6 +11241,8 @@ test('0.37.1b6 a function deleted with its categories: Undo puts the label back 
   await fbq(page, '.modal [data-act="del-go"]').click();
   // (the categories go after the label)
   await until(() => (!labelNamed(fake, 'Side gate') && !catOf(fake, 'Side gate')[0]) || null, 8000);
+  // (0.38.0rc24) ... and the step is made when the last answer is in: Undo before it has nothing of this to take back
+  await stepNamed(page, /Delete/);
   const has = (id, l) => ((fake.entities.get(id) || {}).labels || []).includes(l);
   check('0.37.1b6 a function deleted with its categories: the label off everything, the category gone', ids.every((id) => !has(id, lid)) && !catOf(fake, 'Side gate')[0] && !(fake.areas.find((a) => a.area_id === 'kitchen').labels || []).includes(lid), null);
   await el(page, (b) => b._undo());
@@ -11264,6 +11269,8 @@ test('0.37.1b6 a function deleted, undone while the areas can\'t be read: Undo s
   await fbq(page, '.menu [data-act="fnm-del"]').click();
   await fbq(page, '.modal [data-act="del-go"]').click();
   await until(() => el(page, (b) => (b._$.modal.hidden && b._undoStack.length) || null), 10000);
+  // (0.38.0rc24) what the delete set off is over first: a registry event coming late read the areas and took the fault
+  await fake.idle(500);
   page.allowFail = [/area_registry\/list/];
   fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/area_registry/list', times: 1, code: 'unknown_error', message: 'Not now' }];
   await el(page, (b) => b._undo());
@@ -11534,20 +11541,25 @@ test('0.37.2 Template Studio: a save that ends after the studio was opened again
   fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
-  await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
-  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
-  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
-  await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
-  await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
-  await fbq(page, '.twdlg [data-act="tw-state"][data-st="on"]').click();
-  await fbq(page, '.twdlg [data-act="tw-missing"][data-m="unavailable"]').click();
-  await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio late save');
+  const fill = async (name) => {
+    await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+    await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
+    await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
+    await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
+    await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
+    await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
+    await fbq(page, '.twdlg [data-act="tw-state"][data-st="on"]').click();
+    await fbq(page, '.twdlg [data-act="tw-missing"][data-m="unavailable"]').click();
+    await fbq(page, '.twdlg input[name="tw_name"]').fill(name);
+  };
+  await fill('Studio late save');
   // the label's write held until released (as a slow Home Assistant would)
   let release;
   fake.gates = { 'config/entity_registry/update': new Promise((ok) => { release = ok; }) };
+  // (0.38.0rc24) this save's own write, not one the import made before it
+  const before = fake.calls.length;
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  await until(() => fake.calls.some((c) => c.kind === 'ws' && c.type === 'config/entity_registry/update') || null, 10000);
+  await until(() => fake.calls.slice(before).some((c) => c.kind === 'ws' && c.type === 'config/entity_registry/update') || null, 10000);
   const first = await el(page, (b) => b._tsw);
   await el(page, (b) => b._twOpen({ goal: 'logic' }));
   await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
@@ -11557,6 +11569,16 @@ test('0.37.2 Template Studio: a save that ends after the studio was opened again
   await fake.idle(800);
   const now = await el(page, (b) => ({ page: b._page && b._page.page, goal: b._tsw && b._tsw.goal, field: !!b._$.page.querySelector('.twdlg') }));
   const made = fake.labels && [...fake.entities.values()].find((e) => /studio_late_save/.test(e.entity_id));
+  // (0.38.0rc24) and a studio opened while the save was still at its first wait: the one saved is the one whose Save
+  // was pressed (read after that wait, the new studio was saved under its own name instead)
+  await fill('Studio first one');
+  const can = await until(() => el(page, (b) => !!b._twMade() || null), 5000).catch(() => null);
+  const nb = fake.calls.length;
+  await el(page, (b) => { const p1 = b._twSave(); b._twOpen({ goal: 'logic' }); b._tsw.name = 'Studio other one'; return p1.then(() => true, () => false); });
+  await until(() => el(page, (b) => (b._recs.size === 0) || null), 10000).catch(() => null);
+  await fake.idle(800);
+  const ids = [...fake.entities.keys()].filter((k) => /studio_(first|other)_one/.test(k));
+  check('0.38.0rc24 Template Studio: a studio opened while a save is at its first wait isn\'t the one saved; the one whose Save was pressed is', !!can && ids.length === 1 && /studio_first_one/.test(ids[0]), { can, ids, calls: fake.calls.slice(nb).map((c) => c.type).slice(0, 8) });
   check('0.37.2 Template Studio: a save that ends after the studio was opened again leaves the new one where it is (the helper made and labelled all the same)', now.page === 'studio' && now.goal === 'logic' && now.field && !!made && (made.labels || []).length > 0, { now, made: made && made.labels, first: !!first });
   await ctx.close();
 });
@@ -11666,12 +11688,14 @@ test('0.37.1 a third review: Replace of only the board\'s own layout is a step o
   await repScanned(page);
   await fbq(page, '.page [data-act="rep-apply"]').click({ timeout: 5000 }).catch(() => {});
   await until(() => el(page, (b, l) => ((b._layout(l).keep || []).includes('cover.garage_door_new') ? true : null), lid), 15000).catch(() => {});
-  const st = await el(page, (b) => ({ top: (b._undoStack[b._undoStack.length - 1] || {}).text, n: b._undoStack.length, btn: !!(b._$.toast.querySelector('button')) }));
+  // (0.38.0rc24) Replace's own message, not the import's still showing: it comes once the board is drawn again
+  await toastSaid(page, /Updated 1 item/);
+  const st = await el(page, (b) => ({ top: (b._undoStack[b._undoStack.length - 1] || {}).text, n: b._undoStack.length, btn: !!(b._$.toast.querySelector('button')), toast: b._$.toast.textContent }));
   check('0.37.1 a third review (02): Replace of only a layout is a step of its own on top (none was kept)', /Replace/.test(st.top || '') && st.btn, st);
   await el(page, (b) => { const x = b._$.toast.querySelector('button'); if (x) x.click(); });
   const back = await until(() => el(page, (b, l) => (!(b._layout(l).keep || []).includes('cover.garage_door_new') ? (b._layout(l).keep || []) : null), lid), 10000).catch(() => null);
   const left = await el(page, (b) => b._undoStack.map((s) => s.text));
-  check('0.37.1 a third review (02): ... the message\'s Undo takes back the Replace, and the unrelated change is untouched (it was undone instead)', !!back && back.includes('sensor.fb_lost_name') && !ran.includes('undo unrelated') && left[left.length - 1] === 'Unrelated', { back, ran, left });
+  check('0.37.1 a third review (02): ... the message\'s Undo takes back the Replace, and the unrelated change is untouched (it was undone instead)', !!back && back.includes('sensor.fb_lost_name') && !ran.includes('undo unrelated') && left[left.length - 1] === 'Unrelated', { back, ran, left, st, toast: await el(page, (b) => b._$.toast.textContent) });
   // a message's Undo bound to a step no longer on top does nothing, and says so
   const r2 = await el(page, async (b) => { const step = b._undoStack[b._undoStack.length - 1]; b._history({ label: null, text: 'Newer', undo: async () => { window.__fbRan('undo newer'); }, redo: async () => {} }); await b._undoThis(step); return { stack: b._undoStack.map((s) => s.text), toast: b._$.toast.textContent }; });
   check('0.37.1 a third review (02): ... a message\'s Undo for a step that isn\'t the last change undoes nothing, and says so', r2.stack.slice(-2).join() === 'Unrelated,Newer' && !ran.length && /isn't the last change/.test(r2.toast), r2);
@@ -12046,7 +12070,17 @@ test('0.38.0 Parked: a function\'s Problems lists what its active version doesn\
   await fbq(page, '.drawer .ppark [data-act="park-del"][data-id="script.fb_spare"]').click();
   const asking = await until(async () => { const r = await pkRows('.drawer .ppark'); return r[0] && r[0].acts.includes('park-del-go') ? r[0] : null; }, 5000).catch(() => null);
   check('0.38.0 Delete asks in the row first, saying a copy is kept; nothing is deleted yet', !!asking && /A copy is kept/.test(asking.sub) && fake.entities.has('script.fb_spare'), asking);
+  // (0.38.0rc24) said once the list is read again: said before, its Undo pressed while the list was still being read
+  // did nothing and said nothing. The list's read is held here, as a slow Home Assistant would
+  let listRead;
+  fake.gates = { 'functions_board/kept': new Promise((ok) => { listRead = ok; }) };
+  const nd = fake.calls.length;
   await fbq(page, '.drawer .ppark [data-act="park-del-go"]').click();
+  await until(() => fake.calls.slice(nd).some((c) => c.type === 'functions_board/kept') || null, 8000).catch(() => null);
+  await new Promise((r) => setTimeout(r, 400));
+  const early = await el(page, (b) => ({ busy: !!b._pk.busy, said: !b._$.toast.hidden && /was deleted/.test(b._$.toast.textContent) }));
+  check('0.38.0rc24 a parked piece deleted is said once the list is read again and its Undo can act, not while the section is still busy', !fake.entities.has('script.fb_spare') && early.busy && !early.said, early);
+  listRead(); fake.gates = {};
   const gone = await toastSaid(page, /Extra script was deleted\. A copy is kept/);
   check('0.38.0 ... then it is deleted from Home Assistant with a copy kept, and the section goes when nothing is parked', !!gone && !fake.entities.has('script.fb_spare') && (fake.kept || []).length === 1 && fake.kept[0].cause === 'park'
     && !(await fbq(page, '.drawer .ppark').count()), { gone, kept: (fake.kept || []).map((k) => k.entity_id) });
@@ -12215,6 +12249,7 @@ test('0.38.0 which automations a version says were on goes by who each is: one r
   await el(page, (b, l) => b._open(l, true), await el(page, (b) => b._data.ui.current));
   // the renamed one turned off: the toolbar goes by the version the function was saved as
   await fake.service('automation', 'turn_off', { entity_id: NEW });
+  await holds(page, NEW, 'off');
   const s = await until(() => el(page, (b) => { const x = b._onNow(); return x && x.ref && x.ref.on ? { state: x.state, toRef: x.toRef, added: x.added } : null; }), 15000).catch(() => null);
   check('0.38.0 an automation renamed since the version was saved is the version\'s own where it is now: it is what the toolbar offers to turn on again, nothing counts as added since, and what has its old entity id isn\'t asked about',
     !!s && s.state === 'partly' && JSON.stringify(s.toRef) === JSON.stringify({ on: [NEW], off: [] }) && s.added === 0, s);
@@ -12393,6 +12428,7 @@ test('0.38.0 a function deleted with its items, undone: each item made again fro
   await until(() => (!fake.autos[AID] && !catOf(fake, 'Side gate')[0]) || null, 10000).catch(() => null);
   const kept = (fake.kept || []).find((r) => r.entity_id === A);
   check('0.38.0 deleted by the integration, a copy kept first, its cause the function', !fake.autos[AID] && !!kept && kept.cause === 'function' && kept.label === lid, { kept, auto: !!fake.autos[AID] });
+  await stepNamed(page, /Delete/);
   await el(page, (b) => b._undo());
   await until(() => (fake.autos[AID] && labelNamed(fake, 'Side gate') && catOf(fake, 'Side gate')[0]) || null, 10000).catch(() => null);
   const lid2 = labelNamed(fake, 'Side gate'), cat2 = catOf(fake, 'Side gate')[0], e = fake.entities.get(A) || {};

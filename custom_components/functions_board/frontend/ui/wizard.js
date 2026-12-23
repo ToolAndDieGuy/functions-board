@@ -1963,10 +1963,12 @@ export const wizardPart = {
       this._clock.cancel('tw-run');
       tw.busy = true;
       this._twDraw();
+      // (0.38.0rc24) what is saved is read before the first wait: read after it, a studio opened meanwhile was the
+      // one saved (its helper, under its name), the one whose Save was pressed never
+      const helper = this._twHelper(made);
       await this._twPreviewStop(false, tw);
       if (this._twIsYaml(made)) { tw.busy = false; await this._twReloadFind(); return; }
       if (tw.dest === 'automation') { tw.busy = false; await this._twToAuto(); return; }
-      const helper = this._twHelper();
       const name = helper.flow.name, domain = helper.domain, wanted = helper.flow;
       const label = tw.fn || null;
       // (0.37.1, N29) made before the work, so whatever it wrote before something stopped it is still an undo step

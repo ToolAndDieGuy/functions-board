@@ -1675,5 +1675,11 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const unit = num.get('counter.n').state;
     await num.userSet('sensor.n', 'grouped');
     check('0.38.0rc21 "22 °C" is no number to a numeric trigger, and a trigger inside a group starts its automation', unit === '0' && num.get('counter.n').state === '1' && num.unfollowed.size === 0, { unit, now: num.get('counter.n').state });
+    // (0.38.0rc24, found on the oldest Home Assistant supported) before 2026.12 a running timer couldn't be changed
+    // to more than it was started with; from 2026.12 it can
+    const now = Date.parse('2026-11-17T12:00:00Z');
+    const tmr = { state: 'active', attributes: { duration: '0:02:00', remaining: '0:02:00', finishes_at: new Date(now + 90000).toISOString() } };
+    const ch = (ha, by) => !!lib.sbxRefuse('timer', 'change', tmr, { now, duration: by }, 'Timer', ha);
+    check('0.38.0rc24 a timer changed to more than it was started with is refused before 2026.12, and taken from 2026.12', ch('2026.11.1', '0:01:00') && !ch('2026.12.0', '0:01:00') && !ch('2026.11.1', '0:00:20'), [ch('2026.11.1', '0:01:00'), ch('2026.12.0', '0:01:00'), ch('2026.11.1', '0:00:20')]);
   }
 })();

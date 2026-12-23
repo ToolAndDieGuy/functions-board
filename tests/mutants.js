@@ -70,7 +70,8 @@ for (const m of list) {
     // mutant gets a fresh one. Until this, every real-Home Assistant mutant in the board's files passed unseen.
     r = spawnSync('sh', ['tests/run.sh', ...(realHA(m) ? (served(m) ? ['--ha'] : ['--ha', '--keep']) : []), '--only', `^${m.suite}$`], {
       cwd: root, encoding: 'utf8',
-      env: Object.assign({}, process.env, { FB_OUT: out, FB_RETRIES: '0', FB_ONLY: m.only || '', FB_QUARANTINE: path.join(work, 'none.json') }),
+      // (0.38.0rc24) a backend mutant that names one case by its plain name runs that case, not the whole suite
+      env: Object.assign({}, process.env, { FB_OUT: out, FB_RETRIES: '0', FB_ONLY: m.only || '', FB_QUARANTINE: path.join(work, 'none.json'), FB_PY_K: m.suite === 'backend' && /^[A-Za-z0-9_|]+$/.test(m.expect) ? m.expect.split('|').join(' or ') : '' }),
     });
   } finally { restore(); }
   const rep = path.join(out, m.suite + '.xml');

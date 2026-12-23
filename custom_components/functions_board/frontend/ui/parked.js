@@ -116,24 +116,29 @@ export const parkedPart = {
       if (pk.busy) return;
       pk.busy = id;
       this._parkedRedraw();
-      try { await run(); } catch (e) { this._toast(T('park_failed', { e: this._engWhy(e) })); }
+      // (0.38.0rc24) what was done is said once the list is read again and the section can act: said before, its
+      // Undo pressed while the list was still being read did nothing and said nothing (a slow Home Assistant)
+      let say = null;
+      try { say = await run(); } catch (e) { this._toast(T('park_failed', { e: this._engWhy(e) })); }
       // (the labels changed: the board hears the registry say so; what is parked and kept is read again here)
       await this._ha.quiet(this._parkedRead(true), 'what is parked is read again when it is next shown', null);
       pk.busy = null;
       pk.ask = null;
       this._parkedRedraw();
+      if (typeof say === 'function') say();
     },
     _parkedBack(fn, id) {
       return this._parkedDone(async () => {
         await this._w.engine('functions_board/parked_back', { label: fn, entity_id: id, client: this._client() });
-        this._toast(T('park_back_done', { name: this._nameOf(id), fn: this._fnName(fn) }));
+        const said = T('park_back_done', { name: this._nameOf(id), fn: this._fnName(fn) });
+        return () => this._toast(said);
       }, id);
     },
     _parkedDelete(fn, id) {
       const name = this._nameOf(id);
       return this._parkedDone(async () => {
         const r = await this._w.engine('functions_board/parked_delete', { label: fn, entity_id: id, client: this._client() });
-        this._toast(T('park_del_done', { name }), r && r.kept ? [{ text: T('undo'), fn: () => this._keptBack(r.kept, name) }] : []);
+        return () => this._toast(T('park_del_done', { name }), r && r.kept ? [{ text: T('undo'), fn: () => this._keptBack(r.kept, name) }] : []);
       }, id);
     },
     _keptBack(kid, known) {
@@ -149,7 +154,8 @@ export const parkedPart = {
         }
         const theirs = ((r && r.notes) || []).filter((x) => x.why === 'kept_theirs').flatMap((x) => x.fields || []);
         const words = { name: T('kept_f_name'), icon: T('kept_f_icon'), area_id: T('kept_f_area'), categories: T('kept_f_category') };
-        this._toast(!(r && r.ok) ? T('kept_back_part', { name, list: '' }) : (r.notes || []).some((x) => x.why === 'onoff_later') ? T('kept_back_later', { name }) : theirs.length ? T('kept_back_theirs', { name, list: theirs.map((f) => words[f] || f).join(', ') }) : T('kept_back_done', { name }));
+        const said = !(r && r.ok) ? T('kept_back_part', { name, list: '' }) : (r.notes || []).some((x) => x.why === 'onoff_later') ? T('kept_back_later', { name }) : theirs.length ? T('kept_back_theirs', { name, list: theirs.map((f) => words[f] || f).join(', ') }) : T('kept_back_done', { name });
+        return () => this._toast(said);
       }, kid);
     },
     // a kept copy's settings as a file (a helper set up through a form, to set it up again by hand)
@@ -166,7 +172,7 @@ export const parkedPart = {
       const k = (this._pk.kept || []).find((x) => x.id === kid), name = (k && (k.name || k.entity_id)) || '';
       return this._parkedDone(async () => {
         await this._ws({ type: 'functions_board/kept_drop', kept_id: kid, client: this._client() });
-        this._toast(T('kept_drop_done', { name }));
+        return () => this._toast(T('kept_drop_done', { name }));
       }, kid);
     },
     // ---- out of hand-written YAML, into Home Assistant's own storage. The board never edits YAML: it keeps a copy,
