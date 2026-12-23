@@ -101,9 +101,9 @@ test('privacy', async ({ browser }) => {
   await fbq(page, '.modal input[name="dreal"]').check();
   s1 = await st();
   check('ticking real names unticks anonymised (one or the other) and warns to look before posting', s1.real && !s1.anon && s1.go && s1.warn, s1);
-  await fbq(page, '.modal input[name="dreal"]').uncheck();
+  await fbq(page, '.modal input[name="danon"]').check();
   s1 = await st();
-  check('unticking it leaves no choice, and nothing can be made again', !s1.anon && !s1.real && !s1.go, s1);
+  check('ticking anonymised again takes real names off, and the warning with it', s1.anon && !s1.real && s1.go && !s1.warn, s1);
   const fetchFile = async (anon) => {
     await fbq(page, `.modal input[name="${anon ? 'danon' : 'dreal'}"]`).check();
     await fbq(page, '.modal input[name="dsnap"]').check();
