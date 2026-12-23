@@ -45,7 +45,7 @@ from homeassistant.helpers import (
 )
 
 from . import changes, engine, unfinished
-from .const import EXTRA_CHOICES, EXTRA_DELETE, EXTRA_LEAVE, EXTRA_PARK, HELPER_COLLECTIONS, PAUSE_KEYS
+from .const import EXTRA_CHOICES, EXTRA_DELETE, EXTRA_LEAVE, EXTRA_PARK, HELPER_COLLECTIONS, LAYOUT_ASIDE, PAUSE_KEYS
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import domain_of, identify, ids_named, live_id, names_id, platform_of
 from .kept import KeptItems
@@ -88,12 +88,12 @@ def item_kind(key: str, it: dict[str, Any]) -> str | None:
 
 
 def layout_key(layout: Any, keys: set[str] | None = None) -> str:
-    """A layout as versions compare it: everything but where it is scrolled to, which problems were dismissed, and
-    what is empty. keys: the boxes on the board now, when a board says which they are: a place or a builder's spec
+    """A layout as versions compare it: everything but where it is scrolled to, its areas, which problems were
+    dismissed, and what is empty. keys: the boxes on the board now, when a board says which they are: a place or a builder's spec
     left over from a box that is gone doesn't count then (with nobody to say, all of it counts: the worst that comes
     of that is one automatic save more)."""
     c = dict(layout) if isinstance(layout, dict) else {}
-    for k in ("view", "dismissed", "checks", *PAUSE_KEYS):
+    for k in (*LAYOUT_ASIDE, "dismissed", "checks", *PAUSE_KEYS):
         c.pop(k, None)
     if keys is not None:
         c["nodes"] = {k: v for k, v in (c.get("nodes") or {}).items() if k in keys or k.startswith("tool:")} if isinstance(c.get("nodes"), dict) else c.get("nodes")
@@ -111,7 +111,7 @@ def _layout_moved(was: Any, now: Any) -> bool:
 
     def rest(lay: dict[str, Any]) -> str:
         # (rc9: Pause is live state, not the layout a person reviewed)
-        return canon({**{k: v for k, v in lay.items() if k not in PAUSE_KEYS}, "nodes": None})
+        return canon({**{k: v for k, v in lay.items() if k not in (*LAYOUT_ASIDE, *PAUSE_KEYS)}, "nodes": None})
 
     nodes_now = now.get("nodes") or {}
     return rest(was) != rest(now) or any(canon(nodes_now.get(k)) != canon(p) for k, p in (was.get("nodes") or {}).items())
@@ -1603,12 +1603,12 @@ class Switch:
         if snap.get("layout"):
             layouts = (board.data or {}).get("layouts") or {}
             live = plain(layouts[label]) if isinstance(layouts.get(label), dict) else None
-            view = (live or {}).pop("view", None) if live else None
+            aside = {k: live[k] for k in LAYOUT_ASIDE if k in live} if live else {}
             if _layout_moved(plan["liveLayout"], live):
                 fail("layout_left", None)
             else:
                 # (a version from before rc9 may keep a pause in its layout: never taken from it)
-                board.set_layout(self.hass, label, {**{k: v for k, v in plain(snap["layout"]).items() if k not in PAUSE_KEYS}, "view": view}, by)
+                board.set_layout(self.hass, label, {**{k: v for k, v in plain(snap["layout"]).items() if k not in (*LAYOUT_ASIDE, *PAUSE_KEYS)}, **aside}, by)
         # is the function what the version is, now? Every piece it meant to put back is looked for by who it is and
         # read again; one that never came back, or isn't as the version has it, means it isn't active
         skip = {"yaml": plan["yaml"], "held": plan["held"], "lost": plan["lost"], "entry_gone": plan["entry_gone"], "value_left": plan["value_left"], "waits": waits}

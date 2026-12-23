@@ -1,8 +1,8 @@
-style {152098 chars, #d85065c2}
+style {153523 chars, #aaabd215}
 div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
-      button.lbtn data-act="go-home" title="Every function in this home, and what needs you first"
+      button.lbtn data-act="go-home" title="Every function in this home, and what's worth a look"
         ha-icon icon="mdi:home-outline"
         span.lbt | Home
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
@@ -36,17 +36,6 @@ div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
       input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
     div.fns
       div.fnrow
-        button.cur.fn data-fn="garage"
-          ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
-          span.fnt
-            span.fnn | Garage
-            span.fnc
-              span.nw | 3 automations ·
-              span.nw | 1 script ·
-              span.nw | 2 helpers
-        button.fnmore.ib data-act="fn-menu" data-label="garage" title="Edit, hide or delete Garage"
-          ha-icon icon="mdi:dots-vertical"
-      div.fnrow
         button.fn data-fn="furnace_filter"
           ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
           span.fnt
@@ -56,6 +45,17 @@ div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
               span.nw | 1 script ·
               span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="furnace_filter" title="Edit, hide or delete Furnace filter"
+          ha-icon icon="mdi:dots-vertical"
+      div.fnrow
+        button.cur.fn data-fn="garage"
+          ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
+          span.fnt
+            span.fnn | Garage
+            span.fnc
+              span.nw | 3 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
+        button.fnmore.ib data-act="fn-menu" data-label="garage" title="Edit, hide or delete Garage"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
         button.fn data-fn="morning"

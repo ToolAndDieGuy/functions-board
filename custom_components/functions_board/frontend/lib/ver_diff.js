@@ -396,7 +396,7 @@ export function diffSnapshots(fromSnap, toSnap, opts = {}) {
   // dismissed, the pause and what is empty aside; laid out to the right unless it says otherwise
   const stripView = (L) => {
     const c = Object.assign({}, L && typeof L === 'object' ? L : {});
-    ['view', 'dismissed', 'checks', 'paused', 'pausedIds', 'holds', 'holdTokens'].forEach((k) => delete c[k]);
+    ['view', 'area_id', 'dismissed', 'checks', 'paused', 'pausedIds', 'holds', 'holdTokens'].forEach((k) => delete c[k]);
     if (!c.dir) c.dir = 'right';
     Object.keys(c).forEach((k) => { if (c[k] == null || (typeof c[k] === 'object' && !Object.keys(c[k]).length)) delete c[k]; });
     return c;

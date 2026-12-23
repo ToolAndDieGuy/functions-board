@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Added
+
+- **Sort your functions on Home** ([docs](docs/home.md#the-order-they-are-in)): A to Z, problems, area, size,
+  recently ran or recently changed, from the **Sort** menu above them. **Custom order…** in it puts a handle on every
+  function to drag them into an order of your own, and **Save** keeps it: up to ten, each with a name, on every device
+  you use. The list in the left column follows.
+- **A function can have areas** ([docs](docs/home.md#a-functions-areas)), picked from Home Assistant's: **⋮ → Edit
+  name, icon, color, areas**. They are for sorting on Home, and move nothing in Home Assistant.
+
+### Changed
+
+- Home starts **A to Z**. What had a problem, a failed check or a pause went ahead of the rest before, and the rest
+  moved with every run, so no function kept its place. The tags are as they were, and **Problems, most first** is
+  in the menu.
+- Dragging a pinned value or a step in Edit scrolls the panel when it is held near the top or bottom.
+
 ### Fixed
 
 - **The sandbox takes an event in Home Assistant's order.** What listens for an event (or for a timer starting,

@@ -360,8 +360,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|boardsync|frames|drag|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|boardsync|frames|drag|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -6373,14 +6373,6 @@
   "expect": "a check that didn't pass is the tag over paused"
  },
  {
-  "name": "home: the oldest run first (0.37.0)",
-  "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "rank(a) - rank(b) || ran(b) - ran(a) ||",
-  "replace": "rank(a) - rank(b) || ran(a) - ran(b) ||",
-  "suite": "home",
-  "expect": "the order: broken, a failing check, paused"
- },
- {
   "name": "pages: the panel's own address opens the last function, not Home (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "        if (this._mode() === 'panel' && !want && this._data.functions.length) {",
@@ -6406,15 +6398,6 @@
   "suite": "board-regress",
   "only": "0.37.0 the board opens",
   "expect": "0.37.0 an address that names no page"
- },
- {
-  "name": "home: a paused function's card not sorted first (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "const cards = homeOrder(this._data.functions.map((lid) => this._homeCard(lid)).filter(Boolean));",
-  "replace": "const cards = this._data.functions.map((lid) => this._homeCard(lid)).filter(Boolean);",
-  "suite": "board-regress",
-  "only": "0.37.0 the board opens",
-  "expect": "a paused function.s card .*comes first"
  },
  {
   "name": "health counts: templates not read counted as none (0.37.0)",
@@ -6671,8 +6654,8 @@
  {
   "name": "Home: a narrow board shows only four cards (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "        + `<div class=\"hcards\">${cards.map(card).join('')}</div></section>`",
-  "replace": "        + `<div class=\"hcards\">${(this._compact ? cards.slice(0, 4) : cards).map(card).join('')}</div></section>`",
+  "find": "${g.cards.map(card).join('')}</div>`",
+  "replace": "${(this._compact ? g.cards.slice(0, 4) : g.cards).map(card).join('')}</div>`",
   "suite": "board-regress",
   "only": "0.37.0 Home: Not in any",
   "expect": "on a narrow board Home shows every function"
@@ -9211,16 +9194,16 @@
  {
   "name": "registry: a part offers what nobody uses (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/registry.js",
-  "find": "    offers: ['_captureMatch',",
-  "replace": "    offers: ['_aNobody', '_captureMatch',",
+  "find": "    offers: ['_areasOf', '_captureMatch',",
+  "replace": "    offers: ['_aNobody', '_areasOf', '_captureMatch',",
   "suite": "static",
   "expect": "everything a part offers is a method of its own that another part uses"
  },
  {
   "name": "registry: what a part offers out of order (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/registry.js",
-  "find": "    offers: ['_captureMatch', '_captured',",
-  "replace": "    offers: ['_captured', '_captureMatch',",
+  "find": "    offers: ['_areasOf', '_captureMatch', '_captured',",
+  "replace": "    offers: ['_areasOf', '_captured', '_captureMatch',",
   "suite": "static",
   "expect": "what a part offers is listed in order, each once"
  },
@@ -9406,14 +9389,6 @@
   "replace": "  if (c && ((c.off > 0 && c.autos > 0) || c.na > 0)) return null;",
   "suite": "home",
   "expect": "some automations off is the tag when nothing else is"
- },
- {
-  "name": "off: a card with automations off goes ahead of the rest (0.37.0)",
-  "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "return t && t !== 'off' ? HOME_TAGS.indexOf(t) : HOME_TAGS.length; };",
-  "replace": "return t ? HOME_TAGS.indexOf(t) : HOME_TAGS.length; };",
-  "suite": "home",
-  "expect": "automations off is a fact, not something pressing"
  },
  {
   "name": "off: the header's count isn't kept in step (0.37.0)",
@@ -9849,8 +9824,8 @@
  {
   "name": "rest: a step can be dropped into another list (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": ".filter((x) => !grp || x.dataset.drag === grp), clear",
-  "replace": ".filter(() => true), clear",
+  "find": ".filter((x) => !grp || x.dataset.drag === grp),",
+  "replace": ".filter(() => true),",
   "suite": "board-regress",
   "only": "0.37.0 Edit, the rest",
   "expect": "a step is dragged only among the steps of its own list"
@@ -15666,8 +15641,8 @@
  {
   "name": "rc9 R8-06: a version saves the pause with its layout (0.38.0rc9)",
   "file": "custom_components/functions_board/reader.py",
-  "find": "            for k in (\"view\", *PAUSE_KEYS):\n                layout.pop(k, None)",
-  "replace": "            for k in (\"view\",):\n                layout.pop(k, None)",
+  "find": "            for k in (*LAYOUT_ASIDE, *PAUSE_KEYS):\n                layout.pop(k, None)",
+  "replace": "            for k in LAYOUT_ASIDE:\n                layout.pop(k, None)",
   "suite": "backend",
   "expect": "test_a_version_saved_while_paused_brings_back_no_ones_hold"
  },
@@ -17622,5 +17597,240 @@
   "replace": "await this._turns(this.next.splice(0), 1);",
   "suite": "sandbox",
   "expect": "0.38.0rc25 ... the same of a run started by hand"
+ },
+ {
+  "name": "home order: 10 before 2 by name (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "undefined, { numeric: true, sensitivity: 'base' }) || String(a.label)",
+  "replace": "undefined, { sensitivity: 'base' }) || String(a.label)",
+  "suite": "home",
+  "expect": "A to Z whatever the case, 2 before 10"
+ },
+ {
+  "name": "home order: what is worth a look counts for nothing (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "down((c) => (c.probs ? c.probs.w : 0))(a, b) || ",
+  "replace": "",
+  "suite": "home",
+  "expect": "problems: most errors first"
+ },
+ {
+  "name": "home order: no area comes first (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "(x == null) - (y == null)",
+  "replace": "(y == null) - (x == null)",
+  "suite": "home",
+  "expect": "those with none last"
+ },
+ {
+  "name": "home order: the oldest run first (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  ran: down((c) => num(c.ran)),",
+  "replace": "  ran: (a, b) => num(a.ran) - num(b.ran),",
+  "suite": "home",
+  "expect": "recently ran: the newest run first"
+ },
+ {
+  "name": "home order: what an order doesn't have comes first (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "at.get(c.label) : Infinity",
+  "replace": "at.get(c.label) : -Infinity",
+  "suite": "home",
+  "expect": "an order of their own: as arranged"
+ },
+ {
+  "name": "home order: an eleventh is saved (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  if (i < 0 && v.orders.length >= ORDERS_MAX) return null;\n",
+  "replace": "",
+  "suite": "home",
+  "expect": "ten at most"
+ },
+ {
+  "name": "home order: deleting any order leaves the one showing (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "sort: view.sort === id ? 'name' : view.sort, orders: view.orders.filter",
+  "replace": "sort: 'name', orders: view.orders.filter",
+  "suite": "home",
+  "expect": "one deleted leaves A to Z when it was showing"
+ },
+ {
+  "name": "home order: a change made on what this page read, not on what is stored (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "const next = change(await this._homeStored());",
+  "replace": "const next = change(this.home);",
+  "suite": "boardsync",
+  "expect": "so does a choice made here"
+ },
+ {
+  "name": "home order: two changes at once lose one (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "_homeNext(run) { const p = (this._homeQ || Promise.resolve()).then(run);",
+  "replace": "_homeNext(run) { const p = Promise.resolve().then(run);",
+  "suite": "boardsync",
+  "expect": "two changes at once: both are kept"
+ },
+ {
+  "name": "home order: one that couldn't be kept stops the next (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "this._homeQ = p.catch(() => null); return p; }",
+  "replace": "this._homeQ = p; return p; }",
+  "suite": "boardsync",
+  "expect": "one that couldn't be written says so, and the next still goes"
+ },
+ {
+  "name": "home order: the column keeps the order the functions were made in (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/list.js",
+  "find": "this._fnOrder().map((lid) => {",
+  "replace": "this._data.functions.map((lid) => {",
+  "suite": "board-regress",
+  "only": "0.38.0 Home's order: the menu",
+  "expect": "Home starts A to Z, and the column beside it"
+ },
+ {
+  "name": "home order: a change heard isn't taken (0.38.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (d.what === 'changed') { if (d.label) {",
+  "replace": "if (d.what === 'changed') { if (!d.label) {",
+  "suite": "board-regress",
+  "only": "0.38.0 Home's order: the menu",
+  "expect": "a function changed while Home is open"
+ },
+ {
+  "name": "home order: an eleventh is refused without a word (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "      if (!kept) { this._toast(T('home_arr_full', { n: ORDERS_MAX })); return; }\n",
+  "replace": "      if (!kept) return;\n",
+  "suite": "board-regress",
+  "only": "0.38.0 Home's order: the menu",
+  "expect": "an eleventh isn't saved, says why"
+ },
+ {
+  "name": "home order: the arrow keys lose the handle (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "      if (g) { g.focus({ preventScroll: true }); g.scrollIntoView({ block: 'nearest' }); }\n",
+  "replace": "      if (g) this.shadowRoot.activeElement && this.shadowRoot.activeElement.blur();\n",
+  "suite": "board-regress",
+  "only": "0.38.0 Home's order: the menu",
+  "expect": "the arrow keys move it too"
+ },
+ {
+  "name": "home order: Cancel saves (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "'home-arr-x': () => { this._homeArrEnd(); },",
+  "replace": "'home-arr-x': () => this._homeArrSave(),",
+  "suite": "board-regress",
+  "only": "0.38.0 Home's order: the menu",
+  "expect": "Cancel leaves the order as it was"
+ },
+ {
+  "name": "home order: Change makes another (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "const id = a.id || 'o' + uid()",
+  "replace": "const id = 'o' + uid()",
+  "suite": "board-regress",
+  "only": "0.38.0 Home's order: the menu",
+  "expect": "Change writes over that order and no other"
+ },
+ {
+  "name": "drag: a drag is a click too (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/drag.js",
+  "find": "    grip.addEventListener('click', swallow, { capture: true, once: true });\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0 Home's order: the menu",
+  "expect": "the drag was no click"
+ },
+ {
+  "name": "drag: the page doesn't scroll under it (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/drag.js",
+  "find": "if (moved && by) {",
+  "replace": "if (moved && by && !by) {",
+  "suite": "board-regress",
+  "only": "0.38.0 Home's order on a phone",
+  "expect": "held near the bottom the page scrolls"
+ },
+ {
+  "name": "drag: a gap is nowhere (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/drag.js",
+  "find": "if (d <= near && d < far)",
+  "replace": "if (d <= 0 && d < far)",
+  "suite": "drag",
+  "expect": "near: a gap between two counts"
+ },
+ {
+  "name": "drag: across a grid the half above or below counts (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/drag.js",
+  "find": "after: across ? x > r.left + r.width / 2 : y > r.top + r.height / 2",
+  "replace": "after: y > r.top + r.height / 2",
+  "suite": "drag",
+  "expect": "across a grid: the side pointed at"
+ },
+ {
+  "name": "areas: giving a function its areas writes its label too (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "            if (Object.keys(after).some((k) => (after[k] || '') !== (before[k] || ''))) await rec",
+  "replace": "            await rec",
+  "suite": "board-regress",
+  "only": "0.38.0 a function's areas",
+  "expect": "nothing was written to Home Assistant"
+ },
+ {
+  "name": "areas: no Undo for them (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "undo: async () => put(was), redo: async () => put(to) });",
+  "replace": "undo: async () => {}, redo: async () => put(to) });",
+  "suite": "board-regress",
+  "only": "0.38.0 a function's areas",
+  "expect": "one Undo takes them off again"
+ },
+ {
+  "name": "areas: one Home Assistant no longer has is still shown (0.38.0)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": ".area_id || []).filter((a) => this._areaMap.has(a)); }",
+  "replace": ".area_id || []).slice(); }",
+  "suite": "board-regress",
+  "only": "0.38.0 a function's areas",
+  "expect": "an area Home Assistant no longer has"
+ },
+ {
+  "name": "areas: a version made active takes them off (0.38.0)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "            aside = {k: live[k] for k in LAYOUT_ASIDE if k in live} if live else {}",
+  "replace": "            aside = {k: live[k] for k in (\"view\",) if k in live} if live else {}",
+  "suite": "backend",
+  "expect": "test_made_active_everything_is_as_the_version_has_it"
+ },
+ {
+  "name": "areas: giving them is a change since the version (0.38.0)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "['view', 'area_id', 'dismissed',",
+  "replace": "['view', 'dismissed',",
+  "suite": "ver_diff",
+  "expect": "two layouts are the same to the board when they are to the integration"
+ },
+ {
+  "name": "changed: every look is a change (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if rec is not None and rec[\"print\"] == print_:\n            return\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_when_a_function_last_changed"
+ },
+ {
+  "name": "changed: what changed while it was off is missed (0.38.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        self._changed = await self._store.load(_clean_changed)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_when_a_function_last_changed"
+ },
+ {
+  "name": "release: a full release's own notes aren't used (0.38.0)",
+  "file": ".github/workflows/release.yml",
+  "find": "          own = f\"docs/releases/{v}.md\"\n",
+  "replace": "          own = \"\"\n",
+  "suite": "static",
+  "expect": "a full release has its own short notes"
  }
 ]

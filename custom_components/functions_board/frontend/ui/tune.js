@@ -1,4 +1,4 @@
-import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, SEC_KIND, section, seg, dtInput, dtValue, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneLine, tuneLineParts, tuneMain, tuneNorm, tuneOffered, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, tuneUnit, uid, sigMoved, tuneCarry } from '../lib/index.js';
+import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, dragPlace, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, SEC_KIND, section, seg, dtInput, dtValue, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneLine, tuneLineParts, tuneMain, tuneNorm, tuneOffered, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, tuneUnit, uid, sigMoved, tuneCarry } from '../lib/index.js';
 
 // how many of a part's values the function's Tune shows before any is pinned
 const TUNE_MAIN = 4;
@@ -847,28 +847,12 @@ export const tunePart = {
     _tuneDragStart(e, g) {
       // what's pinned in the function's panel among itself; a step among the steps of its own list
       const host = g.closest('[data-pin], [data-drag]'), grp = host && host.dataset.drag;
-      if (e.button || !host) return;
-      e.preventDefault();
-      const all = () => [...this._$.drawer.querySelectorAll(grp ? '.tune [data-drag]' : '.tune [data-pin]')].filter((x) => !grp || x.dataset.drag === grp), clear = () => all().forEach((x) => x.classList.remove('tdropa', 'tdropb'));
-      let over = null, after = false;
-      const move = (ev) => {
-        clear();
-        over = all().find((x) => { const r = x.getBoundingClientRect(); return x !== host && ev.clientY >= r.top && ev.clientY <= r.bottom; }) || null;
-        if (!over) return;
-        const r = over.getBoundingClientRect();
-        after = ev.clientY > r.top + r.height / 2;
-        over.classList.add(after ? 'tdropa' : 'tdropb');
-      };
-      const end = (ev) => {
-        ['pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => g.removeEventListener(n, i ? end : move));
-        host.classList.remove('tdrag'); clear();
-        if (!over || ev.type !== 'pointerup') return;
-        if (grp) this._tuneStepDrop(grp, +host.dataset.di, +over.dataset.di, after);
-        else this._tunePinDrop(host.dataset.pin, over.dataset.pin, after);
-      };
-      try { g.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that's gone: the drag ends at once */ }
-      host.classList.add('tdrag');
-      g.addEventListener('pointermove', move); g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+      if (!host) return;
+      dragPlace(e, g, {
+        host, all: () => [...this._$.drawer.querySelectorAll(grp ? '.tune [data-drag]' : '.tune [data-pin]')].filter((x) => !grp || x.dataset.drag === grp),
+        drop: (over, after) => { if (grp) this._tuneStepDrop(grp, +host.dataset.di, +over.dataset.di, after); else this._tunePinDrop(host.dataset.pin, over.dataset.pin, after); },
+        pane: this._$.drawer.querySelector('.tune'), frame: (fn) => this._clock.frame(null, fn),
+      });
     },
     // a step let go before or after another of its list: moved there in the unsaved changes (places change, so open
     // editors and values added for this visit are let go, as for the menu's Move up and Move down)

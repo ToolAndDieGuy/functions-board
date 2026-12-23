@@ -1,8 +1,8 @@
-style {152098 chars, #d85065c2}
+style {153523 chars, #aaabd215}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
-      button.lbtn data-act="go-home" title="Every function in this home, and what needs you first"
+      button.lbtn data-act="go-home" title="Every function in this home, and what's worth a look"
         ha-icon icon="mdi:home-outline"
         span.lbt | Home
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
@@ -36,17 +36,6 @@ div.board.m-panel.pc
       input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
     div.fns
       div.fnrow
-        button.cur.fn data-fn="garage"
-          ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
-          span.fnt
-            span.fnn | Garage
-            span.fnc
-              span.nw | 3 automations ·
-              span.nw | 1 script ·
-              span.nw | 2 helpers
-        button.fnmore.ib data-act="fn-menu" data-label="garage" title="Edit, hide or delete Garage"
-          ha-icon icon="mdi:dots-vertical"
-      div.fnrow
         button.fn data-fn="furnace_filter"
           ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
           span.fnt
@@ -56,6 +45,17 @@ div.board.m-panel.pc
               span.nw | 1 script ·
               span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="furnace_filter" title="Edit, hide or delete Furnace filter"
+          ha-icon icon="mdi:dots-vertical"
+      div.fnrow
+        button.cur.fn data-fn="garage"
+          ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
+          span.fnt
+            span.fnn | Garage
+            span.fnc
+              span.nw | 3 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
+        button.fnmore.ib data-act="fn-menu" data-label="garage" title="Edit, hide or delete Garage"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
         button.fn data-fn="morning"
@@ -418,26 +418,26 @@ Related, not in this function. Select it to add it."
       div.dbd
         label.fbfld
           span.fbl | Name
-          input name="name" placeholder="Bathroom heater filter" value="Garage" ·value="Garage"
+          input name="name" placeholder="Bathroom heater filter" value="Furnace filter" ·value="Furnace filter"
         label.fbfld
           span.fbl | Description
           input name="desc" placeholder="What this function does (optional)" value ·value=""
         div.row
           div.selbox data-sel="icon"
             label | Icon
-              input name="icon" value="mdi:garage-lock" ·value="mdi:garage-lock"
+              input name="icon" value="mdi:calendar-clock" ·value="mdi:calendar-clock"
           div.selbox data-sel="color"
             label | Color
-              select name="color" ·value="indigo"
+              select name="color" ·value="teal"
                 option value="red" | red
                 option value="pink" | pink
                 option value="purple" | purple
                 option value="deep-purple" | deep-purple
-                option selected value="indigo" | indigo
+                option value="indigo" | indigo
                 option value="blue" | blue
                 option value="light-blue" | light-blue
                 option value="cyan" | cyan
-                option value="teal" | teal
+                option selected value="teal" | teal
                 option value="green" | green
                 option value="light-green" | light-green
                 option value="lime" | lime
@@ -448,6 +448,17 @@ Related, not in this function. Select it to add it."
                 option value="brown" | brown
                 option value="grey" | grey
                 option value="blue-grey" | blue-grey
+        div.selbox data-sel="areas"
+          label | Areas
+            select name="areas" ·value=""
+              option value="bedroom" | Bedroom
+              option value="entry" | Entry
+              option value="garden" | Garden
+              option value="hall" | Hall
+              option value="kitchen" | Kitchen
+              option value="living_room" | Living Room
+              option value="workshop" | Workshop
+        p.muted.small | For sorting on Home. Nothing in Home Assistant is moved to these areas.
       footer.dft
         div.dftr
           button.fbb.fbb-text data-act="modal-cancel" type="button"

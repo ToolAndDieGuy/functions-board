@@ -5263,14 +5263,14 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   await fbq(page, '.page [data-act="hh-fn"]').click();
   check('0.25.0 ... its Problems open from there', await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'problems') || null), 5000).catch(() => false));
 
-  // (0.37.0) Home says it too: the garage's card first with its check to look at, and Home health's counts as ways in
+  // (0.37.0) Home says it too: the garage's card with its check to look at, and Home health's counts as ways in
   check('0.37.0 the run keeps how each function did, for its card on Home', await el(page, (b, l) => { const f = (b._data.ui.healthRun.fns || {})[l]; return !!f && f.failed === 1 && f.unsure === 0; }, garage));
   check('0.37.0 leaving the page for the function ended its look', await el(page, (b) => !b._hh && !b._page));
   await fbq(page, '.lnav [data-act="go-home"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home' && b._$.page.querySelector('.hlook')) || null), 5000);
-  const hm = await el(page, (b) => { const c = b._$.page.querySelector('.hcard'); return { first: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent, foot: c.querySelector('.hcf').textContent,
-    look: b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' '), tags: [...b._$.page.querySelectorAll('.hlook .hlk')].map((x) => [x.dataset.v, x.textContent]) }; });
-  check('0.37.0 Home: the function whose check failed is first, tagged (a failed check is one of its problems), its checks not called passed', /Garage/.test(hm.first) && hm.tag === '1 problem' && /saved checks?$/.test(hm.foot), hm);
+  const hm = await el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"]`); return { first: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent, foot: c.querySelector('.hcf').textContent,
+    look: b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' '), tags: [...b._$.page.querySelectorAll('.hlook .hlk')].map((x) => [x.dataset.v, x.textContent]) }; }, garage);
+  check('0.37.0 Home: the function whose check failed is tagged (a failed check is one of its problems), its checks not called passed', /Garage/.test(hm.first) && hm.tag === '1 problem' && /saved checks?$/.test(hm.foot), hm);
   check('0.37.0 the last run\'s time is said as a time of this year (it read milliseconds as seconds: the year 58924)', /Last checked/.test(hm.look) && !/\d{5}/.test(hm.look), hm.look);
   check('0.37.0 Home: Worth a look has Home health\'s counts from the look just made, each a way into its section, and the last run',
     hm.tags.some(([k, t]) => k === 'conf' && /^\d+ conflicts?$/.test(t)) && /1 function had a check fail/.test(hm.look) && !/counted once Home health has been opened/.test(hm.look), hm);
@@ -6772,7 +6772,7 @@ test('0.36.9 Labels: merging into a function\'s label leaves areas out, and the 
 
 // 0.36.11: one way to change things (lib/change.js). The arrow editor, the notification builder and deleting a function
 // each skipped a step Tune's save has: saving only over what was read, an id nothing has, an undo step for what was done.
-test('0.37.0 the board opens on Home: a card per function, what needs you first; addresses, Back and Forward', async ({ browser, fake }) => {
+test('0.37.0 the board opens on Home: a card per function, each with its tag; addresses, Back and Forward', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const at = () => page.evaluate(() => location.pathname);
@@ -6795,11 +6795,11 @@ test('0.37.0 the board opens on Home: a card per function, what needs you first;
   const look = await until(() => el(page, (b) => (b._hhSum && b._$.page.querySelector('.hlook .hlnote') && b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' ')) || null), 15000).catch(() => null);
   check('0.37.0 Home looks at the whole home by itself: Worth a look says as of when, and that templates and attributes wait for the page', !!look && /As of/.test(look) && /counted once Home health has been opened/.test(look) && /Open Home health/.test(look), look);
   check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSum.full === false && b._hhSum.n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
-  // what needs you first: a paused function goes ahead of the quiet ones, wearing its tag
+  // a paused function wears its tag, where the order it is in has it (0.38.0: nothing pressing goes ahead of the rest)
   const last = home.cards[home.cards.length - 1];
   await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); const auto = b._ents.find((e) => (e.labels || []).includes(lid) && e.entity_id.startsWith('automation.')).entity_id, isOn = b._isOn.bind(b), onOff = b._onOff.bind(b); b._isOn = (id) => id !== auto && isOn(id); b._onOff = (id) => (id === auto ? false : onOff(id)); b._pauses = { [lid]: { paused: true, holds: ['@person'], held_by: [], waiting: [auto], pending: [], members: [] } }; b._renderList(); }, last);
-  const first = await el(page, (b) => { const c = b._$.page.querySelector('.hcard'); return { name: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent }; });
-  check('0.37.0 a paused function\'s card (the board\'s Pause turned its automation off, and it still is) comes first, tagged Paused', first.name === last && first.tag === 'Paused', { first, last });
+  const first = await el(page, (b) => { const c = [...b._$.page.querySelectorAll('.hcard')].pop(); return { name: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent }; });
+  check('0.37.0 a paused function\'s card (the board\'s Pause turned its automation off, and it still is) is tagged Paused, and keeps its place', first.name === last && first.tag === 'Paused', { first, last });
   // a card opens its function, at its address; Back is Home again, Forward the function
   await fbq(page, `.page .hcard[data-fn="${garage}"]`).click();
   await until(() => el(page, (b, l) => (!b._page && b._model && b._model.label === l) || null, garage), 10000);
@@ -12692,4 +12692,177 @@ test('0.38.0rc25 Another language picked while the board is reading: it starts a
   }
   check('0.38.0rc25 another language: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
+});
+
+// 0.38.0: the functions on Home in the order the person chose. Until then what was broken, unsure or paused came first and
+// the rest moved with every run, so no function kept its place.
+test('0.38.0 Home\'s order: the menu, an order of their own arranged by hand, up to ten of them', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  const lids = fake.store.data.functions.slice(), nameOf = (l) => fake.labels.find((x) => x.label_id === l).name, byName = lids.slice().sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  // the one last by name changed last, and the first by name longest ago
+  fake.changed = Object.fromEntries(byName.map((l, i) => [l, Date.now() - (byName.length - i) * 864e5]));
+  const home = async () => {
+    await page.goto('http://fake.ha/functions');
+    await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting && b._page && b._$.page.querySelector('.hcard')); }, null, { timeout: 30000 });
+  };
+  const cards = () => el(page, (b) => [...b._$.page.querySelectorAll('.hcard')].map((c) => c.dataset.fn || c.dataset.key));
+  const column = () => el(page, (b) => [...b._$.list.querySelectorAll('.fn[data-fn]')].map((c) => c.dataset.fn));
+  const button = () => el(page, (b) => { const x = b._$.page.querySelector('[data-act="home-by"]'); return x ? x.textContent.trim() : null; });
+  const menu = async () => { await fbq(page, '.page [data-act="home-by"]').click(); await fbq(page, '.menu').waitFor(); return el(page, (b) => [...b._menuEl.querySelectorAll('.mi')].map((x) => x.textContent.trim() + (x.getAttribute('aria-checked') === 'true' ? ' *' : '') + (x.disabled ? ' -' : ''))); };
+  const pick = (v) => fbq(page, `.menu [data-act="home-by-set"][data-v="${v}"]`).click();
+  const kept = () => (fake.userData[Object.keys(fake.userData).find((k) => /_home$/.test(k))] || { orders: [] });
+  const same = (a, b) => a.join() === b.join();
+  await home();
+  check('0.38.0 Home starts A to Z, and the column beside it is in the same order', same(await cards(), byName) && same(await column(), byName) && (await button()) === 'Sort: A to Z', [await cards(), await button()]);
+  const items = await menu();
+  check('0.38.0 the menu: six ways to sort, the one showing checked, and Custom order… under them', items.join('|') === 'A to Z *|Problems, most first|Area|Size, biggest first|Recently ran|Recently changed|Custom order…', items);
+  await pick('changed');
+  const back = byName.slice().reverse();
+  check('0.38.0 Recently changed: the one changed last is first, each card saying when', same(await cards(), back) && (await button()) === 'Sort: Recently changed' && /^Changed 1 d ago/.test(await el(page, (b) => b._$.page.querySelector('.hcf').lastElementChild.textContent)), [await cards(), await el(page, (b) => b._$.page.querySelector('.hcf').textContent)]);
+  check('0.38.0 ... and the column follows', same(await column(), back), await column());
+  // one changes while the page is open
+  fake.changed[byName[0]] = Date.now();
+  await el(page, (b, l) => b._onShared({ what: 'changed', label: l, at: Date.now(), client: '' }), byName[0]);
+  check('0.38.0 a function changed while Home is open goes to the front by itself', (await cards())[0] === byName[0], await cards());
+  await until(() => (kept().sort === 'changed' ? true : null), 5000).catch(() => null);
+  await home();
+  check('0.38.0 the choice is there the next time the board opens', (await button()) === 'Sort: Recently changed', await button());
+
+  // Custom order…: the menu goes, every function has a handle, and there is a Save
+  await menu(); await pick('name');
+  await menu(); await fbq(page, '.menu [data-act="home-arr"]').click();
+  const arr = () => el(page, (b) => ({ menu: !!b._menuEl, grips: b._$.page.querySelectorAll('.harr .tgrip').length, open: b._$.page.querySelectorAll('.hcard[data-fn]').length, save: !!b._$.page.querySelector('[data-act="home-arr-save"]'), look: !!b._$.page.querySelector('.hlook'), name: (b._$.page.querySelector('.harrname') || {}).value }));
+  const a0 = await arr();
+  check('0.38.0 Custom order… puts the menu away and a handle on every function, with Save above them', !a0.menu && a0.grips === lids.length && a0.save && !a0.look && a0.name === 'Custom', a0);
+  check('0.38.0 ... from the order that was showing, and a click there opens no function', same(await cards(), byName) && a0.open === 0, a0);
+  const grip = (l) => fbq(page, `.harr .tgrip[data-fnl="${l}"]`);
+  const drag = async (l, over, far) => {
+    const g = await grip(l).boundingBox(), o = await fbq(page, `.harr[data-key="${over}"]`).boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
+    await page.mouse.move(g.x, g.y + 12, { steps: 2 });
+    await page.mouse.move(o.x + (far ? o.width - 8 : 8), o.y + (far ? o.height - 5 : 5), { steps: 4 });
+    const mark = await el(page, (b, k) => { const x = [...b._$.page.querySelectorAll('.harr')].find((y) => y.dataset.key === k); return x.classList.contains('tdropb') ? 'before' : x.classList.contains('tdropa') ? 'after' : ''; }, over);
+    await page.mouse.up();
+    return mark;
+  };
+  const [A, B, C] = byName;
+  const mark = await drag(C, A, false);
+  check('0.38.0 dragged by its handle, where it would land is marked, and let go it is there', mark === 'before' && same((await cards()).slice(0, 3), [C, A, B]), [mark, await cards()]);
+  // carried off and back to its own handle: it goes nowhere, and that isn't a click on the handle either
+  const own = await grip(C).boundingBox(), ox = own.x + own.width / 2, oy = own.y + own.height / 2, arranged = await cards();
+  await page.mouse.move(ox, oy); await page.mouse.down(); await page.mouse.move(ox - 40, oy, { steps: 3 }); await page.mouse.move(ox, oy, { steps: 3 }); await page.mouse.up();
+  check('0.38.0 ... the drag was no click: no menu opened', !(await el(page, (b) => !!b._menuEl)) && same(await cards(), arranged), await cards());
+  await grip(B).focus();
+  await page.keyboard.press('ArrowUp');
+  check('0.38.0 the arrow keys move it too, the focus stays on its handle, and where it is now is said', same((await cards()).slice(0, 3), [C, B, A]) && await el(page, (b, l) => b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.fnl === l && new RegExp(': 2 of ').test(b._$.page.querySelector('.harrbar [role="status"]').textContent), B), await cards());
+  await grip(C).click();
+  await fbq(page, '.menu [data-act="home-mv-to"][data-v="last"]').click();
+  check('0.38.0 a click on the handle offers the same without dragging', (await cards()).pop() === C && !(await el(page, (b) => !!b._menuEl)), await cards());
+  // the page is drawn again meanwhile: nothing is lost
+  await fbq(page, '.harrname').fill('Weekend');
+  await el(page, (b) => { b.shadowRoot.activeElement.blur(); b._renderList(); });
+  check('0.38.0 what is arranged and its name stay when the page is drawn again', (await arr()).name === 'Weekend' && (await cards()).pop() === C);
+  const mine = await cards();
+  await fbq(page, '[data-act="home-arr-save"]').click();
+  await until(async () => ((await button()) || null), 5000).catch(() => null);
+  check('0.38.0 Save: the handles go, and the menu reads the order\'s name', (await button()) === 'Sort: Weekend' && same(await cards(), mine) && same(await column(), mine) && (await arr()).grips === 0, [await button(), await cards()]);
+  await home();
+  check('0.38.0 ... and it is there the next time the board opens', (await button()) === 'Sort: Weekend' && same(await cards(), mine), [await button(), await cards()]);
+  // a second, given no other name, and one left with Cancel
+  const m2 = await menu();
+  check('0.38.0 the menu has the saved order checked, with Change and Delete for it', m2.slice(6).join('|') === 'Weekend *|Change “Weekend”…|Delete “Weekend”|New custom order…', m2);
+  await fbq(page, '.menu [data-act="home-arr"]:not([data-v])').click();
+  await fbq(page, '[data-act="home-arr-save"]').click();
+  await until(async () => ((await button()) || null), 5000).catch(() => null);
+  check('0.38.0 one given no other name reads Custom', (await button()) === 'Sort: Custom' && kept().orders.length === 2, [await button(), kept()]);
+  await menu(); await fbq(page, `.menu [data-act="home-arr"][data-v]`).click();
+  await drag(A, C, true);
+  await fbq(page, '[data-act="home-arr-x"]').click();
+  check('0.38.0 Cancel leaves the order as it was', (await button()) === 'Sort: Custom' && same(await cards(), mine) && kept().orders.length === 2, await cards());
+  await menu(); await fbq(page, '.menu [data-act="home-arr"][data-v]').click();
+  await grip(C).focus(); await page.keyboard.press('Home');
+  await fbq(page, '[data-act="home-arr-save"]').click();
+  await until(async () => ((await button()) || null), 5000).catch(() => null);
+  check('0.38.0 Change writes over that order and no other', (await cards())[0] === C && kept().orders.length === 2 && kept().orders[0].order.join() === mine.join(), kept());
+  // deleted, and brought back by the message's Undo
+  await menu(); await fbq(page, '.menu [data-act="home-arr-del"]').click();
+  await until(async () => ((await button()) === 'Sort: A to Z' || null), 5000).catch(() => null);
+  const gone = kept().orders.length;
+  await fbq(page, '.toast button', { hasText: 'Undo' }).click();
+  await until(async () => ((await button()) === 'Sort: Custom' || null), 5000).catch(() => null);
+  check('0.38.0 an order deleted leaves A to Z, and Undo brings it back', gone === 1 && (await button()) === 'Sort: Custom' && kept().orders.length === 2 && (await cards())[0] === C, [gone, await button(), kept()]);
+  // ten, some made on another device since this page was opened
+  await menu(); await fbq(page, '.menu [data-act="home-arr"]:not([data-v])').click();
+  const key = Object.keys(fake.userData).find((k) => /_home$/.test(k));
+  while (fake.userData[key].orders.length < 10) fake.userData[key].orders.push({ id: 'ox' + fake.userData[key].orders.length, name: 'Other ' + fake.userData[key].orders.length, order: [] });
+  await fbq(page, '[data-act="home-arr-save"]').click();
+  const said = await toastSaid(page, /10 custom orders are saved/).catch(() => null);
+  check('0.38.0 an eleventh isn\'t saved, says why, and what was arranged is still there', !!said && kept().orders.length === 10 && (await arr()).save, [said, kept().orders.length]);
+  await fbq(page, '[data-act="home-arr-x"]').click();
+  await home();
+  const full = await menu();
+  check('0.38.0 with ten saved, all are in the menu and no new one is offered', full.filter((x) => /^Other/.test(x)).length === 8 && / -$/.test(full[full.length - 1]) && /10 custom orders/.test(full[full.length - 1]), full);
+  await page.keyboard.press('Escape');
+  // a function made since is after the ones arranged
+  fake.labels.push({ label_id: 'aaa_new', name: 'Aaa new', icon: null, color: null, description: null, created_at: 1, modified_at: 1 });
+  fake.store.data.functions.push('aaa_new');
+  await home();
+  check('0.38.0 a function made since an order was arranged is at its end', (await button()) === 'Sort: Custom' && (await cards()).pop() === 'aaa_new', await cards());
+});
+
+test('0.38.0 Home\'s order on a phone: arranged by touch, the page scrolling under it', async ({ browser, fake }) => {
+  const { page } = await imported(browser, { mobile: true });
+  for (let i = 0; i < 24; i++) { fake.labels.push({ label_id: 'f' + i, name: 'F ' + i, icon: null, color: null, description: null, created_at: 1, modified_at: 1 }); fake.store.data.functions.push('f' + i); }
+  await page.goto('http://fake.ha/functions');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting && b._page && b._$.page.querySelector('.hcard')); }, null, { timeout: 30000 });
+  await fbq(page, '.page [data-act="home-by"]').click();
+  await fbq(page, '.menu [data-act="home-arr"]').click();
+  const g = await fbq(page, '.harr .tgrip[data-fnl="f0"]').boundingBox(), low = await el(page, (b) => { const r = b._$.page.getBoundingClientRect(); return r.bottom - 10; });
+  await page.mouse.move(g.x + 5, g.y + 5); await page.mouse.down(); await page.mouse.move(g.x, low, { steps: 3 });
+  const moved = await until(() => el(page, (b) => (b._$.page.scrollTop > 300 ? b._$.page.scrollTop : null)), 6000).catch(() => 0);
+  const bar = await el(page, (b) => { const p = b._$.page.getBoundingClientRect(), r = b._$.page.querySelector('[data-act="home-arr-save"]').getBoundingClientRect(); return r.top >= p.top && r.bottom <= p.bottom; });
+  check('0.38.0 held near the bottom the page scrolls, and Save stays in sight', moved > 300 && bar, { moved, bar });
+  await page.mouse.up();
+  const at = await el(page, (b) => [...b._$.page.querySelectorAll('.harr')].findIndex((x) => x.dataset.key === 'f0'));
+  check('0.38.0 ... and it lands where it was let go', at > 8, at);
+  check('0.38.0 ... nothing goes past the page\'s side', await el(page, (b) => b._$.page.scrollWidth <= b._$.page.clientWidth + 1));
+});
+
+test('0.38.0 a function\'s areas: given in Edit, sorted by on Home, and nothing of Home Assistant\'s changed', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  const lids = fake.store.data.functions.slice(), lid = lids[1], areas = await el(page, (b) => [...b._areaMap.values()].map((a) => [a.area_id, a.name]).sort((x, y) => x[1].localeCompare(y[1])));
+  const [[one, oneName], [two, twoName]] = areas;
+  await page.goto('http://fake.ha/functions');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting && b._page && b._$.page.querySelector('.hcard')); }, null, { timeout: 30000 });
+  await fbq(page, '.page [data-act="home-by"]').click(); await fbq(page, '.menu [data-v="area"]').click();
+  const groups = () => el(page, (b) => [...b._$.page.querySelectorAll('.hgrp')].map((g) => g.querySelector('h3').textContent + ':' + g.nextElementSibling.querySelectorAll('.hcard').length + (g.querySelector('.muted') ? ' how' : '')));
+  check('0.38.0 by area with none given: one group, saying how to give a function its areas', (await groups()).join() === 'No area:' + lids.length + ' how', await groups());
+  // Edit, from the function's menu
+  await el(page, (b, l) => b._$.list.querySelector(`.fnmore[data-label="${l}"]`).click(), lid);
+  await fbq(page, '.menu [data-act="fnm-edit"]').click();
+  await fbq(page, '.modal select[name="areas"]').selectOption([one, two]);
+  const before = fake.calls.length;
+  await fbq(page, '.modal [data-act="modal-save"]').click();
+  await until(async () => ((await groups()).length === 2 || null), 5000).catch(() => null);
+  const g1 = await groups();
+  check('0.38.0 given two areas, it is under the first, and the rest under No area', g1.join() === `${oneName}:1,No area:${lids.length - 1} how`, g1);
+  check('0.38.0 ... its card names the other', (await el(page, (b, l) => b._$.page.querySelector(`.hcard[data-fn="${l}"] .hcw`).textContent, lid)).startsWith(twoName));
+  check('0.38.0 ... and nothing was written to Home Assistant: the label, the device and the areas are as they were', !fake.calls.slice(before).some((c) => /registry\/(update|create)/.test(c.type)), fake.calls.slice(before).map((c) => c.type));
+  await until(() => ((fake.store.data.layouts[lid] || {}).area_id || null), 5000).catch(() => null);
+  check('0.38.0 they are kept with the function\'s layout, for every device', JSON.stringify(fake.store.data.layouts[lid].area_id) === JSON.stringify([one, two]), fake.store.data.layouts[lid]);
+  // (Undo goes to the function it is about, as for its name; Home again to see the order)
+  const areasNow = () => el(page, (b, l) => b._areasOf(l).join(), lid), backHome = () => fbq(page, '.lnav [data-act="go-home"]').click();
+  await el(page, (b) => b._undo());
+  await until(async () => ((await areasNow()) === '' || null), 5000).catch(() => null);
+  await backHome();
+  check('0.38.0 one Undo takes them off again', (await groups()).join() === 'No area:' + lids.length + ' how', await groups());
+  await el(page, (b) => b._redo());
+  await until(async () => ((await areasNow()) !== '' || null), 5000).catch(() => null);
+  await backHome();
+  check('0.38.0 ... and Redo gives them back', (await groups()).join() === g1.join(), await groups());
+  // an area deleted in Home Assistant: the function is under its other one
+  const left = await el(page, (b, [a, l]) => { b._areaMap.delete(a); return b._areasOf(l); }, [one, lid]);
+  check('0.38.0 an area Home Assistant no longer has isn\'t one of its areas', left.join() === two, left);
+  await el(page, (b) => b._renderList());
+  check('0.38.0 an area Home Assistant no longer has isn\'t shown', (await groups())[0] === `${twoName}:1`, await groups());
 });

@@ -1,8 +1,8 @@
-style {152098 chars, #d85065c2}
+style {153523 chars, #aaabd215}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
-      button.lbtn data-act="go-home" title="Every function in this home, and what needs you first"
+      button.lbtn data-act="go-home" title="Every function in this home, and what's worth a look"
         ha-icon icon="mdi:home-outline"
         span.lbt | Home
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
@@ -36,17 +36,6 @@ div.board.m-panel.pc
       input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
     div.fns
       div.fnrow
-        button.cur.fn data-fn="garage"
-          ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
-          span.fnt
-            span.fnn | Garage
-            span.fnc
-              span.nw | 3 automations ·
-              span.nw | 1 script ·
-              span.nw | 2 helpers
-        button.fnmore.ib data-act="fn-menu" data-label="garage" title="Edit, hide or delete Garage"
-          ha-icon icon="mdi:dots-vertical"
-      div.fnrow
         button.fn data-fn="furnace_filter"
           ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
           span.fnt
@@ -56,6 +45,17 @@ div.board.m-panel.pc
               span.nw | 1 script ·
               span.nw | 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="furnace_filter" title="Edit, hide or delete Furnace filter"
+          ha-icon icon="mdi:dots-vertical"
+      div.fnrow
+        button.cur.fn data-fn="garage"
+          ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
+          span.fnt
+            span.fnn | Garage
+            span.fnc
+              span.nw | 3 automations ·
+              span.nw | 1 script ·
+              span.nw | 2 helpers
+        button.fnmore.ib data-act="fn-menu" data-label="garage" title="Edit, hide or delete Garage"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
         button.fn data-fn="morning"
@@ -406,17 +406,17 @@ Related, not in this function. Select it to add it."
         button data-act="toast-act" data-i="0" | Undo
   div.modal hidden
   div.menu role="menu" style="max-height: #; top: #; left: #;"
-    div.mtitle | Garage
-    button.mi data-act="fnm-edit" data-label="garage" role="menuitem"
+    div.mtitle | Furnace filter
+    button.mi data-act="fnm-edit" data-label="furnace_filter" role="menuitem"
       ha-icon icon="mdi:pencil-outline"
-      span | Edit name, icon, color
-    button.mi data-act="fnm-hide" data-label="garage" role="menuitem" title="The label, everything in it and the layout stay; you can bring it back"
+      span | Edit name, icon, color, areas
+    button.mi data-act="fnm-hide" data-label="furnace_filter" role="menuitem" title="The label, everything in it and the layout stay; you can bring it back"
       ha-icon icon="mdi:eye-off-outline"
       span | Hide from board
     div.msep role="separator"
-    button.mi data-act="fnm-del" data-label="garage" role="menuitem" title="Deletes the label and the layout; the items stay"
+    button.mi data-act="fnm-del" data-label="furnace_filter" role="menuitem" title="Deletes the label and the layout; the items stay"
       ha-icon icon="mdi:label-off-outline"
       span | Delete function…
-    button.mi data-act="fnm-delall" data-label="garage" role="menuitem" title="Also deletes its automations, scripts and helpers"
+    button.mi data-act="fnm-delall" data-label="furnace_filter" role="menuitem" title="Also deletes its automations, scripts and helpers"
       ha-icon icon="mdi:delete-outline"
       span | Delete function and its items…

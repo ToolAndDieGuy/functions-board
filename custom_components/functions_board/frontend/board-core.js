@@ -416,13 +416,15 @@ export class FunctionsBoard extends HTMLElement {
       // (0.38.0rc25) the integration turned off (or on again) while this page is open: it changes nothing meanwhile
       if (d.what === 'set_up') { this._setUp = !!d.on; return; }
       if (d.client && d.client === this._client()) return;
-      if (!['versions', 'nodered', 'tplwatch', 'pause'].includes(d.what)) this._snaps.heard();
+      if (!['versions', 'nodered', 'tplwatch', 'pause', 'changed'].includes(d.what)) this._snaps.heard();
       // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
       if (d.what === 'versions') { if (this._dw.state && this._dw.state.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
       // (0.38.0) the integration's engine: something parked, put back or kept (the lists that show them are read
       // again), a version made active somewhere else (by another board, or by Home Assistant itself: everything
       // held of the function is read again)
       if (d.what === 'parking' || d.what === 'kept') { this._parkedHeard(d); return; }
+      // (0.38.0) when a function last changed, for Home's order by it
+      if (d.what === 'changed') { if (d.label) { this._sync.changed = Object.assign({}, this._sync.changed, { [d.label]: d.at }); this._renderList(); } return; }
       // (a switch parks and puts back without a notice for each piece: what is parked is read again after it, on the
       // board that asked too)
       // (0.38.0rc11) a function paused, resumed, or what waits for its Resume: by this board, another, or Home Assistant

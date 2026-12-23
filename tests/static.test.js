@@ -894,6 +894,21 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('release.yml: by hand, from main or a branch, only a commit Validate passed on, and from main only its tip', /gh run list --workflow validate\.yml --commit "\$\(git rev-parse HEAD\)"/.test(block) && /select\(\.conclusion == "success"\)/.test(block) && /refs\/heads\/main" \] && \[ "\$\(git rev-parse origin\/main\)" != "\$\(git rev-parse HEAD\)" \]/.test(block), block);
 }
 
+// (0.38.0) a full release has short notes of its own, for the update Home Assistant offers; release.yml takes them
+{
+  const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'custom_components', 'functions_board', 'manifest.json'), 'utf8')).version, dir = path.join(ROOT, 'docs', 'releases');
+  const bad = [];
+  if (/^[\d.]+$/.test(v) && !fs.existsSync(path.join(dir, v + '.md'))) bad.push('no docs/releases/' + v + '.md');
+  for (const f of fs.readdirSync(dir)) {
+    const s = fs.readFileSync(path.join(dir, f), 'utf8'), ver = f.replace(/\.md$/, ''), last = s.trim().split('\n').pop();
+    if (s.length > 4000) bad.push(f + ': too long (' + s.length + ')');
+    if (!last.includes(`/blob/v${ver}/CHANGELOG.md`)) bad.push(f + ': its last line isn\'t the link to everything');
+    // (shown outside the project: a link must be a whole address, at this version)
+    for (const m of s.matchAll(/\]\(([^)]*)\)/g)) if (!m[1].startsWith(`https://github.com/ToolAndDieGuy/functions-board/blob/v${ver}/`) || !fs.existsSync(path.join(ROOT, m[1].split(`/blob/v${ver}/`)[1].split('#')[0]))) bad.push(f + ': ' + m[1]);
+  }
+  check('a full release has its own short notes, ending in the link to everything that changed', bad.length === 0 && /own = f"docs\/releases\/\{v\}\.md"/.test(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8')), bad);
+}
+
 // (0.37.1b3) the oldest Home Assistant HACS offers the board to is the oldest the weekly run tests (FB_HA_MIN), and the
 // docs say the same: HACS said 2026.11.0, which no run had ever tried
 {

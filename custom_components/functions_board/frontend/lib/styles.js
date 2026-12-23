@@ -160,6 +160,26 @@ button{font:inherit;color:inherit}
 .hcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--fb-s3)}
 .hcard{display:flex;flex-direction:column;gap:var(--fb-s2);padding:var(--fb-s4);text-align:left;font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:var(--fb-r2);cursor:pointer;min-width:0}
 .hcard:hover{border-color:var(--fb-edge)}
+.hsh .hfn{flex:1}
+.hgrp{display:flex;align-items:baseline;gap:var(--fb-s1) var(--fb-s3);flex-wrap:wrap;margin-top:var(--fb-s2)}
+.hgrp h3{margin:0;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
+.hgrp .muted{font-size:var(--fb-t-sm)}
+.harrbar{position:sticky;top:0;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;gap:var(--fb-s3);flex-wrap:wrap;padding:var(--fb-s3) var(--fb-s4);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:var(--fb-r2);box-shadow:var(--fb-pin-down)}
+.harrt{flex:1 1 260px;min-width:0}
+.harrt h2{margin:0;font-size:var(--fb-t-lg);font-weight:var(--fb-w-strong)}
+.harrt p{margin:var(--fb-s1) 0 0;font-size:var(--fb-t-sm)}
+.harrf{display:flex;align-items:flex-end;gap:var(--fb-s3);flex:0 1 auto;min-width:0}
+.harrf .fbfld{flex:1;min-width:0}
+.harrf input{width:100%;box-sizing:border-box}
+.harrb{display:flex;gap:var(--fb-s2)}
+.harr{flex-direction:row;align-items:center;padding:var(--fb-s2) var(--fb-s2) var(--fb-s2) var(--fb-s4);cursor:default}
+.harr .hcn{flex:1;min-width:0}
+.harr.tdrag{background:var(--secondary-background-color);border-style:dashed}
+.harrs .tdropb{box-shadow:-2px 0 0 var(--primary-color)}
+.harrs .tdropa{box-shadow:2px 0 0 var(--primary-color)}
+.harrs.one .tdropb{box-shadow:0 -2px 0 var(--primary-color)}
+.harrs.one .tdropa{box-shadow:0 2px 0 var(--primary-color)}
+.board.compact .harrf{flex-basis:100%}
 .hch{display:flex;align-items:center;gap:var(--fb-s2);min-width:0}
 .hch ha-icon{--mdc-icon-size:20px;flex:none}
 .hcn{flex:1;min-width:0;font-size:var(--fb-t-lg);font-weight:var(--fb-w-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
