@@ -45,6 +45,7 @@ async function runOne(sc) {
   }
   for (const id of Object.keys(sc.automations)) states['automation.' + id] = { state: 'on', attributes: {}, last_changed: new Date(start).toISOString() };
   const sb = new Sandbox({
+    haVersion: process.env.FB_HA_VERSION || null,
     states, items: Object.entries(sc.automations).map(([id, cfg]) => ({ id: 'automation.' + id, cfg })), now: start, tz,
     // the corpus has no templates but MQTT entities' own (mqttTpl): another one here is a mistake in the corpus
     tpl: async (t, vars, eng, opt) => (opt && opt.raw ? mqttTpl(t, vars) : { ok: false, err: 'no templates in the differential corpus: ' + t }),

@@ -266,6 +266,11 @@ class Reader:
     def _inputs(ent: Any) -> dict[str, Any] | None:
         """What a running automation or script made from a blueprint was made from (None: it isn't)."""
         got = getattr(ent, "raw_blueprint_inputs", None)
+        if got is None:
+            # (rc24, found by the weekly run on the oldest Home Assistant supported) before 2026.12 the entity keeps
+            # them under a name of its own: read nowhere, every function with a blueprint's piece couldn't be saved
+            # as a version there
+            got = getattr(ent, "_raw_blueprint_inputs", None) or getattr(ent, "_blueprint_inputs", None)
         if got is None and getattr(ent, "referenced_blueprint", None):
             raise Unread(f"{ent.entity_id} is made from a blueprint, and Home Assistant didn't say with what inputs")
         return got if isinstance(got, dict) else None

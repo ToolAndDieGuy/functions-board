@@ -288,7 +288,7 @@ export const sbxFeeds = (d) => (d.rule.kind === 'template' ? toList(d.reads) : d
 // what Home Assistant refuses (0.11.2, found by the differential test): the call is made, fails, and the run stops
 // there; cfg marks an error continue_on_error doesn't carry on from (Home Assistant only carries on from its own
 // errors, not from a value its schema refuses or a plain Python error)
-export function sbxRefuse(dom, svc, cur, d, name) {
+export function sbxRefuse(dom, svc, cur, d, name, ha) {
   if (!cur) return null;
   const A = cur.attributes || {}, num = (x) => { const n = parseFloat(x); return isFinite(n) ? n : null; }, v = num(d && d.value);
   if (dom === 'input_number' && svc === 'set_value' && v != null) {
@@ -300,6 +300,10 @@ export function sbxRefuse(dom, svc, cur, d, name) {
   if (dom === 'timer' && svc === 'change') {
     const rem = durMs(A.remaining), by = durMs(d && d.duration) || 0;
     if (cur.state !== 'active' || (rem && rem + by < 0)) return { text: T('sbx_timer_refused', { name }) };
+    // (rc24, found on the oldest Home Assistant supported) before 2026.12 a timer couldn't be changed to more than
+    // it was started with either
+    const left = A.finishes_at && d && d.now != null ? Date.parse(A.finishes_at) - d.now : null, run = durMs(A.duration);
+    if (!haAtLeast(ha, '2026.12') && rem && left != null && run != null && left + by > run) return { text: T('sbx_timer_refused', { name }) };
   }
   // a number entity (0.16.2): Home Assistant's number service refuses a value outside the entity's min and max with
   // a validation error, a Home Assistant error that continue_on_error does carry on from (the sandbox clamped it)
@@ -2454,7 +2458,7 @@ export class Sandbox {
     }
     if (dom === 'timer') {
       for (const id of ents) {
-        const no = sbxRefuse('timer', s, this.get(id) || { state: 'idle', attributes: {} }, data, this._name(id));
+        const no = sbxRefuse('timer', s, this.get(id) || { state: 'idle', attributes: {} }, Object.assign({ now: this.now }, data), this._name(id), this.o.haVersion);
         if (no) throw new Error(no.text);
         await this._timer(id, s, data, cid);
       }

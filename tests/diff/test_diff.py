@@ -45,7 +45,10 @@ def _load() -> dict:
         args = ["node", str(ROOT / "tests" / "diff" / "sandbox.js"), out]
         if os.environ.get("FB_DIFF_RANDOM"):
             args += ["--random", os.environ["FB_DIFF_RANDOM"], "--seed", os.environ.get("FB_DIFF_SEED", "1")]
-        subprocess.run(args, check=True, cwd=ROOT)
+        # (0.38.0rc24) the sandbox stands in for the Home Assistant it runs beside: this one
+        from homeassistant.const import __version__ as ha  # noqa: PLC0415
+
+        subprocess.run(args, check=True, cwd=ROOT, env={**os.environ, "FB_HA_VERSION": ha})
     with open(out, encoding="utf-8") as f:
         return json.load(f)
 
