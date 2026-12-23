@@ -1218,8 +1218,8 @@
  {
   "name": "sandbox: timers don't say they finished",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "remaining: '0:00:00', last_transition: 'finished' }, cid); await this.fireEvent('timer.finished', { entity_id: id }, cid); }), null,",
-  "replace": "remaining: '0:00:00' }, cid); await this.fireEvent('timer.finished', { entity_id: id }, cid); }), null,",
+  "find": "    const arm = (at) => this._at(at, () => this._task(async () => { await this.setState(id, 'idle', idle('finished'), cid);",
+  "replace": "    const arm = (at) => this._at(at, () => this._task(async () => { await this.setState(id, 'idle', { finishes_at: null, remaining: '0:00:00' }, cid);",
   "suite": "sandbox",
   "expect": "finished too"
  },
@@ -1443,8 +1443,8 @@
  {
   "name": "sandbox: a paused timer keeps what's left in words",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "await this.setState(id, 'paused', { remaining: hms(left),",
-  "replace": "await this.setState(id, 'paused', { remaining: fmtDur(Math.max(0, left)),",
+  "find": "await this.setState(id, 'paused', { remaining: hms(m.rem),",
+  "replace": "await this.setState(id, 'paused', { remaining: fmtDur(Math.max(0, m.rem)),",
   "suite": "sandbox",
   "expect": "a paused timer keeps"
  },
