@@ -1277,6 +1277,29 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.16.1 a run an outside event started changes something: what that starts runs at once, and the first run then goes on (z off last)', st(sb, 'input_boolean.z') === 'off', sb.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
   }
 
+  // ---- 0.38.0rc25 what an event starts comes a turn later (Home Assistant's event trigger hands it to the loop)
+  {
+    const T = (id) => ({ action: 'input_boolean.toggle', target: { entity_id: id } }), On = (id) => ({ action: 'input_boolean.turn_on', target: { entity_id: id } });
+    const ev = (event_type) => [{ trigger: 'event', event_type }], y = 'input_boolean.y';
+    const run = async (first, then, extra) => {
+      const sb = make({ [y]: S('off'), 'input_boolean.x': S('off'), 'timer.tm': S('idle', { duration: '0:00:25' }) }, Object.assign({ 'automation.a': { triggers: ev('go'), actions: first }, 'automation.b': then }, extra));
+      await sb.start(); await sb.userEvent('go'); await sb.advance(40000);
+      return st(sb, y);
+    };
+    const one = await run([{ event: 'go2' }, On(y), T(y)], { triggers: ev('go2'), actions: [On(y)] });
+    const waited = await run([{ delay: { seconds: 30 } }, { event: 'go2' }, On(y), T(y)], { triggers: ev('go2'), actions: [On(y)] });
+    const timer = await run([{ delay: { seconds: 30 } }, { action: 'timer.start', target: { entity_id: 'timer.tm' } }, On(y), T(y)], { triggers: ev('timer.started'), actions: [On(y)] });
+    check('0.38.0rc25 a run that fires an event, or starts a timer, goes on as far as it goes at once before what listens for it begins', one === 'on' && waited === 'on' && timer === 'on', { one, waited, timer });
+    // (a run started by hand, with no change and no round of timers in hand: waited for all the same)
+    const hand = make({ [y]: S('off') }, { 'automation.a': { triggers: ev('go'), actions: [{ event: 'go2' }, On(y), T(y)] }, 'automation.b': { triggers: ev('go2'), actions: [On(y)] } });
+    await hand.start(); await hand.userRun('automation.a'); await hand.settle();
+    check('0.38.0rc25 ... the same of a run started by hand', st(hand, y) === 'on', st(hand, y));
+    const two = await run([{ event: 'go2' }, On(y)], { triggers: ev('go'), actions: [T(y)] }, { 'automation.c': { triggers: ev('go2'), actions: [On(y)] } });
+    check('0.38.0rc25 ... and after everything else the event before it started', two === 'on', two);
+    const state = await run([On('input_boolean.x'), T(y)], { triggers: [{ trigger: 'state', entity_id: 'input_boolean.x', to: 'on' }], actions: [On(y)] });
+    check('0.38.0rc25 ... while what a state starts still begins at once', state === 'off', state);
+  }
+
   // ---- 0.30.1 (#128) the order Home Assistant's loop goes in: a branch that waited hands its end back through turns, a
   // queued run starts a turn after the one before it, and a change a run an MQTT message started makes is handed out at once
   {

@@ -10,6 +10,7 @@ from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHE
 from homeassistant.components.blueprint import models
 from homeassistant.core import callback
 from homeassistant.helpers import label_registry as lr
+from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import load_yaml
 
 from custom_components.functions_board import switching
@@ -128,6 +129,27 @@ async def test_tell_me_when_a_switch_fails(hass, tmp_path):
     await h.switch.save(h.label, "Spring")
     await settle(hass)
     assert len(told) == 1
+
+
+async def test_the_documentations_example_hears_every_failure(hass, tmp_path):
+    """0.38.0rc26: docs/home-assistant.md, Changes: two failures one after the other are two (it heard the first), and a
+    function's device renamed, or the entity back after a restart, is none."""
+    text = (Path(__file__).resolve().parents[2] / "docs" / "home-assistant.md").read_text()
+    cfg = yaml.safe_load(text.split("## Changes")[1].split("```yaml\n")[1].split("```")[0])
+    heard = []
+    hass.bus.async_listen("fb_told", heard.append)
+    assert await async_setup_component(hass, "automation", {"automation": [{**cfg, "id": "doc", "alias": "Doc", "actions": [{"event": "fb_told"}]}]})
+    said = lambda at, kind, **more: hass.states.async_set("event.porch_changes", at, {"event_type": kind, **more})  # noqa: E731
+    for args in (("unknown", None), ("t1", "switch_failed"), ("t2", "switch_failed")):
+        said(*args)
+        await settle(hass)
+    assert len(heard) == 2
+    said("t2", "switch_failed", friendly_name="Renamed")
+    hass.states.async_set("event.porch_changes", "unavailable")
+    said("t2", "switch_failed")
+    said("t3", "paused")
+    await settle(hass)
+    assert len(heard) == 2
 
 
 async def test_tell_me_when_something_goes_missing(hass, tmp_path, freezer):

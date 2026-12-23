@@ -13247,7 +13247,7 @@
   "find": "                labels = (set(entry.labels) | (add or set())) - (remove or set())",
   "replace": "                labels = set(add or set()) - (remove or set())",
   "suite": "backend",
-  "expect": "test_organize_only_allows"
+  "expect": "test_switching_automations_and_labels"
  },
  {
   "name": "gateway: a device's labels not written (0.38.0)",
@@ -13559,7 +13559,7 @@
   "find": "            if err.code in FATAL:\n                raise\n            failed.append({\"key\": key, \"name\": s[\"name\"], \"error\": str(err), \"unsure\": False, \"code\": err.code})",
   "replace": "            if False:\n                raise\n            failed.append({\"key\": key, \"name\": s[\"name\"], \"error\": str(err), \"unsure\": False, \"code\": err.code})",
   "suite": "backend",
-  "expect": "test_no_snapshot_or_not_allowed_stops_the_batch"
+  "expect": "test_what_refuses_every_write_stops_the_batch"
  },
  {
   "name": "engine: a config is saved naming a label's old id (0.38.0)",
@@ -15087,7 +15087,7 @@
   "find": "        if no is not None:\n            refused.append(str(no))",
   "replace": "        if False:\n            refused.append(str(no))",
   "suite": "backend",
-  "expect": "test_dry_run_mode"
+  "expect": "test_dry_run_says_what_the_switch_itself_would_refuse_for"
  },
  {
   "name": "rc3 C08: no room for the automatic save found only once the switch starts (0.38.0rc3)",
@@ -15404,14 +15404,6 @@
   "expect": "0.38.0rc5 a save under a name the function has is refused in the dialog"
  },
  {
-  "name": "actions: the pause action needs the entities turned on (0.38.0rc6)",
-  "file": "custom_components/functions_board/entities.py",
-  "find": "    if board.hub is not None:\n        board.hub.refresh()\n    held = board.pause",
-  "replace": "    board.hub.refresh()\n    held = board.pause",
-  "suite": "backend",
-  "expect": "test_pause_and_resume_with_the_entities_turned_off"
- },
- {
   "name": "actions: anyone signed in may go back (0.38.0rc6)",
   "file": "custom_components/functions_board/services.py",
   "find": "    await asker(hass, call.context)  # (who may, before anything is said of the function)\n",
@@ -15441,7 +15433,7 @@
   "find": "    return {\"done\": list(res[\"off\" if on else \"on\"]), \"held\": held, \"held_by\"",
   "replace": "    return {\"done\": list(res.get(\"off\") or []), \"held\": held, \"held_by\"",
   "suite": "backend",
-  "expect": "test_pause_and_resume_with_the_entities_turned_off"
+  "expect": "test_pause_and_resume_as_actions"
  },
  {
   "name": "entities: a snapshot's time read as milliseconds (0.38.0rc6)",
@@ -17614,5 +17606,21 @@
   "replace": "this.closed",
   "suite": "link",
   "expect": "L8 ... but whoever drops a subscription"
+ },
+ {
+  "name": "sandbox: what an event starts begins at once (0.38.0rc25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (this.round) { this.round.push(go); return; }\n    this.next.push(go);",
+  "replace": "    if (this.round || !this.round) { go(); return; }\n    this.next.push(go);",
+  "suite": "sandbox",
+  "expect": "0.38.0rc25 a run that fires an event, or starts a timer"
+ },
+ {
+  "name": "sandbox: a turn's own work isn't waited for before it (0.38.0rc25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "await this.settle(1); await this._turns(this.next.splice(0), 1);",
+  "replace": "await this._turns(this.next.splice(0), 1);",
+  "suite": "sandbox",
+  "expect": "0.38.0rc25 ... the same of a run started by hand"
  }
 ]

@@ -685,12 +685,12 @@ class BoardEntity(Entity):
 
 
 def hub_of(hass: HomeAssistant) -> Hub:
-    """The entities' hub (made when the config entry is set up with its entities on)."""
+    """The entities' hub (made when the config entry is set up)."""
     from . import DATA_KEY  # noqa: PLC0415 - avoids an import cycle
 
     hub = hass.data[DATA_KEY].hub
     if hub is None:
-        raise HomeAssistantError("Functions Board's entities are turned off")
+        raise HomeAssistantError("Functions Board isn't set up")
     return hub
 
 

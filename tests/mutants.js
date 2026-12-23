@@ -26,6 +26,12 @@ if (odd.length || (shard && !(shard[0] >= 1 && shard[0] <= shard[1]))) { console
 const R = process.env.FB_RESULTS || path.join(__dirname, '.results');
 const work = path.join(R, 'mutants'), keep = path.join(work, 'originals');
 fs.mkdirSync(keep, { recursive: true });
+// one run at a time: a second one put back the break the first was looking at, and the first then left its own in the code
+const lock = path.join(work, 'running');
+const other = (() => { try { const pid = Number(fs.readFileSync(lock, 'utf8')); process.kill(pid, 0); return pid; } catch (e) { return 0; } })();
+if (other) { console.error(`mutants.js: another run is going (process ${other}); wait for it, or stop it and what it runs`); process.exit(2); }
+fs.writeFileSync(lock, String(process.pid));
+process.on('exit', () => fs.rmSync(lock, { force: true }));
 const log = fs.openSync(path.join(R, 'mutants.log'), 'w');
 const say = (s) => { console.log(s); fs.writeSync(log, s + '\n'); };
 

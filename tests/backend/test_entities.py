@@ -74,8 +74,9 @@ def _heard(hass: HomeAssistant) -> list[tuple[str, dict[str, Any], Context]]:
     out: list[tuple[str, dict[str, Any], Context]] = []
 
     def hear(event) -> None:
-        new = event.data["new_state"]
-        if event.data["entity_id"] == "event.porch_changes" and new is not None and new.attributes.get("event_type"):
+        new, old = event.data["new_state"], event.data["old_state"]
+        # (its device renamed is a change of its attributes, not something said again: its state, when it was said, is)
+        if event.data["entity_id"] == "event.porch_changes" and new is not None and new.attributes.get("event_type") and (old is None or old.state != new.state):
             out.append((new.attributes["event_type"], dict(new.attributes), new.context))
 
     hass.bus.async_listen(EVENT_STATE_CHANGED, hear)

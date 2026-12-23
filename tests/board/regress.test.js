@@ -9563,6 +9563,8 @@ test('0.37.1 automations switched: the first half done and the second refused is
   await el(page, (b, id) => b._onDo('ver', { id, name: 'Winter' }), winter.id);
   const toast = await el(page, (b) => { const t = b.shadowRoot.querySelector('.toast:not([hidden])'); return t ? { text: t.textContent, undo: !!t.querySelector('[data-act="toast-act"]') } : null; });
   const st = (k) => el(page, (b, id) => b._hass.states[id].state, k);
+  // (Home Assistant's word that it is on may come after the answer)
+  await holds(page, a, 'on');
   check('0.37.1 turned on, then the turning off refused: what was turned on is on, the other as it was', (await st(a)) === 'on' && (await st(bb)) === 'on', [await st(a), await st(bb)]);
   check('0.37.1 ... it is an undo step (it had none: the step was recorded only when both had answered)', (await el(page, (b) => b._undoStack.length)) === before + 1);
   check('0.37.1 ... and said: how many switched, which didn\'t, with Undo', !!toast && /1 of 2 automations switched/.test(toast.text) && /Not switched: /.test(toast.text) && /Not now/.test(toast.text) && toast.undo, toast);

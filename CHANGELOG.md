@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **The sandbox takes an event in Home Assistant's order.** What listens for an event (or for a timer starting,
+  finishing or being cancelled) begins once the run that fired it has gone as far as it goes at once. The sandbox
+  began it straight away, so where two automations change the same thing in the same moment it could end the other way
+  round.
+- The documentation's example of being told when a version switch fails told only of the first of two failures in a row.
+
 ## 0.38.0rc25 (2026-12-23)
 
 ### Changed
