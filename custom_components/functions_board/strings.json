@@ -65,23 +65,11 @@
     },
     "switch": {
       "pause": {
-        "sections": {
-          "by_label": {
-            "name": "Without its entities",
-            "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
-          }
-        },
         "name": "Pause"
       }
     },
     "button": {
       "go_back": {
-        "sections": {
-          "by_label": {
-            "name": "Without its entities",
-            "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
-          }
-        },
         "name": "Go back"
       },
       "take_snapshot": {
@@ -226,6 +214,12 @@
       }
     },
     "pause": {
+      "sections": {
+        "by_label": {
+          "name": "Without its entities",
+          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
+        }
+      },
       "name": "Pause a function",
       "description": "Holds the function's automations off until every pause on it ends, as the board's Pause and the function's Pause switch do. Anyone signed in may, in either mode. Answers with what it turned off, what Pause holds now and who holds it.",
       "fields": {
@@ -260,6 +254,12 @@
       }
     },
     "go_back": {
+      "sections": {
+        "by_label": {
+          "name": "Without its entities",
+          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
+        }
+      },
       "name": "Go back to the version before",
       "description": "Makes active what the function was before its last switch, as its Go back button does: whole or refused, in Full manager, for an administrator or an automation.",
       "fields": {
