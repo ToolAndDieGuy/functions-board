@@ -445,7 +445,7 @@ def _engine(board: Any) -> dict[str, Any] | None:
     gw, sw = getattr(board, "gateway", None), getattr(board, "switch", None)
     if gw is None:
         return None
-    log = [{k: e[k] for k in ("at", "kind", "level", "ok", "error") if k in e} for e in list(gw.log)[-ENGINE_LOG_KEPT:]]
+    log = [{k: e[k] for k in ("at", "kind", "ok", "error") if k in e} for e in list(gw.log)[-ENGINE_LOG_KEPT:]]
     last = getattr(sw, "last", None) or {}
     switches = {
         label: {k: v for k, v in (("at", x.get("at")), ("ok", x.get("ok")), ("active", bool(x.get("active"))), ("onoff_only", bool(x.get("onoff_only"))), ("failed", x.get("failed"))) if v is not None}
@@ -473,7 +473,6 @@ async def async_build(
         "about": {
             "integration": str((await async_get_integration(hass, DOMAIN)).version),
             "home_assistant": HA_VERSION,
-            "mode": board.mode,
             "card": bool(board.extra_js),
             "made": datetime.now(UTC).isoformat(timespec="seconds"),
             "made_by": how,

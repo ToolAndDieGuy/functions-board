@@ -535,7 +535,7 @@ async def test_what_a_version_does_not_have_is_parked(hass: HomeAssistant, tmp_p
 async def test_a_function_renamed_has_its_parking_label_follow(hass: HomeAssistant, tmp_path: Path) -> None:
     """Renamed anywhere in Home Assistant, the parking label follows, while it still has the name the board gave it."""
     home = await make_home(hass, tmp_path)
-    entry = MockConfigEntry(domain="functions_board", title="Functions Board", data={}, options={"mode": "full"})
+    entry = MockConfigEntry(domain="functions_board", title="Functions Board", data={}, options={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     labels = lr.async_get(hass)
@@ -751,14 +751,12 @@ async def test_a_yaml_piece_is_moved_by_a_copy_the_person_taking_it_out_and_the_
     assert home.kept.list() == [] and conf.read_text() == plain_yaml
 
 
-async def test_the_mode_and_only_on_and_off(hass: HomeAssistant, tmp_path: Path) -> None:
-    """Organize only: nothing is written; which automations are on, as the version has them, may be asked for."""
+async def test_only_on_and_off(hass: HomeAssistant, tmp_path: Path) -> None:
+    """Which automations are on, as the version has them, and nothing written; nothing at all once it is deleted."""
     home = await make_home(hass, tmp_path)
     v = await home.switch.save(home.label, "First")
     await edit_auto(home, "a1", mode="restart")
     await home.gw.action("automation", "turn_off", {"entity_id": "automation.porch_off"})
-    home.board.mode = "organise"
-    assert (await _refused(home.switch.apply(home.label, v["id"]))).code == "not_allowed"
     res = await home.switch.apply(home.label, v["id"], onoff_only=True, attended=False)
     assert res["ok"] and res["onoff_only"] and res["on"] == ["automation.porch_off"] and hass.states.get("automation.porch_off").state == "on"
     assert auto_cfg(hass, "automation.porch_on")["mode"] == "restart" and not res["active"]
@@ -927,14 +925,10 @@ async def test_one_item_deleted_with_a_copy_and_made_again_by_undo(hass: HomeAss
     await hass.async_block_till_done()
     assert back["ok"] and back["entity_id"] == "input_number.minutes" and hass.states.get("input_number.minutes").state == "7.0"
     assert {k: v for k, v in home.reader.helper("input_number", back_id(home)).items() if k != "id"} == {k: v for k, v in minutes.items() if k != "id"}
-    # one set up in YAML can't be deleted here; Organize only can't delete
+    # one set up in YAML can't be deleted here
     with pytest.raises(Refused) as err:
         await home.switch.delete_item("automation.by_hand", cause="item")
     assert err.value.code == "invalid"
-    home.board.mode = "organise"
-    with pytest.raises(Refused) as err:
-        await home.switch.delete_item("script.chime", cause="item")
-    assert err.value.code == "not_allowed" and hass.states.get("script.chime") is not None
 
 
 def back_id(home) -> str:

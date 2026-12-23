@@ -33,7 +33,7 @@ async def test_the_engines_log_is_in_the_diagnostics_file_and_says_no_names(hass
     await _look(h)
     plain = await diagnostics.async_build(hass, anonymise=False)
     eng = plain["engine"]
-    assert eng["log"] and all(set(e) <= {"at", "kind", "level", "ok", "error"} for e in eng["log"])
+    assert eng["log"] and all(set(e) <= {"at", "kind", "ok", "error"} for e in eng["log"])
     assert any(e["kind"] == "automation.save" and e["ok"] for e in eng["log"]), [e["kind"] for e in eng["log"]]
     assert eng["switches"][h.label]["ok"] is True and eng["switches"][h.label]["active"] is True
     assert set(eng["switches"][h.label]) <= {"at", "ok", "active", "onoff_only", "failed"}

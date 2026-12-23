@@ -132,7 +132,7 @@ async def test_rules_the_sandbox_follows(hass: HomeAssistant, hass_ws_client) ->
 async def test_diagnostics_have_sizes_not_names(hass: HomeAssistant, hass_ws_client) -> None:
     """Home Assistant's own download: anonymised; the layout's shape, no labels or entity IDs (more in test_privacy)."""
     assert await async_setup_component(hass, "http", {})
-    entry = MockConfigEntry(domain="functions_board", title="Functions Board", data={}, options={"mode": "full"})
+    entry = MockConfigEntry(domain="functions_board", title="Functions Board", data={}, options={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     ws = await hass_ws_client(hass)
@@ -143,7 +143,7 @@ async def test_diagnostics_have_sizes_not_names(hass: HomeAssistant, hass_ws_cli
     from custom_components.functions_board.diagnostics import async_get_config_entry_diagnostics  # noqa: PLC0415
 
     diag = await async_get_config_entry_diagnostics(hass, entry)
-    assert diag["about"]["mode"] == "full" and diag["about"]["anonymised"] is True
+    assert "mode" not in diag["about"] and diag["about"]["anonymised"] is True
     assert diag["board"]["functions"] == ["label_1"]
     assert diag["board"]["layouts"] == {"label_1": {"nodes": {"light.e1": {"x": 0, "y": 0}}, "frames": [{"id": "f"}]}}
     assert "secret" not in str(diag)

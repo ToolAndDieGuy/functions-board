@@ -5,6 +5,7 @@ import asyncio
 from pathlib import Path
 
 import pytest
+import yaml
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er, label_registry as lr
 
@@ -88,10 +89,15 @@ async def test_a_version_is_found_by_id_or_name_and_must_be_one(hass, tmp_path):
         services.version_of(h.board, h.label, "winter")
 
 
-def test_the_actions_function_field_is_home_assistants_label_picker():
-    text = (Path(switching.__file__).parent / "services.yaml").read_text()
-    # (0.38.0rc23) folded away in each action's form, under the picker of the function's own entities
-    assert text.count("        function:\n          example: porch\n          selector:\n            label:\n") == 5  # (every action that takes a function)
+def test_the_actions_forms_pick_the_function_as_the_target():
+    """(0.38.0rc25) Its entities are always there, so the form asks for one of them (or its device) and nothing else;
+    `function` is still taken, from YAML and the blueprints."""
+    said = yaml.safe_load((Path(switching.__file__).parent / "services.yaml").read_text())
+    assert {n for n, x in said.items() if x.get("target")} == {"make_version_active", "save_version", "pause", "resume", "go_back"}
+    for schema in (services.MAKE_ACTIVE_SCHEMA, services.SAVE_SCHEMA, services.HOLD_SCHEMA, services.GO_BACK_SCHEMA):
+        assert "function" in {str(k) for k in schema.schema}
+    assert all("function" not in (x.get("fields") or {}) for x in said.values())
+
 
 
 # ---------- A2: a name is one version's in its function
@@ -240,44 +246,19 @@ async def test_all_on_is_never_said_with_one_unavailable(hass, tmp_path):
     assert hass.states.get(S).state == "unknown"  # (none of them known)
 
 
-# ---------- A5: what the mode can't do isn't offered
+# ---------- A5: its entities come back as a person left them
 
 
-async def test_organize_only_offers_no_version_to_choose_and_no_going_back(hass, tmp_path):
-    h = await _home(hass, tmp_path)
-    v = await h.switch.save(h.label, "Winter")
-    await edit_auto(h, "a1", mode="queued")
-    await h.switch.save(h.label, "Summer")
-    assert (await h.switch.apply(h.label, v["id"], attended=False))["ok"]
-    await _look(h)
-    assert hass.states.get(V).attributes["options"] == ["Winter", "Summer"] and hass.states.get(BACK).state != "unavailable"
-    hass.config_entries.async_update_entry(h.entry, options={**h.entry.options, "mode": "organise"})
-    await hass.async_block_till_done()
-    await _look(h)
-    sel = hass.states.get(V)
-    assert h.board.mode == "organise" and sel.state == "Winter" and sel.attributes["options"] == ["Winter"] and hass.states.get(BACK).state == "unavailable"
-    writes = len(h.gw.log)
-    with pytest.raises(HomeAssistantError):
-        await _call(hass, "select", "select_option", {"entity_id": V, "option": "Summer"})
-    assert len(h.gw.log) == writes and auto_cfg(hass, A).get("mode") is None
-    # Pause is Organize only's too
-    await _call(hass, "switch", "turn_on", {"entity_id": P})
-    assert hass.states.get(P).state == "on"
-    hass.config_entries.async_update_entry(h.entry, options={**h.entry.options, "mode": "full"})
-    await hass.async_block_till_done()
-    await _look(h)
-    assert hass.states.get(V).attributes["options"] == ["Winter", "Summer"] and hass.states.get(BACK).state != "unavailable"
-
-
-async def test_turning_the_entities_off_and_on_keeps_what_a_person_set_on_them(hass, tmp_path):
+async def test_turning_the_integration_off_and_on_keeps_what_a_person_set_on_them(hass, tmp_path):
     h = await _home(hass, tmp_path)
     old = h.reg.async_get(P)
     h.reg.async_update_entity(P, new_entity_id="switch.custom_hold", name="Vacation hold")
     h.reg.async_update_entity(S, disabled_by=er.RegistryEntryDisabler.USER)
     await hass.async_block_till_done()
-    for flag in (False, True):
-        hass.config_entries.async_update_entry(h.entry, options={**h.entry.options, "entities": flag})
-        await hass.async_block_till_done()
+    assert await hass.config_entries.async_unload(h.entry.entry_id)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_setup(h.entry.entry_id)
+    await hass.async_block_till_done()
     got = h.reg.async_get("switch.custom_hold")
     assert got is not None and (got.name, got.device_id, h.reg.async_get(S).disabled_by) == ("Vacation hold", old.device_id, er.RegistryEntryDisabler.USER)
 

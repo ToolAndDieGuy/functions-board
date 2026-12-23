@@ -525,7 +525,7 @@ class Pause:
         async def work() -> None:
             async with self.gw.lock():
                 try:
-                    self.gw.ready("organise")
+                    self.gw.ready()
                 except Refused:
                     return
                 loaded, self._loaded = self._loaded, []
@@ -704,7 +704,7 @@ class Pause:
     async def pause(self, label: str, *, hold: str | None = None, by: str = "", context: Context | None = None) -> dict[str, Any]:
         """Pause: the function gains a hold (always, with nothing on too), and what it holds is turned off.
         → {off, not, held_by, token}"""
-        self.gw.ready("organise")
+        self.gw.ready()
         self.check_hold(label, hold)
         token = self.take(label, hold, by)
         # (asked again while one was turned on by hand: a newer decision, so it is off like the rest)
@@ -719,7 +719,7 @@ class Pause:
         holds any more goes to what is wanted of it.
         → {on, not, waiting: wanted and unavailable, held_by: who still holds this function, released: [hold],
         elsewhere: {entity id: the other function whose pause still holds it}}"""
-        self.gw.ready("organise")
+        self.gw.ready()
         if hold is not None and (not hold or hold.startswith("@")):
             raise Refused("bad_hold", "A hold can't start with @: that is the board's own")
         members = self.members(label)
@@ -740,7 +740,7 @@ class Pause:
         for what nothing holds and waiting for the rest.
         → {on, off, failed, pending, waits: wanted on and held off, elsewhere: {entity id: function} of those held by
         another function, also_failed: others of the function that its pause let go of and that didn't switch, released: [[hold, token]], decided: {registry id: counter}, before: {registry id: on}}"""
-        self.gw.ready("organise")
+        self.gw.ready()
         released = self.release(label, None) if attended else []
         # what each was before: its want if it had one, else its switch (None: neither could be told)
         before = {rid: (self.want(rid) if self.want(rid) is not None else self.reader.is_on(eid)) for eid in ons if (rid := self._rid(eid)) is not None}
@@ -877,7 +877,7 @@ class Pause:
         """Take one of the board's choices back, or do it again: let go of the holds it took that are still that
         taking; take again the holds it let go; decide back each automation not decided again since. Then reconcile.
         Afterwards the record is its own inverse, so Redo is this again."""
-        self.gw.ready("organise")
+        self.gw.ready()
         op = self._ops.get(op_id)
         if op is None or op["undone"] is (direction == "undo"):
             raise Refused("not_found", "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago")

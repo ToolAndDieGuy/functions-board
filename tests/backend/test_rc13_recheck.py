@@ -7,9 +7,11 @@ from __future__ import annotations
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er, label_registry as lr, restore_state
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 import pytest
 
 from custom_components.functions_board import _load_pause, putback
+from custom_components.functions_board.const import SIGNAL_UPDATED
 from custom_components.functions_board.gateway import Refused
 
 from fb_home import edit_auto, soon, waiting
@@ -458,8 +460,13 @@ async def test_turned_off_it_changes_nothing(hass, tmp_path, hass_ws_client):
     h = await _home(hass, tmp_path)
     v = await h.switch.save(h.label, "Day")
     ws = await hass_ws_client(hass)
+    # (0.38.0rc25) an open board is told, and one opened now reads it: it shows, and changes nothing
+    told = []
+    async_dispatcher_connect(hass, SIGNAL_UPDATED, lambda msg: told.append(msg) if msg.get("what") == "set_up" else None)
+    assert (await _ask(ws, {"type": "functions_board/get"}))["result"]["set_up"] is True
     assert await hass.config_entries.async_unload(h.entry.entry_id)
     await hass.async_block_till_done()
+    assert [m["on"] for m in told] == [False] and (await _ask(ws, {"type": "functions_board/get"}))["result"]["set_up"] is False
     for svc, data in (("pause", {}), ("resume", {}), ("save_version", {"name": "x"}), ("make_version_active", {"version": v["id"]})):
         with pytest.raises(HomeAssistantError, match="turned off in Home Assistant"):
             await _call(hass, "functions_board", svc, {"function": h.label, **data})
@@ -467,10 +474,11 @@ async def test_turned_off_it_changes_nothing(hass, tmp_path, hass_ws_client):
         r = await _ask(ws, msg)
         assert not r["success"] and r["error"]["code"] == "not_set_up" and "turned off" in r["error"]["message"], r
     with pytest.raises(Refused, match="turned off"):
-        h.gw.ready("organise")
+        h.gw.ready()
     assert h.reader.is_on(A) and len(h.versions.list(h.label)) == 1
     assert (await _ask(ws, {"type": "functions_board/versions", "label": h.label}))["success"], "reading still answers"
     assert await hass.config_entries.async_setup(h.entry.entry_id)
     await hass.async_block_till_done()
+    assert [m["on"] for m in told] == [False, True]
     await _call(hass, "functions_board", "pause", {"function": h.label})
     assert not h.reader.is_on(A)

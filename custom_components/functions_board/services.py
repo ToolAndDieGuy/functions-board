@@ -1,12 +1,11 @@
 """Home Assistant's actions for the board (0.38.0, step 3): make a version active, save one, take a snapshot.
 
-They are there whether or not the entities are (the integration's options), for scripts and automations, and answer
-with what they did (a response). Administrators and automations may call them, as the entities' own versions of the
+They are for scripts and automations, and answer with what they did (a response). Administrators and automations may call them, as the entities' own versions of the
 same. Everything goes through the engine (switching.py) and the write gateway.
 
 `functions_board.make_version_active` takes a function and a version by name or id, what to do with what the version
 doesn't have (else the function's own setting: park, unless set otherwise on the board), only which automations are
-on (as the version has them, allowed in Organize only), and a dry run that answers what it would do and changes
+on (as the version has them), and a dry run that answers what it would do and changes
 nothing. A switch from here is whole or refused.
 """
 
@@ -332,7 +331,7 @@ def _which(hass: HomeAssistant, label: str) -> dict[str, Any]:
 
 
 async def _pause(call: ServiceCall) -> ServiceResponse:
-    """The board's Pause, as the Pause switch turned on (and with the entities turned off too)."""
+    """The board's Pause, as the Pause switch turned on."""
     board = _board(call.hass)
     label, _ = asked_function(call.hass, board, call.data)
     res = await pause_function(call.hass, board, label, True, call.context, call.data.get("hold"))

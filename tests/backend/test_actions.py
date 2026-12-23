@@ -21,15 +21,8 @@ def fast(monkeypatch):
     monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
 
 
-async def entities_off(hass, h):
-    hass.config_entries.async_update_entry(h.entry, options={**h.entry.options, "entities": False})
-    await hass.async_block_till_done()
-    assert h.board.hub is None and hass.states.get(P) is None
-
-
-async def test_pause_and_resume_with_the_entities_turned_off(hass, tmp_path):
+async def test_pause_and_resume_as_actions(hass, tmp_path):
     h = await _home(hass, tmp_path)
-    await entities_off(hass, h)
     for act in ("pause", "resume", "go_back"):
         assert hass.services.has_service(DOM, act)
     r = await _call(hass, DOM, "pause", {"function": "Porch"}, response=True)
@@ -63,9 +56,8 @@ async def test_the_pause_action_is_the_switchs_own_pause(hass, tmp_path):
     assert hass.states.get(P).state == "on" and hass.states.get("sensor.porch_status").state == "paused"
     await _call(hass, "switch", "turn_off", {"entity_id": P})
     assert h.reader.is_on(A) and h.reader.is_on(B)
-    # anyone signed in may pause and resume, in Organize only too; going back is an administrator's, in Full manager
+    # anyone signed in may pause and resume; going back is an administrator's
     pat = Context(user_id=(await _someone(hass)).id)
-    h.board.mode = "organise"
     r = await _call(hass, DOM, "pause", {"function": "Porch"}, context=pat, response=True)
     assert r["paused_count"] == 2
     await _call(hass, DOM, "resume", {"function": "Porch"}, context=pat)
@@ -75,7 +67,6 @@ async def test_the_pause_action_is_the_switchs_own_pause(hass, tmp_path):
 
 async def test_go_back_as_an_action(hass, tmp_path):
     h = await _home(hass, tmp_path)
-    await entities_off(hass, h)
     with pytest.raises(ServiceValidationError, match="nothing to go back to"):
         await _call(hass, DOM, "go_back", {"function": "Porch"}, response=True)
     winter = await h.switch.save(h.label, "Winter")
@@ -94,11 +85,6 @@ async def test_go_back_as_an_action(hass, tmp_path):
     # ... and back again is the one before that
     r = await _call(hass, DOM, "go_back", {"function": "Porch"}, response=True)
     assert r["version_id"] == winter["id"] and auto_cfg(hass, A).get("mode") is None
-    # Organize only: refused, nothing changed
-    h.board.mode = "organise"
-    with pytest.raises(HomeAssistantError, match="Full manager"):
-        await _call(hass, DOM, "go_back", {"function": "Porch"})
-    assert auto_cfg(hass, A).get("mode") is None
 
 
 async def test_the_actions_take_a_label_id_as_that_function(hass, tmp_path):

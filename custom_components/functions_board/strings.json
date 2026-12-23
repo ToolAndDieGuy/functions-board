@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Functions Board",
-        "description": "Adds a Functions page to the sidebar for administrators: each function (a Home Assistant label) as a board of its automations, scripts, helpers and devices, wired together.\n\nIt starts in Organize only: labels, categories, and pausing automations. Switch to Full manager in the options to create, edit and delete them, and to make saved versions active.\n\nEach function also appears in Home Assistant as a device with entities. You can turn that off in the options."
+        "description": "Adds a Functions page to the sidebar for administrators: each function (a Home Assistant label) as a board of its automations, scripts, helpers and devices, wired together.\n\nIt changes nothing by itself. What you change on it is shown first, a snapshot of the home is taken before the first change, and Undo takes it back.\n\nEach function also appears in Home Assistant as a device with entities, to use in dashboards and automations."
       }
     },
     "abort": {
@@ -15,27 +15,17 @@
       "init": {
         "title": "Functions Board",
         "data": {
-          "mode": "What the board may change",
           "card": "Make the Functions card available on dashboards",
-          "entities": "Show the board and every function in Home Assistant as devices with entities",
           "on_delete": "When this integration is deleted"
         },
         "data_description": {
-          "mode": "Organize only: labels, categories, Pause and Resume. Full manager also creates, edits and deletes automations, scripts and helpers, and makes versions active (YAML comments are lost). The board shows each change first and can undo it. A switch Home Assistant asks for is refused if it can't be made whole. If one stops partway, it says so: review what changed, and put back the snapshot taken first if you want things as they were.",
           "card": "Loads the board on dashboard pages so you can add a custom:functions-board card without adding a resource by hand.",
-          "entities": "A device for each function (Version, Pause, Go back, Status and more) and one for the board. Turning this off removes them, so a dashboard or automation that uses them no longer finds them. The actions stay.",
           "on_delete": "Keep: adding the integration again picks up where you left off. Delete: its functions, layouts, checks, versions, snapshots and kept copies are gone for good. Your automations, scripts, helpers, scenes and labels stay either way."
         }
       }
     }
   },
   "selector": {
-    "mode": {
-      "options": {
-        "organise": "Organize only",
-        "full": "Full manager"
-      }
-    },
     "on_delete": {
       "options": {
         "keep": "Keep the board's data",
@@ -95,13 +85,6 @@
       },
       "last_snapshot": {
         "name": "Last snapshot"
-      },
-      "mode": {
-        "name": "Mode",
-        "state": {
-          "organise": "Organize only",
-          "full": "Full manager"
-        }
       }
     },
     "binary_sensor": {
@@ -136,19 +119,9 @@
   },
   "services": {
     "make_version_active": {
-      "sections": {
-        "by_label": {
-          "name": "Without its Version entity",
-          "description": "For a home with the board's entities turned off: give the function by its label instead of picking its Version entity."
-        }
-      },
       "name": "Make a version active",
       "description": "Makes a function as one of its saved versions has it, as the board's Make active does: whole, or refused with nothing changed. What it is now is saved first when it isn't a saved version, and a snapshot of the whole home is taken first.",
       "fields": {
-        "function": {
-          "name": "Function",
-          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
-        },
         "version": {
           "name": "Version",
           "description": "Pick the function's Version entity above, then one of its saved versions here. (In YAML: its name or its ID.)"
@@ -159,7 +132,7 @@
         },
         "on_off_only": {
           "name": "Only which automations are on",
-          "description": "Turn the function's automations on and off as the version has them, and change nothing else (allowed in Organize only)."
+          "description": "Turn the function's automations on and off as the version has them, and change nothing else."
         },
         "dry_run": {
           "name": "Dry run",
@@ -168,19 +141,9 @@
       }
     },
     "save_version": {
-      "sections": {
-        "by_label": {
-          "name": "Without its entities",
-          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
-        }
-      },
       "name": "Save a version",
       "description": "Saves a function as it is now as a new version, and notes it as the one the function is.",
       "fields": {
-        "function": {
-          "name": "Function",
-          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
-        },
         "name": {
           "name": "Name",
           "description": "The version's name. One the function has already is refused."
@@ -206,59 +169,29 @@
       }
     },
     "pause": {
-      "sections": {
-        "by_label": {
-          "name": "Without its entities",
-          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
-        }
-      },
       "name": "Pause a function",
-      "description": "Holds the function's automations off until every pause on it ends, as the board's Pause and the function's Pause switch do. Anyone signed in may, in either mode. Answers with what it turned off, what Pause holds now and who holds it.",
+      "description": "Holds the function's automations off until every pause on it ends, as the board's Pause and the function's Pause switch do. Anyone signed in may. Answers with what it turned off, what Pause holds now and who holds it.",
       "fields": {
         "hold": {
           "name": "Hold",
           "description": "Who holds the pause, as a name of your own, such as this automation's ID. Resume with the same hold lets go of it, and the automations come back on only when no other hold is left. Leave it out to pause as a person does."
-        },
-        "function": {
-          "name": "Function",
-          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         }
       }
     },
     "resume": {
-      "sections": {
-        "by_label": {
-          "name": "Without its entities",
-          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
-        }
-      },
       "name": "Resume a function",
       "description": "Ends a pause: the automations it held off go back to how they should be. With another hold left, or nothing paused, nothing happens. Answers with what it turned on, what doesn't come on yet and who still holds it.",
       "fields": {
         "hold": {
           "name": "Hold",
           "description": "The hold to let go of, as Pause was given it: the automations come back on only when no other hold is left. Leave it out to end the pause whoever holds it, as the board and the Pause switch do."
-        },
-        "function": {
-          "name": "Function",
-          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         }
       }
     },
     "go_back": {
-      "sections": {
-        "by_label": {
-          "name": "Without its entities",
-          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
-        }
-      },
       "name": "Go back to the version before",
-      "description": "Makes active what the function was before its last switch, as its Go back button does: whole or refused, in Full manager, for an administrator or an automation.",
+      "description": "Makes active what the function was before its last switch, as its Go back button does: whole or refused, for an administrator or an automation.",
       "fields": {
-        "function": {
-          "name": "Function",
-          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
-        },
         "dry_run": {
           "name": "Dry run",
           "description": "Change nothing: answer with the version it would go back to and what that would do."

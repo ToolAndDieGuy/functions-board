@@ -56,7 +56,7 @@ async def test_the_option_is_asked_and_keep_is_the_default(hass: HomeAssistant) 
     assert result["type"] is FlowResultType.FORM
     field = next(k for k in result["data_schema"].schema if str(k) == "on_delete")
     assert field.default() == "keep"
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"mode": "organise", "card": False, "on_delete": "delete"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"card": False, "on_delete": "delete"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["on_delete"] == "delete"
 

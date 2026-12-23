@@ -361,10 +361,6 @@ async def test_the_commands_are_an_administrators_and_change_nothing_once_delete
         await ro.send_json_auto_id(msg)
         r = await ro.receive_json()
         assert not r["success"] and r["error"]["code"] == "unauthorized", msg
-    home.board.mode = "organise"
-    await ws.send_json_auto_id({"type": "functions_board/snapshot_apply", "snapshot_id": sid, "ticks": _ticks(plan, ["automation:automation.porch_on"])})
-    r = await ws.receive_json()
-    assert not r["success"] and r["error"]["code"] == "not_allowed"
     home.board.removed = True
     await ws.send_json_auto_id({"type": "functions_board/snapshot_apply", "snapshot_id": sid, "ticks": {}})
     r = await ws.receive_json()

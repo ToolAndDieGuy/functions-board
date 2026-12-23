@@ -53,26 +53,23 @@ async def test_panel_registered_with_hashed_url_and_removed_on_unload(hass: Home
     assert "functions" not in hass.data.get("frontend_panels", {})
 
 
-async def test_options_set_mode_and_card_in_place(hass: HomeAssistant) -> None:
-    """Options switch Organise only / Full manager and the dashboard card without reloading the page."""
+async def test_options_set_the_card_in_place(hass: HomeAssistant) -> None:
+    """Options switch the dashboard card without reloading the page."""
     entry = await _setup(hass)
     from custom_components.functions_board import DATA_KEY  # noqa: PLC0415
 
     board = hass.data[DATA_KEY]
-    assert board.mode == "organise"
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"mode": "full", "card": True})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"card": True})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert board.mode == "full"
     assert board.extra_js == board.card_loader_url
     assert board.card_loader_url is not None and board.card_loader_url.startswith("/functions_board_static_v/") and board.card_loader_url.endswith("/card-loader.js")
     assert entry.state is ConfigEntryState.LOADED
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    await hass.config_entries.options.async_configure(result["flow_id"], {"mode": "organise", "card": False})
+    await hass.config_entries.options.async_configure(result["flow_id"], {"card": False})
     await hass.async_block_till_done()
-    assert board.mode == "organise"
     assert board.extra_js is None
 
 

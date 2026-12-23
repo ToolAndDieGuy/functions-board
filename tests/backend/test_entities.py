@@ -28,7 +28,7 @@ ENTITIES = {
     "sensor.porch_parked", "sensor.porch_automations_on", "binary_sensor.porch_problem", "binary_sensor.porch_changed",
     "binary_sensor.porch_running", "event.porch_changes",
 }
-BOARD = {"sensor.functions_board_functions_with_a_problem", "sensor.functions_board_parked", "sensor.functions_board_last_snapshot", "sensor.functions_board_mode", "button.functions_board_take_a_snapshot"}
+BOARD = {"sensor.functions_board_functions_with_a_problem", "sensor.functions_board_parked", "sensor.functions_board_last_snapshot", "button.functions_board_take_a_snapshot"}
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +38,7 @@ def _quick_settle(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def _home(hass: HomeAssistant, tmp_path: Path, **options: Any):
     home = await make_home(hass, tmp_path)
-    entry = MockConfigEntry(domain=DOMAIN, title="Functions Board", data={}, options={"mode": "full", **options})
+    entry = MockConfigEntry(domain=DOMAIN, title="Functions Board", data={}, options={**options})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -110,7 +110,7 @@ async def test_each_function_is_a_device_with_its_entities(hass: HomeAssistant, 
     assert _st(hass, "binary_sensor.porch_problem").state == "off" and _st(hass, "sensor.porch_parked").state == "0"
     # never made active from a version: it can't say changed since; nothing to go back to
     assert _st(hass, "binary_sensor.porch_changed").state == "unknown" and _st(hass, "button.porch_go_back").state == "unavailable"
-    assert _st(hass, "sensor.functions_board_mode").state == "full" and _st(hass, "sensor.functions_board_functions_with_a_problem").state == "0"
+    assert hass.states.get("sensor.functions_board_mode") is None and _st(hass, "sensor.functions_board_functions_with_a_problem").state == "0"
 
 
 async def test_a_hybrid_is_named_so_and_its_ids_stay_plain(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -367,14 +367,10 @@ async def test_the_actions_answer_with_what_they_did(hass: HomeAssistant, tmp_pa
     assert auto_cfg(hass, "automation.porch_on")["mode"] == "queued" and len(home.versions.list(home.label)) == 1
     done = await _call(hass, DOMAIN, "make_version_active", {"function": "porch", "version": saved["version_id"]}, response=True)
     assert done["made_active"] and "mode" not in auto_cfg(hass, "automation.porch_on")
-    # on and off only: allowed in Organize only
+    # on and off only
     await home.gw.action("automation", "turn_off", {"entity_id": "automation.porch_on"})
-    home.board.mode = "organise"
     res = await _call(hass, DOMAIN, "make_version_active", {"function": "Porch", "version": "Winter", "on_off_only": True}, response=True)
     assert res["on_off_only"] and _st(hass, "automation.porch_on").state == "on"
-    with pytest.raises(HomeAssistantError):
-        await _call(hass, DOMAIN, "make_version_active", {"function": "Porch", "version": "Winter"})
-    home.board.mode = "full"
     # names that don't say which
     with pytest.raises(HomeAssistantError, match='no function "Garage"'):
         await _call(hass, DOMAIN, "make_version_active", {"function": "Garage", "version": "Winter"})
@@ -399,18 +395,27 @@ async def test_the_actions_answer_with_what_they_did(hass: HomeAssistant, tmp_pa
     assert taken is not None and abs((dt_util.utcnow() - taken).total_seconds()) < 300, _st(hass, "sensor.functions_board_last_snapshot").state
 
 
-async def test_the_option_turns_them_all_off_and_on(hass: HomeAssistant, tmp_path: Path) -> None:
-    """Turned off, the devices and entities are taken away (the actions stay); on again, they come back."""
-    home = await _home(hass, tmp_path)
-    devs = dr.async_get(hass)
-    hass.config_entries.async_update_entry(home.entry, options={**home.entry.options, "entities": False})
-    await hass.async_block_till_done()
-    assert home.board.hub is None and dr.async_entries_for_config_entry(devs, home.entry.entry_id) == []
-    assert er.async_entries_for_config_entry(er.async_get(hass), home.entry.entry_id) == []
-    assert hass.services.has_service(DOMAIN, "make_version_active")
-    hass.config_entries.async_update_entry(home.entry, options={**home.entry.options, "entities": True})
-    await hass.async_block_till_done()
-    assert home.board.hub is not None and _st(hass, "select.porch_version") is not None
+async def test_the_two_options_that_are_gone_are_let_go_of(hass: HomeAssistant, tmp_path: Path) -> None:
+    """(0.38.0rc25) A home from before, in Organize only and with the entities turned off: both options are taken out, the
+    devices are there, a version can be made active, and the sensor that said the mode leaves the registry."""
+    entry = MockConfigEntry(domain=DOMAIN, title="Functions Board", data={}, options={"mode": "organise", "entities": False, "card": True, "on_delete": "delete"}, minor_version=1)
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create("sensor", DOMAIN, "board_mode", config_entry=entry, suggested_object_id="functions_board_mode")
+    home = await make_home(hass, tmp_path)
+    if home.board.hub is None:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert entry.options == {"card": True, "on_delete": "delete"} and entry.minor_version == 2
+    assert er.async_get(hass).async_get("sensor.functions_board_mode") is None
+    assert home.board.hub is not None and dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    # the form asks for neither
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    assert sorted(str(k) for k in form["data_schema"].schema) == ["card", "on_delete"]
+    # what needed Full manager is done
+    v = await home.switch.save(home.label, "First")
+    await edit_auto(home, "a1", mode="queued")
+    assert (await home.switch.apply(home.label, v["id"], attended=False))["ok"]
+
 
 
 async def test_they_follow_by_themselves(hass: HomeAssistant, tmp_path: Path) -> None:

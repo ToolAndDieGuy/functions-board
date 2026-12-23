@@ -12,7 +12,6 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import MODE_FULL, MODE_ORGANISE
 from .entities import STATUSES, BoardEntity, FunctionEntity, Hub, setup_platform
 
 
@@ -22,7 +21,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddCon
         hass,
         add,
         lambda hub, label: [StatusSensor(hub, label), LastRunSensor(hub, label), ParkedSensor(hub, label), OnSensor(hub, label)],
-        lambda hub: [ProblemsSensor(hub), AllParkedSensor(hub), LastSnapshotSensor(hub), ModeSensor(hub)],
+        lambda hub: [ProblemsSensor(hub), AllParkedSensor(hub), LastSnapshotSensor(hub)],
     )
 
 
@@ -146,18 +145,3 @@ class LastSnapshotSensor(BoardEntity, SensorEntity):
     @property
     def native_value(self) -> datetime | None:
         return self.hub.board_view["last_snapshot"]
-
-
-class ModeSensor(BoardEntity, SensorEntity):
-    """What the board may change (the integration's options): Organize only or Full manager."""
-
-    _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = [MODE_ORGANISE, MODE_FULL]
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(self, hub: Hub) -> None:
-        super().__init__(hub, "mode")
-
-    @property
-    def native_value(self) -> str | None:
-        return self.hub.board_view["mode"]

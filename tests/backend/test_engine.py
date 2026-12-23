@@ -293,8 +293,8 @@ async def test_one_step_failing_does_not_stop_the_rest_and_what_needs_it_is_held
     assert rows == {"helper:input_boolean:guest": "not", "automation:automation.night": "held", "script:script.other": "done", "entity:input_boolean.guest": "skipped"}
 
 
-async def test_no_snapshot_or_not_allowed_stops_the_batch() -> None:
-    for code in ("no_snapshot", "not_allowed", "kept_full"):
+async def test_what_refuses_every_write_stops_the_batch() -> None:
+    for code in ("no_snapshot", "not_set_up", "kept_full"):
         gw = Pretend(refuse={"helper_create": code})
         with pytest.raises(Refused) as err:
             await engine.apply(engine.plan({"helper:input_boolean:guest": H1, "automation:automation.night": A1}, {}), gw)

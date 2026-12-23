@@ -101,7 +101,7 @@ class PutBack:
         return await self.gw.whole(self._apply(sid, ticks, by=by), "put back")
 
     async def _apply(self, sid: str, ticks: dict[str, str], *, by: str = "") -> dict[str, Any]:
-        self.gw.ready("full")
+        self.gw.ready()
         async with self.gw.lock():
             return await self._apply_now(sid, ticks, by=by)
 

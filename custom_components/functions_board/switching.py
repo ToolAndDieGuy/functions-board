@@ -841,11 +841,11 @@ class Switch:
         return self.public(plan)
 
     async def preflight(self, label: str, plan: dict[str, Any], *, extra: str | None = None, choices: dict[str, str] | None = None, by: str = "", attended: bool = True, devmap: dict[str, str] | None = None) -> Refused | None:
-        """(rc3, C05, C08) What would refuse a whole switch made from this plan, read only: the mode, room for the
+        """(rc3, C05, C08) What would refuse a whole switch made from this plan, read only: whether anything may be written, room for the
         automatic save before it, and room to keep a copy of each piece it would delete, by the copies' sizes (each
         built as it would be, nothing deleted). The dry run asks it; the switch asks it again just before writing."""
         try:
-            self.gw.ready("full")
+            self.gw.ready()
         except Refused as err:
             return err
         if risky := (await self.load_risks(label, plan, attended, devmap))["risks"]:
@@ -994,7 +994,7 @@ class Switch:
         choices: {entity id: park | leave | delete} for what the version doesn't have; extra: the choice for the rest
           (else the function's own setting).
         attended=False (asked by Home Assistant): whole or refused.
-        onoff_only: only which automations are on, as the version has them (allowed in Organize only).
+        onoff_only: only which automations are on, as the version has them.
         (step 3) What it came to is said for Home Assistant (changes.py): made active, or failed, with who asked, in
         the switch's own context, so what reacts to it can't switch this function again (the loop guard). One refused
         as a loop is said nowhere: said, it could set off what asked for it again, for ever.
@@ -1048,7 +1048,7 @@ class Switch:
         ran: list[Context],
     ) -> dict[str, Any]:
         async with self.gw.lock(label):
-            self.gw.ready("organise" if onoff_only else "full")
+            self.gw.ready()
             if onoff_only:
                 # (rc2, R03) on and off only: its own selection, none of the full plan's writes or refusals
                 ctx = Context(user_id=context.user_id if context else None, parent_id=context.id if context else None)
@@ -1709,7 +1709,7 @@ class Switch:
         its function while this waited for a switch to finish was deleted all the same."""
 
         async def run() -> dict[str, Any]:
-            self.gw.ready("full")
+            self.gw.ready()
             async with self.gw.lock(), self.gw.batch("parked.delete"):
                 lid = await self.parking_label(label)
                 e = self.reader.ent(entity_id)
@@ -1720,7 +1720,7 @@ class Switch:
         return await self.gw.whole(run(), "delete")
 
     async def _delete_item(self, entity_id: str, *, cause: str, label: str | None, by: str) -> dict[str, Any]:
-        self.gw.ready("full")
+        self.gw.ready()
         async with self.gw.lock():
             return await self._delete_item_now(entity_id, cause=cause, label=label, by=by)
 
@@ -1750,7 +1750,7 @@ class Switch:
         Nothing is changed and nothing is deleted: the YAML is the person's own to take out, and the board never
         edits it. Once it is gone from there (reloaded), `restore_kept` makes it again from the copy, under the same
         id, so it is the same automation to Home Assistant and to every version that holds it."""
-        self.gw.ready("full")
+        self.gw.ready()
         dom = domain_of(entity_id)
         if dom not in ("automation", "script"):
             raise Refused("invalid", "Only an automation or a script set up in YAML can be moved this way")
@@ -2234,7 +2234,7 @@ class Switch:
         the board's Undo hands back (board_onoff_back)."""
         async def work() -> dict[str, Any]:
             async with self.gw.lock(label):
-                self.gw.ready("organise")
+                self.gw.ready()
                 p = self.pauses
                 was = bool(p.holds(label))
                 skipped: list[dict[str, Any]] = []
@@ -2276,7 +2276,7 @@ class Switch:
                             changes.said(self.hass, label, changes.FAILED, by=by or None, version=version.get("name"), onoff_only=True, code=code,
                                          why=r["why"] or (f"{len(na)} unavailable" if not notdone else f"{len(notdone)} didn't switch"), count=n, context=context)
                 else:
-                    raise Refused("not_allowed", f"{what} isn't something the board turns on and off")
+                    raise Refused("invalid", f"{what} isn't something the board turns on and off")
                 op = p.keep_op(label, what, took=took, released=released, decided=decided)
                 self._said_pause(label, was, by, context)
                 return {"op": op, "on": on, "off": off, "not": notdone, "waiting": waiting, "skipped": skipped, "held": self.pauses.view(label)["waiting"], "version": version, "why": r["why"],

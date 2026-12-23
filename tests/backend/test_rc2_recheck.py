@@ -154,16 +154,6 @@ async def test_off_version_over_disabled(hass, tmp_path):
     assert r["ok"] and h.reader.is_on(A) is False, (r["rows"], h.reader.is_on(A))
 
 
-async def test_dry_run_mode(hass, tmp_path):
-    h = await _home(hass, tmp_path)
-    await h.switch.save(h.label, "Winter")
-    h.board.mode = "organise"
-    p = await service(hass, dry_run=True)
-    with pytest.raises(Refused, match="Full manager"):
-        await service(hass)
-    assert p["refused"], p["refused"]
-
-
 async def test_enabled_over_disabled(hass, tmp_path):
     h = await make_home(hass, tmp_path)
     assert h.reader.is_on(A) is True
