@@ -1,6 +1,8 @@
 import { RENDER_SECS, identify, sameIdentity, platformOf, OFF_LIMIT, VERSION, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
+// how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
+const START_WAIT_MS = 1500;
 
 export class FunctionsBoard extends HTMLElement {
     /* ======================================================================================================
@@ -120,6 +122,8 @@ export class FunctionsBoard extends HTMLElement {
       if (this._twClosed) this._twClosed();
       if (this._ro) this._ro.disconnect();
       this._clock.stop();
+      // (0.38.0rc25) nor does anything still waiting for Home Assistant's answer go on in the new start
+      this._ha.close();
       // (0.37.1b5) the layout worker too: dropped without being stopped, it ran on beside the new one
       if (this._off) this._off.stop();
       const keep = new Set(['_hass', '_config', '_panelObj', '_route', '_narrow', '_isPanel', '_layoutMode',
@@ -138,7 +142,8 @@ export class FunctionsBoard extends HTMLElement {
       this._hass = hass;
       setLang(hass.language);
       // the user picked another language in their profile: start the page again in it (4.9)
-      if (this._$ && this._lang !== LANG && !this._booting) this._relang();
+      // (0.38.0rc25) never in the middle of an action: it is done first, and the next word from Home Assistant does this
+      if (this._$ && this._lang !== LANG && !this._booting && !this._acting) this._relang();
       if (!this._$) this._build();
       // light or dark as Home Assistant is, from the first page on (0.21.0: it waited for a function's arrows, so the
       // welcome, the list and the first Import were drawn with dark mode's colors on a light page)
@@ -318,7 +323,12 @@ export class FunctionsBoard extends HTMLElement {
       this._storeMode = this._sync.mode;
       this._setUp = r.setUp;
       this._migrated = r.migrated;
-      if (this._storeMode === 'shared') { await this._snapProbe(); await this._pausesRead(); }
+      if (this._storeMode === 'shared') {
+        // (0.38.0rc25) neither keeps the functions waiting for long: an answer that takes its time is taken in when it
+        // comes (what is paused then shows; a write asks about snapshots again)
+        const rest = Promise.all([this._snapProbe(), this._pausesRead()]);
+        if (!(await Promise.race([rest.then(() => true), this._clock.sleep(START_WAIT_MS).then(() => false)]))) rest.then(() => { if (this._data && this._$) { this._renderPause(); this._renderList(); } });
+      }
       return r.data;
     }
     // (0.22.0: an integration that keeps snapshots answers this) (0.36.2, D31) one that doesn't know the question keeps

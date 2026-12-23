@@ -182,4 +182,21 @@ const make = (o = {}) => { const env = pretendTimers(), ha = pretendHA(), told =
       r1[0].label_id === 'fresh' && r2[0].label_id === 'fresh' && r3[0].label_id === 'fresh' && link._last.size === 0,
       { r1, r2, r3, left: link._last.size });
   }
+
+  // L8 (0.38.0rc25) the board begun again on the same element: what it asked before is answered to nobody
+  {
+    const { ha, link, told } = make();
+    const seen = [];
+    const hear = (n, p) => p.then(() => seen.push(n + ' answered'), () => seen.push(n + ' failed'));
+    hear('read', link.ask({ type: 'config/label_registry/list' }));
+    hear('fallback', link.ask({ type: 'config/area_registry/list' }, { fallback: [] }));
+    link.close();
+    ha.calls[0].resolve([]); ha.calls[1].reject({ code: 'x', message: 'no' });
+    await settle(); await settle();
+    check('L8 close(): an answer or a failure that comes after it goes to nobody, and is not reported', seen.length === 0 && link.errors.length === 0 && (told || []).length === 0, { seen, errors: link.errors });
+    const other = new Link({ sub: async () => () => 'stopped' }, { clock: link.clock });
+    const s = other.sub({ type: 'x' }, () => {}); other.close();
+    const got = await Promise.race([s, settle().then(settle).then(() => null)]);
+    check('L8 ... but whoever drops a subscription still gets the way to stop it', typeof got === 'function' && got() === 'stopped', typeof got);
+  }
 })();

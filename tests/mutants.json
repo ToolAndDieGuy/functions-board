@@ -17571,5 +17571,48 @@
   "suite": "board-regress",
   "only": "0.38.0rc25 A start that fails",
   "expect": "0.38.0rc25 config/entity_registry/list failing twice"
+ },
+ {
+  "name": "again: what the board asked before goes on in the new start",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._ha.close();\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 Another language picked",
+  "expect": "0.38.0rc25 a language picked while the registries are being read"
+ },
+ {
+  "name": "again: in the middle of an action",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "!this._booting && !this._acting) this._relang();",
+  "replace": "!this._booting) this._relang();",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 Another language picked",
+  "expect": "0.38.0rc25 ... and never in the middle of an action"
+ },
+ {
+  "name": "start: waits for what is paused as long as it takes",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "this._clock.sleep(START_WAIT_MS).then(() => false)",
+  "replace": "new Promise(() => {})",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 Another language picked",
+  "expect": "0.38.0rc25 functions_board/pause_state slow to answer"
+ },
+ {
+  "name": "link: a closed link still answers",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
+  "find": "  close() { this.closed = true; }",
+  "replace": "  close() { }",
+  "suite": "link",
+  "expect": "L8 close()"
+ },
+ {
+  "name": "link: a closed link keeps a subscription's stop to itself",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
+  "find": "this.closed && kind !== 'sub'",
+  "replace": "this.closed",
+  "suite": "link",
+  "expect": "L8 ... but whoever drops a subscription"
  }
 ]

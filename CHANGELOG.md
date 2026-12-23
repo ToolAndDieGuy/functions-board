@@ -30,6 +30,10 @@
   connection dropped just then, or Home Assistant was busy), it showed the welcome page as if there were no functions,
   until the page was loaded again, and what was made there was kept in the wrong place. Now it says it couldn't start
   and is trying again, and it does.
+- **Another language picked just after a change** (an import, a label added) could leave the board with no functions
+  listed until the page was loaded again: something the board was still reading ended up in its new start.
+- The functions are listed without waiting more than a moment for which of them are paused, or whether snapshots are
+  kept, when Home Assistant is slow to say.
 - **A message's Undo can be pressed on a page.** On Home, Labels, Snapshots and the other pages, pressing Undo in the
   message at the bottom did nothing (the press went to what was under it).
 - **A blue dot over the pages.** The handle an arrow is drawn from, on the box selected, showed over Home, Home health

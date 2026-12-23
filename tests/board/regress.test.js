@@ -905,7 +905,7 @@ test('0.10.0 the same board taken off the page and put back carries on', async (
 
 test('0.10.0 a call that fails is reported: in the Diagnostics file, anonymised or not', async ({ browser, fake }) => {
   const fs = require('fs');
-  // the board's first read of this user's data fails (it carries on without it, as before)
+  // the board's first read of this user's data fails (0.38.0rc25: it starts again and asks once more)
   let failed = 0;
   fake.answers = { 'frontend/get_user_data': (m) => { if (m.key === 'functions_board' && !failed++) throw Object.assign(new Error('planted: light.someones_lamp is gone'), { code: 'planted_failure' }); return { value: null }; } };
   const { page } = await imported(browser);
@@ -921,7 +921,7 @@ test('0.10.0 a call that fails is reported: in the Diagnostics file, anonymised 
   };
   const anon = await file(true);
   const e = (anon.json.board_errors || []).find((x) => x.code === 'planted_failure');
-  check('0.10.0 a failed call is in the Diagnostics file: the kind of call, its type, its code', failed === 1 && !!e && e.kind === 'ws' && e.type === 'frontend/get_user_data', anon.json.board_errors);
+  check('0.10.0 a failed call is in the Diagnostics file: the kind of call, its type, its code', failed === 2 && !!e && e.kind === 'ws' && e.type === 'frontend/get_user_data', anon.json.board_errors);
   check('0.10.0 ... anonymised, without the failure\'s message (it can name things in a home)', !/someones_lamp/.test(anon.text));
   const real = await file(false);
   check('0.10.0 ... with real names, with its message', /light\.someones_lamp is gone/.test(real.text));
@@ -12651,5 +12651,43 @@ test('0.38.0rc25 A start that fails is tried again: never the welcome with no fu
       /couldn't start/.test(said || '') && /Trying again/.test(said || '') && !/Welcome/.test(said || '') && up === 3 && st.mode === 'shared' && st.mine === 'mine', { said, up, st, hit: fake.faulted.length });
   }
   fake.faults = [];
+  await ctx.close();
+});
+
+test('0.38.0rc25 Another language picked while the board is reading: it starts again whole, and not in the middle of an action', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, () => { customElements.get('functions-board').STR.nl = { add_menu: 'Toevoegen' }; });
+  const lang = (l) => el(page, (b, x) => { b.hass = Object.assign({}, b._hass, { language: x }); }, l);
+  const look = () => el(page, (b) => ({ tool: (b.shadowRoot.querySelector('[data-act="add-menu"] span') || {}).textContent, rows: b.shadowRoot.querySelectorAll('.fn').length, booting: !!b._booting, empty: b._$.empty.hidden ? '' : b._$.empty.textContent }));
+  // the registries are being read again (as they are a moment after an import) when the language changes: that read
+  // ends in the board that asked, not in the one that started since (it left it an empty list to start from)
+  let go; fake.gates = { 'config/entity_registry/list': new Promise((r) => { go = r; }) };
+  await el(page, (b) => { b._store.changed('reg'); b._reload(); });
+  await page.waitForTimeout(300);
+  fake.gates = {};
+  // (the old read answers just as the new board loads its data)
+  let data; fake.gates = { 'functions_board/get': new Promise((r) => { data = r; }) };
+  const asked = () => fake.calls.filter((c) => c.type === 'functions_board/get').length, before = asked();
+  await lang('nl');
+  go(); await page.waitForTimeout(400);
+  data(); fake.gates = {};
+  await until(async () => { const s = await look(); return (!s.booting && s.rows) || null; }, 10000).catch(() => null);
+  // (started once: a start that failed asks again, and would be up a second later)
+  const a = Object.assign(await look(), { starts: asked() - before });
+  check('0.38.0rc25 a language picked while the registries are being read: the board is up in it at the first try, with its functions', a.tool === 'Toevoegen' && a.rows === 3 && a.starts === 1 && !a.empty, a);
+  // an action at work is done first
+  const busy = await el(page, (b) => { b._acting = 1; b.hass = Object.assign({}, b._hass, { language: 'en' }); const mid = b._lang; b._acting = 0; b.hass = Object.assign({}, b._hass, { language: 'en' }); return { mid, after: b._lang }; });
+  check('0.38.0rc25 ... and never in the middle of an action: once it is done', busy.mid === 'nl' && busy.after === 'en', busy);
+  await until(async () => { const s = await look(); return (!s.booting && s.rows) || null; }, 10000).catch(() => null);
+  // what is paused, and snapshots, slow to answer: the functions are there without them
+  for (const type of ['functions_board/pause_state', 'functions_board/snapshots']) {
+    let ok; fake.gates = { [type]: new Promise((r) => { ok = r; }) };
+    await page.goto(BASE + '/functions/garage');
+    const up = await until(async () => { const s = await look().catch(() => null); return (s && !s.booting && s.rows) || null; }, 9000).catch(() => 0);
+    ok(); fake.gates = {};
+    check(`0.38.0rc25 ${type} slow to answer: the functions are listed without it`, up === 3, up);
+  }
+  check('0.38.0rc25 another language: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
