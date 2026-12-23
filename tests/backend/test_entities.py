@@ -7,6 +7,7 @@ The home is fb_home.py's ("Porch"), with the integration's config entry set up o
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -17,9 +18,11 @@ from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, label_registry as lr
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from custom_components.functions_board import switching as switchmod
-from custom_components.functions_board.const import DOMAIN
+from custom_components.functions_board.const import DOMAIN, SIGNAL_UPDATED
+from custom_components.functions_board.entities import _clean_changed
 
 from fb_home import auto_cfg, edit_auto, make_home, waiting
 
@@ -74,8 +77,9 @@ def _heard(hass: HomeAssistant) -> list[tuple[str, dict[str, Any], Context]]:
     out: list[tuple[str, dict[str, Any], Context]] = []
 
     def hear(event) -> None:
-        new = event.data["new_state"]
-        if event.data["entity_id"] == "event.porch_changes" and new is not None and new.attributes.get("event_type"):
+        new, old = event.data["new_state"], event.data["old_state"]
+        # (its device renamed is a change of its attributes, not something said again: its state, when it was said, is)
+        if event.data["entity_id"] == "event.porch_changes" and new is not None and new.attributes.get("event_type") and (old is None or old.state != new.state):
             out.append((new.attributes["event_type"], dict(new.attributes), new.context))
 
     hass.bus.async_listen(EVENT_STATE_CHANGED, hear)
@@ -263,6 +267,66 @@ async def test_the_version_select_makes_a_version_active(hass: HomeAssistant, tm
     assert auto_cfg(hass, "automation.porch_on")["description"] == "edited"
     assert _st(hass, "select.porch_version").state == 'Auto-save 1, before "Before"'
     assert _st(hass, "select.porch_version").attributes["options"] == ["Before", "After", 'Auto-save 1, before "Before"']
+
+
+async def test_when_a_function_last_changed(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    """For Home's order by it: an edit, or a version made active, is a change; Pause and a look that finds nothing new
+    are none. It is kept with the fingerprint, so a restart forgets nothing and what changed meanwhile counts. The
+    first time a function is looked at, it is as old as its newest version, or its label."""
+    home = await _home(hass, tmp_path)
+    client = await hass_ws_client(hass)
+
+    async def told() -> int:
+        await client.send_json_auto_id({"type": "functions_board/get"})
+        return (await client.receive_json())["result"]["changed"].get(home.label)
+
+    await home.switch.save(home.label, "First")
+    await _look(home)
+    made = int(lr.async_get(hass).async_get_label(home.label).created_at.timestamp() * 1000)
+    first = await told()
+    assert first >= made
+    said: list[dict[str, Any]] = []
+    async_dispatcher_connect(hass, SIGNAL_UPDATED, lambda c: said.append(c) if c["what"] == "changed" else None)
+    await asyncio.sleep(0.005)
+    await _look(home)
+    await _call(hass, "switch", "turn_on", {"entity_id": "switch.porch_pause"})
+    await _look(home)
+    await _call(hass, "switch", "turn_off", {"entity_id": "switch.porch_pause"})
+    await _look(home)
+    assert await told() == first and said == []
+    await edit_auto(home, "a1", description="edited")
+    await _look(home)
+    edited = await told()
+    assert edited > first and [(c["label"], c["at"]) for c in said] == [(home.label, edited)]
+    await asyncio.sleep(0.005)
+    await _call(hass, "select", "select_option", {"entity_id": "select.porch_version", "option": "First"})
+    await _look(home)
+    switched = await told()
+    assert switched > edited
+    # turned off, changed, and on again: the change is found, once
+    await asyncio.sleep(0.005)
+    kept = {k: dict(v) for k, v in home.hub._changed.items()}
+    assert await hass.config_entries.async_unload(home.entry.entry_id)
+    await home.hub._store.save_now(kept)
+    assert await hass.config_entries.async_setup(home.entry.entry_id)
+    await hass.async_block_till_done()
+    home.hub = home.board.hub
+    assert await told() == switched
+    # (before its first look since it started, so all it has to go by is what it kept)
+    await edit_auto(home, "a1", description="edited while it was off")
+    await _look(home)
+    again = await told()
+    assert again > switched
+    await asyncio.sleep(0.005)
+    await _look(home)
+    assert await told() == again
+
+
+def test_what_is_kept_of_changes_is_made_sound() -> None:
+    """Only what is a fingerprint and a time is taken from the file."""
+    good = {"print": "x", "at": 5}
+    assert _clean_changed({"a": good, "b": {"print": 1, "at": 5}, "c": {"print": "x", "at": True}, "d": None}) == {"a": good}
+    assert _clean_changed(None) == {} and _clean_changed([1]) == {}
 
 
 async def test_from_home_assistant_whole_or_refused_and_who_may(hass: HomeAssistant, tmp_path: Path) -> None:

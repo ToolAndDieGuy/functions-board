@@ -1,16 +1,16 @@
-// The Home page's rules (0.37.0), as pure functions: what one tag a function's card wears, and the order of the cards.
+// The Home page's rules (0.37.0), as pure functions: what one tag a function's card wears, and the order of the cards
+// (0.38.0: the person's choice, one of HOME_SORTS or an order of their own, kept by BoardSync).
 //
 // A card: { label, name, probs: { e, w } | null (Problems' counts: errors, worth a look), checkBad: n (saved checks
-// that failed or couldn't tell in the last Check every function), paused: bool, ran: ms | null (its newest run) }.
+// that failed or couldn't tell in the last Check every function), paused: bool, ran: ms | null (its newest run),
+// size: n (its pieces and devices), changed: ms | null (last edited, or a version made active), areas: [names] }.
 //
 // homeTag(card) -> 'problem' | 'check' | 'paused' | 'off' | null. One tag at most, the most pressing: something
 // broken, then a check that didn't pass, then paused, then some of its automations off (card.off of card.autos).
 // "Worth a look" alone is no tag: Problems says it on the function's own page.
-// homeOrder(cards) -> a sorted copy: by that same urgency (the count of automations off is a fact, not something
-// pressing, and moves no card), then the newest run first (never run last), then by name.
+// homeOrder(cards, by, order) -> a sorted copy: by one of HOME_SORTS, or by `order` (a list of label ids; what it
+// doesn't have comes after, by name). What is alike is by name.
 import { P, T } from './i18n.js';
-
-export const HOME_TAGS = ['problem', 'check', 'paused', 'off'];
 
 // How many of a function's automations are off: { n, off }. It is a fact, not a judgment: they may be off on purpose
 // (a seasonal one) or left off by mistake (after trying something), and the card says the count either way. A
@@ -73,8 +73,63 @@ export function homeTag(c) {
   return null;
 }
 
-export function homeOrder(cards) {
-  const rank = (c) => { const t = homeTag(c); return t && t !== 'off' ? HOME_TAGS.indexOf(t) : HOME_TAGS.length; };
-  const ran = (c) => (typeof c.ran === 'number' && isFinite(c.ran) ? c.ran : -Infinity);
-  return (cards || []).slice().sort((a, b) => rank(a) - rank(b) || ran(b) - ran(a) || String(a.name || '').localeCompare(String(b.name || '')) || String(a.label).localeCompare(String(b.label)));
+// A to Z (the start), problems (most first), area, size (biggest first), recently ran, recently changed
+export const HOME_SORTS = ['name', 'prob', 'area', 'size', 'ran', 'changed'];
+export const ORDERS_MAX = 10;
+
+const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }) || String(a.label).localeCompare(String(b.label));
+const num = (v) => (typeof v === 'number' && isFinite(v) ? v : -Infinity);
+const down = (f) => (a, b) => { const x = f(a), y = f(b); return x === y ? 0 : y > x ? 1 : -1; };
+const SORTS = {
+  name: () => 0,
+  // errors first, then what is worth a look, then checks that didn't pass
+  prob: (a, b) => down((c) => (c.probs ? c.probs.e : 0))(a, b) || down((c) => (c.probs ? c.probs.w : 0))(a, b) || down((c) => c.checkBad || 0)(a, b),
+  area: (a, b) => { const x = (a.areas || [])[0], y = (b.areas || [])[0]; return x == null || y == null ? (x == null) - (y == null) : x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' }); },
+  size: down((c) => num(c.size)),
+  ran: down((c) => num(c.ran)),
+  changed: down((c) => num(c.changed)),
+};
+export function homeOrder(cards, by, order) {
+  const list = (cards || []).slice();
+  if (Array.isArray(order)) {
+    const at = new Map(order.map((l, i) => [l, i])), of = (c) => (at.has(c.label) ? at.get(c.label) : Infinity);
+    return list.sort((a, b) => (of(a) === of(b) ? 0 : of(a) - of(b)) || byName(a, b));
+  }
+  const f = SORTS[by] || SORTS.name;
+  return list.sort((a, b) => f(a, b) || byName(a, b));
+}
+// ... in groups, for the order that has any: by area, each under its first area's name, those with none last (area: null)
+export function homeGroups(cards, by) {
+  if (by !== 'area') return [{ area: undefined, cards }];
+  const out = [];
+  cards.forEach((c) => { const area = (c.areas || [])[0] || null, last = out[out.length - 1]; if (last && last.area === area) last.cards.push(c); else out.push({ area, cards: [c] }); });
+  return out;
+}
+
+// What a person chose, as kept: { sort: one of HOME_SORTS or an order's id, orders: [{ id, name, order: [label ids] }] },
+// made sound whatever was stored. An order that is gone leaves A to Z.
+export function cleanHomeView(v) {
+  const src = v && typeof v === 'object' ? v : {}, seen = new Set(), orders = [];
+  (Array.isArray(src.orders) ? src.orders : []).forEach((o) => {
+    if (!o || typeof o !== 'object' || !/^o[a-z0-9]{1,20}$/.test(String(o.id)) || seen.has(o.id) || orders.length >= ORDERS_MAX) return;
+    seen.add(o.id);
+    orders.push({ id: o.id, name: String(o.name == null ? '' : o.name).trim().slice(0, 40) || T('home_custom'), order: [...new Set((Array.isArray(o.order) ? o.order : []).filter((l) => typeof l === 'string' && l))].slice(0, 1000) });
+  });
+  return { sort: HOME_SORTS.includes(src.sort) || seen.has(src.sort) ? src.sort : 'name', orders };
+}
+// the order showing, or null when it is one of HOME_SORTS
+export function homeCustom(view) { return view.orders.find((o) => o.id === view.sort) || null; }
+// an order saved (over the one with its id, or a new one) and shown. A new one over ORDERS_MAX isn't: null
+export function homeOrderSave(view, o) {
+  const v = cleanHomeView(view), i = v.orders.findIndex((x) => x.id === o.id);
+  if (i < 0 && v.orders.length >= ORDERS_MAX) return null;
+  if (i < 0) v.orders.push(o); else v.orders[i] = o;
+  return cleanHomeView({ sort: o.id, orders: v.orders });
+}
+export function homeOrderDrop(view, id) { return cleanHomeView({ sort: view.sort === id ? 'name' : view.sort, orders: view.orders.filter((o) => o.id !== id) }); }
+// a name for a new one: "Custom", then "Custom 2" and on
+export function homeOrderName(view) {
+  const has = new Set(view.orders.map((o) => o.name.toLowerCase())), first = T('home_custom');
+  if (!has.has(first.toLowerCase())) return first;
+  for (let n = 2; ; n++) { const s = T('home_custom_n', { n }); if (!has.has(s.toLowerCase())) return s; }
 }

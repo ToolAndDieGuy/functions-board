@@ -487,7 +487,7 @@ class FakeHA {
       case 'search/related': { const dm = m.item_type.replace('_blueprint', ''), mine = Object.entries(dm === 'automation' ? this.autos : this.scripts).filter(([, c]) => c.use_blueprint && c.use_blueprint.path === m.item_id).map(([id]) => { const e = [...this.entities.values()].find((x) => x.platform === dm && String(x.unique_id) === id); return e && e.entity_id; }).filter(Boolean); return mine.length ? { [dm]: mine } : {}; }
       case 'blueprint/substitute': if (this.bpSubstitute) return this.bpSubstitute(m); throw new HAError('not_found', 'Blueprint not found');
       // the integration's own commands (websocket.py)
-      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), set_up: true, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION, parking: this._engine.parking() };
+      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), set_up: true, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION, parking: this._engine.parking(), changed: clone(this.changed || {}) };
       case 'functions_board/set': {
         this._admin();
         if (m.if_empty && Array.isArray((this.store.data || {}).functions)) return { taken: true };

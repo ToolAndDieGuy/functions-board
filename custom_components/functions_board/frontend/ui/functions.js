@@ -159,19 +159,23 @@ export const functionsPart = {
         body: field({ label: T('name'), control: `<input name="name" value="${esc(l ? l.name : '')}" placeholder="${T('e_g_bathroom_heater_filter')}">` })
           + field({ label: T('description'), control: `<input name="desc" value="${esc(l && l.description ? l.description : '')}" placeholder="${T('what_this_function_does_optional')}">` })
           + `<div class="row"><div class="selbox" data-sel="icon"></div><div class="selbox" data-sel="color"></div></div>`
+          + `<div class="selbox" data-sel="areas"></div><p class="muted small">${T('fn_areas_note')}</p>`
           + (l ? '' : `<label class="chk"><input type="checkbox" name="cats" checked>${T('also_file_new_automations_scripts')}</label>`),
         foot: dialogFoot({ primary: { act: 'modal-save', text: l ? T('save') : T('create_2') } }),
       });
-      this._mountPickers(l && l.icon ? l.icon : 'mdi:puzzle-outline', l && l.color ? l.color : 'indigo');
+      this._mountPickers(l && l.icon ? l.icon : 'mdi:puzzle-outline', l && l.color ? l.color : 'indigo', label ? this._areasOf(label) : []);
       this._clock.after('focus', 50, () => { const i = m.querySelector('input[name=name]'); if (i) i.focus(); });
     },
-    _mountPickers(icon, color) {
-      this._fnIcon = icon; this._fnColor = color;
-      const m = this._$.modal, iconBox = m.querySelector('[data-sel="icon"]'), colorBox = m.querySelector('[data-sel="color"]');
+    _mountPickers(icon, color, areas) {
+      this._fnIcon = icon; this._fnColor = color; this._fnAreas = areas;
+      const m = this._$.modal, iconBox = m.querySelector('[data-sel="icon"]'), colorBox = m.querySelector('[data-sel="color"]'), areaBox = m.querySelector('[data-sel="areas"]');
       if (!iconBox || !colorBox) return;
       // plain inputs first; swapped for Home Assistant's own pickers as soon as they are loaded
       iconBox.innerHTML = `<label>${T('icon')}<input name="icon" value="${esc(icon)}"></label>`;
       colorBox.innerHTML = `<label>${T('colour')}<select name="color">${COLORS.map((c) => `<option value="${c}" ${c === color ? 'selected' : ''}>${c}</option>`).join('')}</select></label>`;
+      const all = [...this._areaMap.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      areaBox.innerHTML = `<label>${T('fn_areas')}<select name="areas" multiple>${all.map((a) => `<option value="${esc(a.area_id)}" ${areas.includes(a.area_id) ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>`;
+      areaBox.querySelector('select').addEventListener('change', (e) => { this._fnAreas = [...e.target.selectedOptions].map((o) => o.value); });
       this._ensureSelector().then((ok) => {
         if (!ok || !iconBox.isConnected) return;
         const mk = (box, selector, label, value, set) => {
@@ -182,7 +186,19 @@ export const functionsPart = {
         };
         mk(iconBox, { icon: {} }, T('icon'), this._fnIcon, (v) => { this._fnIcon = v; });
         mk(colorBox, { ui_color: {} }, T('colour'), this._fnColor, (v) => { this._fnColor = v; });
+        mk(areaBox, { area: { multiple: true } }, T('fn_areas'), this._fnAreas, (v) => { this._fnAreas = Array.isArray(v) ? v : v ? [v] : []; });
       });
+    },
+    // (0.38.0) the areas a function is filed under on Home, those Home Assistant has: kept with its layout, not on its
+    // device in Home Assistant. An area on the device would reach the function's own switch: "turn off every switch in the
+    // garage" would resume a paused function there
+    _areasOf(label) { return ((this._data.layouts[label] || {}).area_id || []).filter((a) => this._areaMap.has(a)); },
+    _areasSet(label, list, rec) {
+      const was = this._areasOf(label), to = [...new Set(list || [])];
+      if (JSON.stringify(was) === JSON.stringify(to)) return;
+      const put = (v) => { const L = this._layout(label); if (v.length) L.area_id = v.slice(); else delete L.area_id; this._save(); this._renderList(); };
+      put(to);
+      rec.note({ now: async () => this._areasOf(label), before: was, after: to, undo: async () => put(was), redo: async () => put(to) });
     },
     async _saveFn() {
       const m = this._$.modal, v = (n) => m.querySelector(`[name=${n}]`);
@@ -199,7 +215,11 @@ export const functionsPart = {
           const after = { name, icon, color, description: desc };
           const rec = this._rec();
           // (0.37.1, N29) a step also when the answer never came: the Recorder holds it then
-          try { await rec.registry('label', 'update', Object.assign({ label_id: lid }, after)); } finally { this._keep(rec, { label: lid, text: T('edit', { name: before.name }) }); }
+          // (0.38.0) its areas are the board's own: a change to them alone writes nothing to the label
+          try {
+            if (Object.keys(after).some((k) => (after[k] || '') !== (before[k] || ''))) await rec.registry('label', 'update', Object.assign({ label_id: lid }, after));
+            this._areasSet(lid, this._fnAreas, rec);
+          } finally { this._keep(rec, { label: lid, text: T('edit', { name: before.name }) }); }
           this._closeModal();
           await this._loadRegistries(); this._renderList(); this._renderHeader();
           return;
@@ -209,7 +229,7 @@ export const functionsPart = {
         // follows. Before, Undo and Redo were written here (categories deleted with failures ignored)
         const rec = this._rec(), o = { name, icon, color, desc, cats: !!(v('cats') && v('cats').checked) };
         let st = null;
-        try { st = await this._createFn(o, rec); } finally {
+        try { st = await this._createFn(o, rec); if (this._fnAreas.length) { this._layout(st.lid).area_id = this._fnAreas.slice(); this._save(); } } finally {
           if (rec.steps.length) {
             const lid = st ? st.lid : rec.steps[0].id;
             this._keep(rec, {

@@ -28,13 +28,14 @@ Every part of the Functions page, from left to right. [All the documentation](RE
 The column on the left starts with [Home](home.md) and the pages for the whole home: [Home health](home-health.md),
 [Sort into functions](import.md) (the import), [Labels](labels.md), [Snapshots](snapshots.md), [Replace entity / device](replace.md) and
 [Template Studio](template-studio.md). Each is a page with its own address, so the browser's Back and Forward work and
-a page can be bookmarked. Under them the column lists your functions; only that part scrolls. Each row has the function's icon and color, its name, what it holds
+a page can be bookmarked. Under them the column lists your functions; only that part scrolls. They are in [the order you chose on Home](home.md#the-order-they-are-in). Each row has the function's icon and color, its name, what it holds
 ("3 automations · 1 script · 2 helpers") and, when it has any, a red count of its [problems](problems.md). Click a
 row to open the function; the one open is highlighted.
 
 - **+** at the top makes a [new function](getting-started.md#or-start-a-function-by-hand).
 - **⋮** on a row (point at it to see it) opens the function's menu:
-  - **Edit name, icon, color**: changes the Home Assistant label behind it (and its description).
+  - **Edit name, icon, color, areas**: changes the Home Assistant label behind it (and its description), and the areas
+    the board [sorts it by on Home](home.md#a-functions-areas).
   - **Hide from board**: takes the function off the list. Its label, everything in it and its layout stay; [Sort into
     functions](import.md) → **Labels** brings it back, and Undo does too. A paused function can't be hidden: resume it
     first.

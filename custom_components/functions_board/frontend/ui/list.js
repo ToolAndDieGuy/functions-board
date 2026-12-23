@@ -45,7 +45,7 @@ export const listPart = {
     _renderList() {
       if (!this._data) return;
       this._$.board.classList.toggle('nolist', this._compact ? !this._listOpen : !this._data.ui.list);
-      const items = this._data.functions.map((lid) => {
+      const items = this._fnOrder().map((lid) => {
         const l = this._labelMap.get(lid);
         if (!l) return '';
         const mem = this._ents.filter((e) => (e.labels || []).includes(lid));

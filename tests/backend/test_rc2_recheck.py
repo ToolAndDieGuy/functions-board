@@ -154,6 +154,19 @@ async def test_off_version_over_disabled(hass, tmp_path):
     assert r["ok"] and h.reader.is_on(A) is False, (r["rows"], h.reader.is_on(A))
 
 
+async def test_dry_run_says_what_the_switch_itself_would_refuse_for(hass, tmp_path, monkeypatch):
+    """C08: besides the plan's own reasons, what the switch looks at just before (room for the copies of what goes)."""
+    h = await _home(hass, tmp_path)
+    await h.switch.save(h.label, "Winter")
+
+    async def full(*_a, **_k):
+        return Refused("kept_full", "There is no room for the copies")
+
+    monkeypatch.setattr(h.switch, "preflight", full)
+    p = await service(hass, dry_run=True)
+    assert "no room for the copies" in p["refused"], p["refused"]
+
+
 async def test_enabled_over_disabled(hass, tmp_path):
     h = await make_home(hass, tmp_path)
     assert h.reader.is_on(A) is True

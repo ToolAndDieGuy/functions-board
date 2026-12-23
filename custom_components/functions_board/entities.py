@@ -60,6 +60,7 @@ from .const import DOMAIN, PANEL_URL, SIGNAL_UPDATED
 from .gateway import Refused
 from .missing import SIGNAL_MISSING
 from .reader import Unread
+from .storage import Kept
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -187,6 +188,15 @@ class View:
         return next((n for n, i in self.options.items() if i == vid), None)
 
 
+def _clean_changed(raw: Any) -> dict[str, dict[str, Any]]:
+    """What is kept of when each function changed, only what is sound."""
+    return {
+        k: {"print": v["print"], "at": v["at"]}
+        for k, v in (raw.items() if isinstance(raw, dict) else ())
+        if isinstance(v, dict) and isinstance(v.get("print"), str) and isinstance(v.get("at"), int) and not isinstance(v["at"], bool)
+    }
+
+
 class Hub:
     """The functions as Home Assistant's entities show them: their views, their devices, and what they do."""
 
@@ -206,6 +216,10 @@ class Hub:
         # each function's fingerprint at the last slow look, and the functions switched since (not an edit)
         self._prints: dict[str, str] = {}
         self._switched: set[str] = set()
+        # (0.38.0) when each function last changed (an edit, or a version made active), for Home's order by it: kept
+        # with the fingerprint it had then, so what changed while Home Assistant was off counts too. {label: {print, at}}
+        self._store = Kept(hass, "changed")
+        self._changed: dict[str, dict[str, Any]] = {}
         # a switch's own context, for what its entities next say (so what reacts to them is known to be its doing)
         self._ctx_for: dict[str, Context] = {}
         self._start_unsub: Callable[[], None] | None = None
@@ -231,6 +245,7 @@ class Hub:
     async def async_start(self) -> None:
         """Look once, then listen while the integration is set up."""
         hass = self.hass
+        self._changed = await self._store.load(_clean_changed)
         self.refresh()
         for ev in _REGISTRIES:
             self._unsubs.append(hass.bus.async_listen(ev, self._registry_changed))
@@ -294,6 +309,8 @@ class Hub:
     @callback
     def _board_changed(self, change: dict[str, Any]) -> None:
         what, label = change.get("what"), change.get("label")
+        if what == "changed":  # its own word (_note_changed): nothing to look at again
+            return
         if what == "switch" and isinstance(label, str):
             self._switched.add(label)
             if (ctx := self.switch.own_context(label)) is not None:
@@ -469,11 +486,35 @@ class Hub:
         v.changed = bool(st["changed"]) if st["source"] else None
         v.ref, v.ref_on = ref, ref_on
         print_ = st["prints"]["2"]
+        self._note_changed(label, print_)
         was = self._prints.get(label)
         if was is not None and was != print_ and label not in self._switched:
             changes.said(self.hass, label, changes.EDITED, version=(st["source"] or {}).get("name"))
         self._prints[label] = print_
         self._switched.discard(label)
+
+    @callback
+    def _note_changed(self, label: str, print_: str) -> None:
+        """When this function last changed: now, if its fingerprint isn't the one kept. One never looked at before is
+        as old as its newest version, or its label."""
+        rec = self._changed.get(label)
+        if rec is not None and rec["print"] == print_:
+            return
+        if rec is not None:
+            at = int(dt_util.utcnow().timestamp() * 1000)
+        else:
+            versions = self._board().versions
+            lab = lr.async_get(self.hass).async_get_label(label)
+            at = max([int(x["at"]) for x in (versions.list(label) if versions is not None else []) if isinstance(x.get("at"), int)]
+                     + ([int(lab.created_at.timestamp() * 1000)] if lab is not None else []), default=0)
+        self._changed[label] = {"print": print_, "at": at}
+        labels = lr.async_get(self.hass)
+        self._store.save(lambda: {k: v for k, v in self._changed.items() if labels.async_get_label(k) is not None})
+        self._board().notify(self.hass, {"what": "changed", "label": label, "at": at, "client": ""})
+
+    def changed_at(self) -> dict[str, int]:
+        """When each function last changed, in milliseconds, as far as is known."""
+        return {k: v["at"] for k, v in self._changed.items() if v["at"] > 0}
 
     async def _last_snapshot(self) -> None:
         from .websocket import snapshots_of  # noqa: PLC0415 - avoids an import cycle
@@ -685,12 +726,12 @@ class BoardEntity(Entity):
 
 
 def hub_of(hass: HomeAssistant) -> Hub:
-    """The entities' hub (made when the config entry is set up with its entities on)."""
+    """The entities' hub (made when the config entry is set up)."""
     from . import DATA_KEY  # noqa: PLC0415 - avoids an import cycle
 
     hub = hass.data[DATA_KEY].hub
     if hub is None:
-        raise HomeAssistantError("Functions Board's entities are turned off")
+        raise HomeAssistantError("Functions Board isn't set up")
     return hub
 
 

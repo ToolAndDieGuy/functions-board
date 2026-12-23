@@ -158,6 +158,29 @@
     ]
    },
    "same": false
+  },
+  {
+   "name": "its areas",
+   "was": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    }
+   },
+   "now": {
+    "nodes": {
+     "automation.a": {
+      "x": 1,
+      "y": 2
+     }
+    },
+    "area_id": [
+     "garage"
+    ]
+   },
+   "same": true
   }
  ]
 }

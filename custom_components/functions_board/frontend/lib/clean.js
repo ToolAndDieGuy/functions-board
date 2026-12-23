@@ -48,6 +48,9 @@ export function cleanLayout(L) {
   // (0.38.0rc11) a pause is the integration's (pause.py): what older boards kept of one in a layout is let go
   ['paused', 'pausedIds', 'holds', 'holdTokens'].forEach((k) => delete out[k]);
   if (out.categories != null && typeof out.categories !== 'object') out.categories = null;
+  // (0.38.0) the areas the function is filed under on Home, by Home Assistant's ids (under the key Home Assistant uses, so
+  // a diagnostics file anonymises them as it does everywhere)
+  if (src.area_id != null) { out.area_id = [...new Set((Array.isArray(src.area_id) ? src.area_id : [src.area_id]).filter((a) => typeof a === 'string' && a && a.length < 200))].slice(0, 20); if (!out.area_id.length) delete out.area_id; }
   // dismissed problems (0.9.0): what, when, and since when it's been gone
   if (src.dismissed != null) {
     out.dismissed = (Array.isArray(src.dismissed) ? src.dismissed : []).filter((d) => d && typeof d.k === 'string' && d.k.length < 400).slice(0, 500)

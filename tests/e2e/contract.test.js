@@ -300,6 +300,7 @@ test('the fake answers like the real Home Assistant', async () => {
     check('contract: 0.38.0 ... its labels the same: the parking label, and not the function\'s', JSON.stringify(l2f.slice().sort()) === JSON.stringify(l2r.slice().sort()) && !l2r.includes(EFN) && l2r.includes(pr.parked[0].parking), { fake: l2f, real: l2r });
     const [gf2, gr2] = await both({ type: 'functions_board/get' });
     check('contract: 0.38.0 the board\'s data names the parking labels, the same in both', JSON.stringify(gf2.parking) === JSON.stringify(gr2.parking) && gr2.parking[pr.parked[0].parking] === EFN, { fake: gf2.parking, real: gr2.parking });
+    check('contract: 0.38.0 when each function changed: a time in milliseconds by label, in both', [gf2, gr2].every((g) => g.changed && !Array.isArray(g.changed) && Object.values(g.changed).every((v) => Number.isInteger(v) && v > 1e12)), { fake: gf2.changed, real: gr2.changed });
     // deleted from parking: a copy is kept; made again from it
     const dels = [await fake.ws({ type: 'functions_board/parked_delete', label: EFN, entity_id: A2 }), await ha.ws({ type: 'functions_board/parked_delete', label: EFN, entity_id: A2 })];
     const [kf, kr] = await both({ type: 'functions_board/kept' });

@@ -295,7 +295,7 @@ async def test_made_active_everything_is_as_the_version_has_it(hass: HomeAssista
     home.reg.async_update_entity("script.chime", icon=None, name="Renamed")
     home.reg.async_update_entity("scene.evening", labels=set())
     await home.gw.config_save("scene", "s1", {"id": "s1", "name": "Evening", "entities": {"light.porch": {"state": "off"}}})
-    home.board.set_layout(hass, home.label, {"nodes": {"automation.porch_on": {"x": 99, "y": 99}}, "view": {"z": 2}})
+    home.board.set_layout(hass, home.label, {"nodes": {"automation.porch_on": {"x": 99, "y": 99}}, "view": {"z": 2}, "area_id": ["garden"]})
     await hass.async_block_till_done()
     plan = await home.switch.plan(home.label, v["id"])
     assert sorted(plan["write"]) == ["automation.porch_on", "input_number.minutes", "scene.evening"]
@@ -309,8 +309,8 @@ async def test_made_active_everything_is_as_the_version_has_it(hass: HomeAssista
     assert hass.states.get("input_number.minutes").state == "7.0" and home.reader.helper("input_number", "minutes")["max"] == 60.0
     assert (home.reg.async_get("script.chime").icon, home.reg.async_get("script.chime").name) == ("mdi:bell", None)
     assert home.reg.async_get("scene.evening").labels == {home.label} and (await home.gw.config_stored("scene", "s1"))["entities"]["light.porch"]["state"] == "on"
-    # the board as it was laid out, where it is scrolled to kept
-    assert home.board.data["layouts"][home.label] == {"nodes": {"automation.porch_on": {"x": 10, "y": 20}}, "view": {"z": 2}}
+    # the board as it was laid out, where it is scrolled to and its areas kept
+    assert home.board.data["layouts"][home.label] == {"nodes": {"automation.porch_on": {"x": 10, "y": 20}}, "view": {"z": 2}, "area_id": ["garden"]}
     # what was there before was saved first, numbered, and is what Go back makes active
     back = res["back"]
     assert back["name"] == 'Auto-save 1, before "First"' and back["auto"] is True

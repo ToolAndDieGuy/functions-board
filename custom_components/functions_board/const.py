@@ -93,3 +93,6 @@ ON_DELETE_DELETE: Final = "delete"
 # (rc9, R8-06) a function's Pause in its layout: what it holds off, who each is, and who holds it. Live state, never
 # part of a version: not saved with one, not taken from one, and no difference between one and what's there.
 PAUSE_KEYS: Final = ("paused", "pausedIds", "holds", "holdTokens")
+# (0.38.0) what a function's layout keeps that is no part of a version: where the board is scrolled to, and the areas the
+# function is filed under on Home. Never saved in one, never a change since one, and left as they are by a switch
+LAYOUT_ASIDE: Final = ("view", "area_id")

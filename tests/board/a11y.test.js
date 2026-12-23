@@ -339,6 +339,15 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.lnav [data-act="go-home"]').click(); await page.waitForTimeout(600);
     await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy) || null), 20000).catch(() => null);
     await audit(page, 'home', found);
+    // 0.38.0: the menu of orders; every function with a handle; by area
+    await fbq(page, '.page [data-act="home-by"]').click(); await page.waitForTimeout(200);
+    await audit(page, 'home, the menu of orders', found);
+    await fbq(page, '.menu [data-act="home-by-set"][data-v="area"]').click(); await page.waitForTimeout(200);
+    await audit(page, 'home, by area', found);
+    await fbq(page, '.page [data-act="home-by"]').click();
+    await fbq(page, '.menu [data-act="home-arr"]').click(); await page.waitForTimeout(200);
+    await audit(page, 'home, arranging', found);
+    await fbq(page, '.page [data-act="home-arr-x"]').click();
     await fbq(page, '.fns .fn').first().click(); await page.waitForTimeout(1200);
     await el(page, (b) => b._openManager('detect')); await page.waitForTimeout(1500);
     await audit(page, 'import', found);

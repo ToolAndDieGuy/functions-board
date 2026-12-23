@@ -258,13 +258,19 @@ The **Changes** event entity fires when something happens to the function, with 
 triggers:
   - trigger: state
     entity_id: event.porch_changes
-    attribute: event_type
-    to: switch_failed
+    not_from: unavailable
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type == 'switch_failed' }}"
 actions:
   - action: notify.notify
     data:
       message: "Porch: {{ trigger.to_state.attributes.why }}"
 ```
+
+Trigger on the entity's state, as here, and look at the event type in a condition: the state is when it was said, so two
+failures one after the other are heard as two. (`not_from` leaves out the entity coming back after a restart.) The
+[Tell me](#blueprints) blueprint does the same.
 
 ### Loops
 

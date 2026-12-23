@@ -169,6 +169,8 @@ def ws_get(
             "version": board.version,
             # (0.38.0) every function's parking label: {parking label id: the function's label}
             "parking": board.versions.parking() if board.versions else {},
+            # (0.38.0) when each function last changed (ms), for Home's order by it
+            "changed": board.hub.changed_at() if board.hub is not None else {},
         },
     )
 

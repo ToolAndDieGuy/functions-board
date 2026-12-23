@@ -1,6 +1,6 @@
 // The Home page's rules (0.37.0, lib/home.js). Run: node --test tests/home.test.js
-//   one tag a card, the most pressing; the cards' order
-const { homeTag, homeOrder, homeOff, offWords, snapOn, onState } = require('./lib/board-lib');
+//   one tag a card, the most pressing; the cards in the order the person chose, and the orders they made
+const { homeTag, homeOrder, homeGroups, homeCustom, homeOrderSave, homeOrderDrop, homeOrderName, cleanHomeView, homeOff, offWords, snapOn, onState } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 const c = (name, o = {}) => Object.assign({ label: name.toLowerCase(), name, probs: null, checkBad: 0, paused: false, ran: null }, o);
 
@@ -9,16 +9,34 @@ check('something broken is the tag, over a check that failed and over paused', h
 check('a check that didn\'t pass is the tag over paused', homeTag(c('A', { checkBad: 1, paused: true })) === 'check');
 check('paused is the tag when nothing else is', homeTag(c('A', { paused: true })) === 'paused');
 check('worth a look alone is no tag (Problems says it on the function\'s page)', homeTag(c('A', { probs: { e: 0, w: 3 } })) === null);
+// 0.38.0: the cards in the order the person chose, A to Z to start with; what is alike by name
+const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.name).join(' ');
 {
-  const cards = [c('Quiet', { ran: 100 }), c('Paused', { paused: true, ran: 900 }), c('Broken', { probs: { e: 1, w: 0 }, ran: 5 }), c('Failing', { checkBad: 2, ran: 50 }), c('Busy', { ran: 800 }), c('Never')];
-  const got = homeOrder(cards).map((x) => x.name).join(' ');
-  check('the order: broken, a failing check, paused, then the rest by newest run, never run last', got === 'Broken Failing Paused Busy Quiet Never', got);
-  check('the list handed in is left as it was', cards[0].name === 'Quiet' && cards.length === 6);
+  const cards = [c('Zed', { ran: 5, size: 2, changed: 9, areas: ['Yard'], probs: { e: 0, w: 4 } }), c('alpha', { ran: 900, size: 2, changed: null, areas: [], probs: null }),
+    c('Fn 10', { ran: null, size: 30, changed: 5, areas: ['Attic', 'Yard'], probs: { e: 1, w: 0 }, paused: true }), c('Fn 2', { ran: 50, size: 1, changed: 70, areas: ['Yard'], probs: { e: 3, w: 0 } }), c('Mid', { ran: 50, checkBad: 1 })];
+  check('0.38.0 A to Z whatever the case, 2 before 10, and nothing pressing goes ahead', names(cards, 'name') === 'alpha Fn 2 Fn 10 Mid Zed' && names(cards) === names(cards, 'name') && names(cards, 'nonsense') === names(cards, 'name'), names(cards, 'name'));
+  check('0.38.0 problems: most errors first, then most worth a look, then a check that didn\'t pass, the rest by name', names(cards, 'prob') === 'Fn 2 Fn 10 Zed Mid alpha', names(cards, 'prob'));
+  check('0.38.0 area: by the first area\'s name, those with none last', names(cards, 'area') === 'Fn 10 Fn 2 Zed alpha Mid', names(cards, 'area'));
+  check('0.38.0 size: the biggest first', names(cards, 'size').startsWith('Fn 10 alpha Zed Fn 2'), names(cards, 'size'));
+  check('0.38.0 recently ran: the newest run first, never run last', names(cards, 'ran') === 'alpha Fn 2 Mid Zed Fn 10', names(cards, 'ran'));
+  check('0.38.0 recently changed: the newest first, not known last', names(cards, 'changed') === 'Fn 2 Zed Fn 10 alpha Mid', names(cards, 'changed'));
+  check('0.38.0 an order of their own: as arranged, a function it doesn\'t have after, by name', names(cards, 'oabc', ['zed', 'gone', 'mid']) === 'Zed Mid alpha Fn 2 Fn 10', names(cards, 'oabc', ['zed', 'gone', 'mid']));
+  check('the list handed in is left as it was', cards[0].name === 'Zed' && cards.length === 5 && homeOrder(null).length === 0);
+  const g = homeGroups(homeOrder(cards, 'area'), 'area').map((x) => (x.area || '-') + ':' + x.cards.length).join(' ');
+  check('0.38.0 by area, each area is a group with its functions, none last; any other order is one group', g === 'Attic:1 Yard:2 -:2' && homeGroups(cards, 'size').length === 1 && homeGroups(cards, 'size')[0].area === undefined, g);
 }
 {
-  const got = homeOrder([c('Zed', { ran: 5 }), c('Alpha', { ran: 5 }), c('Mid', { probs: { e: 1, w: 0 } }), c('Also', { probs: { e: 3, w: 0 } })]).map((x) => x.name).join(' ');
-  check('within one urgency and one run time, by name', got === 'Also Mid Alpha Zed', got);
-  check('nothing handed in is an empty list', homeOrder(null).length === 0 && homeOrder([]).length === 0);
+  // what is kept, made sound
+  const v = cleanHomeView({ sort: 'o1', orders: [{ id: 'o1', name: '  Mine ', order: ['a', 'a', 5, 'b'] }, { id: 'o1', name: 'twice' }, { id: 'x"><b>', name: 'bad' }, null, { id: 'o2' }] });
+  check('0.38.0 orders as kept are made sound: one of an id, sound ids, names and labels', v.sort === 'o1' && v.orders.length === 2 && v.orders[0].name === 'Mine' && v.orders[0].order.join() === 'a,b' && v.orders[1].name === 'Custom' && v.orders[1].order.length === 0, v);
+  check('0.38.0 nothing kept, or an order that is gone, is A to Z', cleanHomeView(null).sort === 'name' && cleanHomeView({ sort: 'o9', orders: [] }).sort === 'name' && cleanHomeView({ sort: 'ran' }).sort === 'ran');
+  let w = cleanHomeView(null);
+  const got = [];
+  for (let i = 0; i < 10; i++) { const n = homeOrderName(w); got.push(n); w = homeOrderSave(w, { id: 'o' + i, name: n, order: ['a'] }); }
+  check('0.38.0 orders are named Custom, Custom 2 and on, and the one saved is the one showing', got.slice(0, 3).join() === 'Custom,Custom 2,Custom 3' && w.sort === 'o9' && homeCustom(w).name === 'Custom 10', [got, w.sort]);
+  check('0.38.0 ten at most: an eleventh isn\'t saved, one of the ten still can be', homeOrderSave(w, { id: 'onew', name: 'x', order: [] }) === null && homeOrderSave(w, { id: 'o3', name: 'Renamed', order: ['b'] }).orders[3].name === 'Renamed' && w.orders[3].name === 'Custom 4');
+  const d = homeOrderDrop(w, 'o9'), k = homeOrderDrop(w, 'o2');
+  check('0.38.0 one deleted leaves A to Z when it was showing, and the one showing when it wasn\'t', d.sort === 'name' && d.orders.length === 9 && k.sort === 'o9' && homeCustom(d) === null, [d.sort, k.sort]);
 }
 
 // 0.37.0 (b8): how many of a function's automations are off. A count, not a judgment
@@ -32,8 +50,6 @@ check('worth a look alone is no tag (Problems says it on the function\'s page)',
   check('some automations off is the tag when nothing else is', homeTag(c('A', { off: 3, autos: 10 })) === 'off' && homeTag(c('A', { off: 0, autos: 10 })) === null && homeTag(c('A', { off: 0, autos: 0 })) === null);
   check('paused (the board\'s own Pause, still in effect) is said over the count, and so are a problem and a failed check', homeTag(c('A', { off: 2, autos: 2, paused: true })) === 'paused'
     && homeTag(c('A', { off: 1, autos: 2, checkBad: 1 })) === 'check' && homeTag(c('A', { off: 1, autos: 2, probs: { e: 1, w: 0 } })) === 'problem');
-  const got = homeOrder([c('Some off', { off: 1, autos: 3, ran: 1 }), c('Runs', { ran: 9 }), c('Paused', { paused: true, off: 2, autos: 2 }), c('Broken', { probs: { e: 1, w: 0 } })]).map((x) => x.name).join(', ');
-  check('automations off is a fact, not something pressing: its card keeps its place among the rest (by newest run)', got === 'Broken, Paused, Runs, Some off', got);
 }
 {
   // (0.37.0) where a function's automations stand against what's defined for them

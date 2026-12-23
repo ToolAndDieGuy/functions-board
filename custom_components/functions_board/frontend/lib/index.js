@@ -4,6 +4,7 @@ export * from './clock.js';
 export * from './link.js';
 export * from './store.js';
 export * from './draw.js';
+export * from './drag.js';
 export * from './runtime.js';
 export * from './writer.js';
 export * from './recorder.js';

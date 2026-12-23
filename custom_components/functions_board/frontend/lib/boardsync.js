@@ -9,6 +9,7 @@
 // the write gateway is for that.
 import { cleanCheck } from './sandbox.js';
 import { cleanLayout } from './clean.js';
+import { cleanHomeView } from './home.js';
 
 // (0.36.5, B06) this board's changes since base, put on what's stored now. The list: what's stored, less what this
 // board took out, plus what it added (in its order); nothing changed meanwhile, this board's own order
@@ -52,6 +53,8 @@ export class BoardSync {
     this.flying = new Set();
     this.mode = 'user';      // 'shared' (the integration keeps it) or 'user' (this person's own frontend data)
     this.parking = {};       // (0.38.0) the integration's parking labels, by id: whose each is
+    this.changed = null;     // (0.38.0) when each function last changed (ms), by label; null: nothing keeps it
+    this.home = cleanHomeView(null); // (0.38.0) the order this person chose for Home, and their own orders
     this.perLayout = false;  // the integration takes one layout per write, with revisions (v0.4)
     this.sepChecks = false;  // saved checks in their own store (0.14.0)
     this.revs = {};
@@ -88,6 +91,26 @@ export class BoardSync {
     this.unmoved = false; this.last.shared = null; this.last.fns = null; this.last.layouts = new Map();
     return true;
   }
+  // ---- the order this person chose for Home (0.38.0), under a key of its own: the rest of their view is written whole
+  // by whichever page they last touched, so an order made on a phone was lost to a computer left open. Here each change
+  // is made on what is stored now, one at a time
+  async _homeStored(o) {
+    const r = await this.link.ask({ type: 'frontend/get_user_data', key: this.key + '_home' }, o);
+    return cleanHomeView(r && r.value);
+  }
+  // (one after another with the changes: a read asked before a change never undoes it on the page)
+  _homeNext(run) { const p = (this._homeQ || Promise.resolve()).then(run); this._homeQ = p.catch(() => null); return p; }
+  homeRead(o) { return this._homeNext(async () => (this.home = await this._homeStored(o))); }
+  // change(view) -> the view to keep, or null to leave it. Returns the view kept, or null when it was left
+  homeChange(change) {
+    return this._homeNext(async () => {
+      const next = change(await this._homeStored());
+      if (!next) return null;
+      await this.link.ask({ type: 'frontend/set_user_data', key: this.key + '_home', value: next });
+      this.home = next;
+      return next;
+    });
+  }
   // how many of a function's stored checks this board can't show at all
   hidden(label) { return (this.opaque.get(label) || []).filter((k) => k.clean == null).length; }
   // what's stored, as last written or read (so nothing already there is written again)
@@ -106,6 +129,7 @@ export class BoardSync {
     // (neither is a person's own data that couldn't be read "none": their view would be written over with a new one)
     const ud = await this.link.ask({ type: 'frontend/get_user_data', key: this.key });
     const legacy = (ud && ud.value) || {};
+    await this.homeRead({ optional: 'the functions are shown A to Z; what is stored is read again before a change to it', fallback: null });
     if (!r) { this.mode = 'user'; return { data: legacy, setUp: false, migrated: false }; }
     this.mode = 'shared';
     this.perLayout = !!r.revs;
@@ -115,6 +139,7 @@ export class BoardSync {
     this.version = r.version || null;
     // (0.38.0) the parking labels the integration made: { parking label id: its function's label }
     this.parking = r.parking || {};
+    this.changed = r.changed || null;
     let shared = (r && r.data) || {}, migrated = false;
     // (rc21) the page is served by the integration it talks to, so the checks have a store of their own whenever the
     // layouts have revisions: a read that fails is a read that failed, asked once more and then again before anything
@@ -347,6 +372,7 @@ export class BoardSync {
     const s2 = (r && r.data) || {}, revs = (r && r.revs) || {};
     if (r && r.version) this.version = r.version;
     if (r && r.parking) this.parking = r.parking;
+    if (r && r.changed) this.changed = r.changed;
     const fns = Array.isArray(s2.functions) ? s2.functions.filter((f) => typeof f === 'string') : [];
     if ((JSON.stringify(d.functions) === this.last.fns && !this.flying.has('fns')) || !this.perLayout) { d.functions = fns; this.last.fns = JSON.stringify(fns); if (r && r.fn_rev != null) this.fnRev = r.fn_rev; }
     const remote = s2.layouts && typeof s2.layouts === 'object' ? s2.layouts : {};

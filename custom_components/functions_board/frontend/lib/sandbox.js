@@ -804,7 +804,7 @@ export class Sandbox {
     this.busy = 0; this.seq = 0; this.steps = 0; this.halted = false; this.n = 0; this.devT = new WeakMap();
     // 0.11.2: step-through (paused runs, breakpoints), how devices answer, and what was reached (coverage)
     this.stepping = false; this.breaks = new Set(); this.paused = new Map(); this.behave = new Map();
-    this.hit = new WeakSet(); this.cres = new WeakMap(); this.fired = new Set(); this.dispatching = false; this.evOut = 0; this.evq = []; this.after = []; this.round = null;
+    this.hit = new WeakSet(); this.cres = new WeakMap(); this.fired = new Set(); this.dispatching = false; this.evOut = 0; this.evq = []; this.after = []; this.next = []; this.round = null;
     // helpers that follow what they read (sbxFollow): id → { rule, reads, mem }, and what each input feeds
     this.follow = new Map(); this.feeds = new Map();
     // MQTT entities that follow their topics (0.11.3): id → { rule, mem }, in the order Home Assistant set them up
@@ -888,8 +888,9 @@ export class Sandbox {
   }
   // ---- the clock and the work in hand
   _task(fn) { this.busy++; return Promise.resolve().then(fn).catch((e) => { if (e !== SBX_CANCEL) this._log({ kind: 'note', warn: true, text: T('sbx_error', { e: (e && e.message) || String(e) }) }); }).finally(() => { this.busy--; }); }
-  async settle() {
-    for (let i = 0; i < 6000 && this.busy > 0; i++) await new Promise((r) => setTimeout(r, i < 50 ? 0 : 10));
+  // over: how many are at work around whoever asks (its own task)
+  async settle(over = 0) {
+    for (let i = 0; i < 6000 && this.busy > over; i++) await new Promise((r) => setTimeout(r, i < 50 ? 0 : 10));
   }
   _at(at, fn, run, label, key) {
     const t = { at, fn, run, label, key, n: ++this.n };
@@ -908,6 +909,27 @@ export class Sandbox {
     if (this.dispatching) this.after.push(go);
     else if (this.round) this.round.push(go);
     else go();
+  }
+  // (0.38.0rc25) What an event starts comes a turn of the loop later: Home Assistant's event trigger hands what it
+  // starts to the loop (call_soon), where a state's starts it at once. So a run that fires an event (or starts a timer:
+  // timer.started is one) goes on as far as it goes at once before what listens for it begins. While a round of timers
+  // is in hand, that is its next turn; otherwise a turn of its own, once all in hand has gone as far as it goes. Found
+  // by the weekly random homes.
+  _soon(go) {
+    if (this.round) { this.round.push(go); return; }
+    this.next.push(go);
+    if (this.next.length === 1) this._task(async () => { await this.settle(1); await this._turns(this.next.splice(0), 1); });
+  }
+  // Turns of the loop: each thing ready goes as far as it goes at once, in order, before the next; what they hand to the
+  // loop meanwhile (_later, _soon) is the next turn's
+  async _turns(ready, over = 0) {
+    try {
+      for (let turn = 0; ready.length && turn < 1000 && !this.halted; turn++) {
+        this.round = [];
+        for (const go of ready) { go(); await this.settle(over); }
+        ready = this.round;
+      }
+    } finally { this.round = null; }
   }
   // a run that awaits here: it stops being work in hand until _later lets it go on
   _yield(run) {
@@ -935,14 +957,7 @@ export class Sandbox {
       this.now = Math.max(this.now, t0.at);
       // the timers due now, in the order they were set, as one round; what they wake goes on in the rounds after
       // (_later). A timer set meanwhile for this moment waits for the next turn of the loop.
-      let ready = this.timers.filter((t) => t.at === t0.at).map((t) => () => { if (!this.timers.includes(t)) return; this._drop(t); t.fn(); });
-      try {
-        for (let turn = 0; ready.length && turn < 1000 && !this.halted; turn++) {
-          this.round = [];
-          for (const go of ready) { go(); await this.settle(); }
-          ready = this.round;
-        }
-      } finally { this.round = null; }
+      await this._turns(this.timers.filter((t) => t.at === t0.at).map((t) => () => { if (!this.timers.includes(t)) return; this._drop(t); t.fn(); }));
     }
     this.now = Math.max(this.now, end);
     await this._timeTemplates();
@@ -962,7 +977,7 @@ export class Sandbox {
     this.pend.forEach((p) => this._drop(p.timer));
     this.pend.clear();
     this.runs.forEach((list) => list.slice().forEach((r) => this._cancel(r)));
-    this.queue.clear();
+    this.queue.clear(); this.next = [];
   }
   _offAuto(id, stopActions = true) {
     for (const [k, p] of [...this.pend]) {
@@ -1299,21 +1314,16 @@ export class Sandbox {
     const lid = this._log({ kind: 'event', key: 'event:' + type, text: type, data, cause, by: byYou ? 'you' : null });
     const ev = { event_type: type, data: data || {} };
     await this._dispatch(async () => {
-      const ws = this._listening();
-      this.evOut = (this.evOut || 0) + 1;
-      try {
-        for (const it of this.items.values()) {
-          if (it.kind !== 'automation' || !this._on(it)) continue;
-          const ts = this._trigs(it);
-          for (let i = 0; i < ts.length; i++) {
-            const t = ts[i];
-            if (t.enabled === false || this._plat(t) !== 'event') continue;
-            if (!toList(t.event_type).includes(type) || !subsetOf(t.event_data, data)) continue;
-            await this._fire(it, i, { platform: 'event', event: ev }, lid);
-          }
-        }
-      } finally { this.evOut--; }
-      ws().forEach((w) => w.onEvent && w.onEvent(ev, lid));
+      const ws = this._listening(), hit = [];
+      for (const it of this.items.values()) {
+        if (it.kind !== 'automation' || !this._on(it)) continue;
+        this._trigs(it).forEach((t, i) => {
+          if (t.enabled !== false && this._plat(t) === 'event' && toList(t.event_type).includes(type) && subsetOf(t.event_data, data)) hit.push([it, i]);
+        });
+      }
+      const waits = ws().filter((w) => w.onEvent);
+      hit.forEach(([it, i]) => this._soon(() => { if (this._on(it)) this._task(() => this._fire(it, i, { platform: 'event', event: ev }, lid)); }));
+      if (waits.length) this._soon(() => waits.forEach((w) => this.waiters.has(w) && w.onEvent(ev, lid)));
     });
     return lid;
   }
