@@ -65,11 +65,23 @@
     },
     "switch": {
       "pause": {
+        "sections": {
+          "by_label": {
+            "name": "Without its entities",
+            "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
+          }
+        },
         "name": "Pause"
       }
     },
     "button": {
       "go_back": {
+        "sections": {
+          "by_label": {
+            "name": "Without its entities",
+            "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
+          }
+        },
         "name": "Go back"
       },
       "take_snapshot": {
@@ -155,7 +167,7 @@
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function, by its label. (In YAML: the label's ID, or the function's name.)"
+          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         },
         "version": {
           "name": "Version",
@@ -176,12 +188,18 @@
       }
     },
     "save_version": {
+      "sections": {
+        "by_label": {
+          "name": "Without its entities",
+          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
+        }
+      },
       "name": "Save a version",
       "description": "Saves a function as it is now as a new version, and notes it as the one the function is.",
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function, by its label. (In YAML: the label's ID, or the function's name.)"
+          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         },
         "name": {
           "name": "Name",
@@ -217,11 +235,17 @@
         },
         "function": {
           "name": "Function",
-          "description": "The function, by its label. (In YAML: the label's ID, or the function's name.)"
+          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         }
       }
     },
     "resume": {
+      "sections": {
+        "by_label": {
+          "name": "Without its entities",
+          "description": "For a home with the board's entities turned off: give the function by its label instead of picking one of its entities."
+        }
+      },
       "name": "Resume a function",
       "description": "Ends a pause: the automations it held off go back to how they should be. With another hold left, or nothing paused, nothing happens. Answers with what it turned on, what doesn't come on yet and who still holds it.",
       "fields": {
@@ -231,7 +255,7 @@
         },
         "function": {
           "name": "Function",
-          "description": "The function, by its label. (In YAML: the label's ID, or the function's name.)"
+          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         }
       }
     },
@@ -241,7 +265,7 @@
       "fields": {
         "function": {
           "name": "Function",
-          "description": "The function, by its label. (In YAML: the label's ID, or the function's name.)"
+          "description": "The function, by its label, in place of picking one of its entities. (In YAML: the label's ID, or the function's name.)"
         },
         "dry_run": {
           "name": "Dry run",

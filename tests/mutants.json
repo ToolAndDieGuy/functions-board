@@ -17309,8 +17309,8 @@
  {
   "name": "rc21 sandbox: a day is 24 hours",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  for (let k = -3; k <= 4; k++) { const t = localOn(p.y, p.mo, p.d + k, hms, tz) + (off || 0); if (t > from) return t; }",
-  "replace": "  { let t = localAt(from, hms, tz) + (off || 0); if (t <= from) t = localAt(from + 86400000, hms, tz) + (off || 0); return t; }",
+  "find": "    const t = localOn(p.y, p.mo, p.d + k, hms, tz), same = wall(t);",
+  "replace": "    const t = (k === 0 ? localAt(from, hms, tz) : localAt(from + 86400000 * k, hms, tz)), same = wall(t);",
   "suite": "sandbox",
   "expect": "rc21 the next 00:10"
  },
@@ -17386,5 +17386,37 @@
   "replace": "      {{ not ns.home }}",
   "suite": "backend",
   "expect": "test_home_and_away_by_several_people_with_scenes_and_actions"
+ },
+ {
+  "name": "rc23 sandbox: a repeated hour comes once",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    const both = [t - 3600000, t, t + 3600000].filter((x) => wall(x) === same);",
+  "replace": "    const both = [t];",
+  "suite": "diff",
+  "expect": "a_time_trigger_in_the_hour_the_clocks_go_back_through_twice"
+ },
+ {
+  "name": "rc23 sandbox: a timer started again goes by the duration it is set up with",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "      if (own) m.rem = m.run = own; else if (!m.rem) m.rem = m.run;",
+  "replace": "      if (own) m.rem = m.run = own; else m.rem = m.conf;",
+  "suite": "diff",
+  "expect": "a_timer_started_again_with_no_duration"
+ },
+ {
+  "name": "rc23 sandbox: a refused timer change lets the run go on",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "        if (no) throw new Error(no.text);\n        await this._timer(id, s, data, cid);",
+  "replace": "        await this._timer(id, s, data, cid);",
+  "suite": "diff",
+  "expect": "a_timer_changed_while_it_is_not_running"
+ },
+ {
+  "name": "rc23 actions: a function's device isn't taken as the target of Pause",
+  "file": "custom_components/functions_board/services.py",
+  "find": "    label, _ = asked_function(call.hass, board, call.data)\n    res = await pause_function(call.hass, board, label, True",
+  "replace": "    label = function_of(call.hass, board, call.data[\"function\"])\n    res = await pause_function(call.hass, board, label, True",
+  "suite": "backend",
+  "expect": "test_every_action_takes_the_function_as_its_target"
  }
 ]

@@ -131,3 +131,22 @@ async def test_make_version_active_by_the_functions_version_entity(hass, tmp_pat
     for bad in ({"area_id": ["kitchen"]}, {"entity_id": [A]}, {}):
         with pytest.raises(ServiceValidationError):
             await _call(hass, DOM, "make_version_active", {**bad, "version": "Winter", "dry_run": True}, response=True)
+
+
+async def test_every_action_takes_the_function_as_its_target(hass, tmp_path):
+    """(0.38.0rc23) Pause, Resume, Go back and Save a version take one of the function's entities, or its device, as
+    the action's target, as Make a version active does; the board's own device is no function."""
+    from homeassistant.helpers import device_registry as dr, entity_registry as er  # noqa: PLC0415
+
+    h = await _home(hass, tmp_path)
+    e = next(x for x in er.async_get(hass).entities.values() if x.platform == DOM and x.unique_id.endswith("_pause"))
+    res = await _call(hass, DOM, "pause", {"entity_id": [e.entity_id]}, response=True)
+    assert res["function"] == h.label and h.reader.is_on(A) is False
+    res = await _call(hass, DOM, "resume", {"device_id": [e.device_id]}, response=True)
+    assert res["function"] == h.label and h.reader.is_on(A)
+    saved = await _call(hass, DOM, "save_version", {"entity_id": [e.entity_id], "name": "Winter"}, response=True)
+    assert saved["function"] == h.label and saved["name"] == "Winter"
+    board_dev = next(d for d in dr.async_entries_for_config_entry(dr.async_get(hass), h.entry.entry_id) if any(i[0] == DOM and not i[1].startswith("fn_") for i in d.identifiers))
+    for bad in ({"device_id": [board_dev.id]}, {"entity_id": [e.entity_id], "function": "nothing_named_so"}, {}):
+        with pytest.raises(ServiceValidationError):
+            await _call(hass, DOM, "pause", bad, response=True)

@@ -50,7 +50,14 @@ export function localOn(y, mo, d, hms, tz) {
 }
 export function nextLocal(from, hms, tz, off) {
   const p = tzParts(from, tz);
-  for (let k = -3; k <= 4; k++) { const t = localOn(p.y, p.mo, p.d + k, hms, tz) + (off || 0); if (t > from) return t; }
+  // (a time the clocks go back through comes twice that night, an hour apart, and Home Assistant's time trigger
+  // fires at both: found by the differential suite)
+  const wall = (t) => { const q = tzParts(t, tz); return [q.y, q.mo, q.d, q.h, q.mi, q.s].join(); };
+  for (let k = -3; k <= 4; k++) {
+    const t = localOn(p.y, p.mo, p.d + k, hms, tz), same = wall(t);
+    const both = [t - 3600000, t, t + 3600000].filter((x) => wall(x) === same);
+    for (const x of both) if (x + (off || 0) > from) return x + (off || 0);
+  }
   return null;
 }
 export const tzOffset = (ms, tz) => { const q = tzParts(ms, tz); return Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - Math.floor(ms / 1000) * 1000; };
@@ -287,6 +294,12 @@ export function sbxRefuse(dom, svc, cur, d, name) {
   if (dom === 'input_number' && svc === 'set_value' && v != null) {
     const lo = num(A.min), hi = num(A.max);
     if ((lo != null && v < lo) || (hi != null && v > hi)) return { text: T('sbx_refused_range', { name, v, lo, hi }), cfg: true };
+  }
+  // (rc23) a timer that isn't running can't be changed, nor one changed to less than no time: Home Assistant refuses
+  // the call and the run stops there (found by the differential suite's random homes: the sandbox noted it and went on)
+  if (dom === 'timer' && svc === 'change') {
+    const rem = durMs(A.remaining), by = durMs(d && d.duration) || 0;
+    if (cur.state !== 'active' || (rem && rem + by < 0)) return { text: T('sbx_timer_refused', { name }) };
   }
   // a number entity (0.16.2): Home Assistant's number service refuses a value outside the entity's min and max with
   // a validation error, a Home Assistant error that continue_on_error does carry on from (the sandbox clamped it)
@@ -2396,7 +2409,14 @@ export class Sandbox {
       }
       return;
     }
-    if (dom === 'timer') { for (const id of ents) await this._timer(id, s, data, cid); return; }
+    if (dom === 'timer') {
+      for (const id of ents) {
+        const no = sbxRefuse('timer', s, this.get(id) || { state: 'idle', attributes: {} }, data, this._name(id));
+        if (no) throw new Error(no.text);
+        await this._timer(id, s, data, cid);
+      }
+      return;
+    }
     // a scene sets what it holds (its config, when it's one made in the editor), and its own state is the time
     if (svc === 'scene.turn_on' || svc === 'scene.apply') {
       let known = true;
@@ -2438,31 +2458,42 @@ export class Sandbox {
     const hms = (ms) => { const t = Math.round(Math.max(0, ms) / 1000); return `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
     const key = 'timer:' + id;
     const clear = () => this.timers.filter((x) => x.slot === key).forEach((x) => this._drop(x));
-    const finish = async (ev) => { clear(); await this.setState(id, 'idle', { finishes_at: null, remaining: '0:00:00', last_transition: ev === 'timer.cancelled' ? 'cancelled' : 'finished' }, cid); await this.fireEvent(ev, { entity_id: id }, cid); };
-    // (rc21) each operation as Home Assistant's timer does it (components/timer/entity.py): finish and cancel on an
-    // idle timer do nothing (an idle finish fired timer.finished, and started what listens for it); pause is only of a
-    // running one; change of one not running is refused; and every one that does something fires its event after the
-    // state is written (start fired none, so what listens for timer.started never ran)
+    // (rc23) what Home Assistant's timer remembers besides its state (components/timer/entity.py): the duration it is
+    // set up with, the one it runs with now (a start's own, or grown by a change; back to the first when it ends), and
+    // what was left when it was last started, changed or paused. A start with no duration of its own goes by that:
+    // one paused goes on, one running starts again for as long as it was last given. Found by the differential suite's
+    // random homes, once they had timers
+    const mem = this._tm || (this._tm = new Map());
+    if (!mem.has(id)) { const conf = durMs(A.duration) || 0; mem.set(id, { conf, run: conf, rem: cur.state === 'paused' ? durMs(A.remaining) : cur.state === 'active' && A.finishes_at ? Date.parse(A.finishes_at) - this.now : null }); }
+    const m = mem.get(id);
+    const idle = (how) => { m.rem = null; m.run = m.conf; return { finishes_at: null, remaining: '0:00:00', duration: hms(m.conf), last_transition: how }; };
+    const finish = async (ev) => { clear(); await this.setState(id, 'idle', idle(ev === 'timer.cancelled' ? 'cancelled' : 'finished'), cid); await this.fireEvent(ev, { entity_id: id }, cid); };
+    // each operation as Home Assistant's timer does it: finish and cancel on an idle timer do nothing (an idle finish
+    // fired timer.finished, and started what listens for it); pause is only of a running one; change of one not
+    // running is refused; and every one that does something fires its event after the state is written (start fired
+    // none, so what listens for timer.started never ran)
     // (a start, a pause and a change say so only where something could hear it: a config that names the event. Said
     // every time, each timer started put an event nobody waits for on the timeline and the board)
     const running = cur.state === 'active', ev = (name) => (this._named(name) ? this.fireEvent(name, { entity_id: id }, cid) : null);
-    const arm = (at) => this._at(at, () => this._task(async () => { await this.setState(id, 'idle', { finishes_at: null, remaining: '0:00:00', last_transition: 'finished' }, cid); await this.fireEvent('timer.finished', { entity_id: id }, cid); }), null, T('sbx_timer_label', { name: this._name(id) }), id).slot = key;
+    const arm = (at) => this._at(at, () => this._task(async () => { await this.setState(id, 'idle', idle('finished'), cid); await this.fireEvent('timer.finished', { entity_id: id }, cid); }), null, T('sbx_timer_label', { name: this._name(id) }), id).slot = key;
     if (s === 'start') {
-      let ms = durMs(d.duration != null ? d.duration : cur.state === 'paused' ? A.remaining : A.duration);
-      if (ms == null) ms = 0;
+      const own = d.duration != null ? durMs(d.duration) : null;
+      if (own) m.rem = m.run = own; else if (!m.rem) m.rem = m.run;
+      const ms = m.rem;
       clear();
       const again = running || cur.state === 'paused';
-      await this.setState(id, 'active', { finishes_at: this.iso(this.now + ms), remaining: hms(ms), last_transition: again ? 'restarted' : 'started' }, cid);
+      await this.setState(id, 'active', { finishes_at: this.iso(this.now + ms), remaining: hms(ms), duration: hms(m.run), last_transition: again ? 'restarted' : 'started' }, cid);
       arm(this.now + ms);
       await ev(again ? 'timer.restarted' : 'timer.started');
       return;
     }
     if (s === 'change') {
       const by = durMs(d.duration) || 0, left = running && A.finishes_at ? Date.parse(A.finishes_at) - this.now : null;
-      if (left == null || left + by < 0) { this._log({ kind: 'note', key: id, cause: cid, warn: true, gap: 'action', text: T('sbx_timer_refused', { name: this._name(id) }) }); return; }
+      if (left == null || (m.rem && m.rem + by < 0)) { this._log({ kind: 'note', key: id, cause: cid, warn: true, gap: 'action', text: T('sbx_timer_refused', { name: this._name(id) }) }); return; }
       clear();
-      await this.setState(id, 'active', { finishes_at: this.iso(this.now + left + by), remaining: hms(left + by) }, cid);
-      arm(this.now + left + by);
+      m.rem = left + by; m.run = Math.max(m.run, m.rem);
+      await this.setState(id, 'active', { finishes_at: this.iso(this.now + m.rem), remaining: hms(m.rem), duration: hms(m.run) }, cid);
+      arm(this.now + m.rem);
       await ev('timer.changed');
       return;
     }
@@ -2470,9 +2501,9 @@ export class Sandbox {
     if (s === 'finish') { if (cur.state !== 'idle') await finish('timer.finished'); return; }
     if (s === 'pause') {
       if (!running || !A.finishes_at) return;
-      const left = Date.parse(A.finishes_at) - this.now;
+      m.rem = Date.parse(A.finishes_at) - this.now;
       clear();
-      await this.setState(id, 'paused', { remaining: hms(left), finishes_at: null, last_transition: 'paused' }, cid);
+      await this.setState(id, 'paused', { remaining: hms(m.rem), finishes_at: null, last_transition: 'paused' }, cid);
       await ev('timer.paused');
     }
   }

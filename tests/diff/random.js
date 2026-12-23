@@ -70,6 +70,7 @@ function clean(x) { return JSON.parse(JSON.stringify(x)); }  // drops the undefi
 
 function one(r, n) {
   const autos = {};
+  const timer = r.maybe(0.33);
   const count = r.int(1, 3);
   for (let i = 0; i < count; i++) {
     // the helpers this one may change: from a random place in the order on (several automations may change the same
@@ -82,6 +83,22 @@ function one(r, n) {
     if (!a.triggers.length) a.triggers = [{ trigger: 'state', entity_id: r.pick(BIN), to: 'on' }];
     if (r.maybe(0.4)) a.conditions = [condition(r)];
     a.actions = Array.from({ length: r.int(1, 3) }, () => action(r, mine, 0));
+    // (0.38.0rc23) a timer, in a third of the homes: every operation from whatever state it is in, and automations
+    // that start on what it says. One that starts on the timer never acts on it (a start on "started" would go round
+    // for ever), and a change, which Home Assistant refuses on a timer that isn't running (the run stops there), is
+    // only ever the last step
+    if (timer) {
+      const TM = { entity_id: 'timer.tm' }, op = (o, data) => Object.assign({ action: 'timer.' + o, target: TM }, data ? { data } : {});
+      if (r.maybe(0.5)) {
+        a.triggers = [{ trigger: 'event', event_type: 'timer.' + r.pick(['finished', 'started', 'restarted', 'paused', 'cancelled', 'changed']) }];
+      } else {
+        const n = r.int(1, 2);
+        for (let j = 0; j < n; j++) a.actions.splice(r.int(0, a.actions.length), 0, r.maybe(0.5) ? op('start', r.maybe(0.7) ? { duration: r.pick(['00:00:10', '00:00:30', '00:01:00']) } : null) : op(r.pick(['pause', 'cancel', 'finish'])));
+        if (r.maybe(0.3)) a.actions.push(op('change', { duration: r.pick(['00:00:05', '00:00:20', '-00:00:05']) }));
+      }
+    }
+    // ... and a trigger written inside a group, now and then
+    if (r.maybe(0.15)) a.triggers = [{ triggers: a.triggers }];
     if (r.maybe(0.5)) a.mode = r.pick(['single', 'restart', 'queued', 'parallel']);
     autos[String.fromCharCode(97 + i)] = clean(a);
   }
@@ -89,12 +106,14 @@ function one(r, n) {
   for (let i = r.int(3, 8); i > 0; i--) {
     const k = r.int(0, 9);
     if (k <= 3) steps.push({ set: r.pick(BIN), to: r.pick(['on', 'off']) });
-    else if (k <= 5) steps.push({ set: 'sensor.t', to: String(r.pick([0, 8, 12, 18, 22, 28, 35])) });
+    // (0.38.0rc23: now and then a state that is no plain number: a unit after it, spaces, an exponent, nothing known)
+    else if (k <= 5) steps.push({ set: 'sensor.t', to: r.maybe(0.2) ? r.pick(['22 °C', ' 18 ', '1e1', '-5', 'unavailable', 'unknown', '']) : String(r.pick([0, 8, 12, 18, 22, 28, 35])) });
     else if (k === 6) steps.push({ event: 'fb_go', data: { kind: r.pick(['press', 'hold']) } });
     else steps.push({ wait: r.pick([2, 5, 10, 20, 45, 60]) });
   }
   steps.push({ wait: 90 });
   const states = { 'binary_sensor.a': ['off'], 'binary_sensor.b': ['off'], 'sensor.t': ['15'], 'counter.c': ['0'] };
+  if (timer) states['timer.tm'] = ['idle', { duration: '0:00:25' }];
   HELP.forEach((h) => { states[h] = [r.pick(['on', 'off'])]; });
   // helpers that follow what they read (a threshold, a group, a min/max), read by the automations now and then; they
   // read only the sensors, so no loop
@@ -131,7 +150,8 @@ function one(r, n) {
       else if (k === 3) a.triggers.push({ trigger: 'state', entity_id: 'binary_sensor.mb', to: r.pick(['on', 'off']) });
       else if (k === 4) a.conditions = (a.conditions || []).concat([{ condition: 'state', entity_id: 'binary_sensor.mb', state: r.pick(['on', 'off']) }]);
       const hears = a.triggers.some((t) => t.topic === 'r/mb' || t.entity_id === 'binary_sensor.mb');
-      if (!hears && !published && r.maybe(0.4)) { published = true; a.actions.push({ action: 'mqtt.publish', data: { topic: 'r/mb', payload: r.pick(['ON', 'OFF']) } }); }
+      // (0.38.0rc23: nor from two runs of the one automation at once, which is the same thing)
+      if (!hears && !published && r.maybe(0.4)) { published = true; a.actions.push({ action: 'mqtt.publish', data: { topic: 'r/mb', payload: r.pick(['ON', 'OFF']) } }); if (a.mode === 'parallel') a.mode = 'queued'; }
     });
     for (let i = r.int(2, 5); i > 0; i--) {
       const k = r.int(0, 3);
