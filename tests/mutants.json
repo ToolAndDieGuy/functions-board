@@ -17554,5 +17554,22 @@
   "suite": "board-regress",
   "only": "0.38.0rc25 Five things said better",
   "expect": "0.38.0rc25 Home health: Nothing uses"
+ },
+ {
+  "name": "start: any failure means there is no integration",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "if (!(e && e.code === 'unknown_command')) throw e;",
+  "replace": "",
+  "suite": "boardsync",
+  "expect": "load: the board's data not read"
+ },
+ {
+  "name": "start: one that failed isn't tried again",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          this._unsubscribe(); this._data = null;\n",
+  "replace": "          this._unsubscribe();\n",
+  "suite": "board-regress",
+  "only": "0.38.0rc25 A start that fails",
+  "expect": "0.38.0rc25 config/entity_registry/list failing twice"
  }
 ]

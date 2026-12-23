@@ -26,6 +26,10 @@
 
 ### Fixed
 
+- **A board whose start fails tries again by itself.** When its first question to Home Assistant went unanswered (the
+  connection dropped just then, or Home Assistant was busy), it showed the welcome page as if there were no functions,
+  until the page was loaded again, and what was made there was kept in the wrong place. Now it says it couldn't start
+  and is trying again, and it does.
 - **A message's Undo can be pressed on a page.** On Home, Labels, Snapshots and the other pages, pressing Undo in the
   message at the bottom did nothing (the press went to what was under it).
 - **A blue dot over the pages.** The handle an arrow is drawn from, on the box selected, showed over Home, Home health

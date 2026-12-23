@@ -76,6 +76,8 @@ async function snapshot() {
     scenes: states.filter((x) => x.entity_id.startsWith('scene.') && x.attributes.id).map((x) => x.attributes.id),
     // helpers made through their setup in Settings (template helpers from Template Studio or an import) are config entries
     entries: (await ws({ type: 'config_entries/get' })).map((e) => e.entry_id),
+    // the owner's language: a test that stopped with another one set left every later test reading Dutch
+    lang: ((await ws({ type: 'frontend/get_user_data', key: 'language' })) || {}).value || null,
   };
   const autos = {}, scripts = {}, on = {};
   for (const s of states) {
@@ -93,6 +95,10 @@ async function snapshot() {
 // off, and the board's own data (labels, categories, store, user data, test dashboards) cleared, as reset() does.
 async function restore(snap) {
   const done = [];
+  if (snap.reg && 'lang' in snap.reg) {
+    const lang = ((await ws({ type: 'frontend/get_user_data', key: 'language' })) || {}).value || null;
+    if (((lang && lang.language) || 'en') !== ((snap.reg.lang && snap.reg.lang.language) || 'en')) { await ws({ type: 'frontend/set_user_data', key: 'language', value: snap.reg.lang }); done.push('language back'); }
+  }
   const states = await rest('GET', 'states');
   const nowAutos = new Map(), nowScripts = new Set();
   states.forEach((s) => {

@@ -146,7 +146,7 @@ export class FunctionsBoard extends HTMLElement {
       this._$.board.classList.toggle('light', light);
       this._$.modal.classList.toggle('light', light);
       if (hass.user && !hass.user.is_admin) { this._renderNoAdmin(); return; }
-      if (!this._data) { if (!this._booting) this._boot(); return; }
+      if (!this._data) { if (!this._booting && !this._clock.has('boot')) this._boot(); return; }
       this._clock.once('states', 1000, () => { this._cfgLate(); this._refreshStates(); });
       this._clock.once('probscan', 60000, () => this._scanProblems());
       // (0.37.1b2) Home Assistant done starting: the counts again at once (while it starts, there are none)
@@ -521,10 +521,10 @@ export class FunctionsBoard extends HTMLElement {
       this._clock.after('snap-wait', 300, () => { if (!done) this._toast(T('snap_wait'), null, 'snap'); });
       try { return await p; } finally { done = true; this._clock.cancel('snap-wait'); this._toastOff('snap'); }
     }
-    _fatal(e) {
-      console.error('functions-board', e);
+    _fatal(e, again) {
+      console[again ? 'warn' : 'error']('functions-board', e);
       this._$.empty.hidden = false;
-      this._$.empty.innerHTML = `<div><b>${T('the_functions_board_couldn_t')}</b><br>${esc(errText(e))}</div>`;
+      this._$.empty.innerHTML = `<div><b>${T('the_functions_board_couldn_t')}</b><br>${esc(errText(e))}${again ? '<br>' + T('boot_again') : ''}</div>`;
     }
     _twoStep(el, text, fn) {
       // (what it starts is handed back, so the button is busy until it is done: _onClick)
@@ -645,6 +645,7 @@ export class FunctionsBoard extends HTMLElement {
     /* ---------- data loading ---------- */
     async _boot() {
       this._booting = true;
+      let up = false;
       try {
         const d = await this._loadData();
         this._data = {
@@ -664,6 +665,7 @@ export class FunctionsBoard extends HTMLElement {
         this._renderLegend();
         this._applyMode();
         this._renderList();
+        up = true; this._bootFails = 0;
         if (this._migrated) this._toast(T('moved_your_functions_and_layouts'));
         const want = this._mode() === 'panel' ? this._routeLabel() : null;
         if (want && !this._data.functions.includes(want)) this._toast(T('there_s_no_function_on_2', { want }));
@@ -684,7 +686,15 @@ export class FunctionsBoard extends HTMLElement {
         if (this._regWarm) this._clock.after('warm', 600, () => this._refreshWarm());
         // a snapshot on opening the board, once the page is up (kept only if something changed since the newest)
         if (this._snapOK && !this._snapOpened) { this._snapOpened = true; this._clock.after('snap-open', 5000, () => this._ha.soft(this._snaps.opened(), 'a snapshot on opening the board', null)); }
-      } catch (e) { this._fatal(e); }
+      } catch (e) {
+        // (0.38.0rc25) what it starts from couldn't be read: nothing was shown, so nothing is held, and it starts again
+        // by itself in 1, 2, 4 … 30 seconds (it stayed as it was until the page was loaded again)
+        if (!up) {
+          this._unsubscribe(); this._data = null;
+          this._clock.after('boot', Math.min(30000, 1000 * 2 ** (this._bootFails = (this._bootFails || 0) + 1) / 2), () => { if (!this._data && !this._booting) this._boot(); });
+        }
+        this._fatal(e, !up);
+      }
       this._booting = false;
     }
 

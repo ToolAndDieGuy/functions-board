@@ -148,6 +148,7 @@ export const STR = {
     save_retry: 'It\'s tried again by itself while this page is open.',
     was_rearranged_on_another_board: '{fnName} was rearranged on another board at the same moment; showing that version.',
     the_functions_board_couldn_t: 'The Functions board couldn\'t start',
+    boot_again: 'Trying again…',
     undo: 'Undo',
     helper: 'Helper',
     arrange: 'Auto-arrange',

@@ -12635,3 +12635,21 @@ test('0.38.0rc25 Five things said better: Paused by the name, Make active first,
   check('0.38.0rc25 five things: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.38.0rc25 A start that fails is tried again: never the welcome with no functions, and the person\'s view kept', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, async (b) => { b._data.ui.probe25 = 'mine'; b._save(); await b._flushSave(); });
+  page.allowFail = [/./];
+  for (const type of ['functions_board/get', 'frontend/get_user_data', 'config/entity_registry/list']) {
+    fake.faults = [{ on: (k, m) => !!m && m.type === type && (type !== 'frontend/get_user_data' || m.key === 'functions_board_ui'), how: 'refuse', times: 2 }];
+    await page.goto(BASE + '/functions/garage');
+    const said = await until(() => el(page, (b) => (b._$ && !b._$.empty.hidden && b._$.empty.textContent) || null), 8000).catch(() => '');
+    const up = await until(() => el(page, (b) => (b._data && !b._booting && b._model && b._$.empty.hidden && b.shadowRoot.querySelectorAll('.fn').length) || null), 12000).catch(() => 0);
+    const st = await el(page, (b) => ({ mode: b._storeMode, mine: b._data && b._data.ui.probe25, subs: (b._unsubs || []).length }));
+    check(`0.38.0rc25 ${type} failing twice as the board starts: it says it couldn't start and is trying again, then is up with its functions, kept where they were`,
+      /couldn't start/.test(said || '') && /Trying again/.test(said || '') && !/Welcome/.test(said || '') && up === 3 && st.mode === 'shared' && st.mine === 'mine', { said, up, st, hit: fake.faulted.length });
+  }
+  fake.faults = [];
+  await ctx.close();
+});
