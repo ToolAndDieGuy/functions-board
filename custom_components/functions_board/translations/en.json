@@ -41,14 +41,6 @@
         "keep": "Keep the board's data",
         "delete": "Delete the board's data"
       }
-    },
-    "not_in_version": {
-      "options": {
-        "as_set": "As the function is set (Park, unless changed on the board)",
-        "park": "Park it (out of the function, an automation turned off)",
-        "leave": "Take it out and leave it as it is",
-        "delete": "Delete it (a copy is kept)"
-      }
     }
   },
   "issues": {
@@ -163,7 +155,7 @@
         },
         "not_in_version": {
           "name": "What the version doesn't have",
-          "description": "What to do with what's in the function now and not in the version. What's shared with another function only leaves this one."
+          "description": "What happens to what's in the function now but wasn't when the version was saved. What another function has too only leaves this one."
         },
         "on_off_only": {
           "name": "Only which automations are on",

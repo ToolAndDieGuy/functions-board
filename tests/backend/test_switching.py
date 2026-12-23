@@ -467,17 +467,27 @@ async def test_reading_back_waits_for_what_follows_a_moment_later(hass: HomeAssi
     home = await make_home(hass, tmp_path)
     v = await home.switch.save(home.label, "First")
     await home.gw.action("automation", "turn_off", {"entity_id": "automation.porch_on"})
-    real, late = home.reader.is_on, {"n": 0}
+    real, late, verify = home.reader.is_on, {"n": 0, "reading": False}, home.switch.verify
+
+    # (0.38.0rc25: late only while it is read back; counted from the start, the switch's own looks before that used
+    # the late ones up, and reading back once passed)
+    async def reading_back(*a, **k):
+        late["reading"] = True
+        try:
+            return await verify(*a, **k)
+        finally:
+            late["reading"] = False
 
     def not_yet(entity_id: str):
-        if entity_id == "automation.porch_on":
+        if entity_id == "automation.porch_on" and late["reading"]:
             late["n"] += 1
-            return False if late["n"] < 4 else real(entity_id)
+            return False if late["n"] < 2 else real(entity_id)
         return real(entity_id)
 
+    monkeypatch.setattr(home.switch, "verify", reading_back)
     monkeypatch.setattr(home.reader, "is_on", not_yet)
     res = await home.switch.apply(home.label, v["id"])
-    assert res["ok"] and res["active"] and late["n"] >= 4
+    assert res["ok"] and res["active"] and late["n"] >= 2, (res["rows"], late)
 
 
 # ---------- what a version doesn't have: park, take out, delete

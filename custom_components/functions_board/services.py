@@ -317,10 +317,7 @@ async def _save(call: ServiceCall) -> ServiceResponse:
     await board.switch.started()
     by = await asker(hass, call.context)
     label, _ = asked_function(hass, board, data)
-    # (rc4) a name a version of this function has already is refused here: an automation that makes a version active
-    # by its name would find two, and the Version entity's option for the first would mean the other once it is deleted
-    if any(str(v.get("name") or "").casefold() == data["name"].strip().casefold() for v in board.versions.list(label)):
-        raise ServiceValidationError(f'This function has a version named "{data["name"]}" already: give this one another name, or delete that one first')
+    # (a name a version of this function has already is refused by Versions.add, under the lock its list is written under)
     version = await board.switch.save(label, data["name"], data["description"], by)
     return {"function": label, "function_name": name_of(lr.async_get(hass), label), "version_id": version["id"], "name": version["name"]}
 

@@ -17,13 +17,19 @@ make_version_active:
       default: as_set
       selector:
         select:
-          translation_key: not_in_version
-          mode: dropdown
+          # (0.38.0rc25) the words are here, not in the translations: Home Assistant loads a selector's translations on
+          # its Actions page and not in the automation editor, which showed the bare values (as_set). Laid out as a
+          # list, so what each does is read without opening anything
+          mode: list
           options:
-            - as_set
-            - park
-            - leave
-            - delete
+            - value: as_set
+              label: "As set on the board: what you chose there for this function (Park, if you never changed it)"
+            - value: park
+              label: "Park: out of the function, its automations turned off, kept in Home Assistant to put back later"
+            - value: leave
+              label: "Leave: out of the function, otherwise untouched, so its automations keep running"
+            - value: delete
+              label: "Delete: removed from Home Assistant, with a copy kept on the board to make it again from"
     on_off_only:
       required: true
       default: false

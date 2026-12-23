@@ -101,9 +101,12 @@ async def test_the_boards_make_active_ends_the_pause_and_says_whose(hass, tmp_pa
 async def test_a_version_saved_while_paused_brings_back_no_ones_hold(hass, tmp_path):
     h = await _home(hass, tmp_path)
     await h.switch.pause(h.label, hold="vacation")
+    # (0.38.0rc25: a layout from before rc11, which still says it is paused: the pause has a store of its own since)
+    old = {"nodes": {}, "paused": [A], "pausedIds": {A: "a1"}, "holds": ["vacation"], "holdTokens": {"vacation": "t"}}
+    h.board.data = {**h.board.data, "layouts": {**(h.board.data.get("layouts") or {}), h.label: old}}
     v = await h.switch.save(h.label, "Away")
     lay = (await h.versions.async_get(h.label, v["id"]))["snapshot"]["layout"] or {}
-    assert not any(k in lay for k in ("paused", "pausedIds", "holds"))
+    assert not any(k in lay for k in ("paused", "pausedIds", "holds", "holdTokens")), lay
     await h.switch.resume(h.label, hold="vacation")
     assert not h.switch.holds(h.label)
     result = await h.switch.apply(h.label, v["id"], attended=False)

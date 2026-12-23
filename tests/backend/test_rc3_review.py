@@ -59,6 +59,7 @@ async def test_the_slow_look_reads_each_file_once(hass, tmp_path, monkeypatch):
     h.hub.refresh()
     h.hub.stop()  # (no look of its own while this one is counted)
     await hass.async_block_till_done()
+    h.hub._stopped = False  # (0.38.0rc25: stopped, the look gave up after its first function and counted that one)
     counts = {"file": 0, "uses": 0}
     view = h.gw._view_behind("automation")
     read = view.read_config
@@ -75,8 +76,16 @@ async def test_the_slow_look_reads_each_file_once(hass, tmp_path, monkeypatch):
         return await real_uses()
 
     monkeypatch.setattr(h.reader, "uses", count_uses)
+    looked = []
+    real_state = h.switch.state
+
+    async def state(label, reads=None):
+        looked.append(label)
+        return await real_state(label, reads)
+
+    monkeypatch.setattr(h.switch, "state", state)
     await h.hub.async_look()
-    assert counts == {"file": 1, "uses": 1}, counts
+    assert len(looked) == fns + 1 and counts == {"file": 1, "uses": 1}, (looked, counts)
     # ... and one function read for the board reads it once too, not once per automation
     counts.update(file=0, uses=0)
     snap = await h.switch.now(made[0])

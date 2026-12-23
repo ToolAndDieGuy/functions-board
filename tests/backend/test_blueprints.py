@@ -98,7 +98,8 @@ async def test_pause_functions_while_something_is_on(hass, tmp_path):
     await h.gw.action("automation", "turn_off", {"entity_id": yard})  # (nothing on to pause there: no reason to stop)
     h.board.data = {**h.board.data, "functions": [h.label, "yard"]}
     hass.states.async_set("input_boolean.maintenance", "off")
-    await with_blueprint(h, "bp2", "pause_while_on.yaml", {"functions": ["yard", h.label], "entity": "input_boolean.maintenance"})
+    # (0.38.0rc25: and one deleted since, first in the list: refused, and no reason to stop the rest)
+    await with_blueprint(h, "bp2", "pause_while_on.yaml", {"functions": ["deleted_since", "yard", h.label], "entity": "input_boolean.maintenance"})
     hass.states.async_set("input_boolean.maintenance", "on")
     await settle(hass)
     assert h.reader.is_on(A) is False and h.reader.is_on(B) is False and sorted(waiting(h)) == sorted([A, B])

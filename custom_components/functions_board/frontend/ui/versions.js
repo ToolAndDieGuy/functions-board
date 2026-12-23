@@ -95,13 +95,11 @@ export const versionsPart = {
     _verRefresh() { if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); },
     // (0.37.0rc3) ... and a switch: the panel says whether on and off are as the active version has them, so it is
     // drawn again when which automations are on is not what it was drawn with
-    // the automations switched to how a version has them (one step, through the toolbar's own switch)
+    // the automations switched to how a version has them (one step, through the toolbar's own switch: the
+    // integration works out which)
     async _verOnBack(id) {
-      const label = this._data.ui.current, v = this._verFind(id);
-      if (!v) return;
-      const ref = snapOn(await this._verSnapOf(label, v), (k, it) => this._liveOf(k, it)) || {}, ids = Object.keys(ref).filter((k) => this._hass.states[k]);
-      const isOn = (k) => this._hass.states[k].state === 'on';
-      await this._onDo('ver', { id: v.id, on: ids.filter((k) => ref[k] && !isOn(k)), off: ids.filter((k) => !ref[k] && isOn(k)), name: v.name });
+      const v = this._verFind(id);
+      if (v) await this._onDo('ver', { id: v.id, name: v.name });
     },
     _verOnSig() { const s = this._onNow(); return s ? s.ids.filter((id) => this._hass.states[id].state === 'on').sort().join() : ''; },
     _verOnFollow() {
