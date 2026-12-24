@@ -360,8 +360,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only '^(selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|boardsync|frames|drag|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
-  "replace": "--only '^(selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|boardsync|frames|drag|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
+  "find": "|wiring|import|problems|",
+  "replace": "|wiring|problems|",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
