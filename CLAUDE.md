@@ -9,10 +9,9 @@ anything.
 the panel, big functions laid out off the page, Tune as sentences, and the registry. 0.37.1 is the hardening round
 after it (outside audits and reviews: who a saved thing is, versions and Put back read strictly and checked after,
 storage that loses nothing to a write that fails, every change in an undo step, one undo path) and 0.37.2 its
-review's fixes; both are released. **0.38.0 is under way on `release/0.38.0`** (`main` keeps 0.37.2 until it is
-released), in three steps: the engine in the integration with versions on it (the Python write gateway is its first
-piece), Put back and snapshots moved onto the same engine, then a device and entities for each function, so Home
-Assistant itself can make a version active. After it the project is in maintenance: fix what's found, keep up with
+review's fixes. 0.38.0 is Home Assistant's side of it: one engine in the integration that versions, Put back and
+deletes run on, each function a device with entities, actions and blueprints, no modes, and Home in the order the person
+chooses. All are released, and the work is on `main`. The project is in maintenance now: fix what's found, keep up with
 Home Assistant, and add a feature only when it brings real value and comes fully tested. Keep test rounds lean: the
 checks a change needs, run once, not round after round.
 
@@ -41,14 +40,15 @@ FB_SUITE=regress FB_ONLY='0.37.0 Edit' npx playwright test -c tests/board.config
 FB_SNAP_UPDATE=1 FB_SUITE=snapshots npx playwright test -c tests/board.config.js --reporter=line
                                                # record the snapshots again on purpose, then read the diff
 node tests/mutants.js 'tune rework'            # the mutants whose names match
-sh tests/run.sh                                # the whole quick layer (about 15 minutes on two cores)
+sh tests/run.sh                                # the whole quick layer (about 45 minutes on two cores)
 ```
 
 **Things that bite.**
 
 - The fake serves the frontend's files as they are on disk. **Don't edit frontend sources or the test file while a
   Playwright suite runs**, and **don't run the mutants and a Playwright suite at once** (a mutant rewrites a source
-  file for its run). A mutant run that is killed can leave its break behind: look at `git status`.
+  file for its run). One mutants run goes at a time (`tests/.results/mutants/running`); one that is killed can leave its
+  break behind: look at `git status`.
 - **Any change to `lib/styles.js` changes every snapshot's first line.** Record them again and check that only the
   views meant to change did (`git diff --numstat tests/board/snapshots`).
 - **The static test names what's missing**: a `T('key')` with no text or a text never used (keys are literal, never
@@ -61,9 +61,24 @@ sh tests/run.sh                                # the whole quick layer (about 15
   into the version's entry; if that leaves two `### Changed` (or Added, Fixed) headings in one entry, merge them by
   hand.
 - **The real-HA suites** need the test Home Assistant (`sh tests/setup.sh all`). Where that isn't set up, they run in
-  CI only (about 25 minutes): write those tests so a wrong page fails the named check.
+  CI only (all of Validate is about 12 minutes): write those tests so a wrong page fails the named check.
 - **Look at the result.** For anything people see, take a picture of it at a phone's width and a wide one before
   calling it done. A phone is how the board is often used.
+
+**When a check fails on GitHub** (the maintainer's rule). Read its log first (`gh api
+repos/{owner}/{repo}/actions/jobs/<job id>/logs`; a jitter or random run prints its seed, so it can be played again
+locally).
+
+- **The cause is found**: fix it, push, and carry on. No need to stop or ask.
+- **It would be a guess**: stop, say which check failed and what data is missing (the run's artifact, say), and wait. The
+  maintainer downloads it from the website and hands it over.
+- **Never run a failed check again to see if it passes.** A failure that goes away by itself is a cause nobody knows.
+- Compare the two runs of a pull request: one is of the branch by itself, one of the branch merged into its base. Only
+  the first failing often means the branch was cut from an old base.
+
+**Cut a branch from the base as it is now**: `git fetch origin main:refs/remotes/origin/main`, then `git checkout -b
+<name> origin/main`. A clone made for one branch fetches only that one, and a plain `git fetch origin main` leaves
+`origin/main` where it was: a pull request once went up on 0.37.2's code, and failed on faults long fixed.
 
 **Findings about two editors at once** (0.37.2: outside reviews keep finding races between this board and another
 editor). Most homes have one admin, but the other editor is usually that same person in Home Assistant's own editor,
@@ -85,40 +100,58 @@ repos/{owner}/{repo}/releases --jq '.[0].tag_name'`.
 A release by hand from `main` (0.37.1) needs Validate passed on that commit and the commit to be `main`'s tip: a static
 rule holds `release.yml` to it.
 
+**A full release, step by step.** Its short notes in `docs/releases/X.Y.Z.md` (see Conventions); the weekly jobs run on
+the code that will go out, one by one (`minimum`, `beta`, `strict`, `jitter`, `mutants`, `monkey`, `diff`, `pause`: `gh
+api -X POST repos/{owner}/{repo}/actions/workflows/weekly.yml/dispatches -f ref=<branch> -f "inputs[only]=<job>"`);
+`node scripts/bump.js X.Y.Z`, and the entry's doubled headings merged; the pull request green and merged into `main`;
+then look at what was published: the tag first in the list, the latest release, its notes, and their links.
+
 **When a decision is the maintainer's** (a word people will see, what a screen leaves out, anything hard to undo after
 release) and they aren't there to ask: take the most reasonable reading, build it so it is cheap to change, and write
 down what was chosen and why for them to review. Don't stop the work to wait, and don't decide silently.
 
 ## Where things are
 
-- `custom_components/functions_board/`: the integration. Python is small: `__init__.py` (panel, hashed static path
-  `/functions_board_static_v/<digest>/`, served from a copy of `frontend/` in `.cache/functions_board/<digest>`
-  (with a gzipped copy beside each module, 0.37.1b3, which Home Assistant's server sends a browser that takes it) so
-  an update before the restart never mixes modules, plus unversioned `/functions_board_static/` fallback, optional lazy
-  dashboard card loader, the board's store with its migration `_migrate_board`), `storage.py` (`Kept`: every store the
-  integration keeps; a write that fails is `WriteFailed`; 0.37.2: `close()` and `remove_all` for deleting the
-  integration with its data), `websocket.py` (admin-only commands; the board's shared store), `checks.py` (saved sandbox
-  checks per function in `.storage/functions_board.checks`; they run only in the board, by the sandbox: 0.16.1 removed
-  0.16.0's Python re-implementation and its Repairs, and `_clear_old_repairs` in `__init__.py` deletes the
-  `check_failed_*` Repairs it left), `nodered.py` (the Node-RED flow summary kept for every board), `versions.py`
-  (saved versions of functions: metadata/active pointers in `.storage/functions_board.versions` and lazy per-function
-  snapshot blobs in `.storage/functions_board.versions.<hash>`; kept only, validated against `VERSION_DOMAINS`),
-  `sources.py` (derived helper sources/rules, plus optional `include_templates` for Template Studio), `zwave.py` (a
-  Z-Wave device's values, read from the node Z-Wave JS holds, including multi-endpoint child devices), `missing.py`
-  (0.16.2: a Repair per function whose automations or scripts use an entity, device, area, floor or label that's gone,
-  from Home Assistant's own `entities_in_automation`/`…_in_script` helpers, never a config read or a simulation;
-  automations turned off and the board's dismissals are left out; rechecked 10 s after a registry, reload, entity or
-  board change), `diagnostics.py` (the diagnostics file and its executor-offloaded anonymiser; also
-  `functions_board/diagnostics`), `tplwatch.py` (0.37.0: `TemplateWatch`, when template binary sensors were last on
-  and automations last started by a template trigger, kept by listening only; `functions_board/template_watch`),
-  `tplparse.py` (0.17.0: `functions_board/template_parse`, a template's tree from Home Assistant's own Jinja
-  environment with every node's place `s: [start, end]` (Jinja's own parser, each `parse_*` step noting its tokens;
-  `_fill` for nodes built inside one step) and `tags`; `functions_board/template_env`, its globals, filters and tests
-  with `limited`), `snapshots.py` (`Snapshots`: snapshots of the whole home, kept by the integration), `gateway.py`
-  (0.38.0: `Gateway`, the Python write gateway, the one place this side changes Home Assistant; see Changing Home
-  Assistant), `config_flow.py` (its options, among them 0.37.1b4's `on_delete`: `keep`, the default, or `delete`,
-  which `async_remove_entry` carries out with `storage.remove_all` and the cache copy of the page's files; once
-  deleted, the commands that change the board's data answer `not_set_up`), `const.py`.
+- `custom_components/functions_board/`: the integration. By what the modules are for:
+  - **set-up and what is kept**: `__init__.py` (panel, hashed static path `/functions_board_static_v/<digest>/`, served
+    from a copy of `frontend/` in `.cache/functions_board/<digest>` (with a gzipped copy beside each module, 0.37.1b3,
+    which Home Assistant's server sends a browser that takes it) so an update before the restart never mixes modules, plus
+    unversioned `/functions_board_static/` fallback, optional lazy dashboard card loader, the board's store with its
+    migration `_migrate_board`, and `BoardData`, which holds every service below), `config_flow.py` (its options: the
+    dashboard card, and 0.37.1b4's `on_delete`: `keep`, the default, or `delete`, which `async_remove_entry` carries out
+    with `storage.remove_all` and the cache copy of the page's files; once deleted, the commands that change the board's
+    data answer `not_set_up`), `storage.py` (`Kept`: every store the integration keeps; a write that fails is
+    `WriteFailed`; 0.37.2: `close()` and `remove_all`), `const.py`.
+  - **the engine** (0.38.0; see Changing Home Assistant): `reader.py` (`Reader`, strict reads), `identity.py` (who a saved
+    thing is now), `uses.py` (who uses what, who changes what), `prints.py` (fingerprints), `engine.py` (the put-back
+    engine: `plan`, `apply`), `switching.py` (`Switch`: versions made active, parking), `putback.py` (`PutBack`: a
+    snapshot put back), `pause.py` (`Pause`: the pause's facts and its one reconciler), `kept.py` (`KeptItems`: a copy of
+    what is deleted), `unfinished.py` (an automation made again only in part says so in its own config), `gateway.py`
+    (`Gateway`: the one place this side changes Home Assistant).
+  - **in Home Assistant** (0.38.0): `entities.py` (`Hub`, `View`: how each function stands, for the entities and the
+    board), its platforms `select.py`, `switch.py`, `button.py`, `sensor.py`, `binary_sensor.py`, `event.py` (thin),
+    `changes.py` (what happened to a function, said), `services.py` with `services.yaml` (the actions).
+  - **the board's commands** (admin only): `websocket.py` (the shared store, versions' list, snapshots' list),
+    `ws_engine.py` (everything the engine does for the board).
+  - **what is kept of a home**: `versions.py` (the versions' list in `.storage/functions_board.versions`, each function's
+    snapshots in `.storage/functions_board.versions.<hash>`, read when asked for; validated against `VERSION_DOMAINS`),
+    `snapshots.py` (`Snapshots`: snapshots of the whole home), `checks.py` (saved sandbox checks per function in
+    `.storage/functions_board.checks`; they run only in the board, by the sandbox), `nodered.py` (the Node-RED flow
+    summary kept for every board).
+  - **what is worked out for the board**: `sources.py` (derived helper sources/rules, plus optional `include_templates`
+    for Template Studio), `zwave.py` (a Z-Wave device's values, read from the node Z-Wave JS holds, including
+    multi-endpoint child devices), `missing.py` (0.16.2: a Repair per function whose automations or scripts use an
+    entity, device, area, floor or label that's gone, from Home Assistant's own `entities_in_automation`/`…_in_script`
+    helpers, never a config read or a simulation; automations turned off and the board's dismissals are left out),
+    `tplwatch.py` (0.37.0: `TemplateWatch`, when template binary sensors were last on and automations last started by a
+    template trigger, kept by listening only; `functions_board/template_watch`), `soon.py` (`Soon`: a look a while after
+    the last change, with a limit), `tplparse.py` (0.17.0: `functions_board/template_parse`, a template's tree from Home
+    Assistant's own Jinja environment with every node's place `s: [start, end]` (Jinja's own parser, each `parse_*` step
+    noting its tokens; `_fill` for nodes built inside one step) and `tags`; `functions_board/template_env`, its globals,
+    filters and tests with `limited`), `diagnostics.py` (the diagnostics file and its executor-offloaded anonymiser; also
+    `functions_board/diagnostics`).
+  - `blueprints/automation/functions_board/`: the project's blueprints. After changing one, `scripts/gen_blueprints.py`
+    writes `frontend/lib/blueprints.js`, which the Blueprints page shows.
 - `custom_components/functions_board/frontend/`: native zero-build ES modules (no bundler, no runtime dependencies):
   - `functions-board.js`: the thin entrypoint. It mixes the UI parts onto `FunctionsBoard` (`ui/mix.js`: `mixParts`,
     and `traceParts`, the trace), registers `<functions-board>` or hands off to `card-loader.js` via
@@ -127,22 +160,22 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
   - `board-core.js` (`class FunctionsBoard extends HTMLElement`, `part: core`) and `ui/*.js`, one module per part:
     `list`, `functions`, `manager`, `problems`, `tools`, `debug`, `arrows`, `sandbox`, `builders`, `explain`,
     `wizard`, `versions`, `nodered`, `diagnostics`, `replace`, `snaps`, `tune`, `health`, `cause`, `sections`,
-    `labels`, `home`, `outline`, `timeline`, `inspector`.
+    `labels`, `parked`, `blueprints`, `home`, `outline`, `timeline`, `inspector`.
   - `lib/`: pure functions and the services, loaded directly in Node via `tests/lib/board-lib.js` (which returns
     everything `lib/index.js` exports). By what they are for:
     - **the map**: `registry.js` (`PARTS`, `CORE`, `USES`, `LIBS`, `SERVICES`: what every part owns, offers and uses;
       nothing loads it in the browser) and `runtime.js` (`actionMap`).
     - **words and looks**: `i18n.js` (`VERSION`, `STR`, `T()`, `P()`, `setLang`, `docUrl`), `styles.js` (`STYLE`,
-      `DEFS`), `kit.js` (the components: `btn`, `row`, `tag`, `seg`, `tabs`, `field`, `toggle`, `section`, `dialog`,
-      `dialogOpen`, `dialogFoot`, `page`, `helpBtn`, and the `` html`…` `` tag with `raw`), `constants.js`.
+      `DEFS`), `kit.js` (the components: `btn`, `row`, `tag`, `seg`, `tabs`, `field`, `toggle`, `section`, `fold`,
+      `dialog`, `dialogOpen`, `dialogFoot`, `page`, `helpBtn`, and the `` html`…` `` tag with `raw`), `constants.js`.
     - **services**, one module each, knowing nothing of the board's class: `clock.js` (`Clock`), `link.js` (`Link`),
       `store.js` (`Store`), `draw.js` (`morph`), `writer.js` (`Writer`, `isWrite`, `errText`: the write gateway),
       `recorder.js` (`Recorder`: undo made by the gateway), `change.js` (`applyChanges`, `changeMoved`: one way to
-      change things), `boardsync.js` (`BoardSync`: the board's own data), `homesnap.js` (`HomeSnapshots`),
-      `restore.js` (`restorePlan`, `restoreApply`), `drawer.js` (`Drawer`, `EditorWatch`), `offload.js` (`Offload`),
+      change things), `boardsync.js` (`BoardSync`: the board's own data), `homesnap.js` (`HomeSnapshots`), `drag.js`
+      (`dragPlace`), `drawer.js` (`Drawer`, `EditorWatch`), `offload.js` (`Offload`),
       `laywork.js` (layout and routes as jobs, `JobCache`) and `layworker.js` (the one worker).
     - **pages and navigation**: `router.js` (`parseRoute`, `routePath`), `home.js` (`homeTag`, `homeOrder`,
-      `homePaused`, `homeOff`, `offWords`, `snapOn`, `onState`), `loose.js` (`looseItems`), `outline.js` (a function
+      `homeOff`, `offWords`, `snapOn`, `onState`), `loose.js` (`looseItems`), `outline.js` (a function
       as rows), `timeline.js` (one model for every list of what happened), `inspector.js` (the panel's rules).
     - **reading a home**: `identity.js` (0.37.1: `identify`, `liveId`, `sameIdentity`, `namesId`: who a saved thing is
       now; see Changing Home Assistant), `wiring.js` (`analyze`, `findProblems`, `findQuietAutomations`, `markProblems`,
@@ -157,7 +190,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
       `diffSnapshots`, `trigSummary`, `condSummary`, `actSummary`: a step in words), `snapshot_yaml.js`
       (`snapshotYaml`, `homeYaml`), and `tpl/` (Template Studio: `catalog.js` generated by
       `scripts/gen_template_catalog.py`, `words.js`, `explain.js`, `probe.js`, `lint.js`, `fields.js`, `blocks.js`,
-      `helper.js`).
+      `helper.js`), and `blueprints.js` (generated).
 - `tests/home/`: what the test Home Assistant talks to (its README): an MQTT broker with discovered and YAML MQTT
   entities, Z-Wave JS on a five-node mock controller, Node-RED with the Home Assistant nodes, a phone in the mobile
   app. `tests/start-ha.sh` starts it first (state and logs in `ha/home/`), `tests/e2e/hasetup.js` sets each up through
@@ -170,16 +203,17 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
 - `tests/`: everything below (`tests/README.md` explains the design). `scripts/`: `bump.js` (version),
   `gen_registry.js` (the registry's log; `--check`, `--prune`), `gen_sandbox_triggers.py` (see Sandbox),
   `gen_entity_states.py` and `gen_entity_attrs.py` (Home health's facts about Home Assistant; `--check` weekly),
-  `gen_template_catalog.py`, `compare-builds.js` (every function built with the installed board and a new one, side by
-  side), `demo_requirements.py` (what `setup.sh` installs before Home Assistant first starts).
+  `gen_template_catalog.py`, `gen_blueprints.py`, `compare-builds.js` (every function built with the installed board
+  and a new one, side by side), `demo_requirements.py` (what `setup.sh` installs before Home Assistant first starts).
 - `README.md` is the short version (what it does, install, a quick tour, what it changes, questions, feedback). The
   documentation is `docs/` (0.33.0): `docs/README.md` is its index; a page per part of the board (`getting-started`,
   `concepts`, `home`, `board`, `big-functions`, `building`, `edit`, `debugging`, `sandbox`, `testing`, `problems`,
   `home-health`, `labels`, `replace`, `where-used`, `versions`, `snapshots`, `template-studio`, `import`, `node-red`,
-  `accessibility`, `translating`, `troubleshooting`, `what-it-changes` with privacy); `docs/guide.md` is the one-page
-  overview, each feature linking to its page. **Every release updates the docs**: a new feature or a changed behaviour
-  goes on its page in the same PR (the README only when it changes what the board is for), with a help link to it
-  where it's opened.
+  `home-assistant` (the entities and actions), `blueprints`, `accessibility`, `translating`, `troubleshooting`,
+  `what-it-changes` with privacy); `docs/guide.md` is the one-page overview, each feature linking to its page;
+  `docs/releases/` holds each full release's short notes. **Every release updates the docs**: a new feature or a
+  changed behaviour goes on its page in the same PR (the README only when it changes what the board is for), with a
+  help link to it where it's opened.
 - **Help links** (0.33.0): `helpBtn(where, what)` (`lib/kit.js`) is the ? beside a drawer's ✕, and a dialog made with
   `dialog()`/`dialogOpen()` takes `help: 'page#anchor'`; both open `docUrl(where)` (`lib/i18n.js`: the project page's
   `docs/<page>.md` at the tag of the version installed, a plain link in a new tab). About lists the main pages, the
@@ -196,7 +230,7 @@ Set up once: `sh tests/setup.sh all` (Home Assistant's newest release in `venv31
 board supports, configs in `ha/config` and `ha-demo/config`, Playwright, the backend venv). Then:
 
 ```sh
-sh tests/run.sh                  # rules, library, Python units, the board on the fake Home Assistant (~15 min)
+sh tests/run.sh                  # rules, library, Python units, the board on the fake Home Assistant (~45 min)
 sh tests/run.sh --ha             # plus the API test and every real-HA suite, on a fresh test Home Assistant
 sh tests/run.sh --ha --keep --only e2e-ui   # the one running as it is; only the suites matching a pattern
 FB_ONLY=0.9.1 sh tests/run.sh --only board-regress   # only the regress cases whose names match
@@ -258,10 +292,10 @@ library section defines.
 | `tests/clock.test.js` | `class Clock` on a pretend clock: `after` (the last call wins), `once` (the first wins), `every`, `frame`, `deadline`, `sleep`, `pause`, and `stop()` leaving nothing set |
 | `tests/link.test.js` | `class Link` against a pretend Home Assistant: the newest answer wins, time limits, failures reported unless optional, lists in a fixed order, what the Diagnostics file carries |
 | `tests/store.test.js` | `class Store` on a pretend clock: an older answer never replaces a newer one, questions in flight shared, a change makes a fact stale, as of now, how old a fact may be, the rule for deleting |
-| `tests/homesnap.test.js` | snapshots of the whole home (0.22.0, `class HomeSnapshots`): what the board reads (loaded entities only), parts, take, the hook before the first write (shared, refused without a snapshot), the pool of reads, the open snapshot standing for the first write (0.22.1) |
-| `tests/restore.test.js` | the restore engine (0.22.0, `lib/restore.js`): a snapshot against what's there now in steps (changed, gone, added since; ticked or not; the order), carried out through a pretend gateway (only what's ticked, new label and category ids, a helper made again renamed back, a failure not stopping the rest) |
+| `tests/homesnap.test.js` | when a snapshot of the whole home is asked for (0.22.0, `class HomeSnapshots`; the integration takes it since 0.38.0): the hook before the first write (shared, refused without a snapshot), the one from opening standing for it, a batch's, one still kept, by name |
 | `tests/recorder.test.js` | undo made by the gateway (0.22.0, `class Recorder`): undo and redo of configs, registry fields, labels made, helpers, automations turned off (each back as it was), a new setup-flow helper, notes and wrapped steps, the check that nothing changed elsewhere since, `step()`; 0.37.1 to 0.37.2: automations switched recorded by what each did, a lost answer read back, targets (`made`, `entity`), `refile`, a label or category deleted with what has it (holders by registry id, each read again before it goes back on, what the set put back never "something new"), ids followed, `setValue` against what was asked, `carryOn`, a delete with no answer read back (the first time and on Redo) |
-| `tests/boardsync.test.js` | the board's own data (0.22.0, `class BoardSync`): load (shared or the person's own, revisions, moving older data on), only what changed written, another board's newer layout winning, after a failure everything written again, another board's saves taken in without losing this one's |
+| `tests/boardsync.test.js` | the board's own data (0.22.0, `class BoardSync`): load (shared or the person's own, revisions, moving older data on), only what changed written, another board's newer layout winning, after a failure everything written again, another board's saves taken in without losing this one's; 0.38.0: the order for Home under a key of its own, each change made on what is stored now |
+| `tests/drag.test.js` | dragging to another place in a list (0.38.0, `lib/drag.js`): where a drop lands down a list and across a grid (`dropAt`), a list with one thing moved (`movedTo`) |
 | `tests/frames.test.js` | frames and Arrange (0.23.1, `lib/frames.js`): which frame a box is in (its centre; the smaller of two), laying a frame's boxes out inside it (it grows, never shrinks), keeping the rest clear of the frames |
 | `tests/drawer.test.js` | the side drawer (0.24.0, `lib/drawer.js`): `Drawer` (the mode open gives way first, its leave hook hears what's next, an async renderer can tell it was replaced, a throwing hook still switches), `EditorWatch` (one step per editor session, grown by later saves and dropped when saved back, the board's own saves (Undo and Redo included) told apart by what they wrote with no time window, YAML not watched, never waits for the snapshot) |
 | `tests/tune.test.js` | the Tune panel's edits (0.24.0, `lib/tune.js`): pin identities (kept when steps move and values change, two alike unpinnable, branches apart), helper fields and their attributes, pins in `cleanLayout`; copy on write, a value set back is base's own, durations written the way they were, every config in the diff corpus, 60 random homes, the garage and the recipes read, set to itself exactly unchanged and edited at one path only, steps switched and back exactly, Home Assistant's shapes (singular keys, one step without a list, shorthand conditions, templates shown not tuned), a blueprint's inputs; 0.37.0: what Edit offers, the order of main values, units, a duration as one number and a unit, a step as a sentence with a place for each value, how many runs at once with queued or parallel, a script's and a helper's icon |
@@ -281,12 +315,12 @@ library section defines.
 | `tests/labels.test.js` | the label manager (0.36.0, `lib/labels.js`): what has each label across every kind, labels alike by name, what refers to a label, the writes that merge, add or take one off |
 | `tests/replace.test.js` | the replacement engine (0.20.0, `lib/replace.js`): whole ids only (in text, templates, comma lists, swaps at once), configs, layouts, checks, a device's entities matched to the new one's, ghost device references, suggestions |
 | `tests/router.test.js` | the board's addresses (0.37.0, `lib/router.js`): Home, a function, a page and its sub-views; the reserved first segment (a function named as a page stays a function); every route written as a path reads back; what names nothing |
-| `tests/home.test.js` | the Home page's rules (0.37.0, `lib/home.js`): one tag a card, the most pressing; the cards' order; paused only while what Pause turned off is all still off; 0.37.0rc2: which automations a version says were on (`snapOn`), and where a function's automations stand against all on, the Pause, or that version (`onState`: on, paused, saved, partly) |
+| `tests/home.test.js` | the Home page's rules (0.37.0, `lib/home.js`): one tag a card, the most pressing; 0.38.0: the six orders, an order of the person's own, groups by area, what is kept made sound, ten orders at most; which automations a version says were on (`snapOn`), and where a function's automations stand (`onState`: on, paused, saved, partly) |
 | `tests/loose.test.js` | not in any function yet (0.37.0, `lib/loose.js`): which automations and scripts no function has, a function suggested only by wiring (each way, the strongest said, one device), never by a name; the helpers and scenes that go along |
 | `tests/tpltrue.test.js` | templates not true in a while (0.37.0, `lib/tpltrue.js`): the week and the month, existing for the whole window, what has been watching (the integration, or the recorder for a week), the two dismissals, an automation's template triggers, last on from the recorder's rows |
-| `tests/writer.test.js` | the write gateway (0.22.0, `class Writer`): what counts as a change, Organize only and Full manager levels, the hook before a write, the log, the setup-flow driver, create-and-find |
+| `tests/writer.test.js` | the write gateway (0.22.0, `class Writer`): what counts as a change, nothing sent while the integration is off, the hook before a write, the log, the setup-flow driver, create-and-find |
 | `tests/diff/` (pytest) | the sandbox against Home Assistant's own core: every scenario in `corpus.js` run in both, step by step, the calls and states compared (weekly: 1,000 random homes from `random.js`, `FB_DIFF_RANDOM`, `FB_DIFF_SEED`) |
-| `tests/backend/` (pytest) | the Python side: setup, store, websocket commands, diagnostics, template `sources`, clearing 0.16.0's check Repairs, `test_missing.py` (the missing-reference Repairs); `test_mqtt_sources.py`: MQTT entities' topics and rules on the mocked broker; `test_zwave_values.py`: a Z-Wave node's values; `test_tplwatch.py` (0.37.0: what the template watch hears and keeps, its dismissals, counts only in diagnostics, stops when unloaded); `test_privacy.py`: canary data through the anonymiser and the log, no network modules, the manifest; `test_versions.py` (0.37.1: a save stopped at each file and read again by a fresh manager, a whole version every time; Save over; revisions); `test_upgrade.py` (0.37.1: the files 0.36 wrote, `fixtures/storage_0_36.json`, read and saved again); `test_remove.py` (0.37.1b4 and 0.37.2: deleting the integration with its data or keeping it, a save waiting for the lock or between its writes, a closed store writes nothing); `test_gateway.py` (0.38.0: the Python write gateway against Home Assistant's own config views and helper collections, on a home whose files are in a folder of its own) (sockets are blocked in all of it) |
+| `tests/backend/` (pytest) | the Python side: setup, store, websocket commands, diagnostics, template `sources`, clearing 0.16.0's check Repairs, `test_missing.py` (the missing-reference Repairs); `test_mqtt_sources.py`: MQTT entities' topics and rules on the mocked broker; `test_zwave_values.py`: a Z-Wave node's values; `test_tplwatch.py` (0.37.0: what the template watch hears and keeps, its dismissals, counts only in diagnostics, stops when unloaded); `test_privacy.py`: canary data through the anonymiser and the log, no network modules, the manifest; `test_versions.py` (0.37.1: a save stopped at each file and read again by a fresh manager, a whole version every time; Save over; revisions); `test_upgrade.py` (0.37.1: the files 0.36 wrote, `fixtures/storage_0_36.json`, read and saved again); `test_remove.py` (0.37.1b4 and 0.37.2: deleting the integration with its data or keeping it, a save waiting for the lock or between its writes, a closed store writes nothing); `test_gateway.py` (0.38.0: the Python write gateway against Home Assistant's own config views and helper collections, on a home whose files are in a folder of its own) (sockets are blocked in all of it); **the engine** (0.38.0), on a home with files of its own (`fb_home.py`): `test_switching.py`, `test_engine.py`, `test_putback.py`, `test_kept.py`, `test_board_onoff.py`, `test_blueprint_versions.py`, `test_ws_engine.py`; **a pause** `test_pause.py`, and `test_pause_model.py`, random sequences of steps held to a model of a few lines (`FB_PAUSE_N`, `FB_PAUSE_SEED`; 5,000 of them weekly); **in Home Assistant** `test_entities.py`, `test_actions.py`, `test_blueprints.py` (each blueprint made and run by Home Assistant's own code); **held to the board's rules** by the tables in `tests/shared/` (`test_identity.py`, `test_prints.py`, `test_status.py`, `test_uses.py`); `test_rc*.py`: each outside review's probes, kept as cases; `test_harness.py`: the tests' own set-up |
 | `tests/board/smoke.test.js` | the board starts, imports and draws the garage, on the fake |
 | `tests/board/a11y.test.js` | axe-core (WCAG 2.2 AA) on every view in dark and light mode, with a problem on the board; the keyboard (roving box focus, arrows, Space, Enter, Escape, dialog and drawer focus in and back); spoken names; less motion |
 | `tests/board/layout.test.js` | large synthetic functions in both directions: no overlap, arrows 16 px apart, none through a box, every crossing hops, rows wrap |
@@ -305,10 +339,17 @@ library section defines.
 | `tests/e2e/sync.test.js` | two boards editing at once |
 | `tests/e2e/sandbox.test.js` | the sandbox on the garage function, templates rendered by the real Home Assistant, an MQTT entity on the test home's broker, nothing sent that changes anything (nor published) |
 | `tests/e2e/versions.test.js` | versions on the garage: save, compare in a tab, sandbox a version, restore (off/delete what was added since), replaced devices |
+| `tests/e2e/entities.test.js` | the board in Home Assistant (0.38.0): the function a device with its entities, a version made active by its Version select and by an automation, paused and resumed |
 | `tests/e2e/builder.test.js` | the notification builder: Home Assistant takes its script as made, run for real to the test phone (its push channel), a button pressed answers that run only, tried in the sandbox with nothing sent, edited by hand opens Home Assistant's editor |
 | `tests/e2e/privacy.test.js` | a tour of everything: every request the board starts goes to this Home Assistant; no connection from the integration (`ha/netguard.log`); its data only in its own `.storage` files; nothing without an admin login; the Diagnostics dialog's forced choice and its files |
 | `tests/e2e/size.test.js` | 1,000 automations: import and open times (slow; `--size`) |
 
+- **One rule on both sides** (`tests/shared/*.json`): where the integration and the board each need the same answer (who a
+  saved thing is, a fingerprint, whether two layouts are the same, how a function's automations stand, who uses what),
+  one table of cases is read by a Node test and a Python one. Change such a rule in both, with a case.
+- **The fake's engine**: the integration's own plans and changes are played by `tests/board/fake-engine.js`,
+  `fake-putback.js` and `fake-restore.js` (the browser's old restore engine, kept for the fake only).
+  `tests/e2e/contract.test.js` holds them to the real one.
 - **Checkers** used by the suites: `tests/e2e/routecheck.js` (arrow spacing, arrows through boxes) and
   `tests/e2e/hopcheck.js` (every crossing hops). They read `board._ortho`, the router's last output.
 - **Look at the result**, not only the tests: `tests/e2e/layshot.js` screenshots a function's layout; `FB_SHOTS=1 sh
@@ -350,7 +391,8 @@ foot); a box's panel and the function's own are a sheet.
   read its text for that; `git log` and the diff too before pushing. Fixtures, screenshots and the demo use the test
   and demo configs only (`tests/e2e/config`, `tests/e2e/demo`).
 - **What the board may do to Home Assistant** is listed in the README ("What it changes") and in the About dialog.
-  Writes happen only in Full manager mode, through Home Assistant's own APIs, after the person confirms. Never create
+  Writes happen only through Home Assistant's own APIs, after the person confirms (one rule since 0.38.0rc25: there
+  are no modes). Never create
   Supervisor ingress sessions or write their cookies (the HACS review rejected that; a static test guards it). The
   sandbox only reads.
 - **Accessibility** (`a11y.test.js`, axe-core is a pinned devDependency): text in a status colour uses its `-ink`
@@ -378,11 +420,15 @@ foot); a box's panel and the function's own are a sheet.
   manifest's version has no tag yet, it tags `vX.Y.Z` and publishes the GitHub release HACS installs from, with that
   version's CHANGELOG section as the notes. So bump the version only when you mean to release, and in a stack of PRs
   bump only in the last one (the others write under `## Unreleased`). It releases only the tip of `main`, so quick
-  merges in a row release once.
-  **A pre-release** (a version ending `a1`, `b1`, `rc1`: `node scripts/bump.js 0.37.0b1`) is published by hand from
-  the branch it is on (Actions → Release → Run workflow → that branch), marked as a pre-release and never as latest,
-  and only once Validate has passed on that commit. HACS offers it only to a home whose Pre-release switch for the
-  integration is on. A branch can publish nothing else. Work on branches with PRs; stacked PRs merge in order.
+  merges in a row release once. **A full release has short notes of its own** (0.38.0), `docs/releases/X.Y.Z.md`: what
+  Home Assistant shows when it offers the update. A summary of what's new, the fixes worth a line, and last the link
+  to the whole CHANGELOG at that tag; whole addresses only, one line to a paragraph (GitHub keeps line breaks), under
+  4,000 characters (a static rule). `release.yml` refuses a full release without it. A pre-release's notes are its
+  CHANGELOG section. **A pre-release** (a version ending `a1`, `b1`, `rc1`: `node scripts/bump.js 0.37.0b1`) is
+  published by hand from the branch it is on (Actions → Release → Run workflow → that branch), marked as a pre-release
+  and never as latest, and only once Validate has passed on that commit. HACS offers it only to a home whose
+  Pre-release switch for the integration is on. A branch can publish nothing else. Work on branches with PRs; stacked
+  PRs merge in order.
 - CI (`.github/workflows/validate.yml`) runs the layers as parallel jobs on every push (`tests/README.md`, "In CI"):
   the HACS action, hassfest, the quick tests, the backend tests, the board on the fake, and the real-HA suites split
   over two jobs (a new suite goes into one of their `--only` patterns; a static rule checks). Main requires them all.
@@ -506,36 +552,35 @@ foot); a box's panel and the function's own are a sheet.
   keeps its size and state underneath); `_leavePage()` (from `_open`) takes it off;
   `_pageDraw(name)`/`_pageTitle(name)` are the tables a new page joins. The panel opened at its own address shows Home
   and reads no function until one is opened; with no functions there is no Home (the welcome). Home's cards:
-  `_homeCard`, one tag (`homeTag`: problem, check, paused) and the order (`homeOrder`). The left column (`ui/list.js`)
-  is navigation: `.lnav` (Home, Sort into functions and the tools), the functions, `.lfoot` (Help, the mode). A card
-  says **Paused** only while the board's own Pause is in effect (`homePaused`); automations off for any other reason
-  are a gray count (`homeOff`, `offWords`: "3 of 10 automations off", tag `off`, which moves no card), said beside the
-  function's name on its board too (core's `_offState`, `_offChip`, `_renderOff` from `_renderPause`; `off-list` lists
-  which, `off-pick` goes to one; not in a version tab). Home shows every function's card at every width. The fake's
-  panel route follows the address (`routeNow`, on `location-changed` and `popstate`), as Home Assistant's panel
-  resolver hands it on.
-  **Home health as a page** (step 3): `/-/health[/<section>]`; `page()` in the kit is a page's frame (lead, help,
-  body; the tool keeps its class, `.hhdlg`); `_pageLeft(name)` is what a page stops when it's left (`_closeModal` no
-  longer ends Home health's look), `_pageToBoard()` goes from a page to the function's board under it. `_hhPage`
-  starts the look when the page shows and keeps it while it does; `_hhDraw` draws every section and shows one
-  (`HEALTH_TABS`, `healthCounts(res)` in `lib/health.js`; `hh-tab` and the phone's `.hhsel` replace the address);
-  `_hhOpen` while it shows looks again. Home's card reads `_hhSummary()` (`_hhSum`: the page's own look, or
-  `_hhPrime`'s light one, `_hhLoad(r, { light })`: no template traps, no attributes) and `_hhRunLine()`;
-  `healthRun.fns` keeps how each function's checks did (`_hhRunOf`), for its card's `check` tag.
-  **Labels, Snapshots and Replace as pages** (step 4): `page()` takes `title` and `back` for a view under a page's
-  first; a page's foot is `dialogFoot` (`cancel: false` where the way back is at the top), and `modal-cancel` inside
-  `.page` is `_pageBack()` (up one view, else Home). Labels: `_lmPage` reads the view from the address (`[]`, `[lid]`,
-  `[lid, 'merge' | 'delete']`; a label that's gone is the list, with a toast), `_lmGo` sets the state and navigates,
-  and arriving by address reads what refers to the label as `_lmGo` does. Snapshots: `_snapPage` (`[id]` is Put back:
-  `_snapPlanLoad`; put back, the list takes the plan's place in history). Replace: `_repState(opt)` makes the state,
-  `_repOpen` shows the page, `_repPage` draws the frame once (`_rep.shown`) and then only `_repDraw`, so the column
-  drawn again keeps the pickers; what's picked is the page's (not the address's) and goes when the page is left
-  (`_pageLeft`), never when a dialog over it closes (`_closeModal` ends only Template Studio and Explain now). Opened
-  at a page's address (a reload), boot shows that page.
-  **Not in any function yet, and Sort into functions** (step 5): `lib/loose.js` `looseItems(ids, roles, fnsOf, devOf)`
-  (pure; a function suggested only by wiring: `starts`, `runs`, `changes`, `checks`, `ran`, `switched`, `device`;
-  `with`: the helpers and scenes only that item uses, in no function). The manager's `_scanRoles(read)` is the scan
-  both it and Home use (Home passes `_liveConfig`). Home (`ui/home.js`, owns `_loose`): `_loosePrime`
+  `_homeCard`, one tag (`homeTag`: problem, check, paused) and the order (`homeOrder`, the person's choice since
+  0.38.0: see Home's order). The left column (`ui/list.js`) is navigation: `.lnav` (Home, Sort into functions and the
+  tools), the functions, `.lfoot` (Help). A card says **Paused** only while the function has a hold (`_pauseOf`, the
+  integration's word); automations off for any other reason are a gray count (`homeOff`, `offWords`: "3 of 10
+  automations off", tag `off`, which moves no card), said beside the function's name on its board too (core's
+  `_offState`, `_offChip`, `_renderOff` from `_renderPause`; `off-list` lists which, `off-pick` goes to one; not in a
+  version tab). Home shows every function's card at every width. The fake's panel route follows the address
+  (`routeNow`, on `location-changed` and `popstate`), as Home Assistant's panel resolver hands it on. **Home health as
+  a page** (step 3): `/-/health[/<section>]`; `page()` in the kit is a page's frame (lead, help, body; the tool keeps
+  its class, `.hhdlg`); `_pageLeft(name)` is what a page stops when it's left (`_closeModal` no longer ends Home
+  health's look), `_pageToBoard()` goes from a page to the function's board under it. `_hhPage` starts the look when
+  the page shows and keeps it while it does; `_hhDraw` draws every section and shows one (`HEALTH_TABS`,
+  `healthCounts(res)` in `lib/health.js`; `hh-tab` and the phone's `.hhsel` replace the address); `_hhOpen` while it
+  shows looks again. Home's card reads `_hhSummary()` (`_hhSum`: the page's own look, or `_hhPrime`'s light one,
+  `_hhLoad(r, { light })`: no template traps, no attributes) and `_hhRunLine()`; `healthRun.fns` keeps how each
+  function's checks did (`_hhRunOf`), for its card's `check` tag. **Labels, Snapshots and Replace as pages** (step 4):
+  `page()` takes `title` and `back` for a view under a page's first; a page's foot is `dialogFoot` (`cancel: false`
+  where the way back is at the top), and `modal-cancel` inside `.page` is `_pageBack()` (up one view, else Home).
+  Labels: `_lmPage` reads the view from the address (`[]`, `[lid]`, `[lid, 'merge' | 'delete']`; a label that's gone
+  is the list, with a toast), `_lmGo` sets the state and navigates, and arriving by address reads what refers to the
+  label as `_lmGo` does. Snapshots: `_snapPage` (`[id]` is Put back: `_snapPlanLoad`; put back, the list takes the
+  plan's place in history). Replace: `_repState(opt)` makes the state, `_repOpen` shows the page, `_repPage` draws the
+  frame once (`_rep.shown`) and then only `_repDraw`, so the column drawn again keeps the pickers; what's picked is
+  the page's (not the address's) and goes when the page is left (`_pageLeft`), never when a dialog over it closes
+  (`_closeModal` ends only Template Studio and Explain now). Opened at a page's address (a reload), boot shows that
+  page. **Not in any function yet, and Sort into functions** (step 5): `lib/loose.js` `looseItems(ids, roles, fnsOf,
+  devOf)` (pure; a function suggested only by wiring: `starts`, `runs`, `changes`, `checks`, `ran`, `switched`,
+  `device`; `with`: the helpers and scenes only that item uses, in no function). The manager's `_scanRoles(read)` is
+  the scan both it and Home use (Home passes `_liveConfig`). Home (`ui/home.js`, owns `_loose`): `_loosePrime`
   3.5 s after Home shows and whenever `_looseKey()` (which automations and scripts, whose they are, `_cfgGen`) has
   changed; the list drawn leaves out what a function has by now, so an Add's row goes and an Undo's comes back with no
   read. `_homeAddTo` is `_labelMany` (one step). The import manager is the page `sort` (`/-/sort[/labels|/pick]`):
@@ -567,6 +612,26 @@ foot); a box's panel and the function's own are a sheet.
   above a phone's sheet. Up, Down, Home and End move between rows without selecting; Space selects; Enter and a
   double-click open as a box's do. A test about the canvas on a narrow board asks for the board first
   (`onBoard(page)`); `openFn` waits for the boxes to be attached, not seen.
+- **Home's order** (0.38.0; `lib/home.js`, `ui/home.js`, `BoardSync`): `HOME_SORTS` (name, the start; prob, area, size,
+  ran, changed) or an order of the person's own, at most `ORDERS_MAX` (10). `_homeCards()` is the cards in order,
+  `_fnOrder()` the labels (the left column's too). Kept as `{ sort, orders: [{ id, name, order }] }` (`cleanHomeView`)
+  under a user-data key of its own, `<key>_home`, **not in `_data.ui`**: that is written whole by whichever page was
+  touched last, so an order made on a phone would be lost to a computer left open. `BoardSync.homeChange(fn)` makes a
+  change on what is stored now, one after another; `homeRead()` when Home shows. Arranging is `_harr` (`{ id, name,
+  order, said }`; `_homeArrHtml` draws the functions alone, `.harr`, with a bar that sticks): a handle is dragged,
+  clicked for a menu, or moved with the arrow keys, and nothing is kept until Save. **When a function last changed** is
+  the Hub's (`entities.py`, `_note_changed`: the slow look's fingerprint against the one kept in
+  `.storage/functions_board.changed`, so what changed while Home Assistant was off counts), handed out as `changed` by
+  `functions_board/get` and told with `{ what: 'changed', label, at }`.
+- **A function's areas** (0.38.0): `layout.area_id`, a list of Home Assistant's area ids (that key, so the anonymiser
+  knows it), read with `_areasOf(label)`, set in the function's Edit dialog (`_areasSet`, a note in its undo step). On
+  purpose not the area of the function's device: an action aimed at the switches of an area would reach the function's
+  own Pause switch. `LAYOUT_ASIDE` in `const.py` (`view`, `area_id`) is what a layout keeps that is no part of a version:
+  never saved in one, never a change since one, left alone by a switch (`ver_diff.js` leaves out the same two;
+  `tests/shared/layout.json`).
+- **Dragging** (0.38.0, `lib/drag.js`): `dragPlace(e, grip, { host, all, drop, across, near, pane, frame })` is the one
+  way to drag a thing to another place in its list (Edit's pins and steps, Home's functions): marks with `.tdropb` and
+  `.tdropa`, scrolls `pane` near its edges, swallows the click after a drag. Everything a drag does has a way without one.
 - **The timeline** (0.37.0, the rebuild's third phase; `lib/timeline.js`, `ui/timeline.js`, part `timeline`, owns
   nothing): one model for every list of what happened. A row is `{ id, t, kind, key, tone, cause, from }` (`TL_KINDS`;
   `from` is the source's own entry, for the words): `tlFromDebug` (History's entries), `tlFromSandbox` (the sandbox's
@@ -597,7 +662,7 @@ foot); a box's panel and the function's own are a sheet.
   `_causeBack`). The sandbox's log is the timeline's rows too (`_sbxRow`) and its flow bar has the same step bar
   (`_flowStep`). **Test buttons** (`_toolRun`): under the Sandbox lens they act on the sandbox at once; anywhere else
   `_confirmTest` asks every time, `test-sbx` (`_testTry`: opens the sandbox without its intro and runs it there) or
-  `test-confirm` (for real, Full manager). The Test dialog's foot is `_testFoot` (`test-run-sbx` and `test-run`). A
+  `test-confirm` (for real). The Test dialog's foot is `_testFoot` (`test-run-sbx` and `test-run`). A
   test that needs a toolbar lens clicks `.tools [data-act="lens"][data-v="history"]`.
 - **The panel** (0.37.0, the rebuild's fourth phase; `lib/inspector.js`, `ui/inspector.js`, part `inspector`, owns
   `_insp`, `_chkMore`): nothing floats over the board. The rules are pure (`inspKind`, `inspTabs`, `inspTab`,
@@ -657,12 +722,12 @@ foot); a box's panel and the function's own are a sheet.
   through `class Writer` (`lib/writer.js`, `this._w`)**: `saveConfig`, `deleteConfig`, `helper(dom, op, data)`,
   `registry(reg, op, data)`, `service`, `fireEvent`, `setState`, the setup-flow driver (`flowOpen`, `flowClose`,
   `flowRead`, `flowWrite`, `flowCreate`, `deleteEntry`) and `find` (the registry entry a write made, once it's there).
-  It checks the mode (level `organise`: labels, categories, pausing automations; `full`: everything else), runs
+  It refuses while the integration is off or gone (`off()`, `not_set_up`; 0.38.0rc25, no levels), runs
   `before(what)` (the snapshot, from 0.22.0's PR 2), marks the store stale and keeps `log`. The board's own `_ws` and
   `_api` refuse a change at run time (`_readOnly`, `isWrite`) and there is no `_svc`; static rules: no change written
   outside the gateway, the link called only by `_ws`, `_api` and the gateway, and the Python side changes Home
   Assistant only through Repairs from `missing.py`, storage under its own name and (0.38.0) its own write gateway
-  (the next entry). A new kind of write is a method on `Writer` with its level, a test in `writer.test.js` and a
+  (the next entry). A new kind of write is a method on `Writer`, a test in `writer.test.js` and a
   mutant. The board's own data (functions, layouts, saved checks, the per-person view) is read and written only
   through `class BoardSync` (`lib/boardsync.js`, `this._sync`):
   `load()` (the store mode, revisions, separate checks, moving older data on), `markSaved`, `write(d)` (only what
@@ -674,33 +739,73 @@ foot); a box's panel and the function's own are a sheet.
   Assistant's `Store` nowhere else.
 - **The Python write gateway** (0.38.0, `gateway.py`, `class Gateway`, `BoardData.gateway`): the one place the
   integration's Python changes Home Assistant, for the engine that runs with no browser open. The Writer's rules:
-  `can(level)` (`organise`: labels and `automation.turn_on`/`turn_off`; `full`: everything else), `ready(level)`
-  (refused once the integration is deleted, `not_set_up`; until Home Assistant's state is running, `not_started`;
-  by the mode, `not_allowed`), `log` (the last 200 asked, with `error`), `lock(label)` (one piece of work at a time
-  on a function). Every refusal is `Refused` with a `code`. Actions (`action`) and labels (`relabel(kind, id, add,
-  remove)`: on what it has now) are Home Assistant's own Python APIs. A config and a UI helper have none, so the
-  gateway reaches the code Home Assistant's own pages reach, inside Home Assistant, nothing sent over the network:
-  **a config** (`config_stored`, `config_save`, `config_delete`; automation, script, scene) goes to Home Assistant's
-  own config view, found among the routes it registered (`_view`: the resource whose `canonical` is
+  `ready()` (refused while the integration is off or deleted, `not_set_up`; until Home Assistant's state is running,
+  `not_started`; no levels since 0.38.0rc25), `log` (the last 200 asked, with `error`), `lock()` (one piece of the
+  engine's work at a time, in the whole home) and `whole(work, name)` (carried out to its end though whoever asked is
+  stopped). Every refusal is `Refused` with a `code`. Actions (`action`) and labels (`relabel(kind, id, add, remove)`:
+  on what it has now) are Home Assistant's own Python APIs. A config and a UI helper have none, so the gateway reaches
+  the code Home Assistant's own pages reach, inside Home Assistant, nothing sent over the network: **a config**
+  (`config_stored`, `config_save`, `config_delete`; automation, script, scene) goes to Home Assistant's own config
+  view, found among the routes it registered (`_view`: the resource whose `canonical` is
   `/api/config/<dom>/config/{config_key}`) and handed `_Inside`, a stand-in for the request with only what the view
-  reads; Home Assistant checks, takes its lock, writes its file and reloads that item. **A UI helper**
-  (`helper_list`, `helper_create`, `helper_update`, `helper_delete`) goes to its domain's own collection, reached
-  through the `<dom>/list` command Home Assistant registered (`_collection`); an update sends the settings whole,
-  the `id` aside, as Home Assistant's form does. A route that isn't found is `route_gone`: nothing is guessed and
-  nothing is written another way (the maintainer's fallback, writing Home Assistant's own YAML files directly, is
-  built only if a Home Assistant release leaves no other way, behind `config_save`/`config_delete`). Static rules:
-  an action, a registry change, a config or a helper written only in `gateway.py`; Home Assistant's routes and
-  collections (`.router`, the websocket command table, `.storage_collection`) reached for only there. The privacy
-  rule on imports is untouched. `tests/backend/test_gateway.py` holds both routes to Home Assistant's own code: a
-  home whose files are in a folder of its own (`hass.config.config_dir`), set up from its `configuration.yaml`. A
-  new kind of write is a method on `Gateway` with its level, a test there and a mutant.
+  reads; Home Assistant checks, takes its lock, writes its file and reloads that item. **A UI helper** (`helper_list`,
+  `helper_create`, `helper_update`, `helper_delete`) goes to its domain's own collection, reached through the
+  `<dom>/list` command Home Assistant registered (`_collection`); an update sends the settings whole, the `id` aside,
+  as Home Assistant's form does. A route that isn't found is `route_gone`: nothing is guessed and nothing is written
+  another way (the maintainer's fallback, writing Home Assistant's own YAML files directly, is built only if a Home
+  Assistant release leaves no other way, behind `config_save`/`config_delete`). Static rules: an action, a registry
+  change, a config or a helper written only in `gateway.py`; Home Assistant's routes and collections (`.router`, the
+  websocket command table, `.storage_collection`) reached for only there. The privacy rule on imports is untouched.
+  `tests/backend/test_gateway.py` holds both routes to Home Assistant's own code: a home whose files are in a folder
+  of its own (`hass.config.config_dir`), set up from its `configuration.yaml`. A new kind of write is a method on
+  `Gateway`, a test there and a mutant.
+- **The engine** (0.38.0): versions, Put back and deletes are read, planned and carried out by the integration, inside
+  Home Assistant, with no browser needed. **The board asks and shows; it plans none of this itself**
+  (`this._w.engine(type, data)` for a command that changes something, through the same hook and refusals as its own
+  writes). The parts, each with one job:
+  - **`Reader`** (`reader.py`) reads: a function as a version (`function(label)`), the whole home (`home()`), one item. A
+    read is *there*, *not there* or *not read* (`Unread`), and one that failed is never "not there". `reads()` reads each
+    of Home Assistant's files once for a pass over many functions.
+  - **`Switch`** (`switching.py`) makes a version active: `plan` (who each piece is now, what differs, what the version
+    doesn't have), `apply` (planned again first: anything changed since the review writes nothing and hands back the new
+    plan; the `sig` the board sends back is of what was reviewed), `verify` (every field read again; the version is noted
+    active only when all is as it has it). What is there is saved first (`Auto-save 12, before "Winter"`).
+    `attended=False` (Home Assistant asked) is **whole or refused**; a person at the board may go on in part. A switch set
+    off by its own last one is refused (`looped`).
+  - **Parked**: a piece the version doesn't have gives up the function's label for its parking label (`<Function>
+    (parked)`, known by its id), an automation turned off. Shared with another function or used outside this one, it only
+    leaves. The board's side is `ui/parked.js` (part `parked`, owns `_pk`): Problems and Home health.
+  - **`engine.py`** (`plan`, `apply`) puts things back as they were kept, for a snapshot (`PutBack`), a version, a kept
+    copy: helpers before the configs that name them, a step whose prerequisite failed held, each write only over what the
+    plan read, a label made again under a new id followed everywhere (`label_moves`), one step failing not stopping the
+    rest. A ticked step that isn't the same when Go is pressed changes nothing.
+  - **`KeptItems`** (`kept.py`): **what the engine deletes, it keeps first**, written to the disk before the delete. The
+    gateway refuses a delete with no such copy. Nothing is pruned by itself: full, the next delete is refused
+    (`kept_full`). A deleted item's Undo on the board (`_undoDelete`) is `functions_board/kept_restore`.
+  - **`Pause`** (`pause.py`): three facts, by registry id, never entity id: `holds` (who pauses each function; `@person`,
+    or an automation's own), `wants` (what a held automation should be after), `exempt` (turned on by hand meanwhile).
+    **`reconcile()` is the only code that turns an automation on or off for a pause**: an operation changes a fact and
+    reconciles, and an Undo lets go of the hold it took, by its token. Home Assistant turns an automation on as it loads
+    it, so the gateway asks `may_load()` before every automation config it saves or enables.
+  - **An automation being made again** in several steps is off, with a note in its own description, until its real config
+    is saved last (`unfinished.py`); nothing beside it is kept of that.
+  - **Locks**: whatever changes facts or things holds `Gateway.lock()`. A board's ordinary save doesn't take it, so an
+    engine write of the board's data compares with what was reviewed first.
+  An engine fault is looked for in these boundaries first: a rule goes in the one place every path passes through (the
+  gateway, the reconciler, the reader), never in each path.
+- **The board in Home Assistant** (0.38.0, `entities.py`): each function is a device (`fn_<label>`), the board one more.
+  The `Hub` works out each `View`: a quick look a moment after anything that matters changes, and a slow one (each
+  function read as a version) for Changed since saved and for when it last changed. The platforms only show a `View` and
+  call the engine. Entity ids use the function's plain name and are never changed after. **Who may**: administrators and
+  automations switch, go back, save and take snapshots; anyone signed in may pause and resume. An action reads its
+  function through `services.asked_function` only. What happened is said by `changes.said`, heard by the Changes event.
 - **Undo made by the gateway** (0.22.0, `class Recorder`, `lib/recorder.js`; `this._rec()` makes one): a change set
   whose writes go through the gateway and are kept with what was there before (a config, a registry entry's written
   fields, a label or category made, a helper updated or made, automations turned on or off, a setup-flow helper's
   settings). `rec.step({ label, text, onUndo, onRedo })` is the undo step for `_history()`: `check` compares each item
   with what the step left (labels in any order), so an undo after a change elsewhere says so
   (`changed_since_somewhere_else`); undo goes back last first, an automation to what it was. On it: the arrow editor,
-  renaming a function, Pause and Resume, the notification builder and the recipes, a quiet automation's Turn off,
+  renaming a function, the notification builder and the recipes, a quiet automation's Turn off,
   Replace (its configs, setup-flow helpers' settings and labels: `_label(…, w)` takes a recorder), Template Studio's
   edit of a helper and its template put into an automation. Template Studio's new helper too (`flowCreate`: Undo
   deletes its entry, Redo makes it again). What changes some other way is a note (`rec.note({ now, before, after,
@@ -716,7 +821,7 @@ foot); a box's panel and the function's own are a sheet.
   made, the error; unknown, recorded and `unknown_outcome`. 0.23.1: the read before a write is strict
   (`_read(strict)`): only Home Assistant saying it isn't there (`isNotFound` in `lib/link.js`: a REST 404 or a
   websocket `not_found`) is absent; any other failure refuses the write (`unreadable`), since an undo built on a guess
-  could delete or blank what was there. The Writer checks the mode again after its `before` hook.
+  could delete or blank what was there. The Writer looks again at whether the integration is on after its `before` hook.
 - **Every change set is an undo step** (0.37.1, N29): `_rec()` remembers each change set it makes (`this._recs`) until
   `_keep(rec, def)` makes it a step, the one way a change set becomes one: whenever it holds a write, whatever happened
   after it (a later write refused, an answer that never came). Call it where the work ends, also on an error: `try {
@@ -725,50 +830,47 @@ foot); a box's panel and the function's own are a sheet.
   one, but never while an action is at work (`_acting`, 0.37.1b2). A message's Undo is `_undoThis(step)`: that step
   only while it is the last change, else nothing and `undo_not_last`. Automations switched are recorded by what each
   did (their states looked at afterwards). A static rule: a recorder's step is kept only in `_keep`, with `_recSweep`.
-- **One undo path** (0.37.1b6): every change the board makes to Home Assistant is a Recorder write, so it is in an undo
-  step; an undo step's own hooks (`onUndo`, `onRedo`, a note's `undo`/`redo`) change only the board's own data. The
-  Recorder also has: **targets** (`rec.made(extra, name)`: the entity of the helper or setup-flow entry this change set
-  made last; `rec.entity(test, name)`: the one entity a test picks, such as a script saved under the board's id,
-  found in the registry once and then looked at by its entity id, 0.37.2), found again each time a write is applied,
-  so Redo's writes go to what Redo made again (`relabel`, `refile`, `setValue` take one; `rec.idNow(t)` is its entity
-  id now; a step on a target that is gone while the step is taken back is as it was left, `_goneWant`);
+- **One undo path** (0.37.1b6): every change the board makes to Home Assistant is a Recorder write, so it is in an
+  undo step; an undo step's own hooks (`onUndo`, `onRedo`, a note's `undo`/`redo`) change only the board's own data.
+  The Recorder also has: **targets** (`rec.made(extra, name)`: the entity of the helper or setup-flow entry this
+  change set made last; `rec.entity(test, name)`: the one entity a test picks, such as a script saved under the
+  board's id, found in the registry once and then looked at by its entity id, 0.37.2), found again each time a write
+  is applied, so Redo's writes go to what Redo made again (`relabel`, `refile`, `setValue` take one; `rec.idNow(t)` is
+  its entity id now; a step on a target that is gone while the step is taken back is as it was left, `_goneWant`);
   **`refile(target, scope, category)`** (filed only when it has none in that scope, Undo takes it out only while it is
   still there); **a label or category deleted with what has it** (`registry('label'|'category', 'delete', …, { strip:
-  true, ours })`, `_stripLabel`/`_stripCategory`: holders or what is filed noted by registry identity, `regId`/`regKey`
-  and `_holders`, 0.37.2; Undo makes it again, `this.ids` maps the old id to the new for the rest of the set, and puts
-  it back on each holder still the same thing, read again just before (`_fresh`, 0.37.2); one gone or replaced is
-  left and listed in `rec.unresolved`; Redo refused when something new has it, never counting what the set put back
-  itself, `ours`; an Undo that stopped after making it again carries on, `s.again`; a delete with no answer is read
-  back, `_deleted` the first time and `_redoDeleted` on Redo: gone, done; there, refused; unreadable, `s.tried` and
-  `unknown_outcome`, so the next Redo finishes); **ids followed** (a label or category made again by Redo of a
-  create, `idOf(x)`; `_mapped` maps labels and categories); a create step's check refuses Undo when something has the
-  label, or is filed under the category, that this set didn't give it (`_given`, `_filed`); **`setValue(target, v)`**
-  (an input_number's or input_datetime's value: what the step left is what was asked, in one form, `valueForm`: 7
-  and 7.0 one number, 7:05 and 07:05:00 one time, never the state read after, 0.37.2; a lost answer waits a moment
-  for the state: as it was, not made; as asked, done; else a step and `unknown_outcome`). A step's error with
-  `carryOn` lets the rest of the change set go on and the board's hook run, and keeps the step (`_go`, `step()`).
-  `_label(id, label, add, withCat, rec)` takes a recorder always (relabel, and refile with `withCat`); `_labelNow` is
-  Versions' Make active's own. Making a function (`_createFn(o, rec)`), the import (`_importGroup`, no `quiet`),
-  deleting a function (`_runFnDelete`: the item engine's note, which throws with `carryOn` when an item didn't come
-  back, then the label and categories with `strip`; the board's own data in `onUndo`/`onRedo` under
-  `rec.idOf(label)`: put back once, `boardBack`, and only where none is there, so Undo again never writes over
-  another board's edit; Redo leaves checks or a layout changed while it ran and only takes the function off the
-  list, `fn_redo_kept`, said through the step's `said`; `fn_undo_unresolved` names a holder that couldn't come back),
-  Make this a setting, a setting's value (`_tuneLive`), Template Studio's new helper (`_twLate` adds to the kept
-  change set) and the builders (`_bldLabel(t, label, rec)`) are on it; `_unlabel`, `_labelStep`, `_labelCount`,
-  `_dropCategories`, `_runFnDeleteQuiet`, `_tuneSetHelper`, `_saveCfg` are gone. Items deleted by the item engine are
-  one step through core's `_itemsStep(done, label, text)` (an item, what only a deleted version had).
-  `_restoreItems(done, force, map)` and `_delRegBack(p, force, map)` map an item's labels and categories through the
-  change set's ids. Static rules (`tests/static.test.js`, "0.37.1b6"): the gateway's writes, and the gateway handed
-  to a library writer, only in the engines listed there with why (`_rec`, EditorWatch in `_init`, the item engine,
-  Make active, Put back, `_rewatch`, test runs, the template reload); every `_label()` names a change set; no undo
-  hook names a write. A new kind of change is a Recorder method with its check and a test in
+  true, ours })`, `_stripLabel`/`_stripCategory`: holders or what is filed noted by registry identity,
+  `regId`/`regKey` and `_holders`, 0.37.2; Undo makes it again, `this.ids` maps the old id to the new for the rest of
+  the set, and puts it back on each holder still the same thing, read again just before (`_fresh`, 0.37.2); one gone
+  or replaced is left and listed in `rec.unresolved`; Redo refused when something new has it, never counting what the
+  set put back itself, `ours`; an Undo that stopped after making it again carries on, `s.again`; a delete with no
+  answer is read back, `_deleted` the first time and `_redoDeleted` on Redo: gone, done; there, refused; unreadable,
+  `s.tried` and `unknown_outcome`, so the next Redo finishes); **ids followed** (a label or category made again by
+  Redo of a create, `idOf(x)`; `_mapped` maps labels and categories); a create step's check refuses Undo when
+  something has the label, or is filed under the category, that this set didn't give it (`_given`, `_filed`);
+  **`setValue(target, v)`** (an input_number's or input_datetime's value: what the step left is what was asked, in one
+  form, `valueForm`: 7 and 7.0 one number, 7:05 and 07:05:00 one time, never the state read after, 0.37.2; a lost
+  answer waits a moment for the state: as it was, not made; as asked, done; else a step and `unknown_outcome`). A
+  step's error with `carryOn` lets the rest of the change set go on and the board's hook run, and keeps the step
+  (`_go`, `step()`). `_label(id, label, add, withCat, rec)` takes a recorder always (relabel, and refile with
+  `withCat`). Making a function (`_createFn(o, rec)`), the import (`_importGroup`, no `quiet`), deleting a function
+  (`_runFnDelete`: the note of the items' deletion, which throws with `carryOn` when an item didn't come back, then
+  the label and categories with `strip`; the board's own data in `onUndo`/`onRedo` under `rec.idOf(label)`: put back
+  once, `boardBack`, and only where none is there, so Undo again never writes over another board's edit; Redo leaves
+  checks or a layout changed while it ran and only takes the function off the list, `fn_redo_kept`, said through the
+  step's `said`; `fn_undo_unresolved` names a holder that couldn't come back), Make this a setting, a setting's value
+  (`_tuneLive`), Template Studio's new helper (`_twLate` adds to the kept change set) and the builders (`_bldLabel(t,
+  label, rec)`) are on it. Items deleted by the integration are one step through core's `_itemsStep(done, label,
+  text)` (an item, what only a deleted version had), taken back by `_undoDelete(items, map)`, which hands the ids of
+  labels and categories made again along. Static rules (`tests/static.test.js`, "0.37.1b6"): the gateway's writes, and
+  the gateway handed to a library writer, only in the engines listed there with why; every `_label()` names a change
+  set; no undo hook names a write. A new kind of change is a Recorder method with its check and a test in
   `tests/recorder.test.js`, never an undo hook. The fake's categories merge on an entity update and are unfiled when
-  deleted, as Home Assistant does. **Never define an accessor on a step** (`Object.defineProperty(step, 'after', {
-  get })`): V8 keeps the first such getter in the shape every step made at that place shares, and through its
-  closure the Recorder and the board, so a board taken off the page is never let go (the leak suite's L4 found it).
-  A step that follows ids has `beforeOf` and `afterOf` functions (read through `B(s)` and `A(s)`); an undo step's
-  label that follows a label made again is `labelOf`, read by `UndoStep`'s getter on its prototype.
+  deleted, as Home Assistant does. **Never define an accessor on a step** (`Object.defineProperty(step, 'after', { get
+  })`): V8 keeps the first such getter in the shape every step made at that place shares, and through its closure the
+  Recorder and the board, so a board taken off the page is never let go (the leak suite's L4 found it). A step that
+  follows ids has `beforeOf` and `afterOf` functions (read through `B(s)` and `A(s)`); an undo step's label that
+  follows a label made again is `labelOf`, read by `UndoStep`'s getter on its prototype.
 - **Who a saved thing is** (0.37.1, N01, N06, N35, N49; `lib/identity.js`): one rule for every tool that acts on
   something kept earlier (a version's items, a snapshot's, the on and off a version remembers, a deleted item's Undo
   and Redo). Its domain, platform and unique id say who it is; its entity id only where it was. `identify(saved, ents,
@@ -793,66 +895,38 @@ foot); a box's panel and the function's own are a sheet.
   setup-flow helper's settings: the Recorder's `flowWrite(entry, body, { on })` against its options form's values),
   the first reads `READ_AT_ONCE` (16) at a time, and Replace is on it (all or nothing on a stale item, where 0.36.3
   skipped the one and wrote the rest). Template Studio's Update of a helper too (`tw.on`, the form's values read when
-  it opened). Off it on purpose: the restore engine (Put back, Make active: what was kept is written as kept, problems
-  and all, past failures) and label changes (`Recorder.relabel` applies add/remove to a fresh read). A static rule:
+  it opened). Off it on purpose: label changes
+  (`Recorder.relabel` applies add/remove to a fresh read). A static rule:
   every `rec.saveConfig(` in a view names `{ on: … }`. `_bldNewId` also avoids every script's `unique_id` (a renamed
   script keeps its config under its first id). `_runFnDelete` deletes the label before the categories and, if that
   fails, records the deleted items as a step of their own (`fn_del_part`). `_onRegistry` follows `old_entity_id`;
   areas, floors and a device's own `name` reload. `_deleteFnDialog` catches a failed read (`_deleteFnPlan`).
-- **Snapshots of the whole home** (0.22.0): `class HomeSnapshots` (`lib/homesnap.js`, `this._snaps`) reads what the
-  board can change through Home Assistant's own APIs (`automation/config`, `script/config`, `config/scene/config`,
-  `<helper>/list`; only loaded entities) and sends it in parts of at most 1 MB (`functions_board/snapshot_part`, then
-  `snapshot_take` with a reason: `open`, `write`, `named`). The integration (`snapshots.py`, `Snapshots`) adds what
-  Home Assistant holds in memory (helper config entries by `integration_type`, labels, categories, the registry
-  settings of what's covered and of anything labelled, the board's data and checks), keeps every item once by its hash
-  (each item's size measured once, `_sizes`, 0.23.1; at most `MAX_PENDING` snapshots being sent per person)
-  (`.storage/functions_board.snapshots` and `.snapshots.items`, through `storage.py`'s `Kept`: one lock, one delayed
-  save), keeps no automatic snapshot that's the same as the newest in its category, and prunes automatic snapshots per
-  category (`policy`: `keep_open` default 5, `keep_write` default 20, each 1–100, read/updated via
-  `functions_board/snapshot_settings` with immediate pruning), up to 25 named snapshots and 50 MB named share
-  (`MAX_SNAPS_NAMED_BYTES`, counting every distinct item any named snapshot holds, shared items included) out of 80 MB
-  total (`MAX_SNAPS_BYTES`; when full, prunes oldest `open` before `write`, never below one of each; named are never
-  pruned, deleted only via `functions_board/snapshot_delete`). The board takes one 5 s after `_boot` (`_snapOpened`,
-  `opened()`: none if the first write took one) (0.36.2: `take()` refuses (`incomplete`) when `_gather()` missed
-  anything, so a snapshot never stands for a write without what it covers; `state()`/`probe()` (`_snapState`,
-  `_snapProbe` in core): 'unknown' is asked again before a write and refused while unknown, 'no' (per-person store, or
-  no snapshots in the integration) goes on; `snapshots.py` writes items then index at once (`save_now`) and drops a
-  snapshot whose items aren't all kept on load, `_repair`) and the write gateway's `before` hook takes one before the
-  session's first write (`beforeWrite`: shared by writes asked at once, the write refused with `no_snapshot` if it
-  fails). 0.22.1: the open snapshot stands for the first write (waited for if it's being taken) when nothing was heard
-  to change since it began (`heard()`, from the board's registry and config events and `_catchUp`) and it's under
-  `SNAP_REUSE_MS` (2 min, 0.22.2) old; a failure is remembered for `SNAP_RETRY_MS` (15 s) so a batch's writes fail
-  fast, `takeNow()` (Put back…) stands for the first write, and a batch calls the gateway's `ready(kind)` (the mode
-  and the hook, nothing sent) before it changes anything; `restoreApply` stops on `no_snapshot` or `not_allowed`;
-  configs are read by a pool of `SNAP_AT_ONCE` (16); while a write waits, `_beforeWrite` shows `snap_wait` (a toast
-  kept until `_toastOff('snap')`). Never in the diagnostics (`test_snapshots.py`). Putting one back: the restore
-  engine, `lib/restore.js` (`restorePlan(target, now)`: steps with `change` changed/gone/added, `how`, `tick` (added
-  since unticked, a setup-flow helper gone is `manual`), in the order they're carried out; `restoreApply(steps,
-  writer, { setBoard, setChecks })`: only ticked steps, through the gateway, a label or category made again mapped to
-  its new id everywhere, a helper made again found and given its entity id back, a gone entity's settings only when
-  its item was made again), from the Snapshots dialog (`ui/snaps.js`, part `snaps`, owns `_snr`; laid out again in
-  0.23.1: name and Take at the top, three groups with Keep the last N in each automatic group's heading (`_snapKeep`,
-  asking in the group when it would delete some), a row's delete asked in the row (`delId`), a cause in words
-  (`_snapCause`), Download as YAML in the Put back view; `_snaps.current()` is what's there now, read the same way,
-  and refused (`incomplete`) when a read failed twice (`gather()` retries a failed read once and lists what still
-  failed in `missed`; only a 404 or an unknown helper domain counts as absent); a snapshot of now is taken first).
-  0.36.3 (an audit: identity): `restorePlan` lists a key now held by another thing (`reused`: an entity's platform and
-  unique id, a config's id) as `manual` (`why: 'reused_id'`), never ticked; `restoreApply` saves configs through
-  `relabelConfig` (a label made again: `label_id` remapped, a template quoting the old id in `notes`,
-  `label_template`) and returns `{ done, failed, skipped, made, notes }`; `_snapGo` reads now again after `takeNow`
-  and stops on `restoreStale` (re-planned, `snap_rs_stale`). Replace (`ui/replace.js`) lists a `replaceInConfig`
-  `conflicts` item by hand (`reason: 'conflict'`), hands its items to `applyChanges` (0.36.12; each over `it.before`,
-  any changed since the scan: nothing written, `rep_stale_all`), and rewrites layouts and checks only when every
-  chosen item was written; `replaceInLayout` covers pins (and their `sig`), presets and sections. Versions' Make
-  active marks the version active only with no failures (`fail()`, `ver_restored_part`). A deleted item's Undo
-  (`_restoreItems`) and Versions' Make active (its configs and helpers; what joins or leaves the function and what was
-  added since stay Versions' own) go through the same engine; `res.made` gives a helper made again its new id. A
-  snapshot downloads as YAML (`homeYaml` in `lib/snapshot_yaml.js`, package layout; what has no YAML is named in a
-  comment).
-- **Put back and what's read** (0.36.8): a setup-flow helper's settings are put back through its form
-  (`entryAnswers(schema, options)` in `lib/restore.js`: only the form's fields, a folded section under its own name,
-  no empty ones), never its stored options (Home Assistant's form refuses `template_type`, `group_type`, empty limits;
-  the fake's `tplopt_` form refuses a key it doesn't have too). `tplFields` skips `alias`/`description` only as a
+- **Snapshots of the whole home** (0.22.0; read by the integration since 0.38.0): `Reader.home()` reads everything the
+  board can change (automations, scripts, scenes, UI and setup-flow helpers, labels, categories, the registry settings
+  of what's covered, the board's data and checks), and `Snapshots` (`snapshots.py`) keeps every item once by its hash
+  (`.storage/functions_board.snapshots` and `.snapshots.items`). One read that came up short is no snapshot. Automatic
+  ones that are the same as the newest aren't kept again, and are let go by when each last stood for the home, so many
+  to a kind (`keep_open` 5, `keep_write` 20, set by the person, 1–100); up to 25 named (`MAX_SNAP_NAMED`,
+  `MAX_SNAPS_NAMED_BYTES`), never pruned; 80 MB in all (`MAX_SNAPS_BYTES`). Never in the diagnostics. **When**: `class
+  HomeSnapshots` (`lib/homesnap.js`, `this._snaps`) only asks for one and knows when one is needed: on opening the
+  board (`opened()`), before the first write of a session (`beforeWrite`, the gateway's hook: the write waits for it
+  and is refused with `no_snapshot` if it fails), before a batch that is hard to take back (`fresh(cause)`,
+  `_snapFresh`: Replace, a function deleted with its items, labels merged or deleted), and by name. The one from
+  opening stands for the first write while nothing was heard to change (`heard()`) and it is under `SNAP_REUSE_MS`;
+  the session's is taken again once it is `SNAP_REFRESH_MS` old and something changed; `rearm()` lets go of it when
+  the page comes back. The integration takes its own before its own changes. While a write waits, `_beforeWrite` shows
+  `snap_wait` (a toast kept until `_toastOff('snap')`). **Putting one back**: `functions_board/snapshot_plan` (the
+  steps, each with its `sig`), `snapshot_apply` (the ticks and their sigs), `snapshot_check` (the result looked at
+  again). The page is `ui/snaps.js` (part `snaps`, owns `_snr`), and a batch done in part is one list (`_resultOpen`:
+  not done, not known, held back, left, done). A snapshot downloads as YAML (`homeYaml` in `lib/snapshot_yaml.js`,
+  package layout; what has no YAML is named in a comment). *Replace* (`ui/replace.js`) lists a `replaceInConfig`
+  `conflicts` item by hand (`reason: 'conflict'`), hands its items to `applyChanges` (any changed since the scan:
+  nothing written, `rep_stale_all`), and rewrites layouts and checks only when every chosen item was written;
+  `replaceInLayout` covers pins (and their `sig`), presets and sections.
+- **What's read** (0.36.8): a setup-flow helper's settings are put back through its form (`entry_answers` in `engine.py`:
+  only the form's fields, a folded section under its own name, no empty ones), never its stored options (Home Assistant's
+  form refuses `template_type`, `group_type`, empty limits; the fake's `tplopt_` form refuses a key it doesn't have too).
+  `tplFields` skips `alias`/`description` only as a
   config's or step's own (`RENDERED_ALL`: under `data`, `target`, `event_data`, `variables` … every key is rendered)
   and `fields` only at a script's top. `_usesRead` reads Node-RED's flows now when the board shows them (`await
   this._nodered()`); `looked.nrMissed` also when the switch is on and the app's flows weren't freshly read, with
@@ -865,15 +939,15 @@ foot); a box's panel and the function's own are a sheet.
   doubling to `SAVE_RETRY_MAX`; the toast once per streak, `_saveFails`, `save_retry`); `_catchUp()` flushes a pending
   save.
 - **Two people, edits elsewhere** (0.36.5, an audit): the functions list and each function's checks have revisions as
-  layouts do (`fn_rev`, `check_revs` on `BoardData`, in memory; `functions_board/get` and `/checks` hand them out); a
-  write at an older one is answered `{ conflict, rev, functions | checks }`, and `BoardSync._writeFns`/`_writeChecks`
-  put their own changes since what they last had on it (`mergeFunctions`, `mergeChecks` by check id, with the board's
-  cleaner; both edited: the stored one stays, in `ids`) and write again (`{ kind: 'functions' | 'checks' }` in
-  `write()`'s result, `chk_both_changed`). The fake does the same. `Store.asOfNow` reads again while stale (4 times,
-  then `still_changing`; `_liveConfig` gives the newest read then). `EditorWatch._queue` recovers from a failed look;
-  a failed first read isn't watched. Template Studio keeps `tw.placeOf` and finds it again by text (`tplPut`'s
-  `where.was`). `tplparse.py` answers places in UTF-16 (`_u16`). `latest()` in `cause.js` prefers at or before.
-  `durLike` keeps milliseconds. `mergeInto` gives ids of their own.
+  layouts do (`fn_rev` on `BoardData`, each function's checks' own in `checks.py`, kept with what they count;
+  `functions_board/get` and `/checks` hand them out); a write at an older one is answered `{ conflict, rev, functions
+  | checks }`, and `BoardSync._writeFns`/`_writeChecks` put their own changes since what they last had on it
+  (`mergeFunctions`, `mergeChecks` by check id, with the board's cleaner; both edited: the stored one stays, in `ids`)
+  and write again (`{ kind: 'functions' | 'checks' }` in `write()`'s result, `chk_both_changed`). The fake does the
+  same. `Store.asOfNow` reads again while stale (4 times, then `still_changing`; `_liveConfig` gives the newest read
+  then). `EditorWatch._queue` recovers from a failed look; a failed first read isn't watched. Template Studio keeps
+  `tw.placeOf` and finds it again by text (`tplPut`'s `where.was`). `tplparse.py` answers places in UTF-16 (`_u16`).
+  `latest()` in `cause.js` prefers at or before. `durLike` keeps milliseconds. `mergeInto` gives ids of their own.
 - **An old page, the disk, merging** (0.36.9): `functions_board/get` gives the integration's `version`
   (`BoardData.version`, set in `async_setup_entry`; `None` before an entry); `BoardSync.version` from
   `load()`/`takeRemote()`; core's `_staleCheck()` (after boot and in `_onShared`) keeps `_staleV` and `_staleShow()` a
@@ -890,30 +964,16 @@ foot); a box's panel and the function's own are a sheet.
   back within `GONE_KEEP_MS` (30 days) unmarks it and puts the function back on the list, past it the layout and
   checks go and the label is in `dropped` (core deletes its versions, `functions_board/version_delete` with no id); no
   labels, or every function's label gone at once, is `held` (nothing changes).
-- **Validation targets** (0.36.6, an audit): restore's `REG.device` is labels only, and a device or area absent from
-  now (unlabelled) is `changed`, not `gone`; `diagnostics.py` redacts a dict or list under a `REDACTED_KEYS` key
+- **Validation targets** (0.36.6, an audit): `diagnostics.py` redacts a dict or list under a `REDACTED_KEYS` key
   whole; `_usesRead`'s `looked.nrMissed` (Node-RED's integration loaded, flows not read) makes it incomplete; helper
   sources are read 500 at a time; `_tuneMkApply` finds the helper's entity by `unique_id`; `tplFields` skips
   `NOT_RENDERED` keys; dialogs that await check their own element is still the one open (`still()`, `box`);
   `snapshotYaml` keeps an `inputsOnly` blueprint and prefixes every comment line.
-- **The hardening round** (0.37.1: an outside audit, N01 to N51, and five reviews of its release). *Versions*: a read
-  for a version is there, not there or not read, and one that failed refuses the save and the plan. Make active
-  plans again when Go is pressed, from the version fetched then (`_verPlan`, `_verRestoreGo`; the plan's signature
-  covers the whole version): anything changed since the review shows it again and nothing is written; each config is
-  written only over what the plan read; labels, renames and on/off go by identity on a fresh registry read; what was
-  held, refused, changed or got no answer bars its own label and on/off and those of whatever names it; what was
-  added since is changed only while it is still the thing the review listed, read again just before. Afterwards
-  `_verVerify` compares every field the version has and each automation's on/off, read again a few times a second
-  apart: the version is active only when all is as it has it. A config gone at the review is made again only while
-  it is still gone (no config under its id, no registry entry made from one). The board's layout moved since the
-  review is drawn up again, or left and said. *Delete version* offers what the version saved by its id, judged on
-  configs read now (dashboards too), nothing when anything couldn't be read, and reads each ticked item again after
-  a snapshot of now. *Put back* (`lib/restore.js`): helpers (with their entity ids) before the configs that name
-  them; a step whose prerequisite wasn't put back is held, ticking a step ticks what it needs and unticking one
-  unticks what needs it; each item is read before it is written and read back after; a config is read back against
-  what was written (a label's new id in it). *The result of a batch done in part* is one list (not done, not known,
-  held back, left, done) with Copy and Check again (`_resultOpen` in `ui/snaps.js`, used by Put back and Make
-  active; `restoreResult`, `restoreRecheck`). *A recovery point*: Make active, Replace, deleting a function with its
+- **The hardening round** (0.37.1: an outside audit, N01 to N51, and five reviews of its release). Its rules for Versions
+  and Put back are the engine's now (above): a failed read refuses, nothing is written over what changed since the review,
+  who a thing is goes by identity, and the version is active only when all of it reads back. *Delete version* offers what
+  the version saved by its id, judged on configs read now (dashboards too), and nothing when anything couldn't be read.
+  *A recovery point*: Replace, deleting a function with its
   items and merging or deleting a label take a snapshot of now first, unless the newest is of now, and say when
   (`_snapFresh(cause)`, `HomeSnapshots.fresh`; `_snapFreshNote` in the confirmation); a snapshot stands for a batch
   only while it is still kept; the session's is taken again once it is `SNAP_REFRESH_MS` (30 min) old and something
@@ -926,6 +986,139 @@ foot); a box's panel and the function's own are a sheet.
   integration* (0.37.1b4, `on_delete`): with `delete`, every store under its name goes (`Versions.store_names`,
   `storage.remove_all`, which closes each `Kept` under its lock so a write admitted before finishes first and none
   after is made, 0.37.2; `Versions._commit`/`_save_blobs` refuse once closed).
+
+- **The bug hunt of rc19 and an outside audit of the older code** (0.38.0rc20). *Snapshots*: the automatic ones are
+  let go by when each last stood for the home (`_last_stood` in `snapshots.py`: taken, or found the same since,
+  `checked`), never by their place in the list. *Versions*: two limits, `MAX_VERSIONS` (30, a person's) and
+  `MAX_AUTO_VERSIONS` (50, the automatic saves), neither taking the other's room (`Versions.add`, `overwrite`,
+  `auto_room`; for space the function's oldest automatic saves give way before a save is `full`). *The template
+  watch*: an automation turned off and on starts no clock again; the stretches it was off (`offs`, `off_at`, kept
+  by `_off_now` from the state change and from `_scan`) reach the board's rows as `offs` and count as unwatched for
+  that row (`notTrueLevel` in `lib/tpltrue.js`). `reset` is an edited template's only. *A wait with a limit*:
+  `soon.py`'s `Soon(hass, delay, most, look)` is the one way a watcher looks "a while after the last change"
+  (`missing.py`, `tplwatch.py`); never cancel and start a timer again with no limit. *A message's Undo*:
+  `fn: this._undoLast()` (core: the step on top as the message is made, through `_undoThis`); never `() =>
+  this._undo()` in a message. *Diagnostics*: a dict keyed by label is named in `LABEL_KEYED`. *The pause facts* are
+  an atomic store. *The sandbox*: every pass of a repeat counts toward `SBX_LIMIT`; `states.<domain>[…]` is one
+  entity; `_patternNext` gives up after 49 hours. *Wiring*: an action's data is `actData(node)` (with
+  `data_template`), and `refsTo` walks shorthand `and`/`or`/`not` and `wait_for_trigger`, a step that names the
+  thing in two places going once. *A setting's date-time helper* is drawn by `dtInput(state)` and written by
+  `dtValue`; the Recorder's `setValue` sends `datetime`, `date` or `time` by the value's form. `card-loader.js`
+  waits longer after each failed load (and is still held under 4 KB).
+
+- **An outside bug hunt of the whole repository** (0.38.0rc21). *Put back and the board's own data*: the board's
+  list, layouts and checks are engine steps like any other, so they are written only over what the review read
+  (`Context.board_same`, `PutBack._board_same`: asked with nothing awaited before the write; changed since, the step
+  is `changed` and left). The engine's lock is the engine's own: a board's ordinary save doesn't take it, so every
+  engine write of the board's data compares first. Keys moved to a label's new id are worked out for all of them at
+  once (`engine.label_moves(keys, labels)`: a key whose place another mover is leaving is no clash; used by both the
+  make and the relabel path). *The board's sync* (`lib/boardsync.js`): the page is served by the integration it talks
+  to, so the checks have their own store whenever layouts have revisions; a checks read that fails is `checksUnread`
+  (no check written until `_checksRecover` has read them and put the ones made meanwhile on what is stored). A stored
+  check this board can't read whole is kept as stored (`opaque`, `_checksIn`/`_checksOut`; `hidden(label)` for the
+  Checks tab's line): **never send a cleaned list back as the whole list**. A first board is moved in with
+  `if_empty` (the integration answers `taken` when a functions list is there) and called moved only when it was
+  (`notStored()` has the board save it again when it wasn't). *Triggers*: `trigList(list)` in `lib/constants.js` is a
+  trigger list as Home Assistant runs it (an item that is only `{ triggers: [...] }` is its triggers, one level:
+  Home Assistant's `_is_trigger_sublist`); the sandbox's `_asTrigs`, `causesOf` and `templateTriggers` read through
+  it. Read a config's triggers through it, as a trigger's topic through `trigFlat`. *The sandbox*: a day is a
+  calendar day in the home's zone (`localOn(y, mo, d, hms, tz)`, `nextLocal(from, hms, tz, off)`: never
+  `+ 86400000`); a dated `input_datetime` is read in the home's zone and one with only a date is its midnight; a
+  timer's operations are Home Assistant's table (`_timer`: nothing on an idle finish, cancel or pause; change only of
+  a running one; each that acts fires its event after the state); a number is the whole value (`numWhole`, Python's
+  `float`), never `parseFloat` of its start. `tests/diff/corpus.js` has a scenario for each. *What people read*:
+  `pairLists` answers `moved` (what is in both lists, in another order) and `diffConfigs` says it (`vd_act_order`);
+  `fmtDiffDur` is to the millisecond. `splitDismissed` forgets a dismissal gone a day before it looks whether the
+  problem is back (`>=`, as `missing.py`). `neverBoth(a, b)` in `lib/health.js`: two triggers on one cause that no
+  moment starts both of (weekdays, numeric bounds, plain event data); only what is written plainly on both.
+  `replaceInChecks` replaces a step's id only for `STEP_ENTITY` ops, and reads `attrs` and `answers[].key`.
+  `option_names` shows a version named as one of `NO_VALUE` with its id's start. `yScalar` quotes `0b…` and writes
+  an exponent with its point. `scripts/bump.js` and `release.yml` take the same two forms and nothing else. The
+  live condition marks are cleared as the sandbox starts (`_testConds()` at the end of `_openSandbox`).
+
+- **The actions' forms** (0.38.0rc22, `services.yaml`). Home Assistant's form puts a tick box on every field that
+  isn't `required`, and indents the rest to match: a switch or a choice with a default is `required: true` with its
+  `default` there (the Python schema stays optional). `make_version_active` has a `target` (the function's Version
+  entity; `services.targeted` reads it, or its device, as one function, and refuses anything else) and its `version`
+  is a `state` selector, which lists the target's options: the saved versions. What the form sends is an option's
+  text, read through the Version entity's own `options` first. `function` stays for YAML and
+  blueprints; the forms show only the target since rc25. `not_in_version: as_set` is the form's first choice (the
+  function's own setting).
+
+- **After rc22** (0.38.0rc23). *Actions*: every action that takes a function reads it through
+  `services.asked_function(hass, board, data, also=)`: the action's target (one of the function's entities, or its
+  device: `targeted`) or `function` (YAML); each form has the `target`. *The
+  sandbox's timer* keeps what Home Assistant's does (`this._tm`: the duration it is set up with, the one it runs
+  with, what was left at the last start, change or pause); a refused `timer.change` is `sbxRefuse`'s, so the run
+  stops there. `nextLocal` gives both passes of an hour the clocks go back through. *The differential suite*: a
+  scenario may carry its own `start` and `tz` (the clock-change nights are in the corpus); `tests/diff/random.js`
+  makes timers (every operation; an automation that starts on a timer's event never acts on it), states that are no
+  plain number, and grouped triggers. Known and left: two automations around one MQTT topic, one publishing and one
+  hearing, can land in another order than Home Assistant's (seed 977, scenario 439; older than rc19). *Home and
+  away* takes a list for presence, scenes and the person's own actions.
+- **What the weekly jobs found on rc23** (0.38.0rc24; run from the release branch before a release, as the rule
+  above says). *On the oldest Home Assistant supported (2026.11)*: the entity keeps a blueprint's inputs as
+  `_raw_blueprint_inputs` (`Reader._inputs` reads either); its registries take any text as a label, so the gateway
+  checks itself that a label newly given exists (`Gateway._labels_there(new, old)`, raising as Home Assistant does
+  from 2026.12, in `relabel`, `entity_update` and `registry_labels`: **a rule the gateway needs is the gateway's,
+  never left to a check a Home Assistant release may not have**); a running timer changed to more than it was
+  started with is refused there (`sbxRefuse(…, ha)`; the diff harness hands the sandbox side `FB_HA_VERSION`).
+  *Under jitter*: a message with an Undo is shown only once that Undo can act. The parked section's actions return
+  what to say (`_parkedDone(run, id)`: `run` returns a function, called after the list is read again and `pk.busy`
+  is cleared). A save reads everything it saves from the page before its first `await` (`_twSave`: `_twHelper(made)`
+  first). The rest were tests reading the page before it was drawn: after a click, wait for the thing itself
+  (`stepNamed` for the undo step before `_undo()`, `toastSaid` for the action's own message before pressing its
+  button, `holds` for a state before a read that uses it, `fake.idle()` before a fault meant for the next call;
+  `fake.calls.slice(before)` when waiting for a call an earlier step also made). *The sandbox*: a numeric trigger is
+  armed as Home Assistant arms it (`_numFires`, `_numArmed`). *The mutants*: a backend mutant runs only the case it
+  names (`FB_PY_K`, pytest's `-k`, set by `tests/mutants.js` from the mutant's `expect`), so name a backend
+  mutant's check by the test function's name; the whole suite for each of 500 ran past the weekly job's time.
+- **One way of working** (0.38.0rc25). *There are no modes*: the options `mode` (Organize only, Full manager) and
+  `entities` are gone, with the gateways' levels, the board's `_full()` and `_fbMode`, the Mode sensor and the forms'
+  "Without its entities" parts. **The one rule: the board changes Home Assistant only while the integration is set
+  up.** The integration says so (`functions_board/get`'s `set_up`, and the notice `{ what: 'set_up', on }` when it is
+  turned off or on), the board keeps it (`this._setUp`), and `Writer`'s `off()` refuses with `not_set_up` before
+  anything is sent, looked at again after the snapshot hook; `Gateway.ready()` does the same on its side. Don't bring
+  back a "read only" switch as a new check in each view: it goes in those two places. *An entry from before*
+  (`async_migrate_entry`, minor version 2): `GONE_OPTIONS` are dropped through `gateway.own_entry_move`, and the Mode
+  sensor's registry entry through `own_entity_drop`. An option taken out later goes the same way. *Forms*: an
+  action's select shows its words from `services.yaml` (`{ value, label }`), since the automation editor doesn't load
+  an action field's `selector` translations (the Actions page does). `function` in an action's data still works (YAML,
+  blueprints); the forms show only the target.
+- **The GUI looked over with pictures** (0.38.0rc25). Rules that came of it: **a message (`.toast`) is a child of
+  `.stage`, never of `.vp`**, which a page makes `inert` (its Undo couldn't be pressed on a page); **`.vp` is hidden
+  whole under a page** (`.board.onpage .vp{visibility:hidden}`), so nothing new drawn over the canvas needs a rule of
+  its own; **`.vp` is `overflow:clip`**, since the browser can scroll a hidden overflow to bring something into view;
+  the function's panel's bar (`.ibar.ifn`) is refreshed by `_inspFnRefresh` only. An action in words is
+  `_tuneSentence` everywhere, after `_svcWords()` has asked Home Assistant's frontend for its actions' names. A click on
+  one of a box's points, not dragged, selects the box (`_linking.port`). On a narrow board a dialog's foot is at the
+  right, and the words of its left buttons go only when there are two at the right. To look again: tour every view on
+  the test Home Assistant (`tests/e2e`'s `session`, 412 and 1440 px wide, dark and light), with a pass over the page for
+  text cut, off the screen, spilling or wrapped in a button.
+  *The five improvements after it*: words that open when asked for are `fold({ title, body, key, cls })` (`lib/kit.js`,
+  a `<details class="fbfold">`; `morph` keeps it as it was left); the chip beside the name is said by `_offSay(s)`
+  (null, Paused, or the count; `s` from `_onNow`) and drawn by `_offChip(x)`; `_promise()` returns `{ all, groups }`
+  for Help, and a new kind of change gets its line in one of the groups; a version's row has Make active (on the active
+  one, Save) first; Home health's `orph` section is Nothing uses, helpers and blueprints each under an `h4.hhsub`.
+  *A start that fails* (`_boot`): `BoardSync.load()` takes only `unknown_command` for "no integration" (its `user`
+  mode); any other failure of its reads, or of the registries, throws. Until the list is drawn (`up`) `_boot` then lets go
+  of what it held (`_data = null`) and starts again by the clock's `boot` wait (1 to 30 s, `_bootFails`); the `hass`
+  setter starts none meanwhile. The e2e isolation puts the owner's language back too.
+  *The board begun again on the same element* (`_relang`, another language): the old link is closed (`Link.close()`),
+  so what was asked before is answered to nobody and no old continuation touches the new services (a registry read in
+  flight kept the new store's nothing in `REG`, and the next start died on it); subscriptions are still answered, for
+  their stop. It waits while an action is at work (`_acting`). The start waits `START_WAIT_MS` at most for the pauses
+  and whether snapshots are kept.
+  *The backend tests* (`tests/backend/conftest.py`): from inside a task of the engine's (named `functions_board …`),
+  `async_block_till_done` waits only for what isn't the engine's: waiting for its other work, which waits for the lock
+  this one holds, stood still for ever now and then. A test over `TEST_SECONDS` (240) ends the run, naming itself and
+  what each task waits for. The integration never calls `async_block_till_done`.
+- **What an event starts comes a turn later** (after 0.38.0rc25): Home Assistant's event trigger hands what it starts to
+  the loop (`call_soon`), a state's starts it at once. In the sandbox `_soon(go)` puts it in the round in hand, or in a
+  turn of its own once all in hand has gone as far as it goes (`next`, `settle(1)`), and `_turns(ready, over)` is the
+  one loop of turns, the clock's (`advance`) too. An event's own handing out starts nothing any more, so `evOut` is an
+  MQTT message's only. A mutant of the backend must name a test that is there (a static rule), and one `mutants.js` runs
+  at a time (`tests/.results/mutants/running`).
 
 ## The canvas
 
@@ -1250,50 +1443,41 @@ foot); a box's panel and the function's own are a sheet.
   `.tsugh` (its heading with `tune-sug`, `aria-pressed` while hidden); `_flt(label).tunesug` (per person, per
   function, shown unless set false) through `_setFlt`; hidden, only the pins and Find show, and the lead says so
   (`tune_fn_lead_hid`, `tune_fn_lead_none_hid`).
-- **Pause, Resume and Partly on** (0.37.0rc2; `lib/home.js`, core's `_onNow`, `_pauseMode`, `_renderPause`, `_onMenu`,
-  `_onDo`, `_onRefLoad`, `_onRefDrop`). The toolbar's button goes by `onState(now, paused, ref)`: `now` is `{ id: on
-  }` for the function's automations Home Assistant has a state for, `paused` the layout's list (what Pause turned
-  off), `ref` what the reference version says (`snapOn(snapshot)`, null when it doesn't). States: `on` (none off);
-  `paused` (everything Pause turned off, and that has a state, is still off: the Home card's `homePaused` rule);
-  `saved` (on and off exactly as `ref`); `partly` (anything else). `_pauseMode`: `pause` for `on` and for `saved` with
-  some on; `resume` only for `paused`; else `menu` (the button reads **Partly on** or **All off**, has
-  `aria-haspopup="menu"` and `data-mode`). `_onMenu`'s choices are `on-all`, `on-ref` (only what differs from the
-  version: `toRef`), `on-back` (what Pause turned off and is still off: `back`), `on-pause` (the ones on; the layout's
-  list becomes `back` plus those) and `on-save` (opens Versions); `_onDo` carries each out as one Recorder step (the
-  layout's `paused` set or cleared with it, put back by Undo). **The reference version** is the one the function was
-  last saved as or made active from (`functions_board/versions`' `active`), else the newest: read only once some
-  automation is off (`_onRefLoad`, kept in `_onRef` with its label; a failed read is `on: null`, never asked in a
-  loop) and dropped by `_onRefDrop(label)` from `_renderVersions` and after Make active. **A version keeps which
-  automations are on**: `_verSnapshot` sets `items[k].on` for an automation whose state is on or off (a version from
-  before has none: nothing is switched and it defines nothing); `_verPlan` adds `plan.on`/`plan.off` (what Make active
-  turns on and off; one made again comes back on), listed in the dialog (`ver_p_on`, `ver_p_off`) and carried out last
-  through `this._w.service`; `diffSnapshots` says `vd_on`/`vd_off`. `verPrint` is still configs only, so turning an
-  automation on or off never makes the function "unsaved changes". The count beside the name (`_offChip`) adds
-  `off_as_saved` in the `saved` state.
-  **The function's Tune** (0.31.0 the function editor; 0.37.0 never empty): `_tuneDrawFn` draws **Pinned**
-  (`_tuneValHtml`: a step's value as its sentence with that one control, its pin pressed) in its groups, then **From
-  the other parts**: each part with nothing pinned, its main values (`_tuneMainOf`, `TUNE_MAIN` 4; a part set up in
-  YAML is left to its own Tune), each with a pin. Pins carry `g` (a group) and `link` (pins with one link id are one
-  control); `layout.panel = { groups: [{ id, name }], presets: [{ id, name, vals: [{ k, sig, v }] }] }` (`cleanPanel`,
-  `cleanPins`; in `_snap` and `_layoutStep`; every change through `_tunePanelEdit`, a layout step, which drops a link
-  left with one pin and a group that's gone). `panelBuckets` orders it (groups, then Other values; with none, a
-  heading per component); `linkSets`, `tuneKindOf` (what may link), `tuneNorm`/`tuneSame`/`tuneLike` (one value in one
-  form, written back in each place's own: `_tuneLinkSet`). Out of step: a linked set's values differ
+- **Pause, Resume and Partly on** (0.37.0rc2; the integration's to do since 0.38.0). The toolbar's button goes by
+  `onState(now, pause, ref)` (`lib/home.js`; the same rule as the Status entity's `status_of`,
+  `tests/shared/status.json`): `now` is `{ id: on }` for the function's automations, `pause` the integration's word
+  (`functions_board/pause_state`, `_pauses`, `_pauseOf`), `ref` what the reference version says (`snapOn`). States:
+  `on`, `paused` (it has a hold), `saved` (on and off exactly as `ref`), `partly`. `_pauseMode`: `pause` for `on` and
+  for `saved` with some on; `resume` for `paused`; else `menu` (the button reads **Partly on** or **All off**):
+  `on-all`, `on-ref`, `on-pause`, `on-save`. `_onDo` asks the engine for each (`functions_board/fn_onoff`), which
+  answers what it did and an `op`; `_onStep(op, …)` is its undo step: the engine takes it back or does it again
+  (`fn_onoff_check`, `fn_onoff_back`), only what is still as it was left. **The reference version** is the one the
+  function was last saved as or made active from, else the newest: read only once some automation is off
+  (`_onRefLoad`, `_onRef`), dropped by `_onRefDrop(label)`. A version keeps which automations are on (`items[k].on`);
+  a fingerprint doesn't count it, so turning one on or off never makes the function "changed". The count beside the
+  name is `_offChip`. **The function's Tune** (0.31.0 the function editor; 0.37.0 never empty): `_tuneDrawFn` draws
+  **Pinned** (`_tuneValHtml`: a step's value as its sentence with that one control, its pin pressed) in its groups,
+  then **From the other parts**: each part with nothing pinned, its main values (`_tuneMainOf`, `TUNE_MAIN` 4; a part
+  set up in YAML is left to its own Tune), each with a pin. Pins carry `g` (a group) and `link` (pins with one link id
+  are one control); `layout.panel = { groups: [{ id, name }], presets: [{ id, name, vals: [{ k, sig, v }] }] }`
+  (`cleanPanel`, `cleanPins`; in `_snap` and `_layoutStep`; every change through `_tunePanelEdit`, a layout step,
+  which drops a link left with one pin and a group that's gone). `panelBuckets` orders it (groups, then Other values;
+  with none, a heading per component); `linkSets`, `tuneKindOf` (what may link), `tuneNorm`/`tuneSame`/`tuneLike` (one
+  value in one form, written back in each place's own: `_tuneLinkSet`). Out of step: a linked set's values differ
   (`tune-link-same`). Presets: values kept normalized; Apply (`_tunePresetApply`) puts them into the drafts, so Try,
   Review and Save are as ever, and the Save step is named for the preset while the values still match it (`S.preset`,
   `presetMatch`). **Arrange** (was Configure; `S.cfg`, `_tuneDrawFnCfg`, `.tfcfg`, back `tune-cfg-back`): groups, each
   value's order (`tune-up`, `tune-down` within its heading), name (`.tpname`), group (a linked set moves together) and
   link, Unpin all, and Add values (any value of a part, listed or not). It names a value by `_tuneSay(t, x)`: its
-  sentence with the value in brackets.
-  **Make this a setting** (0.32.0, `lib/setting.js`): `settingPlan(f)` says where Home Assistant takes a helper
-  (checked against its own schemas: numeric_state above/below and time at/after/before name an input_number or
-  input_datetime; for, delay, timeout, a repeat's count and an action's data numbers read one through a template);
-  `settingRef` writes the reference (`{{ states('input_number.x') | float(<old>) * 60 }}`, falling back to the old
-  value), `settingOf` reads one back (a helper named there, or exactly the board's template), so `tuneSteps` makes it
-  a field of kind `setting` with the same `sig` (its pin stays). **Make … a setting** (`tune-mkset`: in the step's
-  menu, or the knob `.tmkb` on a linked control; Full manager) opens `S.mk` (`_tuneDrawMk`: the places, the helper's
-  name and range; `_tuneMkTry` passes the configs and the helper as a state to the sandbox and comes back through
-  `S.keepMk`); `_tuneMkApply`: `rec.helper(create)`, then on that helper as a target (`rec.made`) its value
+  sentence with the value in brackets. **Make this a setting** (0.32.0, `lib/setting.js`): `settingPlan(f)` says where
+  Home Assistant takes a helper (checked against its own schemas: numeric_state above/below and time at/after/before
+  name an input_number or input_datetime; for, delay, timeout, a repeat's count and an action's data numbers read one
+  through a template); `settingRef` writes the reference (`{{ states('input_number.x') | float(<old>) * 60 }}`,
+  falling back to the old value), `settingOf` reads one back (a helper named there, or exactly the board's template),
+  so `tuneSteps` makes it a field of kind `setting` with the same `sig` (its pin stays). **Make … a setting**
+  (`tune-mkset`: in the step's menu, or the knob `.tmkb` on a linked control) opens `S.mk` (`_tuneDrawMk`: the places,
+  the helper's name and range; `_tuneMkTry` passes the configs and the helper as a state to the sandbox and comes back
+  through `S.keepMk`); `_tuneMkApply`: `rec.helper(create)`, then on that helper as a target (`rec.made`) its value
   (`rec.setValue`) and its label (`_label(t, …, rec)`), each config saved; one step (0.37.1b6, one undo path: Tune
   calls no service itself). A setting's control (`_tuneSetField`, `.tlive`) is the helper's state, set on change
   (`_tuneLive`: `rec.setValue`, a step of its own). `_tuneUnset` writes `settingFixed` back (one step), then offers
@@ -1364,9 +1548,9 @@ foot); a box's panel and the function's own are a sheet.
   as before.
 - **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the page `/-/labels`): `labelUsage`
   (every label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case,
-  spaces, punctuation and a plural's s aside), `mergeWrites`, `labelWrite`. Views `list` | `one` (holders with ticks,
+  spaces, punctuation and a plural's s aside). Views `list` | `one` (holders with ticks,
   Home Assistant's target picker to add) | `merge`. Every change through a recorder (`_lmWrite`: the gateway's
-  `ready('labels', 'organise')`, then one step). The Recorder takes back a label's delete (`registry('label',
+  `ready('labels')`, then one step). The Recorder takes back a label's delete (`registry('label',
   'delete')`: made again with its fields, and `this.ids` maps the old id to the new one for every labels list in the
   change set, so a merge's relabels undo onto it). A function's label is never merged away or deleted there. 0.36.1 (a
   bug hunt): `_lmFnState` (on the list, or hidden with a layout, checks or versions: protected alike); `_lmCheck`
