@@ -723,10 +723,13 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const reach = fs.readFileSync(path.join(ROOT, 'tests', 'core', 'board.js'), 'utf8').match(/querySelector\('functions-board'\)[^;\n]*\._\w+/g) || [];
   check('the driver does only what a person can: it calls none of the board\'s own methods', reach.length === 0, reach);
   const quick = ((runsh.match(/^for s in ([\w ]+); do want "\$s" && nodetest/m) || [])[1] || '').split(/\s+/).filter(Boolean);
-  const qpat = (wf.match(/run: sh tests\/run\.sh --only '(selftest\|static[^']*)'/) || [])[1];
+  const qpat = (wf.match(/run: sh tests\/run\.sh --only '(\^\(selftest\|static[^']*)'/) || [])[1];
+  // (0.38.1) a job runs only what it is set up for: "home" once meant the library's suite, and then board-home too
+  const stray = [['quick', qpat], ['python', (wf.match(/run: sh tests\/run\.sh --only '(\^\(selftest\|backend[^']*)'/) || [])[1]]].flatMap(([j, p]) => [...board, ...core, ...suites].filter((s) => !p || new RegExp(p).test(s)).map((s) => j + ': ' + s));
+  check('the jobs with no browser are asked for no browser suite', stray.length === 0, stray);
   check('every quick node suite runs in CI', quick.length >= 5 && !!qpat && quick.every((q) => new RegExp('^(' + qpat + ')$').test(q)), { quick, qpat });
   const py = ['backend', 'diff'].filter((x) => new RegExp('^want ' + x + ' && pysuite ' + x + ' ', 'm').test(runsh));
-  const ppat = (wf.match(/run: sh tests\/run\.sh --only '(selftest\|backend[^']*)'/) || [])[1];
+  const ppat = (wf.match(/run: sh tests\/run\.sh --only '(\^\(selftest\|backend[^']*)'/) || [])[1];
   check('the Python suites (backend, diff) run in CI', py.length === 2 && !!ppat && py.every((q) => new RegExp('^(' + ppat + ')$').test(q)), { py, ppat });
   const named = [['board', 'board-'], ['core', 'core-'], ['e2e', '']].flatMap(([dir, pre]) => fs.readdirSync(path.join(ROOT, 'tests', dir)).filter((f) => f.endsWith('.test.js')).map((f) => {
     const s = fs.readFileSync(path.join(ROOT, 'tests', dir, f), 'utf8'), m = s.match(/\bsuite\('([^']+)'\)/);
