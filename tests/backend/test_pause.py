@@ -142,6 +142,19 @@ async def test_a_choice_can_be_undone_past_a_delete_that_was_undone(hass, tmp_pa
         assert h.reader.is_on(A) is by_hand
 
 
+async def test_the_review_knows_what_a_version_puts_in_a_paused_function(hass, tmp_path):
+    """(0.38.1) One taken out of the function since, which a version has and has on: made active by Home Assistant while the
+    function is paused, it joins the pause, so it isn't said to come on."""
+    h = await _home(hass, tmp_path)
+    await h.gw.action("automation", "turn_off", {"entity_id": [A]})
+    h.reg.async_update_entity(A, labels=h.reg.async_get(A).labels - {h.label})
+    await settle(hass)
+    await h.switch.pause(h.label, hold="m")
+    await soon(h)
+    r = h.board.pause.preview(h.label, {A: True}, attended=False)
+    assert r["turn_on"] == [] and r["waits"] == [A], r
+
+
 async def test_one_not_finished_turned_off_in_a_pause_leaves_nothing_wanted(hass, tmp_path):
     """(0.38.1) Turned on by hand while its function is paused, then off: nothing is wanted of it till it is finished
     (random sequences found an "off" left there)."""

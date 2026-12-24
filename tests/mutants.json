@@ -15855,7 +15855,7 @@
   "find": "joining = {rid: label for eid in ons if (rid := self._rid(eid)) is not None}",
   "replace": "joining = {}",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_the_review_knows_what_a_version_puts_in_a_paused_function"
  },
  {
   "name": "rc11 pause: a dry run changes the facts (0.38.0rc11)",
