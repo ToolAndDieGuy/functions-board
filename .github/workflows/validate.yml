@@ -14,6 +14,7 @@ permissions:
 #   Board script                              rules on the source, the library, the self-test (seconds)
 #   Backend unit tests                        the Python side
 #   The board on a fake Home Assistant        layer 3, every core in parallel
+#   The board on Home Assistant's core        layer 3 too, a new Home Assistant for every test
 #   Browser suites on a real Home Assistant   layer 4, one suite at a time; in two jobs, each with its own Home
 #   (and ", part 2")                          Assistant, half the suites each, so neither takes long
 # Every job's results come from tests/lib/report.js and show in the job's summary; reports are kept as artifacts.
@@ -108,6 +109,40 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: results-fake
+          path: tests/.results/
+          include-hidden-files: true
+
+  core:
+    name: The board on Home Assistant's core
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/setup.sh
+      - name: Playwright's Chromium (cached by its version)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Home Assistant's newest release (tests/setup.sh python) and Playwright
+        run: |
+          npm ci --no-audit --no-fund
+          sh tests/setup.sh python
+          npx playwright install --with-deps chromium
+      - name: Self-test and the core suites (in parallel, a new Home Assistant for every test)
+        run: sh tests/run.sh --only 'selftest|core-'
+      - name: Test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-core
           path: tests/.results/
           include-hidden-files: true
 

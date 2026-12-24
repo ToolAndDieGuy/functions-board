@@ -9,7 +9,7 @@
 #   --size                           also the size test (1,000 automations; slow)
 # Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload backend diff tplha | board-smoke board-a11y board-layout board-regress
 # board-snapshots board-leak board-draw board-gallery board-hostile
-# (the board on the fake Home Assistant) | with --ha: apitest e2e-isolation e2e-contract e2e-ui e2e-regress
+# (the board on the fake Home Assistant) | core-delete core-pause core-recorded core-sequences core-snapshots core-versions (the board on Home Assistant's core) | with --ha: apitest e2e-isolation e2e-contract e2e-ui e2e-regress
 # e2e-tools e2e-sync e2e-sandbox e2e-versions e2e-entities e2e-builder e2e-privacy (e2e-size). Exits 1 if anything failed.
 cd "$(dirname "$0")/.."
 HA=; KEEP=; SIZE=; ONLY=
@@ -70,21 +70,28 @@ want diff && pysuite diff tests/diff -q -c tests/diff/pytest.ini --rootdir tests
 # comes back from its renderer and is the template's own
 want tplha && pysuite tplha tests/tpl -q -c tests/tpl/pytest.ini --rootdir tests/tpl
 
-# the board on the fake Home Assistant (layer 3): every suite at once, one test per core
-BOARD="smoke a11y layout regress snapshots leak draw gallery hostile"
-BW=""
-for b in $BOARD; do want "board-$b" && BW="$BW board-$b"; done
-if [ -n "$BW" ]; then
-  if [ "$(echo $BW | wc -w)" = "$(echo $BOARD | wc -w)" ]; then MATCH=""; else MATCH="$(echo $BW | sed 's/board-//g; s/ /|/g')"; fi
+# pages <layer> <suite> ...: a layer of browser suites with no Home Assistant to start first, run at once as one Playwright
+# run (tests/<layer>.config.js), a test on each processor. One exit code for the whole layer (<layer>.exit): report.js
+# judges it with all of its suites at once; their time is the layer's
+pages() {
+  layer="$1"; shift
+  PW=""
+  for b in "$@"; do want "$layer-$b" && PW="$PW $layer-$b"; done
+  [ -n "$PW" ] || return 0
+  if [ "$(echo $PW | wc -w)" = $# ]; then MATCH=""; else MATCH="$(echo $PW | sed "s/$layer-//g; s/ /|/g")"; fi
   t0=$(date +%s)
-  echo "  the board suites:$BW …"
-  FB_SUITE="${MATCH:+($MATCH)}" npx playwright test -c tests/board.config.js > "$R/board.log" 2>&1
-  # one exit code for the whole layer (board.exit): report.js judges it with all of the layer's suites at once
-  echo $? > "$R/board.exit"
-  for b in $BW; do WANT="$WANT $b"; done
-  # the board suites run together: their time is the whole layer's
-  echo $(( $(date +%s) - t0 )) > "$R/board.secs"
-fi
+  echo "  the $layer suites:$PW …"
+  FB_SUITE="${MATCH:+($MATCH)}" npx playwright test -c "tests/$layer.config.js" > "$R/$layer.log" 2>&1
+  echo $? > "$R/$layer.exit"
+  WANT="$WANT$PW"
+  echo $(( $(date +%s) - t0 )) > "$R/$layer.secs"
+}
+# the board on the fake Home Assistant (layer 3)
+BOARD="smoke a11y layout regress snapshots leak draw gallery hostile"
+pages board $BOARD
+# the board on Home Assistant's own core, a new one for every test (layer 3 too: tests/core/README.md)
+CORE="delete pause recorded sequences snapshots versions"
+pages core $CORE
 
 if [ -n "$HA" ]; then
   export FB_HA_CONFIG="${FB_HA_CONFIG:-$PWD/ha/config}"

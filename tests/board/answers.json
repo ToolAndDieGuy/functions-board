@@ -1,0 +1,1104 @@
+{
+ "version_now": {
+  "snapshot": {
+   "fmt": 2,
+   "inputs": 1,
+   "members": [
+    "script.close_garage",
+    "script.extra",
+    "timer.garage_open",
+    "input_boolean.garage_auto_close",
+    "automation.garage_start_open_timer",
+    "automation.garage_left_open",
+    "automation.garage_closed_stop_timer",
+    "automation.extra_automation"
+   ],
+   "items": {
+    "script.close_garage": {
+     "dom": "script",
+     "id": "close_garage",
+     "name": "Close garage",
+     "cfg": {
+      "alias": "Close garage",
+      "sequence": [
+       {
+        "action": "cover.close_cover",
+        "target": {
+         "entity_id": "cover.garage_door"
+        }
+       }
+      ]
+     },
+     "yaml": false,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "script.extra": {
+     "dom": "script",
+     "id": "extra",
+     "name": "Extra script",
+     "cfg": {
+      "alias": "Extra script",
+      "sequence": []
+     },
+     "yaml": false,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "timer.garage_open": {
+     "dom": "timer",
+     "id": "garage_open",
+     "name": "Garage open",
+     "cfg": {
+      "name": "Garage open",
+      "duration": "0:15:00",
+      "restore": false
+     },
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "input_boolean.garage_auto_close": {
+     "dom": "input_boolean",
+     "id": "garage_auto_close",
+     "name": "Garage auto close",
+     "cfg": {
+      "name": "Garage auto close"
+     },
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     },
+     "value": "off"
+    },
+    "automation.garage_start_open_timer": {
+     "dom": "automation",
+     "id": "start_timer",
+     "name": "Garage: start open timer",
+     "cfg": {
+      "id": "start_timer",
+      "alias": "Garage: start open timer",
+      "triggers": [
+       {
+        "trigger": "state",
+        "entity_id": "cover.garage_door",
+        "to": "open"
+       }
+      ],
+      "actions": [
+       {
+        "action": "timer.start",
+        "target": {
+         "entity_id": "timer.garage_open"
+        }
+       }
+      ]
+     },
+     "yaml": false,
+     "on": true,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "automation.garage_left_open": {
+     "dom": "automation",
+     "id": "left_open",
+     "name": "Garage: left open (edited)",
+     "cfg": {
+      "id": "left_open",
+      "alias": "Garage: left open (edited)",
+      "triggers": [
+       {
+        "trigger": "event",
+        "event_type": "timer.finished",
+        "event_data": {
+         "entity_id": "timer.garage_open"
+        }
+       }
+      ],
+      "conditions": [
+       {
+        "condition": "state",
+        "entity_id": "input_boolean.garage_auto_close",
+        "state": "on"
+       }
+      ],
+      "actions": [
+       {
+        "action": "script.close_garage"
+       }
+      ]
+     },
+     "yaml": false,
+     "on": true,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "automation.garage_closed_stop_timer": {
+     "dom": "automation",
+     "id": "stop_timer",
+     "name": "Garage: closed, stop timer",
+     "cfg": {
+      "id": "stop_timer",
+      "alias": "Garage: closed, stop timer",
+      "triggers": [
+       {
+        "trigger": "state",
+        "entity_id": "cover.garage_door",
+        "to": "closed"
+       }
+      ],
+      "actions": [
+       {
+        "action": "timer.cancel",
+        "target": {
+         "entity_id": "timer.garage_open"
+        }
+       }
+      ]
+     },
+     "yaml": false,
+     "on": true,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "automation.extra_automation": {
+     "dom": "automation",
+     "id": "extra",
+     "name": "Extra automation",
+     "cfg": {
+      "id": "extra",
+      "alias": "Extra automation",
+      "triggers": [],
+      "actions": []
+     },
+     "yaml": false,
+     "on": true,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    }
+   },
+   "idents": {
+    "automation.extra_automation": {
+     "platform": "automation",
+     "id": "extra"
+    },
+    "automation.garage_closed_stop_timer": {
+     "platform": "automation",
+     "id": "stop_timer"
+    },
+    "automation.garage_left_open": {
+     "platform": "automation",
+     "id": "left_open"
+    },
+    "automation.garage_start_open_timer": {
+     "platform": "automation",
+     "id": "start_timer"
+    },
+    "cover.garage_door": {
+     "platform": "fbhome",
+     "id": "garage_door"
+    },
+    "input_boolean.garage_auto_close": {
+     "platform": "input_boolean",
+     "id": "garage_auto_close"
+    },
+    "script.close_garage": {
+     "platform": "script",
+     "id": "close_garage"
+    },
+    "script.extra": {
+     "platform": "script",
+     "id": "extra"
+    },
+    "timer.garage_open": {
+     "platform": "timer",
+     "id": "garage_open"
+    }
+   },
+   "devices": {},
+   "layout": {
+    "nodes": {},
+    "frames": [],
+    "notes": [],
+    "categories": null
+   },
+   "checks": [],
+   "prints": {
+    "nodered": null,
+    "flows": []
+   }
+  },
+  "prints": {
+   "1": "80a5475ea63f03e45ef",
+   "2": "2c3143a9081c6a3aaabf"
+  },
+  "versions": [
+   {
+    "id": "4e16bc2b068d42999b9ef11c5ab54230",
+    "name": "Winter",
+    "desc": "",
+    "at": 1798084775024,
+    "by": "Test Owner",
+    "size": 3260,
+    "auto": false,
+    "print": "2bd3be3f25f8796e08cf",
+    "fmt": 2,
+    "n": null,
+    "before": null
+   }
+  ],
+  "made": {
+   "id": "4e16bc2b068d42999b9ef11c5ab54230",
+   "print": "2bd3be3f25f8796e08cf"
+  },
+  "active": null,
+  "wiring": null,
+  "fn": {
+   "extra": "park"
+  }
+ },
+ "version_plan": {
+  "version": {
+   "id": "4e16bc2b068d42999b9ef11c5ab54230",
+   "name": "Winter",
+   "at": 1798084775024,
+   "fmt": 2,
+   "auto": false,
+   "n": null,
+   "before": null
+  },
+  "write": [
+   "automation.garage_left_open"
+  ],
+  "recreate": [],
+  "same": [
+   "script.close_garage",
+   "timer.garage_open",
+   "input_boolean.garage_auto_close",
+   "automation.garage_start_open_timer",
+   "automation.garage_closed_stop_timer"
+  ],
+  "yaml": [],
+  "rejoin": [],
+  "added": [
+   "script.extra",
+   "automation.extra_automation"
+  ],
+  "missing": [],
+  "taken": [],
+  "held": [],
+  "lost": [],
+  "on": [],
+  "off": [],
+  "values": [],
+  "reg": [],
+  "unpark": [],
+  "entry_gone": [],
+  "yaml_differs": [],
+  "ambiguous": [],
+  "value_left": [],
+  "moved": {},
+  "holds": {},
+  "shared": [],
+  "writeShared": [],
+  "unblueprint": [],
+  "unread": false,
+  "kinds": {
+   "script.extra": "logic",
+   "automation.extra_automation": "logic"
+  },
+  "allowed": {
+   "script.extra": [
+    "park",
+    "leave",
+    "delete"
+   ],
+   "automation.extra_automation": [
+    "park",
+    "leave",
+    "delete"
+   ]
+  },
+  "extra_default": "park",
+  "addedWho": {
+   "script.extra": [
+    "script",
+    "extra"
+   ],
+   "automation.extra_automation": [
+    "automation",
+    "extra"
+   ]
+  },
+  "extra": {
+   "script.extra": {
+    "who": [
+     "script",
+     "extra"
+    ],
+    "labels": [
+     "garage"
+    ],
+    "cfg": "{\"alias\":\"Extra script\",\"sequence\":[]}"
+   },
+   "automation.extra_automation": {
+    "who": [
+     "automation",
+     "extra"
+    ],
+    "labels": [
+     "garage"
+    ],
+    "cfg": "{\"actions\":[],\"alias\":\"Extra automation\",\"id\":\"extra\",\"triggers\":[]}"
+   }
+  },
+  "checks": false,
+  "layout": true,
+  "refuse": [],
+  "only": [],
+  "changed": [
+   "automation.garage_left_open"
+  ],
+  "saved_as": null,
+  "is_active": false,
+  "recovers": false,
+  "auto_n": 1,
+  "warn": {
+   "nodered": null,
+   "blueprints": [],
+   "brief": []
+  },
+  "names": {
+   "script.close_garage": "Close garage",
+   "timer.garage_open": "Garage open",
+   "input_boolean.garage_auto_close": "Garage auto close",
+   "automation.garage_start_open_timer": "Garage: start open timer",
+   "automation.garage_left_open": "Garage: left open",
+   "automation.garage_closed_stop_timer": "Garage: closed, stop timer",
+   "script.extra": "Extra script",
+   "automation.extra_automation": "Extra automation"
+  },
+  "now": {
+   "fmt": 2,
+   "inputs": 1,
+   "members": [
+    "script.close_garage",
+    "script.extra",
+    "timer.garage_open",
+    "input_boolean.garage_auto_close",
+    "automation.garage_start_open_timer",
+    "automation.garage_left_open",
+    "automation.garage_closed_stop_timer",
+    "automation.extra_automation"
+   ],
+   "items": {
+    "script.close_garage": {
+     "dom": "script",
+     "id": "close_garage",
+     "name": "Close garage",
+     "cfg": {
+      "alias": "Close garage",
+      "sequence": [
+       {
+        "action": "cover.close_cover",
+        "target": {
+         "entity_id": "cover.garage_door"
+        }
+       }
+      ]
+     },
+     "yaml": false,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "script.extra": {
+     "dom": "script",
+     "id": "extra",
+     "name": "Extra script",
+     "cfg": {
+      "alias": "Extra script",
+      "sequence": []
+     },
+     "yaml": false,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "timer.garage_open": {
+     "dom": "timer",
+     "id": "garage_open",
+     "name": "Garage open",
+     "cfg": {
+      "name": "Garage open",
+      "duration": "0:15:00",
+      "restore": false
+     },
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "input_boolean.garage_auto_close": {
+     "dom": "input_boolean",
+     "id": "garage_auto_close",
+     "name": "Garage auto close",
+     "cfg": {
+      "name": "Garage auto close"
+     },
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     },
+     "value": "off"
+    },
+    "automation.garage_start_open_timer": {
+     "dom": "automation",
+     "id": "start_timer",
+     "name": "Garage: start open timer",
+     "cfg": {
+      "id": "start_timer",
+      "alias": "Garage: start open timer",
+      "triggers": [
+       {
+        "trigger": "state",
+        "entity_id": "cover.garage_door",
+        "to": "open"
+       }
+      ],
+      "actions": [
+       {
+        "action": "timer.start",
+        "target": {
+         "entity_id": "timer.garage_open"
+        }
+       }
+      ]
+     },
+     "yaml": false,
+     "on": true,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "automation.garage_left_open": {
+     "dom": "automation",
+     "id": "left_open",
+     "name": "Garage: left open (edited)",
+     "cfg": {
+      "id": "left_open",
+      "alias": "Garage: left open (edited)",
+      "triggers": [
+       {
+        "trigger": "event",
+        "event_type": "timer.finished",
+        "event_data": {
+         "entity_id": "timer.garage_open"
+        }
+       }
+      ],
+      "conditions": [
+       {
+        "condition": "state",
+        "entity_id": "input_boolean.garage_auto_close",
+        "state": "on"
+       }
+      ],
+      "actions": [
+       {
+        "action": "script.close_garage"
+       }
+      ]
+     },
+     "yaml": false,
+     "on": true,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "automation.garage_closed_stop_timer": {
+     "dom": "automation",
+     "id": "stop_timer",
+     "name": "Garage: closed, stop timer",
+     "cfg": {
+      "id": "stop_timer",
+      "alias": "Garage: closed, stop timer",
+      "triggers": [
+       {
+        "trigger": "state",
+        "entity_id": "cover.garage_door",
+        "to": "closed"
+       }
+      ],
+      "actions": [
+       {
+        "action": "timer.cancel",
+        "target": {
+         "entity_id": "timer.garage_open"
+        }
+       }
+      ]
+     },
+     "yaml": false,
+     "on": true,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    },
+    "automation.extra_automation": {
+     "dom": "automation",
+     "id": "extra",
+     "name": "Extra automation",
+     "cfg": {
+      "id": "extra",
+      "alias": "Extra automation",
+      "triggers": [],
+      "actions": []
+     },
+     "yaml": false,
+     "on": true,
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     }
+    }
+   },
+   "idents": {
+    "automation.extra_automation": {
+     "platform": "automation",
+     "id": "extra"
+    },
+    "automation.garage_closed_stop_timer": {
+     "platform": "automation",
+     "id": "stop_timer"
+    },
+    "automation.garage_left_open": {
+     "platform": "automation",
+     "id": "left_open"
+    },
+    "automation.garage_start_open_timer": {
+     "platform": "automation",
+     "id": "start_timer"
+    },
+    "cover.garage_door": {
+     "platform": "fbhome",
+     "id": "garage_door"
+    },
+    "input_boolean.garage_auto_close": {
+     "platform": "input_boolean",
+     "id": "garage_auto_close"
+    },
+    "script.close_garage": {
+     "platform": "script",
+     "id": "close_garage"
+    },
+    "script.extra": {
+     "platform": "script",
+     "id": "extra"
+    },
+    "timer.garage_open": {
+     "platform": "timer",
+     "id": "garage_open"
+    }
+   },
+   "devices": {},
+   "layout": {
+    "nodes": {},
+    "frames": [],
+    "notes": [],
+    "categories": null
+   },
+   "checks": [],
+   "prints": {
+    "nodered": null,
+    "flows": []
+   }
+  },
+  "liveLayout": {
+   "nodes": {},
+   "frames": [],
+   "notes": [],
+   "categories": null
+  },
+  "sig": "838e3cd70ec859f119e6"
+ },
+ "version_apply": {
+  "ok": true,
+  "active": true,
+  "noted": true,
+  "waits": [],
+  "elsewhere": {},
+  "released": [],
+  "version": {
+   "id": "4e16bc2b068d42999b9ef11c5ab54230",
+   "name": "Winter",
+   "at": 1798084775024,
+   "fmt": 2,
+   "auto": false,
+   "n": null,
+   "before": null
+  },
+  "back": {
+   "id": "04bd311875924d7eb8279fef1c44a3d0",
+   "name": "Auto-save 1, before \"Winter\"",
+   "auto": true,
+   "n": 1,
+   "before": "Winter"
+  },
+  "rows": [
+   {
+    "key": "automation:automation.garage_left_open",
+    "name": "Garage: left open",
+    "state": "done",
+    "code": "",
+    "why": "",
+    "vk": "automation.garage_left_open",
+    "data": {
+     "needs": []
+    }
+   }
+  ],
+  "notes": [],
+  "parked": [
+   "script.extra",
+   "automation.extra_automation"
+  ],
+  "deleted": [],
+  "ids": {},
+  "skip": {
+   "yaml": [],
+   "held": [],
+   "lost": [],
+   "entry_gone": [],
+   "value_left": [],
+   "waits": []
+  },
+  "warn": {
+   "nodered": null,
+   "blueprints": []
+  },
+  "warning": null
+ },
+ "version_check": {
+  "rows": [
+   {
+    "key": "automation:automation.garage_left_open",
+    "name": "Garage: left open",
+    "state": "done",
+    "code": "",
+    "why": "",
+    "vk": "automation.garage_left_open",
+    "data": {
+     "needs": []
+    }
+   }
+  ]
+ },
+ "parked": {
+  "parked": [
+   {
+    "label": "garage",
+    "parking": "garage_parked",
+    "entity_id": "script.extra",
+    "name": "Extra script",
+    "versions": [
+     {
+      "id": "04bd311875924d7eb8279fef1c44a3d0",
+      "name": "Auto-save 1, before \"Winter\"",
+      "auto": true
+     }
+    ],
+    "running": false
+   },
+   {
+    "label": "garage",
+    "parking": "garage_parked",
+    "entity_id": "automation.extra_automation",
+    "name": "Extra automation",
+    "versions": [
+     {
+      "id": "04bd311875924d7eb8279fef1c44a3d0",
+      "name": "Auto-save 1, before \"Winter\"",
+      "auto": true
+     }
+    ],
+    "running": false
+   }
+  ],
+  "parking": {
+   "garage_parked": "garage"
+  }
+ },
+ "kept": {
+  "kept": [
+   {
+    "id": "2930f5cd3305490b9bac1c09a399729d",
+    "at": 1798084776749,
+    "by": "Test Owner",
+    "cause": "park",
+    "label": "garage",
+    "kind": "script",
+    "key": "script:script.extra",
+    "name": "Extra script",
+    "size": 807,
+    "entity_id": "script.extra",
+    "part": false
+   }
+  ],
+  "room": {
+   "count": 1,
+   "bytes": 807,
+   "max_count": 500,
+   "max_bytes": 10000000
+  }
+ },
+ "kept_restore": {
+  "ok": true,
+  "entity_id": "script.extra",
+  "was": "script.extra",
+  "rows": [
+   {
+    "key": "script:script.extra",
+    "name": "Extra script",
+    "kind": "script",
+    "state": "done",
+    "why": "",
+    "code": null,
+    "note": "",
+    "needs": [],
+    "id": null,
+    "now": null
+   },
+   {
+    "key": "entity:script.extra",
+    "name": "script.extra",
+    "kind": "entity",
+    "state": "done",
+    "why": "",
+    "code": null,
+    "note": "",
+    "needs": [],
+    "id": null,
+    "now": null
+   }
+  ],
+  "notes": []
+ },
+ "fn_onoff": {
+  "op": "1bad0944bcdb",
+  "on": [],
+  "off": [
+   "automation.garage_closed_stop_timer",
+   "automation.garage_left_open",
+   "automation.garage_start_open_timer"
+  ],
+  "not": [],
+  "waiting": [],
+  "skipped": [],
+  "held": [
+   "automation.garage_closed_stop_timer",
+   "automation.garage_left_open",
+   "automation.garage_start_open_timer"
+  ],
+  "version": null,
+  "why": null,
+  "released": [],
+  "elsewhere": []
+ },
+ "pause_state": {
+  "functions": {
+   "garage": {
+    "paused": true,
+    "holds": [
+     "@person"
+    ],
+    "waiting": [
+     "automation.garage_closed_stop_timer",
+     "automation.garage_left_open",
+     "automation.garage_start_open_timer"
+    ],
+    "pending": [],
+    "members": [
+     {
+      "entity_id": "automation.garage_closed_stop_timer",
+      "masked_by": [
+       "garage"
+      ],
+      "want": true,
+      "exempt": false
+     },
+     {
+      "entity_id": "automation.garage_left_open",
+      "masked_by": [
+       "garage"
+      ],
+      "want": true,
+      "exempt": false
+     },
+     {
+      "entity_id": "automation.garage_start_open_timer",
+      "masked_by": [
+       "garage"
+      ],
+      "want": true,
+      "exempt": false
+     }
+    ],
+    "held_by": [
+     "a person"
+    ]
+   }
+  }
+ },
+ "snapshot_plan": {
+  "steps": [
+   {
+    "key": "automation:automation.garage_left_open",
+    "kind": "automation",
+    "change": "changed",
+    "how": "save",
+    "name": "Garage: left open",
+    "tick": true,
+    "sig": "ef045b4ec42c1d54337"
+   },
+   {
+    "key": "entity:automation.extra_automation",
+    "kind": "entity",
+    "change": "changed",
+    "how": "registry",
+    "name": "automation.extra_automation",
+    "tick": true,
+    "sig": "baca2fa3877326b51f6",
+    "target": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "automation.extra_automation",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [],
+     "name": null,
+     "platform": "automation",
+     "unique_id": "extra"
+    },
+    "now": {
+     "entity_id": "automation.extra_automation",
+     "platform": "automation",
+     "unique_id": "extra",
+     "config_entry_id": null,
+     "name": null,
+     "icon": null,
+     "area_id": null,
+     "labels": [
+      "garage_parked"
+     ],
+     "categories": {},
+     "disabled_by": null,
+     "hidden_by": null
+    }
+   },
+   {
+    "key": "entity:script.extra",
+    "kind": "entity",
+    "change": "changed",
+    "how": "registry",
+    "name": "script.extra",
+    "tick": true,
+    "sig": "7cccc1693d5cf8cb1c1",
+    "target": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "script.extra",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [],
+     "name": null,
+     "platform": "script",
+     "unique_id": "extra"
+    },
+    "now": {
+     "entity_id": "script.extra",
+     "platform": "script",
+     "unique_id": "extra",
+     "config_entry_id": null,
+     "name": null,
+     "icon": null,
+     "area_id": null,
+     "labels": [
+      "garage_parked"
+     ],
+     "categories": {},
+     "disabled_by": null,
+     "hidden_by": null
+    }
+   },
+   {
+    "key": "label:garage_parked",
+    "kind": "label",
+    "change": "added",
+    "how": "delete",
+    "name": "Garage (parked)",
+    "tick": false,
+    "sig": "6bd89e665e0cd86cc1"
+   }
+  ]
+ },
+ "snapshot_apply": {
+  "rows": [
+   {
+    "key": "automation:automation.garage_left_open",
+    "name": "Garage: left open",
+    "kind": "automation",
+    "state": "done",
+    "why": "",
+    "code": null,
+    "note": "",
+    "needs": [],
+    "id": null,
+    "now": null
+   },
+   {
+    "key": "entity:automation.extra_automation",
+    "name": "automation.extra_automation",
+    "kind": "entity",
+    "state": "done",
+    "why": "",
+    "code": null,
+    "note": "",
+    "needs": [],
+    "id": null,
+    "now": null
+   },
+   {
+    "key": "entity:script.extra",
+    "name": "script.extra",
+    "kind": "entity",
+    "state": "done",
+    "why": "",
+    "code": null,
+    "note": "",
+    "needs": [],
+    "id": null,
+    "now": null
+   }
+  ],
+  "notes": []
+ }
+}

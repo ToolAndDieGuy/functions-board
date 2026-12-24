@@ -151,7 +151,8 @@ export const versionsPart = {
       // (0.38.0rc13) asked twice at once, the one asked last is drawn, whichever answer comes first
       const gen = this._verGen = (this._verGen || 0) + 1, gone = () => gen !== this._verGen || !this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current;
       // (0.37.0) the toolbar's Pause goes by the version the function is from: read again after a change here
-      if (sameRef !== true) this._onRefDrop(label);
+      // (0.38.1) ... and what is parked: its rows name the versions that have each piece
+      if (sameRef !== true) { this._onRefDrop(label); this._parkedStale(); }
       let r;
       try { r = await this._verResolve(label); } catch (e) { if (!gone()) this._put(box, `<div class="lgerr">${esc(errText(e))}</div>`); return; }
       if (gone()) return;

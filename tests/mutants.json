@@ -1895,9 +1895,9 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "        ? row(active, true, saveOver + copy)",
   "replace": "        ? ''",
-  "suite": "board-regress",
-  "only": "0.11.3 versions",
-  "expect": "pinned at the top as the active one"
+  "suite": "core-versions",
+  "only": "Save, Save as copy and Make active: a version",
+  "expect": "Save as copy makes a new version, first and active, with no Make active on it"
  },
  {
   "name": "builder: every run's buttons have the same ids",
@@ -2019,9 +2019,9 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "        ? row(active, true, saveOver + copy)",
   "replace": "        ? row(active, true, copy)",
-  "suite": "board-regress",
-  "only": "0.11.3 versions",
-  "expect": "with Save and Save as copy on it"
+  "suite": "core-versions",
+  "only": "Save, Save as copy and Make active: a version",
+  "expect": "Save as copy makes a new version, first and active, with no Make active on it"
  },
  {
   "name": "toolbar: no recipes in the Add menu",
@@ -2037,27 +2037,27 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "    _verRefresh() { if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); }",
   "replace": "    _verRefresh() { }",
-  "suite": "board-regress",
-  "only": "0.11.3 versions",
-  "expect": "follows a change saved in Home Assistant"
+  "suite": "core-versions",
+  "only": "Save, Save as copy and Make active: a version",
+  "expect": "a change made in Home Assistant shows in the open list: Unsaved changes first, o"
  },
  {
   "name": "versions: deleting one offers to delete what a function still has",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "        if (e && (e.labels || []).some((l) => fns.includes(l))) continue;",
   "replace": "",
-  "suite": "board-regress",
-  "only": "0.11.3 versions",
-  "expect": "not what a function still has"
+  "suite": "core-delete",
+  "only": "What a deleted version alone had goes by who ",
+  "expect": "offered: the one it saved, where it is now, and not the one with its old entity "
  },
  {
   "name": "versions: what only a version has is deleted without a tick",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "asked = (this._verDelPlan || []).filter((p, i) => picks.has(i));",
   "replace": "asked = (this._verDelPlan || []);",
-  "suite": "board-regress",
-  "only": "0.11.3 versions",
-  "expect": "unticked, nothing more is deleted"
+  "suite": "core-versions",
+  "only": "What only a deleted version had is offered fo",
+  "expect": "\\.\\.\\. left unticked, it stays"
  },
  {
   "name": "sandbox: an MQTT device trigger isn't the MQTT trigger it stands for",
@@ -3959,9 +3959,9 @@
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": "        if (this._snr !== r) { this._toast(T('snap_rs_err', { e: this._engWhy(e) })); return; }\n",
   "replace": "",
-  "suite": "board-regress",
-  "only": "0.22.2 Put back: a failure",
-  "expect": "0.22.2 the failure is said in a toast"
+  "suite": "core-snapshots",
+  "only": "A failure after the page was left is said",
+  "expect": "in a message, and nothing was written"
  },
  {
   "name": "backend: a snapshot that doesn't fit lets the kept ones go (0.22.2)",
@@ -6250,9 +6250,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "        kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome'",
   "replace": "        kept = this._recs.delete(rec) && null && this._keep(rec, { label, text: e && e.code === 'unknown_outcome'",
-  "suite": "board-regress",
-  "only": "0\\.36\\.11 a function deleted",
-  "expect": "\\(J04\\) the label's delete failed"
+  "suite": "core-delete",
+  "only": "The label can't be deleted after the items we",
+  "expect": "ran to the end"
  },
  {
   "name": "board: an entity id renamed isn't followed (0.36.11, J05)",
@@ -10243,9 +10243,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "s.state === 'on' || (s.state === 'saved' && s.on > 0) ? 'pause' : 'menu'",
   "replace": "s.on > 0 ? 'pause' : 'menu'",
-  "suite": "board-regress",
-  "only": "0.37.0 Pause and Resume stand",
-  "expect": "one turned off by hand, with no version saved"
+  "suite": "core-pause",
+  "only": "Some on, some off: the button says so, and of",
+  "expect": "partly on, with choices"
  },
  {
   "name": "versions: on and off isn't said in a comparison (0.37.0)",
@@ -10340,45 +10340,45 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "      const canSave = !active || !refOn || onDiffers;",
   "replace": "      const canSave = true;",
-  "suite": "board-regress",
-  "only": "0.37.0 Versions say",
-  "expect": "Save on the active version is off"
+  "suite": "core-versions",
+  "only": "A version's tab and its sandbox have the auto",
+  "expect": "with nothing changed Save is off, saying why"
  },
  {
   "name": "versions: the open panel doesn't follow a switch (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "this._verOnDrawn == null || this._verOnDrawn === this._verOnSig()) return;",
   "replace": "this._verOnDrawn !== false) return;",
-  "suite": "board-regress",
-  "only": "0.37.0 Versions say",
-  "expect": "only on and off differing from the active version"
+  "suite": "core-versions",
+  "only": "A version's tab and its sandbox have the auto",
+  "expect": "only on and off differing is said, and Save can keep it"
  },
  {
   "name": "versions: the way back switches nothing off (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "      if (v) await this._onDo('ver', { id: v.id, name: v.name });",
   "replace": "",
-  "suite": "board-regress",
-  "only": "0.37.0 Versions say",
-  "expect": "the way back switches only that"
+  "suite": "core-pause",
+  "only": "Some on, some off: the button says so, and of",
+  "expect": "\\.\\.\\. and Versions puts them back as the version has them"
  },
  {
   "name": "versions: a version's tab shows on and off as now (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "? Object.assign({}, st, { state: it.on ? 'on' : 'off' }) : st;",
   "replace": "? st : st;",
-  "suite": "board-regress",
-  "only": "0.37.0 Versions say",
-  "expect": "a version's tab shows an automation off"
+  "suite": "core-versions",
+  "only": "A version's tab and its sandbox have the auto",
+  "expect": "its tab shows the automation off, though it is on now"
  },
  {
   "name": "sandbox: a version's sandbox starts with automations on and off as now (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
   "find": "        if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off' });",
   "replace": "",
-  "suite": "board-regress",
-  "only": "0.37.0 Versions say",
-  "expect": "its sandbox starts with that automation off"
+  "suite": "core-versions",
+  "only": "A version's tab and its sandbox have the auto",
+  "expect": "its sandbox starts with it off, and says so"
  },
  {
   "name": "a page: what is drawn over the canvas shows over it too (0.37.0, 0.38.0rc25)",
@@ -10624,9 +10624,9 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "      this._renderVersions(true);",
   "replace": "      this._renderVersions();",
-  "suite": "board-regress",
-  "only": "0.37.0 Versions say",
-  "expect": "following a switch doesn't let go of the version"
+  "suite": "core-versions",
+  "only": "A version's tab and its sandbox have the auto",
+  "expect": "the open list follows a switch, with no version read again"
  },
  {
   "name": "phone: the header's counts go back beside the name, at a height of their own (0.37.0)",
@@ -10922,18 +10922,18 @@
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": "      if (!failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) {",
   "replace": "      if (said) {",
-  "suite": "board-regress",
-  "expect": "0.37.1 not all put back: a list",
-  "only": "0.37.1 Put back in part"
+  "suite": "core-snapshots",
+  "expect": "two refused, with why; the script done",
+  "only": "Put back only in part is a list: what wasn't "
  },
  {
   "name": "put back: Check again changes nothing it shows (0.37.1)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": "        r.rows = rows;\n",
   "replace": "",
-  "suite": "board-regress",
-  "expect": "0.37.1 Check again reads what is there now",
-  "only": "0.37.1 Put back in part"
+  "suite": "core-snapshots",
+  "expect": "Check again: the one put right since is done, the other still not, and says so",
+  "only": "Put back only in part is a list: what wasn't "
  },
  {
   "name": "link: an action's failure carried with its message when anonymised (0.37.1)",
@@ -11012,18 +11012,18 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "    _liveOf(k, it) {\n      const r = this._identOf(k, it);",
   "replace": "    _liveOf(k, it) {\n      if (this._hass.states[k] || this._entMap.has(k)) return k;\n      const r = this._identOf(k, it);",
-  "suite": "board-regress",
-  "only": "0.38.0 which automations",
-  "expect": "0.38.0 an automation renamed since the version was saved is the version"
+  "suite": "core-pause",
+  "only": "Which automations a version has on goes by wh",
+  "expect": "ran to the end"
  },
  {
   "name": "put back: a config only named for a label's new id isn't said as that (0.37.1, N07)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": ": s.how === 'relabel' ? T('snap_rs_relabel') : s.idTaken",
   "replace": ": s.idTaken",
-  "suite": "board-regress",
-  "only": "0.37.1 Put back: a label back under a new id",
-  "expect": "0.37.1 the review lists the label to make again"
+  "suite": "core-snapshots",
+  "only": "A label made again has a new id: what names i",
+  "expect": "the label is to be made again, and the automation that names it, not otherwise c"
  },
  {
   "name": "Python: an entity whose internals raised isn't named (0.37.1, N51)",
@@ -11115,9 +11115,9 @@
   "file": "custom_components/functions_board/frontend/ui/functions.js",
   "find": "        try { d.snapSaid = await this._snapFresh('function.delete'); }",
   "replace": "        try { d.snapSaid = ''; }",
-  "suite": "board-regress",
-  "expect": "0.37.1 deleting a function with its items",
-  "only": "0.37.1 a snapshot of now"
+  "suite": "core-delete",
+  "expect": "\\.\\.\\. and the message says when the snapshot was taken",
+  "only": "Deleting a function with its items never dele"
  },
  {
   "name": "health: what template sensors read asked all at once (0.37.1)",
@@ -11727,26 +11727,26 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "        const w = this._identOf(k, it);\n        if (w.state !== 'same' && w.state !== 'renamed') continue;",
   "replace": "        const w = { state: this._entMap.has(k) ? 'same' : 'missing', id: k };\n        if (w.state !== 'same' && w.state !== 'renamed') continue;",
-  "suite": "board-regress",
-  "only": "0.37.1 Delete version",
-  "expect": "0.37.1 offered to delete with the version: the automation it saved"
+  "suite": "core-delete",
+  "only": "What a deleted version alone had goes by who ",
+  "expect": "offered: the one it saved, where it is now, and not the one with its old entity "
  },
  {
   "name": "versions: what was ticked to delete with a version isn't read again (0.37.1, a review: R2)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "          also = asked.filter((p) => plans.some((q) => q.id === p.id && same(p, q)));",
   "replace": "          also = asked;",
-  "suite": "board-regress",
-  "only": "0.37.1 Delete version",
-  "expect": "in a function by the time Delete is pressed: left"
+  "suite": "core-delete",
+  "only": "What a deleted version alone had goes by who ",
+  "expect": "in a function by then: left and said, the version deleted"
  },
  {
   "name": "versions: no snapshot before a version goes with what it had (0.37.1, a review: R2)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "          snapSaid = await this._snapFresh('version.delete');",
   "replace": "",
-  "suite": "board-regress",
-  "only": "0.37.1 Delete version",
+  "suite": "core-delete",
+  "only": "What a deleted version alone had goes by who ",
   "expect": "a snapshot of now was taken before the version went"
  },
  {
@@ -11754,36 +11754,27 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "      if (!read || !(read.looked && read.looked.complete)) return { plans: [], unread: true };",
   "replace": "",
-  "suite": "board-regress",
-  "only": "0.37.1 Delete version",
-  "expect": "what uses it can't all be read"
- },
- {
-  "name": "versions: what only a version has is judged on configs of the last minute (0.37.1, a review: R2)",
-  "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "      // (every config read now: the evidence is of this moment, not of the last minute)\n      this._store.changed('cfg:');",
-  "replace": "",
-  "suite": "board-regress",
-  "only": "0.37.1 Delete version",
-  "expect": "what uses it can't all be read"
+  "suite": "core-delete",
+  "only": "What a deleted version alone had goes by who ",
+  "expect": "not everything that could use it could be read: nothing offered, saying so"
  },
  {
   "name": "snapshots: unticking a step leaves what needs it ticked (0.37.1, a review: R5)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": "        else plan.forEach((d) => { if (d.tick && (d.needs || []).includes(x.key)) { d.tick = false; out.push(d); walk(d); } });",
   "replace": "",
-  "suite": "board-regress",
-  "only": "ticked together",
-  "expect": "the label unticked: the automation that needs it is unticked with it"
+  "suite": "core-snapshots",
+  "only": "A label made again has a new id: what names i",
+  "expect": "the label unticked, the automation goes with it, and it says so"
  },
  {
   "name": "snapshots: ticking a step leaves what it needs unticked (0.37.1, a review: R5)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": "        if (on) (x.needs || []).forEach((k) => { const p = plan.find((y) => y.key === k); if (p && p.how !== 'manual' && !p.tick) { p.tick = true; out.push(p); walk(p); } });",
   "replace": "        if (on) return;",
-  "suite": "board-regress",
-  "only": "ticked together",
-  "expect": "the automation ticked again: the label it needs is ticked"
+  "suite": "core-snapshots",
+  "only": "A label made again has a new id: what names i",
+  "expect": "the automation ticked again, the label is too"
  },
  {
   "name": "homesnap: a recovery point stands without looking whether it is kept (0.37.1, a review: R8)",
@@ -11974,27 +11965,27 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "        redo: () => this._redoDelete(done, !!this._confirmStep),",
   "replace": "        redo: async () => { const again = await this._howDelete(p.id); if (again.can && again.how === 'config') await this._w.deleteConfig(again.dom, again.cid); },",
-  "suite": "board-regress",
-  "only": "a third review: an item is deleted",
-  "expect": "Redo anyway deletes the automation it put back"
+  "suite": "core-delete",
+  "only": "An item is deleted as it was reviewed, and Un",
+  "expect": "Redo anyway deletes that one where it is now, never what has its old entity id"
  },
  {
   "name": "delete: an item changed since the review is deleted anyway (0.37.1, a third review: 08)",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
   "find": "        if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); return; }",
   "replace": "",
-  "suite": "board-regress",
-  "only": "a third review: an item is deleted",
-  "expect": "\\(08\\): edited after the review"
+  "suite": "core-delete",
+  "only": "An item is deleted as it was reviewed, and Un",
+  "expect": "edited since the review: left, and said"
  },
  {
   "name": "delete: an Undo that put nothing back says Undone (0.37.1, a third review: 11)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      if (left.length) throw Object.assign(new Error(T('del_undo_left',",
   "replace": "      if (false) throw Object.assign(new Error(T('del_undo_left',",
-  "suite": "board-regress",
-  "only": "a third review: an item is deleted",
-  "expect": "\\(11\\): an Undo Home Assistant refused"
+  "suite": "core-delete",
+  "only": "An item is deleted as it was reviewed, and Un",
+  "expect": "Undo that Home Assistant refuses says it isn't back, and stays to undo again"
  },
  {
   "name": "history: an Undo whose check was pending pops a step added meanwhile (0.37.1, a third review: 12)",
@@ -12010,36 +12001,36 @@
   "file": "custom_components/functions_board/frontend/ui/functions.js",
   "find": "          if (hold.size) {\n",
   "replace": "          if (false) {\n",
-  "suite": "board-regress",
-  "only": "a third review: deleting part",
-  "expect": "\\(07\\): the helper alone ticked"
+  "suite": "core-delete",
+  "only": "Part of a function deleted: what something yo",
+  "expect": "an automation you keep uses the helper: shown again with it kept, nothing delete"
  },
  {
   "name": "delete: a piece whose user wasn't deleted is deleted anyway (0.37.1, a third review: 07)",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
   "find": "          if ((p.usedBy || []).some((u) => !gone.has(u))) wait.push(p);",
   "replace": "          if (false) wait.push(p);",
-  "suite": "board-regress",
-  "only": "a third review: deleting part",
-  "expect": "\\(07\\): ... both ticked"
+  "suite": "core-delete",
+  "only": "Part of a function deleted: what something yo",
+  "expect": "both ticked and the automation refused: the helper it uses stays as well"
  },
  {
   "name": "versions: only here looks through the board's own functions alone (0.37.1, a third review: 15)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "      for (const f of new Set(fns.concat(Object.keys(this._data.layouts || {}), kept.labels))) {",
   "replace": "      for (const f of new Set(fns.concat(Object.keys(this._data.layouts || {})))) {",
-  "suite": "board-regress",
-  "only": "a third review: \"only in this version",
-  "expect": "\\(15\\)"
+  "suite": "core-delete",
+  "only": "What a deleted version alone had goes by who ",
+  "expect": "in a version of what the board doesn't list: not offered"
  },
  {
   "name": "uses: what is turned off in the registry isn't read (0.37.1, a third review: 16)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      const dormant = o.cfg ? [] :",
   "replace": "      const dormant = [] ||",
-  "suite": "board-regress",
-  "only": "a third review: \"only in this version",
-  "expect": "\\(16\\): an automation turned off"
+  "suite": "core-delete",
+  "only": "What a deleted version alone had goes by who ",
+  "expect": "used by an automation that is turned off in the registry: not offered"
  },
  {
   "name": "studio: a helper registered late is looked for by its name (0.37.1, a third review: 18)",
@@ -12153,9 +12144,9 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "seen != null ? { expect_at: seen } : {}",
   "replace": "{}",
-  "suite": "board-regress",
-  "only": "a third review: Save over",
-  "expect": "\\(23\\)"
+  "suite": "core-versions",
+  "only": "Save over a version someone else saved over m",
+  "expect": "said where it was asked, and theirs is kept"
  },
  {
   "name": "versions: a rename is written a second later (0.37.1, a third review: 24)",
@@ -13017,9 +13008,9 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "        if (done.length) this._itemsStep(",
   "replace": "        if (false) this._itemsStep(",
-  "suite": "board-regress",
-  "only": "0\\.11\\.3 versions: deleting one",
-  "expect": "0.37.1b6 what only a deleted version had"
+  "suite": "core-versions",
+  "only": "What only a deleted version had is offered fo",
+  "expect": "ran to the end"
  },
  {
   "name": "recorder: a step's before and after as accessors of its own, which V8 keeps with the board (0.37.1b6)",
@@ -13069,18 +13060,18 @@
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
   "find": "        if (e && e.carryOn) { held = held || e; continue; }\n",
   "replace": "",
-  "suite": "board-regress",
-  "only": "0\\.37\\.2 a function deleted with an item, its Undo",
-  "expect": "0.37.2 \\(R5\\) Undo refused for the item"
+  "suite": "core-delete",
+  "only": "Undo of a deleted function that Home Assistan",
+  "expect": "the function is back, the item not, said, and still the step to undo"
  },
  {
   "name": "board: items not all back taken as undone (0.37.2, R5)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { throw Object.assign(e, { carryOn: true }); } },",
   "replace": "            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { this._toast(errText(e)); } },",
-  "suite": "board-regress",
-  "only": "0\\.37\\.2 a function deleted with an item, its Undo",
-  "expect": "0.37.2 \\(R5\\) Undo refused for the item"
+  "suite": "core-delete",
+  "only": "Undo of a deleted function that Home Assistan",
+  "expect": "the function is back, the item not, said, and still the step to undo"
  },
  {
   "name": "recorder: a delete answered with nothing is no step (0.37.2, R6)",
@@ -13095,9 +13086,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      const ours = async () => items.filter((p) => p.isBack).map((p) => p.id);",
   "replace": "      const ours = async () => [];",
-  "suite": "board-regress",
-  "only": "0\\.37\\.2 a function deleted with an item, undone and redone",
-  "expect": "0.37.2 \\(R7\\)"
+  "suite": "core-delete",
+  "only": "Deleting a function with its items never dele",
+  "expect": "Redo with nothing changed doesn't ask, and deletes the same again"
  },
  {
   "name": "storage: a store removed takes writes after (0.37.2, R2)",
@@ -13137,9 +13128,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "          if (!boardBack) { put(); restored = ownNow(); boardBack = true; }",
   "replace": "          { put(); restored = ownNow(); boardBack = true; }",
-  "suite": "board-regress",
-  "only": "0\\.37\\.2 Undo again after part",
-  "expect": "0.37.2 \\(F1\\) \\.\\.\\. and Redo after it"
+  "suite": "core-delete",
+  "only": "Undo of a deleted function that Home Assistan",
+  "expect": "Redo sees that change: it asks"
  },
  {
   "name": "recorder: a holder written from the list read before, not read again (0.37.2, F2)",
@@ -13789,81 +13780,81 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "const active = by(r.active), from = by(made && made.id), wiring = by(r.wiring);",
   "replace": "const active = null, from = by(made && made.id), wiring = by(r.wiring);",
-  "suite": "board-regress",
-  "only": "0.11.3 versions: a version is made active",
-  "expect": "0.11.3 Save as copy makes a new version, pinned at the top as the active one"
+  "suite": "core-versions",
+  "only": "Save, Save as copy and Make active: a version",
+  "expect": "Save as copy makes a new version, first and active, with no Make active on it"
  },
  {
   "name": "versions: no Save over the newest when no version is noted as made (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "const base = active || from || wiring || vs[vs.length - 1] || null;",
   "replace": "const base = active || from || wiring || null;",
-  "suite": "board-regress",
-  "only": "0.11.3 versions: Save is there",
-  "expect": "Save is there, over the newest"
+  "suite": "core-versions",
+  "only": "The version it was made from deleted: Save go",
+  "expect": "Unsaved changes, with Save over Old"
  },
  {
   "name": "versions: only the layout differing isn't said (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "layoutOnly: !active && !!wiring && base === wiring };",
   "replace": "layoutOnly: false };",
-  "suite": "board-regress",
-  "only": "0.11.3 versions: a version is made active",
-  "expect": "only the layout changed"
+  "suite": "core-versions",
+  "only": "Save, Save as copy and Make active: a version",
+  "expect": "only the layout changed: said so, and Save is there"
  },
  {
   "name": "versions: no snapshot of now before Make active (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "snapSaid = await this._snapFresh('version.restore');",
   "replace": "snapSaid = '';",
-  "suite": "board-regress",
-  "only": "0.37.1 a snapshot of now before Replace",
-  "expect": "0.37.1 Make active: said in its dialog"
+  "suite": "core-versions",
+  "only": "Each piece a version doesn't have gets what y",
+  "expect": "\\.\\.\\. said, with when the snapshot of before was taken"
  },
  {
   "name": "versions: the review doesn't say what's there is saved first (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "`<div class=\"hint vautosave\">${T('ver_auto_first', { n: plan.auto_n })}</div>`",
   "replace": "''",
-  "suite": "board-regress",
-  "only": "0.11.3 versions: a version is made active",
-  "expect": "0.38.0 making another version active with unsaved changes"
+  "suite": "core-versions",
+  "only": "Save, Save as copy and Make active: a version",
+  "expect": "with unsaved changes it says they are saved first"
  },
  {
   "name": "versions: the boxes on this board aren't sent with a switch (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "choices, devmap, client: this._client() }, this._verKeys(label)));",
   "replace": "choices, devmap, client: this._client() }));",
-  "suite": "board-regress",
-  "only": "0.11.3 versions: a version is made active",
-  "expect": "0.11.3 ... Good is active, pinned at the top"
+  "suite": "core-versions",
+  "only": "Save, Save as copy and Make active: a version",
+  "expect": "Good is active and in Home Assistant; the throwaway is as it was saved"
  },
  {
   "name": "versions: Delete is offered for what can't come back whole (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "const allowed = plan.allowed[k] || ['park', 'leave'], pick",
   "replace": "const allowed = ['park', 'leave', 'delete'], pick",
-  "suite": "board-regress",
-  "only": "0.13.2 audit fixes",
-  "expect": "0.38.0 Make active offers park, take out or delete"
+  "suite": "core-versions",
+  "only": "Each piece a version doesn't have gets what y",
+  "expect": "park, take out or delete for each, park picked first; never delete for what no c"
  },
  {
   "name": "versions: a piece's choice isn't sent (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "m.querySelectorAll('select.vextra[data-k]').forEach((sel) => { p.choices[sel.dataset.k] = sel.value; });",
   "replace": "",
-  "suite": "board-regress",
-  "only": "0.13.2 audit fixes",
-  "expect": "0.38.0 ... each piece\\'s choice is sent"
+  "suite": "core-versions",
+  "only": "Each piece a version doesn't have gets what y",
+  "expect": "parked: off, under the parking label; taken out: on, with no label; deleted: gon"
  },
  {
   "name": "versions: the message doesn't say what was parked (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "(res.parked || []).length ? P('ver_restored_parked', res.parked.length) : ''",
   "replace": "''",
-  "suite": "board-regress",
-  "only": "0.13.2 audit fixes",
-  "expect": "0.38.0 ... and the toast says how many were parked and deleted"
+  "suite": "core-versions",
+  "only": "Each piece a version doesn't have gets what y",
+  "expect": "\\.\\.\\. said, with when the snapshot of before was taken"
  },
  {
   "name": "versions: a blueprint changed since isn't said (0.38.0)",
@@ -13879,36 +13870,36 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "        if (res && res.replanned) {\n          if (!mine())",
   "replace": "        if (false) {\n          if (!mine())",
-  "suite": "board-regress",
-  "only": "0.38.0 Make active: the integration's plan",
-  "expect": "0.38.0 Go, something changed since the review"
+  "suite": "core-versions",
+  "only": "Made active: planned again when something cha",
+  "expect": "changed since: a new review, saying so, and nothing written or saved"
  },
  {
   "name": "versions: made active in part is only a message (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "      if (!res.ok) {\n        let raw = res.rows || [];",
   "replace": "      if (false) {\n        let raw = res.rows || [];",
-  "suite": "board-regress",
-  "only": "0.38.0 Make active: the integration's plan",
-  "expect": "0.38.0 done in part: a list of what wasn\\'t done"
+  "suite": "core-versions",
+  "only": "Made active: planned again when something cha",
+  "expect": "done in part: what wasn't and why, what was, and the way back by name"
  },
  {
   "name": "versions: Check again answers from what the board already has (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "raw = (await this._ws({ type: 'functions_board/version_check', label, version_id: v.id, rows: raw, skip: res.skip || {}, devmap, ids: res.ids || {} })).rows || raw;",
   "replace": "",
-  "suite": "board-regress",
-  "only": "0.38.0 Make active: the integration's plan",
-  "expect": "0.38.0 Check again asks the integration to read"
+  "suite": "core-versions",
+  "only": "Made active: planned again when something cha",
+  "expect": "put right by hand, Check again finds it done"
  },
  {
   "name": "versions: no Undo after a switch (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "const undo = back ? [{ text: T('undo'), fn: () => this._verRestore(back.id, label) }] : [];",
   "replace": "const undo = [];",
-  "suite": "board-regress",
-  "only": "0.38.0 Make active: the integration's plan",
-  "expect": "0.38.0 Undo in the toast opens the review of the automatic save"
+  "suite": "core-versions",
+  "only": "Made active: planned again when something cha",
+  "expect": "ran to the end"
  },
  {
   "name": "versions: a read the integration couldn't make is said in its words only (0.38.0)",
@@ -13924,9 +13915,9 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": ": allowed.includes(plan.extra_default) ? plan.extra_default : 'park';",
   "replace": ": 'park';",
-  "suite": "board-regress",
-  "only": "0.38.0 Versions: a refusal",
-  "expect": "0.38.0 the function\\'s setting is kept by the integration"
+  "suite": "core-versions",
+  "only": "What is done with a piece the version doesn't",
+  "expect": "the review picks it first"
  },
  {
   "name": "versions: no room for a copy isn't said in the board's words (0.38.0)",
@@ -13978,117 +13969,117 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "k.yaml.length ? P('ver_save_yaml', k.yaml.length, { list: some(k.yaml) }) : ''",
   "replace": "''",
-  "suite": "board-regress",
-  "only": "0.38.0 A piece set up in YAML",
-  "expect": "0.38.0 saving a version says what it can\\'t change back"
+  "suite": "core-versions",
+  "only": "A piece set up in YAML stays as it is, and ca",
+  "expect": "saving says what it can't change back"
  },
  {
   "name": "versions: no way out of YAML is offered (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "(plan.yaml_differs.length ? `<div class=\"vymoves\">",
   "replace": "(false ? `<div class=\"vymoves\">",
-  "suite": "board-regress",
-  "only": "0.38.0 A piece set up in YAML",
-  "expect": "0.38.0 the review says a YAML piece that differs stays as it is"
+  "suite": "core-versions",
+  "only": "A piece set up in YAML stays as it is, and ca",
+  "expect": "ran to the end"
  },
  {
   "name": "versions: a YAML piece's differences are listed as what will change (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "(kept.has(it.key) ? Object.assign({}, it, { lines: it.lines.filter((l) => l.area === 'on' || l.area === 'reg') }) : it)",
   "replace": "(it)",
-  "suite": "board-regress",
-  "only": "0.38.0 A piece set up in YAML",
-  "expect": "0.38.0 ... and its differences aren\\'t listed under What will change"
+  "suite": "core-versions",
+  "only": "A piece set up in YAML stays as it is, and ca",
+  "expect": "edited in the file since: the review says it stays as it is, and lists no change"
  },
  {
   "name": "parked: a function's Problems has no Parked section (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
   "find": "const parkSec = !dismissed && !this._ver ? this._parkedProbHtml(label) : '';",
   "replace": "const parkSec = '';",
-  "suite": "board-regress",
-  "only": "0.38.0 Parked: a function",
-  "expect": "0.38.0 the function\\'s Problems has a Parked section"
+  "suite": "core-versions",
+  "only": "What a version doesn't have is parked, and ca",
+  "expect": "ran to the end"
  },
  {
   "name": "parked: what is parked isn't read again when the integration says it changed (0.38.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "if (d.what === 'parking' || d.what === 'kept') { this._parkedHeard(d); return; }",
   "replace": "if (d.what === 'parking' || d.what === 'kept') return;",
-  "suite": "board-regress",
-  "only": "0.38.0 Parked: a function",
-  "expect": "0.38.0 a piece no saved version has is marked"
+  "suite": "core-versions",
+  "only": "What a version doesn't have is parked, and ca",
+  "expect": "\\.\\.\\. and put back by another board: off it"
  },
  {
   "name": "parked: what is parked isn't read again after a switch (0.38.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "if (d.what === 'switch') { this._parkedHeard(d); this._switchHeard(d); return; }",
   "replace": "if (d.what === 'switch') { this._switchHeard(d); return; }",
-  "suite": "board-regress",
-  "only": "0.38.0 Parked: a function",
-  "expect": "0.38.0 the function\\'s Problems has a Parked section"
+  "suite": "core-versions",
+  "only": "What a version doesn't have is parked, and ca",
+  "expect": "parked again by Home Assistant: on the open list"
  },
  {
   "name": "parked: a row's button opens its function instead (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
   "find": "data = { of: p.label, id: p.entity_id };",
   "replace": "data = { fn: p.label, id: p.entity_id };",
-  "suite": "board-regress",
-  "only": "0.38.0 Parked: a function",
-  "expect": "0.38.0 Put it back: asked of the integration"
+  "suite": "core-versions",
+  "only": "What a version doesn't have is parked, and ca",
+  "expect": "Put it back: in the function again, and off the list"
  },
  {
   "name": "parked: Delete doesn't ask first (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
   "find": "'park-del': (el) => { this._pk.ask = 'pd|' + el.dataset.id; this._parkedRedraw(); },",
   "replace": "'park-del': (el) => this._parkedDelete(el.dataset.of, el.dataset.id),",
-  "suite": "board-regress",
-  "only": "0.38.0 Parked: a function",
-  "expect": "0.38.0 Delete asks in the row first"
+  "suite": "core-versions",
+  "only": "What a version doesn't have is parked, and ca",
+  "expect": "ran to the end"
  },
  {
   "name": "parked: the section stays with nothing parked (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
   "find": "      if (!list.length) return '';\n      return `<div class=\"ppark\"",
   "replace": "      return `<div class=\"ppark\"",
-  "suite": "board-regress",
-  "only": "0.38.0 Parked: a function",
-  "expect": "0.38.0 ... then it is deleted from Home Assistant with a copy kept"
+  "suite": "core-versions",
+  "only": "What a version doesn't have is parked, and ca",
+  "expect": "\\.\\.\\. then said, and the section goes with nothing left in it"
  },
  {
   "name": "parked: no Undo after a parked piece is deleted (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
   "find": "r && r.kept ? [{ text: T('undo'), fn: () => this._keptBack(r.kept, name) }] : []",
   "replace": "[]",
-  "suite": "board-regress",
-  "only": "0.38.0 Parked: a function",
-  "expect": "0.38.0 the toast\\'s Undo makes it again from the copy"
+  "suite": "core-versions",
+  "only": "What a version doesn't have is parked, and ca",
+  "expect": "ran to the end"
  },
  {
   "name": "styles: the list of pieces to choose for collapses in a long dialog (0.38.0)",
   "file": "custom_components/functions_board/frontend/lib/styles.js",
   "find": "margin:var(--fb-s2) 0 var(--fb-s2);flex:none}",
   "replace": "margin:var(--fb-s2) 0 var(--fb-s2);max-height:220px;overflow:auto}",
-  "suite": "board-regress",
-  "only": "0.38.0 Parked: a function",
-  "expect": "0.38.0 the rows to choose from"
+  "suite": "core-versions",
+  "only": "What a version doesn't have is parked, and ca",
+  "expect": "each piece it doesn't have is there to choose for, in sight"
  },
  {
   "name": "parked: Home health doesn't say why a copy was kept (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
   "find": "k.cause === 'park' ? T('kept_c_park')",
   "replace": "k.cause === 'park' ? ''",
-  "suite": "board-regress",
-  "only": "0.38.0 Home health: Parked and kept",
-  "expect": "0.38.0 Home health has a Parked and kept section at its own address"
+  "suite": "core-versions",
+  "only": "Parked pieces and kept copies are on Home hea",
+  "expect": "deleted, its copy is there with why it was kept"
  },
  {
   "name": "parked: a copy is thrown away without asking (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
   "find": "'kept-drop': (el) => { this._pk.ask = 'kd|' + el.dataset.id; this._parkedRedraw(); },",
   "replace": "'kept-drop': (el) => this._keptDrop(el.dataset.id),",
-  "suite": "board-regress",
-  "only": "0.38.0 Home health: Parked and kept",
-  "expect": "0.38.0 Throw away asks in the row first"
+  "suite": "core-versions",
+  "only": "Parked pieces and kept copies are on Home hea",
+  "expect": "Throw away asks first"
  },
  {
   "name": "labels: a parking label is an ordinary label (0.38.0)",
@@ -14104,54 +14095,54 @@
   "file": "custom_components/functions_board/frontend/ui/home.js",
   "find": "(k) => this._fnsOfKey(k), devOf, (k) => !!this._parkedFor(k));",
   "replace": "(k) => this._fnsOfKey(k), devOf);",
-  "suite": "board-regress",
-  "only": "0.38.0 Home health: Parked and kept",
-  "expect": "0.38.0 Home counts the parked piece worth a look"
+  "suite": "core-versions",
+  "only": "Parked pieces and kept copies are on Home hea",
+  "expect": "Home counts the parked piece to look at, and doesn't call it in no function yet"
  },
  {
   "name": "parked: out of YAML, it can be made again before a copy is kept (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
   "find": "disabled: y.busy || !copy }))",
   "replace": "disabled: y.busy }))",
-  "suite": "board-regress",
-  "only": "0.38.0 A piece set up in YAML",
-  "expect": "0.38.0 step 1 keeps a copy and changes nothing"
+  "suite": "core-versions",
+  "only": "A piece set up in YAML stays as it is, and ca",
+  "expect": "nothing went wrong on the page or in Home Assistant's log"
  },
  {
   "name": "parked: still in the YAML file isn't said (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
   "find": "try { await run(y); } catch (e) { y.err = this._engWhy(e); }",
   "replace": "try { await run(y); } catch (e) { y.err = ''; }",
-  "suite": "board-regress",
-  "only": "0.38.0 A piece set up in YAML",
-  "expect": "0.38.0 while it is still in the YAML file"
+  "suite": "core-versions",
+  "only": "A piece set up in YAML stays as it is, and ca",
+  "expect": "while it is still in the file it isn't made again"
  },
  {
   "name": "parked: made again out of YAML isn't said (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/parked.js",
   "find": "if (r && r.ok) y.done = true;",
   "replace": "if (r && r.ok) y.done = false;",
-  "suite": "board-regress",
-  "only": "0.38.0 A piece set up in YAML",
-  "expect": "0.38.0 once it is out, it is made again from the copy"
+  "suite": "core-versions",
+  "only": "A piece set up in YAML stays as it is, and ca",
+  "expect": "nothing went wrong on the page or in Home Assistant's log"
  },
  {
   "name": "functions: deleting a function says nothing of what is parked for it (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
   "find": ".filter((x) => x.label === label).map((x) => x.name || x.entity_id);",
   "replace": ".filter(() => false).map((x) => x.name || x.entity_id);",
-  "suite": "board-regress",
-  "only": "0.38.0 Deleting a function",
-  "expect": "0.38.0 the dialog says which pieces are parked"
+  "suite": "core-delete",
+  "only": "A function with parked pieces deleted: they s",
+  "expect": "the dialog says what is parked for it, and that it stays"
  },
  {
   "name": "core: a deleted function's parking label stays (0.38.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "if (park) { try { await rec.registry('label', 'delete', { label_id: park }",
   "replace": "if (false) { try { await rec.registry('label', 'delete', { label_id: park }",
-  "suite": "board-regress",
-  "only": "0.38.0 Deleting a function",
-  "expect": "0.38.0 deleted: the function\\'s label and its parking label are gone"
+  "suite": "core-delete",
+  "only": "A function with parked pieces deleted: they s",
+  "expect": "it stays, in no function, still off, and the parking label is gone"
  },
  {
   "name": "writer: what the integration's engine changes isn't a change (0.38.0)",
@@ -14590,27 +14581,27 @@
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": "ticks: Object.fromEntries(steps.map((s) => [s.key, s.sig]))",
   "replace": "ticks: Object.fromEntries(r.plan.map((s) => [s.key, s.sig]))",
-  "suite": "board-regress",
-  "expect": "0.38.0 Go sends only the ticked steps",
-  "only": "0.38.0 Put back by the integration"
+  "suite": "core-snapshots",
+  "expect": "put back: what was ticked is as it was, and what was added is still there",
+  "only": "What was changed, deleted and added since is "
  },
  {
   "name": "put back: the plan as it is now isn't shown after a change since (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": "        r.plan = Array.isArray(res.steps) ? res.steps : r.plan;\n",
   "replace": "",
-  "suite": "board-regress",
-  "expect": "0.38.0 \\.\\.\\. the plan as it is now is shown",
-  "only": "0.38.0 Put back by the integration"
+  "suite": "core-snapshots",
+  "expect": "looked over again, it is put back",
+  "only": "Changed since it was looked over: nothing of "
  },
  {
   "name": "put back: a change since isn't said (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
   "find": "        r.busy = false; r.note = ''; r.err = P('snap_rs_stale', res.stale.length, { list: res.stale.slice(0, 4).join(', ') });",
   "replace": "        r.busy = false;",
-  "suite": "board-regress",
-  "expect": "0.38.0 changed since it was looked over",
-  "only": "0.38.0 Put back by the integration"
+  "suite": "core-snapshots",
+  "expect": "left as it is now, and said",
+  "only": "Changed since it was looked over: nothing of "
  },
  {
   "name": "switch: Undo of a delete puts back the old label ids, not the new (0.38.0)",
@@ -14641,27 +14632,27 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "if (n && n !== x) ids[x] = n;",
   "replace": "",
-  "suite": "board-regress",
-  "only": "0.38.0 a function deleted with its items",
-  "expect": "0.38.0 undone: the automation made again"
+  "suite": "core-delete",
+  "only": "Deleting a function with its items never dele",
+  "expect": "Undo: everything as it was"
  },
  {
   "name": "delete: the copy's cause isn't the function (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
   "find": "          const cause = p.cause || o.cause || 'item', label = p.label || o.label || null;",
   "replace": "          const cause = 'item', label = p.label || o.label || null;",
-  "suite": "board-regress",
-  "only": "0.38.0 a function deleted with its items",
-  "expect": "0.38.0 deleted by the integration, a copy kept first"
+  "suite": "core-delete",
+  "only": "Deleting a function with its items never dele",
+  "expect": "each copy kept says it went with its function"
  },
  {
   "name": "undo delete: a made-again item's settings refused is said nowhere (0.38.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "undo: async () => { const said = await this._undoDelete(done); if (said && def.say) def.say(said); },",
   "replace": "undo: async () => { await this._undoDelete(done); },",
-  "suite": "board-regress",
-  "only": "0\\.37\\.1 a fourth review: an Undo that made",
-  "expect": "0.37.1 a fourth review \\(11\\): made again with its labels refused"
+  "suite": "core-delete",
+  "only": "An item made again without all of its setting",
+  "expect": "it is back, what isn't is said, and the copy is still there"
  },
  {
   "name": "entities: as saved with one off the version doesn't know (0.38.0)",
@@ -15309,9 +15300,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      if (ref && ref.snap) ref.on = snapOn(ref.snap, (k, it) => this._liveOf(k, it));",
   "replace": "      if (ref && ref.snap && !ref.on) ref.on = snapOn(ref.snap, (k, it) => this._liveOf(k, it));",
-  "suite": "board-regress",
-  "only": "0.38.0rc4 the toolbar",
-  "expect": "0.38.0rc4 only the automation the version means is turned on"
+  "suite": "core-pause",
+  "only": "Which automations a version has on goes by wh",
+  "expect": "\\.\\.\\. and with that done, putting them as the version has them isn't offered any m"
  },
  {
   "name": "rc5 A1: an action's answer doesn't say which version by id (0.38.0rc5)",
@@ -15374,9 +15365,9 @@
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": "      } catch (e) { val.textContent = T('ver_not_saved', { e: this._engWhy(e) }); goBtn.disabled = false; return; }",
   "replace": "      } catch (e) { val.textContent = T('ver_not_saved', { e: this._engWhy(e) }); return; }",
-  "suite": "board-regress",
-  "only": "0.38.0rc5 a version isn",
-  "expect": "0.38.0rc5 a save under a name the function has is refused in the dialog"
+  "suite": "core-versions",
+  "only": "A name is one version's: a save or a rename t",
+  "expect": "ran to the end"
  },
  {
   "name": "actions: anyone signed in may go back (0.38.0rc6)",
@@ -15511,27 +15502,27 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      if (!op) return null;\n      const def = { label, text, check:",
   "replace": "      if (op) return null;\n      const def = { label, text, check:",
-  "suite": "board-regress",
-  "only": "0.38.0rc7 the toolbar",
-  "expect": "0.38.0rc7 ... the board takes the list in at once, and says Paused, with one step to undo"
+  "suite": "core-pause",
+  "only": "Undo of a pause lets go of that pause, and of",
+  "expect": "ran to the end"
  },
  {
   "name": "rc7: the toolbar's Undo doesn't ask the engine first (0.38.0rc7)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      return !r || (!r.changed.length && !r.paused_changed);",
   "replace": "      return true;",
-  "suite": "board-regress",
-  "only": "0.38.0rc7 the toolbar",
-  "expect": "0.38.0rc11 Undo of a pause ended and taken again since asks first"
+  "suite": "core-pause",
+  "only": "Undo of a pause lets go of that pause, and of",
+  "expect": "a pause ended and taken again since: Undo asks first"
  },
  {
   "name": "rc7: why a switch was refused isn't said (0.38.0rc7)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": ", sw.why || ''].filter(Boolean).join(' ');",
   "replace": "].filter(Boolean).join(' ');",
-  "suite": "board-regress",
-  "only": "0.37.1 automations switched",
-  "expect": "0.37.1 ... and said: how many switched, which didn't, with Undo"
+  "suite": "core-pause",
+  "only": "As a version has them, refused half way: what",
+  "expect": "turned on, the turning off refused: said, naming it and why"
  },
  {
   "name": "rc8 R7-01: a label's id that isn't a function falls through to another's name (0.38.0rc8)",
@@ -15626,9 +15617,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "waiting.length ? T('on_waiting'",
   "replace": "false ? T('on_waiting'",
-  "suite": "board-regress",
-  "only": "0.38.0rc8 an Undo",
-  "expect": "0.38.0rc8 Resume with one unavailable: it turns on the other, says the one that waits"
+  "suite": "core-pause",
+  "only": "What Home Assistant refuses, or can't do yet,",
+  "expect": "Resume with one unavailable turns on the others and says that one waits"
  },
  {
   "name": "rc8 R7-06: who holds a pause is left in the diagnostics as it is (0.38.0rc8)",
@@ -15683,9 +15674,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "held.length ? T('on_back_held'",
   "replace": "false ? T('on_back_held'",
-  "suite": "board-regress",
-  "only": "0.38.0rc9 an Undo of Pause",
-  "expect": "0.38.0rc9 an Undo of Pause while another holds it leaves them off and says who holds it"
+  "suite": "core-pause",
+  "only": "Undo of a pause that something else holds too",
+  "expect": "\\.\\.\\. and the board says who"
  },
  {
   "name": "rc9 blueprints: Import doesn't give Home Assistant the blueprint's address (0.38.0rc9)",
@@ -15773,7 +15764,7 @@
  {
   "name": "rc11 pause: a switch by hand isn't a decision (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "        if os_ in (\"on\", \"off\") and os_ != ns and not own:\n            self._gen[e.id] = self._gen.get(e.id, 0) + 1\n",
+  "find": "        if os_ in (\"on\", \"off\") and os_ != ns and not own:\n            self._mark(e.id)\n",
   "replace": "",
   "suite": "backend",
   "expect": "test_an_undo_leaves_what_was_switched_by_hand_since"
@@ -16015,18 +16006,18 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "s.back.length, s.state, s.by, s.ref",
   "replace": "s.back.length, s.state, s.ref",
-  "suite": "board-regress",
-  "expect": "0.38.0rc11 another holding it too is said by the button",
-  "only": "0.38.0rc10 a pause held"
+  "suite": "core-pause",
+  "expect": "another holding it too is said at once",
+  "only": "A hold with nothing waiting is still a pause:"
  },
  {
   "name": "rc11 a pause heard from the integration isn't read (0.38.0rc11)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "if (d.what === 'pause') { this._pausesHeard(); return; }",
   "replace": "if (d.what === 'pause') return;",
-  "suite": "board-regress",
-  "expect": "0.38.0rc10 held with nothing waiting",
-  "only": "0.38.0rc10 a pause held"
+  "suite": "core-pause",
+  "expect": "Resume is offered, saying nothing waits and who holds it",
+  "only": "A hold with nothing waiting is still a pause:"
  },
  {
   "name": "rc13 a version keeps a blueprint filled in (0.38.0rc13)",
@@ -16325,9 +16316,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "        kept = this._keep(rec, { label, text: e && e.code",
   "replace": "        const kept = this._keep(rec, { label, text: e && e.code",
-  "suite": "board-regress",
-  "expect": "says what of an item",
-  "only": "0\\.36\\.11 a function deleted"
+  "suite": "core-delete",
+  "expect": "\\.\\.\\. and says what of an item didn't come back",
+  "only": "The label can't be deleted after the items we"
  },
  {
   "name": "rc13 made again in part is forgotten (0.38.0rc13)",
@@ -16534,9 +16525,9 @@
   "file": "custom_components/functions_board/frontend/ui/functions.js",
   "find": "if (p.holds.length) { this._toast(T('hide_paused'",
   "replace": "if (false) { this._toast(T('hide_paused'",
-  "suite": "board-regress",
-  "expect": "Hide on a paused function changes nothing",
-  "only": "0.38.0rc14 a paused function"
+  "suite": "core-pause",
+  "expect": "Hide says who paused it and to resume first, and it stays",
+  "only": "A paused function can't be hidden from the bo"
  },
  {
   "name": "rc14 one a version has off is made on (0.38.0rc14)",
@@ -17257,9 +17248,9 @@
   "file": "custom_components/functions_board/frontend/ui/parked.js",
   "find": "        return () => this._toast(T('park_del_done', { name }), r && r.kept ?",
   "replace": "        this._toast(T('park_del_done', { name }), r && r.kept ?",
-  "suite": "board-regress",
-  "only": "0.38.0 Parked: a function",
-  "expect": "rc24 a parked piece deleted is said once the list is read again"
+  "suite": "core-versions",
+  "only": "What a version doesn't have is parked, and ca",
+  "expect": "deleted, and nothing said while its Undo couldn't act yet"
  },
  {
   "name": "rc24 Template Studio: what is saved is read after the first wait",
@@ -17838,17 +17829,78 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      this._verOnFollow();\n    }\n    async _onShared",
   "replace": "    }\n    async _onShared",
-  "suite": "board-regress",
-  "only": "0.38.1 the open Versions list",
-  "expect": "0.38.1 the open list says the layout differs"
+  "suite": "core-versions",
+  "only": "Save, Save as copy and Make active: a version",
+  "expect": "only the layout changed: said so, and Save is there"
  },
  {
   "name": "parked: one turned on while the list is open isn't marked (0.38.1)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "this._cfgLate(); this._parkedFollow(); this._refreshStates();",
   "replace": "this._cfgLate(); this._refreshStates();",
-  "suite": "board-regress",
-  "only": "0.38.0 Parked: a function",
-  "expect": "0.38.1 a parked automation turned on while Problems is open is marked"
+  "suite": "core-versions",
+  "only": "What a version doesn't have is parked, and ca",
+  "expect": "one turned on while parked is marked, the list following by itself"
+ },
+ {
+  "name": "undo: a pause brought back by Undo is another one (0.38.1)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "self.take(label, None if k == PERSON else k, by, t)",
+  "replace": "self.take(label, None if k == PERSON else k, by)",
+  "suite": "backend",
+  "expect": "test_steps_taken_back_one_after_another_each_know_their_own"
+ },
+ {
+  "name": "undo: a decision taken back is a new one (0.38.1)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            self._gen[rid] = other\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_decisions_taken_back_one_after_another_each_know_their_own"
+ },
+ {
+  "name": "undo: Undo of a Resume brings back another pause, on the page (0.38.1)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "self.take(label, None if k == PERSON else k, by, t)",
+  "replace": "self.take(label, None if k == PERSON else k, by)",
+  "suite": "core-pause",
+  "only": "Off before a pause stays off",
+  "expect": "Undo again, of the pause"
+ },
+ {
+  "name": "parked: a version deleted is still named (0.38.1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "this._onRefDrop(label); this._parkedStale(); }",
+  "replace": "this._onRefDrop(label); }",
+  "suite": "core-versions",
+  "only": "Parked pieces and kept copies",
+  "expect": "each parked piece with whose it is"
+ },
+ {
+  "name": "board: a drawer stays open with no function left (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (this._dw.state) this._closeDrawer();\n",
+  "replace": "",
+  "suite": "core-delete",
+  "only": "A function with parked pieces deleted",
+  "expect": "nothing went wrong on the page"
+ },
+ {
+  "name": "live checks: a condition that names something gone is a failure of the board's (0.38.1)",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": ", { optional: 'a condition Home Assistant can\\'t test is shown as one, with why' }",
+  "replace": "",
+  "suite": "core-delete",
+  "only": "The label can.t be deleted after",
+  "expect": "nothing went wrong on the page"
+ },
+ {
+  "name": "a button's question: answered, its wait goes on (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (el._asked) this._clock.cancel(el._asked);\n",
+  "replace": "",
+  "suite": "core-pause",
+  "only": "Pause turns every automation off",
+  "expect": "the question answered leaves nothing behind"
  }
 ]

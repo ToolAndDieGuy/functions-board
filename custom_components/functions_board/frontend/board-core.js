@@ -419,7 +419,7 @@ export class FunctionsBoard extends HTMLElement {
       if (d.client && d.client === this._client()) return;
       if (!['versions', 'nodered', 'tplwatch', 'pause', 'changed'].includes(d.what)) this._snaps.heard();
       // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
-      if (d.what === 'versions') { if (this._dw.state && this._dw.state.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
+      if (d.what === 'versions') { this._parkedStale(); if (this._dw.state && this._dw.state.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
       // (0.38.0) the integration's engine: something parked, put back or kept (the lists that show them are read
       // again), a version made active somewhere else (by another board, or by Home Assistant itself: everything
       // held of the function is read again)
@@ -541,9 +541,11 @@ export class FunctionsBoard extends HTMLElement {
     }
     _twoStep(el, text, fn) {
       // (what it starts is handed back, so the button is busy until it is done: _onClick)
+      // (0.38.1) one wait for each asking: answered, the last one's went on, and took the next question back early
+      if (el._asked) this._clock.cancel(el._asked);
       if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; return fn(); }
       el.dataset.confirm = '1'; el._orig = el.innerHTML; el.innerHTML = `<span>${esc(text)}</span>`;
-      this._clock.after(null, 4000, () => { if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; } });
+      el._asked = this._clock.after(null, 4000, () => { if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; } });
       return undefined;
     }
 
@@ -2346,6 +2348,8 @@ export class FunctionsBoard extends HTMLElement {
       e.classList.remove('wel');
       this._$.board.classList.toggle('firstrun', !this._data.functions.length);
       if (!this._data.functions.length) {
+        // (0.38.1) nothing is left for a drawer to be about: left open, Versions went on asking for the versions of nothing
+        if (this._dw.state) this._closeDrawer();
         e.hidden = false;
         e.classList.add('wel');
         e.innerHTML = `<div class="welcome"><ha-icon icon="mdi:sitemap-outline"></ha-icon><h2>${T('welcome_to_functions')}</h2><p>${T('a_function_is_everything_that')}</p><ol><li><b>${T('import_2')}</b> ${T('finds_the_functions_already_in')}</li><li>${T('or_start_a')} <b>${T('new_function_3')}</b> ${T('and_build_it_with_home')}</li><li>${T('open_a_function_to_see')}</li></ol><div class="wbtns"><button class="primary" data-act="import">${T('import_from_my_setup')}</button><button data-act="newfn">${T('new_function_2')}</button></div><p class="wdocs"><a class="lnk" href="${esc(docUrl('getting-started'))}" target="_blank" rel="noopener">${T('help_welcome')}</a></p><p class="safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${T('a_function_is_a_home')}</span></p></div>`;

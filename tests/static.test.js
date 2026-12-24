@@ -714,13 +714,21 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('every board suite runs in CI', board.length >= 4 && board.every((x) => bpats.some((p) => p.test(x))), { board, bpats: bpats.map(String) });
   const files = fs.readdirSync(path.join(ROOT, 'tests', 'board')).filter((f) => f.endsWith('.test.js')).map((f) => 'board-' + f.replace(/\.test\.js$/, ''));
   check('every test file in tests/board is a board suite in run.sh', files.every((f) => board.includes(f)) && board.every((b) => files.includes(b)), { files, board });
+  const core = ((runsh.match(/^CORE="([^"]+)"/m) || [])[1] || '').split(/\s+/).filter(Boolean).map((x) => 'core-' + x);
+  const cfiles = fs.readdirSync(path.join(ROOT, 'tests', 'core')).filter((f) => f.endsWith('.test.js')).map((f) => 'core-' + f.replace(/\.test\.js$/, ''));
+  check('every test file in tests/core is a core suite in run.sh, and every one runs in CI', core.length >= 2 && cfiles.every((f) => core.includes(f)) && core.every((c) => cfiles.includes(c) && bpats.some((p) => p.test(c))), { cfiles, core });
+  // a test on the core says what a person does and sees: how the board is built is the driver's to know (tests/core/board.js)
+  const inside = cfiles.flatMap((f) => fs.readFileSync(path.join(ROOT, 'tests', 'core', f.slice(5) + '.test.js'), 'utf8').split('\n').map((l, i) => [f + ':' + (i + 1), l]).filter(([, l]) => /\._[a-z]|\bpage\.(?!allowFail)|data-act|shadowRoot|setTimeout|waitFor/.test(l)).map(([at, l]) => at + ' ' + l.trim().slice(0, 90)));
+  check('a test on the core reaches the board only through its driver, and never waits for a time', inside.length === 0, inside);
+  const reach = fs.readFileSync(path.join(ROOT, 'tests', 'core', 'board.js'), 'utf8').match(/querySelector\('functions-board'\)[^;\n]*\._\w+/g) || [];
+  check('the driver does only what a person can: it calls none of the board\'s own methods', reach.length === 0, reach);
   const quick = ((runsh.match(/^for s in ([\w ]+); do want "\$s" && nodetest/m) || [])[1] || '').split(/\s+/).filter(Boolean);
   const qpat = (wf.match(/run: sh tests\/run\.sh --only '(selftest\|static[^']*)'/) || [])[1];
   check('every quick node suite runs in CI', quick.length >= 5 && !!qpat && quick.every((q) => new RegExp('^(' + qpat + ')$').test(q)), { quick, qpat });
   const py = ['backend', 'diff'].filter((x) => new RegExp('^want ' + x + ' && pysuite ' + x + ' ', 'm').test(runsh));
   const ppat = (wf.match(/run: sh tests\/run\.sh --only '(selftest\|backend[^']*)'/) || [])[1];
   check('the Python suites (backend, diff) run in CI', py.length === 2 && !!ppat && py.every((q) => new RegExp('^(' + ppat + ')$').test(q)), { py, ppat });
-  const named = [['board', 'board-'], ['e2e', '']].flatMap(([dir, pre]) => fs.readdirSync(path.join(ROOT, 'tests', dir)).filter((f) => f.endsWith('.test.js')).map((f) => {
+  const named = [['board', 'board-'], ['core', 'core-'], ['e2e', '']].flatMap(([dir, pre]) => fs.readdirSync(path.join(ROOT, 'tests', dir)).filter((f) => f.endsWith('.test.js')).map((f) => {
     const s = fs.readFileSync(path.join(ROOT, 'tests', dir, f), 'utf8'), m = s.match(/\bsuite\('([^']+)'\)/);
     return { file: dir + '/' + f, want: pre + f.replace(/\.test\.js$/, ''), got: m ? m[1] : null };
   }));
