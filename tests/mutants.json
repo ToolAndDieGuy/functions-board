@@ -17958,5 +17958,14 @@
   "replace": "--only '(selftest|static|",
   "suite": "static",
   "expect": "every quick node suite runs in CI|asked for no browser suite"
+ },
+ {
+  "name": "a config: an item put back while it was read isn't read again (after 0.38.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (!this._hass.states[entityId]) return null;\n          cfg = await ask();",
+  "replace": "if (!this._hass.states[entityId]) return null;\n          throw e;",
+  "suite": "board-functions",
+  "only": "put back while the board reads it",
+  "expect": "it was asked for while it was gone"
  }
 ]
