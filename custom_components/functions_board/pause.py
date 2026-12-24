@@ -630,6 +630,8 @@ class Pause:
             for rid in [r for r in {*self.data["wants"], *self.data["exempt"], *self._gen} if self._entry(r) is None]:
                 self._drop(rid)
                 was = self._gen.get(rid, 0)
+                if self._lost.get(rid, (0, None))[1] == was:
+                    continue  # (0.38.1: gone since an earlier deletion, not this one's: what it had stays remembered)
                 self._lost[rid] = (was, self._mark(rid))
             self._save()  # (rc19: at once, also when nothing is left to be done: a restart must not find it again)
         if self.data["holds"] or self.data["wants"]:

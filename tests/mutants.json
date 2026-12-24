@@ -18080,5 +18080,13 @@
   "suite": "board-versions",
   "only": "0.38.1 a version",
   "expect": "also while its tab is still being read"
+ },
+ {
+  "name": "pause: a second deletion goes over what the first remembered (0.38.1)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                if self._lost.get(rid, (0, None))[1] == was:\n                    continue",
+  "replace": "                if False:\n                    continue",
+  "suite": "backend",
+  "expect": "test_a_choice_can_be_undone_past_two_deletes_that_were_undone"
  }
 ]

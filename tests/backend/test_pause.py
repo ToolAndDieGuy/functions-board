@@ -142,6 +142,26 @@ async def test_a_choice_can_be_undone_past_a_delete_that_was_undone(hass, tmp_pa
         assert h.reader.is_on(A) is by_hand
 
 
+async def test_a_choice_can_be_undone_past_two_deletes_that_were_undone(hass, tmp_path):
+    """(0.38.1) The second deletion went over what was remembered of the first (random sequences found it)."""
+    h = await _home(hass, tmp_path)
+    await h.gw.action("automation", "turn_off", {"entity_id": [A]})
+    await settle(hass)
+    op = (await h.switch.board_onoff(h.label, "all"))["op"]
+    await settle(hass)
+    kids = []
+    for eid in (A, B):
+        kids.append((await h.switch.delete_item(eid, cause="item", label=h.label))["kept"])
+        await settle(hass)
+    for kid in reversed(kids):
+        assert (await h.switch.restore_kept(kid))["ok"]
+        await settle(hass)
+    assert h.switch.board_onoff_check(op, "undo")["changed"] == []
+    await h.switch.board_onoff_back(op, "undo")
+    await settle(hass)
+    assert not h.reader.is_on(A)
+
+
 async def test_the_review_knows_what_a_version_puts_in_a_paused_function(hass, tmp_path):
     """(0.38.1) One taken out of the function since, which a version has and has on: made active by Home Assistant while the
     function is paused, it joins the pause, so it isn't said to come on."""
