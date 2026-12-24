@@ -152,7 +152,7 @@ export class FunctionsBoard extends HTMLElement {
       this._$.modal.classList.toggle('light', light);
       if (hass.user && !hass.user.is_admin) { this._renderNoAdmin(); return; }
       if (!this._data) { if (!this._booting && !this._clock.has('boot')) this._boot(); return; }
-      this._clock.once('states', 1000, () => { this._cfgLate(); this._refreshStates(); });
+      this._clock.once('states', 1000, () => { this._cfgLate(); this._parkedFollow(); this._refreshStates(); });
       this._clock.once('probscan', 60000, () => this._scanProblems());
       // (0.37.1b2) Home Assistant done starting: the counts again at once (while it starts, there are none)
       const run = this._haRunning();
@@ -408,6 +408,7 @@ export class FunctionsBoard extends HTMLElement {
         this._toast(T('was_rearranged_on_another_board', { fnName: this._fnName(c.label) }));
         if (this._model && this._model.label === c.label) this._placeSoon(() => { this._place(); this._render(); });
       }
+      this._verOnFollow();
     }
     async _onShared(msg) {
       // another open board (another admin, or this admin on another device) saved: take its changes

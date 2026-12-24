@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- With **Versions** open, a change to the layout alone (a box moved, top to bottom) shows at once as unsaved changes, with
+  **Save**. The list said "active", with Save off, until it was opened again.
+- A parked automation someone turns on is marked at once in an open **Problems** list or on Home health. It was marked only
+  when the list was next read.
+
 ## 0.38.0 (2026-12-23)
 
 The short version is in [the release notes](docs/releases/0.38.0.md). This is everything.

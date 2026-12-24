@@ -1070,7 +1070,8 @@ test('0.11.3 versions: a version is made active, never overwritten but by Save; 
   // only the layout changed (no wiring): that's a change too (0.11.3), Save over Throwaway keeps the layout in it
   const thr = R[0].id;
   await el(page, (b, l) => { b._data.layouts[l].dir = 'down'; b._save(); }, garage);
-  R = await rows();
+  // (0.38.1) the list follows the save by itself too, so the drawing asked for here may give way to that one
+  R = await until(async () => { const r = await rows(); return r[0] && r[0].id === null ? r : null; }, 8000).catch(() => rows());
   check('0.11.3 only the layout changed: Unsaved changes, the same as Throwaway but for the layout, with Save', R[0].id === null && R[0].save && /Throwaway/.test(await fbq(page, '.drawer .vrow.top .vm').textContent()) && /layout/.test(await fbq(page, '.drawer .vrow.top .vm').textContent()) && !R.find((r) => r.id === thr).on, R);
   await fbq(page, '.drawer .vrow.top [data-act="ver-over"]').click();
   await fbq(page, '.modal [data-act="ver-over-go"]').click();
@@ -2015,6 +2016,20 @@ test('0.11.3 versions: Save is there when no version is noted as the one made (s
   const R = await until(async () => { const r = await rows(); return r[0] && r[0].id === null ? r : null; }, 10000) || await rows();
   check('0.11.3 the open Versions drawer follows a change saved in Home Assistant: Unsaved changes', R[0] && R[0].id === null && /Unsaved/.test(R[0].name), R);
   check('0.11.3 ... and Save is there, over the newest version (none was noted as the one made)', R[0] && R[0].save && /Old/.test(await fbq(page, '.drawer .vrow.top .vm').textContent()), R);
+});
+
+test('0.38.1 the open Versions list follows a change to the layout alone: Unsaved changes, with Save', async ({ browser, fake }) => {
+  const { ctx, page, saveVer } = await verSetup(browser, fake);
+  await saveVer('Winter');
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  const top = () => el(page, (b) => { const r = b._$.drawer.querySelector('.vlist .vrow'); return r && { name: r.querySelector('.vh b').textContent, note: (r.querySelector('.vm') || {}).textContent || '', save: !!r.querySelector('[data-act="ver-over"]:not([disabled])') }; });
+  const was = await until(async () => { const r = await top(); return r && r.name === 'Winter' ? r : null; }, 10000).catch(top);
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await fbq(page, '.menu [data-act="arr-dir"][data-dir="down"]').click();
+  const now = await until(async () => { const r = await top(); return r && r.save ? r : null; }, 8000).catch(top) || await top();
+  check('0.38.1 the open list says the layout differs, with Save, without being opened again', !!was && was.name === 'Winter' && !!now && now.name === 'Unsaved changes' && /but for the layout/.test(now.note) && now.save, { was, now });
+  check('0.38.1 the open list and the layout: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
 });
 
 test('0.11.3 versions: deleting one offers to delete what only it has from Home Assistant, unticked', async ({ browser, fake }) => {
@@ -11885,6 +11900,10 @@ test('0.38.0 Parked: a function\'s Problems lists what its active version doesn\
   await look(page, 'problems-parked');
   check('0.38.0 the function\'s Problems has a Parked section: each piece with the saved versions that have it (here the automatic save made before the switch), Put it back and Delete',
     rows.length === 2 && rows.every((r) => /In: Auto-save 1, before "Winter"/.test(r.sub) && !r.flag && r.acts.join() === 'park-back,park-del') && rows.map((r) => r.name).sort().join() === 'Extra automation,Extra script', rows);
+  // (0.38.1) turned on while the list is open: marked by its state, with no word from the integration (there is none)
+  await fake.service('automation', 'turn_on', { entity_id: 'automation.fb_extra' });
+  rows = (await until(async () => { const r = await pkRows('.drawer .ppark'); return r.some((x) => x.flag) ? r : null; }, 6000).catch(() => null)) || await pkRows('.drawer .ppark');
+  check('0.38.1 a parked automation turned on while Problems is open is marked, by its state', rows.length === 2 && rows.filter((r) => r.flag).map((r) => r.name).join() === 'Extra automation' && /It is on/.test(rows.find((r) => r.flag).sub), rows);
   // no saved version has it any more, and someone turned the parked automation on: both worth a look
   fake.versions[garage] = fake.versions[garage].filter((x) => !x.auto);
   await fake.service('automation', 'turn_on', { entity_id: 'automation.fb_extra' });

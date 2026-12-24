@@ -101,7 +101,9 @@ export const versionsPart = {
       const v = this._verFind(id);
       if (v) await this._onDo('ver', { id: v.id, name: v.name });
     },
-    _verOnSig() { const s = this._onNow(); return s ? s.ids.filter((id) => this._hass.states[id].state === 'on').sort().join() : ''; },
+    // (0.38.1) ... and for a layout saved since, by this board or another: only the layout changed left the open list
+    // saying "active", its Save off, until it was opened again
+    _verOnSig() { const s = this._onNow(); return (s ? s.ids.filter((id) => this._hass.states[id].state === 'on').sort().join() : '') + '|' + (this._sync.revs[this._data.ui.current] || 0); },
     _verOnFollow() {
       if (!this._dw.state || this._dw.state.mode !== 'versions' || this._verOnDrawn == null || this._verOnDrawn === this._verOnSig()) return;
       // (drawn again for a switch, not for a change to the versions: the version the toolbar's Pause goes by is the

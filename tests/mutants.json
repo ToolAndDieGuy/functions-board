@@ -17832,5 +17832,23 @@
   "replace": "          own = \"\"\n",
   "suite": "static",
   "expect": "a full release has its own short notes"
+ },
+ {
+  "name": "versions: the open list doesn't follow a layout saved since (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._verOnFollow();\n    }\n    async _onShared",
+  "replace": "    }\n    async _onShared",
+  "suite": "board-regress",
+  "only": "0.38.1 the open Versions list",
+  "expect": "0.38.1 the open list says the layout differs"
+ },
+ {
+  "name": "parked: one turned on while the list is open isn't marked (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "this._cfgLate(); this._parkedFollow(); this._refreshStates();",
+  "replace": "this._cfgLate(); this._refreshStates();",
+  "suite": "board-regress",
+  "only": "0.38.0 Parked: a function",
+  "expect": "0.38.1 a parked automation turned on while Problems is open is marked"
  }
 ]
