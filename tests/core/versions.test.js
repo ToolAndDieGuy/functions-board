@@ -286,5 +286,6 @@ test('A piece set up in YAML stays as it is, and can be moved out by way of a ke
   await board.makeFromCopy();
   const cfg = await home.stored(Y);
   check('once it is out, it is the same automation in Home Assistant\'s own storage, in the function, the copy let go', !!cfg && cfg.mode === 'queued' && same(await home.labels(Y), ['Garage']) && !(await home.kept()).length, [cfg, await home.labels(Y), await board.dialog()]);
+  check('... and that is said', /is in Home Assistant's own storage now/.test((await board.dialog()) || ''), await board.dialog());
 });
 test.afterAll(done);

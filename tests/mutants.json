@@ -14124,7 +14124,7 @@
   "replace": "if (r && r.ok) y.done = false;",
   "suite": "core-versions",
   "only": "A piece set up in YAML stays as it is, and ca",
-  "expect": "nothing went wrong on the page or in Home Assistant's log"
+  "expect": "and that is said"
  },
  {
   "name": "functions: deleting a function says nothing of what is parked for it (0.38.0)",
