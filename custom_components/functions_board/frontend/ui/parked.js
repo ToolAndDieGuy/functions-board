@@ -62,6 +62,14 @@ export const parkedPart = {
       this._pk.at = 0;
       this._ha.quiet(this._parkedRead(true).then(() => this._parkedRedraw()), 'what is parked is read again when it is next shown', null);
     },
+    // (0.38.1) whether a parked automation is on is its state now, not what it was when the list was read: turned on since,
+    // it wasn't marked while the list stayed open (nothing else says so)
+    _parkedFollow() {
+      const turned = (this._pk.parked || []).filter((p) => p.entity_id.startsWith('automation.') && !!p.running !== this._isOn(p.entity_id));
+      if (!turned.length) return;
+      for (const p of turned) p.running = !p.running;
+      this._parkedRedraw();
+    },
     // the views that show what is parked or kept, drawn again where they are
     _parkedRedraw() {
       const st = this._dw.state;

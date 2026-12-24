@@ -131,7 +131,7 @@ export const PARTS = {
   },
   parked: {
     owns: ['_pk'],
-    offers: ['_parkedHealthSec', '_parkedHeard', '_parkedKnown', '_parkedPrime', '_parkedProbHtml', '_parkedRead'],
+    offers: ['_parkedFollow', '_parkedHealthSec', '_parkedHeard', '_parkedKnown', '_parkedPrime', '_parkedProbHtml', '_parkedRead'],
   },
   home: {
     owns: ['_loose', '_harr', '_homeAsked'],
@@ -229,7 +229,7 @@ export const USES = {
     manager: ['_pickIcon'],
     nodered: ['_nodered', '_nrBack', '_nrNodes', '_nrState', '_nrTheirs', '_openNodeRed'],
     outline: ['_olApply', '_olFit', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch'],
-    parked: ['_parkedHeard'],
+    parked: ['_parkedFollow', '_parkedHeard'],
     problems: ['_applyCheckProblems', '_checkCompact', '_checkName', '_checksSoon', '_clearCheckRes', '_noteProblems',
       '_openProblems', '_probChip', '_probCtx', '_probSig', '_probTitle', '_renderChecks', '_scanProblems',
       '_splitProbs'],
@@ -345,7 +345,7 @@ export const USES = {
     problems: ['_probTitle'],
   },
   parked: {
-    core: ['_client', '_fnsOfKey', '_nameOf', '_parkedFor', '_put', '_toast', '_ws'],
+    core: ['_client', '_fnsOfKey', '_isOn', '_nameOf', '_parkedFor', '_put', '_toast', '_ws'],
     health: ['_hhDraw'],
     list: ['_fnName'],
     problems: ['_openProblems'],
