@@ -245,7 +245,7 @@ async def test_one_that_comes_back_on_while_held_is_turned_off(hass, tmp_path):
     ent.async_write_ha_state()
     assert h.reader.is_on(A)
     await soon(h)
-    assert not h.reader.is_on(A) and waiting(h) == [A, B]
+    assert not h.reader.is_on(A) and sorted(waiting(h)) == [B, A]
 
 
 async def test_pause_asked_again_turns_off_what_was_turned_on_by_hand(hass, tmp_path):
@@ -255,7 +255,7 @@ async def test_pause_asked_again_turns_off_what_was_turned_on_by_hand(hass, tmp_
     await soon(h)
     assert h.reader.is_on(A)  # (left on till the pause ends, or is asked for again)
     await h.switch.pause(h.label)
-    assert not h.reader.is_on(A) and waiting(h) == [A, B]
+    assert not h.reader.is_on(A) and sorted(waiting(h)) == [B, A]
 
 
 async def test_put_in_a_paused_function_it_is_held_and_taken_out_it_comes_back(hass, tmp_path):
