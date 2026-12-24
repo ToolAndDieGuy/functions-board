@@ -495,15 +495,20 @@ export const versionsPart = {
     async _verView(id, v) {
       const label = this._data.ui.current;
       if (!label) return;
+      const under = this._page;
       if (id && !v) { try { v = await this._verGet(label, id); } catch (e) { this._toast(T('ver_gone')); return; } }
+      // (0.38.1) a page or another function opened while it was read is what the person went to: it stays
+      if (this._page !== under || this._data.ui.current !== label) return;
       if (this._sbx || (this._dw.state && this._dw.state.mode === 'sandbox')) this._closeDrawer();
       this._clearLit(true);
       this._verKeys(label); // (the boxes there now, before the version's are shown)
       if (v) {
         const raw = v.snapshot.layout ? JSON.parse(JSON.stringify(v.snapshot.layout)) : {};
         const layout = Object.assign({ nodes: {}, frames: [], notes: [], view: null, categories: null }, cleanLayout(raw) || {});
-        this._ver = { label, id: v.id, name: v.name, at: v.at, snap: v.snapshot, layout, cfgs: new Map(), diff: null, active: false, sig: this._verOnSig() };
-        Object.assign(this._ver, await this._verStand(label, v.id));
+        const V = this._ver = { label, id: v.id, name: v.name, at: v.at, snap: v.snapshot, layout, cfgs: new Map(), diff: null, active: false, sig: this._verOnSig() };
+        const s = await this._verStand(label, v.id);
+        if (this._ver !== V) return; // (left meanwhile, for a page or another tab)
+        Object.assign(V, s);
       } else this._ver = null;
       this._$.board.classList.toggle('vview', !!v);
       try { history.replaceState(history.state, '', location.pathname + (v ? '?version=' + v.id : '')); } catch (e) { /* the link just won't carry it */ }

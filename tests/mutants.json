@@ -15759,7 +15759,7 @@
   "find": "return e is not None and label in e.labels and self._gen.get(rid, 0) == gen",
   "replace": "return e is not None and label in e.labels",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_a_choice_can_be_undone_past_a_delete_that_was_undone"
  },
  {
   "name": "rc11 pause: a switch by hand isn't a decision (0.38.0rc11)",
@@ -18071,5 +18071,14 @@
   "suite": "core-delete",
   "only": "gone already",
   "expect": "one that couldn't be read is neither"
+ },
+ {
+  "name": "a version's tab: still being read, it takes the page gone to away (0.38.1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (this._ver !== V) return; // (left meanwhile, for a page or another tab)\n",
+  "replace": "        this._ver = V;\n",
+  "suite": "board-versions",
+  "only": "0.38.1 a version",
+  "expect": "also while its tab is still being read"
  }
 ]

@@ -87,6 +87,15 @@ test('0.38.1 a version\'s tab: Sandbox, Versions, the list, a panel\'s tabs and 
     if (!on || await refused()) bad.push(act);
   }
   check('Home and every page in the left column open from it', nav.length >= 6 && nav.includes('go-home') && bad.length === 0, { nav, bad });
+  // (0.38.1) gone to while the tab is still being read: the page stays
+  await openFn(page, /garage/i);
+  let go; fake.gates = { 'functions_board/version_plan': new Promise((r) => { go = r; }) };
+  await fbq(page, '.vtabs .vtab [data-act="vtab"]').first().click();
+  await until(() => el(page, (b) => !!b._ver || null), 8000);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  go(); fake.gates = {};
+  await fake.idle(); await page.waitForTimeout(500);
+  check('... also while its tab is still being read: the page stays', await el(page, (b) => !!b._page && !b._ver && !b._$.page.hidden));
   await openFn(page, /garage/i);
   const back = await until(() => el(page, (b) => (!b._ver && b._model && b._$.vtabs.querySelectorAll('.vtab').length === 2) || null), 8000).catch(() => null);
   check('back on the function: what is there now, with the version\'s tab beside it', !!back && !/version=/.test(page.url()), [back, page.url()]);

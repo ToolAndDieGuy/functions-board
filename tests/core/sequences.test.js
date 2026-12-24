@@ -55,15 +55,17 @@ for (let i = 0; i < N; i++) {
     await board.takeSnapshot('The start'); await board.open('Garage');
     const first = await home.picture();
     for (let k = 0; k < FREE && !broken.length; k++) {
-      if (r() < 0.5) { const n = pick(Object.keys(WORLD)), w = await WORLD[n](at).catch((e) => { if (/Not now/.test(e.message)) return n + ', refused'; throw e; }); if (w) did.push('(' + w + ')'); } else {
+      if (r() < 0.5) { const n = pick(Object.keys(WORLD)), w = await WORLD[n](at).catch((e) => { if (/Not now|didn't turn (on|off)/.test(e.message)) return n + ', refused'; throw e; }); if (w) did.push('(' + w + ')'); } else {
         const can = []; for (const [n, x] of Object.entries(STEPS)) if (n !== 'rename' && await x.can(at)) can.push(n);
         if (await board.canUndo()) can.push('undo');
         const n = pick(can);
         if (n === 'undo') { await board.undo(); did.push('undo'); } else did.push(await STEPS[n].go(at));
       }
       if (await board.dialog()) await board.dismiss();
-      const p = await home.pause('Garage');
-      const loose = p.paused ? p.members.filter((m) => !m.exempt && home.isOn(m.entity_id)).map((m) => m.entity_id) : [];
+      const on = (q) => (q.paused ? q.members.filter((m) => !m.exempt && home.isOn(m.entity_id)).map((m) => m.entity_id) : []);
+      let p = await home.pause('Garage'), loose = on(p);
+      // (one Home Assistant refused to turn off is asked again half a minute later)
+      if (loose.length) { await home.later(35); p = await home.pause('Garage'); loose = on(p); }
       if (loose.length) broken.push('on while paused: ' + loose);
       if (p.paused !== ((await board.button()).text === 'Resume')) broken.push(['the button', await board.button(), p]);
     }
