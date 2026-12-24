@@ -9,10 +9,12 @@ switch, a function hidden from the board and shown again; (rc15) one deleted and
 made again from a snapshot by its config alone, or by a version of either function, and a copy whose own config is
 refused once and made again by trying again; (rc16) one a version or a snapshot makes again only in part, left so while
 the rest goes on; (rc17) one a version makes again and can't put in its function; (rc18)
-one not finished deleted and made again from the copy of that), and after each step one rule:
+one not finished deleted and made again from the copy of that; (0.38.2) Home Assistant started again, each automation
+coming up on or off by chance), and after each step one rule:
 
     an automation is on exactly when it is wanted on and no function it belongs to is paused
-    (one turned on by hand during a pause stays on until the pause ends)
+    (one turned on by hand during a pause stays on until the pause ends; after a start, one is wanted as the board left
+    it, or where someone switched it since, or it is in no function any more, as it came up)
 
 The model below is that rule and what each step means, on its own: it never asks the engine. Also held, at every step:
 nothing comes on for a moment that shouldn't be on; what a dry run said just before is what then happened; what the board is told (pause_state) is what is so; nothing ran
@@ -29,7 +31,8 @@ import json
 import os
 import random
 
-from homeassistant.core import callback
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.entity_component import DATA_INSTANCES
@@ -199,7 +202,7 @@ async def _setup(hass, tmp_path):
     return h
 
 
-STEPS = ("pause", "pause", "resume", "resume", "switch", "version", "version", "version", "board", "board", "undo", "undo", "hand", "hand", "rename", "away", "label", "park", "restart", "again", "again", "putback", "putback", "hide")
+STEPS = ("pause", "pause", "resume", "resume", "switch", "version", "version", "version", "board", "board", "undo", "undo", "hand", "hand", "rename", "away", "label", "park", "restart", "boot", "boot", "again", "again", "putback", "putback", "hide")
 
 
 async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR0915
@@ -589,6 +592,31 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                 m.decide(x, False)
             else:
                 continue
+        elif kind == "boot":
+            if away:
+                continue
+            p, came = h.board.pause, {x: rnd.random() < 0.5 for x in (A, B, C)}
+            trail.append(f"Home Assistant started: up come {', '.join(x for x in came if came[x]) or 'none'}")
+            await flush_store(p.store.store)
+            p.stop()
+            hass.set_state(CoreState.starting)
+            await p.async_load()
+            p.start()
+            left = {e.unique_id: on for rid, on in p.data["last"].items() if (e := p._entry(rid)) is not None and any(e.unique_id in m.members[g] for g in "PE") or e is not None and e.labels & set(home_of.values())}
+            for x, on in came.items():
+                ent = hass.data[DATA_INSTANCES]["automation"].get_entity(h.eid(x))
+                ent._attr_available = False
+                ent.async_write_ha_state()
+                await (ent.async_turn_on() if on else ent.async_turn_off())
+                ent._attr_available = True
+                ent.async_write_ha_state()
+                if not on and x in m.free and not m.masked(x):
+                    m.free.discard(x)  # (not finished, and it came up off)
+                if not m.masked(x) and not m.off_till_done(x):
+                    m.want[x] = left.get(x, on)
+            hass.set_state(CoreState.running)
+            hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+            m.ops.clear()
         else:
             trail.append("a restart")
             p = h.board.pause
@@ -607,9 +635,13 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
         for x in (A, B, C):
             if x not in away:
                 assert h.reader.is_on(h.eid(x)) is m.on(x), f"{why} → {x} is {'on' if h.reader.is_on(h.eid(x)) else 'off'} (wanted {m.want[x]}, held by {m.masked(x)}, by hand {x in m.by_hand})"
-        for x in set(ran) - away:  # (one only made unavailable here still listens)
+        # (0.38.2) how the board left one is how it still is, or it is forgotten
+        for rid, on in h.board.pause.data["last"].items():
+            if (e := h.board.pause._entry(rid)) is not None and (x := e.unique_id) not in away and not m.masked(x) and not m.off_till_done(x):
+                assert h.reader.is_on(e.entity_id) is on, f"{why} → {x} was left {'on' if on else 'off'} by the board, isn't so, and that is still kept"
+        for x in () if kind == "boot" else set(ran) - away:  # (one only made unavailable here still listens; as Home Assistant starts, what it loads on is on for a moment)
             assert before[x] or m.on(x) or m.cfg[x] == "loads" and not m.masked(x) or x in loaded and kind == "away", f"{why} → {x} ran while held off"
-        for x in set(came_on) - away:
+        for x in () if kind == "boot" else set(came_on) - away:
             # (one nothing holds whose own config says to come on does, as Home Assistant loads it, before it is turned off)
             assert before[x] or m.on(x) or m.cfg[x] == "loads" and not m.masked(x) or x in loaded and kind == "away", f"{why} → {x} came on for a moment while held off"
         state = h.board.pause.state()

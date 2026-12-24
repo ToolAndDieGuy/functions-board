@@ -4,11 +4,14 @@ The orders of steps are test_pause_model.py's."""
 
 from __future__ import annotations
 
-from homeassistant.core import callback
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er, label_registry as lr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_component import DATA_INSTANCES
 import pytest
+from pytest_homeassistant.common import flush_store
 
 from custom_components.functions_board import changes, pause, switching
 from custom_components.functions_board.gateway import Refused
@@ -29,9 +32,9 @@ def fast(monkeypatch):
 
 
 def test_what_is_kept_is_made_sound() -> None:
-    assert _clean(None) == _clean([]) == _clean({"holds": 3, "wants": [], "exempt": "x"}) == {"holds": {}, "wants": {}, "exempt": []}
+    assert _clean(None) == _clean([]) == _clean({"holds": 3, "wants": [], "exempt": "x"}) == {"holds": {}, "wants": {}, "exempt": [], "last": {}}
     got = _clean({"holds": {"porch": {"m": {"token": "t1", "at": 5, "by": "Pat"}, "": {}, "n": 3}, "x": {}, 4: {}}, "wants": {"r1": {"on": True}, "r2": {"on": "yes"}, "r3": 1}, "exempt": ["r1", "r1", 2]})
-    assert got == {"holds": {"porch": {"m": {"at": 5, "by": "Pat"}}}, "wants": {"r1": {"on": True}, "r2": {"on": None}}, "exempt": ["r1"]}
+    assert got == {"holds": {"porch": {"m": {"at": 5, "by": "Pat"}}}, "wants": {"r1": {"on": True}, "r2": {"on": None}}, "exempt": ["r1"], "last": {}}
     # a hold kept with no token gets one
     assert _clean({"holds": {"porch": {"m": {}}}})["holds"]["porch"]["m"] == {"at": 0, "by": ""}
 
@@ -213,7 +216,7 @@ async def test_deleting_a_function_ends_its_pause(hass, tmp_path):
     lr.async_get(hass).async_delete(h.label)
     await hass.async_block_till_done()
     await soon(h)
-    assert h.reader.is_on(A) and h.reader.is_on(B) and h.board.pause.data == {"holds": {}, "wants": {}, "exempt": []}
+    assert h.reader.is_on(A) and h.reader.is_on(B) and {**h.board.pause.data, "last": {}} == {"holds": {}, "wants": {}, "exempt": [], "last": {}}
 
 
 async def test_one_home_assistant_loads_on_while_held_is_turned_off_and_said(hass, tmp_path):
@@ -442,3 +445,125 @@ async def test_a_version_decides_for_one_unavailable(hass, tmp_path):
     hass.states.async_set(B, "off")
     await soon(h)
     assert h.reader.is_on(B) is False and h.board.pause.data["wants"] == {}
+
+
+# ---------- (0.38.2) after Home Assistant starts
+
+
+async def _started(h, came: dict[str, bool], during=None) -> list[dict]:
+    """Home Assistant started again on what is on the disk, each of these coming up on or off as given; during: what
+    happens before it has started. → what Changes was told"""
+    p, said = h.board.pause, []
+    off = async_dispatcher_connect(h.hass, changes.SIGNAL_CHANGE, callback(lambda c: said.append(c) if c["kind"] == changes.PUT_RIGHT else None))
+    await flush_store(p.store.store)
+    p.stop()
+    h.hass.set_state(CoreState.starting)
+    await p.async_load()
+    p.start()
+    for eid, on in came.items():
+        ent = h.hass.data[DATA_INSTANCES]["automation"].get_entity(eid)
+        ent._attr_available = False
+        ent.async_write_ha_state()
+        await (ent.async_turn_on() if on else ent.async_turn_off())
+        ent._attr_available = True
+        ent.async_write_ha_state()
+    if during is not None:
+        await during()
+    h.hass.set_state(CoreState.running)
+    h.hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await settle(h.hass)
+    await soon(h)
+    off()
+    return said
+
+
+async def _left(hass, tmp_path, on: bool):
+    """Both automations as a version has them, made active."""
+    h = await _home(hass, tmp_path)
+    for eid in (A, B):
+        await h.gw.action("automation", "turn_on" if on else "turn_off", {"entity_id": eid})
+    vid = (await h.switch.save(h.label, "It"))["id"]
+    for eid in (A, B):
+        await h.gw.action("automation", "turn_off" if on else "turn_on", {"entity_id": eid})
+    await settle(hass)
+    await _call(hass, "functions_board", "make_version_active", {"function": h.label, "version": vid}, response=True)
+    await soon(h)
+    assert [h.reader.is_on(x) for x in (A, B)] == [on, on]
+    return h
+
+
+async def test_what_came_up_otherwise_is_put_right_and_said(hass, tmp_path):
+    h = await _left(hass, tmp_path, False)
+    said = await _started(h, {A: True, B: False})
+    assert [h.reader.is_on(x) for x in (A, B)] == [False, False]
+    assert [(c["label"], c["count"], c["why"]) for c in said] == [(h.label, 1, "Turned off again: Porch on")]
+    assert not await _started(h, {A: False, B: False})  # nothing to put right, nothing said
+    assert h.board.pause.data["wants"] == {}
+
+
+async def test_it_ran_before_it_was_put_right(hass, tmp_path):
+    """Found by the random sequences: that it ran as Home Assistant started (on, and still on) is nobody's switch."""
+    h = await _left(hass, tmp_path, False)
+
+    async def runs() -> None:
+        s = hass.states.get(A)
+        hass.states.async_set(A, s.state, {**s.attributes, "last_triggered": "now"})
+
+    await _started(h, {A: True, B: False}, runs)
+    assert not h.reader.is_on(A)
+
+
+async def test_switched_as_home_assistant_starts_is_the_newer_decision(hass, tmp_path):
+    h = await _left(hass, tmp_path, False)
+    said = await _started(h, {A: False, B: True}, lambda: _by_hand(hass, A))
+    assert [h.reader.is_on(x) for x in (A, B)] == [True, False] and said[0]["count"] == 1
+
+
+async def _by_hand(hass, eid) -> None:
+    await hass.services.async_call("automation", "turn_on", {"entity_id": eid}, blocking=True)
+
+
+async def test_switched_since_it_is_left_alone(hass, tmp_path):
+    h = await _left(hass, tmp_path, False)
+    await _by_hand(hass, A)
+    assert not await _started(h, {A: True, B: False}) and h.reader.is_on(A)
+    # ... turned off again some other way, too: nothing of the board set it last
+    await hass.services.async_call("automation", "turn_off", {"entity_id": A}, blocking=True)
+    assert not await _started(h, {A: True, B: False}) and h.reader.is_on(A)
+
+
+async def test_switched_while_the_integration_was_off_it_is_left_alone(hass, tmp_path):
+    h = await _left(hass, tmp_path, False)
+    p = h.board.pause
+    p.stop()
+    await _by_hand(hass, A)
+    p.start()  # (turned on in a home that runs)
+    await soon(h)
+    assert h.reader.is_on(A) and list(p.data["last"]) == [h.reg.async_get(B).id]
+    assert not await _started(h, {A: True, B: False}) and h.reader.is_on(A)
+
+
+async def test_resumed_it_is_on_after_a_start(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    await h.switch.pause(h.label)
+    assert h.board.pause.data["last"] == {}  # (what a pause turns off is its hold's to say)
+    await h.switch.resume(h.label)
+    [said] = await _started(h, {A: False, B: False})
+    assert h.reader.is_on(A) and h.reader.is_on(B) and said["why"] == "Turned on again: Porch off, Porch on"
+
+
+async def test_a_pause_and_a_function_left_come_first(hass, tmp_path):
+    h = await _left(hass, tmp_path, True)
+    h.reg.async_update_entity(B, labels=set())
+    await h.switch.pause(h.label)
+    said = await _started(h, {A: False, B: False})
+    assert not h.reader.is_on(A) and not h.reader.is_on(B) and not said, "paused, and in no function"
+    await h.switch.resume(h.label)
+    assert h.reader.is_on(A)
+
+
+async def test_one_parked_is_off_after_a_start(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    await h.switch.park(h.label, A, who=h.reader.who(A))
+    [said] = await _started(h, {A: True, B: True})
+    assert not h.reader.is_on(A) and h.reader.is_on(B) and said["label"] == h.label

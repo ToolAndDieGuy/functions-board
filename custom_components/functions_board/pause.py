@@ -1,6 +1,6 @@
 """(0.38.0rc11) Pause as facts and one reconciler.
 
-Three facts are kept (`.storage/functions_board.pause`), every automation named by its entity registry id, never
+Four facts are kept (`.storage/functions_board.pause`), every automation named by its entity registry id, never
 its entity id (a rename changes nothing here):
 
   holds   {label: {hold: {at, by}}}   who is pausing each function ("@person": a person)
@@ -8,6 +8,12 @@ its entity id (a rename changes nothing here):
                                              (None: not known yet, it was unavailable when the pause began); also
                                              a decision not carried out yet (unavailable)
   exempt  [registry id]                      turned on by hand while held: left on until the pause ends
+  last    {registry id: True | False}        (0.38.2) how the board left it: what a version or one of the board's choices
+                                             decided, or what the reconciler switched it to. Gone the moment anything
+                                             else has it otherwise. Read once, when Home Assistant has started: one that
+                                             came up otherwise is put back (`_after_start`), for Home Assistant's own
+                                             record can be 15 minutes old after a power cut, and `initial_state` in a
+                                             config is a start's, whatever was decided since.
 
 (rc18) One made again only in part is no fact here: it says so itself (unfinished.py), and stays off till it is finished
 or a person turns it on (then it is exempt).
@@ -85,7 +91,8 @@ def _clean(raw: Any) -> dict[str, Any]:
         if isinstance(k, str) and isinstance(v, dict)
     }
     exempt = [x for x in (raw.get("exempt") if isinstance(raw.get("exempt"), list) else []) if isinstance(x, str)]
-    return {"holds": holds, "wants": wants, "exempt": list(dict.fromkeys(exempt))}
+    last = {k: v for k, v in (raw.get("last") if isinstance(raw.get("last"), dict) else {}).items() if isinstance(k, str) and isinstance(v, bool)}
+    return {"holds": holds, "wants": wants, "exempt": list(dict.fromkeys(exempt)), "last": last}
 
 
 def loads_on(cfg: Any) -> bool | None:
@@ -137,6 +144,10 @@ class Pause:
         # each held automation found loaded on and turned off again
         self.seen: Any = lambda ctx, asker: None
         self.on_loaded: Any = lambda entry, labels: None
+        # (0.38.2) Home Assistant is starting, and what it came up as isn't looked at yet (_after_start); and told what
+        # was put back then: {function label: {registry id: on}}
+        self._starting = False
+        self.on_start: Any = lambda put: None
 
     # ---------- the store
 
@@ -167,7 +178,12 @@ class Pause:
         self._unsubs.append(self.hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state, event_filter=self._is_automation))
         self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry))
         self._unsubs.append(self.hass.bus.async_listen(lr.EVENT_LABEL_REGISTRY_UPDATED, self._on_label))
-        if self.hass.state is CoreState.running:
+        self._starting = self.hass.state is not CoreState.running
+        if not self._starting:
+            # (set up in a home that runs already: nobody listened till now, so one that is otherwise was switched since)
+            for rid in [r for r, on in self.data["last"].items() if (e := self._entry(r)) is None or (now := self.reader.is_on(e.entity_id)) is not None and now is not on]:
+                self.data["last"].pop(rid)
+            self._save()
             self.soon()
         else:
 
@@ -355,6 +371,7 @@ class Pause:
                 continue
             self._tries.pop(rid, None)
             self.data["wants"][rid] = {"on": bool(on)}
+            self.data["last"][rid] = bool(on)
             if not on and rid in self.data["exempt"]:
                 self.data["exempt"].remove(rid)
             out.append(rid)
@@ -365,8 +382,44 @@ class Pause:
         for eid in entity_ids:
             if (rid := self._rid(eid)) is not None:
                 self.data["wants"].pop(rid, None)
+                self.data["last"].pop(rid, None)
                 if rid in self.data["exempt"]:
                     self.data["exempt"].remove(rid)
+
+    def left_off(self, entity_id: str) -> None:
+        """(0.38.2) One parked, and off: it is off after a start too, until a person turns it on."""
+        if (rid := self._rid(entity_id)) is not None:
+            self.data["last"][rid] = False
+            self._save()
+
+    # ---------- after a start (0.38.2)
+
+    def _functions_of(self, entry: er.RegistryEntry) -> list[str]:
+        """The functions it is in, or parked from."""
+        parking = self.reader.parking()
+        return sorted({*(entry.labels & self.reader.functions_kept()), *(parking[x] for x in entry.labels if x in parking)})
+
+    def _after_start(self) -> dict[str, dict[str, bool]]:
+        """Home Assistant has started: each automation that came up otherwise than the board left it, with nobody having
+        switched it since, is wanted as it was left (reconcile carries it out). Not one a pause holds, or that a newer
+        decision waits for: the pause and that decision say what it should be. Nor one in no function any more.
+        → {function label: {registry id: on}}"""
+        self._starting = False
+        put: dict[str, dict[str, bool]] = {}
+        for rid, on in list(self.data["last"].items()):
+            if (e := self._entry(rid)) is None:
+                self.data["last"].pop(rid)
+                continue
+            now = self.reader.is_on(e.entity_id)
+            if e.disabled_by is not None or now is None or now is on or rid in self.data["wants"] or self.masked_by(e) or self.unfinished(e):
+                continue
+            if not (fns := self._functions_of(e)):
+                self.data["last"].pop(rid)
+                continue
+            self.data["wants"][rid] = {"on": on}
+            for f in fns:
+                put.setdefault(f, {})[rid] = on
+        return put
 
     # ---------- the plan and the reconciler
 
@@ -439,6 +492,8 @@ class Pause:
                 done = self.reader.is_on(r["entity_id"]) is want
                 if done:
                     self._tries.pop(r["id"], None)
+                    if self.want(r["id"]) is want and not r["masked_by"]:
+                        self.data["last"][r["id"]] = want  # (not what a pause turns off: its hold says that)
                 else:
                     t = self._tries.get(r["id"])
                     n = t["n"] + 1 if t is not None and t["on"] is want else 1
@@ -527,7 +582,11 @@ class Pause:
                 except Refused:
                     return
                 loaded, self._loaded = self._loaded, []
+                put = self._after_start() if self._starting else {}
                 res = await self.reconcile(None, None)
+                switched = {rid for x in (*res["on"], *res["off"]) if (rid := self._rid(x)) is not None}
+                if put := {f: ok for f, ons in put.items() if (ok := {rid: on for rid, on in ons.items() if rid in switched})}:
+                    self.on_start(put)
                 for rid in dict.fromkeys(loaded):
                     if (e := self._entry(rid)) is not None and e.entity_id in res["off"]:
                         self.on_loaded(e, self.masked_by(e))
@@ -552,6 +611,12 @@ class Pause:
         if os_ not in ("on", "off") or (os_ != ns and not own):
             self._tries.pop(e.id, None)  # (there again, or switched by someone: whatever wasn't done before is over)
         wants, exempt = self.data["wants"], self.data["exempt"]
+        # (0.38.2) not as the board left it any more, by whoever's hand: theirs is the newer decision. Not what Home
+        # Assistant loads as it starts (that is what is put right; that it ran before that is no switch: on, and still on),
+        # nor one a pause turns off again at once
+        if not own and self.data["last"].get(e.id, ns == "on") is not (ns == "on") and (os_ != ns if os_ in ("on", "off") else not (self._starting or self.masked_by(e))):
+            self.data["last"].pop(e.id)
+            self._save()
         if ns == "on" and not own and self.unfinished(e):
             if os_ != "off":
                 self.soon()  # (Home Assistant loaded it on: off again)
@@ -598,8 +663,9 @@ class Pause:
         have changed."""
         if event.data.get("action") == "remove" and str(event.data.get("entity_id", "")).startswith("automation."):
             # (one deleted: nothing is wanted of it, and a hand that turned it on is forgotten)
-            for rid in [r for r in {*self.data["wants"], *self.data["exempt"]} if self._entry(r) is None]:
+            for rid in [r for r in {*self.data["wants"], *self.data["exempt"], *self.data["last"]} if self._entry(r) is None]:
                 self._drop(rid)
+                self.data["last"].pop(rid, None)
             self._save()  # (rc19: at once, also when nothing is left to be done: a restart must not find it again)
         if self.data["holds"] or self.data["wants"]:
             self.soon()
@@ -944,6 +1010,7 @@ class Pause:
             "functions": {f: {"holds": list(hs)} for f, hs in self.data["holds"].items()},
             "wants": {"on": wants.count(True), "off": wants.count(False), "unknown": wants.count(None)},
             "exempt": len(self.data["exempt"]),
+            "last": len(self.data["last"]),
             "unfinished": len(self.reader.notes()),
         }
 

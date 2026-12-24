@@ -140,6 +140,7 @@ class Switch:
         self.pauses = Pause(hass, board, gateway, reader)
         self.pauses.seen = self._pause_seen
         self.pauses.on_loaded = self._loaded_on
+        self.pauses.on_start = self._put_right
 
     def start(self) -> None:
         """Listen while the integration is set up: a function renamed in Home Assistant (wherever: the board, the
@@ -337,6 +338,7 @@ class Switch:
         await self.gw.relabel("entity", entity_id, add={lid}, remove={label}, who=who)
         if entity_id.startswith("automation.") and self.reader.is_on(entity_id) is not False:
             await self.gw.action("automation", "turn_off", {"entity_id": entity_id}, context, who={entity_id: who})
+        self.pauses.left_off(entity_id)
 
     async def unpark(self, label: str, entity_id: str) -> None:
         """Put a parked piece back in its function (as it is: an automation stays off until it is turned on)."""
@@ -2192,6 +2194,13 @@ class Switch:
         """Home Assistant loaded an automation turned on while a pause holds it: turned off again, and said."""
         for label in labels:
             changes.said(self.hass, label, changes.PAUSED, count=1, why=f"{self.reader.name_of(entry.entity_id)} was loaded turned on while paused, and turned off again")
+
+    def _put_right(self, put: dict[str, dict[str, bool]]) -> None:
+        """(0.38.2) Automations that came up otherwise than they were left when Home Assistant started, put back: said."""
+        for label, ons in put.items():
+            names = {on: sorted(self.reader.name_of(e.entity_id) for rid, is_ in ons.items() if is_ is on and (e := self.pauses._entry(rid)) is not None) for on in (True, False)}  # noqa: SLF001
+            why = "; ".join(f"turned {'on' if on else 'off'} again: {', '.join(names[on])}" for on in (True, False) if names[on])
+            changes.said(self.hass, label, changes.PUT_RIGHT, count=len(ons), why=why[:1].upper() + why[1:])
 
     def _said_pause(self, label: str, was: bool, by: str, context: Context | None = None) -> None:
         """Paused when a function goes from no hold to one, resumed when from some to none: the one place it is said."""
