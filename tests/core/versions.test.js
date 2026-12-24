@@ -275,8 +275,9 @@ test('A piece set up in YAML stays as it is, and can be moved out by way of a ke
   const says = await board.review('With the YAML one');
   check('edited in the file since: the review says it stays as it is, and lists no change of it', /Set up in YAML and not as the version has it\. The board never edits YAML, so it stays as it is now: By hand/.test(says) && !/Run mode changed/.test(says), says);
   await board.moveOutOfYaml();
+  check('with no copy kept there is nothing to make it from: that step waits', !(await board.canMakeFromCopy()), await board.dialog());
   await board.keepCopy();
-  check('step one keeps a copy and changes nothing', (await home.kept()).length === 1 && home.isOn(Y), await board.dialog());
+  check('step one keeps a copy and changes nothing, and it can be made from that', (await home.kept()).length === 1 && home.isOn(Y) && (await board.canMakeFromCopy()), await board.dialog());
   // (out of the file and not made again yet, it isn't there to be read)
   page.allowFail = [/kept_restore/, /automation\/config/, /version_now/];
   await board.makeFromCopy();

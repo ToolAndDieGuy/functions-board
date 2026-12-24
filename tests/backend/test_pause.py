@@ -117,6 +117,30 @@ async def test_decisions_taken_back_one_after_another_each_know_their_own(hass, 
         assert h.reader.is_on(A) is on
 
 
+async def test_a_choice_can_be_undone_past_a_delete_that_was_undone(hass, tmp_path):
+    """(0.38.1) Turned on, deleted, and made again as it was by Undo: the Undo before it still knows the first as its own
+    (random sequences found it). One switched by hand since it was made again is that hand's."""
+    h = await _home(hass, tmp_path)
+    await h.gw.action("automation", "turn_off", {"entity_id": [A]})
+    await settle(hass)
+    for by_hand in (False, True):
+        op = (await h.switch.board_onoff(h.label, "all"))["op"]
+        await settle(hass)
+        kid = (await h.switch.delete_item(A, cause="item", label=h.label))["kept"]
+        await settle(hass)
+        assert (await h.switch.restore_kept(kid))["ok"]
+        await settle(hass)
+        assert h.reader.is_on(A)
+        if by_hand:
+            for service in ("turn_off", "turn_on"):
+                await hass.services.async_call("automation", service, {"entity_id": A}, blocking=True)
+            await settle(hass)
+        assert h.switch.board_onoff_check(op, "undo")["changed"] == ([A] if by_hand else [])
+        await h.switch.board_onoff_back(op, "undo")
+        await settle(hass)
+        assert h.reader.is_on(A) is by_hand
+
+
 async def test_a_pause_from_before_is_carried_over_once(hass, tmp_path):
     h = await _home(hass, tmp_path)
     p = h.board.pause

@@ -697,6 +697,12 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const py = fs.readdirSync(path.join(ROOT, 'tests', 'backend')).filter((f) => /^test_.*\.py$/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, 'tests', 'backend', f), 'utf8')).join('\n');
   const names = [...py.matchAll(/^\s*(?:async )?def (test_\w+)/gm)].map((m) => m[1]);
   const nobody = ms.filter((x) => x.suite === 'backend' && !names.some((n) => new RegExp(x.expect.replace(/\\?\[.*$/, '')).test(n))).map((x) => `${x.name}: ${x.expect}`);
+  // (0.38.1) ... and one of the browser's picks a test that is there (hostile: a part of its one test; layout's parts have made-up names)
+  const none = ms.filter((x) => /^(board|core)-(?!layout$)/.test(x.suite) && x.only).filter((x) => {
+    const [, dir, s] = x.suite.match(/^(\w+)-(.*)$/), src = fs.readFileSync(path.join(ROOT, 'tests', dir, s + '.test.js'), 'utf8').replace(/\\'/g, "'"), re = new RegExp(x.only, 'i');
+    return !(s === 'hostile' ? re.test(src) : [...src.matchAll(/^\s*(?:for \(.*\) )?test\((['`])(.*?)\1, async/gm)].some((t) => re.test(t[2])));
+  }).map((x) => `${x.name}: ${x.only}`);
+  check('every mutant of the board\'s suites picks a test that is there', none.length === 0, none);
   check('every mutant of the backend names a test that is there', names.length > 500 && nobody.length === 0, nobody);
 }
 
