@@ -32,7 +32,7 @@ import os
 import random
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
-from homeassistant.core import CoreState, callback
+from homeassistant.core import Context, CoreState, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.entity_component import DATA_INSTANCES
@@ -605,6 +605,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             left = {e.unique_id: on for rid, on in p.data["last"].items() if (e := p._entry(rid)) is not None and any(e.unique_id in m.members[g] for g in "PE") or e is not None and e.labels & set(home_of.values())}
             for x, on in came.items():
                 ent = hass.data[DATA_INSTANCES]["automation"].get_entity(h.eid(x))
+                ent.async_set_context(Context())  # (one loaded anew has none of what switched it before)
                 ent._attr_available = False
                 ent.async_write_ha_state()
                 await (ent.async_turn_on() if on else ent.async_turn_off())

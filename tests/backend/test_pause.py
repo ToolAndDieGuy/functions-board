@@ -5,7 +5,7 @@ The orders of steps are test_pause_model.py's."""
 from __future__ import annotations
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
-from homeassistant.core import CoreState, callback
+from homeassistant.core import Context, CoreState, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er, label_registry as lr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -462,6 +462,7 @@ async def _started(h, came: dict[str, bool], during=None) -> list[dict]:
     p.start()
     for eid, on in came.items():
         ent = h.hass.data[DATA_INSTANCES]["automation"].get_entity(eid)
+        ent.async_set_context(Context())  # (one loaded anew has none of what switched it before)
         ent._attr_available = False
         ent.async_write_ha_state()
         await (ent.async_turn_on() if on else ent.async_turn_off())
@@ -499,6 +500,17 @@ async def test_what_came_up_otherwise_is_put_right_and_said(hass, tmp_path):
     assert [(c["label"], c["count"], c["why"]) for c in said] == [(h.label, 1, "Turned off again: Porch on")]
     assert not await _started(h, {A: False, B: False})  # nothing to put right, nothing said
     assert h.board.pause.data["wants"] == {}
+
+
+async def test_a_version_that_had_nothing_to_switch_still_says_how_it_is_left(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    await _by_hand(hass, A)
+    await hass.services.async_call("automation", "turn_off", {"entity_id": A}, blocking=True)
+    vid = (await h.switch.save(h.label, "It"))["id"]
+    assert h.board.pause.data["last"] == {}  # (switched by hand, and saved: nothing of the board set it)
+    await _call(hass, "functions_board", "make_version_active", {"function": h.label, "version": vid}, response=True)
+    await _started(h, {A: True, B: True})
+    assert not h.reader.is_on(A) and h.reader.is_on(B)
 
 
 async def test_it_ran_before_it_was_put_right(hass, tmp_path):

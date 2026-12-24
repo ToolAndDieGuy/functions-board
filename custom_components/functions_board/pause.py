@@ -401,8 +401,8 @@ class Pause:
 
     def _after_start(self) -> dict[str, dict[str, bool]]:
         """Home Assistant has started: each automation that came up otherwise than the board left it, with nobody having
-        switched it since, is wanted as it was left (reconcile carries it out). Not one a pause holds, or that a newer
-        decision waits for: the pause and that decision say what it should be. Nor one in no function any more.
+        switched it since, is wanted as it was left: reconcile carries it out, or keeps it for when no pause holds it (what
+        is wanted already is the same: every decision is both). Not one in no function any more.
         → {function label: {registry id: on}}"""
         self._starting = False
         put: dict[str, dict[str, bool]] = {}
@@ -411,7 +411,7 @@ class Pause:
                 self.data["last"].pop(rid)
                 continue
             now = self.reader.is_on(e.entity_id)
-            if e.disabled_by is not None or now is None or now is on or rid in self.data["wants"] or self.masked_by(e) or self.unfinished(e):
+            if e.disabled_by is not None or now is None or now is on or self.unfinished(e):
                 continue
             if not (fns := self._functions_of(e)):
                 self.data["last"].pop(rid)

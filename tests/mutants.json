@@ -18072,7 +18072,7 @@
   "find": "            self.data[\"last\"][rid] = bool(on)\n",
   "replace": "",
   "suite": "backend",
-  "expect": "test_what_came_up_otherwise_is_put_right_and_said"
+  "expect": "test_a_version_that_had_nothing_to_switch_still_says_how_it_is_left"
  },
  {
   "name": "after a start: a resume isn't kept (0.38.2)",
@@ -18116,10 +18116,10 @@
   "expect": "test_what_came_up_otherwise_is_put_right_and_said"
  },
  {
-  "name": "after a start: a pause's automations are switched and said (0.38.2)",
+  "name": "after a start: what a pause still holds off is said as put right (0.38.2)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "or rid in self.data[\"wants\"] or self.masked_by(e) or self.unfinished(e):",
-  "replace": "or self.unfinished(e):",
+  "find": "for rid, on in ons.items() if rid in switched})}:",
+  "replace": "for rid, on in ons.items()})}:",
   "suite": "backend",
   "expect": "test_a_pause_and_a_function_left_come_first"
  },
