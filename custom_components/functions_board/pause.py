@@ -118,6 +118,8 @@ class Pause:
         # (0.38.1) every mark is used once, and the one before the last decision is kept a moment for the Undo's record
         self._marks = itertools.count(1)
         self._prior: dict[str, int] = {}
+        # (0.38.1) registry id → (the mark it had when it was deleted, the one its deletion gave it)
+        self._lost: dict[str, tuple[int, int]] = {}
         # the contexts of the reconciler's own switches (the listener tells them from a person's)
         self._own: deque[str] = deque(maxlen=400)
         self._ops: dict[str, dict[str, Any]] = {}
@@ -155,6 +157,7 @@ class Pause:
         self._kept = json.dumps(self.data, sort_keys=True)
         self._gen.clear()
         self._prior.clear()
+        self._lost.clear()
         self._ops.clear()
         self._tries.clear()
 
@@ -336,6 +339,14 @@ class Pause:
         self._prior[rid] = self._gen.get(rid, 0)
         self._gen[rid] = next(self._marks)
         return self._gen[rid]
+
+    def as_deleted(self, rid: str, mark: int) -> None:
+        """(0.38.1) One made again from the copy kept as it was deleted, and on or off as it was (mark: the decision that
+        put it so): it is as it was, so its mark is too, and an Undo of what was done before the deletion still knows it
+        as its own. Decided by anyone else since, it keeps the newer mark."""
+        was, at = self._lost.pop(rid, (0, None))
+        if at is not None and self._gen.get(rid) == mark and self._prior.get(rid) == at:
+            self._gen[rid] = was
 
     def take(self, label: str, hold: str | None, by: str = "", token: str | None = None) -> str:
         """Add a hold (its own token each time it is taken; one held already keeps its own). Its token. token (0.38.1):
@@ -615,7 +626,8 @@ class Pause:
             # (rc16: whatever was decided of it before, wanted still or done long since)
             for rid in [r for r in {*self.data["wants"], *self.data["exempt"], *self._gen} if self._entry(r) is None]:
                 self._drop(rid)
-                self._mark(rid)
+                was = self._gen.get(rid, 0)
+                self._lost[rid] = (was, self._mark(rid))
             self._save()  # (rc19: at once, also when nothing is left to be done: a restart must not find it again)
         if self.data["holds"] or self.data["wants"]:
             self.soon()

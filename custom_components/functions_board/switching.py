@@ -1920,6 +1920,8 @@ class Switch:
                         held_off = now_id in dec["waits"]
                         if now_id in dec["failed"]:
                             raise Refused("failed", dec["why"] or f"It isn't {'on' if want_on else 'off'}")
+                        for rid, mark in dec["decided"].items():
+                            self.pauses.as_deleted(rid, mark)
                 except Refused as err:
                     if err.code in engine.FATAL:
                         raise

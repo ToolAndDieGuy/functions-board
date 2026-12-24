@@ -11014,7 +11014,7 @@
   "replace": "    _liveOf(k, it) {\n      if (this._hass.states[k] || this._entMap.has(k)) return k;\n      const r = this._identOf(k, it);",
   "suite": "core-pause",
   "only": "Which automations a version has on goes by wh",
-  "expect": "ran to the end"
+  "expect": "putting them as the version has them isn't offered"
  },
  {
   "name": "put back: a config only named for a label's new id isn't said as that (0.37.1, N07)",
@@ -14106,7 +14106,7 @@
   "replace": "disabled: y.busy }))",
   "suite": "core-versions",
   "only": "A piece set up in YAML stays as it is, and ca",
-  "expect": "nothing went wrong on the page or in Home Assistant's log"
+  "expect": "with no copy kept there is nothing to make it from"
  },
  {
   "name": "parked: still in the YAML file isn't said (0.38.0)",
@@ -14124,7 +14124,7 @@
   "replace": "if (r && r.ok) y.done = false;",
   "suite": "core-versions",
   "only": "A piece set up in YAML stays as it is, and ca",
-  "expect": "nothing went wrong on the page or in Home Assistant's log"
+  "expect": "and that is said"
  },
  {
   "name": "functions: deleting a function says nothing of what is parked for it (0.38.0)",
@@ -17967,5 +17967,21 @@
   "suite": "board-functions",
   "only": "put back while the board reads it",
   "expect": "it was asked for while it was gone"
+ },
+ {
+  "name": "pause: one made again by Undo is a new decision, so the Undo before it is refused (0.38.1)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            self._gen[rid] = was\n",
+  "replace": "            pass\n",
+  "suite": "backend",
+  "expect": "test_a_choice_can_be_undone_past_a_delete_that_was_undone"
+ },
+ {
+  "name": "rules: a mutant picks a test nobody has (0.38.1)",
+  "file": "tests/board/home.test.js",
+  "find": "0.38.0 a function\\'s areas: given in Edit",
+  "replace": "0.38.0 the areas: given in Edit",
+  "suite": "static",
+  "expect": "every mutant of the board's suites picks"
  }
 ]

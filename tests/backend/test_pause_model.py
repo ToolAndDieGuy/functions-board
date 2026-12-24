@@ -60,7 +60,8 @@ class Model:
         self.want = {A: True, B: True, C: True}
         self.holds: dict[str, dict[str, int]] = {"P": {}, "E": {}}
         self.by_hand: set[str] = set()
-        self.decided = {A: 0, B: 0, C: 0}  # how many times each one's on/off was decided
+        self.marks = 0
+        self.decided = {A: 0, B: 0, C: 0}  # each one's last decision: a mark of its own, used once
         self.cfg = {A: "plain", B: "plain", C: "plain"}
         self.takes = 0
         self.ops: list[dict] = []
@@ -98,9 +99,13 @@ class Model:
         self.by_hand -= self.members[f]
         self.free -= self.members[f]
 
+    def mark(self, m: str) -> None:
+        self.marks += 1
+        self.decided[m] = self.marks
+
     def decide(self, m: str, on: bool) -> None:
         self.want[m] = on
-        self.decided[m] += 1
+        self.mark(m)
         if not on:
             self.by_hand.discard(m)
             self.free.discard(m)
@@ -116,14 +121,14 @@ class Model:
             released = list(self.holds[f].items())
             self.holds[f] = {}
             for m, on in ons.items():
-                before = self.want[m]
+                before, was = self.want[m], self.decided[m]
                 if on and self.off_till_done(m):
                     if self.masked(m):
                         continue  # (another function's pause holds it: nothing is decided of it)
                     self.free.add(m)
                 self.decide(m, on)
                 if before != on:
-                    decided.append((m, before, on, self.decided[m]))
+                    decided.append((m, before, on, self.decided[m], was))
         self.ops.append({"f": f, "took": took, "released": released, "decided": decided, "undone": False})
 
     def back(self, op: dict) -> None:
@@ -131,12 +136,16 @@ class Model:
         let_go = [(h, n) for h, n in op["took"] if self.holds[f].get(h) == n]
         for h, _n in let_go:
             del self.holds[f][h]
-        taken = [(h, self.take(f, h)) for h, _n in op["released"] if h not in self.holds[f]]
+        # (0.38.1) what is taken back is as it was, the taking of a hold and the mark of a decision too: a choice made
+        # before still knows them as its own
+        taken = [(h, n) for h, n in op["released"] if h not in self.holds[f]]
+        self.holds[f].update(taken)
         done = []
-        for m, before, after, n in op["decided"]:
+        for m, before, after, n, was in op["decided"]:
             if self.decided[m] == n and m in self.members[f]:
                 self.decide(m, before)
-                done.append((m, after, before, self.decided[m]))
+                self.decided[m] = was
+                done.append((m, after, before, was, n))
         op.update(took=taken, released=let_go, decided=done, undone=not op["undone"])
 
 
@@ -237,7 +246,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
     async def delete(x: str) -> dict:
         """One deleted, its copy kept: what it takes to bring it back."""
         m.by_hand.discard(x)
-        gone = {"x": x, "part": m.part.get(x)}
+        gone = {"x": x, "part": m.part.get(x), "mark": m.decided[x]}
         m.whole(x)
         kid = (await h.switch.delete_item(h.eid(x), cause="item", label=fn))["kept"]
         await settle(hass)
@@ -302,7 +311,9 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
         assert (await h.gw.config_stored("automation", x)).get("initial_state") == {"loads": True, "part": False}.get(m.cfg[x]), f"seed {seed}: {trail}"
         if gone["part"] is not None:
             m.part[x] = gone["part"]  # (a copy of one not finished: so is what is made from it)
-        m.decided[x] += 1
+            m.mark(x)
+        else:
+            m.decided[x] = gone["mark"]  # (0.38.1: as it was deleted, so whatever was decided of it before still stands)
 
     async def said_and_done(f: str, v: dict, only: bool, fails: bool = False) -> str:
         """A version made active by the action, its dry run first: "refused", or what waited."""
@@ -372,11 +383,11 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                 elif len(saves) == 2:
                     trail.append("(only in part)")
                     m.part[x], m.cfg[x] = set(), "part"
-                    m.decided[x] += 1
+                    m.mark(x)
                 else:
                     m.cfg[x] = has
                     m.want[x] = bool(held) or on or has == "loads"
-                    m.decided[x] += 1
+                    m.mark(x)
                     loaded = {x}
         elif kind == "putback":
             x = some({B, C} - away)
@@ -511,7 +522,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
                             m.cfg[x] = "part"
                             if gone and gone["x"] == x:
                                 m.part[x] = {f}
-                                m.decided[x] += 1
+                                m.mark(x)
                     for x, on in v["ons"].items():
                         if x in m.members[f] and not (whole and x == (out or part)) and not (on and m.off_till_done(x)):
                             m.decide(x, on)
@@ -532,7 +543,7 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
             on = rnd.random() < 0.6
             trail.append(f"{x} turned {'on' if on else 'off'} by hand")
             if on != m.on(x):
-                m.decided[x] += 1
+                m.mark(x)
                 m.want[x] = on
                 if on and x in m.part:
                     m.free.add(x)

@@ -118,6 +118,7 @@ class Board {
   // a piece set up in YAML: the three steps out of it, offered in a review
   async moveOutOfYaml() { await this._click('.modal [data-act="yaml-move"]'); }
   async keepCopy() { await this._click('.modal [data-act="yaml-copy"]'); }
+  canMakeFromCopy() { return this.$('.modal [data-act="yaml-make"]').isEnabled(); }
   async makeFromCopy() { await this._click('.modal [data-act="yaml-make"]'); }
   // how tall a list to choose from is, in a dialog long enough to scroll
   async listHeight() { const x = this.$('.modal .vaddlist'); return (await x.count()) ? (await x.boundingBox()).height : -1; }
