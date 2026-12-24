@@ -26,7 +26,7 @@ class Board {
   canUndo() { return this.$('[data-act="undo"]').first().isEnabled(); }
 
   // ---- the toolbar's Pause, Resume and the choices between
-  async button() { const b = this.$('.tools [data-act="pause"]'); return { text: (await b.innerText()).trim(), title: await b.getAttribute('title'), menu: (await b.getAttribute('aria-haspopup')) === 'menu' }; }
+  async button() { const b = this.$('.tools [data-act="pause"]'); if (!(await b.isVisible())) return { text: '', title: '', menu: false }; return { text: (await b.innerText()).trim(), title: await b.getAttribute('title'), menu: (await b.getAttribute('aria-haspopup')) === 'menu' }; }
   async _twice() { const b = this.$('.tools [data-act="pause"]'); await b.click(); await this.$('.tools [data-act="pause"][data-confirm]').waitFor(); const asks = (await b.innerText()).trim(); await this._done(b.click()); return asks; }
   pause() { return this._twice(); }
   resume() { return this._twice(); }

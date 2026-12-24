@@ -19,13 +19,15 @@ test('What was changed, deleted and added since is said, and only what is ticked
   check('changed since: ticked, saying so', row(rows, /Renamed since|left open/).on && /changed since/.test(row(rows, /Renamed since|left open/).says), rows);
   check('gone since: ticked, to make again', row(rows, /start open timer/).on && /gone since/.test(row(rows, /start open timer/).says), rows);
   check('added since: not ticked, and that ticking it deletes it', row(rows, /Added since/).on === false && /delete it/.test(row(rows, /Added since/).says), rows);
-  const n = (await board.goTo('Home'), (await board.snapshots()).length);
+  // (how many there are says nothing: the one of opening the board can come late, and is kept beside it)
+  const first = async () => (await board.snapshots()).filter((s) => /Before putting a snapshot back/.test(s.says)).length;
+  const n = (await board.goTo('Home'), await first());
   await board.reviewSnapshot('Before');
   await board.putItBack();
   let now = await home.picture();
   const kept = now.configs['automation.added_since'];
   check('put back: what was ticked is as it was, and what was added is still there', now.configs[LEFT].alias === 'Garage: left open' && !!now.configs[START] && same(now.entities[CLOSE], was.entities[CLOSE]) && !!kept, diff(was, now));
-  check('... and a snapshot of how things were was taken first', (await board.snapshots()).length === n + 1);
+  check('... and a snapshot of how things were was taken first', n === 0 && (await first()) === 1);
   await board.reviewSnapshot('Before');
   await board.tickStep('Added since'); await board.putItBack();
   now = await home.picture();
