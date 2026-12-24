@@ -13,6 +13,7 @@ import pytest
 from custom_components.functions_board import changes, pause, switching
 from custom_components.functions_board.gateway import Refused
 from custom_components.functions_board.pause import PERSON, _clean, loads_on
+from custom_components.functions_board.unfinished import marked
 
 from fb_home import edit_auto, soon, waiting
 from test_blueprints import settle
@@ -139,6 +140,24 @@ async def test_a_choice_can_be_undone_past_a_delete_that_was_undone(hass, tmp_pa
         await h.switch.board_onoff_back(op, "undo")
         await settle(hass)
         assert h.reader.is_on(A) is by_hand
+
+
+async def test_one_not_finished_turned_off_in_a_pause_leaves_nothing_wanted(hass, tmp_path):
+    """(0.38.1) Turned on by hand while its function is paused, then off: nothing is wanted of it till it is finished
+    (random sequences found an "off" left there)."""
+    h = await _home(hass, tmp_path)
+    p, rid = h.board.pause, h.reg.async_get(A).id
+    cfg = await h.gw.config_stored("automation", h.reg.async_get(A).unique_id)
+    await h.gw.action("automation", "turn_off", {"entity_id": [A]})
+    await h.gw._view_call("automation", "POST", str(cfg["id"]), marked(cfg, None, []))
+    await settle(hass)
+    await h.switch.pause(h.label)
+    await soon(h)
+    for on in (True, False):
+        await hass.services.async_call("automation", "turn_on" if on else "turn_off", {"entity_id": A}, blocking=True)
+        await settle(hass)
+        assert h.reader.is_on(A) is on and p.data["exempt"] == ([rid] if on else [])
+    assert p.unfinished(h.reg.async_get(A)) and rid not in p.data["wants"]
 
 
 async def test_a_pause_from_before_is_carried_over_once(hass, tmp_path):

@@ -604,7 +604,10 @@ class Pause:
                 self.soon()
             elif ns == "off" and os_ == "on" and not own and e.id in exempt:
                 exempt.remove(e.id)
-                wants[e.id] = {"on": False}
+                if self.unfinished(e):
+                    wants.pop(e.id, None)  # (0.38.1: whatever finishes it decides; nothing is wanted of it till then)
+                else:
+                    wants[e.id] = {"on": False}
                 self._save()
             elif e.id not in wants or self.want(e.id) is None:
                 self.soon()

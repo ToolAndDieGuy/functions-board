@@ -15772,8 +15772,8 @@
  {
   "name": "rc11 pause: one turned off by hand again comes back at the end (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "                exempt.remove(e.id)\n                wants[e.id] = {\"on\": False}",
-  "replace": "                exempt.remove(e.id)",
+  "find": "                else:\n                    wants[e.id] = {\"on\": False}\n                self._save()",
+  "replace": "                self._save()",
   "suite": "backend",
   "expect": "test_turned_on_and_off_again_by_hand_it_stays_off"
  },
@@ -17983,5 +17983,13 @@
   "replace": "0.38.0 the areas: given in Edit",
   "suite": "static",
   "expect": "every mutant of the board's suites picks"
+ },
+ {
+  "name": "pause: one not finished and turned off by hand is wanted off (0.38.1)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                if self.unfinished(e):\n                    wants.pop(e.id, None)",
+  "replace": "                if False:\n                    wants.pop(e.id, None)",
+  "suite": "backend",
+  "expect": "test_one_not_finished_turned_off_in_a_pause_leaves_nothing_wanted"
  }
 ]
