@@ -17813,9 +17813,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      this._verOnFollow();\n    }\n    async _onShared",
   "replace": "    }\n    async _onShared",
-  "suite": "core-versions",
-  "only": "Save, Save as copy and Make active: a version",
-  "expect": "only the layout changed: said so, and Save is there"
+  "suite": "board-versions",
+  "only": "A layout saved with the list open",
+  "expect": "the open list read again after it"
  },
  {
   "name": "parked: one turned on while the list is open isn't marked (0.38.1)",
