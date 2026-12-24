@@ -50,6 +50,50 @@ test('0.18.3 phone Pause confirm stays visible; saved version allows Layout (Arr
   await ctx.close();
 });
 
+// 0.38.1 what may be done on a version's tab is a list of names; those renamed in 0.37 had fallen out of it
+test('0.38.1 a version\'s tab: Sandbox, Versions, the list, a panel\'s tabs and Home work on it; History says why not', async ({ browser, fake }) => {
+  const { ctx, page, saveVer } = await verSetup(browser, fake);
+  await saveVer('Winter');
+  const open = async () => {
+    if (!(await el(page, (b) => b._lensOf() === 'versions'))) await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+    await fbq(page, '.drawer [data-act="ver-open"]').first().click();
+    return until(() => el(page, (b) => (b._ver && b._model && !!b._$.vtabs.querySelector('.vban')) || null), 8000);
+  };
+  await open();
+  const refused = () => el(page, (b) => { const t = b._$.toast, r = !t.hidden && /saved version/.test(t.textContent); t.hidden = true; return r; });
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  check('the Versions button closes its panel', await el(page, (b) => b._lensOf()) === 'now' && !(await refused()));
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  check('History: what the home did is on the Now tab, and it says so', await toastSaid(page, /History shows what your home did/) && await el(page, (b) => b._lensOf()) === 'now');
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  await fbq(page, '.outline [data-act="ol-row"][data-key="automation.garage_left_open"]').click();
+  await fbq(page, '.drawer .itabs').waitFor({ timeout: 8000 });
+  const tabs = await fbq(page, '.drawer .itabs [data-act="insp-tab"]').allTextContents();
+  await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="uses"]').click();
+  const uses = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'impact') || null), 8000).catch(() => null);
+  check('the list and a box\'s panel: a row opens it, its tabs work, and it has no History', !!uses && tabs.length === 3 && !tabs.some((t) => /History/.test(t)) && !(await refused()), { uses, tabs });
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click();
+  await el(page, (b) => { b._data.ui.sbxIntro = false; });
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+  const sbx = await until(() => el(page, (b) => (b._sbxOn() && !!b._ver && b._$.drawer.querySelector('.dtitle').textContent) || null), 10000).catch(() => null);
+  check('the Sandbox button opens the sandbox on the version, as Try in sandbox does', !!sbx && !(await refused()), sbx);
+
+  // a page is about the home as it is: the tab is left for it, and is there to go back to
+  const nav = await fbq(page, '.lnav [data-act]').evaluateAll((l) => l.map((x) => x.dataset.act)), bad = [];
+  for (const act of [...new Set(nav)]) {
+    if (!(await el(page, (b) => !!b._ver))) { if (await el(page, (b) => !!b._page)) await openFn(page, /garage/i); await fbq(page, '.vtabs .vtab [data-act="vtab"]').first().click(); await until(() => el(page, (b) => !!b._ver || null), 8000); }
+    await fbq(page, `.lnav [data-act="${act}"]`).first().click();
+    const on = await until(() => el(page, (b) => (b._page && !b._ver && !b._$.board.classList.contains('vview')) || null), 5000).catch(() => null);
+    if (!on || await refused()) bad.push(act);
+  }
+  check('Home and every page in the left column open from it', nav.length >= 6 && nav.includes('go-home') && bad.length === 0, { nav, bad });
+  await openFn(page, /garage/i);
+  const back = await until(() => el(page, (b) => (!b._ver && b._model && b._$.vtabs.querySelectorAll('.vtab').length === 2) || null), 8000).catch(() => null);
+  check('back on the function: what is there now, with the version\'s tab beside it', !!back && !/version=/.test(page.url()), [back, page.url()]);
+  check('... with no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 // 0.22.0 an error shown in words: when Versions can't read a function's versions, its list says why (0.22.0's first
 // change turned esc((…) || e) into a call to nothing, so the error threw instead of showing)
 test('0.22.0 Versions: an error reading the list is shown in words', async ({ browser }) => {

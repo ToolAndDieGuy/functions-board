@@ -2035,8 +2035,8 @@
  {
   "name": "versions: the open drawer doesn't follow a change",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "    _verRefresh() { if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); }",
-  "replace": "    _verRefresh() { }",
+  "find": "_verRefresh() { this._verStandSoon(); if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); }",
+  "replace": "_verRefresh() { this._verStandSoon(); }",
   "suite": "core-versions",
   "only": "Save, Save as copy and Make active: a version",
   "expect": "a change made in Home Assistant shows in the open list: Unsaved changes first, o"
@@ -3051,7 +3051,7 @@
  {
   "name": "versions: saved version blocks Layout menu and phone HA menu (0.18.3)",
   "file": "custom_components/functions_board/frontend/lib/constants.js",
-  "find": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|mode-info|legend|layout-menu|",
+  "find": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|legend|layout-menu|",
   "replace": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|legend|",
   "suite": "board-versions",
   "only": "0.18.3",
@@ -4404,8 +4404,8 @@
  {
   "name": "panel: no Tune tab on an automation (0.24.0, 0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "_inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !!this._hass.states[n.key] }); },",
-  "replace": "_inspTabsOf(n) { return inspTabs(n, { tune: false, state: !!this._hass.states[n.key] }); },",
+  "find": "_inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !this._ver && !!this._hass.states[n.key] }); },",
+  "replace": "_inspTabsOf(n) { return inspTabs(n, { tune: false, state: !this._ver && !!this._hass.states[n.key] }); },",
   "suite": "board-edit",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "a box's actions are the panel's"
@@ -7975,7 +7975,7 @@
  {
   "name": "panel: every box has every tab (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "_inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !!this._hass.states[n.key] }); },",
+  "find": "_inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !this._ver && !!this._hass.states[n.key] }); },",
   "replace": "_inspTabsOf(n) { return inspTabs(n, { tune: true, state: true }); },",
   "suite": "board-panel",
   "only": "0.37.0 The panel: a box",
@@ -17991,5 +17991,85 @@
   "replace": "                if False:\n                    wants.pop(e.id, None)",
   "suite": "backend",
   "expect": "test_one_not_finished_turned_off_in_a_pause_leaves_nothing_wanted"
+ },
+ {
+  "name": "a version's tab: the Sandbox button is refused (0.38.1)",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "hl-.+|lens|sbx-.+",
+  "replace": "hl-.+|sandbox|sbx-.+",
+  "suite": "board-versions",
+  "only": "0.38.1 a version",
+  "expect": "Sandbox button opens|Versions button closes|ran to the end"
+ },
+ {
+  "name": "a version's tab: a name no button has is let through (0.38.1)",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "hl-.+|lens|sbx-.+",
+  "replace": "hl-.+|lens|sandbox|sbx-.+",
+  "suite": "static",
+  "expect": "every action a version's tab lets through"
+ },
+ {
+  "name": "a version's tab: still there under a page (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._verLeave(!!opt.fromRoute);\n",
+  "replace": "",
+  "suite": "board-versions",
+  "only": "0.38.1 a version",
+  "expect": "Home and every page"
+ },
+ {
+  "name": "a version's tab: History opens on it (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (this._ver) this._toast(T('ver_no_history')); else this._openDebug();",
+  "replace": "this._openDebug();",
+  "suite": "board-versions",
+  "only": "0.38.1 a version",
+  "expect": "History: what the home did"
+ },
+ {
+  "name": "a version's tab: a box's panel has History (0.38.1)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "state: !this._ver && !!this._hass",
+  "replace": "state: !!this._hass",
+  "suite": "board-versions",
+  "only": "0.38.1 a version",
+  "expect": "it has no History"
+ },
+ {
+  "name": "a version's tab: never says active (0.38.1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "active: !!now && now.active === id",
+  "replace": "active: false",
+  "suite": "core-versions",
+  "only": "A version's tab says whether",
+  "expect": "nothing changed since: it is active"
+ },
+ {
+  "name": "a version's tab: doesn't follow a change (0.38.1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "    _verStandSoon() {\n      const V = this._ver;",
+  "replace": "    _verStandSoon() {\n      const V = null;",
+  "suite": "core-versions",
+  "only": "A version's tab says whether",
+  "expect": "changed somewhere else, with only the tab open"
+ },
+ {
+  "name": "deleting: what is gone is set up in YAML (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (!reg && (known || !st)) return",
+  "replace": "      if (false) return",
+  "suite": "core-delete",
+  "only": "gone already",
+  "expect": "deleted somewhere else while"
+ },
+ {
+  "name": "deleting: what couldn't be read is gone (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (!isNotFound(e)) unread = e;",
+  "replace": "",
+  "suite": "core-delete",
+  "only": "gone already",
+  "expect": "one that couldn't be read is neither"
  }
 ]

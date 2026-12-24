@@ -36,6 +36,25 @@ test('An item is deleted as it was reviewed, and Undo makes the same one again',
   check('Redo anyway deletes that one where it is now, never what has its old entity id', !!now.entities[LEFT] && !now.entities[LEFT + '_moved'], Object.keys(now.entities));
 });
 
+test('Deleting what is gone already says it is gone, not that it is set up in YAML', async ({ start }) => {
+  const { home, page, board } = await start(garage());
+  await board.open('Garage');
+  const slow = home.slow('config/entity_registry/get');
+  await board.deleteItem(LEFT);
+  await home.erase(LEFT);
+  await slow.go();
+  let says = await board.dialog();
+  check('deleted somewhere else while the dialog was being made: said', /it isn't there any more/.test(says) && !/YAML/.test(says), says);
+  await board.close();
+
+  page.allowFail = [/config\/entity_registry\/get/];
+  const bad = home.slow('config/entity_registry/get', 'Not now');
+  await board.deleteItem(START);
+  await bad.go();
+  says = await board.dialog();
+  check('one that couldn\'t be read is neither gone nor in YAML: said, to try again', /couldn't be read \(Not now\)/.test(says) && !/YAML|isn't there/.test(says) && !!(await home.stored(START)), says);
+});
+
 test('An item made again without all of its settings says so, and its copy stays kept', async ({ start }) => {
   const { home, page, board } = await start(garage());
   await board.open('Garage');

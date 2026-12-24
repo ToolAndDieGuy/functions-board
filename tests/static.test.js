@@ -584,6 +584,10 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     ...[...cls.matchAll(/\bact: '([a-z0-9-]+)'/g)].map((m) => m[1]),
     ...[...cls.matchAll(/\['([a-z][a-z0-9-]*)', [^\]\n]*?'mdi:/g)].map((m) => m[1]),
   ]);
+  // (0.38.1) what a version's tab lets through is a list of names: one renamed fell out of it, and Sandbox, History, Home
+  // and the panel's tabs all said "switch to the Now tab" from 0.37 on
+  const okActs = readFront('lib/constants.js').match(/VER_OK_ACTS = \/\^\((.*)\)\$\/;/)[1].split('|'), nobody = okActs.filter((x) => !handled.some((h) => new RegExp(`^(${x})$`).test(h)));
+  check('every action a version\'s tab lets through is one a button has', okActs.length > 20 && nobody.length === 0, nobody);
   const twice = handled.filter((h, i) => handled.indexOf(h) !== i);
   check('no action is in two tables', twice.length === 0, twice);
   const unhandled = [...named].filter((n) => !handled.includes(n));

@@ -1,9 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.38.1 (2026-12-24)
 
 ### Fixed
 
+- **A version's tab does what its buttons say.** **Sandbox** in the toolbar opens the sandbox on that version; it said to
+  switch to the Now tab, though **Try in sandbox** beside it worked. So did **Versions**, **Board | List**, the tabs of a
+  box's panel, the sandbox's step buttons, and Home and the other pages. A page goes back to what's there now.
+- The banner of a version's tab says **active**, with **Make active** off, when the version is what's there now, and
+  follows a change. It always said "not active".
+- Deleting something that is already gone says it's gone. It said "defined in YAML without an id". One that couldn't be
+  read says that too.
 - With **Versions** open, a change to the layout alone (a box moved, top to bottom) shows at once as unsaved changes, with
   **Save**. The list said "active", with Save off, until it was opened again.
 - A parked automation someone turns on is marked at once in an open **Problems** list or on Home health. It was marked only

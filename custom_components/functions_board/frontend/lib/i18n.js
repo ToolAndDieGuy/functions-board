@@ -1,4 +1,4 @@
-export const VERSION = '0.38.0';
+export const VERSION = '0.38.1';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -859,6 +859,7 @@ export const STR = {
     ver_added_other: 'Taken out of the function (they lose its label, nothing else changes): {list}',
     ver_auto: 'saved on the way',
     ver_banner: 'Saved version "{name}" ({when}): not active. Nothing on this tab changes your home, and moving boxes here isn\'t saved.',
+    ver_banner_on: 'Saved version "{name}" ({when}): active, it\'s what\'s there now. Nothing on this tab changes your home, and moving boxes here isn\'t saved.',
     ver_button: 'Versions',
     ver_button_t: 'Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active',
     ver_changed_t: 'Its config is different now',
@@ -920,6 +921,7 @@ export const STR = {
     ver_reading: 'Reading the saved versions…',
     ver_promise: 'Versions: saving one has the integration read the function inside Home Assistant and keep a copy in .storage/functions_board.versions. Saving, opening and trying a version in the sandbox change nothing.',
     ver_promise_full: 'Making a version active has the integration write its automations\', scripts\' and scenes\' configs and its helpers\' settings back through Home Assistant\'s own config code (automations.yaml, scripts.yaml and scenes.yaml are rewritten), set its settings\' values, names, areas and labels, relabel what it had, and park, take out or delete what was added since, as you choose (a copy of anything deleted is kept). It lists every change first, and saves what\'s there before as a version of its own. YAML you wrote by hand is never edited.',
+    ver_no_history: 'History shows what your home did: switch to the Now tab to see it',
     ver_readonly: 'This is a saved version: switch to the Now tab to change things',
     ver_restore: 'Make active',
     ver_restore_h: 'Make "{name}" active?',
@@ -1548,6 +1550,7 @@ export const STR = {
     undo_unfinished: 'Changes that stopped part way',
     undo_not_last: 'That isn\'t the last change any more, so nothing was undone: use Undo in the toolbar, which says what it takes back.',
     undo_moved_on: '"{text}" is no longer the last change (another was made while it was being checked): nothing was done. Try again.',
+    del_unread_reg: 'Home Assistant couldn\'t be read ({e}); try again',
     del_gone: 'it isn\'t there any more',
     del_ambiguous: 'more than one entity answers to it now, so neither was touched',
     del_renamed: 'it is {id} now',

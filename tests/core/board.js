@@ -108,6 +108,10 @@ class Board {
   async menuOf(name) { await this._done(this._row(name).locator('[data-act="ver-more"]').click()); const l = await this._menu(); await this._done(this.page.keyboard.press('Escape')); return l; }
   onOffNote() { return this._text('.drawer .vonoff'); }
   async showOnBoard(name) { await this.versions(); await this._done(this._row(name).locator('[data-act="ver-open"]').click()); }
+  // on a version's tab: what its banner says and offers; the tabs, by name; a view of the toolbar's, by its name
+  async banner() { const b = this.$('.vban'); if (!(await b.count())) return null; return b.evaluate((e) => ({ says: e.querySelector('span').textContent, can: [...e.querySelectorAll('button:not([disabled])')].map((x) => x.textContent.trim()), off: [...e.querySelectorAll('button[disabled]')].map((x) => x.textContent.trim()) })); }
+  async tab(name) { await this._done(this.$('.vtabs .vtab').filter({ hasText: name }).first().click()); }
+  async lens(name) { await this._click(`.tools .lens:has-text("${name}")`); }
   // the Now lens: the drawer closed
   async now() { await this._click('.tools [data-act="lens"][data-v="now"]'); }
   // what is done with a piece a version doesn't have: the function's setting, and the choice for one piece in a review
