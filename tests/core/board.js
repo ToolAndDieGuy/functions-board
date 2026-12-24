@@ -40,8 +40,8 @@ class Board {
 
   // ---- deleting: a box from its panel's menu, a function from its own (with its items, or the label alone). Each answers
   // with what the dialog says; yes() is its Delete
-  // (off the screen: the whole function brought into sight first, as a person would)
-  async pick(id) { const b = await this.$(`.nodes .node[data-key="${id}"]`).first().boundingBox(), v = await this.$('.vp').boundingBox(); if (!b || b.x < v.x || b.y < v.y || b.x + b.width > v.x + v.width || b.y + b.height > v.y + v.height) { if (await this.$('.drawer [data-act="close"]').first().isVisible()) await this._click('.drawer [data-act="close"]'); await this._click('.zoom [data-act="fit"]'); } await this._click(`.nodes .node[data-key="${id}"]`, { position: { x: 40, y: 10 } }); }
+  // (off the screen, or behind the open panel: the whole function brought into sight first, as a person would)
+  async pick(id) { const b = await this.$(`.nodes .node[data-key="${id}"]`).first().boundingBox(), v = await this.$('.vp').boundingBox(), d = this.$('.drawer').first(), w = (await d.isVisible()) ? (await d.boundingBox()).x : v.x + v.width; if (!b || b.x < v.x || b.y < v.y || b.x + b.width > w || b.y + b.height > v.y + v.height) { if (await this.$('.drawer [data-act="close"]').first().isVisible()) await this._click('.drawer [data-act="close"]'); await this._click('.zoom [data-act="fit"]'); } await this._click(`.nodes .node[data-key="${id}"]`, { position: { x: 40, y: 10 } }); }
   async more(id, text) { await this.pick(id); await this._click('.drawer [data-act="node-more"]'); await this.choose(text); }
   async deleteItem(id) { await this.more(id, /^Delete/); return this.dialog(); }
   async deleteFunction({ items = true } = {}) { await this._click('.title [data-act="fn-menu"]'); await this.choose(items ? 'Delete function and its items' : /^Delete function…$/); return this.dialog(); }
