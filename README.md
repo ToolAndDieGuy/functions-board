@@ -234,7 +234,7 @@ The page opens on a short welcome. **Import from my setup** lists the systems it
 
 ## What it changes in your Home Assistant
 
-It changes nothing by itself. What you ask for, it does through Home Assistant's own APIs, after showing you what will
+It changes next to nothing by itself (below). What you ask for, it does through Home Assistant's own APIs, after showing you what will
 change, and **Undo** takes it back (except tests run for real and deleting a helper that an integration set up):
 
 - creating a function creates a label (and, when importing, files pieces with no category under one with the function's
@@ -245,8 +245,9 @@ change, and **Undo** takes it back (except tests run for real and deleting a hel
   what the Edit panel, the notification builder, Template Studio and the recipes make (Edit's **Make this a setting**
   makes a helper the automation reads, and sets its value when you change it).
 
-On its own it raises a Repair when a function's automations or scripts use something that's gone, and makes a device for
-each function, with entities; Pause on it pauses as the board does.
+On its own it raises a Repair when a function's automations or scripts use something that's gone, makes a device for
+each function, with entities (Pause on it pauses as the board does), and after Home Assistant starts turns an automation
+on or off again if it came up otherwise than a version or the board last set it.
 
 Before the board changes anything, it keeps a **snapshot** of what it can change (automations, scripts, scenes and helpers made in the UI, labels, categories and its own data), which **Snapshots** in the left column can put back, changing only what you tick.
 

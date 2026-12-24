@@ -194,7 +194,8 @@ editor gives every new automation a new ID.
 Assistant loads it, as its own config says, before it is turned off; what triggers it in that moment runs it. That is
 so whenever a switch writes its config, makes it again or enables it again, and when a copy of it is made again. One
 that was disabled comes up as it was then, so it may be on for a moment too. The dry run lists them
-(`on_for_a_moment`), and so does the board before you make a version active. To have it never come on by itself, take `initial_state` out of its config.
+(`on_for_a_moment`), and so does the board before you make a version active. The same goes for each start of Home
+Assistant: it comes up on, and is [turned off again](#after-home-assistant-starts) a moment later. To have it never come on by itself, take `initial_state` out of its config.
 
 A function can't be hidden from the board while it is paused. If one is hidden some other way, whoever holds its pause
 can still end it: the `resume` action takes a hidden function too.
@@ -210,6 +211,24 @@ when it wasn't. **Turn on** and **As saved in** end the function's pause, every 
 The board's Undo of Pause lets go of the pause it took, now; its Undo of Resume takes it again, now. What was decided
 in between stands: an automation you switched yourself, or a version made active since, isn't put back to before. An
 old Undo never ends a pause somebody has taken again since. Undo is kept until Home Assistant restarts.
+
+### After Home Assistant starts
+
+Home Assistant brings each automation back on or off as it last was, with two gaps. It writes down which are on every
+15 minutes and when it stops cleanly, so after a power cut an automation can come back as it was before your last
+switch. And `initial_state` in an automation's config decides at every start, whatever was decided since.
+
+So once Home Assistant has started, the integration looks at each automation that a version, **Turn on**, **As saved
+in**, Undo or Resume set last. One that came up otherwise is turned on or off again, and the function's
+[Changes](#changes) says so (`corrected_after_start`), naming them.
+
+- **One switched some other way since is left alone**: by you, on a dashboard or a box of the board, or by another
+  automation. That was the newer decision. (After a power cut, Home Assistant may itself have forgotten that switch.)
+- A paused function comes back paused, and stays so: what is on is the pause's to say.
+- A parked automation stays off until somebody turns it on.
+- One that is in no function any more is left as it came up.
+- It is known from the first switch made with 0.38.2. An automation nothing of the board has set since is left alone.
+- Until it is put right, a moment after the start, an automation that came up on can run.
 
 ### Go back
 
@@ -250,6 +269,7 @@ The **Changes** event entity fires when something happens to the function, with 
 | `version_deleted` | A version was deleted on the board. | `version`, `by`; `count` when all of them were |
 | `switch_failed` | A switch was refused, or not all of it was made. | `version`, `by`, `code`, `why` |
 | `paused`, `resumed` | Pause or Resume, on the board or from Home Assistant. | `by`, `count` |
+| `corrected_after_start` | Automations came up otherwise than they were left when Home Assistant started, and were put right: see [After Home Assistant starts](#after-home-assistant-starts). | `count`, `why`: which were turned on or off again |
 | `edited` | The function changed, other than by a switch (an automation edited, a helper's settings). | `version`: the one it was made from |
 
 `by` is the person who asked, or **Home Assistant** when an automation or script did.

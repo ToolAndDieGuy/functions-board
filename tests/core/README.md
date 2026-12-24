@@ -28,6 +28,8 @@ FB_JITTER=7 npx playwright test -c tests/core.config.js     # answers late and o
    page set are run at once, in the order they were due. Longer ones (a message left up to be read) keep their time.
    `home.meanwhile(…)` does something with nobody waiting for it; `home.slow(type)` holds one kind of answer until `go()`.
    `home.later(seconds)` is time passing in Home Assistant.
+   `home.restart({ cut })` is Home Assistant stopped and started again on the same folder; with `cut` the power went, so
+   what it remembers as on is what `home.recorded()` last wrote.
 3. **Nothing is sent by hand that the integration should send.** If a list only follows when a test pokes it, the list is
    broken. (Two such faults were in 0.38.0, behind tests that poked.)
 4. **Suites are by feature**, and a test's name is a sentence about the feature, with no version number.

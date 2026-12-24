@@ -149,7 +149,7 @@ A dialog lists every change first (**What will change**):
 - what was deleted since and comes back;
 - what rejoins the function, and what comes back out of parking;
 - which automations are turned on and which turned off, to be as the version has them (a version saved before 0.37.0
-  doesn't say, so nothing is switched for it);
+  doesn't say, so nothing is switched for it). They stay so [after a restart](home-assistant.md#after-home-assistant-starts);
 - which settings get the value the version has;
 - what gets its name, icon, area or labels back;
 - what's the same already;

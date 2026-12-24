@@ -4293,7 +4293,7 @@ export class FunctionsBoard extends HTMLElement {
         groups: [
           { key: 'fn', title: T('promise_h_fn'), li: [T('creating_a_function_creates_a'), T('adding_or_removing_a_piece'), T('new_automations_scripts_helpers_and'), T('hide_from_board_leaves_the'), T('lm_promise'), T('pause_and_resume_turn_the'), T('pq_promise')] },
           { key: 'edit', title: T('promise_h_edit'), li: [T('tune_promise'), T('nb_promise'), T('ts_promise'), T('ver_promise_full'), T('park_promise'), T('it_can_also_delete'), T('kept_promise'), T('ver_del_promise'), T('tests_promise')] },
-          { key: 'read', title: T('promise_h_read'), li: [T('the_debugger_watch_triggers_monitor'), T('ver_promise'), T('snap_promise'), T('missing_promise'), T('show_node_red_flows_in')] },
+          { key: 'read', title: T('promise_h_read'), li: [T('the_debugger_watch_triggers_monitor'), T('ver_promise'), T('snap_promise'), T('start_promise'), T('missing_promise'), T('show_node_red_flows_in')] },
         ],
       };
     }

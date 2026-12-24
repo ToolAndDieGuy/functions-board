@@ -110,7 +110,8 @@
               "paused": "Paused",
               "resumed": "Resumed",
               "switch_failed": "Switch failed",
-              "edited": "Edited"
+              "edited": "Edited",
+              "corrected_after_start": "On and off corrected after a start"
             }
           }
         }

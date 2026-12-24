@@ -5,12 +5,14 @@
 ## What it changes
 
 Read this before installing. The board changes nothing by itself: each of these is something you ask for, but for the
-functions' devices and the Repairs, which the integration makes on its own.
+functions' devices, the Repairs and [what is put right after a start](home-assistant.md#after-home-assistant-starts), which
+the integration does on its own.
 
 - Creating a function creates a **label**. When importing, it also files pieces that don't have a category under a **category** with the function's name (you can untick this).
 - Adding or removing a piece adds or removes that label. Items keep their other labels and stay where they are.
 - The **Labels** tool adds a label to what you pick or takes it off, merges one label into another (everything with the first gets the second, then the first is deleted), and deletes a label nothing has. A function's label is never merged away or deleted there. Each is one Undo. ([Labels](labels.md))
 - **Pause** and **Resume** turn the function's automations off and on (from 0.38.0 the integration does it, and keeps who pauses what and what comes back on in `.storage/functions_board.pause`; while a function is paused it also turns off an automation Home Assistant loads turned on or you add to the function, never one you turn on by hand), as do the choices under **Partly on** (turn on the ones that are off, or on and off as a saved version has them), and **Turn off** on a quiet automation in the problems list turns that one off (Undo turns it back on).
+- **After Home Assistant starts** (0.38.2), the integration turns an automation on or off again if it came up otherwise than a version, the board's choices or Resume last set it, and nobody has switched it since. It keeps that last setting with the pauses, in `.storage/functions_board.pause`. ([After Home Assistant starts](home-assistant.md#after-home-assistant-starts))
 - **Each function is a device** (0.38.0), with entities that say how it stands, and one device for the board (Settings → Devices & services → Functions Board). They're the integration's own: they carry no label and are in no function. Their **Version** select makes a version active as the board does (whole or refused), **Pause** pauses and resumes as the board's Pause does, **Go back** makes active what was there before, and **Take a snapshot** takes one. So do the actions `functions_board.make_version_active`, `save_version` and `take_snapshot`. Administrators and automations may switch, go back, save and take snapshots; anyone signed in may pause. ([In Home Assistant](home-assistant.md))
 - It raises a **Repair** (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label Home Assistant no longer has, and takes it away once nothing is missing. Automations that are turned off, and problems you dismissed on the board, are left out.
 

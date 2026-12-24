@@ -69,17 +69,8 @@ class Core extends FakeHA {
     for (const k of Object.keys(c)) if (Object.prototype.hasOwnProperty.call(Core.prototype, k)) delete c[k];
     c.host = host; c.spec = spec;
     Object.assign(c, await host.ask('open', { files: spec.files, entities: spec.entities }));
-    c.conn = await new Conn(c.url, c.token).open();
     c.inflight = 0; c.asked = 0; c.held = 0;
-    // the states, kept up as Home Assistant's own frontend keeps them, and handed to every open page
-    c.states = new Map();
-    await c.conn.ask({ type: 'subscribe_events', event_type: 'state_changed' }, (e) => {
-      if (e.data.new_state) c.states.set(e.data.entity_id, e.data.new_state); else c.states.delete(e.data.entity_id);
-      if (!c.due) c.due = new Promise((r) => setImmediate(() => { c.due = null; c.push().then(r, r); }));
-    });
-    for (const s of await c.conn.ask({ type: 'get_states' })) c.states.set(s.entity_id, s);
-    c.config = await c.conn.ask({ type: 'get_config' }); c.services = await c.conn.ask({ type: 'get_services' });
-    c.panel = (await c.conn.ask({ type: 'get_panels' })).functions;
+    await c.connect();
     // the home's functions: a label on each piece, and the board's list, all through Home Assistant's own commands
     c.labelOf = {}; const has = {};
     for (const [name, ids] of Object.entries(spec.functions)) {
@@ -91,6 +82,31 @@ class Core extends FakeHA {
     await c.conn.ask({ type: 'functions_board/set_functions', functions: Object.values(c.labelOf), rev: at.fn_rev, client: 'home' });
     return c;
   }
+  async connect() {
+    this.conn = await new Conn(this.url, this.token).open();
+    // the states, kept up as Home Assistant's own frontend keeps them, and handed to every open page
+    this.states = new Map();
+    await this.conn.ask({ type: 'subscribe_events', event_type: 'state_changed' }, (e) => {
+      if (e.data.new_state) this.states.set(e.data.entity_id, e.data.new_state); else this.states.delete(e.data.entity_id);
+      if (!this.due) this.due = new Promise((r) => setImmediate(() => { this.due = null; this.push().then(r, r); }));
+    });
+    for (const s of await this.conn.ask({ type: 'get_states' })) this.states.set(s.entity_id, s);
+    this.config = await this.conn.ask({ type: 'get_config' }); this.services = await this.conn.ask({ type: 'get_services' });
+    this.panel = (await this.conn.ask({ type: 'get_panels' })).functions;
+  }
+  // Home Assistant stopped and started again on what it has on the disk. cut: the power went, so its own record of what was
+  // on and off is the one it last wrote by itself (it does every 15 minutes). The board's pages are closed first: a page
+  // left open over it is another matter
+  async restart({ cut = false } = {}) {
+    await this.settled();
+    for (const p of [...this.pages]) await p.context().close();
+    this.conn.close();
+    Object.assign(this, await this.host.ask('restart', { cut }));
+    await this.connect();
+    await this.settled(); await this.later(1);
+  }
+  // Home Assistant's own record of what is on and off, written now (it writes it every 15 minutes, and as it stops)
+  async recorded() { await this.settled(); await this.host.ask('record'); }
   owner() { return { id: this.user.id, name: this.user.name, is_admin: true, is_owner: true, credentials: [], mfa_modules: [] }; }
   open(browser, opts = {}) { return super.open(browser, { ...opts, init: WAITS + ';' + (opts.init || '') }); }
   view(dark) { return { ...super.view(dark), states: Object.fromEntries(this.states), config: this.config, services: this.services, panel: this.panel }; }

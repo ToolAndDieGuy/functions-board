@@ -1804,6 +1804,7 @@ export const STR = {
     functions_board: 'Functions board',
     project_page_and_issues: 'Project page and issues',
     v_short: 'v{version}',
+    start_promise: 'After Home Assistant starts, the integration turns an automation on or off again if it came up otherwise than a version or the board last set it, and nobody has switched it since. The function\'s Changes says when it did.',
     missing_promise: 'The integration raises a Repair (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label that\'s gone, and takes it away once nothing is missing. Automations that are turned off, and problems dismissed here, are left out.',
     // Template Studio (0.17.0): a template explained, step by step (lib/tpl/explain.js)
     tpl_v_trigger: 'what started it (trigger)',

@@ -18056,5 +18056,104 @@
   "replace": "self.meant(rid) in (after, None)",
   "suite": "backend",
   "expect": "test_an_undo_leaves_one_it_cant_tell_of"
+ },
+ {
+  "name": "after a start: nothing is put right (0.38.2)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            self.data[\"wants\"][rid] = {\"on\": on}\n            for f in fns:",
+  "replace": "            for f in fns:",
+  "suite": "core-restart",
+  "only": "A version made active just before a power cut",
+  "expect": "... and after the cut too"
+ },
+ {
+  "name": "after a start: a decision isn't kept (0.38.2)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            self.data[\"last\"][rid] = bool(on)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_version_that_had_nothing_to_switch_still_says_how_it_is_left"
+ },
+ {
+  "name": "after a start: a resume isn't kept (0.38.2)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                        self.data[\"last\"][r[\"id\"]] = want",
+  "replace": "                        pass",
+  "suite": "backend",
+  "expect": "test_resumed_it_is_on_after_a_start"
+ },
+ {
+  "name": "after a start: what a pause turns off is kept as the board's word (0.38.2)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "if self.want(r[\"id\"]) is want and not r[\"masked_by\"]:",
+  "replace": "if True:",
+  "suite": "backend",
+  "expect": "test_resumed_it_is_on_after_a_start"
+ },
+ {
+  "name": "after a start: a switch by hand doesn't count (0.38.2)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "        if not own and self.data[\"last\"].get(e.id, ns == \"on\")",
+  "replace": "        if False and self.data[\"last\"].get(e.id, ns == \"on\")",
+  "suite": "core-restart",
+  "only": "Switched by hand since",
+  "expect": "the one turned on by hand is on"
+ },
+ {
+  "name": "after a start: that it ran is taken for a switch (0.38.2)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "(os_ != ns if os_ in (\"on\", \"off\") else",
+  "replace": "(True if os_ in (\"on\", \"off\") else",
+  "suite": "backend",
+  "expect": "test_it_ran_before_it_was_put_right"
+ },
+ {
+  "name": "after a start: what Home Assistant loads is taken for a switch (0.38.2)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "else not (self._starting or self.masked_by(e)))",
+  "replace": "else not self.masked_by(e))",
+  "suite": "backend",
+  "expect": "test_what_came_up_otherwise_is_put_right_and_said"
+ },
+ {
+  "name": "after a start: what a pause still holds off is said as put right (0.38.2)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "for rid, on in ons.items() if rid in switched})}:",
+  "replace": "for rid, on in ons.items()})}:",
+  "suite": "backend",
+  "expect": "test_a_pause_and_a_function_left_come_first"
+ },
+ {
+  "name": "after a start: one in no function any more is put right (0.38.2)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            if not (fns := self._functions_of(e)):\n                self.data[\"last\"].pop(rid)\n                continue\n",
+  "replace": "            fns = self._functions_of(e)\n",
+  "suite": "backend",
+  "expect": "test_a_pause_and_a_function_left_come_first"
+ },
+ {
+  "name": "after a start: set up in a home that runs, a switch it didn't hear is undone at the next start (0.38.2)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "                self.data[\"last\"].pop(rid)\n            self._save()\n            self.soon()",
+  "replace": "                pass\n            self._save()\n            self.soon()",
+  "suite": "backend",
+  "expect": "test_switched_while_the_integration_was_off_it_is_left_alone"
+ },
+ {
+  "name": "after a start: a parked one comes on again (0.38.2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        self.pauses.left_off(entity_id)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_one_parked_is_off_after_a_start"
+ },
+ {
+  "name": "after a start: nothing is said (0.38.2)",
+  "file": "custom_components/functions_board/switching.py",
+  "find": "        self.pauses.on_start = self._put_right\n",
+  "replace": "",
+  "suite": "core-restart",
+  "only": "A version made active just before a power cut",
+  "expect": "Changes says what was put right"
  }
 ]

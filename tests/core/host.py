@@ -16,6 +16,10 @@ One JSON object a line on stdin, one on stdout: {"id", "do", ...} → {"id", "ok
   go      {point}                  no more of that, and whatever was held there goes on
   write   {file, text}             a file of the home written by hand (its part is reloaded by its own action)
   later   {seconds}                that much time gone by: every timer due by then, run
+  record  {}                       Home Assistant's own record of what is on and off written now, as it is every 15 minutes
+  restart {cut}                    stopped, and a new core started on the same folder → {token}. cut: the power went, so Home
+                                   Assistant's record of what was on and off is the one it last wrote on its own (every 15
+                                   minutes), not the one it writes as it stops
   close   {}                       the core stopped, its folder gone
 What a person or a page would do goes over the core's own websocket, not through here.
 """
@@ -41,7 +45,7 @@ from homeassistant import bootstrap, config as conf_util, core, loader  # noqa: 
 from homeassistant.auth.const import GROUP_ID_ADMIN  # noqa: E402
 from homeassistant.components.config.view import BaseEditConfigView  # noqa: E402
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError  # noqa: E402
-from homeassistant.helpers import entity_registry as er, label_registry as lr  # noqa: E402
+from homeassistant.helpers import entity_registry as er, label_registry as lr, restore_state  # noqa: E402
 
 DOMAIN = "functions_board"
 CLIENT = "http://fake.ha/"
@@ -76,17 +80,8 @@ class Host:
             path.write_text(text.replace("{port}", str(port)))
         (self.dir / "custom_components").mkdir(exist_ok=True)
         (self.dir / "custom_components" / DOMAIN).symlink_to(ROOT / "custom_components" / DOMAIN)
-        hass = self.hass = core.HomeAssistant(str(self.dir))
-        hass.config.skip_pip = True
-        loader.async_setup(hass)
-        conf = await conf_util.async_hass_config_yaml(hass)
-        if await bootstrap.async_from_config_dict(conf, hass) is None:
-            raise RuntimeError("Home Assistant's core didn't start")
-        reg = er.async_get(hass)
-        for eid, e in entities.items():
-            dom, name = eid.split(".", 1)
-            reg.async_get_or_create(dom, "fbhome", name, suggested_object_id=name, original_name=e.get("name"))
-            hass.states.async_set(eid, e["state"], {"friendly_name": e.get("name") or name, **(e.get("attributes") or {})})
+        self.entities = entities
+        hass = await self.boot()
         flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"}, data={})
         if flow["type"].value == "form":
             await hass.config_entries.flow.async_configure(flow["flow_id"], {})
@@ -95,6 +90,38 @@ class Host:
         owner = await hass.auth.async_create_user("Test Owner", group_ids=[GROUP_ID_ADMIN])
         refresh = await hass.auth.async_create_refresh_token(owner, CLIENT)
         return {"url": f"http://127.0.0.1:{port}", "token": hass.auth.async_create_access_token(refresh), "user": {"id": owner.id, "name": owner.name}}
+
+    async def boot(self) -> core.HomeAssistant:
+        """A core on the folder as it is, its parts set up; not started yet."""
+        hass = self.hass = core.HomeAssistant(str(self.dir))
+        hass.config.skip_pip = True
+        loader.async_setup(hass)
+        conf = await conf_util.async_hass_config_yaml(hass)
+        if await bootstrap.async_from_config_dict(conf, hass) is None:
+            raise RuntimeError("Home Assistant's core didn't start")
+        reg = er.async_get(hass)
+        for eid, e in self.entities.items():
+            dom, name = eid.split(".", 1)
+            reg.async_get_or_create(dom, "fbhome", name, suggested_object_id=name, original_name=e.get("name"))
+            hass.states.async_set(eid, e["state"], {"friendly_name": e.get("name") or name, **(e.get("attributes") or {})})
+        return hass
+
+    async def record(self) -> None:
+        await restore_state.async_get(self.hass).async_dump_states()
+
+    async def restart(self, cut: bool = False) -> dict[str, Any]:
+        await self.later(5)  # (what is written a moment after a change is written: a cut in that moment is another matter)
+        record = self.dir / ".storage" / "core.restore_state"
+        was = record.read_bytes() if record.exists() else None
+        await self.hass.async_stop(force=True)
+        if cut:
+            record.write_bytes(was) if was is not None else record.unlink(missing_ok=True)
+        hass = await self.boot()
+        await hass.async_start()
+        await hass.async_block_till_done()
+        owner = next(u for u in await hass.auth.async_get_users() if u.name == "Test Owner")
+        refresh = await hass.auth.async_create_refresh_token(owner, CLIENT)
+        return {"token": hass.auth.async_create_access_token(refresh)}
 
     def going_wrong(self) -> None:
         """Home Assistant's own ways to change things, each looked at first for what a test says goes wrong there (once a

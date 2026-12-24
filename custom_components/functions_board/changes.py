@@ -26,7 +26,9 @@ PAUSED: Final = "paused"
 RESUMED: Final = "resumed"
 FAILED: Final = "switch_failed"
 EDITED: Final = "edited"
-KINDS: Final = (MADE_ACTIVE, SAVED, DELETED, PAUSED, RESUMED, FAILED, EDITED)
+# (0.38.2) automations that came up otherwise than they were left when Home Assistant started, put back
+PUT_RIGHT: Final = "corrected_after_start"
+KINDS: Final = (MADE_ACTIVE, SAVED, DELETED, PAUSED, RESUMED, FAILED, EDITED, PUT_RIGHT)
 
 
 @callback

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **On and off are right after a restart or a power cut.** Once Home Assistant has started, an automation that came up
+  otherwise than a version, the board or Resume last set it is turned on or off again, unless somebody switched it since.
+  Home Assistant writes down which automations are on only every 15 minutes, so after a power cut a version made active
+  just before could be half undone, or a function just resumed could stay off. And an automation with `initial_state` in
+  its config came back on at every start, though the active version has it off. The function's **Changes** says when
+  something was put right, and what (`corrected_after_start`). See
+  [After Home Assistant starts](docs/home-assistant.md#after-home-assistant-starts).
+
 ## 0.38.1 (2026-12-24)
 
 ### Fixed
