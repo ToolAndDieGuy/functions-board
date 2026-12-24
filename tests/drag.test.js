@@ -1,5 +1,5 @@
 // Dragging something to another place in its list (0.38.0, lib/drag.js): the rules under Edit's grips and Home's.
-// Run: node --test tests/drag.test.js   (the drag itself, in a page: tests/board/regress.test.js, "0.38.0 Home's order")
+// Run: node --test tests/drag.test.js   (the drag itself, in a page: tests/board/home.test.js, "0.38.0 Home's order")
 const { dropAt, movedTo } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 const r = (left, top, w = 100, h = 40) => ({ left, top, right: left + w, bottom: top + h, width: w, height: h });

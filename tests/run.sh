@@ -7,8 +7,11 @@
 #   --keep                           with --ha: use the test Home Assistant as it is (started if it isn't running)
 #   sh tests/run.sh --only PATTERN   only the suites whose names match (a grep -E pattern), e.g. 'static|e2e-ui'
 #   --size                           also the size test (1,000 automations; slow)
-# Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload backend diff tplha | board-smoke board-a11y board-layout board-regress
-# board-snapshots board-leak board-draw board-gallery board-hostile
+#   --changed [BASE]                 only the suites that look at what is new since BASE (origin/main): tests/affected.js
+#                                    (FB_SUITES="a b c": only those of the suites asked for, as CI hands them on)
+# Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload backend diff tplha | board-smoke board-a11y board-layout
+# board-snapshots board-leak board-draw board-gallery board-hostile, and by feature: board-builders canvas edit functions
+# health history home import labels panel problems replace sandbox shell snaps studio undo versions
 # (the board on the fake Home Assistant) | core-delete core-pause core-recorded core-sequences core-snapshots core-versions (the board on Home Assistant's core) | with --ha: apitest e2e-isolation e2e-contract e2e-ui e2e-regress
 # e2e-tools e2e-sync e2e-sandbox e2e-versions e2e-entities e2e-builder e2e-privacy (e2e-size). Exits 1 if anything failed.
 cd "$(dirname "$0")/.."
@@ -18,6 +21,9 @@ while [ $# -gt 0 ]; do
     --ha|--e2e) HA=1 ;;
     --keep) KEEP=1 ;;
     --size) SIZE=1 ;;
+    --changed)
+      case "${2:-}" in ""|--*) BASE=origin/main ;; *) BASE="$2"; shift ;; esac
+      FB_SUITES="$(node tests/affected.js --names "$BASE")" || exit 1 ;;
     --only) shift; ONLY="$1" ;;
     *) ONLY="$1" ;;
   esac
@@ -28,7 +34,10 @@ R="${FB_OUT:-$PWD/tests/.results}"
 rm -rf "$R"; mkdir -p "$R"
 export FB_RESULTS="$R"
 WANT=""
-want() { [ -z "$ONLY" ] || echo "$1" | grep -qE "$ONLY"; }
+want() {
+  if [ -n "$FB_SUITES" ] && [ "$1" != selftest ]; then case " $FB_SUITES " in *" $1 "*) ;; *) return 1 ;; esac; fi
+  [ -z "$ONLY" ] || echo "$1" | grep -qE "$ONLY"
+}
 # run <suite> <command...>: its screen output goes to <suite>.log, its exit code to <suite>.exit
 run() {
   name="$1"; shift
@@ -87,7 +96,7 @@ pages() {
   echo $(( $(date +%s) - t0 )) > "$R/$layer.secs"
 }
 # the board on the fake Home Assistant (layer 3)
-BOARD="smoke a11y layout regress snapshots leak draw gallery hostile"
+BOARD="smoke a11y layout snapshots leak draw gallery hostile builders canvas edit functions health history home import labels panel problems replace sandbox shell snaps studio undo versions"
 pages board $BOARD
 # the board on Home Assistant's own core, a new one for every test (layer 3 too: tests/core/README.md)
 CORE="delete pause recorded sequences snapshots versions"

@@ -2,8 +2,11 @@
 // that must catch it. This runner makes each break in turn, runs that one suite (only the cases named), puts the
 // code back, and passes the mutant only if the named check failed. So every check listed is proven able to fail,
 // and a test that goes quietly blind (it stops looking, or looks at the wrong thing) shows up here.
-//   node tests/mutants.js [--ha] [--shard=i/n] [pattern]
+//   node tests/mutants.js [--ha] [--shard=i/n] [--changed=base] [pattern]
 //     --ha     also the mutants checked on the real Home Assistant (started fresh once, then kept)
+//     --changed=base  only the mutants of what is new since base (a commit or a branch): one written or altered since,
+//              and one whose text is in lines changed since. At most FB_MUTANTS_MAX of them (40): the new ones first, the
+//              rest spread evenly, and it says how many are left to the weekly run
 //     pattern  only the mutants whose names match (a regular expression)
 // Writes tests/.results/mutants.xml (one case per mutant) and mutants.log; exits 1 if a mutant went uncaught,
 // or its text isn't in the file any more (the list must follow the code).
@@ -21,8 +24,9 @@ const root = path.join(__dirname, '..');
 const args = process.argv.slice(2), ha = args.includes('--ha'), pat = args.find((a) => !a.startsWith('--'));
 const shardArg = args.find((a) => /^--shard=\d+\/\d+$/.test(a)), shard = shardArg ? shardArg.slice(8).split('/').map(Number) : null;
 // an option it doesn't know is a mistake, not a reason to run every mutant (each run breaks the code for minutes)
-const odd = args.filter((a) => a.startsWith('--') && a !== '--ha' && a !== shardArg);
-if (odd.length || (shard && !(shard[0] >= 1 && shard[0] <= shard[1]))) { console.error(`mutants.js: no option ${odd.join(', ') || shardArg} (usage: node tests/mutants.js [--ha] [--shard=i/n] [pattern])`); process.exit(2); }
+const sinceArg = args.find((a) => /^--changed=.+$/.test(a));
+const odd = args.filter((a) => a.startsWith('--') && a !== '--ha' && a !== shardArg && a !== sinceArg);
+if (odd.length || (shard && !(shard[0] >= 1 && shard[0] <= shard[1]))) { console.error(`mutants.js: no option ${odd.join(', ') || shardArg} (usage: node tests/mutants.js [--ha] [--shard=i/n] [--changed=base] [pattern])`); process.exit(2); }
 const R = process.env.FB_RESULTS || path.join(__dirname, '.results');
 const work = path.join(R, 'mutants'), keep = path.join(work, 'originals');
 fs.mkdirSync(keep, { recursive: true });
@@ -49,7 +53,23 @@ const all = JSON.parse(fs.readFileSync(path.join(__dirname, 'mutants.json'), 'ut
 const realHA = (m) => /^(apitest|e2e-)/.test(m.suite);
 const served = (m) => /^custom_components\//.test(m.file);
 const picked = all.filter((m) => (!pat || new RegExp(pat).test(m.name)) && (ha || !realHA(m)));
-const list = shard ? picked.filter((m, i) => i % shard[1] === shard[0] - 1) : picked;
+// --changed (0.38.1): what a pull request runs of them. A mutant is the change's own when it is new or altered, or when
+// the lines it breaks are among those the change wrote; one that only moved to another suite comes last
+function ofChange(l, base) {
+  const { since, git } = require('./affected'), from = since(base), key = (m) => JSON.stringify([m.file, m.find, m.replace, m.expect]);
+  const was = JSON.parse(git('show', `${from}:tests/mutants.json`)), had = new Set(was.map(key)), same = new Set(was.map((m) => JSON.stringify(m)));
+  const lines = {}, hunks = (f) => lines[f] || (lines[f] = [...git('diff', '-U0', from, '--', f).matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)].map((x) => [Number(x[1]), Number(x[1]) + Math.max(1, x[2] === undefined ? 1 : Number(x[2])) - 1]));
+  const touched = (m) => { const h = hunks(m.file); if (!h.length) return false; const t = fs.readFileSync(path.join(root, m.file), 'utf8'), at = t.indexOf(m.find); if (at < 0) return true;
+    const a = t.slice(0, at).split('\n').length, b = a + m.find.split('\n').length - 1; return h.some(([x, y]) => x <= b && y >= a); };
+  const fresh = l.filter((m) => !had.has(key(m))), near = l.filter((m) => had.has(key(m)) && touched(m)), moved = l.filter((m) => had.has(key(m)) && !same.has(JSON.stringify(m)) && !near.includes(m));
+  const max = Number(process.env.FB_MUTANTS_MAX || 40), out = [], some = (x, n) => (x.length <= n ? x : Array.from({ length: Math.max(0, n) }, (_, i) => x[Math.floor(i * x.length / n)]));
+  for (const x of [fresh, near, moved]) out.push(...some(x, max - out.length));
+  const found = fresh.length + near.length + moved.length;
+  say(`of this change: ${fresh.length} new or altered, ${near.length} in lines it changed, ${moved.length} moved` + (found > out.length ? `; ${out.length} run here, ${found - out.length} are left to the weekly run` : ''));
+  return out;
+}
+const mine = sinceArg ? ofChange(picked, sinceArg.slice(10)) : picked;
+const list = shard ? mine.filter((m, i) => i % shard[1] === shard[0] - 1) : mine;
 say(`${list.length} of ${all.length} mutants` + (shard ? ` (part ${shard[0]} of ${shard[1]})` : '') + (ha ? '' : ' (not the real-Home Assistant ones: --ha)'));
 // a fresh Home Assistant once; each mutant then uses it as it is, but one that breaks the tests' own clean-up
 // ("fresh": true) leaves things behind, so a fresh one is started after it

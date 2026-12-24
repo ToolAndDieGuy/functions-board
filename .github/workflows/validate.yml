@@ -18,6 +18,11 @@ permissions:
 #   Browser suites on a real Home Assistant   layer 4, one suite at a time; in two jobs, each with its own Home
 #   (and ", part 2")                          Assistant, half the suites each, so neither takes long
 # Every job's results come from tests/lib/report.js and show in the job's summary; reports are kept as artifacts.
+#   Mutants of the change                     a pull request only: the breaks of what it changes are caught
+# A pull request, and a push to a branch, runs what its change touches (0.38.1, tests/affected.js; the summary of Board
+# script says what and why). Everything runs on main, so before every release; on a version of its own (a pre-release's
+# branch), whose manifest isn't main's; and by hand or by the clock. The other jobs wait for Board script: it says
+# which of them are needed, and is itself a check main asks for, so nothing merges when it couldn't say.
 # A browser test that fails is run once more (CI is set): one that passes then is listed as flaky, not hidden.
 
 jobs:
@@ -41,15 +46,31 @@ jobs:
   board:
     name: Board script
     runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.what.outputs.suites }}
+      from: ${{ steps.what.outputs.from }}
+      python: ${{ steps.what.outputs.python }}
+      board: ${{ steps.what.outputs.board }}
+      core: ${{ steps.what.outputs.core }}
+      real: ${{ steps.what.outputs.real }}
+      breaks: ${{ steps.what.outputs.breaks }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: What this change needs run
+        id: what
+        # a pull request is checked out merged into its base (HEAD^1); a branch is compared with main; the rest is all
+        run: node tests/affected.js --ci "$BASE"
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || (github.event_name == 'push' && github.ref != 'refs/heads/main' && startsWith(github.ref, 'refs/heads/')) && 'origin/main' || 'all' }}
       - name: Syntax
         run: find custom_components/functions_board/frontend -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Self-test, rules, library
-        run: sh tests/run.sh --only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|boardsync|frames|drag|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'
+        run: sh tests/run.sh --only '^(selftest|static|wiring|import|problems|sandbox|builder|tpl|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|boardsync|frames|drag|drawer|tune|steps|uses|health|cause|impact|bundles|labels|change|router|home|loose|tpltrue|outline|timeline|inspector|laywork|offload)$'
       - name: Test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -60,7 +81,11 @@ jobs:
 
   backend:
     name: Backend unit tests
+    needs: board
+    if: needs.board.outputs.python == 'true'
     runs-on: ubuntu-latest
+    env:
+      FB_SUITES: ${{ needs.board.outputs.suites }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -73,7 +98,7 @@ jobs:
       - name: Set up Home Assistant's newest release and its pytest-homeassistant (tests/setup.sh python)
         run: sh tests/setup.sh python
       - name: Self-test, the Python units, and the sandbox against Home Assistant's core
-        run: sh tests/run.sh --only 'selftest|backend|diff|tplha'
+        run: sh tests/run.sh --only '^(selftest|backend|diff|tplha)$'
       - name: Test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -84,7 +109,11 @@ jobs:
 
   fake:
     name: The board on a fake Home Assistant
+    needs: board
+    if: needs.board.outputs.board == 'true'
     runs-on: ubuntu-latest
+    env:
+      FB_SUITES: ${{ needs.board.outputs.suites }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -114,7 +143,11 @@ jobs:
 
   core:
     name: The board on Home Assistant's core
+    needs: board
+    if: needs.board.outputs.core == 'true'
     runs-on: ubuntu-latest
+    env:
+      FB_SUITES: ${{ needs.board.outputs.suites }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -148,7 +181,11 @@ jobs:
 
   e2e:
     name: Browser suites on a real Home Assistant
+    needs: board
+    if: needs.board.outputs.real == 'true'
     runs-on: ubuntu-latest
+    env:
+      FB_SUITES: ${{ needs.board.outputs.suites }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -202,7 +239,11 @@ jobs:
 
   e2e2:
     name: Browser suites on a real Home Assistant, part 2
+    needs: board
+    if: needs.board.outputs.real == 'true'
     runs-on: ubuntu-latest
+    env:
+      FB_SUITES: ${{ needs.board.outputs.suites }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -252,4 +293,42 @@ jobs:
             ha/home/zwave/*.log
             tests/e2e/.state/shots/
             tests/.results/
+          include-hidden-files: true
+
+  mutants:
+    name: Mutants of the change
+    needs: board
+    if: github.event_name == 'pull_request' && needs.board.outputs.breaks == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/setup.sh
+      - name: Playwright's Chromium (cached by its version)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Home Assistant's newest release (tests/setup.sh python) and Playwright
+        run: |
+          npm ci --no-audit --no-fund
+          sh tests/setup.sh python
+          npx playwright install --with-deps chromium
+      - name: The breaks this change wrote or touches, each caught by the check it names
+        run: node tests/mutants.js --changed=${{ needs.board.outputs.from }}
+      - name: Test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-mutants
+          path: tests/.results/
           include-hidden-files: true

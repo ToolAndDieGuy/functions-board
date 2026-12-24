@@ -2,10 +2,12 @@
 
 ```sh
 sh tests/setup.sh all        # once: Home Assistant's newest release (venv314; FB_HA=min: the oldest supported), test and demo configs, Playwright, backend venv
-sh tests/run.sh              # rules, library, Python units, and the board on the fake Home Assistant (about 2 min)
+sh tests/run.sh --changed    # what your change needs run (tests/affected.js; against origin/main)
+node tests/mutants.js --changed=origin/main    # the breaks of what you changed, each caught
+sh tests/run.sh              # rules, library, Python units, the board on the fake and on Home Assistant's core (about 45 min on two cores)
 sh tests/run.sh --ha         # also everything on a fresh real test Home Assistant (results: tests/.results/)
 sh tests/run.sh --ha --keep --only e2e-ui      # one suite, on the Home Assistant as it is
-FB_ONLY=0.9.1 sh tests/run.sh --only board-regress   # only the regress cases whose names match
+FB_ONLY='Labels' sh tests/run.sh --only 'board-(labels|home)'   # by feature, and only the cases whose names match
 ```
 
 `npm test` and `npm run test:e2e` do the same. Requirements: `uv`, Node 22, and the system TurboJPEG library
@@ -43,7 +45,7 @@ tests of its logic in Node (layer 2) and mutants that break each rule (`tests/mu
 | Plugs (0.37.0) | each part's `plug()`: its state, its actions, the fields it hears, the drawer modes it ends, its pages; core's `_plugs()` | core names no part for any of these; a part's state is made by its own code | the rules; a regress case |
 | A step in Home Assistant's own editor (0.37.0) | `lib/steps.js` (what is handed over, where its answer goes), `ui/tune.js` (`_tuneStepMount`, `_tuneStepAnswer`) | the editor is handed a copy and its answer is kept as a copy (it changes both in place); nothing it says before a touch is an edit; every step not opened is saved as read | `steps.test.js`; a board regress case on a stand-in selector; `e2e/regress.test.js` on the real editor (its labels, opening changes nothing for every step in the diff corpus, an edit saved and run) |
 | The rest of Edit (0.37.0) | `ui/tune.js`: a helper's options form (`_tuneFormMount`, kind `entry`), a blueprint's What it does and Take control (`_tuneBpHtml`, `_tuneBpTake`), a step dragged (`_tuneStepDrop`, `stepMoveTo`) | the same two rules for every element of Home Assistant's the board mounts: handed a copy, and nothing it says before a touch is an edit; a helper's form is read by opening its options flow and giving it up; Take control is one write over what was read | `tune.test.js`, `steps.test.js`; a board regress case on stand-ins; `e2e/regress.test.js` on the real form and the real blueprint substitution |
-| Dragging (0.38.0) | `lib/drag.js` (`dragPlace`), for Edit's grips and Home's | one way to drag a thing to another place in its list; everything a drag does has a way without one | `drag.test.js`; `board/regress.test.js` (0.37.0 Edit, 0.38.0 Home's order) |
+| Dragging (0.38.0) | `lib/drag.js` (`dragPlace`), for Edit's grips and Home's | one way to drag a thing to another place in its list; everything a drag does has a way without one | `drag.test.js`; `board/edit.test.js` (0.37.0 Edit), `board/home.test.js` (0.38.0 Home's order) |
 | Drawing | `morph()`, `this._put` | the working views drawn in place | `board/draw.test.js`; the focus regress cases |
 | Parts | `PARTS` in `lib/registry.js`, `part:` blocks | every method in a part; no part uses another's state | the rules |
 | The registry (0.37.0) | `lib/registry.js`: what each part offers (by hand) and uses (`USES`, written by `scripts/gen_registry.js`), the library's imports (`LIBS`) | a part uses only what another offers; nothing offered that isn't used; the log is what the code does; no import cycle but the ones named; a UI part imports the library's index only; the services made in core's wiring only; no method reached by a computed name | the rules (`tests/lib/depscan.js` reads the code); a regress case: the trace (`FunctionsBoard.trace`) on a tour of the board reports no call a part makes that the map lacks |
@@ -108,7 +110,7 @@ parallel (`tests/board.config.js`, one worker per CPU).
 | `board/smoke.test.js` | the board starts, imports and draws the garage |
 | `board/a11y.test.js` | axe-core (WCAG 2.2 AA) on every view in dark and light, the keyboard, spoken names, less motion |
 | `board/layout.test.js` | large synthetic functions in both directions: no overlap, arrow spacing, no arrow through a box, hops, wrapping |
-| `board/regress.test.js` | the regress cases that need only the board (named by version, like `e2e/regress.test.js`) |
+| `board/<feature>.test.js` | every case that needs only the board, named by version, in the file of the feature a person would say it is about: `builders`, `canvas` (layout, arrows, frames, bundles, sections), `edit`, `functions` (made, deleted, renamed), `health`, `history` (History, Why?, traces, the timeline), `home`, `import`, `labels`, `panel` (a box's panel, the list), `problems`, `replace`, `sandbox`, `shell` (the toolbar, pages, dialogs, start, connection), `snaps` (snapshots of the home), `studio`, `undo`, `versions`. What several of them share is `board/common.js` |
 | `board/snapshots.test.js` | every view's shadow DOM as text, compared with `board/snapshots/<view>.txt` (taken from 0.9.1, before the rebuild); `FB_SNAP_UPDATE=1` records them again, on purpose, in the commit that changes what's shown |
 | `board/leak.test.js` | the board taken off the page and put back 50 times: no subscription, interval, running timer or window listener left, every board let go (garbage collected), the 50th asking no more than the 2nd |
 | `board/draw.test.js` | `morph()`, which draws the board's views in place: the same result as innerHTML, elements kept with their focus, scroll and listeners, form fields, SVG |
@@ -175,17 +177,23 @@ A failed browser test keeps the traces of its browser contexts: `npx playwright 
 
 ## In CI
 
-`.github/workflows/validate.yml` runs the layers as parallel jobs on every push and pull request; main requires
-them all to pass:
+`.github/workflows/validate.yml` runs the layers as parallel jobs. **On main it runs everything**, and a release goes out
+only from a commit it passed on. **A pull request and a branch's push run what the change touches** (0.38.1):
+`tests/affected.js` has a table of a few lines, files on the left and the layers that look at them on the right, and
+Board script's summary says what it picked and why. A file the table doesn't know is everything, and so is a manifest
+that isn't main's (a pre-release's branch). It picks by layer, not by view: picking single suites was tried on the last
+45 changes and saved nothing, since nearly every one touches the board's core. The other jobs wait for Board script,
+which is a check main asks for, so a pull request can't go in when it couldn't say. The jobs:
 
 | Job | What | Time |
 |---|---|---|
 | Board script | self-test, rules, library units (`selftest\|static\|wiring\|import\|problems\|sandbox\|builder\|studio\|ver_diff\|snapshot_yaml\|clock\|link\|store`) | about 1 min |
-| Backend unit tests | the Python side and the sandbox against Home Assistant's core (`selftest\|backend\|diff\|tplha`), in `venv314` with pytest-homeassistant | about 2 min |
-| The board on a fake Home Assistant | `selftest\|board-`, every core | about 3 min |
+| Backend unit tests | the Python side and the sandbox against Home Assistant's core (`selftest\|backend\|diff\|tplha`), in `venv314` with pytest-homeassistant | about 9 min |
+| The board on a fake Home Assistant | `selftest\|board-`, every core | about 11 min |
 | The board on Home Assistant's core | `selftest\|core-`, every core, a new Home Assistant for every test | about 3 min |
-| Browser suites on a real Home Assistant | apitest, isolation, contract, ui, regress, sync, one at a time | about 7 min |
-| Browser suites on a real Home Assistant, part 2 | tools, sandbox, versions, builder, privacy, on a Home Assistant of its own | about 7 min |
+| Browser suites on a real Home Assistant | apitest, isolation, contract, ui, regress, sync, one at a time | about 8 min |
+| Browser suites on a real Home Assistant, part 2 | tools, sandbox, versions, entities, builder, privacy, on a Home Assistant of its own | about 11 min |
+| Mutants of the change (pull requests) | `tests/mutants.js --changed`: the breaks that are new, altered, or in lines the change wrote, 40 at most (the rest are the weekly run's; those that need a real Home Assistant are too) | up to 15 min |
 | Marketplace (HACS) checks, hassfest | Home Assistant's and HACS's own checks | about 1 min |
 
 The two real-HA jobs split the suites between them (a rule in `static.test.js` checks each suite is in exactly
@@ -206,12 +214,13 @@ stands still says where, and the other suites still run.
 
 Under jitter the fake has a change before the board has heard its answer. A test presses Undo, or reads what the
 board says, when a person could: once the board shows it (`stepNamed`, `toastSaid`, `holds` in
-`board/regress.test.js`), not when the fake has the change.
+`board/common.js`), not when the fake has the change.
 
 ## Adding a test
 
 - One regress case per bug fixed and per behaviour added, named with the version it ships in (`0.9.1 …`), in
-  `board/regress.test.js` if the fake can show it, else in `e2e/regress.test.js`.
+  the file of its feature (`board/<feature>.test.js`), if the fake can show it; in `core/<feature>.test.js` when it goes
+  from the page into the integration and back (a pause, versions, put back, a delete); else in `e2e/regress.test.js`.
 - Make sure a new check can fail: break the code on purpose once and watch it go red.
 - If the board starts asking Home Assistant something new, teach the fake (the test fails with the call in
   `fake.unknown` until you do) and add it to the contract.

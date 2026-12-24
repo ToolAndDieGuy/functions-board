@@ -1,0 +1,197 @@
+// How versions look: the integration's answers in the board's words (what they do: tests/core).
+const { test } = require('./fixtures');
+const { ws, fbq, until, suite, openFn } = require('./helpers');
+const { answer } = require('./answers');
+const { reads } = require('./fake-reads');
+const { imported, el, toastSaid, shown, addPiece, verSetup, said } = require('./common');
+const { check, done } = suite('board-versions');
+
+test('0.18.3 phone Pause confirm stays visible; saved version allows Layout (Arrows) and HA menu', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="pause"]').waitFor({ timeout: 8000 });
+  await fbq(page, '.tools [data-act="pause"]').click();
+  const confirmVis = await el(page, (b) => {
+    const btn = b._$.tools.querySelector('[data-act="pause"]');
+    const sp = btn && btn.querySelector('span');
+    return { confirm: !!(btn && btn.dataset.confirm), text: sp ? sp.textContent : '', disp: sp ? getComputedStyle(sp).display : '' };
+  });
+  check('0.18.3 Pause confirmation text stays visible at phone width (not hidden by .sec span rule)',
+    confirmVis.confirm && confirmVis.text.length > 0 && confirmVis.disp !== 'none', confirmVis);
+
+  // Save a version, open it, and verify Layout (Arrows) + phone HA menu work without the read-only toast
+  await el(page, (b) => b._openVersions());
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Phone v1');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer [data-act="ver-open"]').first().click();
+  // (0.37.0rc3) on a phone the panel covers the board: "Show on the board" closes it, so the board asked for is shown
+  const shown = await until(() => el(page, (b) => (b._ver && !b._dw.state && getComputedStyle(b._$.vtabs).display !== 'none' && !!b._$.vtabs.querySelector('.vban')) || null), 8000).catch(() => null);
+  check('0.37.0 on a phone, Show on the board closes the Versions panel: the version\'s board and its banner are what\'s shown', shown === true, await el(page, (b) => ({ ver: !!b._ver, dw: b._dw.state && b._dw.state.mode, vt: getComputedStyle(b._$.vtabs).display })));
+  if (!shown) await el(page, (b) => b._closeDrawer());
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await fbq(page, '.menu [data-act="hl"]').waitFor({ timeout: 2000 }).catch(() => {});
+  const layItems = await el(page, (b) => b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : []);
+  check('0.18.3 saved version allows Layout menu (showing Arrows only, read-only)', JSON.stringify(layItems) === JSON.stringify(['hl']), layItems);
+  if (layItems.includes('hl')) {
+    await fbq(page, '.menu [data-act="hl"]').click();
+    await fbq(page, '.menu [data-act^="hl-"]').first().waitFor({ timeout: 5000 });
+  }
+  const hamFired = await el(page, (b) => {
+    let seen = false;
+    b.addEventListener('hass-toggle-menu', () => { seen = true; }, { once: true });
+    b.shadowRoot.querySelector('[data-act="hamenu"]').click();
+    return seen;
+  });
+  check('0.18.3 saved version allows phone HA hamburger menu (hamenu)', hamFired);
+  check('0.18.3 phone & version actions: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.22.0 an error shown in words: when Versions can't read a function's versions, its list says why (0.22.0's first
+// change turned esc((…) || e) into a call to nothing, so the error threw instead of showing)
+test('0.22.0 Versions: an error reading the list is shown in words', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const shown = await el(page, async (b) => {
+    b._verResolve = async () => { throw new Error('the versions could not be read'); };
+    await b._openVersions();
+    const x = b._$.drawer.querySelector('.vlist .lgerr');
+    return x ? x.textContent : null;
+  });
+  check('0.22.0 Versions: the list shows the error\'s own words', shown === 'the versions could not be read', shown);
+  await ctx.close();
+});
+
+// ---- 0.38.0: Versions are the integration's. It reads the function, saves it, plans what making a version active
+// would do, carries it out and reads it back (reader.py, switching.py, engine.py); the board asks, shows the plan in
+// its own words, sends the review's signature and the choices back, and words what comes back. The rules themselves
+// (who a saved piece is, what is held, what is parked, what is read back) are held on Home Assistant's own code in
+// tests/backend/test_switching.py and test_engine.py. Here: the screens.
+test('0.38.0 Make active: the integration\'s plan in the board\'s words', async ({ browser, fake }) => {
+  const { ctx, page, LEFT, STOP, saveVer } = await verSetup(browser, fake);
+  const v = await saveVer('Winter');
+  // (one of everything a plan can hold, on one recorded from the integration)
+  const plan = answer('version_plan');
+  fake.answers = { 'functions_board/version_plan': Object.assign(plan, { version: { id: v.id, name: 'Winter', at: v.at, fmt: 2, auto: false, n: null, before: null }, added: [], write: [LEFT], values: ['input_number.fb_minutes'], reg: [STOP], unpark: ['script.fb_parked'], value_left: ['input_boolean.fb_flag'], yaml_differs: ['script.fb_yaml'], checks: true,
+    names: Object.assign({}, plan.names, { 'input_number.fb_minutes': 'Minutes', 'input_boolean.fb_flag': 'Flag', 'script.fb_yaml': 'YAML script', 'script.fb_parked': 'Parked script' }),
+    warn: { nodered: { flows: ['Night flow'], changed: true }, blueprints: [LEFT], brief: ['Patio (automation.patio_2)'] } }) };
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
+  const text = (await fbq(page, '.modal .vrdlg').innerText()).replace(/\s+/g, ' ');
+  check('0.38.0 the review lists what the plan says: a config written back, a setting\'s value, a name or labels put back, a piece out of parking, the saved checks',
+    /1 gets its saved config or settings back: Garage: left open/.test(text) && /1 setting gets the value the version has: Minutes/.test(text) && /1 gets its name, icon, area or labels back:/.test(text)
+    && /1 comes out of parking, back into the function: Parked script/.test(text) && /The saved checks come back too\./.test(text), text.slice(0, 900));
+  check('0.38.0 ... and what it won\'t do, with why: YAML is never edited, a value something changes now is left, Node-RED flows aren\'t switched (and changed since), a blueprint changed since',
+    /Set up in YAML and not as the version has it\. The board never edits YAML, so it stays as it is now: YAML script\./.test(text) && /Its value is left as it is, since an automation, script or flow changes it now[^:]*: Flag\./.test(text)
+    && /Part of this function is in Node-RED \(Night flow\)\. A version doesn\'t keep or change flows/.test(text) && /Those flows have changed since this version was saved\./.test(text)
+    && /Made from a blueprint that has changed since this version was saved[^:]*: Garage: left open/.test(text), text.slice(0, 1400));
+  check('0.38.0rc16 ... and which it has off that may be on for a moment first', /Off in this version, but Home Assistant may have it on for a moment first, as it loads it: Patio \(automation\.patio_2\)\./.test(text), text.slice(0, 1400));
+  check('0.38.0 Make active, the plan: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.38.0 Versions: a refusal by the integration is said in the board\'s words and nothing is taken as done; Node-RED said in the drawer; a switch made elsewhere is read again', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT, edit, fresh, saveVer } = await verSetup(browser, fake);
+  // (the integration's refusals, asked for here)
+  page.allowFail = [/^functions_board\/version_save$/, /^functions_board\/version_apply$/];
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 10000 });
+  // a read that failed: nothing is saved, and the dialog says it would have been a guess
+  fake.answers = { 'functions_board/version_save': () => { throw Object.assign(new Error('automation.garage_left_open: its config couldn\'t be read'), { code: 'unreadable' }); } };
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Guess');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  const said = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.aval'); return x && x.textContent ? x.textContent : null; }), 8000).catch(() => null);
+  check('0.38.0 a version the integration couldn\'t read whole isn\'t saved: the dialog stays, saying it would be a guess and what couldn\'t be read', !!said && /would be a guess/.test(said) && /its config couldn\'t be read/.test(said) && !(fake.versions[garage] || []).length
+    && !(await el(page, (b) => b._$.modal.querySelector('[data-act="ver-save"]').disabled)), said);
+  fake.answers = null;
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // the function's setting: what is done with what a version doesn't have when nobody is asked; picked first in the review
+  const v = await saveVer('Winter');
+  // (a piece the version doesn't have, to be deleted; and the integration has no room left for its copy)
+  await addPiece(page, fake, 'automation.fb_added_since', { alias: 'Added since', triggers: [], actions: [] }, [garage]);
+  await fresh();
+  const plan = answer('version_plan');
+  fake.answers = {
+    'functions_board/version_plan': Object.assign(plan, { version: { id: v.id, name: 'Winter', at: v.at, fmt: 2, auto: false, n: null, before: null }, write: [], added: ['automation.fb_added_since'], kinds: { 'automation.fb_added_since': 'logic' }, allowed: { 'automation.fb_added_since': ['park', 'leave', 'delete'] } }),
+    'functions_board/version_apply': () => { throw Object.assign(new Error('no room'), { code: 'kept_full' }); },
+  };
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg select.vextra').waitFor({ timeout: 15000 });
+  await fbq(page, '.modal .vrdlg select.vextra[data-k="automation.fb_added_since"]').selectOption('delete');
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  const full = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.vrdlg .aval'); return x && /no room/.test(x.textContent) ? x.textContent : null; }), 15000).catch(() => null);
+  check('0.38.0 no room to keep a copy: nothing is deleted, the review says so and stays, with Go to press again', !!full && /park instead/.test(full) && fake.entities.has('automation.fb_added_since')
+    && !(await el(page, (b) => b._$.modal.querySelector('[data-act="ver-restore-go"]').disabled)), full);
+  fake.answers = null;
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // Node-RED in the drawer, and an automatic save named in the board's words whatever the integration called it
+  fake.answers = { 'functions_board/version_now': async (m) => { const r = await reads(fake, m); r.snapshot.prints = { nodered: 'abc', flows: ['Night flow'] }; return r; } };
+  fake.seedVersion(garage, { name: 'named by the integration', auto: true, n: 7, before: 'Summer', snapshot: { members: [], items: {} } });
+  await el(page, (b) => b._renderVersions(true));
+  const drawer = await until(() => el(page, (b) => { const t = b._$.drawer.querySelector('.vers').innerText; return /Night flow/.test(t) ? t : null; }), 8000).catch(() => null);
+  check('0.38.0 the drawer says which Node-RED flows the function leans on (a version doesn\'t keep or change them), and names an automatic save from its number and what it was saved before',
+    !!drawer && /Part of this function is in Node-RED \(Night flow\)/.test(drawer) && /Auto-save 7, before "Summer"/.test(drawer) && !/named by the integration/.test(drawer), drawer && drawer.slice(0, 600));
+  fake.answers = null;
+  // a version made active somewhere else (Home Assistant itself, another board): heard, read again, said
+  edit(LEFT, { alias: 'Garage: left open (switched elsewhere)' });
+  const mark = fake.calls.length;
+  await fake.notifyStore({ what: 'switch', label: garage, version: v.id, ok: true, by: 'automation', client: '' });
+  const heard = await toastSaid(page, /made active somewhere else/);
+  const reread = fake.calls.slice(mark).filter((c) => c.kind === 'ws').map((c) => c.type);
+  check('0.38.0 a switch made elsewhere is heard: the board reads its own data, the registries and the function\'s configs again, and says so', !!heard && reread.includes('functions_board/get') && reread.includes('config/entity_registry/list')
+    && reread.includes('automation/config'), { heard, reread: [...new Set(reread)] });
+  check('0.38.0 Versions on the engine: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.38.0 Make active: a device the version\'s steps use that is gone is named, with a picker for what replaced it; the one picked is sent', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT } = await verSetup(browser, fake);
+  const now = (await ws(page, { type: 'functions_board/version_now', label: garage })).snapshot;
+  const GHOST = 'f'.repeat(32), snap = JSON.parse(JSON.stringify(now));
+  snap.items[LEFT].cfg.actions = [].concat(snap.items[LEFT].cfg.actions || [], [{ action: 'switch.turn_on', target: { device_id: GHOST } }]);
+  snap.devices = Object.assign({}, snap.devices, { [GHOST]: { name: 'Old garage opener', model: 'GD-1', manufacturer: 'Acme' } });
+  const v = fake.seedVersion(garage, { name: 'With an old opener', snapshot: snap });
+  const plan = answer('version_plan');
+  fake.answers = { 'functions_board/version_plan': Object.assign(plan, { version: { id: v.id, name: 'With an old opener', at: v.at, fmt: 2, auto: false, n: null, before: null }, now: (await fake.ws({ type: 'functions_board/version_now', label: garage })).snapshot, added: [], write: [LEFT], missing: [GHOST] }), 'functions_board/version_apply': answer('version_apply') };
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg .vdevpick').waitFor({ timeout: 15000 });
+  const dd = await el(page, (b) => ({ text: b._$.modal.textContent, pickers: b._$.modal.querySelectorAll('.vdevpick ha-selector, .vdevpick select').length }));
+  check('0.38.0 a device the version\'s steps use that is gone is named (its name, maker and model as the version kept them), with one picker for what replaced it',
+    /Old garage opener/.test(dd.text) && /Acme GD-1/.test(dd.text) && dd.pickers === 1, { pickers: dd.pickers, text: dd.text.slice(0, 300) });
+  const real = fake.devices.find((d) => d.name || d.name_by_user);
+  await fbq(page, '.modal .vdevpick select').selectOption(real.id);
+  const n0 = fake.calls.length;
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000).catch(() => null);
+  const sent = fake.calls.slice(n0).find((c) => c.type === 'functions_board/version_apply');
+  check('0.38.0 the device picked is sent with the switch (old device to new)', !!sent && JSON.stringify(sent.msg.devmap) === JSON.stringify({ [GHOST]: real.id }), sent && sent.msg.devmap);
+  check('0.38.0 a replaced device: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.38.0rc13 a version saved without its blueprint: the review says it would no longer be made from it', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const BP = 'automation.backyard_motion_light', lid = await openFn(page, /garage/i);
+  await fake.ws({ type: 'config/entity_registry/update', entity_id: BP, labels: [lid] });
+  const v = await fake.ws({ type: 'functions_board/version_save', label: lid, name: 'Old', desc: '' });
+  const kept = (fake.versions[lid].find((x) => x.id === v.id)).snapshot;
+  check('0.38.0rc13 a version keeps the blueprint and its inputs', !!kept.items[BP].cfg.use_blueprint && !kept.items[BP].cfg.triggers, kept.items[BP].cfg);
+  // (as one from before: the blueprint filled in, from inputs it doesn't have now)
+  kept.items[BP].cfg = Object.assign({}, fake.autoByEntity[BP], { mode: 'single' }); kept.filled = [BP];
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  const plan = answer('version_plan');
+  fake.answers = { 'functions_board/version_plan': Object.assign(plan, { version: { id: v.id, name: 'Old', at: v.at, fmt: 2, auto: false, n: null, before: null }, now: (await fake.ws({ type: 'functions_board/version_now', label: lid })).snapshot, added: [], write: [BP], unblueprint: [BP] }) };
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
+  const said = await el(page, (b) => { const w = b._$.modal.querySelector('.vbpgone'); return w ? { text: w.textContent.trim(), plan: b._$.modal.querySelector('.vrdlg').textContent } : null; });
+  check('0.38.0rc13 the review says which, and how to keep the blueprint', !!said && /Backyard motion light/.test(said.text) && /no longer made from its blueprint/.test(said.text) && /save the version again/.test(said.text), said);
+  check('0.38.0rc13 ... and what changes in one line, not every step as new', !!said && /Steps of its own \(was made from the blueprint homeassistant\/motion_light\.yaml\)/.test(said.plan), said && said.plan.slice(0, 600));
+  check('0.38.0rc13 a version without its blueprint: no errors', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
+  await ctx.close();
+});
+
+test.afterAll(() => done());
