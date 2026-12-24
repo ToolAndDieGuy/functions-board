@@ -3,7 +3,7 @@
 Three facts are kept (`.storage/functions_board.pause`), every automation named by its entity registry id, never
 its entity id (a rename changes nothing here):
 
-  holds   {label: {hold: {token, at, by}}}   who is pausing each function ("@person": a person)
+  holds   {label: {hold: {at, by}}}   who is pausing each function ("@person": a person)
   wants   {registry id: {on: True | False | None}}   what an automation held off should be once nothing holds it
                                              (None: not known yet, it was unavailable when the pause began); also
                                              a decision not carried out yet (unavailable)
@@ -15,7 +15,7 @@ or a person turns it on (then it is exempt).
 Everything else is worked out: an automation is *masked* while any function it has the label of has a hold; it
 *should be on* when wanted and not masked (or exempt). `reconcile()` is the only code that turns an automation on
 or off for a pause: every operation changes a fact and reconciles. Nothing is handed between functions, nothing is
-replayed: Undo lets go of the hold it took (by its token) and reconciles.
+replayed: Undo lets go of the hold it took and reconciles.
 
 (rc14) Two boundaries. Home Assistant turns an automation on by itself as it loads it, whoever wrote its config, so
 the gateway asks `may_load()` before every automation config it saves and every automation it enables: one that would
@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import itertools
 import json
 import logging
 import time
@@ -74,7 +73,7 @@ def _clean(raw: Any) -> dict[str, Any]:
         if not isinstance(label, str) or not isinstance(hs, dict):
             continue
         ok = {
-            k: {"token": str(v.get("token") or uuid.uuid4().hex[:12]), "at": v.get("at") if isinstance(v.get("at"), (int, float)) else 0, "by": str(v.get("by") or "")}
+            k: {"at": v.get("at") if isinstance(v.get("at"), (int, float)) else 0, "by": str(v.get("by") or "")}
             for k, v in hs.items()
             if isinstance(k, str) and k and isinstance(v, dict)
         }
@@ -113,13 +112,6 @@ class Pause:
         self.reader = reader
         self.store: Kept | None = None
         self.data: dict[str, Any] = _clean(None)
-        # registry id → how many times its on/off was decided (by the engine, or by hand): Undo's test for "since"
-        self._gen: dict[str, int] = {}
-        # (0.38.1) every mark is used once, and the one before the last decision is kept a moment for the Undo's record
-        self._marks = itertools.count(1)
-        self._prior: dict[str, int] = {}
-        # (0.38.1) registry id → (the mark it had when it was deleted, the one its deletion gave it)
-        self._lost: dict[str, tuple[int, int]] = {}
         # the contexts of the reconciler's own switches (the listener tells them from a person's)
         self._own: deque[str] = deque(maxlen=400)
         self._ops: dict[str, dict[str, Any]] = {}
@@ -155,9 +147,6 @@ class Pause:
         self.store = Kept(self.hass, "pause", atomic=True)
         self.data = await self.store.load(_clean)
         self._kept = json.dumps(self.data, sort_keys=True)
-        self._gen.clear()
-        self._prior.clear()
-        self._lost.clear()
         self._ops.clear()
         self._tries.clear()
 
@@ -206,9 +195,6 @@ class Pause:
     def holds(self, label: str) -> list[str]:
         """Who holds this function's pause (hold keys, oldest first)."""
         return list(self.data["holds"].get(label, {}))
-
-    def tokens(self, label: str) -> dict[str, str]:
-        return {k: v["token"] for k, v in self.data["holds"].get(label, {}).items()}
 
     def held(self) -> list[str]:
         """The functions that are paused: a hold, and a label that is still there."""
@@ -334,44 +320,35 @@ class Pause:
                 if (e.id not in wants or wants[e.id]["on"] is None) and not self.unfinished(e):
                     wants[e.id] = {"on": self.reader.is_on(e.entity_id)}
 
-    def _mark(self, rid: str) -> int:
-        """A newer decision about an automation than any before: its mark."""
-        self._prior[rid] = self._gen.get(rid, 0)
-        self._gen[rid] = next(self._marks)
-        return self._gen[rid]
-
-    def as_deleted(self, rid: str, mark: int) -> None:
-        """(0.38.1) One made again from the copy kept as it was deleted, and on or off as it was (mark: the decision that
-        put it so): it is as it was, so its mark is too, and an Undo of what was done before the deletion still knows it
-        as its own. Decided by anyone else since, it keeps the newer mark."""
-        was, at = self._lost.pop(rid, (0, None))
-        if at is not None and self._gen.get(rid) == mark and self._prior.get(rid) == at:
-            self._gen[rid] = was
-
-    def take(self, label: str, hold: str | None, by: str = "", token: str | None = None) -> str:
-        """Add a hold (its own token each time it is taken; one held already keeps its own). Its token. token (0.38.1):
-        the taking an Undo brings back, so what was done before it still knows it as its own. (What each
-        automation is now becomes its want in reconcile(), before anything is switched.)"""
+    def take(self, label: str, hold: str | None, by: str = "") -> dict[str, Any] | None:
+        """Add a hold: what it is, {hold: {at, by}}, or None when it was there already. (What each automation is now
+        becomes its want in reconcile(), before anything is switched.)"""
         key = hold or PERSON
-        hs = self.data["holds"].setdefault(label, {})
-        if key not in hs:
-            hs[key] = {"token": token or uuid.uuid4().hex[:12], "at": time.time(), "by": by}
-        return hs[key]["token"]
+        if key in self.data["holds"].get(label, {}):
+            return None
+        return self.put_back(label, {key: {"at": time.time(), "by": by}})
 
-    def release(self, label: str, hold: str | None, token: str | None = None) -> list[list[str]]:
-        """Let go of one hold (token given: only if it is still that taking of it), or with hold None of every
-        hold: a person ending the pause. → [[hold, token]] let go."""
+    def put_back(self, label: str, holds: dict[str, Any]) -> dict[str, Any]:
+        """Holds as they were, each where there is none by its name now. → those"""
+        hs = self.data["holds"].setdefault(label, {})
+        new = {k: dict(v) for k, v in holds.items() if k not in hs}
+        hs.update(new)
+        if not hs:
+            self.data["holds"].pop(label, None)
+        return {k: dict(v) for k, v in new.items()}
+
+    def release(self, label: str, hold: str | None) -> dict[str, Any]:
+        """Let go of one hold, or with hold None of every hold: a person ending the pause. → {hold: {at, by}} let go."""
         hs = self.data["holds"].get(label, {})
-        keys = list(hs) if hold is None else [hold] if hold in hs and (token is None or hs[hold]["token"] == token) else []
-        out = [[k, hs.pop(k)["token"]] for k in keys]
+        out = {k: hs.pop(k) for k in (list(hs) if hold is None else [hold] if hold in hs else [])}
         if not hs:
             self.data["holds"].pop(label, None)
         return out
 
-    def decide(self, ons: dict[str, bool]) -> dict[str, int]:
+    def decide(self, ons: dict[str, bool]) -> list[str]:
         """A decision about automations' on and off ({entity id: on}): each one's want, to be carried out by
-        reconcile() now, or when nothing holds it. → {registry id: its decision counter after}."""
-        out = {}
+        reconcile() now, or when nothing holds it. → [registry id]."""
+        out = []
         for eid, on in ons.items():
             rid = self._rid(eid)
             if rid is None:
@@ -380,15 +357,13 @@ class Pause:
             self.data["wants"][rid] = {"on": bool(on)}
             if not on and rid in self.data["exempt"]:
                 self.data["exempt"].remove(rid)
-            out[rid] = self._mark(rid)
+            out.append(rid)
         return out
 
     def forget(self, entity_ids: list[str]) -> None:
-        """Parked, or taken off the board's hands some other way: no want, no exemption (it stays as it is). A
-        decision too: an Undo of one made before leaves it alone."""
+        """Parked, or taken off the board's hands some other way: no want, no exemption (it stays as it is)."""
         for eid in entity_ids:
             if (rid := self._rid(eid)) is not None:
-                self._mark(rid)
                 self.data["wants"].pop(rid, None)
                 if rid in self.data["exempt"]:
                     self.data["exempt"].remove(rid)
@@ -576,8 +551,6 @@ class Pause:
         own = event.context.id in self._own
         if os_ not in ("on", "off") or (os_ != ns and not own):
             self._tries.pop(e.id, None)  # (there again, or switched by someone: whatever wasn't done before is over)
-        if os_ in ("on", "off") and os_ != ns and not own:
-            self._mark(e.id)
         wants, exempt = self.data["wants"], self.data["exempt"]
         if ns == "on" and not own and self.unfinished(e):
             if os_ != "off":
@@ -624,15 +597,9 @@ class Pause:
         """A label added or taken off, an automation enabled, disabled or removed, a label deleted: who is masked may
         have changed."""
         if event.data.get("action") == "remove" and str(event.data.get("entity_id", "")).startswith("automation."):
-            # (one deleted: nothing is wanted of it, and a hand that turned it on is forgotten; made again from its copy
-            # it has the same registry id, and is a decision of its own)
-            # (rc16: whatever was decided of it before, wanted still or done long since)
-            for rid in [r for r in {*self.data["wants"], *self.data["exempt"], *self._gen} if self._entry(r) is None]:
+            # (one deleted: nothing is wanted of it, and a hand that turned it on is forgotten)
+            for rid in [r for r in {*self.data["wants"], *self.data["exempt"]} if self._entry(r) is None]:
                 self._drop(rid)
-                was = self._gen.get(rid, 0)
-                if self._lost.get(rid, (0, None))[1] == was:
-                    continue  # (0.38.1: gone since an earlier deletion, not this one's: what it had stays remembered)
-                self._lost[rid] = (was, self._mark(rid))
             self._save()  # (rc19: at once, also when nothing is left to be done: a restart must not find it again)
         if self.data["holds"] or self.data["wants"]:
             self.soon()
@@ -732,21 +699,21 @@ class Pause:
 
     async def pause(self, label: str, *, hold: str | None = None, by: str = "", context: Context | None = None) -> dict[str, Any]:
         """Pause: the function gains a hold (always, with nothing on too), and what it holds is turned off.
-        → {off, not, held_by, token}"""
+        → {off, not, held_by, took: {hold: {at, by}}, empty when it was there}"""
         self.gw.ready()
         self.check_hold(label, hold)
-        token = self.take(label, hold, by)
+        took = self.take(label, hold, by)
         # (asked again while one was turned on by hand: a newer decision, so it is off like the rest)
         for e in self.members(label):
             if e.id in self.data["exempt"]:
                 self.data["exempt"].remove(e.id)
         res = await self.reconcile(context, [e.id for e in self.members(label)])
-        return {"off": res["off"], "not": res["failed"], "held_by": self.holds(label), "token": token, "why": res["why"]}
+        return {"off": res["off"], "not": res["failed"], "held_by": self.holds(label), "took": took or {}, "why": res["why"]}
 
     async def resume(self, label: str, *, hold: str | None = None, by: str = "", context: Context | None = None) -> dict[str, Any]:
         """Resume: with a hold, that hold is let go; with none (a person), every hold of the function. What nothing
         holds any more goes to what is wanted of it.
-        → {on, not, waiting: wanted and unavailable, held_by: who still holds this function, released: [hold],
+        → {on, not, waiting: wanted and unavailable, held_by: who still holds this function, released: {hold: {at, by}},
         elsewhere: {entity id: the other function whose pause still holds it}}"""
         self.gw.ready()
         if hold is not None and (not hold or hold.startswith("@")):
@@ -756,7 +723,7 @@ class Pause:
         res = await self.reconcile(context, [e.id for e in members])
         return {
             "on": res["on"], "not": res["failed"], "waiting": res["pending"],
-            "held_by": self.holds(label), "why": res["why"], "released": [k for k, _t in released], "released_tokens": released, "elsewhere": self._elsewhere(label, members),
+            "held_by": self.holds(label), "why": res["why"], "released": released, "elsewhere": self._elsewhere(label, members),
         }
 
     def _elsewhere(self, label: str, members: list[er.RegistryEntry]) -> dict[str, str]:
@@ -768,11 +735,11 @@ class Pause:
         person on the board), every hold of the function is let go first; then each automation's want, carried out
         for what nothing holds and waiting for the rest.
         → {on, off, failed, pending, waits: wanted on and held off, elsewhere: {entity id: function} of those held by
-        another function, also_failed: others of the function that its pause let go of and that didn't switch, released: [[hold, token]], decided: {registry id: counter}, before: {registry id: on}}"""
+        another function, also_failed: others of the function that its pause let go of and that didn't switch, released: {hold: {at, by}}, decided: [registry id], before: {registry id: on}}"""
         self.gw.ready()
-        released = self.release(label, None) if attended else []
+        released = self.release(label, None) if attended else {}
         # what each was before: its want if it had one, else its switch (None: neither could be told)
-        before = {rid: (self.want(rid) if self.want(rid) is not None else self.reader.is_on(eid)) for eid in ons if (rid := self._rid(eid)) is not None}
+        before = {rid: self.meant(rid) for eid in ons if (rid := self._rid(eid)) is not None}
         # (rc18) one not finished: a person's word turns it on; anyone else's isn't taken, for it stays off, and what is
         # wanted of it is for whatever finishes it to say
         # (one another function's pause holds too isn't turned on by that word: that pause is still on)
@@ -869,78 +836,82 @@ class Pause:
 
     # ---------- the board's Undo and Redo
 
-    def keep_op(self, label: str, what: str, *, took: list[list[str]] | None = None, released: list[list[str]] | None = None, decided: list[list[Any]] | None = None) -> str:
-        """What one of the board's choices did, for its Undo: the holds it took and let go ([[hold, token]]), and its
-        decisions ([[registry id, before, after, its mark]]). In memory only (lost at a restart). Its id."""
+    # One rule, the board's everywhere (0.38.1): a step is taken back while what it left is still so. What it left is looked
+    # at, never who decided last: that was kept beside the facts (a mark for each decision, a token for each hold), and
+    # each way of putting something back as it was had to put the mark back too. Three in a row didn't.
+
+    def keep_op(self, label: str, what: str, *, took: dict[str, Any] | None = None, released: dict[str, Any] | None = None, decided: list[list[Any]] | None = None) -> str:
+        """What one of the board's choices did, for its Undo: the holds it took and let go, as they were, and what it decided
+        ([[registry id, before, after]]). In memory only (lost at a restart). Its id."""
         op_id = uuid.uuid4().hex[:12]
-        self._ops[op_id] = {"id": op_id, "label": label, "what": what, "took": took or [], "released": released or [], "decided": [[rid, before, after, mark, self._prior.get(rid, 0)] for rid, before, after, mark in decided or []], "undone": False}
+        self._ops[op_id] = {"id": op_id, "label": label, "what": what, "took": took or {}, "released": released or {}, "decided": decided or [], "undone": False}
         while len(self._ops) > OPS_KEPT:
             self._ops.pop(next(iter(self._ops)))
         return op_id
 
-    def _stands(self, label: str, rid: str, gen: int) -> bool:
-        """Is a decision one of the board's choices made still that choice's to take back: the automation is still in
-        the function, and nobody decided about it since (parked or put back, it isn't the choice's any more)."""
+    def meant(self, rid: str) -> bool | None:
+        """What an automation is to be: what is wanted of it, else what it is (None: neither can be told)."""
         e = self._entry(rid)
-        return e is not None and label in e.labels and self._gen.get(rid, 0) == gen
+        return want if (want := self.want(rid)) is not None else self.reader.is_on(e.entity_id) if e is not None else None
+
+    def _stands(self, label: str, rid: str, after: bool) -> bool:
+        """Is what a choice decided still so: the automation is in the function, and is to be what it was left. One that
+        can't be told (unavailable, and nothing waiting to be done to it) isn't known to be, so it is left alone."""
+        e = self._entry(rid)
+        return e is not None and label in e.labels and self.meant(rid) is after
 
     def forget_ops(self) -> None:
         """(The integration deleted with its data: no Undo of what was done before.)"""
         self._ops.clear()
 
+    def _op(self, op_id: str, direction: str) -> dict[str, Any]:
+        op = self._ops.get(op_id)
+        if op is None or op["undone"] is (direction == "undo"):
+            raise Refused("not_found", "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago")
+        return op
+
     def check_op(self, op_id: str, direction: str) -> dict[str, Any]:
         """What taking it back (or doing it again) would find changed since.
-        → {n: what it would still change, changed: [entity id] decided again since, gone: [hold] no longer that
-        taking of it, held_by: who else holds the function}"""
-        op = self._ops.get(op_id)
-        if op is None or op["undone"] is (direction == "undo"):
-            raise Refused("not_found", "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago")
-        toks = self.tokens(op["label"])
-        give = op["took"]  # (after an Undo the record's roles are swapped, so this is always "what to let go of")
-        gone = [k for k, t in give if toks.get(k) != t]
-        changed = [e.entity_id for rid, _b, _a, gen, _g in op["decided"] if not self._stands(op["label"], rid, gen) and (e := self._entry(rid)) is not None]
-        n = len(give) - len(gone) + len([k for k, _t in op["released"] if k not in toks]) + len(op["decided"]) - len(changed)
-        return {"n": n, "changed": changed, "gone": gone, "held_by": [h for h, t in toks.items() if [h, t] not in give]}
+        → {n: what it would still change, changed: [entity id] no longer as it was left, gone: [hold] let go since,
+        held_by: who else holds the function}"""
+        op = self._op(op_id, direction)
+        holds = self.data["holds"].get(op["label"], {})
+        # (after an Undo the record's roles are swapped, so "took" is always what to let go of. One let go and taken again
+        # since is another hold: its own record says when, and by whom)
+        gone = [k for k, was in op["took"].items() if holds.get(k) != was]
+        changed = [e.entity_id for rid, _b, after in op["decided"] if not self._stands(op["label"], rid, after) and (e := self._entry(rid)) is not None]
+        n = len(op["took"]) - len(gone) + len([k for k in op["released"] if k not in holds]) + len(op["decided"]) - len(changed)
+        return {"n": n, "changed": changed, "gone": gone, "held_by": [h for h, is_ in holds.items() if op["took"].get(h) != is_]}
 
     async def back_op(self, op_id: str, direction: str, *, by: str = "", context: Context | None = None) -> dict[str, Any]:
-        """Take one of the board's choices back, or do it again: let go of the holds it took that are still that
-        taking; take again the holds it let go; decide back each automation not decided again since. Then reconcile.
+        """Take one of the board's choices back, or do it again: let go of the holds it took that are still those; put back
+        the holds it let go, as they were; decide back each automation that is still as it left it. Then reconcile.
         Afterwards the record is its own inverse, so Redo is this again."""
         self.gw.ready()
-        op = self._ops.get(op_id)
-        if op is None or op["undone"] is (direction == "undo"):
-            raise Refused("not_found", "This can't be taken back any more: Home Assistant was restarted since, or it was too long ago")
+        op = self._op(op_id, direction)
         label = op["label"]
         ending = bool(op["took"])
         # (rc14) room for the holds it takes again, looked at before anything is let go: no hold is lost to one more
-        hs = self.data["holds"].get(label, {})
-        after = ({k for k in hs if [k, hs[k]["token"]] not in op["took"]} | {k for k, _t in op["released"]}) - {PERSON}
+        holds = self.data["holds"].get(label, {})
+        mine = [k for k, was in op["took"].items() if holds.get(k) == was]
+        after = ({*holds} - {*mine} | {*op["released"]}) - {PERSON}
         if len(after) >= HOLDS_KEPT:
             raise Refused("too_many_holds", f"This function would be held by {len(after)} automations, and there is room for {HOLDS_KEPT - 1}: nothing was changed")
-        let_go = [x for k, t in op["took"] for x in self.release(label, k, t)]
-        taken = []
-        # (0.38.1) what is taken back is as it was before, its mark too: Undo of a Resume brought back a pause with a new
-        # token, and Undo of the Pause before it then said it was changed somewhere else, and never let go of it
-        for k, t in op["released"]:
-            if k not in self.data["holds"].get(label, {}):
-                taken.append([k, self.take(label, None if k == PERSON else k, by, t)])
-        back, skipped = [], []
-        for rid, before, after, gen, other in op["decided"]:
-            if before is None or not self._stands(label, rid, gen) or (e := self._entry(rid)) is None:
-                skipped.append([rid, before, after, gen, other])
-                continue
-            self.decide({e.entity_id: before})
-            self._gen[rid] = other
-            back.append([rid, after, before, other, gen])
+        # (looked at before anything is let go or taken: that changes what is wanted)
+        stands = [row for row in op["decided"] if row[1] is not None and self._stands(label, row[0], row[2])]
+        skipped = [row for row in op["decided"] if row not in stands]
+        let_go = {k: v for x in mine for k, v in self.release(label, x).items()}
+        taken = self.put_back(label, op["released"])
+        self.decide({e.entity_id: before for rid, before, _after in stands if (e := self._entry(rid)) is not None})
         # (rc14) one turned on by hand while another held the function is a newer decision than the pause taken again:
         # it stays on, and that is said
         by_hand = [e.entity_id for e in self.members(label) if e.id in self.data["exempt"]] if taken else []
         res = await self.reconcile(context, {*(e.id for e in self.members(label)), *(rid for rid, *_ in op["decided"])})
         # its own inverse: what was let go is what Redo takes again, and so on; what was skipped stays skipped
-        op.update(took=taken, released=let_go, decided=back, undone=direction == "undo")
+        op.update(took=taken, released=let_go, decided=[[rid, after, before] for rid, before, after in stands], undone=direction == "undo")
         # (kept: it was to end a pause, and another hold, or the same taken again since, still keeps these off)
         kept = self.view(label)["waiting"] if ending and self.holds(label) else []
-        return {**res, "kept": kept, "let_go": [k for k, _t in let_go], "taken": [k for k, _t in taken], "skipped": list(dict.fromkeys([*(e.entity_id for rid, *_ in skipped if (e := self._entry(rid)) is not None), *by_hand])), "held_by": self.holds(label), "elsewhere": self._elsewhere(label, self.members(label))}
+        return {**res, "kept": kept, "let_go": [*let_go], "taken": [*taken], "skipped": list(dict.fromkeys([*(e.entity_id for rid, *_ in skipped if (e := self._entry(rid)) is not None), *by_hand])), "held_by": self.holds(label), "elsewhere": self._elsewhere(label, self.members(label))}
 
     # ---------- what the entities and the board are told
 
@@ -967,7 +938,7 @@ class Pause:
         return {f: v for f, v in out.items() if v["paused"] or v["pending"] or any(m["masked_by"] for m in v["members"])}
 
     def counts(self) -> dict[str, Any]:
-        """For the diagnostics file: who holds what, how many wait. No token, no automation."""
+        """For the diagnostics file: who holds what, how many wait. No automation."""
         wants = [w["on"] for w in self.data["wants"].values()]
         return {
             "functions": {f: {"holds": list(hs)} for f, hs in self.data["holds"].items()},
@@ -1003,12 +974,11 @@ class Pause:
             ids = lay.pop("pausedIds", None)
             ids = ids if isinstance(ids, dict) else {}
             holds = [h for h in lay.pop("holds", None) or [] if isinstance(h, str) and h]
-            toks = lay.pop("holdTokens", None)
-            toks = toks if isinstance(toks, dict) else {}
+            lay.pop("holdTokens", None)
             if paused and not holds:
                 holds = [PERSON]
             for h in holds:
-                self.data["holds"].setdefault(label, {}).setdefault(h, {"token": str(toks.get(h) or uuid.uuid4().hex[:12]), "at": time.time(), "by": ""})
+                self.data["holds"].setdefault(label, {}).setdefault(h, {"at": time.time(), "by": ""})
             for eid in paused:
                 uid = ids.get(eid)
                 e = reg.async_get(reg.async_get_entity_id("automation", "automation", str(uid)) or "") if uid else reg.async_get(eid)

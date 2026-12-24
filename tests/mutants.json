@@ -15748,24 +15748,16 @@
  {
   "name": "rc11 pause: Undo lets go of a hold taken again since (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "if hold in hs and (token is None or hs[hold][\"token\"] == token) else []",
-  "replace": "if hold in hs else []",
+  "find": "mine = [k for k, was in op[\"took\"].items() if holds.get(k) == was]",
+  "replace": "mine = [k for k in op[\"took\"] if k in holds]",
   "suite": "backend",
   "expect": "test_an_old_undo_never_ends_a_pause_taken_again_since"
  },
  {
   "name": "rc11 pause: Undo decides back what was decided since (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "return e is not None and label in e.labels and self._gen.get(rid, 0) == gen",
-  "replace": "return e is not None and label in e.labels",
-  "suite": "backend",
-  "expect": "test_a_choice_can_be_undone_past_a_delete_that_was_undone"
- },
- {
-  "name": "rc11 pause: a switch by hand isn't a decision (0.38.0rc11)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "        if os_ in (\"on\", \"off\") and os_ != ns and not own:\n            self._mark(e.id)\n",
-  "replace": "",
+  "find": "label in e.labels and self.meant(rid) is after",
+  "replace": "label in e.labels",
   "suite": "backend",
   "expect": "test_an_undo_leaves_what_was_switched_by_hand_since"
  },
@@ -15788,7 +15780,7 @@
  {
   "name": "rc11 pause: a switch from Home Assistant ends the pause (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "released = self.release(label, None) if attended else []",
+  "find": "released = self.release(label, None) if attended else {}",
   "replace": "released = self.release(label, None)",
   "suite": "backend",
   "expect": "test_a_pause_holds_whatever_the_order"
@@ -15796,8 +15788,8 @@
  {
   "name": "rc11 pause: the board's switch leaves the pause (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "released = self.release(label, None) if attended else []",
-  "replace": "released = []",
+  "find": "released = self.release(label, None) if attended else {}",
+  "replace": "released = {}",
   "suite": "backend",
   "expect": "test_a_pause_holds_whatever_the_order"
  },
@@ -16768,14 +16760,6 @@
   "replace": "return board.reader.name_of(x)",
   "suite": "backend",
   "expect": "test_live_ones_of_one_name_are_told_apart"
- },
- {
-  "name": "rc16 a decision outlives what it was about (0.38.0rc16)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "*self.data[\"exempt\"], *self._gen} if",
-  "replace": "*self.data[\"exempt\"]} if",
-  "suite": "backend",
-  "expect": "test_undo_leaves_one_deleted_and_made_again_since"
  },
  {
   "name": "rc16 the config it runs is a risk (0.38.0rc16)",
@@ -17845,24 +17829,16 @@
  {
   "name": "undo: a pause brought back by Undo is another one (0.38.1)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "self.take(label, None if k == PERSON else k, by, t)",
-  "replace": "self.take(label, None if k == PERSON else k, by)",
+  "find": "new = {k: dict(v) for k, v in holds.items() if k not in hs}",
+  "replace": "new = {k: {**v, \"at\": time.time()} for k, v in holds.items() if k not in hs}",
   "suite": "backend",
   "expect": "test_steps_taken_back_one_after_another_each_know_their_own"
  },
  {
-  "name": "undo: a decision taken back is a new one (0.38.1)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "            self._gen[rid] = other\n",
-  "replace": "",
-  "suite": "backend",
-  "expect": "test_decisions_taken_back_one_after_another_each_know_their_own"
- },
- {
   "name": "undo: Undo of a Resume brings back another pause, on the page (0.38.1)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "self.take(label, None if k == PERSON else k, by, t)",
-  "replace": "self.take(label, None if k == PERSON else k, by)",
+  "find": "new = {k: dict(v) for k, v in holds.items() if k not in hs}",
+  "replace": "new = {k: {**v, \"at\": time.time()} for k, v in holds.items() if k not in hs}",
   "suite": "core-pause",
   "only": "Off before a pause stays off",
   "expect": "Undo again, of the pause"
@@ -17967,14 +17943,6 @@
   "suite": "board-functions",
   "only": "put back while the board reads it",
   "expect": "it was asked for while it was gone"
- },
- {
-  "name": "pause: one made again by Undo is a new decision, so the Undo before it is refused (0.38.1)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "            self._gen[rid] = was\n",
-  "replace": "            pass\n",
-  "suite": "backend",
-  "expect": "test_a_choice_can_be_undone_past_a_delete_that_was_undone"
  },
  {
   "name": "rules: a mutant picks a test nobody has (0.38.1)",
@@ -18082,11 +18050,11 @@
   "expect": "also while its tab is still being read"
  },
  {
-  "name": "pause: a second deletion goes over what the first remembered (0.38.1)",
+  "name": "undo: one it can't tell of is taken for unchanged (0.38.1)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "                if self._lost.get(rid, (0, None))[1] == was:\n                    continue",
-  "replace": "                if False:\n                    continue",
+  "find": "self.meant(rid) is after",
+  "replace": "self.meant(rid) in (after, None)",
   "suite": "backend",
-  "expect": "test_a_choice_can_be_undone_past_two_deletes_that_were_undone"
+  "expect": "test_an_undo_leaves_one_it_cant_tell_of"
  }
 ]

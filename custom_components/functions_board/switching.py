@@ -1555,7 +1555,7 @@ class Switch:
         for eid in dec["failed"]:
             fail("onoff_fail", key_at[eid], why=self.stays_off(f"It isn't {'on' if ons[eid] else 'off'}", eid))
         waits, elsewhere = list(dec["waits"]), dict(dec["elsewhere"])
-        released = [k for k, _t in dec["released"]]
+        released = [*dec["released"]]
         # each setting's value, and each piece's registry settings
         for k in plan["values"]:
             if barred(k):
@@ -1920,8 +1920,6 @@ class Switch:
                         held_off = now_id in dec["waits"]
                         if now_id in dec["failed"]:
                             raise Refused("failed", dec["why"] or f"It isn't {'on' if want_on else 'off'}")
-                        for rid, mark in dec["decided"].items():
-                            self.pauses.as_deleted(rid, mark)
                 except Refused as err:
                     if err.code in engine.FATAL:
                         raise
@@ -2170,9 +2168,6 @@ class Switch:
         """Who holds this function's pause."""
         return self.pauses.holds(label)
 
-    def hold_tokens(self, label: str) -> dict[str, str]:
-        return self.pauses.tokens(label)
-
     def hold_names(self, keys: list[str]) -> list[str]:
         """Holds in words: an automation by its name (found by its id or entity id), a person as such."""
         reg = er.async_get(self.hass)
@@ -2241,17 +2236,16 @@ class Switch:
                 was = bool(p.holds(label))
                 skipped: list[dict[str, Any]] = []
                 version: dict[str, Any] | None = None
-                took: list[list[str]] = []
-                released: list[list[str]] = []
+                took: dict[str, Any] = {}
+                released: dict[str, Any] = {}
                 decided: list[list[Any]] = []
                 if what == "pause":
-                    had = PERSON in p.holds(label)
                     r = await p.pause(label, by=by, context=context)
-                    took = [] if had else [[PERSON, r["token"]]]
+                    took = r["took"]
                     on, off, notdone, waiting, elsewhere = [], list(r["off"]), list(r["not"]), [], {}
                 elif what == "resume":
                     r = await p.resume(label, by=by, context=context)
-                    released = r["released_tokens"]
+                    released = r["released"]
                     on, off, notdone, waiting, elsewhere = list(r["on"]), [], list(r["not"]), list(r["waiting"]), dict(r["elsewhere"])
                 elif what in ("all", "version"):
                     if what == "all":
@@ -2264,7 +2258,7 @@ class Switch:
                     rids = {eid: e.id for eid in ons if (e := er.async_get(self.hass).async_get(eid)) is not None}
                     r = await p.decided(label, ons, attended=True, by=by, context=context)
                     released = r["released"]
-                    decided = [[rid, r["before"].get(rid), ons[eid], r["decided"][rid]] for eid, rid in rids.items() if rid in r["decided"] and r["before"].get(rid) is not ons[eid]]
+                    decided = [[rid, r["before"].get(rid), ons[eid]] for eid, rid in rids.items() if rid in r["decided"] and r["before"].get(rid) is not ons[eid]]
                     on, off, notdone, waiting, elsewhere = list(r["on"]), list(r["off"]), [*r["failed"], *r["also_failed"]], list(r["pending"]), dict(r["elsewhere"])
                     if what == "version" and version is not None:
                         # (rc8, R7-08; rc9, R8-08) said as the outcome was: made active (on and off only) only when
@@ -2282,7 +2276,7 @@ class Switch:
                 op = p.keep_op(label, what, took=took, released=released, decided=decided)
                 self._said_pause(label, was, by, context)
                 return {"op": op, "on": on, "off": off, "not": notdone, "waiting": waiting, "skipped": skipped, "held": self.pauses.view(label)["waiting"], "version": version, "why": r["why"],
-                        "released": self.hold_names([k for k, _t in released if k != PERSON]),
+                        "released": self.hold_names([k for k in released if k != PERSON]),
                         "elsewhere": [{"id": x, "name": self.reader.name_of(x), "by": self.reader.name_of_label(f)} for x, f in elsewhere.items()]}
 
         return await self.gw.whole(work(), f"board.{what}")
@@ -2294,8 +2288,7 @@ class Switch:
 
     async def board_onoff_back(self, op_id: str, direction: str, *, by: str = "", context: Context | None = None) -> dict[str, Any]:
         """Take one of the board's choices back, or do it again (pause.back_op): the holds it took are let go if they
-        are still that taking, the holds it let go are taken again, each automation it decided and nobody decided
-        since is decided back; then the reconciler does what is right now."""
+        are still those, the holds it let go are put back, each automation it decided that is still as it left it is decided back; then the reconciler does what is right now."""
         async def work() -> dict[str, Any]:
             async with self.gw.lock():
                 label = (self.pauses._ops.get(op_id) or {}).get("label") or ""  # noqa: SLF001

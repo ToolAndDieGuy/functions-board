@@ -17,7 +17,8 @@
   when the list was next read.
 - **Undo, pressed again and again, goes back all the way** through pausing, resuming and turning a function's automations on
   or off. After Pause, Resume and one Undo, the next Undo said something had changed somewhere else, though nothing had.
-  The same after a deleted automation was brought back: the Undo before that works too.
+  The same after deleted automations were brought back. Undo here now goes by what every other Undo on the board does:
+  whether things are still as the step left them.
 - A button that asks once more (Pause, Resume) keeps its question up for its four seconds, also when it was just used:
   it could go early, and the next click asked again.
 - An automation or script deleted and put back at once (Undo) while the board was reading it is read again. It could be

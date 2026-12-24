@@ -31,9 +31,9 @@ def fast(monkeypatch):
 def test_what_is_kept_is_made_sound() -> None:
     assert _clean(None) == _clean([]) == _clean({"holds": 3, "wants": [], "exempt": "x"}) == {"holds": {}, "wants": {}, "exempt": []}
     got = _clean({"holds": {"porch": {"m": {"token": "t1", "at": 5, "by": "Pat"}, "": {}, "n": 3}, "x": {}, 4: {}}, "wants": {"r1": {"on": True}, "r2": {"on": "yes"}, "r3": 1}, "exempt": ["r1", "r1", 2]})
-    assert got == {"holds": {"porch": {"m": {"token": "t1", "at": 5, "by": "Pat"}}}, "wants": {"r1": {"on": True}, "r2": {"on": None}}, "exempt": ["r1"]}
+    assert got == {"holds": {"porch": {"m": {"at": 5, "by": "Pat"}}}, "wants": {"r1": {"on": True}, "r2": {"on": None}}, "exempt": ["r1"]}
     # a hold kept with no token gets one
-    assert len(_clean({"holds": {"porch": {"m": {}}}})["holds"]["porch"]["m"]["token"]) == 12
+    assert _clean({"holds": {"porch": {"m": {}}}})["holds"]["porch"]["m"] == {"at": 0, "by": ""}
 
 
 @pytest.mark.parametrize(("cfg", "want"), [
@@ -45,12 +45,17 @@ def test_initial_state_is_read_as_home_assistant_reads_it(cfg, want) -> None:
     assert loads_on(cfg) is want
 
 
-async def test_a_hold_keeps_its_token_and_only_that_token_lets_it_go(hass, tmp_path):
+async def test_a_hold_is_what_it_is_from_when_it_was_taken(hass, tmp_path):
     h = await _home(hass, tmp_path)
     p = h.board.pause
-    t = p.take(h.label, "m")
-    assert p.take(h.label, "m") == t and p.release(h.label, "m", "another") == [] and p.holds(h.label) == ["m"]
-    assert p.release(h.label, "m", t) == [["m", t]] and p.holds(h.label) == [] and p.take(h.label, "m") != t
+    first = p.take(h.label, "m", "Pat")
+    assert first["m"]["by"] == "Pat" and p.take(h.label, "m") is None and p.data["holds"][h.label] == first
+    assert p.release(h.label, "m") == first and p.holds(h.label) == [] and p.release(h.label, "m") == {}
+    # taken again it is another; put back it is the one it was, and never over one that is there
+    assert p.take(h.label, "m") != first
+    assert p.put_back(h.label, first) == {} and p.data["holds"][h.label] != first
+    p.release(h.label, None)
+    assert p.put_back(h.label, first) == first and p.data["holds"][h.label] == first
 
 
 async def test_the_plan_is_worked_out_from_the_facts(hass, tmp_path):
@@ -119,27 +124,22 @@ async def test_decisions_taken_back_one_after_another_each_know_their_own(hass, 
 
 
 async def test_a_choice_can_be_undone_past_a_delete_that_was_undone(hass, tmp_path):
-    """(0.38.1) Turned on, deleted, and made again as it was by Undo: the Undo before it still knows the first as its own
-    (random sequences found it). One switched by hand since it was made again is that hand's."""
+    """(0.38.1) Turned on, deleted, and made again as it was by Undo: it is as the first left it, so the Undo before it
+    takes it back (random sequences found it refused)."""
     h = await _home(hass, tmp_path)
     await h.gw.action("automation", "turn_off", {"entity_id": [A]})
     await settle(hass)
-    for by_hand in (False, True):
-        op = (await h.switch.board_onoff(h.label, "all"))["op"]
-        await settle(hass)
-        kid = (await h.switch.delete_item(A, cause="item", label=h.label))["kept"]
-        await settle(hass)
-        assert (await h.switch.restore_kept(kid))["ok"]
-        await settle(hass)
-        assert h.reader.is_on(A)
-        if by_hand:
-            for service in ("turn_off", "turn_on"):
-                await hass.services.async_call("automation", service, {"entity_id": A}, blocking=True)
-            await settle(hass)
-        assert h.switch.board_onoff_check(op, "undo")["changed"] == ([A] if by_hand else [])
-        await h.switch.board_onoff_back(op, "undo")
-        await settle(hass)
-        assert h.reader.is_on(A) is by_hand
+    op = (await h.switch.board_onoff(h.label, "all"))["op"]
+    await settle(hass)
+    kid = (await h.switch.delete_item(A, cause="item", label=h.label))["kept"]
+    await settle(hass)
+    assert h.switch.board_onoff_check(op, "undo")["changed"] == []
+    assert (await h.switch.restore_kept(kid))["ok"]
+    await settle(hass)
+    assert h.reader.is_on(A)
+    await h.switch.board_onoff_back(op, "undo")
+    await settle(hass)
+    assert not h.reader.is_on(A)
 
 
 async def test_a_choice_can_be_undone_past_two_deletes_that_were_undone(hass, tmp_path):
@@ -201,7 +201,7 @@ async def test_a_pause_from_before_is_carried_over_once(hass, tmp_path):
     await hass.async_block_till_done()
     lay = {"nodes": {}, "paused": [A, B], "pausedIds": {A: "a1", B: "a2"}, "holds": ["m", PERSON], "holdTokens": {"m": "tok"}}
     assert p.carry_over({h.label: lay, "x": None}) and lay == {"nodes": {}}
-    assert p.holds(h.label) == ["m", PERSON] and p.tokens(h.label)["m"] == "tok" and sorted(waiting(h)) == ["automation.porch_off", "automation.renamed"]
+    assert p.holds(h.label) == ["m", PERSON] and sorted(waiting(h)) == ["automation.porch_off", "automation.renamed"]
     assert not p.carry_over({h.label: lay})
     await h.switch.resume(h.label)
     assert h.reader.is_on("automation.renamed") and h.reader.is_on(B)
@@ -357,17 +357,37 @@ async def test_undo_leaves_what_was_parked_or_taken_out_since(hass, tmp_path):
 
 
 async def test_an_undo_leaves_what_was_switched_by_hand_since(hass, tmp_path):
-    """Turned on by the board, off and on again by hand: the last word is the person's, and Undo says it changed."""
+    """Turned on by the board, off by hand: it isn't as the step left it, so it is left, and Undo says it changed. On again
+    it is as the step left it, and Undo takes it back (0.38.1: the board's rule everywhere; who decided last was kept
+    beside the facts before, and three ways of putting something back forgot it)."""
+    h = await _home(hass, tmp_path)
+    await _call(hass, "automation", "turn_off", {"entity_id": [A, B]})
+    r = await h.switch.board_onoff(h.label, "all")
+    await settle(hass)
+    await _call(hass, "automation", "turn_off", {"entity_id": A})
+    assert h.switch.board_onoff_check(r["op"], "undo")["changed"] == [A]
+    await _call(hass, "automation", "turn_on", {"entity_id": A})
+    assert h.switch.board_onoff_check(r["op"], "undo")["changed"] == []
+    await _call(hass, "automation", "turn_off", {"entity_id": A})
+    assert (await h.switch.board_onoff_back(r["op"], "undo"))["changed"] == [A]
+    await _call(hass, "automation", "turn_on", {"entity_id": A})
+    # (what an Undo left alone, Redo leaves alone too)
+    await h.switch.board_onoff_back(r["op"], "redo")
+    await settle(hass)
+    assert h.reader.is_on(A) is True and h.reader.is_on(B) is True
+
+
+async def test_an_undo_leaves_one_it_cant_tell_of(hass, tmp_path):
+    """(0.38.1) Turned on, off by hand, and unavailable now: whether it is as the step left it can't be told, so it is left."""
     h = await _home(hass, tmp_path)
     await _call(hass, "automation", "turn_off", {"entity_id": A})
     r = await h.switch.board_onoff(h.label, "all")
     await settle(hass)
-    for way in ("turn_off", "turn_on"):
-        await _call(hass, "automation", way, {"entity_id": A})
-    assert h.switch.board_onoff_check(r["op"], "undo")["changed"] == [A]
-    assert (await h.switch.board_onoff_back(r["op"], "undo"))["done"] == []
+    hass.states.async_set(A, "unavailable")
     await settle(hass)
-    assert h.reader.is_on(A) is True
+    assert h.switch.board_onoff_check(r["op"], "undo")["changed"] == [A]
+    await h.switch.board_onoff_back(r["op"], "undo")
+    assert h.reg.async_get(A).id not in h.board.pause.data["wants"]
 
 
 async def test_turned_on_and_off_again_by_hand_it_stays_off(hass, tmp_path):
