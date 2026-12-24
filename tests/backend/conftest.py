@@ -5,6 +5,7 @@ root: sh tests/run.sh --only backend
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import threading
 
@@ -48,6 +49,21 @@ def board_made_snapshots(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
 TEST_SECONDS = 240
 
 
+@contextlib.contextmanager
+def watchdog(seconds: float, over):  # noqa: ANN001, ANN201
+    """over() called when what is inside takes longer than that. Its thread is gone when this ends (after 0.38.1): only
+    cancelled, it was still there for a moment, and now and then Home Assistant's own check for what a test leaves behind
+    found it."""
+    timer = threading.Timer(seconds, over)
+    timer.daemon = True
+    timer.start()
+    try:
+        yield timer
+    finally:
+        timer.cancel()
+        timer.join()
+
+
 @pytest.fixture(autouse=True)
 def names_what_hangs(request: pytest.FixtureRequest):  # noqa: ANN201
     """(0.38.0rc25) A test that waits for ever ended the whole suite at its time limit, half an hour later, with no word
@@ -66,11 +82,8 @@ def names_what_hangs(request: pytest.FixtureRequest):  # noqa: ANN201
 
     if "event_loop" in request.fixturenames or "hass" in request.fixturenames:
         loops.append(request.getfixturevalue("hass").loop)
-    timer = threading.Timer(TEST_SECONDS, over)
-    timer.daemon = True
-    timer.start()
-    yield
-    timer.cancel()
+    with watchdog(TEST_SECONDS, over):
+        yield
 
 
 @pytest.fixture(autouse=True)

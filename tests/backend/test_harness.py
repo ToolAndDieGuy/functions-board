@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
+from conftest import watchdog
 from test_blueprints import settle
 from test_entities import _home
 from test_rc14_recheck import _gone
@@ -28,3 +29,11 @@ async def test_waiting_in_the_middle_of_the_engines_work_never_waits_for_its_oth
     assert (await h.switch.restore_kept(kid))["ok"]
     await settle(hass)
     assert seen == [(True, False)]
+
+
+def test_the_watchdog_leaves_no_thread_behind():
+    """After 0.38.1: found once by Home Assistant's own check, in 5,000 tests."""
+    for _ in range(20):
+        with watchdog(60, lambda: None) as timer:
+            assert timer.is_alive()
+        assert not timer.is_alive()

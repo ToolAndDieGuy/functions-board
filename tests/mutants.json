@@ -18155,5 +18155,13 @@
   "suite": "core-restart",
   "only": "A version made active just before a power cut",
   "expect": "Changes says what was put right"
+ },
+ {
+  "name": "the tests: the watchdog's thread is left behind (0.38.2)",
+  "file": "tests/backend/conftest.py",
+  "find": "        timer.join()\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_the_watchdog_leaves_no_thread_behind"
  }
 ]
