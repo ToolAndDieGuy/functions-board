@@ -1,16 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.38.1 (2026-12-24)
 
 ### Fixed
 
+- **A version's tab does what its buttons say.** **Sandbox** in the toolbar opens the sandbox on that version; it said to
+  switch to the Now tab, though **Try in sandbox** beside it worked. So did **Versions**, **Board | List**, the tabs of a
+  box's panel, the sandbox's step buttons, and Home and the other pages. A page goes back to what's there now.
+- The banner of a version's tab says **active**, with **Make active** off, when the version is what's there now, and
+  follows a change. It always said "not active".
+- Deleting something that is already gone says it's gone. It said "defined in YAML without an id". One that couldn't be
+  read says that too.
 - With **Versions** open, a change to the layout alone (a box moved, top to bottom) shows at once as unsaved changes, with
   **Save**. The list said "active", with Save off, until it was opened again.
 - A parked automation someone turns on is marked at once in an open **Problems** list or on Home health. It was marked only
   when the list was next read.
 - **Undo, pressed again and again, goes back all the way** through pausing, resuming and turning a function's automations on
   or off. After Pause, Resume and one Undo, the next Undo said something had changed somewhere else, though nothing had.
-  The same after a deleted automation was brought back: the Undo before that works too.
+  The same after deleted automations were brought back. Undo here now goes by what every other Undo on the board does:
+  whether things are still as the step left them.
 - A button that asks once more (Pause, Resume) keeps its question up for its four seconds, also when it was just used:
   it could go early, and the next click asked again.
 - An automation or script deleted and put back at once (Undo) while the board was reading it is read again. It could be

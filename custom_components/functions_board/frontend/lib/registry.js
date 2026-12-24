@@ -82,7 +82,7 @@ export const PARTS = {
   versions: {
     owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp', '_verDn', '_verDnGen', '_verOnDrawn', '_verKeyed', '_verBusy'],
     offers: ['_engWhy', '_openVersions', '_renderVersions', '_renderVtabs', '_restoreFn', '_switchHeard', '_verCfg',
-      '_verFromUrl', '_verList', '_verListAll', '_verMembers', '_verName', '_verNow', '_verOK', '_verOnFollow',
+      '_verFromUrl', '_verLeave', '_verList', '_verListAll', '_verMembers', '_verName', '_verNow', '_verOK', '_verOnFollow',
       '_verRefresh', '_verSnapOf', '_verWhen', '_vert'],
   },
   nodered: {
@@ -243,7 +243,7 @@ export const USES = {
       '_watching'],
     tune: ['_canTune', '_openTune', '_tuneDraw', '_tuneHolds', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh'],
     versions: ['_openVersions', '_renderVersions', '_renderVtabs', '_switchHeard', '_verCfg', '_verFromUrl',
-      '_verListAll', '_verMembers', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_vert'],
+      '_verLeave', '_verListAll', '_verMembers', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_vert'],
     wizard: ['_twClosed'],
   },
   debug: {
@@ -431,8 +431,8 @@ export const USES = {
   versions: {
     core: ['_boxName', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_fitLitbar', '_howDelete', '_identOf',
       '_impactFor', '_impactRead', '_itemsStep', '_keep', '_layout', '_liveOf', '_loadRegistries', '_menu', '_nameOf',
-      '_onDo', '_onNow', '_onRefDrop', '_open', '_put', '_rec', '_regNow', '_save', '_savedNow', '_sharedNow',
-      '_snapFresh', '_snapFreshNote', '_tagOf', '_toast', '_ws', '_yamlWarn'],
+      '_onDo', '_onNow', '_onRefDrop', '_open', '_put', '_rec', '_regNow', '_render', '_save', '_savedNow',
+      '_sharedNow', '_snapFresh', '_snapFreshNote', '_tagOf', '_toast', '_ws', '_yamlWarn'],
     functions: ['_deleteItems', '_takeOff'],
     inspector: ['_inspBarRefresh'],
     list: ['_fnName', '_renderList'],

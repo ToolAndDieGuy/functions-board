@@ -151,6 +151,21 @@ test('A version\'s tab and its sandbox have the automations on and off as it was
   check('its sandbox starts with it off, and says so', /This version has 1 automation off/.test(notes) && /^Off/.test(await board.stateOf(START)), [notes, await board.stateOf(START)]);
 });
 
+test('A version\'s tab says whether it is what is there now, and follows a change', async ({ start }) => {
+  const { home, board } = await start(garage());
+  await board.open('Garage');
+  await board.saveAs('Winter');
+  await board.showOnBoard('Winter');
+  let b = await board.banner();
+  check('nothing changed since: it is active, and there is nothing to make active', /active, it's what's there now/.test(b.says) && !/Changed since/.test(b.says) && b.off.join() === 'Make active' && b.can.includes('Try in sandbox'), b);
+  await board.now();
+  await home.store(LEFT, { ...(await home.stored(LEFT)), alias: 'Edited since' });
+  b = await board.banner();
+  check('changed somewhere else, with only the tab open: not active, what differs is counted, and it can be made active', /not active/.test(b.says) && /Changed since: 1/.test(b.says) && b.can.includes('Make active') && !b.off.length, b);
+  await home.store(LEFT, { ...(await home.stored(LEFT)), alias: 'Garage: left open' });
+  b = await board.banner();
+  check('changed back: active again', /active, it's what's there now/.test(b.says) && b.off.join() === 'Make active', b);
+});
 test('Save over a version someone else saved over meanwhile is refused, and theirs stays', async ({ start }) => {
   const { home, page, board } = await start(garage());
   await board.open('Garage');

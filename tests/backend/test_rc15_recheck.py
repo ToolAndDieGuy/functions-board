@@ -343,8 +343,9 @@ async def test_one_there_and_one_gone_of_one_name(hass, tmp_path):
 # ---------- what the random suite found on the way
 
 
-async def test_undo_leaves_one_deleted_and_made_again_since(hass, tmp_path):
-    """What was decided of one that is gone was of that one: made again, an Undo from before doesn't turn it on."""
+async def test_undo_takes_back_one_deleted_and_made_again_as_it_was(hass, tmp_path):
+    """Deleted since, and put back from a snapshot as it was deleted, off: it is as the choice left it, so Undo turns it on
+    (0.38.1; it was left alone before, with the Undo of a delete, which is the same thing)."""
     h = await _home(hass, tmp_path)
     sid = await _snap(h)
     r = await h.switch.board_onoff(h.label, "version", vid=(await _night(h))["id"])
@@ -356,7 +357,7 @@ async def test_undo_leaves_one_deleted_and_made_again_since(hass, tmp_path):
     assert h.reader.is_on(B) is False, "as it was when it was deleted"
     await h.switch.board_onoff_back(r["op"], "undo")
     await soon(h)
-    assert h.reader.is_on(A) and not h.reader.is_on(B)
+    assert h.reader.is_on(A) and h.reader.is_on(B)
 
 
 async def _night(h):

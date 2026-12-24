@@ -186,15 +186,15 @@ async def test_an_old_redo_leaves_a_hold_taken_again_by_name(hass, tmp_path):
     assert not h.reader.is_on(A) and h.switch.holds(h.label) == ["maintenance"], res
 
 
-async def test_pausing_again_with_a_hold_it_has_keeps_its_token(hass, tmp_path):
+async def test_pausing_again_with_a_hold_it_has_is_the_same_one(hass, tmp_path):
     h = await _home(hass, tmp_path)
     await h.switch.pause(h.label, hold="maintenance")
-    t = h.board.pause.tokens(h.label)["maintenance"]
+    t = dict(h.board.pause.data["holds"][h.label]["maintenance"])
     await h.switch.pause(h.label, hold="maintenance")
-    assert h.board.pause.tokens(h.label)["maintenance"] == t
+    assert h.board.pause.data["holds"][h.label]["maintenance"] == t
     await h.switch.resume(h.label, hold="maintenance")
     await h.switch.pause(h.label, hold="maintenance")
-    assert h.board.pause.tokens(h.label)["maintenance"] != t
+    assert h.board.pause.data["holds"][h.label]["maintenance"] != t
 
 
 # ---------- R9-04: one automation in two functions

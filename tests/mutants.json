@@ -2035,8 +2035,8 @@
  {
   "name": "versions: the open drawer doesn't follow a change",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "    _verRefresh() { if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); }",
-  "replace": "    _verRefresh() { }",
+  "find": "_verRefresh() { this._verStandSoon(); if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); }",
+  "replace": "_verRefresh() { this._verStandSoon(); }",
   "suite": "core-versions",
   "only": "Save, Save as copy and Make active: a version",
   "expect": "a change made in Home Assistant shows in the open list: Unsaved changes first, o"
@@ -3051,7 +3051,7 @@
  {
   "name": "versions: saved version blocks Layout menu and phone HA menu (0.18.3)",
   "file": "custom_components/functions_board/frontend/lib/constants.js",
-  "find": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|mode-info|legend|layout-menu|",
+  "find": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|legend|layout-menu|",
   "replace": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|legend|",
   "suite": "board-versions",
   "only": "0.18.3",
@@ -4404,8 +4404,8 @@
  {
   "name": "panel: no Tune tab on an automation (0.24.0, 0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "_inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !!this._hass.states[n.key] }); },",
-  "replace": "_inspTabsOf(n) { return inspTabs(n, { tune: false, state: !!this._hass.states[n.key] }); },",
+  "find": "_inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !this._ver && !!this._hass.states[n.key] }); },",
+  "replace": "_inspTabsOf(n) { return inspTabs(n, { tune: false, state: !this._ver && !!this._hass.states[n.key] }); },",
   "suite": "board-edit",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "a box's actions are the panel's"
@@ -7975,7 +7975,7 @@
  {
   "name": "panel: every box has every tab (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "_inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !!this._hass.states[n.key] }); },",
+  "find": "_inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !this._ver && !!this._hass.states[n.key] }); },",
   "replace": "_inspTabsOf(n) { return inspTabs(n, { tune: true, state: true }); },",
   "suite": "board-panel",
   "only": "0.37.0 The panel: a box",
@@ -15748,24 +15748,16 @@
  {
   "name": "rc11 pause: Undo lets go of a hold taken again since (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "if hold in hs and (token is None or hs[hold][\"token\"] == token) else []",
-  "replace": "if hold in hs else []",
+  "find": "mine = [k for k, was in op[\"took\"].items() if holds.get(k) == was]",
+  "replace": "mine = [k for k in op[\"took\"] if k in holds]",
   "suite": "backend",
   "expect": "test_an_old_undo_never_ends_a_pause_taken_again_since"
  },
  {
   "name": "rc11 pause: Undo decides back what was decided since (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "return e is not None and label in e.labels and self._gen.get(rid, 0) == gen",
-  "replace": "return e is not None and label in e.labels",
-  "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
- },
- {
-  "name": "rc11 pause: a switch by hand isn't a decision (0.38.0rc11)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "        if os_ in (\"on\", \"off\") and os_ != ns and not own:\n            self._mark(e.id)\n",
-  "replace": "",
+  "find": "label in e.labels and self.meant(rid) is after",
+  "replace": "label in e.labels",
   "suite": "backend",
   "expect": "test_an_undo_leaves_what_was_switched_by_hand_since"
  },
@@ -15788,7 +15780,7 @@
  {
   "name": "rc11 pause: a switch from Home Assistant ends the pause (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "released = self.release(label, None) if attended else []",
+  "find": "released = self.release(label, None) if attended else {}",
   "replace": "released = self.release(label, None)",
   "suite": "backend",
   "expect": "test_a_pause_holds_whatever_the_order"
@@ -15796,8 +15788,8 @@
  {
   "name": "rc11 pause: the board's switch leaves the pause (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "released = self.release(label, None) if attended else []",
-  "replace": "released = []",
+  "find": "released = self.release(label, None) if attended else {}",
+  "replace": "released = {}",
   "suite": "backend",
   "expect": "test_a_pause_holds_whatever_the_order"
  },
@@ -15855,7 +15847,7 @@
   "find": "joining = {rid: label for eid in ons if (rid := self._rid(eid)) is not None}",
   "replace": "joining = {}",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_the_review_knows_what_a_version_puts_in_a_paused_function"
  },
  {
   "name": "rc11 pause: a dry run changes the facts (0.38.0rc11)",
@@ -16768,14 +16760,6 @@
   "replace": "return board.reader.name_of(x)",
   "suite": "backend",
   "expect": "test_live_ones_of_one_name_are_told_apart"
- },
- {
-  "name": "rc16 a decision outlives what it was about (0.38.0rc16)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "*self.data[\"exempt\"], *self._gen} if",
-  "replace": "*self.data[\"exempt\"]} if",
-  "suite": "backend",
-  "expect": "test_undo_leaves_one_deleted_and_made_again_since"
  },
  {
   "name": "rc16 the config it runs is a risk (0.38.0rc16)",
@@ -17845,24 +17829,16 @@
  {
   "name": "undo: a pause brought back by Undo is another one (0.38.1)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "self.take(label, None if k == PERSON else k, by, t)",
-  "replace": "self.take(label, None if k == PERSON else k, by)",
+  "find": "new = {k: dict(v) for k, v in holds.items() if k not in hs}",
+  "replace": "new = {k: {**v, \"at\": time.time()} for k, v in holds.items() if k not in hs}",
   "suite": "backend",
   "expect": "test_steps_taken_back_one_after_another_each_know_their_own"
  },
  {
-  "name": "undo: a decision taken back is a new one (0.38.1)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "            self._gen[rid] = other\n",
-  "replace": "",
-  "suite": "backend",
-  "expect": "test_decisions_taken_back_one_after_another_each_know_their_own"
- },
- {
   "name": "undo: Undo of a Resume brings back another pause, on the page (0.38.1)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "self.take(label, None if k == PERSON else k, by, t)",
-  "replace": "self.take(label, None if k == PERSON else k, by)",
+  "find": "new = {k: dict(v) for k, v in holds.items() if k not in hs}",
+  "replace": "new = {k: {**v, \"at\": time.time()} for k, v in holds.items() if k not in hs}",
   "suite": "core-pause",
   "only": "Off before a pause stays off",
   "expect": "Undo again, of the pause"
@@ -17969,14 +17945,6 @@
   "expect": "it was asked for while it was gone"
  },
  {
-  "name": "pause: one made again by Undo is a new decision, so the Undo before it is refused (0.38.1)",
-  "file": "custom_components/functions_board/pause.py",
-  "find": "            self._gen[rid] = was\n",
-  "replace": "            pass\n",
-  "suite": "backend",
-  "expect": "test_a_choice_can_be_undone_past_a_delete_that_was_undone"
- },
- {
   "name": "rules: a mutant picks a test nobody has (0.38.1)",
   "file": "tests/board/home.test.js",
   "find": "0.38.0 a function\\'s areas: given in Edit",
@@ -17991,5 +17959,102 @@
   "replace": "                if False:\n                    wants.pop(e.id, None)",
   "suite": "backend",
   "expect": "test_one_not_finished_turned_off_in_a_pause_leaves_nothing_wanted"
+ },
+ {
+  "name": "a version's tab: the Sandbox button is refused (0.38.1)",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "hl-.+|lens|sbx-.+",
+  "replace": "hl-.+|sandbox|sbx-.+",
+  "suite": "board-versions",
+  "only": "0.38.1 a version",
+  "expect": "Sandbox button opens|Versions button closes|ran to the end"
+ },
+ {
+  "name": "a version's tab: a name no button has is let through (0.38.1)",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "hl-.+|lens|sbx-.+",
+  "replace": "hl-.+|lens|sandbox|sbx-.+",
+  "suite": "static",
+  "expect": "every action a version's tab lets through"
+ },
+ {
+  "name": "a version's tab: still there under a page (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._verLeave(!!opt.fromRoute);\n",
+  "replace": "",
+  "suite": "board-versions",
+  "only": "0.38.1 a version",
+  "expect": "Home and every page"
+ },
+ {
+  "name": "a version's tab: History opens on it (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (this._ver) this._toast(T('ver_no_history')); else this._openDebug();",
+  "replace": "this._openDebug();",
+  "suite": "board-versions",
+  "only": "0.38.1 a version",
+  "expect": "History: what the home did"
+ },
+ {
+  "name": "a version's tab: a box's panel has History (0.38.1)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "state: !this._ver && !!this._hass",
+  "replace": "state: !!this._hass",
+  "suite": "board-versions",
+  "only": "0.38.1 a version",
+  "expect": "it has no History"
+ },
+ {
+  "name": "a version's tab: never says active (0.38.1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "active: !!now && now.active === id",
+  "replace": "active: false",
+  "suite": "core-versions",
+  "only": "A version's tab says whether",
+  "expect": "nothing changed since: it is active"
+ },
+ {
+  "name": "a version's tab: doesn't follow a change (0.38.1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "    _verStandSoon() {\n      const V = this._ver;",
+  "replace": "    _verStandSoon() {\n      const V = null;",
+  "suite": "core-versions",
+  "only": "A version's tab says whether",
+  "expect": "changed somewhere else, with only the tab open"
+ },
+ {
+  "name": "deleting: what is gone is set up in YAML (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (!reg && (known || !st)) return",
+  "replace": "      if (false) return",
+  "suite": "core-delete",
+  "only": "gone already",
+  "expect": "deleted somewhere else while"
+ },
+ {
+  "name": "deleting: what couldn't be read is gone (0.38.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (!isNotFound(e)) unread = e;",
+  "replace": "",
+  "suite": "core-delete",
+  "only": "gone already",
+  "expect": "one that couldn't be read is neither"
+ },
+ {
+  "name": "a version's tab: still being read, it takes the page gone to away (0.38.1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (this._ver !== V) return; // (left meanwhile, for a page or another tab)\n",
+  "replace": "        this._ver = V;\n",
+  "suite": "board-versions",
+  "only": "0.38.1 a version",
+  "expect": "also while its tab is still being read"
+ },
+ {
+  "name": "undo: one it can't tell of is taken for unchanged (0.38.1)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "self.meant(rid) is after",
+  "replace": "self.meant(rid) in (after, None)",
+  "suite": "backend",
+  "expect": "test_an_undo_leaves_one_it_cant_tell_of"
  }
 ]

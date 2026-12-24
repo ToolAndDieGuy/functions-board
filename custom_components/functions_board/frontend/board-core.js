@@ -1,4 +1,4 @@
-import { RENDER_SECS, identify, sameIdentity, platformOf, OFF_LIMIT, VERSION, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
+import { RENDER_SECS, identify, sameIdentity, platformOf, OFF_LIMIT, VERSION, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isNotFound, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
 // how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
@@ -997,6 +997,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._compact) this._listOpen = false;
       const was = this._page && this._page.page;
       if (was && was !== pg.page) this._pageLeft(was);
+      this._verLeave(!!opt.fromRoute);
       this._page = { page: pg.page, parts: (pg.parts || []).slice() };
       if (!opt.fromRoute) this._pagePush(this._page, !!opt.replace);
       this._pageSync(was !== pg.page);
@@ -3228,7 +3229,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       const a = el.dataset.act, label = this._data && this._data.ui.current;
       const need = () => { if (!label) { this._toast(T('create_or_pick_a_function')); return false; } return true; };
-      if (a && this._ver && !VER_OK_ACTS.test(a)) { this._toast(T('ver_readonly')); return; }
+      if (a && this._ver && !VER_OK_ACTS.test(a) && !(a === 'tool-run' && this._sbxOn())) { this._toast(T('ver_readonly')); return; }
       const h = a && this._acts().get(a);
       const inMenu = !!(this._menuEl && this._menuEl.contains(el));
       // a button whose action is still being carried out takes no second click (0.22.1)
@@ -3896,7 +3897,7 @@ export class FunctionsBoard extends HTMLElement {
     _lensGo(v) {
       const cur = this._lensOf();
       if (v === 'now' || v === cur) { if (cur !== 'now') this._closeDrawer(); return; }
-      if (v === 'history') this._openDebug();
+      if (v === 'history') { if (this._ver) this._toast(T('ver_no_history')); else this._openDebug(); }
       else if (v === 'sandbox') { if (this._data.ui.sbxIntro === false) this._openSandbox(); else this._sbxIntro(); }
       else if (v === 'versions') this._openVersions();
     }
@@ -4310,9 +4311,14 @@ export class FunctionsBoard extends HTMLElement {
     async _howDelete(id, fresh) {
       if (id.startsWith('device:')) return { id, name: this._mkNode(id, 'member').name, can: false, undo: false, why: T('devices_are_never_deleted_it') };
       const st = this._hass.states[id];
-      const reg = this._entMap.has(id) || fresh ? await this._ws({ type: 'config/entity_registry/get', entity_id: id }, { optional: 'an entity set up in YAML has no registry entry', fallback: null }) : null;
+      const known = this._entMap.has(id) || fresh;
+      let reg = null, unread = null;
+      if (known) try { reg = await this._ws({ type: 'config/entity_registry/get', entity_id: id }, { optional: 'an entity set up in YAML has no registry entry; a failed read is said in the dialog' }); } catch (e) { if (!isNotFound(e)) unread = e; }
       const name = (st && st.attributes.friendly_name) || (reg && (reg.name || reg.original_name)) || id;
       const base = { id, name, reg, can: false, undo: false };
+      // (0.38.1) deleted already, here or somewhere else, or not read: neither is "set up in YAML"
+      if (unread) return Object.assign(base, { why: T('del_unread_reg', { e: errText(unread) }) });
+      if (!reg && (known || !st)) return Object.assign(base, { gone: true, why: T('del_gone') });
       const dom = id.split('.')[0];
       if (['automation', 'script', 'scene'].includes(dom)) {
         const cid = reg && reg.unique_id;

@@ -847,6 +847,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vtabs .vact{font-size:var(--fb-t-xs);padding:0 var(--fb-s2);border-radius:var(--fb-r1);background:var(--fb-success-fill);color:var(--fb-on-fill);font-weight:var(--fb-w-strong)}
 .vtabs .vban{align-self:flex-start;max-width:min(860px,100%);display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2) var(--fb-s3);padding:var(--fb-s2) var(--fb-s3);border-radius:var(--fb-r1);background:color-mix(in srgb,var(--card-background-color) 85%,var(--primary-color));border:1px solid var(--primary-color);font-size:var(--fb-t-md)}
 .vtabs .vban button{border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:var(--fb-r1);padding:var(--fb-s1) var(--fb-s2);cursor:pointer;display:inline-flex;align-items:center;gap:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--primary-text-color)}
+.vtabs .vban button:disabled{opacity:.45;cursor:default}
 .vtabs .vban ha-icon{--mdc-icon-size:16px}
 .board.vview .vp{background-image:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--primary-color) 5%,transparent) 0 14px,transparent 14px 28px)}
 .node .vdtag{position:absolute;left:10px;top:-9px;font-size:10px;line-height:14px;padding:0 6px;border-radius:7px;z-index:2;white-space:nowrap}

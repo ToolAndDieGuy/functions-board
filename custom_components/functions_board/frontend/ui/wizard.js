@@ -166,7 +166,7 @@ export const wizardPart = {
         state: () => { this._tsw = null; this._twHeld = null; },
         actions: {
           // (0.37.0) asked for with no goal while an unsaved one is kept: that one, with Start over
-          'tw-open': (el) => { if (this._ver) return; if (!el.dataset.kind && this._twHeld) this._showPage({ page: 'studio', parts: [] }); else this._twOpen({ goal: el.dataset.kind || null }); },
+          'tw-open': (el) => { if (!el.dataset.kind && this._twHeld) this._showPage({ page: 'studio', parts: [] }); else this._twOpen({ goal: el.dataset.kind || null }); },
           'tw-mode': (el) => { this._twMode(el.dataset.v); },
           // 0.20.1: Explain a template you have, from the studio (it left the sidebar's Tools)
           'tw-explain-any': () => { this._txOpen({}); },

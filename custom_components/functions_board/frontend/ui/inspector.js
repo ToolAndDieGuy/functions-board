@@ -26,7 +26,7 @@ export const inspectorPart = {
       };
     },
     _inspState() { return this._insp || (this._insp = { key: null, last: {}, seq: 0, ov: null, asked: false }); },
-    _inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !!this._hass.states[n.key] }); },
+    _inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !this._ver && !!this._hass.states[n.key] }); }, // (a version did nothing: no History)
     // A box's actions for the panel's head: its buttons (Edit first, then the one or two used most of what it has)
     // and its More, with what's left. A test button's, a monitor's and the sandbox's are all buttons.
     _inspActs(n) {

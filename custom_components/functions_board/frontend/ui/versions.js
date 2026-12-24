@@ -92,7 +92,7 @@ export const versionsPart = {
       return this._verSnaps.get(k);
     },
     // the open Versions drawer follows a change to the function (a config saved, something in or out of it)
-    _verRefresh() { if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); },
+    _verRefresh() { this._verStandSoon(); if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); },
     // (0.37.0rc3) ... and a switch: the panel says whether on and off are as the active version has them, so it is
     // drawn again when which automations are on is not what it was drawn with
     // the automations switched to how a version has them (one step, through the toolbar's own switch: the
@@ -105,6 +105,7 @@ export const versionsPart = {
     // saying "active", its Save off, until it was opened again
     _verOnSig() { const s = this._onNow(); return (s ? s.ids.filter((id) => this._hass.states[id].state === 'on').sort().join() : '') + '|' + (this._sync.revs[this._data.ui.current] || 0); },
     _verOnFollow() {
+      if (this._ver && this._ver.sig !== this._verOnSig()) { this._ver.sig = this._verOnSig(); this._verStandSoon(); }
       if (!this._dw.state || this._dw.state.mode !== 'versions' || this._verOnDrawn == null || this._verOnDrawn === this._verOnSig()) return;
       // (drawn again for a switch, not for a change to the versions: the version the toolbar's Pause goes by is the
       // same one, and letting go of it here left the toolbar without it until it was read again)
@@ -466,18 +467,48 @@ export const versionsPart = {
       this._vtabs.set(label, tabs.filter((t) => t.id !== id));
       if (this._ver && this._ver.id === id) this._verView(null); else this._renderVtabs();
     },
+    // (0.38.1) a page is about the home as it is: a version's tab is left for it, and the function under the page is what
+    // is there now (its tab stays, to go back to)
+    _verLeave(fromRoute) {
+      if (!this._ver) return;
+      this._ver = null;
+      this._$.board.classList.remove('vview');
+      if (!fromRoute) try { history.replaceState(history.state, '', location.pathname); } catch (e) { /* the address keeps naming it */ }
+      if (this._data.ui.current) this._ha.soft(this._open(this._data.ui.current, true), 'the function as it is now, under a page', null);
+    },
+    // (0.38.1) what a version's tab says of it: whether it is what's there now (as the list says it), and what differs.
+    // Looked at again when the function changes
+    async _verStand(label, id) {
+      const [now, diff] = await Promise.all([this._ha.soft(this._verNow(label), 'which version the function is now', null), this._ha.soft(this._verDiff(label, id), 'comparing a version with now', null)]);
+      return { active: !!now && now.active === id, diff };
+    },
+    _verStandSoon() {
+      const V = this._ver;
+      if (V) this._clock.after('ver-stand', 400, () => this._ha.soft(this._verStand(V.label, V.id).then((s) => {
+        if (this._ver !== V || !s.diff) return;
+        Object.assign(V, s);
+        this._render();
+        this._renderVtabs();
+      }), 'a version\'s tab following a change', null));
+    },
     // show a saved version (id), or what's there now (null)
     async _verView(id, v) {
       const label = this._data.ui.current;
       if (!label) return;
+      const under = this._page;
       if (id && !v) { try { v = await this._verGet(label, id); } catch (e) { this._toast(T('ver_gone')); return; } }
+      // (0.38.1) a page or another function opened while it was read is what the person went to: it stays
+      if (this._page !== under || this._data.ui.current !== label) return;
       if (this._sbx || (this._dw.state && this._dw.state.mode === 'sandbox')) this._closeDrawer();
       this._clearLit(true);
+      this._verKeys(label); // (the boxes there now, before the version's are shown)
       if (v) {
         const raw = v.snapshot.layout ? JSON.parse(JSON.stringify(v.snapshot.layout)) : {};
         const layout = Object.assign({ nodes: {}, frames: [], notes: [], view: null, categories: null }, cleanLayout(raw) || {});
-        this._ver = { label, id: v.id, name: v.name, at: v.at, snap: v.snapshot, layout, cfgs: new Map(), diff: null };
-        this._ver.diff = await this._ha.soft(this._verDiff(label, v.id), 'comparing a version with now', null);
+        const V = this._ver = { label, id: v.id, name: v.name, at: v.at, snap: v.snapshot, layout, cfgs: new Map(), diff: null, active: false, sig: this._verOnSig() };
+        const s = await this._verStand(label, v.id);
+        if (this._ver !== V) return; // (left meanwhile, for a page or another tab)
+        Object.assign(V, s);
       } else this._ver = null;
       this._$.board.classList.toggle('vview', !!v);
       try { history.replaceState(history.state, '', location.pathname + (v ? '?version=' + v.id : '')); } catch (e) { /* the link just won't carry it */ }
@@ -501,7 +532,7 @@ export const versionsPart = {
       const d = V && V.diff;
       el.innerHTML = `<div class="vtrow"><button class="vtab${V ? '' : ' on'}" data-act="vtab" data-id=""><span class="vdot"></span>${T('ver_current_tab')}<span class="vact">${T('ver_active')}</span></button>`
         + tabs.map((t) => `<span class="vtab${V && V.id === t.id ? ' on' : ''}"><button data-act="vtab" data-id="${esc(t.id)}"><ha-icon icon="mdi:history"></ha-icon>${esc(t.name)}</button><button class="ib" data-act="vtab-win" data-id="${esc(t.id)}" title="${T('ver_new_window')}"><ha-icon icon="mdi:open-in-new"></ha-icon></button><button class="ib" data-act="vtab-x" data-id="${esc(t.id)}" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></span>`).join('') + '</div>'
-        + (V ? `<div class="vban"><ha-icon icon="mdi:history"></ha-icon><span>${T('ver_banner', { name: esc(V.name), when: esc(this._verWhen(V.at)) })}${d ? ' ' + T('ver_diff', { changed: d.changed.size, only: d.only.size, added: d.added.length }) : ''}</span><button data-act="ver-compare" data-id="${esc(V.id)}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx-cur"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button><button data-act="ver-restore" data-id="${esc(V.id)}"><ha-icon icon="mdi:backup-restore"></ha-icon>${T('ver_restore')}</button></div>` : '');
+        + (V ? `<div class="vban"><ha-icon icon="mdi:history"></ha-icon><span>${V.active ? T('ver_banner_on', { name: esc(V.name), when: esc(this._verWhen(V.at)) }) : T('ver_banner', { name: esc(V.name), when: esc(this._verWhen(V.at)) })}${d && !V.active ? ' ' + T('ver_diff', { changed: d.changed.size, only: d.only.size, added: d.added.length }) : ''}</span><button data-act="ver-compare" data-id="${esc(V.id)}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx-cur"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button><button data-act="ver-restore" data-id="${esc(V.id)}"${V.active ? ` disabled title="${esc(T('ver_is_active'))}"` : ''}><ha-icon icon="mdi:backup-restore"></ha-icon>${T('ver_restore')}</button></div>` : '');
     },
 
     // ---- making a version active (0.38.0): the integration plans it from what is there now, a person
