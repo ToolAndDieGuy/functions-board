@@ -216,7 +216,8 @@ async def _run(hass, tmp_path, seed: int) -> None:  # noqa: C901, PLR0912, PLR09
     home_of = {f: await h.switch.parking_label(lab, create=True) for f, lab in h.fns.items()}
     # (each sequence tries a few kinds of step, mostly on one function: the orders that go wrong are short ones of the
     # same few kinds, which a pick from all of them each time seldom makes)
-    kinds = STEPS if rnd.random() < 0.4 else tuple(k for k in STEPS if k in set(rnd.sample(sorted(set(STEPS)), 4)) | {rnd.choice(("pause", "board"))})
+    few = {*rnd.sample(sorted(set(STEPS)), 4), rnd.choice(("pause", "board"))}
+    kinds = STEPS if rnd.random() < 0.4 else tuple(k for k in STEPS if k in few)
     mostly = rnd.choice(("P", "E", "PE", "PE"))
     # (... and on the same automation, with the same few of the board's choices)
     one = rnd.choice((A, B, C, None, None))

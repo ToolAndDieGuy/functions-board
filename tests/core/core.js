@@ -205,6 +205,9 @@ class Core extends FakeHA {
       const was = this.asked, held = await this.host.ask('settle');
       await this.conn.ask({ type: 'ping' });   // (answered after everything the core had to say before it)
       while (this.due) await this.due;
+      // (an answer or a message on its way comes before any wait of the page's is over: jitter holds one back a tenth of a
+      // second, and the page's second and a half was run meanwhile, so what was deleted was still there for it)
+      if (!held && (this.pending || this.inflight > this.held)) { quiet = 0; await new Promise((r) => setTimeout(r, 2)); continue; }
       const more = (await Promise.all([...this.pages].map((p) => p.evaluate(() => window.__fbCatchUp())))).some(Boolean);
       quiet = !more && this.asked === was && (held || this.inflight <= this.held) && !this.pending && !this.due ? quiet + 1 : 0;
     }

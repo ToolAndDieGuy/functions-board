@@ -159,9 +159,11 @@ test('What a deleted version alone had goes by who it is, looked at again when D
   const offered = await board.askDeleteVersion('With it');
   check('offered: the one it saved, where it is now, and not the one with its old entity id', offered.length === 1 && offered[0].says.includes(MOVED), offered);
   await board.tick('Only here');
+  const t = Date.now() / 1000;
   await inIt(MOVED, true);   // (in the function again before Delete is pressed)
   await board.yesVersion();
-  check('a snapshot of now was taken before the version went', (await home.snapshots()).some((s) => s.cause === 'version.delete'), await home.snapshots());
+  // (or the one of opening the board, when that was taken since the last change)
+  check('a snapshot of now was taken before the version went', (await home.snapshots()).some((s) => s.cause === 'version.delete' || s.at >= t), await home.snapshots());
   check('in a function by then: left and said, the version deleted', !!(await home.stored(MOVED)) && /Left in Home Assistant.*Only here/.test((await board.said()) || '') && !(await home.versions('Garage')).length, await board.said());
 
   await board.saveAs('Again');
