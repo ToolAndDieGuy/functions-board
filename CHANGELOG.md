@@ -12,6 +12,8 @@
   or off. After Pause, Resume and one Undo, the next Undo said something had changed somewhere else, though nothing had.
 - A button that asks once more (Pause, Resume) keeps its question up for its four seconds, also when it was just used:
   it could go early, and the next click asked again.
+- An automation or script deleted and put back at once (Undo) while the board was reading it is read again. It could be
+  shown with no arrows for up to a minute, and Diagnostics listed a failure.
 - Parked pieces name the versions that have them as they are now: one deleted a moment ago was still named.
 
 ## 0.38.0 (2026-12-23)

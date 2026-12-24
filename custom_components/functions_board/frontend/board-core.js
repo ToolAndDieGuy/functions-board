@@ -1071,11 +1071,18 @@ export class FunctionsBoard extends HTMLElement {
       if (!this._hass.states[entityId]) { (this._noState || (this._noState = new Set())).add(entityId); return null; }
       const d = entityId.split('.')[0];
       let cfg = null;
-      try { const r = await this._ws({ type: d + '/config', entity_id: entityId }, { optional: 'reported below unless it was deleted while it was read' }); cfg = r && r.config ? r.config : null; }
-      catch (e) {
-        // deleted while it was read (an Undo, another board, Home Assistant's editor): its state goes a moment after
-        // its config, and that's no failure; anything else is reported
-        if (e && e.code === 'not_found' && (await this._clock.sleep(1500)) !== false && !this._hass.states[entityId]) return null;
+      const ask = async () => { const r = await this._ws({ type: d + '/config', entity_id: entityId }, { optional: 'reported below unless it was deleted while it was read' }); return r && r.config ? r.config : null; };
+      try {
+        try { cfg = await ask(); }
+        catch (e) {
+          // deleted while it was read (an Undo, another board, Home Assistant's editor): its state goes a moment after
+          // its config, and that's no failure. Still there a moment later, it was put back meanwhile (after 0.38.0:
+          // deleted, and Undo): it is read again. Anything else is reported
+          if (!e || e.code !== 'not_found' || (await this._clock.sleep(1500)) === false) throw e;
+          if (!this._hass.states[entityId]) return null;
+          cfg = await ask();
+        }
+      } catch (e) {
         this._ha.report('ws', d + '/config', e);
         return null;
       }

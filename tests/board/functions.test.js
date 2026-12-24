@@ -472,4 +472,18 @@ test('0.37.2 Redo of a function\'s delete whose label delete got no answer: read
   await ctx.close();
 });
 
+test('An automation deleted and put back while the board reads it is read again, not shown with nothing in it', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const K = 'automation.garage_left_open';
+  const arrows = () => el(page, (b, k) => (b._model ? b._model.edges.filter((e) => e.from === k || e.to === k).length : 0), K);
+  const n = await until(arrows, 8000);
+  fake.faults = [{ how: 'refuse', code: 'not_found', message: 'Entity not found', on: (k, m) => m.type === 'automation/config' && m.entity_id === K, times: 1 }];
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  const now = (await until(async () => ((await arrows()) === n ? n : null), 8000).catch(() => null)) || await arrows();
+  check('it was asked for while it was gone, and again once it was back: its arrows are there', fake.faulted.length === 1 && n > 0 && now === n, { faulted: fake.faulted.length, n, now });
+  check('... and nothing is reported as failed', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test.afterAll(() => done());
