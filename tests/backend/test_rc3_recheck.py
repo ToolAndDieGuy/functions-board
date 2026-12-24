@@ -1,6 +1,6 @@
 """An outside recheck of 0.38.0rc3 (D01 to D08), as cases: each says what should happen, fixed in 0.38.0rc4.
 `test_undo_disabled`, `test_unrelated` and the `states('light.gate')` form are its controls: they passed before too.
-(D01 is the board's: tests/board/regress.test.js, "0.38.0rc4 As saved …".)"""
+(D01 is the board's: tests/core/pause.test.js.)"""
 
 import pytest
 from homeassistant.helpers import entity_registry as er

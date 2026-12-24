@@ -736,6 +736,29 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('every browser suite is named after its test file', named.length >= 15 && misnamed.length === 0, misnamed);
 }
 
+// (0.38.1) a pull request runs the layers its change touches (tests/affected.js); all of it for what that can't tell
+{
+  const { affected, layers } = require('./affected'), L = layers(), fb = 'custom_components/functions_board/', every = [].concat(...Object.values(L));
+  const runsh = fs.readFileSync(path.join(ROOT, 'tests', 'run.sh'), 'utf8'), wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'validate.yml'), 'utf8');
+  const named = [...runsh.matchAll(/^want ([\w-]+) && (?:pysuite|run) /gm)].map((m) => m[1]).filter((s) => s !== 'selftest');
+  check('affected.js knows every suite run.sh has', Object.values(L).every((l) => l.length >= 3) && named.length >= 3 && named.every((s) => every.includes(s)), { L, named });
+  const got = (f) => { const r = affected([f]), s = r.suites.filter((x) => !L.rules.includes(x)); return r.all ? 'all' : Object.keys(L).filter((k) => k !== 'rules' && L[k].every((x) => s.includes(x))).join(' ') || s.join(' '); };
+  const want = { 'README.md': '', 'docs/home.md': '', 'tests/mutants.json': '', 'CHANGELOG.md': '', 'scripts/bump.js': '',
+    [fb + 'pause.py']: 'python core real', [fb + 'services.yaml']: 'python core real', [fb + 'frontend/ui/home.js']: 'board core real', [fb + 'frontend/board-core.js']: 'board core real',
+    'tests/board/home.test.js': 'board-home', 'tests/core/pause.test.js': 'core-pause', 'tests/board/gone.test.js': '', 'tests/core/host.py': 'core', 'tests/shared/uses.json': 'backend',
+    [fb + 'manifest.json']: 'all', 'package-lock.json': 'all', 'tests/run.sh': 'all', 'tests/affected.js': 'all', 'tests/lib/report.js': 'all', '.github/workflows/validate.yml': 'all', 'something/new.txt': 'all' };
+  const wrong = Object.keys(want).filter((f) => got(f) !== want[f]).map((f) => `${f}: ${got(f)}`);
+  check('what a change needs run: the layers that look at it, one test file by itself, and everything for what it can\'t tell', wrong.length === 0, wrong);
+  const fake = affected(['tests/board/fake-ha.js']).suites, eng = affected([fb + 'frontend/lib/sandbox.js']).suites;
+  check('the fake is held to the real one when it changes, and the sandbox to Home Assistant\'s core', ['e2e-contract', 'core-pause', 'board-home'].every((s) => fake.includes(s)) && ['diff', 'board-sandbox', 'e2e-sandbox'].every((s) => eng.includes(s)), { fake, eng });
+  const jobs = Object.fromEntries(wf.split(/^jobs:$/m)[1].split(/\n(?= {2}\w+:\n)/).map((b) => [(b.match(/^\s*(\w+):/) || [])[1], b]));
+  const gate = { backend: 'python', fake: 'board', core: 'core', e2e: 'real', e2e2: 'real' };
+  const loose = Object.keys(gate).filter((j) => !(jobs[j] || '').includes(`needs: board\n    if: needs.board.outputs.${gate[j]} == 'true'\n`) || !jobs[j].includes('FB_SUITES: ${{ needs.board.outputs.suites }}'));
+  check('Validate: each job runs when its layer is needed, and only what is asked of it', loose.length === 0 && Object.keys(jobs).filter((j) => j !== 'undefined' && !gate[j]).sort().join(' ') === 'board hassfest marketplace mutants', { loose, jobs: Object.keys(jobs) });
+  check('Validate: everything on main, by hand and by the clock; a pull request against its base, a branch against main',
+    jobs.board.includes("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || (github.event_name == 'push' && github.ref != 'refs/heads/main' && startsWith(github.ref, 'refs/heads/')) && 'origin/main' || 'all' }}") && !jobs.board.includes('FB_SUITES'));
+}
+
 // 0.13.2: every op in CHECK_OPS (other than 'next', the default) has an explicit branch in _chkStepText()
 {
   const { CHECK_OPS } = require('./lib/board-lib');

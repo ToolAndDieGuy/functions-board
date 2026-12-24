@@ -11,6 +11,8 @@ module.exports = defineConfig({
   globalTeardown: require.resolve('./lib/pw-teardown'),
   testDir: path.join(__dirname, 'board'),
   testMatch: process.env.FB_SUITE ? new RegExp(`(^|/)${process.env.FB_SUITE}\\.test\\.js$`) : /\.test\.js$/,
+  // FB_ONLY=<pattern>: only the tests whose names match
+  ...(process.env.FB_ONLY ? { grep: new RegExp(process.env.FB_ONLY, 'i') } : {}),
   workers: process.env.CI ? '100%' : Math.max(1, os.cpus().length),
   fullyParallel: true,
   // a test that fails is run once more in CI, and one that passes then is reported as flaky (tests/lib/checks.js)
