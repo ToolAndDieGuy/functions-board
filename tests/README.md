@@ -20,6 +20,7 @@ The tests are layers. Each one tests what the layer below can't, and is as fast 
 | 1. Rules | `static.test.js` | the source | things that must never be true of the code (missing words, outside requests, ingress cookies), and the board's structure (below) |
 | 2. Units | `wiring`, `import`, `problems`, `sandbox`, `builder`, `clock`, `link`, `store` `.test.js`; `backend/`; `diff/` | Node; pytest | the board's library (pure functions) and the Python side, case by case; the sandbox against Home Assistant's own core |
 | 3. The board | `board/` | Chromium, a fake Home Assistant | everything the board draws and does, in parallel, in seconds per test |
+| 3b. The board on the core | `core/` ([its README](core/README.md)) | Chromium, Home Assistant's own core with the integration really on it, a new one for every test | everything that crosses from the page into the integration and back: pausing, versions and the like |
 | 4. Home Assistant | `e2e/` | Chromium, a real Home Assistant | what only the real thing can show: its API, its frontend, templates, isolation, privacy |
 | 5. Weekly | `.github/workflows/weekly.yml` | a real Home Assistant (the newest release, the newest beta, and the oldest supported) | Home Assistant changing under us; checks that went blind (mutants); flaky tests; the size budget; README pictures out of date |
 
@@ -182,6 +183,7 @@ them all to pass:
 | Board script | self-test, rules, library units (`selftest\|static\|wiring\|import\|problems\|sandbox\|builder\|studio\|ver_diff\|snapshot_yaml\|clock\|link\|store`) | about 1 min |
 | Backend unit tests | the Python side and the sandbox against Home Assistant's core (`selftest\|backend\|diff\|tplha`), in `venv314` with pytest-homeassistant | about 2 min |
 | The board on a fake Home Assistant | `selftest\|board-`, every core | about 3 min |
+| The board on Home Assistant's core | `selftest\|core-`, every core, a new Home Assistant for every test | about 3 min |
 | Browser suites on a real Home Assistant | apitest, isolation, contract, ui, regress, sync, one at a time | about 7 min |
 | Browser suites on a real Home Assistant, part 2 | tools, sandbox, versions, builder, privacy, on a Home Assistant of its own | about 7 min |
 | Marketplace (HACS) checks, hassfest | Home Assistant's and HACS's own checks | about 1 min |

@@ -57,6 +57,8 @@ export const parkedPart = {
     },
     // for Home health's look: { parked, kept, room }, or null while it isn't read
     _parkedKnown() { const pk = this._pk; return pk.parked ? { parked: pk.parked, kept: pk.kept || [], room: pk.room } : null; },
+    // what was read of it is old: read again when it is next shown
+    _parkedStale() { this._pk.at = 0; },
     // the integration says something was parked, put back or kept somewhere else: read again, and the views follow
     _parkedHeard() {
       this._pk.at = 0;

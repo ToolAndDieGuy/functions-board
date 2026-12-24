@@ -79,6 +79,44 @@ async def test_undo_is_its_own_inverse(hass, tmp_path):
         assert p.holds(h.label) == (["m"] if held else []) and h.reader.is_on(A) is not held and h.reader.is_on(B) is not held
 
 
+async def test_steps_taken_back_one_after_another_each_know_their_own(hass, tmp_path):
+    """(0.38.1) Taking a step back leaves things as the step before it left them, that step's hold and decisions still
+    known as its own: Undo of a Resume brought the pause back as another one, and the Pause before couldn't be undone."""
+    h = await _home(hass, tmp_path)
+    ons = lambda: (h.reader.is_on(A), h.reader.is_on(B), h.board.pause.holds(h.label))  # noqa: E731
+    seen, ops = [ons()], []
+    for what in ("pause", "resume", "pause", "all"):
+        ops.append((await h.switch.board_onoff(h.label, what))["op"])
+        await settle(hass)
+        seen.append(ons())
+    for _again in range(2):
+        for way, order in (("undo", [3, 2, 1, 0]), ("redo", [0, 1, 2, 3])):
+            for i in order:
+                found = h.switch.board_onoff_check(ops[i], way)
+                assert not found["changed"] and not found.get("paused_changed"), (way, i, found)
+                await h.switch.board_onoff_back(ops[i], way)
+                await settle(hass)
+                assert ons() == seen[i if way == "undo" else i + 1], (way, i)
+
+
+async def test_decisions_taken_back_one_after_another_each_know_their_own(hass, tmp_path):
+    """(0.38.1) The same for what was turned on and off, with no pause in it."""
+    h = await _home(hass, tmp_path)
+    await h.gw.action("automation", "turn_off", {"entity_id": [A]})
+    v = await h.switch.save(h.label, "A off", "")
+    await h.gw.action("automation", "turn_on", {"entity_id": [A]})
+    await settle(hass)
+    first = (await h.switch.board_onoff(h.label, "version", vid=v["id"]))["op"]
+    second = (await h.switch.board_onoff(h.label, "all"))["op"]
+    await settle(hass)
+    assert h.reader.is_on(A)
+    for op, on in ((second, False), (first, True)):
+        assert not h.switch.board_onoff_check(op, "undo")["changed"]
+        await h.switch.board_onoff_back(op, "undo")
+        await settle(hass)
+        assert h.reader.is_on(A) is on
+
+
 async def test_a_pause_from_before_is_carried_over_once(hass, tmp_path):
     h = await _home(hass, tmp_path)
     p = h.board.pause

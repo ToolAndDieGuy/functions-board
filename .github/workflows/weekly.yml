@@ -12,7 +12,8 @@ name: Weekly
 #  - strict: everything on Home Assistant's newest release with FB_STRICT=1: no flaky test, and nothing quarantined for
 #    more than 30 days; with the size test (1,000 automations: import and open within their time budgets)
 #    (issues labelled flaky).
-#  - jitter: the board suites on fakes that answer late and out of turn (FB_JITTER, tests/board/fake-ha.js), with a
+#  - jitter: the board and core suites with answers late and out of turn (FB_JITTER, tests/board/fake-ha.js), then 200
+#    random sequences on the real engine (tests/core/sequences.test.js), with a
 #    new seed every week and no retries, so a race between an answer and an event shows (issues labelled jitter,
 #    with the seed to run it again).
 #  - monkey: the hostile-names suite (tests/board/hostile.test.js) with three seeded walks that click, type and pick
@@ -243,7 +244,7 @@ jobs:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'jitter'
     name: The board under jitter
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       FB_JITTER: ${{ github.run_id }}
       FB_RETRIES: "0"
@@ -253,18 +254,34 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/setup.sh
+      - name: Home Assistant (for the core suites)
+        run: sh tests/setup.sh python
       - name: Playwright
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Every board suite, answers and events shaken (seed ${{ github.run_id }})
-        run: sh tests/run.sh --only 'board-'
+        run: sh tests/run.sh --only 'board-|core-'
+      - name: Random work on the real engine, held to its rules (seed ${{ github.run_id }})
+        if: success() || failure()
+        env:
+          FB_JITTER: ""
+          FB_SEQ_N: "100"
+          FB_SEQ_SEED: ${{ github.run_id }}
+          FB_OUT: ${{ github.workspace }}/tests/.results-sequences
+        run: sh tests/run.sh --only 'core-sequences'
       - name: Reports
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: jitter
-          path: tests/.results/
+          path: |
+            tests/.results/
+            tests/.results-sequences/
           include-hidden-files: true
       - name: Open an issue, or add to the open one
         if: failure() && github.event_name == 'schedule'
@@ -272,7 +289,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           run="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          sh .github/issue.sh jitter "The board fails under jitter" "A board suite failed on fakes that answer late and out of turn: $run. Run it again exactly with FB_JITTER=${{ github.run_id }} FB_RETRIES=0 sh tests/run.sh --only 'board-<suite>'."
+          sh .github/issue.sh jitter "The board fails under jitter" "A board suite failed on fakes that answer late and out of turn: $run. Run it again exactly with FB_JITTER=${{ github.run_id }} FB_RETRIES=0 sh tests/run.sh --only 'board-<suite>' (or 'core-<suite>'); random sequences: FB_SEQ_N=100 FB_SEQ_SEED=${{ github.run_id }} sh tests/run.sh --only 'core-sequences'."
 
   monkey:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'monkey'

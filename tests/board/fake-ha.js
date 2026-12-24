@@ -8,8 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { TPL_CATALOG, TPL_HA_VERSION } = require('../lib/board-lib');
-const { engine, Engine } = require('./fake-engine');
-const { putback } = require('./fake-putback');
+const { reads, Reads } = require('./fake-reads');
 const TPL_CORPUS = require('../tpl/corpus.json');
 const TPL_PARSE = require('../tpl/parsed.json');
 // the corpus's templates and the blocks' presets as compiled (block_*), by their text
@@ -72,7 +71,7 @@ class FakeHA {
     this.entries = clone(s.entries);
     this.store = { data: clone((opts.store && opts.store.data) || {}), revs: clone((opts.store && opts.store.revs) || {}) };
     this.versions = {};
-    this._engine = new Engine(this);
+    this._reads = new Reads(this);
     this.checks = {};
     this.nodered = null;
     this.sources = {};  // what a derived helper reads (functions_board/sources), as a test sets it: id → { entities }
@@ -118,7 +117,7 @@ class FakeHA {
   // a version put into the store as a test wrote it (a snapshot of its own making, as a board saved one before
   // 0.38.0, or as the integration keeps one now): what the integration's store would hold. → its row
   seedVersion(label, o = {}) {
-    const snap = clone(o.snapshot || { members: [], items: {} }), fmt = o.fmt || snap.fmt || 1, prints = this._engine.prints(snap);
+    const snap = clone(o.snapshot || { members: [], items: {} }), fmt = o.fmt || snap.fmt || 1, prints = this._reads.prints(snap);
     const v = { id: o.id || crypto.randomBytes(16).toString('hex'), name: o.name || 'Version', desc: o.desc || '', at: o.at != null ? o.at : this._now(), by: o.by || this.owner().name, size: Buffer.byteLength(JSON.stringify(snap)),
       auto: !!o.auto, print: o.print != null ? o.print : prints[fmt >= 2 ? 2 : 1], fmt, n: o.n != null ? o.n : null, before: o.before != null ? o.before : null, snapshot: snap };
     (this.versions[label] = this.versions[label] || []).push(v);
@@ -215,10 +214,8 @@ class FakeHA {
     await this.emit('entity_registry_updated', { action: 'update', entity_id: entityId, changes: { created_at: e.created_at } });
   }
   // as the integration does (__init__.py notify): to functions_board/subscribe only, no event on the bus
-  // (0.38.0rc11) a pause from Home Assistant: a hold taken (an automation's, or a person's) or let go of; and the Pause switch
-  async hold(label, hold, on = true) { const E = this._engine || (this._engine = new Engine(this)); E.seen(); if (on) E.take(label, hold); else E.release(label, hold); await E.reconcile(); }
-  async onoff(label, what) { const E = this._engine || (this._engine = new Engine(this)); return E.onoff({ label, what }); }
-
+  // (0.38.0rc11) a function paused, as the integration says it is: who holds it, and what waits for Resume (null: no more)
+  async paused(label, p) { this.pauses = { ...this.pauses }; if (p) this.pauses[label] = { paused: true, holds: ['@person'], held_by: ['a person'], waiting: [], pending: [], members: [], ...p }; else delete this.pauses[label]; await this.notifyStore({ what: 'pause' }); }
   async notifyStore(change) { await this._deliver((m) => m.type === 'functions_board/subscribe', change); }
 
   // Wait until the board has asked nothing for `quiet` ms (it has finished what the last change set off): the
@@ -241,8 +238,6 @@ class FakeHA {
     this.states.set(id, s);
     const tell = async () => { await this.push(); await this.emit('state_changed', { entity_id: id, old_state: old || null, new_state: s }); };
     if (lag) setTimeout(() => tell().catch(() => {}), lag); else await tell();
-    // (0.38.0rc11) one switched by hand while a pause holds it: the integration hears it, and tells every board
-    if (id.startsWith('automation.') && this._engine && !this._engine.facts.own && this._engine.seen()) await this.notifyStore({ what: 'pause' });
   }
   async removeState(id) { this.states.delete(id); await this.push(); }
 
@@ -382,11 +377,8 @@ class FakeHA {
     // a test's own answer for one message type (a value, or a function of the message): fake.answers[type]
     // (a function may wait, or throw: a failure as Home Assistant would send it, { code, message })
     if (this.answers && Object.prototype.hasOwnProperty.call(this.answers, m.type)) { const a = this.answers[m.type]; return clone(typeof a === 'function' ? await a(m) : a); }
-    // (0.38.0) the integration's engine: a function read as a version, saved, planned, made active and read back;
-    // what is parked and what is kept (fake-engine.js)
-    if (/^functions_board\/(version_(now|save|overwrite|plan|apply|check|settings)|parked(_back|_delete)?|kept(_get|_drop|_restore)?|yaml_copy|item_delete|pause_state|fn_onoff(_check|_back)?)$/.test(m.type)) return clone(await engine(this, m));
-    // (0.38.0, step 2) Snapshots' Put back, planned and carried out by the integration (fake-putback.js)
-    if (/^functions_board\/snapshot_(plan|apply|check)$/.test(m.type)) return clone(await putback(this, m));
+    // what the integration reads of a function, and what a test says of the rest (fake-reads.js)
+    if (/^functions_board\/(version_(now|save|overwrite|plan|apply|check|settings)|parked(_back|_delete)?|kept(_get|_drop|_restore)?|yaml_copy|item_delete|pause_state|fn_onoff(_check|_back)?|snapshot_(plan|apply|check))$/.test(m.type)) return clone(await reads(this, m));
     switch (m.type) {
       // registries
       case 'config/entity_registry/list': return [...this.entities.values()];
@@ -487,7 +479,7 @@ class FakeHA {
       case 'search/related': { const dm = m.item_type.replace('_blueprint', ''), mine = Object.entries(dm === 'automation' ? this.autos : this.scripts).filter(([, c]) => c.use_blueprint && c.use_blueprint.path === m.item_id).map(([id]) => { const e = [...this.entities.values()].find((x) => x.platform === dm && String(x.unique_id) === id); return e && e.entity_id; }).filter(Boolean); return mine.length ? { [dm]: mine } : {}; }
       case 'blueprint/substitute': if (this.bpSubstitute) return this.bpSubstitute(m); throw new HAError('not_found', 'Blueprint not found');
       // the integration's own commands (websocket.py)
-      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), set_up: true, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION, parking: this._engine.parking(), changed: clone(this.changed || {}) };
+      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), set_up: true, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION, parking: this._reads.parking(), changed: clone(this.changed || {}) };
       case 'functions_board/set': {
         this._admin();
         if (m.if_empty && Array.isArray((this.store.data || {}).functions)) return { taken: true };
@@ -643,7 +635,7 @@ class FakeHA {
         this._snapPrune();
         return { snapshot: clone(meta), stored: true };
       }
-      case 'functions_board/versions': this._admin(); if (!('label' in m)) return { labels: Object.keys(this.versions || {}).filter((l) => (this.versions[l] || []).length).sort() }; return { versions: (this.versions[m.label] || []).map(meta), active: (this.vactive || {})[m.label] || null, fn: this._engine.fnOf(m.label) };
+      case 'functions_board/versions': this._admin(); if (!('label' in m)) return { labels: Object.keys(this.versions || {}).filter((l) => (this.versions[l] || []).length).sort() }; return { versions: (this.versions[m.label] || []).map(meta), active: (this.vactive || {})[m.label] || null, fn: { extra: 'park' } };
       case 'functions_board/version_get': { this._admin(); const v = (this.versions[m.label] || []).find((x) => x.id === m.version_id); if (!v) throw new HAError('not_found', 'No such version'); return clone(v); }
       case 'functions_board/version_edit': { this._admin(); const v = (this.versions[m.label] || []).find((x) => x.id === m.version_id); if (!v) throw new HAError('not_found', 'No such version'); const key = (x) => String(x || '').trim().toLowerCase(); if (m.name != null && key(m.name) !== key(v.name) && (this.versions[m.label] || []).some((x) => x.id !== v.id && key(x.name) === key(m.name))) throw new HAError('name_taken', `This function has a version named "${String(m.name).trim()}" already: give this one another name`); if (m.name != null) v.name = String(m.name).trim(); if (m.desc != null) v.desc = m.desc; await this.notifyStore({ what: 'versions', label: m.label, client: m.client || '' }); return meta(v); }
       case 'functions_board/version_delete': {

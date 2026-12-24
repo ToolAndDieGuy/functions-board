@@ -1,0 +1,156 @@
+// The board as a person uses it (the test system's trial): what a test may do and see. **Only this file knows how the board
+// is built**: its selectors, its two-step buttons, what "done" means. A test says board.pause() and board.button(), and
+// goes on being right when the board inside is built another way.
+//
+// Everything done ends settled: nothing asked and unanswered, nothing in hand in Home Assistant, the page drawn. So a test
+// reads what is there, and never waits for a time or for one thing to turn up.
+class Board {
+  constructor(home, page) { this.home = home; this.page = page; }
+  $(sel) { return this.page.locator('functions-board').locator(sel); }
+  async _done(p) { await p; await this.home.settled(); }
+  async _click(sel, opt) { await this._done(this.$(sel).first().click(opt)); }
+  async _text(sel) { const x = this.$(sel).first(); return (await x.count()) && (await x.isVisible()) ? (await x.innerText()).replace(/\s+/g, ' ').trim() : null; }
+
+  // ---- getting about
+  async open(fn) { await this._click(`.fns .fn[data-fn="${this.home.labelOf[fn]}"]`); }
+  async functions() { return (await this.$('.fns .fn[data-fn] .fnn').allInnerTexts()).map((x) => x.trim()); }
+  // the message at the bottom, if one shows, and a button on it
+  said() { return this._text('.toast'); }
+  async press(name) { await this._done(this.$('.toast button', {}).filter({ hasText: name }).click()); }
+  async undo() { await this._step('undo', 'Control+z'); }
+  async redo() { await this._step('redo', 'Control+y'); }
+  // (the toolbar's button, or the keys where there is no toolbar: a page, or no function left)
+  async _step(act, keys) { const b = this.$(`.tools [data-act="${act}"], .bar [data-act="${act}"]`).first(); if ((await b.count()) && (await b.isVisible())) await this._done(b.click()); else await this._done(this.page.keyboard.press(keys)); }
+  // the steps Undo and Redo would take, by what they say
+  async steps() { const t = async (a) => { const b = this.$(`[data-act="${a}"]`).first(); return (await b.isEnabled()) ? b.getAttribute('title') : null; }; return { undo: await t('undo'), redo: await t('redo') }; }
+  canUndo() { return this.$('[data-act="undo"]').first().isEnabled(); }
+
+  // ---- the toolbar's Pause, Resume and the choices between
+  async button() { const b = this.$('.tools [data-act="pause"]'); return { text: (await b.innerText()).trim(), title: await b.getAttribute('title'), menu: (await b.getAttribute('aria-haspopup')) === 'menu' }; }
+  async _twice() { const b = this.$('.tools [data-act="pause"]'); await b.click(); await this.$('.tools [data-act="pause"][data-confirm]').waitFor(); const asks = (await b.innerText()).trim(); await this._done(b.click()); return asks; }
+  pause() { return this._twice(); }
+  resume() { return this._twice(); }
+  async choices() { await this._click('.tools [data-act="pause"]'); return this._menu(); }
+  async _menu() { return this.$('.menu .mi').allInnerTexts().then((l) => l.map((x) => x.trim())); }
+  async choose(text) { await this._done(this.$('.menu .mi').filter({ hasText: text }).first().click()); }
+  countBeside() { return this._text('.offchip'); }
+
+  // ---- the function's own menu, in the left column
+  async hide(fn) { const row = this.$('.fnrow').filter({ has: this.page.locator(`[data-fn="${this.home.labelOf[fn]}"]`) }); await row.hover(); await row.locator('.fnmore').click(); await this.choose('Hide from board'); }
+
+  // ---- deleting: a box from its panel's menu, a function from its own (with its items, or the label alone). Each answers
+  // with what the dialog says; yes() is its Delete
+  // (off the screen: the whole function brought into sight first, as a person would)
+  async pick(id) { const b = await this.$(`.nodes .node[data-key="${id}"]`).first().boundingBox(), v = await this.$('.vp').boundingBox(); if (!b || b.x < v.x || b.y < v.y || b.x + b.width > v.x + v.width || b.y + b.height > v.y + v.height) { if (await this.$('.drawer [data-act="close"]').first().isVisible()) await this._click('.drawer [data-act="close"]'); await this._click('.zoom [data-act="fit"]'); } await this._click(`.nodes .node[data-key="${id}"]`, { position: { x: 40, y: 10 } }); }
+  async more(id, text) { await this.pick(id); await this._click('.drawer [data-act="node-more"]'); await this.choose(text); }
+  async deleteItem(id) { await this.more(id, /^Delete/); return this.dialog(); }
+  async deleteFunction({ items = true } = {}) { await this._click('.title [data-act="fn-menu"]'); await this.choose(items ? 'Delete function and its items' : /^Delete function…$/); return this.dialog(); }
+  async yes() { await this._click('.modal [data-act="del-go"]'); }
+  async renameFunction(to) { await this._click('.title [data-act="fn-menu"]'); await this.choose(/^Edit/); await this.$('.modal input[name="name"]').fill(to); await this._click('.modal .fbb-primary'); }
+  // the rows of a dialog that has a list to tick
+  rows() { return this.$('.modal .drow').evaluateAll((l) => l.map((r) => ({ name: (r.querySelector('b') || r).textContent, says: r.textContent.replace(/\s+/g, ' ').trim(), on: r.querySelector('input').checked, off: r.querySelector('input').disabled }))); }
+  async tick(...names) { for (const [i, r] of (await this.rows()).entries()) if (!r.off) await this.$('.modal .drow input').nth(i).setChecked(names.includes(r.name)); }
+
+  async layoutMenu(text) { await this._click('.tools [data-act="layout-menu"]'); await this.choose(text); }
+
+  // ---- the pages in the left column, by their names; and the page showing, in words
+  async goTo(name) { await this._click(`.lnav button:has-text("${name}")`); }
+  words() { return this._text('.page'); }
+
+  // time spent looking at the page, in seconds: what it does after a while is done
+  async look(seconds) { await this.home.settled({ looks: seconds }); }
+
+  // ---- Home health, one of its sections; its parked pieces and kept copies, and a button on one
+  async health(section) { await this.goTo('Home health'); await this._click(`.page [role="tab"]:has-text("${section}")`); }
+  pieces() { return this.$('.page .hhpanel:not([hidden]) .pkrow').evaluateAll((l) => l.map((r) => ({ name: r.querySelector('.fbrt').textContent, says: (r.querySelector('.fbrs') || {}).textContent || '', marked: r.classList.contains('flag') }))); }
+  async piece(name, button) { await this._done(this.$('.page .hhpanel:not([hidden]) .pkrow').filter({ hasText: name }).locator(`button:has-text("${button}")`).first().click()); }
+
+  // ---- Snapshots
+  async snapshots() { await this.goTo('Snapshots'); return this.$('.snapdlg .fbrow').evaluateAll((l) => l.map((r) => ({ name: r.querySelector('.fbrt').textContent, says: (r.querySelector('.fbrs') || {}).textContent || '' }))); }
+  async takeSnapshot(name) { await this.goTo('Snapshots'); await this.$('.snapname').fill(name); await this._click('.snapdlg [data-act="snap-take"]'); }
+  // Put back's review: a row for each step, with its tick
+  async reviewSnapshot(name) { await this.goTo('Snapshots'); await this._done(this.$('.snapdlg .fbrow').filter({ hasText: name }).first().locator('[data-act="snap-plan"]').click()); return this.putBackRows(); }
+  putBackRows() { return this.$('.snapdlg .fbrow').evaluateAll((l) => l.map((r) => ({ name: r.querySelector('.fbrt').textContent, says: (r.querySelector('.fbrs') || {}).textContent || '', on: !!(r.querySelector('.snaptick') || {}).checked }))); }
+  async tickStep(name, on = true) { await this._done(this.$('.snapdlg .fbrow').filter({ hasText: name }).first().locator('.snaptick').setChecked(on)); }
+  async tickAll() { const l = this.$('.snapdlg .fbrow .snaptick'); for (let i = 0; i < await l.count(); i++) if (!(await l.nth(i).isChecked())) await this._done(l.nth(i).setChecked(true)); }
+  note() { return this._text('.snapdlg .snapdep'); }
+  async putItBack() { await this._click('.snapdlg [data-act="snap-go"]'); }
+  // what a batch came to when not all of it was done: each part's rows, as text
+  async result() { if (!(await this.$('.modal .resdlg').count())) return null; return this.$('.modal .resdlg').evaluate((d) => Object.fromEntries([...d.querySelectorAll('.fbsec')].map((s) => [s.dataset.key.slice(4), [...s.querySelectorAll('.fbrow')].map((r) => r.textContent.replace(/\s+/g, ' ').trim())]).concat([['said', (d.querySelector('.dval') || {}).textContent || '']]))); }
+  async checkAgain() { await this._click('.modal [data-act="res-check"]'); return this.result(); }
+
+  // ---- Versions
+  async versions() { if (!(await this.$('.drawer .vlist').count())) await this._click('.tools [data-act="lens"][data-v="versions"]'); return this.listed(); }
+  // (the list as it is behind a dialog)
+  async listed() {
+    return this.$('.drawer .vlist').evaluate((l) => [...l.querySelectorAll('.vrow')].map((r) => ({ name: r.querySelector('.vh b').textContent, active: r.classList.contains('on'), note: r.querySelector('.vm') ? r.querySelector('.vm').textContent.trim() : '',
+      can: [...r.querySelectorAll('.vb button:not([disabled])')].map((b) => b.textContent.trim()).filter(Boolean),
+      off: [...r.querySelectorAll('.vb button[disabled]')].map((b) => b.textContent.trim()).filter(Boolean) })));
+  }
+  _row(name) { return this.$('.drawer .vlist .vrow').filter({ has: this.page.locator('.vh b').getByText(name, { exact: true }) }).first(); }
+  // saved under a name: null, or why not (the dialog stays open)
+  async saveAs(name) { await this.versions(); if (!(await this.$('.modal input[name="vname"]').count())) await this._click('.drawer [data-act="ver-new"]'); return this._named(name, 'ver-save'); }
+  async _named(name, act) { await this.$('.modal input[name="vname"]').fill(name); await this._click(`.modal [data-act="${act}"]`); return (await this.dialog()) ? (await this._text('.modal .aval')) || '' : null; }
+  async askSaveAs() { await this.versions(); await this._click('.drawer [data-act="ver-new"]'); }
+  // Save, over the active version: asks, then yes
+  async askSave() { await this.versions(); await this._click('.drawer .vrow.top [data-act="ver-over"]'); return this.dialog(); }
+  async yesSave() { await this._click('.modal [data-act="ver-over-go"]'); }
+  async save() { const asks = await this.askSave(); await this.yesSave(); return asks; }
+  async rename(name, to) { await this.versions(); await this._done(this._row(name).locator('[data-act="ver-more"]').click()); await this.choose('Rename'); return this._named(to, 'ver-edit-save'); }
+  // "As this version has them", offered when which automations are on differs from the active version
+  async asVersionHas() { await this.versions(); await this._click('.drawer [data-act="ver-onoff-back"]'); }
+  // deleting one: what it says, what more it offers to delete; `also` ticks those
+  async askDeleteVersion(name) { await this.versions(); await this._done(this._row(name).locator('[data-act="ver-more"]').click()); await this.choose('Delete'); return this.rows(); }
+  async yesVersion() { await this._click('.modal [data-act="ver-del-go"]'); }
+  async deleteVersion(name, also = []) { const offers = await this.askDeleteVersion(name); if (also.length) await this.tick(...also); await this.yesVersion(); return offers; }
+  // why a button of the active version is off; what is under a version's menu; what is said of on and off
+  whyOff(text) { return this.$('.drawer .vrow.top .vb button[disabled]').filter({ hasText: text }).first().getAttribute('title'); }
+  async menuOf(name) { await this._done(this._row(name).locator('[data-act="ver-more"]').click()); const l = await this._menu(); await this._done(this.page.keyboard.press('Escape')); return l; }
+  onOffNote() { return this._text('.drawer .vonoff'); }
+  async showOnBoard(name) { await this.versions(); await this._done(this._row(name).locator('[data-act="ver-open"]').click()); }
+  // the Now lens: the drawer closed
+  async now() { await this._click('.tools [data-act="lens"][data-v="now"]'); }
+  // what is done with a piece a version doesn't have: the function's setting, and the choice for one piece in a review
+  async extraIs(text) { await this.versions(); await this._done(this.$('.drawer select[name="vextra-fn"]').selectOption({ label: text })); }
+  extraChoice(name) { return this.$('.modal .vaddrow').filter({ hasText: name }).locator('select').evaluate((s) => s.selectedOptions[0].textContent); }
+  extraChoices(name) { return this.$('.modal .vaddrow').filter({ hasText: name }).locator('select option').allTextContents(); }
+  async pickExtra(name, text) { const l = await this.extraChoices(name); await this._done(this.$('.modal .vaddrow').filter({ hasText: name }).locator('select').selectOption({ index: l.findIndex((x) => text.test(x)) })); }
+  // a piece set up in YAML: the three steps out of it, offered in a review
+  async moveOutOfYaml() { await this._click('.modal [data-act="yaml-move"]'); }
+  async keepCopy() { await this._click('.modal [data-act="yaml-copy"]'); }
+  async makeFromCopy() { await this._click('.modal [data-act="yaml-make"]'); }
+  // how tall a list to choose from is, in a dialog long enough to scroll
+  async listHeight() { const x = this.$('.modal .vaddlist'); return (await x.count()) ? (await x.boundingBox()).height : -1; }
+  // the review of making one active: what it says; then go()
+  async review(name) { await this.versions(); await this._done(this._row(name).locator('[data-act="ver-restore"]').click()); return this.dialog(); }
+  async go() { await this._click('.modal [data-act="ver-restore-go"]'); }
+  async makeActive(name) { await this.review(name); await this.go(); }
+
+  async dismiss() { await this._done(this.page.keyboard.press('Escape')); }
+  // ---- a dialog: its words, or null when none is open
+  async dialog() { return this._text('.modal .dlg, .modal .vrdlg'); }
+  async close() { await this._click('.modal .dft [data-act="modal-cancel"]'); }
+  async cancel() { await this._click('.modal [data-act="modal-cancel"]'); }
+
+  // ---- Problems: what is parked
+  async problems() { if (await this.$('.pchip').count()) await this._click('.pchip'); else { await this._click('.tools [data-act="fn-tune"]'); await this._click('.drawer .ibar.ifn button:has-text("Problems")'); } }
+  // (null: no such section)
+  async parked() { if (!(await this.$('.drawer .ppark').count())) return null; return this.$('.drawer').evaluate((d) => [...d.querySelectorAll('.ppark .pkrow')].map((r) => ({ name: r.querySelector('.fbrt').textContent, says: (r.querySelector('.fbrs') || {}).textContent || '', marked: r.classList.contains('flag') }))); }
+  _parkedRow(name) { return this.$('.drawer .ppark .pkrow').filter({ hasText: name }); }
+  async putBack(name) { await this._done(this._parkedRow(name).locator('[data-act="park-back"]').click()); }
+  // Delete asks in the row; then yes
+  async askDelete(name) { await this._done(this._parkedRow(name).locator('[data-act="park-del"]').click()); return this._parkedRow(name).innerText(); }
+  async yesDelete(name) { await this._done(this._parkedRow(name).locator('[data-act="park-del-go"]').click()); }
+
+  // ---- the sandbox: opened, with what it says of itself
+  // (on a version's tab, from its banner)
+  async sandbox() { const v = await this.$('.vban').count(); await this._click(v ? '.vban [data-act="ver-sbx-cur"]' : '.tools [data-act="lens"][data-v="sandbox"]'); if (await this.$('.modal [data-act="sbx-start"]').count()) await this._click('.modal [data-act="sbx-start"]'); return this._text('.drawer'); }
+
+  // the boxes on the board, by entity id; one's name and the line under it
+  nameOf(id) { return this._text(`.nodes .node[data-key="${id}"] .name`); }
+  stateOf(id) { return this._text(`.nodes .node[data-key="${id}"] .sub`); }
+  boxes() { return this.$('.nodes .node').evaluateAll((l) => l.map((n) => n.dataset.key)); }
+  // what went wrong on the page, that no test asked for
+  errors() { return this.page.logs; }
+}
+module.exports = { Board };

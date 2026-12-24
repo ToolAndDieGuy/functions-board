@@ -26,7 +26,7 @@ const NOISE = /^(recorder\/info|lovelace\/config)$/;
 // from several files: a fixture finds a test's own suite with suiteOf(), by the test's file)
 const hooks = { soft: null, trace: false, open: [], traces: [], suite: null, suites: new Map() };
 // a test file's suite: tests/board/<x>.test.js makes board-<x>, tests/e2e/<x>.test.js makes <x> (a static rule)
-const suiteOf = (file) => { const b = path.basename(String(file || ''), '.test.js'); return hooks.suites.get((/[\\/]board[\\/][^\\/]+$/.test(file || '') ? 'board-' : '') + b) || hooks.suite; };
+const suiteOf = (file) => { const b = path.basename(String(file || ''), '.test.js'); const layer = (String(file || '').match(/[\\/](board|core)[\\/][^\\/]+$/) || [])[1]; return hooks.suites.get((layer ? layer + '-' : '') + b) || hooks.suite; };
 let traceN = 0;
 async function stopTrace(ctx) {
   if (!ctx.__fbTrace) return;
@@ -91,7 +91,7 @@ async function until(fn, ms = 5000, step = 100) {
 // A suite that crashes before done() leaves no report, and run.sh counts that as a failure.
 const RESULTS = process.env.FB_RESULTS || path.join(__dirname, '..', '.results');
 // its report's name: board-<name> for the board tests on the fake (they name themselves so), e2e-<name> here
-const file = (name) => (name.startsWith('board-') ? name : 'e2e-' + name);
+const file = (name) => (/^(board|core)-/.test(name) ? name : 'e2e-' + name);
 function suite(name) {
   const results = [];
   let last = Date.now();

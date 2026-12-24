@@ -471,7 +471,8 @@ export const toolsPart = {
         // one Home Assistant couldn't read is not asked again this session (it logs each refused message)
         if (bad.has(j)) return Promise.resolve({ err: bad.get(j) });
         if (!memo.has(j)) {
-          memo.set(j, this._ws({ type: 'test_condition', condition: c }).then((r) => ({ ok: !!(r && r.result) }), (e) => {
+          // (0.38.1) one that names something deleted is refused, and shown as that: no failure of the board's
+          memo.set(j, this._ws({ type: 'test_condition', condition: c }, { optional: 'a condition Home Assistant can\'t test is shown as one, with why' }).then((r) => ({ ok: !!(r && r.result) }), (e) => {
             const err = (e && (e.message || e.code)) || 'error';
             if (e && (e.code === 'invalid_format' || e.code === 'unknown_error')) bad.set(j, err);
             return { err };

@@ -8,6 +8,11 @@
   **Save**. The list said "active", with Save off, until it was opened again.
 - A parked automation someone turns on is marked at once in an open **Problems** list or on Home health. It was marked only
   when the list was next read.
+- **Undo, pressed again and again, goes back all the way** through pausing, resuming and turning a function's automations on
+  or off. After Pause, Resume and one Undo, the next Undo said something had changed somewhere else, though nothing had.
+- A button that asks once more (Pause, Resume) keeps its question up for its four seconds, also when it was just used:
+  it could go early, and the next click asked again.
+- Parked pieces name the versions that have them as they are now: one deleted a moment ago was still named.
 
 ## 0.38.0 (2026-12-23)
 

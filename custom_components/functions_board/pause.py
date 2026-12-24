@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import itertools
 import json
 import logging
 import time
@@ -114,6 +115,9 @@ class Pause:
         self.data: dict[str, Any] = _clean(None)
         # registry id → how many times its on/off was decided (by the engine, or by hand): Undo's test for "since"
         self._gen: dict[str, int] = {}
+        # (0.38.1) every mark is used once, and the one before the last decision is kept a moment for the Undo's record
+        self._marks = itertools.count(1)
+        self._prior: dict[str, int] = {}
         # the contexts of the reconciler's own switches (the listener tells them from a person's)
         self._own: deque[str] = deque(maxlen=400)
         self._ops: dict[str, dict[str, Any]] = {}
@@ -150,6 +154,7 @@ class Pause:
         self.data = await self.store.load(_clean)
         self._kept = json.dumps(self.data, sort_keys=True)
         self._gen.clear()
+        self._prior.clear()
         self._ops.clear()
         self._tries.clear()
 
@@ -326,13 +331,20 @@ class Pause:
                 if (e.id not in wants or wants[e.id]["on"] is None) and not self.unfinished(e):
                     wants[e.id] = {"on": self.reader.is_on(e.entity_id)}
 
-    def take(self, label: str, hold: str | None, by: str = "") -> str:
-        """Add a hold (its own token each time it is taken; one held already keeps its own). Its token. (What each
+    def _mark(self, rid: str) -> int:
+        """A newer decision about an automation than any before: its mark."""
+        self._prior[rid] = self._gen.get(rid, 0)
+        self._gen[rid] = next(self._marks)
+        return self._gen[rid]
+
+    def take(self, label: str, hold: str | None, by: str = "", token: str | None = None) -> str:
+        """Add a hold (its own token each time it is taken; one held already keeps its own). Its token. token (0.38.1):
+        the taking an Undo brings back, so what was done before it still knows it as its own. (What each
         automation is now becomes its want in reconcile(), before anything is switched.)"""
         key = hold or PERSON
         hs = self.data["holds"].setdefault(label, {})
         if key not in hs:
-            hs[key] = {"token": uuid.uuid4().hex[:12], "at": time.time(), "by": by}
+            hs[key] = {"token": token or uuid.uuid4().hex[:12], "at": time.time(), "by": by}
         return hs[key]["token"]
 
     def release(self, label: str, hold: str | None, token: str | None = None) -> list[list[str]]:
@@ -357,7 +369,7 @@ class Pause:
             self.data["wants"][rid] = {"on": bool(on)}
             if not on and rid in self.data["exempt"]:
                 self.data["exempt"].remove(rid)
-            self._gen[rid] = out[rid] = self._gen.get(rid, 0) + 1
+            out[rid] = self._mark(rid)
         return out
 
     def forget(self, entity_ids: list[str]) -> None:
@@ -365,7 +377,7 @@ class Pause:
         decision too: an Undo of one made before leaves it alone."""
         for eid in entity_ids:
             if (rid := self._rid(eid)) is not None:
-                self._gen[rid] = self._gen.get(rid, 0) + 1
+                self._mark(rid)
                 self.data["wants"].pop(rid, None)
                 if rid in self.data["exempt"]:
                     self.data["exempt"].remove(rid)
@@ -554,7 +566,7 @@ class Pause:
         if os_ not in ("on", "off") or (os_ != ns and not own):
             self._tries.pop(e.id, None)  # (there again, or switched by someone: whatever wasn't done before is over)
         if os_ in ("on", "off") and os_ != ns and not own:
-            self._gen[e.id] = self._gen.get(e.id, 0) + 1
+            self._mark(e.id)
         wants, exempt = self.data["wants"], self.data["exempt"]
         if ns == "on" and not own and self.unfinished(e):
             if os_ != "off":
@@ -603,7 +615,7 @@ class Pause:
             # (rc16: whatever was decided of it before, wanted still or done long since)
             for rid in [r for r in {*self.data["wants"], *self.data["exempt"], *self._gen} if self._entry(r) is None]:
                 self._drop(rid)
-                self._gen[rid] = self._gen.get(rid, 0) + 1
+                self._mark(rid)
             self._save()  # (rc19: at once, also when nothing is left to be done: a restart must not find it again)
         if self.data["holds"] or self.data["wants"]:
             self.soon()
@@ -842,9 +854,9 @@ class Pause:
 
     def keep_op(self, label: str, what: str, *, took: list[list[str]] | None = None, released: list[list[str]] | None = None, decided: list[list[Any]] | None = None) -> str:
         """What one of the board's choices did, for its Undo: the holds it took and let go ([[hold, token]]), and its
-        decisions ([[registry id, before, after, counter after]]). In memory only (lost at a restart). Its id."""
+        decisions ([[registry id, before, after, its mark]]). In memory only (lost at a restart). Its id."""
         op_id = uuid.uuid4().hex[:12]
-        self._ops[op_id] = {"id": op_id, "label": label, "what": what, "took": took or [], "released": released or [], "decided": decided or [], "undone": False}
+        self._ops[op_id] = {"id": op_id, "label": label, "what": what, "took": took or [], "released": released or [], "decided": [[rid, before, after, mark, self._prior.get(rid, 0)] for rid, before, after, mark in decided or []], "undone": False}
         while len(self._ops) > OPS_KEPT:
             self._ops.pop(next(iter(self._ops)))
         return op_id
@@ -869,7 +881,7 @@ class Pause:
         toks = self.tokens(op["label"])
         give = op["took"]  # (after an Undo the record's roles are swapped, so this is always "what to let go of")
         gone = [k for k, t in give if toks.get(k) != t]
-        changed = [e.entity_id for rid, _b, _a, gen in op["decided"] if not self._stands(op["label"], rid, gen) and (e := self._entry(rid)) is not None]
+        changed = [e.entity_id for rid, _b, _a, gen, _g in op["decided"] if not self._stands(op["label"], rid, gen) and (e := self._entry(rid)) is not None]
         n = len(give) - len(gone) + len([k for k, _t in op["released"] if k not in toks]) + len(op["decided"]) - len(changed)
         return {"n": n, "changed": changed, "gone": gone, "held_by": [h for h, t in toks.items() if [h, t] not in give]}
 
@@ -890,16 +902,19 @@ class Pause:
             raise Refused("too_many_holds", f"This function would be held by {len(after)} automations, and there is room for {HOLDS_KEPT - 1}: nothing was changed")
         let_go = [x for k, t in op["took"] for x in self.release(label, k, t)]
         taken = []
-        for k, _t in op["released"]:
+        # (0.38.1) what is taken back is as it was before, its mark too: Undo of a Resume brought back a pause with a new
+        # token, and Undo of the Pause before it then said it was changed somewhere else, and never let go of it
+        for k, t in op["released"]:
             if k not in self.data["holds"].get(label, {}):
-                taken.append([k, self.take(label, None if k == PERSON else k, by)])
+                taken.append([k, self.take(label, None if k == PERSON else k, by, t)])
         back, skipped = [], []
-        for rid, before, after, gen in op["decided"]:
+        for rid, before, after, gen, other in op["decided"]:
             if before is None or not self._stands(label, rid, gen) or (e := self._entry(rid)) is None:
-                skipped.append([rid, before, after, gen])
+                skipped.append([rid, before, after, gen, other])
                 continue
-            g = self.decide({e.entity_id: before})[rid]
-            back.append([rid, after, before, g])
+            self.decide({e.entity_id: before})
+            self._gen[rid] = other
+            back.append([rid, after, before, other, gen])
         # (rc14) one turned on by hand while another held the function is a newer decision than the pause taken again:
         # it stays on, and that is said
         by_hand = [e.entity_id for e in self.members(label) if e.id in self.data["exempt"]] if taken else []

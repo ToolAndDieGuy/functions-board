@@ -131,7 +131,7 @@ export const PARTS = {
   },
   parked: {
     owns: ['_pk'],
-    offers: ['_parkedFollow', '_parkedHealthSec', '_parkedHeard', '_parkedKnown', '_parkedPrime', '_parkedProbHtml', '_parkedRead'],
+    offers: ['_parkedFollow', '_parkedHealthSec', '_parkedHeard', '_parkedKnown', '_parkedPrime', '_parkedProbHtml', '_parkedRead', '_parkedStale'],
   },
   home: {
     owns: ['_loose', '_harr', '_homeAsked'],
@@ -229,7 +229,7 @@ export const USES = {
     manager: ['_pickIcon'],
     nodered: ['_nodered', '_nrBack', '_nrNodes', '_nrState', '_nrTheirs', '_openNodeRed'],
     outline: ['_olApply', '_olFit', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch'],
-    parked: ['_parkedFollow', '_parkedHeard'],
+    parked: ['_parkedFollow', '_parkedHeard', '_parkedStale'],
     problems: ['_applyCheckProblems', '_checkCompact', '_checkName', '_checksSoon', '_clearCheckRes', '_noteProblems',
       '_openProblems', '_probChip', '_probCtx', '_probSig', '_probTitle', '_renderChecks', '_scanProblems',
       '_splitProbs'],
@@ -436,6 +436,7 @@ export const USES = {
     functions: ['_deleteItems', '_takeOff'],
     inspector: ['_inspBarRefresh'],
     list: ['_fnName', '_renderList'],
+    parked: ['_parkedStale'],
     sandbox: ['_clearLit', '_openSandbox', '_sbxIntro', '_sbxOn'],
     snaps: ['_resultOpen'],
   },
