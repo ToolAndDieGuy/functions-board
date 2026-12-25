@@ -206,7 +206,7 @@ export let TEST_WARN;
 export let DBG_FILTERS;
 onLang(() => {
   TEST_WARN = T('tests_change_your_home_assistant');
-  DBG_FILTERS = { all: [T('all'), null], state: [T('changes'), ['state', 'log']], run: [T('runs'), ['run']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
+  DBG_FILTERS = { all: [T('all'), null], state: [T('changes'), ['state', 'log']], run: [T('runs'), ['run']], edit: [T('hist_edits'), ['edit', 'check']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
 });
 export const NO_MONITOR = new Set(['state_changed', 'call_service', 'state_reported', 'service_registered', 'component_loaded']);
 export const DBG_BACK = 15 * 60000;  // the debugger starts with the last 15 minutes
@@ -214,7 +214,7 @@ export const DBG_BACK = 15 * 60000;  // the debugger starts with the last 15 min
 export const DBG_BACKS = [15, 60, 360, 1440];
 export const DBG_MAX = 1500;
 export const DBG_QUIET = new Set(['logbook', 'system_log', 'recorder', 'frontend', 'browser_mod']);
-export const DBG_ICON = { state: 'mdi:swap-horizontal', run: 'mdi:play-circle-outline', call: 'mdi:gesture-tap', test: 'mdi:flask-outline', watch: 'mdi:eye-outline', log: 'mdi:text-box-outline' };
+export const DBG_ICON = { state: 'mdi:swap-horizontal', run: 'mdi:play-circle-outline', call: 'mdi:gesture-tap', test: 'mdi:flask-outline', watch: 'mdi:eye-outline', log: 'mdi:text-box-outline', edit: 'mdi:pencil-outline', check: 'mdi:clipboard-check-outline' };
 export const fmtValue = (v) => shorten(v === undefined ? '' : v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v), 300);
 export const TEST_KINDS = new Set(['action', 'state', 'event', 'mqtt', 'notify', 'run']);
 export const SVC_RE = /^[a-z0-9_]+\.[a-z0-9_]+$/;

@@ -434,7 +434,7 @@ export class FunctionsBoard extends HTMLElement {
       // (0.38.0rc25) the integration turned off (or on again) while this page is open: it changes nothing meanwhile
       if (d.what === 'set_up') { this._setUp = !!d.on; return; }
       if (d.client && d.client === this._client()) return;
-      if (!['versions', 'nodered', 'aside', 'pause', 'changed'].includes(d.what)) this._snaps.heard();
+      if (!['versions', 'nodered', 'aside', 'log', 'pause', 'changed'].includes(d.what)) this._snaps.heard();
       // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
       if (d.what === 'versions') { this._parkedStale(); if (this._dw.state && this._dw.state.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
       // (0.38.0) the integration's engine: something parked, put back or kept (the lists that show them are read
@@ -454,6 +454,8 @@ export class FunctionsBoard extends HTMLElement {
       }
       // (0.37.0) another board dismissed a template that hasn't been true, or brought one back
       // (0.39.0) ... or something else set aside across the home
+      // (0.39.0) something new in a function's list of changes
+      if (d.what === 'log') { if (d.label === this._data.ui.current) this._dbgReload(); return; }
       if (d.what === 'aside') { this._ha.quiet(this._sync.asideRead().then(() => this._asideHeard()), 'what was set aside stays as it was read', null); return; }
       if (d.what === 'checks' && this._sync.sepChecks && d.label) {
         try {

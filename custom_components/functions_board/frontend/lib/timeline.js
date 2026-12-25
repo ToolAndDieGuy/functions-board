@@ -1,7 +1,8 @@
 // The timeline (0.37.0, the rebuild's third phase): one model for every list of what happened: History's rows (the
 // logbook, the traces and the stored runs), a Why? chain and the sandbox's log. Pure. A row is
 // { id, t, kind, key, tone, cause, from }:
-//   kind   state | run | call | event | test | cond | wait | note | user | other (TL_KINDS)
+//   kind   state | run | call | event | test | cond | wait | note | user | edit | check | other (TL_KINDS; 0.39.0: a change to the
+//          function itself, and what its checks said)
 //   key    the piece it is about (a box's key), or null
 //   tone   '' | 'ok' | 'err' | 'warn' (aborted, timed out, a warning) | 'run' (going: started, still running, paused) |
 //          'muted' (didn't fire, was skipped, stopped)
@@ -9,7 +10,7 @@
 //   from   the source's own entry, for the words (each view writes its own sentences)
 import { srcKey } from './wiring.js';
 
-export const TL_KINDS = ['state', 'run', 'call', 'event', 'test', 'cond', 'wait', 'note', 'user', 'other'];
+export const TL_KINDS = ['state', 'run', 'call', 'event', 'test', 'cond', 'wait', 'note', 'user', 'edit', 'check', 'other'];
 // the tabs over a timeline, and the kinds each keeps (null: every kind); a note is kept by every tab
 export const TL_FILTERS = { all: null, run: ['run'], state: ['state'], call: ['call', 'event'], test: ['test'] };
 
@@ -21,10 +22,10 @@ const endOf = (r) => { const x = r && (r.script_execution || r.exec); return err
 // ---- each source's entries as rows
 
 // a row of the debugger (ui/debug.js: state, run, call, log, test, watch, note)
-const DBG_KIND = { state: 'state', log: 'state', run: 'run', call: 'call', test: 'test', watch: 'test', note: 'note' };
+const DBG_KIND = { state: 'state', log: 'state', run: 'run', call: 'call', test: 'test', watch: 'test', note: 'note', edit: 'edit', check: 'check' };
 export function tlFromDebug(e) {
   const kind = DBG_KIND[e.kind] || 'other';
-  const tone = kind !== 'run' ? '' : e.nt ? 'muted' : !e.exec && e.state === 'running' ? 'run' : endOf(e);
+  const tone = kind === 'check' ? (e.row.failed.length ? 'err' : e.row.unsure.length ? 'warn' : 'ok') : kind === 'edit' ? (e.row.kind === 'switch_failed' ? 'err' : '') : e.slow && endOf(e) === 'ok' ? 'warn' : kind !== 'run' ? '' : e.nt ? 'muted' : !e.exec && e.state === 'running' ? 'run' : endOf(e);
   return { id: e.id, t: e.t || 0, kind, key: e.key || null, tone, cause: null, from: e };
 }
 // an entry of the sandbox's log (lib/sandbox/engine.js: its cause is the entry that led to it). What you did there is a

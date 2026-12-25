@@ -203,6 +203,9 @@ test('the fake answers like the real Home Assistant', async () => {
   let [pf, pr] = await both(ask);
   for (let i = 0; i < 20 && !pr.events.length; i++) { await new Promise((r) => setTimeout(r, 500)); pr = await ha.ws(ask); }
   check('contract: a recorded event is handed over whole, by both, in the same parts', Object.keys(pf).sort().join() === Object.keys(pr).sort().join() && pr.events.length === 1 && JSON.stringify(Object.assign({}, pr.events[0], { t: 0 })) === JSON.stringify(Object.assign({}, pf.events[0], { t: 0 })) && Math.abs(pr.events[0].t - t0) < 10, { fake: pf, real: pr });
+  // (0.39.0) what was changed about a function: its list, a change's pieces, what its checks said, how long it is kept
+  const logs = [{ type: 'functions_board/log', label: 'contract_fn' }, { type: 'functions_board/log_change', label: 'contract_fn', row: 'none' }, { type: 'functions_board/log_keep', days: 90 }];
+  for (const m of logs) { const [a, b] = await both(m); check('contract: ' + m.type + ' answers in the same parts', Object.keys(a).sort().join() === Object.keys(b).sort().join(), { fake: a, real: b }); }
   // an automation saved and read back through the REST API
   const cfg = { alias: 'Contract automation', triggers: [{ trigger: 'event', event_type: 'contract' }], actions: [] };
   await fake.api('POST', 'config/automation/config/fbcontract1', cfg); await ha.rest('POST', 'config/automation/config/fbcontract1', cfg);

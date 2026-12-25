@@ -1,4 +1,4 @@
-import { btn, condText, earlyKey, earlyMeant, earlyOf, earlyRuns, earlySig, errText, esc, failedSince, fmtDiffDur, fold, P, row, T, tplSig, canon } from '../lib/index.js';
+import { btn, condText, earlyKey, earlyMeant, earlyOf, earlyRuns, earlySig, errText, esc, failedSince, fmtDiffDur, fold, P, row, slowRun, T, tplSig, canon } from '../lib/index.js';
 
 const DAYS = 10, KEEP_MS = 600000;
 
@@ -9,7 +9,7 @@ export const earlyPart = {
        the Problems of the function each is in. It goes by the traces Home Assistant keeps, what the recorder has of when each
        ran, and what the integration has kept by listening (tplwatch.py: functions_board/rhythm). It reads only; a person can say
        one is meant to be like that (lib/boardsync.js: aside). Owns _early, _earlyBusy (PARTS):
-         _early { at, found: [{ f, cfg: its configuration's mark, cond: the condition in words }], failed: Map(id → { edited }) }
+         _early { at, found: [{ f, cfg: its configuration's mark, cond: the condition in words }], failed: Map(id → { edited }), runs: Map(id → its runs) }
        ====================================================================================================== */
     plug() {
       const of = (el) => ((this._early && this._early.found) || []).find((x) => earlyKey(x.f) === el.dataset.k);
@@ -32,12 +32,13 @@ export const earlyPart = {
       const skew = kept && kept.now ? now - kept.now * 1000 : 0, ms = (t) => t * 1000 + skew, by = (list) => { const m = new Map(); (list || []).forEach(([id, r]) => { if (!m.has(id)) m.set(id, []); m.get(id).push(r); }); return m; };
       const starts = by(((rec && rec.starts) || []).map((s) => [s.id, { t: s.t * 1000, secs: null }]));
       const itemOf = new Map(ids.map((id) => [String((this._hass.states[id].attributes || {}).id), id])), tr = by((traces || []).filter((t) => t && t.timestamp && itemOf.has(String(t.item_id))).map((t) => [itemOf.get(String(t.item_id)), t]));
-      const gaps = ((kept && kept.gaps) || []).map(([a, b]) => [ms(a), ms(b)]), found = [], failed = new Map();
+      const gaps = ((kept && kept.gaps) || []).map(([a, b]) => [ms(a), ms(b)]), found = [], failed = new Map(), runsOf = new Map();
       autos.forEach(({ id, cfg }) => {
         const st = this._hass.states[id], a = st.attributes || {}, k = (kept && kept.autos && kept.autos[id]) || {}, ent = this._entMap.get(id), made = ent && ent.created_at ? ent.created_at * 1000 : null;
         const list = (tr.get(id) || []).map((t) => ({ start: Date.parse(t.timestamp.start), end: Date.parse(t.timestamp.finish), exec: t.script_execution, step: t.last_step, error: t.error })).sort((x, y) => y.start - x.start);
         // (a trace has when a run ended; one a condition stopped is no run)
         const runs = earlyRuns((k.runs || []).map(([t, s]) => ({ t: ms(t), secs: s })), starts.get(id) || [], list.filter((t) => !['failed_conditions', 'failed_single', 'failed_max_runs'].includes(t.exec)).map((t) => ({ t: t.start, secs: Number.isFinite(t.end) ? (t.end - t.start) / 1000 : null })));
+        runsOf.set(id, runs);
         const x = { id, on: st.state === 'on', runs, going: +a.current > 0, last: a.last_triggered ? Date.parse(a.last_triggered) : null, made, edited: k.edited ? ms(k.edited) : null,
           blind: gaps.concat((k.offs || []).map(([p, q]) => [ms(p), ms(q)])), traces: list };
         const f = earlyOf(x, now), bad = failedSince(x);
@@ -46,13 +47,15 @@ export const earlyPart = {
       });
       const rank = { blocked: 0, stopped: 1, slower: 2 };
       found.sort((x, y) => rank[x.f.kind] - rank[y.f.kind] || (x.f.id < y.f.id ? -1 : 1));
-      return (this._early = { at: now, found, failed });
+      return (this._early = { at: now, found, failed, runs: runsOf });
     },
     // the condition that stopped it, in words ("condition/1" is its second)
     _earlyCond(cfg, step) {
       const m = /^condition\/(\d+)/.exec(step || ''), list = [].concat(cfg.conditions || cfg.condition || []);
       return m && list[+m[1]] ? condText(list[+m[1]], (k) => this._nameOf(k)) : '';
     },
+    // one run of History's, against that automation's own: { usual } or null
+    _earlySlow(id, t, secs) { return this._early && this._early.runs ? slowRun(this._early.runs.get(id), t, secs) : null; },
     _earlyIs(x) { return earlyMeant(x.f, x.cfg, this._sync.aside); },
     _earlyList(label, meant) { return ((this._early && this._early.found) || []).filter((x) => !!this._earlyIs(x) === !!meant && (!label || this._fnsOfKey(x.f.id).includes(label))); },
     // read for a function's Problems, in the background
@@ -67,6 +70,7 @@ export const earlyPart = {
           if (this._storeMode === 'shared' && !this._sync.aside) await this._sync.asideRead();
           await this._earlyRead(ids.map((id, i) => ({ id, cfg: cfgs[i] })), traces);
         } finally { this._earlyBusy = false; }
+        this._dbgSlow();
         if (this._dw.state && this._dw.state.mode === 'problems' && !this._page) this._openProblems(!!this._dw.state.dismissed);
       };
       this._ha.quiet(job(), 'whatever is not read leaves the part out of Problems', null);

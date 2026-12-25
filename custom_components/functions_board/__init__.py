@@ -44,6 +44,7 @@ from .pause import Pause
 from .storage import Kept, remove_all
 from .putback import PutBack
 from .switching import Switch
+from .fnlog import FunctionLog
 from .setaside import SetAside
 from .tplwatch import TemplateWatch
 from .versions import Versions
@@ -113,6 +114,8 @@ class BoardData:
     tplwatch: TemplateWatch | None = None
     # (0.39.0) what people set aside across the home (setaside.py): the one list of it
     aside: SetAside | None = None
+    # (0.39.0) what was changed about each function, and what its checks said (fnlog.py)
+    log: FunctionLog | None = None
     # (0.37.1b4) the integration was deleted (and not added again since): the commands that change its data refuse
     removed: bool = False
     # (rc14, the maintainer's choice) the integration was turned off (unloaded, not deleted): nobody listens, so nothing
@@ -278,6 +281,8 @@ async def _load(hass: HomeAssistant, board: BoardData) -> None:
     await checks.async_load()
     if await checks.async_migrate_from_layouts(board.data.get("layouts")):
         board.save()
+    board.log = log = FunctionLog(hass, lambda label: board.notify(hass, {"what": "log", "label": label, "client": ""}))
+    await log.async_load()
     board.aside = aside = SetAside(hass)
     await aside.async_load()
     board.tplwatch = watch = TemplateWatch(hass, aside)
@@ -395,6 +400,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.tplwatch.start()
     if board.aside:
         board.aside.start()
+    if board.log:
+        board.log.stop()
+        board.log.start()
+        await board.log.drop_gone()
     # (0.38.0) a function renamed has its parking label follow
     if board.switch:
         board.switch.start()
@@ -465,6 +474,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.tplwatch.stop()
     if board.aside:
         board.aside.stop()
+    if board.log:
+        board.log.stop()
     if board.switch:
         board.switch.stop()
     if board.pause:
@@ -483,7 +494,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     board.removed = True
     if entry.options.get(CONF_ON_DELETE, ON_DELETE_KEEP) != ON_DELETE_DELETE or hass.config_entries.async_entries(DOMAIN):
         return
-    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch", "setaside", "kept"]
+    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch", "setaside", "log", "kept"]
     names += board.versions.store_names() if board.versions else ["versions"]
     names.append("pause")
     gone = await remove_all(hass, names)

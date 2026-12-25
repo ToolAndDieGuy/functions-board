@@ -23,6 +23,11 @@
 - **Trouble seen early.** Home health and each function's problems now point out automations that aren't as usual for them: one a
   condition has stopped every time for a week, one that used to run daily and has gone quiet, one whose last run took far longer
   than its own runs do, and one that has failed ever since you changed it. See [Runs](docs/home-health.md#runs).
+- **One history: edits, checks and what followed.** History now has what was changed about the function between the runs before
+  and after it: every edit, wherever it was made, versions, Pause and Resume, and what the saved checks said. Pick an edit to see
+  what it changed, how the runs and checks went after it, and to put that one automation or script back as it was. Kept for 90
+  days on your Home Assistant, or as long as you say. A run that took far longer than usual says so. See
+  [Edits](docs/debugging.md#edits).
 - **Map: how your functions depend on each other.** A new page draws each function and an arrow wherever something one does is
   something another goes by. Pick an arrow to see exactly what makes it, or an entity to see every function that would feel a
   change to it, near and far. See [Map](docs/map.md).

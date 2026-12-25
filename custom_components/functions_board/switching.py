@@ -176,6 +176,7 @@ class Switch(Planning, Applying, Deletes, Checking, OnOff):
             "changed": bool(source) and not (source.get("print") == self._print_for(res["prints"], source) or made["print"] in res["prints"].values()),
             "versions": res["versions"],
             "prints": res["prints"],
+            "now": now,
         }
 
     # ---------- saving

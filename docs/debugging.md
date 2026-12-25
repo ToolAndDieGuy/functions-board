@@ -46,7 +46,7 @@ was). Press a lens to open it; press it again, or **Now**, to go back to the boa
   changing to open", "started by you", "by a test (simulated)", "by another board", "by its device or integration". A
   run that failed is red, one still going blue, one that timed out amber, and one that didn't get past its conditions is
   grayed.
-- **The tabs** filter the list: **All**, **Changes**, **Runs**, **Calls** and **Tests**, each with a count.
+- **The tabs** filter the list: **All**, **Changes**, **Runs**, **Edits**, **Calls** and **Tests**, each with a count.
 - **Pick a row** and the chain that led to it lights up on the board, one step at a time; a run lights the arrows it
   actually used. In the [list](board.md#the-list) the rows that led to it are marked and the rest fade.
 - **Step back** and **Step forward** (the arrows that appear over the list) go along what led to the row you picked,
@@ -61,7 +61,32 @@ was). Press a lens to open it; press it again, or **Now**, to go back to the boa
 
 If the logbook isn't available, History lists only the changes the board sees while it's open.
 
+### Edits
+
+What was changed about the function is in the same list, between the runs before it and the runs after it, however long ago:
+an automation, script or helper edited (here, in Home Assistant's own editor, or by anything else), a version saved, made
+active or deleted, the function paused or resumed, and what its [saved checks](testing.md) said each time they said something
+new. The **Edits** tab shows only these. Several saves within ten minutes are one entry.
+
+Pick an edit and it opens under its row:
+
+- **What it changed**, in words, piece by piece.
+- **What came of it**: how many runs this list has until the next change, how many ended in an error or were stopped by
+  conditions, and what the first checks after it said. Home Assistant keeps only the last few runs of each automation, so for an
+  older edit this is what is left of them.
+- **Put it back as it was**, for an automation or script whose configuration was changed: the configuration from before that
+  edit. It is one step for Undo. It's refused when it has been changed again since, so nothing newer is lost. Use a
+  [version](versions.md) for that, or to put the whole function back.
+
+Pick a check's entry to see which passed, which failed and why, and play one in the sandbox.
+
+Changes are kept for 90 days, for every function, by the integration on your Home Assistant. **Change**, at the end of the
+list, keeps them for 30 days, a year or not at all; not at all also deletes what was kept. It starts with this version: what was
+edited before isn't there. A very large automation or script is listed without what it was before.
+
 ### Runs
+
+A run that took far longer than that automation's own runs usually do says so: *took 5 min, usually about 4 s*.
 
 The **Runs** tab lists every run of the function's automations and scripts. Under the runs of the time you're reading
 come the **earlier runs Home Assistant still keeps**: it keeps the last few runs of each automation and script (five by

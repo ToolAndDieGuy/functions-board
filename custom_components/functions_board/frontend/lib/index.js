@@ -57,6 +57,7 @@ export * from './replace.js';
 export * from './uses.js';
 export * from './health.js';
 export * from './early.js';
+export * from './fnlog.js';
 export * from './fnmap.js';
 export * from './labels.js';
 export * from './cause.js';

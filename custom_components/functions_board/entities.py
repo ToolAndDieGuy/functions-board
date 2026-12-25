@@ -488,10 +488,14 @@ class Hub:
         print_ = st["prints"]["2"]
         self._note_changed(label, print_)
         was = self._prints.get(label)
-        if was is not None and was != print_ and label not in self._switched:
+        edited = was is not None and was != print_ and label not in self._switched
+        if edited:
             changes.said(self.hass, label, changes.EDITED, version=(st["source"] or {}).get("name"))
         self._prints[label] = print_
         self._switched.discard(label)
+        # (0.39.0) and kept, with what was changed
+        if (log := self._board().log) is not None:
+            await log.look(label, st["now"].get("items") or {}, edited)
 
     @callback
     def _note_changed(self, label: str, print_: str) -> None:

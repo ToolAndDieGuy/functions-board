@@ -1,0 +1,132 @@
+"""What was changed about a function, and what its checks said (0.39.0, fnlog.py), on Home Assistant's own code and the home of
+fb_home.py ("Porch")."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import label_registry as lr
+
+from custom_components.functions_board import version_check
+from custom_components.functions_board.fnlog import FunctionLog, differ
+
+from fb_home import edit_auto
+from test_entities import _home, _look
+
+
+@pytest.fixture(autouse=True)
+def _quick_settle(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
+
+
+async def _ask(ws: Any, kind: str, **more: Any) -> Any:
+    await ws.send_json_auto_id({"type": f"functions_board/{kind}", **more})
+    while (msg := await ws.receive_json())["type"] == "event":
+        pass
+    return msg["result"]
+
+
+async def test_an_edit_is_kept_with_what_was_before_and_after(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    home = await _home(hass, tmp_path)
+    ws, label = await hass_ws_client(hass), home.label
+    await _look(home)
+    assert (await _ask(ws, "log", label=label))["rows"] == []
+    await edit_auto(home, "a1", description="edited")
+    await _look(home)
+    out = await _ask(ws, "log", label=label)
+    row = out["rows"][-1]
+    assert [r["kind"] for r in out["rows"]] == ["edited"] and row["items"] == ["automation.porch_on"] and abs(row["at"] - time.time()) < 60 and out["days"] == 90
+    before, after = (await _ask(ws, "log_change", label=label, row=row["id"]))["items"]["automation.porch_on"]
+    assert before["cfg"].get("description", "") != "edited" and after["cfg"]["description"] == "edited"
+    # looked at again with nothing changed: nothing more. One that isn't there: said so
+    await _look(home)
+    assert len((await _ask(ws, "log", label=label))["rows"]) == 1
+    assert (await _ask(ws, "log_change", label=label, row="nope"))["items"] is None
+
+
+async def test_a_version_made_active_and_a_pause_are_in_it(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    home = await _home(hass, tmp_path)
+    ws, label = await hass_ws_client(hass), home.label
+    await _look(home)
+    v = await home.board.switch.save(label, "Good")
+    await edit_auto(home, "a1", description="edited")
+    await _look(home)
+    await home.hub.make_active(label, v["id"], None)
+    await _look(home)
+    await home.hub.pause(label, True, None)
+    await home.hub.pause(label, False, None)
+    await _look(home)
+    rows = (await _ask(ws, "log", label=label))["rows"]
+    kinds = [r["kind"] for r in rows]
+    assert [k for k in kinds if k != "version_saved"] == ["edited", "version_made_active", "paused", "resumed"], kinds
+    made = next(r for r in rows if r["kind"] == "version_made_active")
+    # what the switch changed is told with it, and isn't an edit
+    assert made["version"] == "Good" and made["items"] == ["automation.porch_on"]
+    assert (await _ask(ws, "log_change", label=label, row=made["id"]))["items"]["automation.porch_on"][0]["cfg"]["description"] == "edited"
+
+
+async def test_checks_are_kept_when_they_say_something_new(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    home = await _home(hass, tmp_path)
+    ws, label = await hass_ws_client(hass), home.label
+    await _look(home)
+    ok, bad = {"ok": [{"id": "c1", "name": "Comes on"}]}, {"failed": [{"id": "c1", "name": "Comes on", "why": "it stays off"}]}
+    assert (await _ask(ws, "log_checks", label=label, **ok))["kept"] is True
+    assert (await _ask(ws, "log_checks", label=label, **ok))["kept"] is False
+    assert (await _ask(ws, "log_checks", label=label, **bad))["kept"] is True
+    await edit_auto(home, "a1", description="edited")
+    await _look(home)
+    # the same answer, but of what it is now
+    assert (await _ask(ws, "log_checks", label=label, **bad))["kept"] is True
+    rows = (await _ask(ws, "log", label=label))["rows"]
+    assert [r["kind"] for r in rows] == ["checks", "checks", "edited", "checks"] and rows[1]["failed"][0]["why"] == "it stays off"
+
+
+async def test_kept_across_a_restart_for_as_long_as_asked(hass: HomeAssistant, tmp_path: Path, hass_ws_client, hass_storage, freezer) -> None:
+    home = await _home(hass, tmp_path)
+    ws, label, log = await hass_ws_client(hass), home.label, home.board.log
+    await _look(home)
+    await edit_auto(home, "a1", description="one")
+    await _look(home)
+    rid = log.rows[label][-1]["id"]
+    for st in (log.store, log._blob(label)):
+        await st.save_now({"days": log.days, "functions": log.rows} if st is log.store else {"label": label, **log._held[label]})
+    # read again: the same list, the same pieces; and what was changed while it was off is an edit, whose time isn't known
+    again = FunctionLog(hass, lambda _label: None)
+    await again.async_load()
+    assert again.rows == log.rows and (await again.change(label, rid)) == (await log.change(label, rid))
+    await edit_auto(home, "a1", description="two")
+    now = await home.board.switch.now(label)
+    await again.look(label, now["items"], False)
+    assert again.rows[label][-1]["kind"] == "edited" and again.rows[label][-1]["code"] == "away" and again.rows[label][-1]["items"] == ["automation.porch_on"]
+    await _look(home)
+    # a month: what is older goes, with its pieces; none: nothing is kept at all
+    assert (await _ask(ws, "log_keep", days=30))["days"] == 30
+    freezer.tick(31 * 86400)
+    assert (await _ask(ws, "log", label=label))["rows"] == [] and (await log.change(label, rid)) is None
+    await _ask(ws, "log_keep", days=0)
+    await edit_auto(home, "a1", description="three")
+    await _look(home)
+    assert (await _ask(ws, "log", label=label))["rows"] == []
+    assert log.counts() == {"days": 0, "functions": 1, "rows": 0}
+
+
+async def test_a_function_whose_label_is_gone_leaves_nothing(hass: HomeAssistant, tmp_path: Path) -> None:
+    home = await _home(hass, tmp_path)
+    log, label = home.board.log, home.label
+    await _look(home)
+    await edit_auto(home, "a1", description="edited")
+    await _look(home)
+    assert log.rows[label]
+    lr.async_get(hass).async_delete(label)
+    await log.drop_gone()
+    assert label not in log.rows and label not in log._held
+
+
+def test_what_counts_as_changed() -> None:
+    a = {"dom": "automation", "cfg": {"x": 1}, "on": True, "value": "1"}
+    assert differ({"a": a}, {"a": {**a, "on": False, "value": "2"}}) == {}
+    assert differ({"a": a}, {"a": {**a, "cfg": {"x": 2}}, "b": a}) == {"a": [a, {**a, "cfg": {"x": 2}}], "b": [None, a]}

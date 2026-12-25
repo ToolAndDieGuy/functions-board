@@ -137,6 +137,9 @@ export const debugPart = {
       if (g.entries.length) this._dbgAdd({ kind: 'note', t: Date.now(), text: T('recording_again') });
       // this session's own tests (events have no entity, so the logbook below doesn't list them)
       this._testsSince(Date.now() - g.back).forEach((x) => this._dbgAdd(Object.assign({ id: 'test:' + x.t + ':' + x.key }, x)));
+      // (0.39.0) what was changed about the function, and what its checks said; and how long its automations' runs usually take
+      this._ha.quiet(this._dbgLog(), 'without it, History is what ran and what changed', null);
+      this._earlyPrime();
       // what happened to its entities, and what caused it: the logbook, the last 15 minutes first, then live
       if (ents.length) {
         const p = c.subscribeMessage((msg) => this._dbgLogbook(msg), { type: 'logbook/event_stream', start_time: back, entity_ids: ents.slice(0, 500) });
@@ -286,6 +289,16 @@ export const debugPart = {
       for (let i = g.entries.length - 1; i >= 0; i--) { const e = g.entries[i]; if (e.kind === 'run' && e.ctx === id) return e; }
       return null;
     },
+    // (0.39.0) the runs that took far longer than that automation's own do: said again when either is read
+    _dbgSlow() {
+      let any = false;
+      ((this._dbg && this._dbg.entries) || []).forEach((e) => {
+        if (e.kind !== 'run' || e.secs == null || !e.run || e.run.domain !== 'automation') return;
+        const slow = this._earlySlow(e.key, e.t, e.secs);
+        if (!!slow !== !!e.slow) { e.slow = slow; any = true; }
+      });
+      if (any) this._renderDbgSoon();
+    },
     // runs from the traces: those a condition stopped, and why; the logbook only lists the ones that went ahead
     async _dbgTraces() {
       const g = this._dbg, m = this._model;
@@ -304,13 +317,14 @@ export const debugPart = {
           const key = ids.get(r.domain + ':' + r.item_id), t = Date.parse((r.timestamp && r.timestamp.start) || '') || 0;
           if (!key) return;
           // (0.37.0) a stored run from before the reach is kept as an earlier run: the Runs tab and one piece's list show it
-          const id = 'run:' + r.run_id, e = g.byId.get(id), upd = { state: r.state, exec: r.script_execution, err: r.error || null, nt: !!r.not_triggered, old: t < from };
+          const id = 'run:' + r.run_id, e = g.byId.get(id), upd = { state: r.state, exec: r.script_execution, err: r.error || null, nt: !!r.not_triggered, old: t < from, secs: r.state === 'stopped' && r.timestamp && r.timestamp.finish ? (Date.parse(r.timestamp.finish) - t) / 1000 : null };
           if (e) {
             if (e.state !== upd.state || e.exec !== upd.exec) { Object.assign(e, upd); if (!e.src && r.trigger) e.src = r.trigger; this._dbgExplain(e); this._renderDbgSoon(); }
             return;
           }
           this._dbgExplain(this._dbgAdd(Object.assign({ id, kind: 'run', t, key, run: { domain: r.domain, item_id: r.item_id, run_id: r.run_id }, src: r.trigger || '' }, upd)));
         });
+        this._dbgSlow();
       } finally { g.tracing = false; }
     },
     async _dbgExplain(e) {
@@ -345,7 +359,7 @@ export const debugPart = {
     _dbgShown(e, tab) {
       const g = this._dbg, only = g.only;
       if (only && e.kind !== 'note' && e.key !== only && !(e.ents || []).includes(only) && !(e.by && e.by.key === only)) return false;
-      return !e.old || tab === 'run' || !!only;
+      return !e.old || !!e.row || tab === 'run' || !!only;
     },
     _renderDbg() {
       const g = this._dbg, d = this._$.drawer;
@@ -366,10 +380,10 @@ export const debugPart = {
       if (fl) fl.innerHTML = tabs({ act: 'dbg-flt', value: cur, label: T('dbg_show_a'), items: Object.entries(F).map(([k, [t, kinds]]) => [k, t, count(k, kinds)]) });
       // newest first; the stored runs from before the reach come last, under a line saying so
       const kinds = F[cur][1], list = g.entries.filter((e) => (!kinds || kinds.includes(e.kind) || e.kind === 'note') && this._dbgShown(e, cur)).reverse();
-      const firstOld = list.findIndex((e) => e.old);
+      const firstOld = cur === 'edit' ? -1 : list.findIndex((e) => e.old), oldRuns = list.some((e) => e.old && !e.row);
       const top = box.scrollTop, h0 = box.scrollHeight;
-      this._put(box, list.length ? list.map((e, i) => (i === firstOld ? `<div class="dbrow note dbold" data-tid="old"><span class="rt"></span><span class="dm">${esc(T('hist_earlier', { span: this._dbgBackWords(g.back / 60000) }))}</span></div>` : '') + this._dbgRow(e)).join('')
-        : `<div class="muted pad">${g.only ? T('hist_none_one') : T('nothing_yet_whatever_happens_to')}</div>`);
+      this._put(box, list.length ? list.map((e, i) => (i === firstOld ? `<div class="dbrow note dbold" data-tid="old"><span class="rt"></span><span class="dm">${esc(oldRuns ? T('hist_earlier', { span: this._dbgBackWords(g.back / 60000) }) : T('hist_before', { span: this._dbgBackWords(g.back / 60000) }))}</span></div>` : '') + this._dbgRow(e) + (e.row && e.id === this._dbgSel ? this._flDetail(e, g.entries) : '')).join('') + (cur === 'edit' ? this._flKeepHtml() : '')
+        : `${cur === 'edit' ? this._flKeepHtml() : ''}<div class="muted pad">${cur === 'edit' ? T('fl_none') : g.only ? T('hist_none_one') : T('nothing_yet_whatever_happens_to')}</div>`);
       // new rows come in at the top: a list scrolled down stays on what it was showing
       if (top > 40) box.scrollTop = top + (box.scrollHeight - h0);
       this._dbgStepBar();
@@ -419,8 +433,9 @@ export const debugPart = {
       else if (e.kind === 'run') {
         const o = e.nt ? { text: T('didn_t_fire_2'), cls: 'muted' } : !e.exec && e.state === 'running' ? { text: T('running'), cls: 'blue' } : OUTCOME({ state: e.state, script_execution: e.exec, error: e.err });
         main = `${nm(e.key)} · ${o.text.charAt(0).toLowerCase() + o.text.slice(1)}`;
-        sub = (e.by && (e.by.kind === 'auto' || e.by.kind === 'script') && e.by.key !== e.key ? T('started_by', { text: e.by.text }) : e.src ? T('triggered_by_2', { src: e.src }) : '') + (e.why ? ' · ' + e.why : '');
-      } else if (e.kind === 'call') { main = e.svc + (e.ents && e.ents.length ? ' → ' + e.ents.map(nm).join(', ') : ''); sub = e.by ? T('by', { text: e.by.text }) : ''; }
+        sub = [e.by && (e.by.kind === 'auto' || e.by.kind === 'script') && e.by.key !== e.key ? T('started_by', { text: e.by.text }) : e.src ? T('triggered_by_2', { src: e.src }) : '', e.why, e.slow ? T('hist_slow', { d: this._cmpFor(e.secs * 1000), usual: this._cmpFor(e.slow.usual * 1000) }) : ''].filter(Boolean).join(' · ');
+      } else if (e.row) return this._flWords(e);
+      else if (e.kind === 'call') { main = e.svc + (e.ents && e.ents.length ? ' → ' + e.ents.map(nm).join(', ') : ''); sub = e.by ? T('by', { text: e.by.text }) : ''; }
       else { main = e.text || ''; sub = e.by ? T('by', { text: e.by.text }) : e.kind === 'test' ? T('from_this_board') : ''; }
       return { main, sub };
     },
@@ -430,11 +445,26 @@ export const debugPart = {
       // beside the timeline's (a logbook line is a change, a watch a test). A day that isn't today is said.
       const row = tlFromDebug(e), w = this._dbgWords(e);
       return this._tlRowHtml(row, { cls: [row.kind === e.kind ? '' : 'k-' + e.kind, e.old ? 'old' : ''].filter(Boolean).join(' '), on: this._dbgSel === e.id, attrs: ` data-act="dbg-pick" data-id="${esc(e.id)}" data-key="${esc(e.key || '')}"`,
-        time: clock(new Date(e.t).toISOString()), icon: DBG_ICON[e.kind] || 'mdi:circle-small', main: w.main, sub: w.sub });
+        time: clock(new Date(e.t).toISOString()), icon: (e.row ? this._flIcon(e) : DBG_ICON[e.kind]) || 'mdi:circle-small', main: w.main, sub: w.sub });
+    },
+    // (0.39.0) the list of changes read again: something was added to it, or how long it is kept changed
+    _dbgReload() {
+      const g = this._dbg;
+      if (!g || !this._dw.is('debug')) return;
+      g.entries = g.entries.filter((e) => { const mine = e.kind === 'edit' || e.kind === 'check'; if (mine) g.byId.delete(e.id); return !mine; });
+      this._ha.quiet(this._dbgLog(), 'what is there stays', null);
+    },
+    async _dbgLog() {
+      const g = this._dbg, list = await this._flEntries(g.label, g.since - g.back);
+      if (this._dbg !== g) return;
+      list.forEach((e) => this._dbgAdd(e));
+      this._renderDbg();
     },
     async _dbgPick(id) {
       const g = this._dbg, e = g && g.byId.get(id);
       if (!e) return;
+      // (0.39.0) a change or a check result: what it was opens under it (picked again, it closes)
+      if (e.row) { this._dbgSel = this._dbgSel === id ? null : id; g.chain = null; this._clearLit(); this._renderDbg(); return; }
       this._dbgSel = id;
       const steps = this._dbgChain(e);
       g.chain = steps.map((x) => x.id);

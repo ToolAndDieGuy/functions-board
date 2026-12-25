@@ -52,6 +52,13 @@ export function earlyOf(x, now) {
   }
   return null;
 }
+// one run beside the others of the same automation: { usual (seconds) } when it took far longer than they do, else null
+export function slowRun(runs, t, secs) {
+  const others = (runs || []).filter((r) => Math.abs(r.t - t) >= 1000 && r.secs != null && r.secs >= 0).map((r) => r.secs);
+  if (secs == null || others.length < SLOW_RUNS) return null;
+  const usual = middle(others);
+  return secs > SLOW_TIMES * Math.max(usual, 1) && secs > 1.5 * Math.max(...others) && secs - usual >= SLOW_MIN ? { usual } : null;
+}
 const gaps = (runs) => runs.slice(1).map((r, i) => r.t - runs[i].t);
 const longest = (runs) => (runs && runs.length > 1 ? Math.max(...gaps(runs)) : null);
 // it was changed in that stretch: when, else null

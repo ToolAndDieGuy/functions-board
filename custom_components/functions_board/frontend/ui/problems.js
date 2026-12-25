@@ -400,6 +400,8 @@ export const problemsPart = {
       }
       rec.at = Date.now();
       this._checkRes.set(label, rec);
+      // (0.39.0) in History too, when it says something new
+      this._flChecks(label, this._checksOf(label), rec.res, (c, r) => { const i = r.res.findIndex((x) => !x.ok); return i < 0 ? '' : unhtml(this._expText(c.expect[i], r.res[i].got, r.res[i])); });
       this._applyCheckProblems(label);
       if (this._sbx && this._sbx.label === label) this._renderChecks();
       else this._checksDraw();

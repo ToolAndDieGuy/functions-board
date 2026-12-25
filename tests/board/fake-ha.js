@@ -552,6 +552,19 @@ class FakeHA {
       }
       // (0.39.0) each automation's own rhythm (tplwatch.py): a test sets fake.rhythm ({ gaps, autos: { id: { runs, edited, offs } } })
       case 'functions_board/rhythm': this._admin(); return clone(Object.assign({ now: Date.now() / 1000, since: Date.now() / 1000, gaps: [], autos: {} }, this.rhythm || {}));
+      // (0.39.0) what was changed about a function and what its checks said (fnlog.py): a test sets fake.fnlog ({ label: [rows] },
+      // times in seconds) and fake.logChanges ({ row id: { entity: [before, after] } })
+      case 'functions_board/log': this._admin(); return clone({ now: Date.now() / 1000, days: this.logDays == null ? 90 : this.logDays, rows: (this.fnlog || {})[m.label] || [] });
+      case 'functions_board/log_change': this._admin(); return clone({ items: (this.logChanges || {})[m.row] || null });
+      case 'functions_board/log_keep': this._admin(); this.logDays = m.days; if (!m.days) this.fnlog = {}; return { days: m.days };
+      case 'functions_board/log_checks': {
+        this._admin();
+        const rows = ((this.fnlog || (this.fnlog = {}))[m.label] = this.fnlog[m.label] || []), last = rows.filter((r) => r.kind === 'checks').pop(), said = (r) => JSON.stringify(['ok', 'failed', 'unsure'].map((k) => (r[k] || []).map((x) => x.id).sort()));
+        if (last && said(last) === said(m) && !rows.slice(rows.indexOf(last) + 1).some((r) => r.kind === 'edited' || r.kind === 'version_made_active')) return { kept: false };
+        rows.push({ id: 'k' + rows.length, at: Date.now() / 1000, kind: 'checks', ok: m.ok || [], failed: m.failed || [], unsure: m.unsure || [] });
+        await this.notifyStore({ what: 'log', label: m.label, client: '' });
+        return { kept: true };
+      }
       // (0.39.0) what was set aside across the home (setaside.py): a test sets fake.aside ({ key: { level, sig, at, note } })
       case 'functions_board/aside': this._admin(); return clone({ now: Date.now() / 1000, items: this.aside || {} });
       case 'functions_board/set_aside': {

@@ -312,8 +312,8 @@
  {
   "name": "rules: a board test file left out of run.sh's board suites",
   "file": "tests/run.sh",
-  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit functions health history home import labels map panel problems replace rules sandbox shell snaps studio undo versions\"",
-  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare early edit functions health history home import labels map panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit fnlog functions health history home import labels map panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare early edit fnlog functions health history home import labels map panel problems replace rules sandbox shell snaps studio undo versions\"",
   "suite": "static",
   "expect": "every test file in tests/board is a board suite"
  },
@@ -7264,8 +7264,8 @@
  {
   "name": "timeline: a watch row is no test (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/timeline.js",
-  "find": "test: 'test', watch: 'test', note: 'note' };",
-  "replace": "test: 'test', note: 'note' };",
+  "find": "test: 'test', watch: 'test', note: 'note', edit:",
+  "replace": "test: 'test', note: 'note', edit:",
   "suite": "timeline",
   "expect": "the debugger's rows by kind"
  },
@@ -7418,8 +7418,8 @@
  {
   "name": "timeline: the debugger's run that didn't fire reads as finished (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/timeline.js",
-  "find": "const tone = kind !== 'run' ? '' : e.nt ? 'muted' :",
-  "replace": "const tone = kind !== 'run' ? '' :",
+  "find": "? 'warn' : kind !== 'run' ? '' : e.nt ? 'muted' : ",
+  "replace": "? 'warn' : kind !== 'run' ? '' : ",
   "suite": "board-history",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 ... a run's tone: an error red"
@@ -7657,7 +7657,7 @@
  {
   "name": "history: the earlier stored runs show among everything (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "return !e.old || tab === 'run' || !!only;",
+  "find": "return !e.old || !!e.row || tab === 'run' || !!only;",
   "replace": "return true;",
   "suite": "board-history",
   "only": "0.37.0 History: the lenses",
@@ -7666,8 +7666,8 @@
  {
   "name": "history: the earlier stored runs are left out of Runs (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "upd = { state: r.state, exec: r.script_execution, err: r.error || null, nt: !!r.not_triggered, old: t < from };",
-  "replace": "upd = { state: r.state, exec: r.script_execution, err: r.error || null, nt: !!r.not_triggered, old: t < from }; if (t < from) return;",
+  "find": "          if (!key) return;\n          // (0.37.0) a stored run from before the reach",
+  "replace": "          if (!key || t < from) return;\n          // (0.37.0) a stored run from before the reach",
   "suite": "board-history",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 All shows what its reach holds"
@@ -12571,8 +12571,8 @@
  {
   "name": "backend: deleting its data leaves a store this run never opened (0.37.1b4)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\", \"setaside\", \"kept\"]",
-  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\", \"setaside\", \"kept\"]",
+  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\", \"setaside\", \"log\", \"kept\"]",
+  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\", \"setaside\", \"log\", \"kept\"]",
   "suite": "backend",
   "expect": "test_deleted_with_what_an_earlier_version_kept"
  },
@@ -14705,8 +14705,8 @@
  {
   "name": "entities: an edit said for a switch's own writes (0.38.0)",
   "file": "custom_components/functions_board/entities.py",
-  "find": "        if was is not None and was != print_ and label not in self._switched:",
-  "replace": "        if was is not None and was != print_:",
+  "find": "        edited = was is not None and was != print_ and label not in self._switched\n",
+  "replace": "        edited = was is not None and was != print_\n",
   "suite": "backend",
   "expect": "test_the_version_select_makes_a_version_active"
  },

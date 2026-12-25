@@ -113,8 +113,8 @@ export const PARTS = {
   },
   debug: {
     owns: ['_dbg', '_dbgSel', '_dbgFlt', '_dbgSeq'],
-    offers: ['_dbgFollow', '_dbgNote', '_dbgOnly', '_dbgResume', '_dbgStates', '_dbgStep', '_dbgStop', '_loadRuns',
-      '_openDebug', '_showRun'],
+    offers: ['_dbgFollow', '_dbgNote', '_dbgOnly', '_dbgReload', '_dbgResume', '_dbgSlow', '_dbgStates', '_dbgStep', '_dbgStop',
+      '_loadRuns', '_openDebug', '_renderDbg', '_showRun'],
   },
   arrows: {
     owns: ['_arw', '_tt'],
@@ -144,8 +144,8 @@ export const PARTS = {
   versions: {
     owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp', '_verDn', '_verDnGen', '_verOnDrawn', '_verKeyed', '_verBusy'],
     offers: ['_engWhy', '_openVersions', '_renderVersions', '_renderVtabs', '_restoreFn', '_switchHeard', '_verCfg',
-      '_verFromUrl', '_verLeave', '_verList', '_verListAll', '_verMembers', '_verName', '_verNow', '_verOK',
-      '_verOnFollow', '_verRefresh', '_verSnapOf', '_verWhen', '_vert'],
+      '_verDiffHtml', '_verFromUrl', '_verLeave', '_verList', '_verListAll', '_verMembers', '_verName',
+      '_verNow', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_verWhen', '_vert'],
   },
   nodered: {
     owns: ['_nrCache', '_nrWait'],
@@ -181,9 +181,13 @@ export const PARTS = {
     owns: ['_cfl', '_cflAll', '_cflGot', '_cflAsked'],
     offers: ['_asideHeard', '_cflActs', '_cflMeant', '_cflMeantText', '_cflTag'],
   },
+  fnlog: {
+    owns: ['_fl'],
+    offers: ['_flChecks', '_flDetail', '_flEntries', '_flIcon', '_flKeepHtml', '_flWords'],
+  },
   early: {
     owns: ['_early', '_earlyBusy'],
-    offers: ['_earlyFailed', '_earlyHtml', '_earlyList', '_earlyPrime', '_earlyRead'],
+    offers: ['_earlyFailed', '_earlyHtml', '_earlyList', '_earlyPrime', '_earlyRead', '_earlySlow'],
   },
   map: {
     owns: ['_fm'],
@@ -316,7 +320,7 @@ export const USES = {
   core: {
     arrows: ['_arwDone', '_edgeHover', '_edgeHoverEnd', '_linkMove', '_ttPointerMove', '_ttPointerOut'],
     conflict: ['_asideHeard'],
-    debug: ['_dbgFollow', '_dbgOnly', '_dbgResume', '_dbgStop', '_loadRuns', '_openDebug'],
+    debug: ['_dbgFollow', '_dbgOnly', '_dbgReload', '_dbgResume', '_dbgStop', '_loadRuns', '_openDebug'],
     diagnostics: ['_aboutModal', '_diagGo', '_diagModal'],
     drawing: ['_autosize', '_busEdgesOf', '_clearWorld', '_hlMenu', '_hover', '_refreshHl', '_refreshStates',
       '_render', '_renderFrames', '_renderHeader', '_renderLegend', '_select', '_setEmpty', '_setHl', '_setTrace'],
@@ -351,8 +355,11 @@ export const USES = {
   },
   debug: {
     cause: ['_openCause'],
+    compare: ['_cmpFor'],
     core: ['_boxName', '_fitLitbar', '_fmtState', '_lensDraw', '_nameOf', '_put', '_save', '_toast', '_ws'],
     drawing: ['_refreshStates'],
+    early: ['_earlyPrime', '_earlySlow'],
+    fnlog: ['_flDetail', '_flEntries', '_flIcon', '_flKeepHtml', '_flWords'],
     inspector: ['_inspAt', '_inspBarHtml', '_inspBarRefresh', '_inspWidth'],
     items: ['_itemId'],
     list: ['_fnName'],
@@ -387,6 +394,7 @@ export const USES = {
   early: {
     conflict: ['_asideHeard'],
     core: ['_nameOf', '_toast', '_ws'],
+    debug: ['_dbgSlow'],
     health: ['_hhWhere'],
     model: ['_liveConfig', '_logicIds'],
     problems: ['_openProblems'],
@@ -397,6 +405,12 @@ export const USES = {
     model: ['_fetchConfig'],
     sandbox: ['_sbxTplIf'],
     wizard: ['_twCx', '_twCxRun', '_twFromHelper', '_twOpen', '_twRead'],
+  },
+  fnlog: {
+    core: ['_boxName', '_checksOf', '_closeMenu', '_keep', '_menu', '_rec', '_toast', '_undoLast', '_ws'],
+    debug: ['_dbgReload', '_renderDbg'],
+    drawing: ['_applyWhy'],
+    versions: ['_verDiffHtml'],
   },
   frames: {
     core: ['_layout', '_openWidth', '_put', '_save'],
@@ -594,6 +608,7 @@ export const USES = {
       '_setChecks', '_toast', '_undoLast', '_viewFor'],
     drawing: ['_drawEdges', '_render', '_renderHeader', '_renderLegend', '_select'],
     early: ['_earlyHtml', '_earlyPrime'],
+    fnlog: ['_flChecks'],
     health: ['_hhTruePrime', '_hhTrueProbHtml'],
     inspector: ['_checksDraw', '_checksHtml', '_inspFnBarHtml', '_inspFnRefresh', '_inspWidth'],
     items: ['_openItem'],
@@ -777,6 +792,7 @@ export const LIBS = {
   'draw': [],
   'drawer': ['constants'],
   'early': [],
+  'fnlog': [],
   'fnmap': ['constants'],
   'frames': [],
   'geometry': ['constants', 'i18n'],
@@ -787,9 +803,9 @@ export const LIBS = {
   'identity': [],
   'impact': [],
   'index': ['attrs', 'blueprints', 'boardsync', 'builders', 'bundles', 'cause', 'change', 'clean', 'clock',
-    'conflict', 'connectors', 'constants', 'drag', 'draw', 'drawer', 'early', 'fnmap', 'frames', 'geometry', 'health',
-    'home', 'homesnap', 'i18n', 'identity', 'impact', 'inspector', 'kit', 'labels', 'laywork', 'link', 'loose',
-    'offload', 'outline', 'recorder', 'replace', 'router', 'runtime', 'sandbox/checks', 'sandbox/compare',
+    'conflict', 'connectors', 'constants', 'drag', 'draw', 'drawer', 'early', 'fnlog', 'fnmap', 'frames', 'geometry',
+    'health', 'home', 'homesnap', 'i18n', 'identity', 'impact', 'inspector', 'kit', 'labels', 'laywork', 'link',
+    'loose', 'offload', 'outline', 'recorder', 'replace', 'router', 'runtime', 'sandbox/checks', 'sandbox/compare',
     'sandbox/devices', 'sandbox/effects', 'sandbox/engine', 'sandbox/explore', 'sandbox/feeds', 'sandbox/past',
     'sandbox/replay', 'sandbox/rules', 'sandbox/seek', 'sandbox/templates', 'sandbox/values', 'sections', 'setting',
     'snapshot_yaml', 'states', 'steps', 'store', 'styles', 'timeline', 'tpl/blocks', 'tpl/catalog', 'tpl/explain',

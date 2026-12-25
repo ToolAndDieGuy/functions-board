@@ -105,6 +105,16 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   whose list; `at` from `tlStep` in time order, so back is towards what came first) and `_tlGo(which, dir)` hands the
   step to its list and keeps the focus on the bar. `_fitLitbar` hides the bar that names what's lit (`.covered`) while
   a drawer leaves no board to see.
+- **Edits and checks in History** (0.39.0; `fnlog.py`, `lib/fnlog.js`, `ui/fnlog.js`, part `fnlog`, owns `_fl`). `FunctionLog` keeps, per
+  function, what was changed and what its checks said: `log` (days, each label's marks and last print) and `log.<hash>` (a label's rows
+  and the pieces before and after). It hears nothing of its own: `Hub` (`entities.py`) hands it what a change is seen by (`look`, with the
+  state `Switch.state()` read anyway) and what a version, Pause or Resume said (`changes.py`), so an edit is seen wherever it was made,
+  and one made while Home Assistant was off is seen at the start and says so (`code: away`). Saves within ten minutes are one row. A
+  switch's own writes aren't an edit. `functions_board/log`, `/log_change` (the pieces of one, read when picked), `/log_checks` (kept
+  only when they say something new, or after an edit), `/log_keep` (0 keeps none and deletes them). In the page the rows are entries of
+  the debugger's own list (`_dbgLog`; kinds `edit` and `check`), however old, so there is one list and one timeline model. `followed()`
+  counts what came after a change until the next one, out of that list. *Put back* is `applyChanges` over exactly what the change left
+  (`_flBack`), an undo step like any other. `_dbgSlow` marks the runs far longer than their automation's own (`slowRun`, `lib/early.js`).
 - **The lenses and History** (0.37.0): the toolbar's `.lens` buttons (`data-act="lens"`, `data-v` now | history |
   sandbox | versions; the one showing is `aria-pressed` and `.on`) say what the board shows of the function. A lens is
   the drawer's mode, so nothing is kept: `_lensOf()` (debug, cause, and a frame opened with a way back are History),

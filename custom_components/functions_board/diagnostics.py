@@ -489,6 +489,8 @@ async def async_build(
         "nodered": board.nodered.kept if board.nodered else None,
         # (0.37.0) when templates were last true (tplwatch.py): how many it watches, never which
         "template_watch": board.tplwatch.counts() if board.tplwatch else None,
+        # (0.39.0) the list of what was changed about each function (fnlog.py): how many, never what
+        "log": board.log.counts() if getattr(board, "log", None) else None,
         # (0.39.0) what people set aside across the home (setaside.py): how many of each kind, never of what
         "set_aside": {k: len(board.aside.of(k)) for k in KINDS} if getattr(board, "aside", None) else None,
         # (0.38.0) what the engine deleted and kept (kept.py): how many copies and how big, never what

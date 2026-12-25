@@ -30,6 +30,7 @@ from .const import (
     PAUSE_KEYS,
 )
 from .diagnostics import async_build as async_build_diagnostics
+from .fnlog import DAYS as LOG_DAYS
 from .gateway import Refused
 from .nodered import clean_groups
 from .pastevents import MAX_EVENTS, NoRecorder, async_past_events
@@ -82,6 +83,10 @@ def async_register(hass: HomeAssistant) -> None:
         ws_aside,
         ws_past_events,
         ws_rhythm,
+        ws_log,
+        ws_log_change,
+        ws_log_checks,
+        ws_log_keep,
         ws_set_aside,
         ws_template_watch_marks,
     ):
@@ -931,6 +936,59 @@ async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveCo
     connection.send_result(msg["id"], out)
 
 
+_LABEL = vol.All(str, vol.Length(min=1, max=255))
+_CHECK_ROWS = vol.All([{vol.Required("id"): vol.All(str, vol.Length(max=64)), vol.Optional("name", default=""): vol.All(str, vol.Length(max=200)), vol.Optional("why"): vol.All(str, vol.Length(max=2000))}], vol.Length(max=50))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/log", vol.Required("label"): _LABEL})
+@websocket_api.require_admin
+@callback
+def ws_log(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """What was changed about a function, and what its checks said (fnlog.py)."""
+    log = _board(hass).log
+    connection.send_result(msg["id"], log.answer(msg["label"]) if log else {"now": time.time(), "days": 0, "rows": []})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/log_change", vol.Required("label"): _LABEL, vol.Required("row"): vol.All(str, vol.Length(max=32))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_log_change(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """One change: each piece as it was before and after. items is null when it isn't kept."""
+    log = _board(hass).log
+    connection.send_result(msg["id"], {"items": await log.change(msg["label"], msg["row"]) if log else None})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/log_checks",
+        vol.Required("label"): _LABEL,
+        vol.Optional("ok", default=list): _CHECK_ROWS,
+        vol.Optional("failed", default=list): _CHECK_ROWS,
+        vol.Optional("unsure", default=list): _CHECK_ROWS,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_log_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """How a function's checks came out in a board's sandbox. Kept only when it says something new."""
+    log = _board(hass).log
+    row = log.checks(msg["label"], {k: msg[k] for k in ("ok", "failed", "unsure")}) if log else None
+    connection.send_result(msg["id"], {"kept": row is not None})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/log_keep", vol.Required("days"): vol.In(LOG_DAYS)})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_log_keep(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """How long it is kept (days), for every function. 0 keeps nothing."""
+    log = _board(hass).log
+    if log is None:
+        connection.send_error(msg["id"], "not_ready", "Not set up")
+        return
+    await log.keep(msg["days"])
+    connection.send_result(msg["id"], {"days": log.days})
+
+
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/rhythm"})
 @websocket_api.require_admin
 @callback
@@ -957,6 +1015,8 @@ _CHANGES = frozenset(
         ws_set_layout,
         ws_nodered_keep,
         ws_set_checks,
+        ws_log_checks,
+        ws_log_keep,
         ws_version_edit,
         ws_version_delete,
         ws_snapshot_take,

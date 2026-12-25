@@ -611,6 +611,16 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .sbxf{display:flex;gap:var(--fb-s2);align-items:flex-start;padding:var(--fb-s2) 0;font-size:var(--fb-t-md);border-bottom:1px solid var(--divider-color)}.sbxf ha-icon{--mdc-icon-size:16px;flex:none;color:var(--secondary-text-color)}.sbxf span{flex:1}
 .sbxf.k-fight ha-icon,.sbxf.k-loop ha-icon,.sbxf.k-rule ha-icon{color:var(--fb-amber-ink)}
 .sbxf .sbxfs{display:block;margin-top:var(--fb-s1);color:var(--secondary-text-color)}
+.fldet{padding:var(--fb-s2) var(--fb-s3) var(--fb-s3) var(--fb-s5);border-bottom:1px solid var(--divider-color);font-size:var(--fb-t-md)}
+.fldet .flthen{margin:var(--fb-s2) 0 0}
+.fldet .flck{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--fb-s2)}
+.fldet .flck li{display:flex;align-items:flex-start;gap:var(--fb-s2)}
+.fldet .flck li>span{flex:1;min-width:0}
+.fldet .flck span.muted{display:block}
+.fldet .flck ha-icon{--mdc-icon-size:18px;flex:none}
+.fldet .flck .bad>ha-icon{color:var(--fb-red-ink)}
+.fldet .flck .unsure>ha-icon{color:var(--fb-amber-ink)}
+.flkeep{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s1);padding:var(--fb-s2) var(--fb-s3);margin:0}
 .pearly h5{margin:0 0 var(--fb-s2);font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
 .earlyr i{font-style:normal;color:var(--secondary-text-color)}
 .fbpage.fmap{max-width:1500px}
