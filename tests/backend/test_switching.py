@@ -16,7 +16,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import entity_registry as er, label_registry as lr
 
-from custom_components.functions_board import switching as switchmod
+from custom_components.functions_board import version_check
 from custom_components.functions_board.gateway import Refused
 from custom_components.functions_board.reader import Unread
 
@@ -28,7 +28,7 @@ NEW_AUTO = {"alias": "Porch late", "triggers": [{"trigger": "event", "event_type
 @pytest.fixture(autouse=True)
 def _quick_settle(monkeypatch: pytest.MonkeyPatch) -> None:
     """Reading back waits a second between looks in a home; not here."""
-    monkeypatch.setattr(switchmod, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def _refused(run) -> Refused:

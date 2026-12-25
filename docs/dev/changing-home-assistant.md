@@ -55,7 +55,9 @@ at once. Read it before touching anything that changes a home or the board's own
   - **`Reader`** (`reader.py`) reads: a function as a version (`function(label)`), the whole home (`home()`), one item. A
     read is *there*, *not there* or *not read* (`Unread`), and one that failed is never "not there". `reads()` reads each
     of Home Assistant's files once for a pass over many functions.
-  - **`Switch`** (`switching.py`) makes a version active: `plan` (who each piece is now, what differs, what the version
+  - **`Switch`** (`switching.py`: what it holds, saving, parking; the rest in files of its own, one job each:
+    `version_plan.py`, `version_apply.py`, `version_check.py`, `deletes.py`, `onoff.py`, and `version_rules.py`, what they
+    compare by) makes a version active: `plan` (who each piece is now, what differs, what the version
     doesn't have), `apply` (planned again first: anything changed since the review writes nothing and hands back the new
     plan; the `sig` the board sends back is of what was reviewed), `verify` (every field read again; the version is noted
     active only when all is as it has it). What is there is saved first (`Auto-save 12, before "Winter"`).

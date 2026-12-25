@@ -133,7 +133,9 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     `WriteFailed`; 0.37.2: `close()` and `remove_all`), `const.py`.
   - **the engine** (0.38.0; `docs/dev/changing-home-assistant.md`): `reader.py` (`Reader`, strict reads), `identity.py` (who a saved
     thing is now), `uses.py` (who uses what, who changes what), `prints.py` (fingerprints), `engine.py` (the put-back
-    engine: `plan`, `apply`), `switching.py` (`Switch`: versions made active, parking), `putback.py` (`PutBack`: a
+    engine: `plan`, `apply`), `switching.py` (`Switch`: saving a version, parking; made of
+    `version_plan.py` (what it would change), `version_apply.py` (made active), `version_check.py` (read again after),
+    `deletes.py` (one piece deleted, and made again), `onoff.py` (Pause, on and off), with `version_rules.py`), `putback.py` (`PutBack`: a
     snapshot put back), `pause.py` (`Pause`: the pause's facts and its one reconciler), `kept.py` (`KeptItems`: a copy of
     what is deleted), `unfinished.py` (an automation made again only in part says so in its own config), `gateway.py`
     (`Gateway`: the one place this side changes Home Assistant).
@@ -172,11 +174,12 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     `undo`, `removal` (deleting, and what uses a thing), `groups` (what the import offers). What a person opens:
     `list`, `functions`, `manager`, `problems`, `tools`, `debug`, `arrows`, `sandbox`, `builders`, `explain`,
     `wizard`, `versions`, `nodered`, `diagnostics`, `replace`, `snaps`, `tune`, `health`, `cause`, `sections`,
-    `labels`, `parked`, `blueprints`, `home`, `outline`, `timeline`, `inspector`.
+    `labels`, `parked`, `blueprints`, `home`, `outline`, `timeline`, `inspector`. `tune`, `wizard` and `sandbox` are in
+    several files: `ui/<part>.js` and the ones it joins from `ui/<part>/`.
   - `lib/`: pure functions and the services, loaded directly in Node via `tests/lib/board-lib.js` (which returns
     everything `lib/index.js` exports). By what they are for:
     - **the map**: `registry.js` (`PARTS`, `CORE`, `USES`, `LIBS`, `SERVICES`: what every part owns, offers and uses;
-      nothing loads it in the browser) and `runtime.js` (`actionMap`, `addMethods`).
+      nothing loads it in the browser) and `runtime.js` (`actionMap`, `addMethods`, `joinPart`).
     - **words and looks**: `i18n.js` (`VERSION`, `STR`, `T()`, `P()`, `setLang`, `docUrl`), `styles.js` (`STYLE`,
       `DEFS`), `kit.js` (the components: `btn`, `row`, `tag`, `seg`, `tabs`, `field`, `toggle`, `section`, `fold`,
       `dialog`, `dialogOpen`, `dialogFoot`, `page`, `helpBtn`, and the `` html`…` `` tag with `raw`), `constants.js`.

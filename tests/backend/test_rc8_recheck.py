@@ -9,7 +9,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from custom_components.functions_board import changes, switching, pause
+from custom_components.functions_board import changes, pause, version_check
 from custom_components.functions_board.gateway import Refused
 from fb_home import auto_cfg, edit_auto, waiting, soon
 from test_blueprints import settle, with_blueprint
@@ -22,7 +22,7 @@ B = "automation.porch_off"
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 # ---------- R8-01: a version applied while someone else holds the pause
@@ -193,7 +193,7 @@ async def test_an_undo_that_found_all_on_again_switches_nothing_and_redo_pauses(
     assert not u["done"] and not u["not"] and h.switch.holds(h.label) == [] and h.reader.is_on(A) and h.reader.is_on(B)
     # (rc11, choice 3) and Redo pauses it again, now
     redo = await h.switch.board_onoff_back(op, "redo")
-    assert set(redo["done"]) == {A, B} and h.switch.holds(h.label) == [switching.PERSON]
+    assert set(redo["done"]) == {A, B} and h.switch.holds(h.label) == [pause.PERSON]
 
 
 # ---------- R8-05: unavailable
@@ -237,7 +237,7 @@ async def test_a_hold_can_never_be_the_boards_own(hass, tmp_path):
             await _call(hass, "functions_board", act, {"function": h.label, "hold": "@person"})
     with pytest.raises(Refused, match="can't start with @"):
         await h.switch.resume(h.label, hold="@person")
-    assert not h.reader.is_on(A) and h.switch.holds(h.label) == [switching.PERSON]
+    assert not h.reader.is_on(A) and h.switch.holds(h.label) == [pause.PERSON]
 
 
 async def test_holds_have_room_and_a_persons_always_fits(hass, tmp_path):
@@ -250,10 +250,10 @@ async def test_holds_have_room_and_a_persons_always_fits(hass, tmp_path):
     assert len(h.gw.log) == writes and "one_more" not in h.switch.holds(h.label)
     await h.switch.pause(h.label, hold="other_0")  # (one it has: fine)
     r = await _call(hass, "functions_board", "pause", {"function": h.label}, response=True)
-    assert switching.PERSON in h.switch.holds(h.label) and len(r["held_by"]) == pause.HOLDS_KEPT
+    assert pause.PERSON in h.switch.holds(h.label) and len(r["held_by"]) == pause.HOLDS_KEPT
     for i in range(pause.HOLDS_KEPT - 1):
         await h.switch.resume(h.label, hold=f"other_{i}")
-    assert not h.reader.is_on(A) and not h.reader.is_on(B) and h.switch.holds(h.label) == [switching.PERSON]
+    assert not h.reader.is_on(A) and not h.reader.is_on(B) and h.switch.holds(h.label) == [pause.PERSON]
 
 
 # ---------- R8-08: an unavailable automation is never "made active"

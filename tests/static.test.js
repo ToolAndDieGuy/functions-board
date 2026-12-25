@@ -26,7 +26,7 @@ const stylesSrc = readFront('lib/styles.js');
 const coreSrc = readFront('board-core.js');
 const uiFiles = allFiles.filter((f) => f.rel.startsWith('ui/') && f.rel !== 'ui/mix.js');
 const src = mainFiles.map((f) => f.text).join('\n');
-const boardFiles = [{ rel: 'board-core.js', part: 'core', text: coreSrc }, ...uiFiles.map((f) => ({ rel: f.rel, part: f.rel.slice(3, -3), text: f.text }))];
+const boardFiles = [{ rel: 'board-core.js', part: 'core', text: coreSrc }, ...uiFiles.map((f) => ({ rel: f.rel, part: f.rel.slice(3).split('/')[0].replace(/\.js$/, ''), text: f.text }))]; // (a part's files: ui/<part>.js, and what it joins from ui/<part>/)
 const cls = boardFiles.map((f) => f.text).join('\n');
 const { check } = require('./lib/check');
 
@@ -532,7 +532,7 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
 // JavaScript's, the browser's or CSS's own. (A rewrite once turned esc((…) || e) into escerrText(e): no syntax error,
 // and the board's start-up failure message and Versions' errors threw instead of showing.)
 {
-  const files = ['board-core.js', 'functions-board.js', 'card-loader.js', ...fs.readdirSync(path.join(FRONT, 'ui')).filter((f) => f.endsWith('.js')).map((f) => 'ui/' + f)];
+  const files = ['board-core.js', 'functions-board.js', 'card-loader.js', ...allFiles.map((f) => f.rel).filter((f) => f.startsWith('ui/'))];
 const GLOBAL = new Set(('if for while switch catch function return typeof await new super import export async void delete in of with '
     + 'String Object Array Promise Math JSON Number Boolean Date Set Map WeakMap WeakSet WeakRef RegExp Error TypeError Symbol BigInt Intl '
     + 'encodeURIComponent decodeURIComponent parseInt parseFloat isNaN isFinite structuredClone queueMicrotask fetch Blob URL '
@@ -560,6 +560,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     for (const m of t.matchAll(/(^|[^.\w$-])([A-Za-z_$][\w$]*)\(/g)) {
       const name = m[2];
       if (known.has(name) || GLOBAL.has(name)) continue;
+      if (/(^|[^|])\|\s*$/.test(t.slice(Math.max(0, m.index - 3), m.index + m[1].length))) continue;  // a filter in a template's own text
       const line = t.slice(0, m.index).split('\n').length, src = t.split('\n')[line - 1];
       if (new RegExp('^\\s+(?:static\\s+)?(?:async\\s+)?(?:get\\s+|set\\s+)?' + name.replace(/\$/g, '\\$') + '\\(').test(src)) continue;  // a method's own definition
       out.push(`${rel}:${line} ${name}(`);
@@ -616,6 +617,16 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('the list, header, boxes, bar, Key and drawer are drawn in place (_put), not replaced (innerHTML)', whole.length === 0 && (cls.match(/this\._put\(/g) || []).length >= 25, whole);
 }
 
+// (after 0.38.2) No file of code grows past what a person (or a reviewer) can hold: the core had reached 5,000 lines and
+// the sandbox's engine 3,400. What is a list, not code, is aside: words, styles, what is generated, the registry.
+{
+  const lists = ['lib/i18n.js', 'lib/styles.js', 'lib/registry.js', 'lib/states.js', 'lib/attrs.js', 'lib/blueprints.js', 'lib/tpl/catalog.js'];
+  const sizes = allFiles.filter((f) => !lists.includes(f.rel)).map((f) => [f.rel, f.text.split('\n').length - 1])
+    .concat(fs.readdirSync(path.join(FRONT, '..')).filter((f) => f.endsWith('.py')).map((f) => [f, fs.readFileSync(path.join(FRONT, '..', f), 'utf8').split('\n').length - 1]));
+  const long = sizes.filter(([, n]) => n > 1450);
+  check('no file of code is longer than 1,450 lines (split it by what it does)', sizes.length > 100 && long.length === 0, long);
+}
+
 // 0.10.0 & Phase 3: the board's parts (PARTS): each part lives in its own ui/<part>.js file (core in board-core.js),
 // and each part's own state is used only by its own methods (and by its view's action table)
 {
@@ -625,7 +636,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const bad = [], outside = [], seenParts = new Set();
   for (const f of boardFiles) {
     const lines = f.text.split('\n');
-    let part = null, method = null;
+    let part = f.rel.split('/').length > 2 ? f.part : null, method = null;  // (ui/<part>/: the folder says whose)
     lines.forEach((l, i) => {
       const h = /^ {7}part: ([a-z]+):/.exec(l);
       if (h) { part = h[1]; seenParts.add(part); return; }
@@ -680,7 +691,9 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('the library has no import cycle but the ones the registry names, and names none it no longer has', newCyc.length === 0 && goneCyc.length === 0, { newCyc, goneCyc });
   // a UI part and core import the library's index and nothing else; the library never imports the board's class
   const imports = (text) => [...text.matchAll(/^import\b[^'"\n]*?from\s+'([^']+)'/gm)].map((m) => m[1]);
-  const wrongUi = uiFiles.filter((f) => !same(imports(f.text), ['../lib/index.js'])).map((f) => f.rel);
+  // (a part in more than one file: ui/<part>.js joins its own from ui/<part>/, which know the library and their words.js)
+  const own = (f) => { const [, dir, file] = /^ui\/(?:(\w+)\/)?(\w+)\.js$/.exec(f.rel); return dir ? (x) => x === '../../lib/index.js' || x === './words.js' : (x) => x === '../lib/index.js' || new RegExp(`^\\./${file}/\\w+\\.js$`).test(x); };
+  const wrongUi = uiFiles.filter((f) => !imports(f.text).every(own(f)) || (!/^ui\/\w+\/words\.js$/.test(f.rel) && !imports(f.text).some((x) => x.endsWith('lib/index.js')))).map((f) => f.rel);
   const libUp = Object.entries(libs).filter(([, d]) => d.some((x) => x.startsWith('../') || /board-core|functions-board/.test(x))).map(([m]) => m);
   check('a UI part imports the library\'s index and nothing else (never core or another part); core the same; the library imports neither',
     wrongUi.length === 0 && same(imports(coreSrc), ['./lib/index.js']) && libUp.length === 0, { wrongUi, core: imports(coreSrc), libUp });

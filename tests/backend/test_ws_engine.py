@@ -10,7 +10,7 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.functions_board import switching as switchmod
+from custom_components.functions_board import version_check
 
 from fb_home import auto_cfg, edit_auto, make_home
 
@@ -19,7 +19,7 @@ NEW = {"alias": "Porch late", "triggers": [{"trigger": "event", "event_type": "p
 
 @pytest.fixture(autouse=True)
 def _quick_settle(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(switchmod, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def _ask(ws, **msg):

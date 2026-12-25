@@ -9,7 +9,7 @@ import yaml
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er, label_registry as lr
 
-from custom_components.functions_board import services, switching
+from custom_components.functions_board import services, switching, version_check
 from custom_components.functions_board.entities import option_names
 from fb_home import auto_cfg, edit_auto, make_home, soon
 from test_entities import _call, _home, _look
@@ -25,7 +25,7 @@ BACK = "button.porch_go_back"
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def two_porches(hass, h):

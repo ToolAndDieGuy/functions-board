@@ -4,7 +4,7 @@
 import asyncio
 import pytest
 from homeassistant.helpers import entity_registry as er
-from custom_components.functions_board import kept, pause, switching
+from custom_components.functions_board import kept, pause, version_check
 from custom_components.functions_board.gateway import Refused
 from fb_home import make_home, edit_auto, auto_cfg, soon
 from test_entities import _home
@@ -349,13 +349,13 @@ async def test_a_helper_made_again_is_given_its_value_once_it_is_loaded(hass, tm
         return await original(entity_id, value, context, **kw)
 
     monkeypatch.setattr(h.gw, "set_value", set_value)
-    monkeypatch.setattr(switching, "LAND_SECONDS", 0.2)
+    monkeypatch.setattr(version_check, "LAND_SECONDS", 0.2)
     with monkeypatch.context() as never:
         _late(never, hass, eid, None)
         r = await h.switch.restore_kept(kid)
     assert not r["ok"] and calls == [] and h.kept.get(kid) and [x["code"] for x in r["rows"] if x["key"] == "state"] == ["not_ready"], (r["rows"], calls)
     # loaded a moment later: what is left is its value, given once it is there
-    monkeypatch.setattr(switching, "LAND_SECONDS", 5)
+    monkeypatch.setattr(version_check, "LAND_SECONDS", 5)
     with monkeypatch.context() as slow:
         _late(slow, hass, eid, 0.4)
         r = await h.switch.restore_kept(kid)

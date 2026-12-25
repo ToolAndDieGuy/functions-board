@@ -11,7 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import label_registry as lr
 
 import fb_home
-from custom_components.functions_board import switching, websocket
+from custom_components.functions_board import version_apply, version_check, websocket
 from custom_components.functions_board.gateway import Refused
 from custom_components.functions_board.prints import ver_print
 from custom_components.functions_board.reader import Unread
@@ -24,7 +24,7 @@ LIGHT = "light.porch"
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def replace_light(h):
@@ -138,7 +138,7 @@ async def test_a_switch_started_by_the_askers_own_change_is_still_refused(hass, 
 
 
 async def test_a_loop_by_way_of_something_else_is_stopped_by_how_often(hass, tmp_path, monkeypatch):
-    monkeypatch.setattr(switching, "RATE_MAX", 3)
+    monkeypatch.setattr(version_apply, "RATE_MAX", 3)
     h = await _home(hass, tmp_path)
     await h.switch.save(h.label, "Winter")
     await edit_auto(h, "a1", mode="queued")
@@ -194,7 +194,7 @@ async def test_a_switch_whose_asker_is_cancelled_is_carried_out_whole(hass, tmp_
 
 
 async def test_switching_back_and_forth_keeps_two_snapshots_not_twenty(hass, tmp_path, monkeypatch):
-    monkeypatch.setattr(switching, "RATE_MAX", 1000)
+    monkeypatch.setattr(version_apply, "RATE_MAX", 1000)
     h = await _home(hass, tmp_path)
     await h.switch.save(h.label, "Winter")
     await edit_auto(h, "a1", mode="queued")

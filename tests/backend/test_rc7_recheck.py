@@ -7,7 +7,7 @@ import pytest
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from custom_components.functions_board import changes, switching
+from custom_components.functions_board import changes, pause, version_check
 from custom_components.functions_board.entities import option_names
 from custom_components.functions_board.gateway import Refused
 from fb_home import auto_cfg, edit_auto, waiting, soon
@@ -21,7 +21,7 @@ B = "automation.porch_off"
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 def refusing(monkeypatch, h, svc=None):
@@ -117,7 +117,7 @@ async def test_redo_after_an_undo_pauses_all_of_it_again(hass, tmp_path):
     # (rc11, choice 3) Redo of Pause is "pause it again now": all of it, A too, and Undo lets go of that pause
     redo = await h.switch.board_onoff_back(r["op"], "redo")
     assert sorted(redo["done"]) == sorted([A, B]) and not h.reader.is_on(A) and not h.reader.is_on(B)
-    assert h.switch.holds(h.label) == [switching.PERSON]
+    assert h.switch.holds(h.label) == [pause.PERSON]
     await h.switch.board_onoff_back(r["op"], "undo")
     assert h.reader.is_on(A) and h.reader.is_on(B) and waiting(h, h.label) == []
 
@@ -187,7 +187,7 @@ async def test_a_blueprints_resume_never_ends_a_pause_a_person_holds(hass, tmp_p
     for s in ("on", "off"):
         hass.states.async_set(flag, s)
         await settle(hass)
-    assert not h.reader.is_on(A) and not h.reader.is_on(B) and h.switch.holds(h.label) == [switching.PERSON]
+    assert not h.reader.is_on(A) and not h.reader.is_on(B) and h.switch.holds(h.label) == [pause.PERSON]
 
 
 @pytest.mark.parametrize("first", [0, 1])
@@ -223,7 +223,7 @@ async def test_holds_by_the_action_let_go_in_either_order_and_a_person_ends_them
     res = await _call(hass, "functions_board", "resume", {"function": h.label, "hold": "x"}, response=True)
     assert res["turned_on"] == [] and res["held_by"] == ["m"] and not h.reader.is_on(A)
     await _call(hass, "functions_board", "pause", {"function": h.label})
-    assert h.switch.holds(h.label) == ["m", switching.PERSON]
+    assert h.switch.holds(h.label) == ["m", pause.PERSON]
     await _look(h)
     assert hass.states.get("switch.porch_pause").attributes["held_by"] == ["m", "a person"]
     await _call(hass, "functions_board", "resume", {"function": h.label})
@@ -238,7 +238,7 @@ async def test_home_and_away_never_ends_a_pause_a_person_holds(hass, tmp_path):
     for n in ("0", "1"):
         hass.states.async_set("zone.home", n)
         await settle(hass)
-    assert not h.reader.is_on(A) and not h.reader.is_on(B) and h.switch.holds(h.label) == [switching.PERSON]
+    assert not h.reader.is_on(A) and not h.reader.is_on(B) and h.switch.holds(h.label) == [pause.PERSON]
 
 
 async def test_a_list_from_before_holds_is_a_persons(hass, tmp_path):
@@ -248,7 +248,7 @@ async def test_a_list_from_before_holds_is_a_persons(hass, tmp_path):
     h.board.pause.data = {"holds": {}, "wants": {}, "exempt": [], "making": {}}
     lay = {**h.switch._layout_of(h.label), "paused": [A, B]}
     assert h.board.pause.carry_over({h.label: lay}) and "paused" not in lay and sorted(waiting(h)) == sorted([A, B])
-    assert h.switch.holds(h.label) == [switching.PERSON]
+    assert h.switch.holds(h.label) == [pause.PERSON]
     res = await h.switch.resume(h.label, hold="m")
     assert res["on"] == [] and not h.reader.is_on(A)
 

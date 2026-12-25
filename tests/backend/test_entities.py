@@ -20,7 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, label_registry as lr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from custom_components.functions_board import switching as switchmod
+from custom_components.functions_board import version_check
 from custom_components.functions_board.const import DOMAIN, SIGNAL_UPDATED
 from custom_components.functions_board.entities import _clean_changed
 
@@ -36,7 +36,7 @@ BOARD = {"sensor.functions_board_functions_with_a_problem", "sensor.functions_bo
 
 @pytest.fixture(autouse=True)
 def _quick_settle(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(switchmod, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def _home(hass: HomeAssistant, tmp_path: Path, **options: Any):

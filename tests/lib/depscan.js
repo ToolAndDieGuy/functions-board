@@ -10,9 +10,11 @@ const FRONT = path.join(__dirname, '..', '..', 'custom_components', 'functions_b
 const METHOD = /^ {4}(?:async |get |set |static )?([_a-zA-Z$][\w$]*)\s*\([^)]*\)\s*\{/;
 
 function boardFiles() {
-  const ui = fs.readdirSync(path.join(FRONT, 'ui')).filter((f) => f.endsWith('.js') && f !== 'mix.js').sort();
+  // (a part is ui/<part>.js, and what it joins from ui/<part>/)
+  const ui = fs.readdirSync(path.join(FRONT, 'ui')).filter((f) => f.endsWith('.js') && f !== 'mix.js').sort()
+    .flatMap((f) => { const d = path.join(FRONT, 'ui', f.slice(0, -3)); return [f, ...(fs.existsSync(d) ? fs.readdirSync(d).filter((x) => x.endsWith('.js')).sort().map((x) => `${f.slice(0, -3)}/${x}`) : [])]; });
   return [{ rel: 'board-core.js', part: 'core', text: fs.readFileSync(path.join(FRONT, 'board-core.js'), 'utf8') },
-    ...ui.map((f) => ({ rel: 'ui/' + f, part: f.slice(0, -3), text: fs.readFileSync(path.join(FRONT, 'ui', f), 'utf8') }))];
+    ...ui.map((f) => ({ rel: 'ui/' + f, part: f.split('/')[0].replace(/\.js$/, ''), text: fs.readFileSync(path.join(FRONT, 'ui', f), 'utf8') }))];
 }
 
 // { partOf: Map(method → part), uses: { part: { other: [methods] } }, sites: [{ from, to, method, at }] }

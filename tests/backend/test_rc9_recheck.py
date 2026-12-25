@@ -8,7 +8,7 @@ from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import label_registry as lr
 
-from custom_components.functions_board import switching
+from custom_components.functions_board import pause, version_check
 from fb_home import edit_auto, waiting
 from test_blueprints import settle, with_blueprint
 from test_entities import _call, _home, _look
@@ -19,7 +19,7 @@ P, S = "switch.porch_pause", "sensor.porch_status"
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def apply_ha(h, v, only=False, dry=False):
@@ -170,7 +170,7 @@ async def test_an_old_undo_leaves_a_pause_taken_again_by_hand(hass, tmp_path):
     assert not h.reader.is_on(A)
     assert h.switch.board_onoff_check(op, "undo")["held_by"] == ["a person"]
     res = await h.switch.board_onoff_back(op, "undo")
-    assert not h.reader.is_on(A) and not h.reader.is_on(B) and h.switch.holds(h.label) == [switching.PERSON], res
+    assert not h.reader.is_on(A) and not h.reader.is_on(B) and h.switch.holds(h.label) == [pause.PERSON], res
 
 
 async def test_an_old_redo_leaves_a_hold_taken_again_by_name(hass, tmp_path):
