@@ -312,8 +312,8 @@
  {
   "name": "rules: a board test file left out of run.sh's board suites",
   "file": "tests/run.sh",
-  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare edit functions health history home import labels panel problems replace sandbox shell snaps studio undo versions\"",
-  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare edit functions health history home import labels panel problems replace sandbox shell snaps studio undo versions\"",
+  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare edit functions health history home import labels panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare edit functions health history home import labels panel problems replace rules sandbox shell snaps studio undo versions\"",
   "suite": "static",
   "expect": "every test file in tests/board is a board suite"
  },
@@ -6863,8 +6863,8 @@
  {
   "name": "not true in a while: a week's dismissal kept as a month's (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "back ? {} : { level: x.level, sig: x.sig });",
-  "replace": "back ? {} : { level: 'month', sig: x.sig });",
+  "find": "back ? null : { level: x.level, sig: x.sig });",
+  "replace": "back ? null : { level: 'month', sig: x.sig });",
   "suite": "board-health",
   "only": "0.37.0 Templates not true",
   "expect": "0.37.0 dismissed at a week, it is kept by the integration as a week's dismissal"
@@ -6872,8 +6872,8 @@
  {
   "name": "not true in a while: another board's dismissal not followed (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (d.what === 'tplwatch') { this._hhTrueTheirs(); return; }",
-  "replace": "      if (d.what === 'tplwatch') return;",
+  "find": "this._ha.quiet(this._sync.asideRead().then(() => this._asideHeard()), 'what was set aside stays as it was read', null); return; }",
+  "replace": "return; }",
   "suite": "board-health",
   "only": "0.37.0 Templates not true",
   "expect": "0.37.0 a dismissal made on another board shows here"
@@ -6897,8 +6897,8 @@
  {
   "name": "Python: the template watch keeps listening after it is unloaded (0.37.0)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "    if board.tplwatch:\n        board.tplwatch.stop()\n    if board.switch:\n        board.switch.stop()\n",
-  "replace": "    if board.switch:\n        board.switch.stop()\n",
+  "find": "    if board.tplwatch:\n        board.tplwatch.stop()\n    if board.aside:\n        board.aside.stop()\n",
+  "replace": "    if board.aside:\n        board.aside.stop()\n",
   "suite": "backend",
   "expect": "test_stops_listening_when_unloaded"
  },
@@ -11219,17 +11219,17 @@
  },
  {
   "name": "Python: a removed entity's dismissal stays (0.37.2, N28)",
-  "file": "custom_components/functions_board/tplwatch.py",
-  "find": "                changed = dis.pop(f\"{kind}|{eid}\", None) is not None or changed",
-  "replace": "                pass",
+  "file": "custom_components/functions_board/setaside.py",
+  "find": "            self.gone(eid)\n",
+  "replace": "            pass\n",
   "suite": "backend",
   "expect": "test_a_dismissal_goes_with_its_entity"
  },
  {
   "name": "Python: a renamed entity's dismissal doesn't move (0.37.2, N28)",
-  "file": "custom_components/functions_board/tplwatch.py",
-  "find": "                dis.setdefault(f\"{kind}|{eid}\", dis.pop(f\"{kind}|{old}\"))",
-  "replace": "                dis.pop(f\"{kind}|{old}\")",
+  "file": "custom_components/functions_board/setaside.py",
+  "find": "*(eid if e == old else e for e in ents)",
+  "replace": "*ents",
   "suite": "backend",
   "expect": "test_a_dismissal_goes_with_its_entity"
  },
@@ -11311,8 +11311,8 @@
  },
  {
   "name": "tpltrue: a dismissal is compared in the integration's seconds (0.37.2)",
-  "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "at: d && d.at ? d.at * 1000 + skew : d && d.at",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "at: d && d.at ? d.at * 1000 + skew : null",
   "replace": "at: d && d.at",
   "suite": "board-health",
   "only": "0.37.0 Templates not true in a while",
@@ -12571,8 +12571,8 @@
  {
   "name": "backend: deleting its data leaves a store this run never opened (0.37.1b4)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\", \"kept\"]",
-  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\", \"kept\"]",
+  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\", \"setaside\", \"kept\"]",
+  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\", \"setaside\", \"kept\"]",
   "suite": "backend",
   "expect": "test_deleted_with_what_an_earlier_version_kept"
  },
@@ -12642,9 +12642,9 @@
  },
  {
   "name": "backend: a dismissal's answer has no clock of Home Assistant's (0.37.1b5)",
-  "file": "custom_components/functions_board/websocket.py",
-  "find": "{\"now\": time.time(), \"dismissed\": board.tplwatch.data[\"dismissed\"]}",
-  "replace": "{\"dismissed\": board.tplwatch.data[\"dismissed\"]}",
+  "file": "custom_components/functions_board/setaside.py",
+  "find": "return {\"now\": time.time(), \"items\": self.items}",
+  "replace": "return {\"items\": self.items}",
   "suite": "backend",
   "expect": "test_dismissals_are_kept_shared_and_validated"
  },
@@ -18295,8 +18295,8 @@
  {
   "name": "compare: a rule is kept with any seconds",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "|| !Number.isFinite(secs) || secs < 0) return null;",
-  "replace": ") return null;",
+  "find": "Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n)) : null",
+  "replace": "Math.min(max, Math.round(n))",
   "suite": "compare",
   "expect": "a rule is kept with its check"
  },
@@ -18391,7 +18391,7 @@
  {
   "name": "replace: a rule's other half stays behind",
   "file": "custom_components/functions_board/frontend/lib/replace.js",
-  "find": "        if (x.k === 'apart' && em[x.other]) { x.other = em[x.other]; changed = true; }\n",
+  "find": "        if (isRule(x) && em[x.other]) { x.other = em[x.other]; changed = true; }\n",
   "replace": "",
   "suite": "compare",
   "expect": "Replace follows the rule's other half"

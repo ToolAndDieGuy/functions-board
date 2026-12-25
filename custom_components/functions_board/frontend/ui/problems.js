@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, findQuietAutomations, fmtDurLong, helpBtn, markProblems, P, probKey, QUIET_DAYS, row, RULE_SECS, ruleStates, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml } from '../lib/index.js';
+import { analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, findQuietAutomations, fmtDurLong, helpBtn, isRule, markProblems, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -122,6 +122,8 @@ export const problemsPart = {
       eng.log.filter((e) => e.kind === 'run').forEach((e) => { const r = runs.get(e.key) || []; r.push(e.outcome); runs.set(e.key, r); });
       runs.forEach((r, k) => { if (r.includes('finished')) out.push({ x: { k: 'ran', id: k }, on: true }); else if (r.includes('stopped')) out.push({ x: { k: 'stopped', id: k }, on: true }); });
       [...this._model.nodes.values()].filter((n) => n.kind === 'member' && /^(automation|script)$/.test(n.domain) && !runs.has(n.key)).forEach((n) => out.push({ x: { k: 'notran', id: n.key }, on: false }));
+      // (0.39.0) the function's rules, to be held to here too: one this run breaks, ticked (it is why it is worth keeping)
+      this._rulesOf(g.label).forEach((x) => { const r = runRule(x, seekLanes(eng, g.rec.at), eng.now, eng.log); out.push({ x, on: !r.ok && !r.unsure.length }); });
       return out;
     },
     _renderChecks(soft) {
@@ -205,47 +207,29 @@ export const problemsPart = {
       this._checkEditDraw();
       const n = this._$.modal.querySelector('input[name="ckname"]'); if (n) n.focus();
     },
-    // ---- a rule of a check (lib/sandbox/rules.js), in its editor: a sentence with a control where each part of it is
-    // what a rule can be about: what the check starts from or sets (it knows those all through), then what else is on the
-    // board, which it can't tell anything of until it is recorded again
-    _checkRuleEnts(c) {
-      const ent = (k) => EXACT_RE.test(k) && !/^(automation|script|scene|button|input_button|event)\./.test(k), by = (a, b) => this._checkName(a).localeCompare(this._checkName(b));
-      const mine = [...new Set(Object.keys(c.start).concat(c.steps.filter((s) => s.op === 'set').map((s) => s.id)))].filter(ent).sort(by);
-      return { mine, other: (this._model ? [...this._model.nodes.keys()] : []).filter((k) => ent(k) && !mine.includes(k)).sort(by) };
-    },
-    _checkRuleStates(c, id, now) {
-      const list = ruleStates(id, [c.start[id] && c.start[id].state, ...c.steps.filter((s) => s.op === 'set' && s.id === id).map((s) => s.state)]);
-      return now && !list.includes(now) ? list.concat([now]) : list;
-    },
+    // a rule added to it (ui/rules.js writes the line)
     _checkRuleAdd() {
       const d = this._chkEdit;
       if (!d) return;
       this._checkEditRead();
-      // to start with: something it expects or changes, while something the steps set
-      const { mine, other } = this._checkRuleEnts(d.c), all = mine.concat(other), sets = d.c.steps.filter((s) => s.op === 'set').map((s) => s.id), ends = d.c.expect.filter((x) => x.k === 'state').map((x) => x.id);
-      const id = ends.find((k) => all.includes(k)) || all.find((k) => !sets.includes(k)) || all[0], o = sets.concat(all).find((k) => all.includes(k) && k !== id);
-      if (!id || !o) { this._checkEditDraw(); this._$.modal.querySelector('.dval').textContent = T('chk_rule_two'); return; }
-      d.c.expect.push({ k: 'apart', id, is: this._checkRuleStates(d.c, id)[0], other: o, otherIs: this._checkRuleStates(d.c, o)[0], secs: RULE_SECS });
+      const x = this._ruleNew(d.c, 'apart') || this._ruleNew(d.c, 'times');
+      if (!x) { this._checkEditDraw(); this._$.modal.querySelector('.dval').textContent = T('chk_rule_two'); return; }
+      d.c.expect.push(x);
       this._checkEditDraw();
-      const f = [...this._$.modal.querySelectorAll('select[data-ckr][data-f="id"]')].pop();
+      const f = [...this._$.modal.querySelectorAll('select[data-ckr][data-f="k"]')].pop();
       if (f) { f.focus(); f.scrollIntoView({ block: 'nearest' }); }
     },
-    _checkRuleHtml(c, x, i) {
-      const { mine, other } = this._checkRuleEnts(c), opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
-      const ents = (f, on) => {
-        const list = (ks) => ks.map((k) => opt(k, this._checkName(k), k === on)).join(''), gone = mine.concat(other).includes(on) ? '' : opt(on, this._checkName(on), true);
-        return `<select data-ckr="${i}" data-f="${f}" aria-label="${esc(f === 'id' ? T('chk_rule_what') : T('chk_rule_while'))}">${gone}<optgroup label="${esc(T('chk_rule_in'))}">${list(mine)}</optgroup>${other.length ? `<optgroup label="${esc(T('chk_rule_out'))}">${list(other)}</optgroup>` : ''}</select>`;
-      };
-      const sts = (f, id, on) => `<select data-ckr="${i}" data-f="${f}" aria-label="${esc(T('chk_e_state'))}: ${esc(this._checkName(id))}">${this._checkRuleStates(c, id, on).map((s) => opt(s, this._fmtState(id, s).toLowerCase(), s === on)).join('')}</select>`;
-      return `<li class="ckeo ckrl" data-key="r${i}" data-rule="${i}"><span class="cket">${T('chk_rule_edit', { id: ents('id', x.id), is: sts('is', x.id, x.is), other: ents('other', x.other), otherIs: sts('otherIs', x.other, x.otherIs), n: `<input type="number" min="0" step="1" inputmode="numeric" data-ckr="${i}" data-f="secs" value="${esc(x.secs)}" aria-label="${esc(T('chk_rule_secs'))}">` })}</span>`
-        + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_rule_drop'))}"${c.expect.length < 2 ? ' disabled' : ''}><ha-icon icon="mdi:close"></ha-icon></button></li>`;
-    },
-    // another entity picked: its own states to choose from, the likeliest first
+    // one of a rule's controls changed: the rest of its sentence follows
     _checkRulePick(t) {
-      const d = this._chkEdit, i = +t.dataset.ckr, f = t.dataset.f, x = d && d.c.expect[i];
-      if (!x || (f !== 'id' && f !== 'other')) return;
+      const d = this._chkEdit, i = +t.dataset.ckr, f = t.dataset.f, was = d && d.c.expect[i];
+      if (!isRule(was)) return;
+      const old = Object.assign({}, was), ent = f === 'id' || f === 'other';
       this._checkEditRead();
-      x[f === 'id' ? 'is' : 'otherIs'] = this._checkRuleStates(d.c, x[f])[0];
+      if (ent) d.c.expect[i][f] = old[f];
+      const x = this._rulePicked(d.c, d.c.expect[i], f, t.value);
+      // (another kind that this check has too little for: said, and the rule stays as it was)
+      if (!x) { if (f === 'k') { this._checkEditDraw(); this._$.modal.querySelector('.dval').textContent = T('chk_rule_two'); } return; }
+      d.c.expect[i] = x;
       this._checkEditDraw();
       const el = this._$.modal.querySelector(`select[data-ckr="${i}"][data-f="${f}"]`);
       if (el) el.focus();
@@ -262,11 +246,7 @@ export const problemsPart = {
         else if (s.op === 'advance') { const v = parseFloat(x.value); if (isFinite(v) && v >= 0) s.ms = Math.round(v * 1000); }
         else if (s.op === 'event') s.type = x.value;
       });
-      m.querySelectorAll('[data-ckr]').forEach((x) => {
-        const r = d.c.expect[+x.dataset.ckr], f = x.dataset.f;
-        if (!r || r.k !== 'apart') return;
-        if (f !== 'secs') r[f] = x.value; else if (x.value !== '' && +x.value >= 0) r.secs = Math.round(+x.value);
-      });
+      d.c.expect.forEach((x, i) => { if (isRule(x)) this._ruleRead(m, i, x); });
       m.querySelectorAll('input[data-ckx]').forEach((x) => { const e = d.c.expect[+x.dataset.ckx]; if (e && e.k === 'state') e.state = x.value; });
     },
     _checkEditDraw() {
@@ -279,8 +259,8 @@ export const problemsPart = {
         + `<button class="ib" data-act="chk-st-up" data-i="${i}" title="${esc(T('chk_e_up'))}"${off(i === 0)}><ha-icon icon="mdi:arrow-up"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-down" data-i="${i}" title="${esc(T('chk_e_down'))}"${off(i === c.steps.length - 1)}><ha-icon icon="mdi:arrow-down"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-del" data-i="${i}" title="${esc(T('chk_e_drop_step'))}"${off(c.steps.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`).join('');
-      const rules = c.expect.map((x, i) => (x.k === 'apart' ? this._checkRuleHtml(c, x, i) : '')).join(''), later = this._sync.later(this._data.ui.current, d.id);
-      const exps = c.expect.map((x, i) => (x.k === 'apart' ? '' : `<li class="ckeo" data-key="x${i}"><span class="cket">${x.k === 'state' ? T('chk_x_state', { name: esc(this._checkName(x.id)), state: '' }) : this._expText(x)}</span>${x.k === 'state' ? `<input data-ckx="${i}" aria-label="${esc(T('chk_e_state'))}" value="${esc(x.state)}">` : ''}`
+      const rules = c.expect.map((x, i) => (isRule(x) ? this._ruleHtml(c, x, i, c.expect.length < 2) : '')).join(''), later = this._sync.later(this._data.ui.current, d.id);
+      const exps = c.expect.map((x, i) => (isRule(x) ? '' : `<li class="ckeo" data-key="x${i}"><span class="cket">${x.k === 'state' ? T('chk_x_state', { name: esc(this._checkName(x.id)), state: '' }) : this._expText(x)}</span>${x.k === 'state' ? `<input data-ckx="${i}" aria-label="${esc(T('chk_e_state'))}" value="${esc(x.state)}">` : ''}`
         + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_e_drop_x'))}"${off(c.expect.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`)).join('');
       // what an expectation can be about: what it starts from, what took part, and what's on the board
       const ids = [...new Set(Object.keys(c.start).concat(c.items, this._model ? [...this._model.nodes.keys()].filter((k) => !k.includes(':')) : []))].sort((a, b) => this._checkName(a).localeCompare(this._checkName(b)));
@@ -330,7 +310,7 @@ export const problemsPart = {
       const d = this._chkEdit, m = this._$.modal;
       if (!d) return;
       this._checkEditRead();
-      if (d.c.expect.some((x) => x.k === 'apart' && x.id === x.other)) { m.querySelector('.dval').textContent = T('chk_rule_same'); return; }
+      if (d.c.expect.some((x) => isRule(x) && x.id === x.other)) { m.querySelector('.dval').textContent = T('chk_rule_same'); return; }
       const c = cleanCheck(Object.assign({}, d.c, { name: (d.c.name || '').trim() || T('chk_default') }));
       if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
       // (what a newer board expects of it isn't cut: it goes back as it is with the check. It couldn't be saved at all)
@@ -509,11 +489,13 @@ export const problemsPart = {
     },
     // a function's problems, without the ones dismissed; keeps the dismissals' bookkeeping (and saves it)
     _splitProbs(label, problems, covers) {
+      // (0.39.0) two automations meant to pull one thing two ways: said of the home, not of this function
+      const meant = problems.filter((p) => p.conf && this._cflMeant(p.conf)), rest = meant.length ? problems.filter((p) => !meant.includes(p)) : problems;
       const L = this._liveLayout(label);
-      if (!(L.dismissed || []).length) return { shown: problems, hidden: [], ignored: [] };
-      const r = splitDismissed(problems, L.dismissed, Date.now(), covers);
+      if (!(L.dismissed || []).length) return { shown: rest, hidden: meant, ignored: [] };
+      const r = splitDismissed(rest, L.dismissed, Date.now(), covers);
       if (r.changed) { L.dismissed = r.dismissed; this._save(); }
-      return r;
+      return Object.assign({}, r, { hidden: r.hidden.concat(meant) });
     },
     // how: 'off' dismisses, 'back' brings back, 'ever' ignores for good (0.11.1), 'unever' makes every one ignored for
     // good a plain dismissal again (k unused)
@@ -529,7 +511,7 @@ export const problemsPart = {
         if (how === 'ever') L.dismissed.push({ k, at: Date.now(), ever: true });
       }
       this._save();
-      const sp = splitDismissed(all, L.dismissed, Date.now(), () => false);
+      const sp = this._splitProbs(label, all, () => false);
       m.problems = sp.shown; m.dismissed = sp.hidden; m.ignored = sp.ignored;
       markProblems(m.nodes, m.edges, m.problems);
       this._noteProblems(label, m.problems);
@@ -705,17 +687,18 @@ export const problemsPart = {
         if (/^c_/.test(p.kind)) all.push(mk({ act: 'chk-replay' }, 'mdi:flask-outline', T('chk_replay'), { id: p.ref.slice(6) }));
         if (!p.by.length && /^(automation|script)\./.test(p.ref)) all.push(mk({ act: 'prob-open' }, 'mdi:pencil-outline', T('prob_edit', { name: plain(p.ref) }), { key: p.ref }));
         const show = showKey ? mk({ act: 'prob-go' }, 'mdi:crosshairs-gps', T('prob_show'), { key: showKey }) : null;
-        const first = all.length ? all.shift() : show;
+        const first = p.conf ? null : all.length ? all.shift() : show;
         if (show && first !== show) all.unshift(show);
         const dis = this._ver ? null : dismissed ? mk({ act: 'pdis-back' }, 'mdi:eye-outline', T('prob_undismiss'), { k }, { label: T('prob_undismiss_a', { what }) })
           : mk({ act: 'pdis' }, 'mdi:eye-off-outline', T('prob_dismiss'), { k }, { title: T('prob_dismiss_t'), label: T('prob_dismiss_a', { what }) });
-        if (!this._ver) all.push(mk({ act: 'pdis-ever' }, 'mdi:cancel', T('prob_ignore'), { k }, { title: T('prob_ignore_t') }));
+        if (!this._ver && !p.conf) all.push(mk({ act: 'pdis-ever' }, 'mdi:cancel', T('prob_ignore'), { k }, { title: T('prob_ignore_t') }));
         this._probMore.set(k, all);
         return row({
           key: 'p-' + k, cls: `prow p-${p.sev}`, lead: `<ha-icon icon="${p.sev === 'error' ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>`,
-          title: `<span class="ptxt">${this._probText(p)}</span>`,
-          sub: p.by.length ? `<span class="pby">${T('prob_in')} ${p.by.map((b) => `<button class="lnk" data-act="prob-go" data-key="${esc(b)}">${nm(b)}</button>`).join(', ')}</span>` : '',
-          actions: [first, dis].filter(Boolean).map(b2), more: moreBtn(k, what, all),
+          title: `<span class="ptxt">${p.conf ? this._cflTag(p.conf) + ' ' : ''}${this._probText(p)}</span>`,
+          sub: (p.conf && this._cflMeant(p.conf) ? `<span class="cflm">${esc(this._cflMeantText(this._cflMeant(p.conf)))}</span> ` : '') + (p.by.length ? `<span class="pby">${T('prob_in')} ${p.by.map((b) => `<button class="lnk" data-act="prob-go" data-key="${esc(b)}">${nm(b)}</button>`).join(', ')}</span>` : ''),
+          // (one dismissed here before there was a word for the home is still brought back here)
+          actions: p.conf && !this._ver && (!dismissed || this._cflMeant(p.conf)) ? this._cflActs(p.conf) : [first, dis].filter(Boolean).map(b2), more: moreBtn(k, what, all),
         });
       };
       const nev = this._ver ? 0 : (this._layout(label).dismissed || []).filter((x) => x.ever).length;

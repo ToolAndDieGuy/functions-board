@@ -19,11 +19,11 @@ in a week" from it on day one; this keeps the same two facts for good, so it can
   for its triggers then, so they count as unwatched for it, as a gap does for everything. Until rc20 turning one back
   on restarted its clock, which was right for one off for months and wrong once Pause and Resume became routine (a
   function paused every few days was never listed again);
-- a dismissal goes with its entity: removed, it goes; renamed, it moves.
+- a dismissal goes with its entity: removed, it goes; renamed, it moves (kept in `setaside.py`, the home's one list of them).
 
 It only listens. It changes nothing in Home Assistant, reads no automation's config and renders no template; it keeps
 entity IDs and times in `.storage/functions_board.tplwatch` (through `Kept`) and nothing else. What's worth a look is
-worked out by the board (`lib/tpltrue.js`); the dismissals people make there are kept here, shared by every board.
+worked out by the board (`lib/tpltrue.js`).
 """
 
 from __future__ import annotations
@@ -40,6 +40,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.event import async_track_time_interval
 
+from .setaside import SetAside
 from .soon import Soon
 from .storage import Kept
 
@@ -54,8 +55,6 @@ EVENT_AUTOMATION_RELOADED = "automation_reloaded"
 VIA_TEMPLATE = " via template"
 
 MAX_WATCHED = 5000
-MAX_DISMISSED = 2000
-LEVELS = ("week", "month")
 KEY = re.compile(r"^(sensor|trigger)\|[a-z0-9_]+\.[a-z0-9_]+\Z")
 # what's kept is written at most this often (a sensor that flickers doesn't write the disk each time)
 SAVE_AFTER = 30.0
@@ -76,7 +75,7 @@ SIG = re.compile(r"^[a-z0-9]{1,16}:[a-z0-9]{1,12}\Z")
 
 def _clean(raw: Any, now: float) -> dict[str, Any]:
     """What's stored made sound: times as numbers, known keys only."""
-    out: dict[str, Any] = {"since": now, "beat": None, "gaps": [], "sensors": {}, "autos": {}, "dismissed": {}}
+    out: dict[str, Any] = {"since": now, "beat": None, "gaps": [], "sensors": {}, "autos": {}}
     if not isinstance(raw, dict):
         return out
 
@@ -112,22 +111,18 @@ def _clean(raw: Any, now: float) -> dict[str, Any]:
                     if (off_at := num(rec.get("off_at"))) is not None:
                         one["off_at"] = off_at
                 out[part][eid] = one
-    dismissed = raw.get("dismissed")
-    if isinstance(dismissed, dict):
-        for key, rec in list(dismissed.items())[:MAX_DISMISSED]:
-            if isinstance(key, str) and KEY.match(key) and isinstance(rec, dict) and rec.get("level") in LEVELS:
-                out["dismissed"][key] = {"level": rec["level"], "sig": str(rec.get("sig") or "")[:64], "at": num(rec.get("at")) or now}
     return out
 
 
 class TemplateWatch:
     """Listens for templates being true while the integration is set up, and keeps when."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, aside: SetAside) -> None:
         """Nothing read yet."""
         self.hass = hass
+        self.aside = aside
         self.store = Kept(hass, "tplwatch", STORAGE_VERSION)
-        self.data: dict[str, Any] = {"since": time.time(), "beat": None, "gaps": [], "sensors": {}, "autos": {}, "dismissed": {}}
+        self.data: dict[str, Any] = {"since": time.time(), "beat": None, "gaps": [], "sensors": {}, "autos": {}}
         self._unsubs: list[CALLBACK_TYPE] = []
         self._start_unsub: CALLBACK_TYPE | None = None
         self._look = Soon(hass, SCAN_AFTER, SCAN_MOST, self._scan)
@@ -140,7 +135,10 @@ class TemplateWatch:
         """Read what's kept (once)."""
         if self._loaded:
             return
-        self.data = _clean(await self.store.read(), time.time())
+        raw = await self.store.read()
+        self.data = _clean(raw, time.time())
+        # (0.39.0) what was dismissed was kept here
+        self.aside.take(raw.get("dismissed") if isinstance(raw, dict) else None)
         self._loaded = True
 
     @callback
@@ -252,7 +250,7 @@ class TemplateWatch:
             for eid in [e for e in kept if e not in there[part] and reg.async_get(e) is None]:
                 del kept[eid]
                 # (rc13, an audit: M12) and what was dismissed of it: another made under its entity ID starts fresh
-                self.data["dismissed"].pop(f"{'sensor' if part == 'sensors' else 'trigger'}|{eid}", None)
+                self.aside.gone(eid)
                 changed = True
         # (0.37.2, N31) one that was on when listening stopped and is off now went off some time in between: at the
         # latest, when listening began again
@@ -298,16 +296,6 @@ class TemplateWatch:
             elif action == "update" and old and old != eid and old in kept:
                 kept.setdefault(eid, kept.pop(old))
                 kept.pop(old, None)
-                changed = True
-        # (0.37.2, N28) and its dismissals: removed, they go (another made under the id later starts fresh); renamed,
-        # they move
-        dis = self.data["dismissed"]
-        for kind in ("sensor", "trigger"):
-            if action == "remove":
-                changed = dis.pop(f"{kind}|{eid}", None) is not None or changed
-            elif action == "update" and old and old != eid and f"{kind}|{old}" in dis:
-                dis.setdefault(f"{kind}|{eid}", dis.pop(f"{kind}|{old}"))
-                dis.pop(f"{kind}|{old}", None)
                 changed = True
         if changed:
             self._save()
@@ -369,25 +357,7 @@ class TemplateWatch:
 
     def seen(self) -> dict[str, Any]:
         """What's kept, with the time here now (the board's clock may differ)."""
-        return {"now": time.time(), **self.data}
-
-    def dismiss(self, key: str, level: str | None, sig: str) -> str | None:
-        """Keep a dismissal (level "week": ask again at a month; "month": until the template is edited), or let one go
-        (level None). Returns why not, or None."""
-        if not KEY.match(key):
-            return "bad_key"
-        kept = self.data["dismissed"]
-        if level is None:
-            if kept.pop(key, None) is None:
-                return None
-        elif level not in LEVELS:
-            return "bad_level"
-        elif key not in kept and len(kept) >= MAX_DISMISSED:
-            return "too_many"
-        else:
-            kept[key] = {"level": level, "sig": sig[:64], "at": time.time()}
-        self._save()
-        return None
+        return {"now": time.time(), **self.data, "dismissed": self.aside.of("sensor", "trigger")}
 
     def marks(self, sigs: dict[str, str]) -> dict[str, Any]:
         """(0.37.2, N32) The template marks the board sees now ({ "sensor|<id>": sig, "trigger|<id>": sig }). One
@@ -411,4 +381,4 @@ class TemplateWatch:
 
     def counts(self) -> dict[str, Any]:
         """For the diagnostics file: how many, never which."""
-        return {"since": self.data["since"], "sensors": len(self.data["sensors"]), "automations": len(self.data["autos"]), "dismissed": len(self.data["dismissed"])}
+        return {"since": self.data["since"], "sensors": len(self.data["sensors"]), "automations": len(self.data["autos"]), "dismissed": len(self.aside.of("sensor", "trigger"))}

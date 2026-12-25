@@ -337,11 +337,12 @@ async def test_a_computer_asleep_listened_to_nothing(hass: HomeAssistant, freeze
     freezer.tick(9 * 3600)
     w._beat_on()
     assert w.data["gaps"] and w.data["gaps"][-1][1] - w.data["gaps"][-1][0] >= 9 * 3600 - 60
-    w.data["dismissed"]["sensor|binary_sensor.no_id"] = {"level": "week", "sig": "a:b", "at": time.time()}
+    aside = hass.data[DATA_KEY].aside
+    aside.put("sensor|binary_sensor.no_id", "week", "a:b")
     assert "binary_sensor.no_id" in w.data["sensors"]
     hass.states.async_remove("binary_sensor.no_id")
     w._scan()
-    assert "sensor|binary_sensor.no_id" not in w.data["dismissed"]
+    assert "sensor|binary_sensor.no_id" not in aside.items
 
 
 # ---------- the diagnostics file

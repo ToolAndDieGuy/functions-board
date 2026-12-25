@@ -185,13 +185,13 @@ test('the fake answers like the real Home Assistant', async () => {
   for (let i = 0; i < 40 && !Object.keys(twr.autos).length; i++) { await new Promise((r) => setTimeout(r, 500)); Object.assign(twr, await ha.ws({ type: 'functions_board/template_watch' })); }
   const seen = Object.values(twr.autos)[0];
   check('contract: ... and the real one has noted every automation with when it first saw it', Object.keys(twr.autos).length > 0 && seen && typeof seen.first === 'number' && 'fired' in seen, Object.keys(twr.autos).slice(0, 3));
-  const [df, dr] = await both({ type: 'functions_board/template_watch_dismiss', key: 'trigger|automation.contract_one', level: 'week', sig: 'abc', client: 'c1' });
-  check('contract: a dismissal is answered with every dismissal kept, the same in both', JSON.stringify(Object.keys(df.dismissed)) === JSON.stringify(Object.keys(dr.dismissed)) && df.dismissed['trigger|automation.contract_one'].level === dr.dismissed['trigger|automation.contract_one'].level
-    && dr.dismissed['trigger|automation.contract_one'].sig === 'abc', [df, dr]);
-  const [bf, br] = await both({ type: 'functions_board/template_watch_dismiss', key: 'trigger|automation.contract_one' });
-  check('contract: ... and brought back, it is gone from both', !('trigger|automation.contract_one' in bf.dismissed) && !('trigger|automation.contract_one' in br.dismissed), [bf, br]);
+  const [df, dr] = await both({ type: 'functions_board/set_aside', key: 'trigger|automation.contract_one', level: 'week', sig: 'abc', client: 'c1' });
+  check('contract: a dismissal is answered with every dismissal kept, the same in both', JSON.stringify(Object.keys(df.items)) === JSON.stringify(Object.keys(dr.items)) && df.items['trigger|automation.contract_one'].level === dr.items['trigger|automation.contract_one'].level
+    && dr.items['trigger|automation.contract_one'].sig === 'abc', [df, dr]);
+  const [bf, br] = await both({ type: 'functions_board/set_aside', key: 'trigger|automation.contract_one' });
+  check('contract: ... and brought back, it is gone from both', !('trigger|automation.contract_one' in bf.items) && !('trigger|automation.contract_one' in br.items), [bf, br]);
   const refused = async (run) => { try { await run(); return null; } catch (e) { return (e && e.code) || (String(e && e.message).match(/"code":"([a-z_]+)"/) || [])[1] || 'threw'; } };
-  const badMsg = { type: 'functions_board/template_watch_dismiss', key: 'not a key', level: 'week' };
+  const badMsg = { type: 'functions_board/set_aside', key: 'not a key', level: 'week' };
   const [xf, xr] = [await refused(() => fake.ws(Object.assign({}, badMsg))), await refused(() => ha.ws(badMsg))];
   check('contract: a key that names nothing of its kind is refused by both, with the same code', xf === 'bad_key' && xr === 'bad_key', [xf, xr]);
   // an automation saved and read back through the REST API

@@ -33,6 +33,7 @@ from .diagnostics import async_build as async_build_diagnostics
 from .gateway import Refused
 from .nodered import clean_groups
 from .reader import Unread
+from .setaside import LEVELS, MAX_NOTE
 from .snapshots import Snapshots
 from .sources import async_sources
 from . import changes, tplparse, ws_engine
@@ -77,7 +78,8 @@ def async_register(hass: HomeAssistant) -> None:
         ws_template_parse,
         ws_template_env,
         ws_template_watch,
-        ws_template_watch_dismiss,
+        ws_aside,
+        ws_set_aside,
         ws_template_watch_marks,
     ):
         websocket_api.async_register_command(hass, _while_set_up(handler) if handler in _CHANGES else handler)
@@ -855,7 +857,7 @@ async def ws_snapshot_current(hass: HomeAssistant, connection: websocket_api.Act
 @websocket_api.require_admin
 @callback
 def ws_template_watch(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """When templates were last true, as far as the integration has listened (tplwatch.py), and what was dismissed."""
+    """When templates were last true, as far as the integration has listened (tplwatch.py), and what was set aside."""
     watch = _board(hass).tplwatch
     connection.send_result(msg["id"], watch.seen() if watch else {"now": 0, "since": 0, "sensors": {}, "autos": {}, "dismissed": {}})
 
@@ -879,28 +881,38 @@ def ws_template_watch_marks(hass: HomeAssistant, connection: websocket_api.Activ
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "functions_board/template_watch_dismiss",
-        vol.Required("key"): vol.All(str, vol.Length(min=1, max=300)),
-        # "week": ask again at a month; "month": until the template is edited; left out: bring it back
-        vol.Optional("level"): vol.In(("week", "month")),
+        vol.Required("type"): "functions_board/set_aside",
+        vol.Required("key"): vol.All(str, vol.Length(min=1, max=1000)),
+        # how (setaside.py): "week", "month", "meant"; left out: bring it back
+        vol.Optional("level"): vol.In(LEVELS),
         vol.Optional("sig", default=""): vol.All(str, vol.Length(max=64)),
+        vol.Optional("note", default=""): vol.All(str, vol.Length(max=MAX_NOTE)),
         vol.Optional("client", default=""): CLIENT,
     }
 )
 @websocket_api.require_admin
 @callback
-def ws_template_watch_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Dismiss a template that hasn't been true in a while, or bring one back. Shared by every board."""
+def ws_set_aside(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Set something found across the home aside, or bring it back. Shared by every board."""
     board = _board(hass)
-    if not board.tplwatch:
+    if not board.aside:
         connection.send_error(msg["id"], "not_ready", "Not set up")
         return
-    if why := board.tplwatch.dismiss(msg["key"], msg.get("level"), msg["sig"]):
-        connection.send_error(msg["id"], why, "That can't be dismissed")
+    if why := board.aside.put(msg["key"], msg.get("level"), msg["sig"], msg["note"]):
+        connection.send_error(msg["id"], why, "That can't be set aside")
         return
-    board.notify(hass, {"what": "tplwatch", "client": msg["client"]})
-    # (0.37.1b5) with Home Assistant's clock, as template_watch answers: the board puts the dismissals on its own
-    connection.send_result(msg["id"], {"now": time.time(), "dismissed": board.tplwatch.data["dismissed"]})
+    board.notify(hass, {"what": "aside", "client": msg["client"]})
+    # (0.37.1b5) with Home Assistant's clock: the board puts the times on its own
+    connection.send_result(msg["id"], board.aside.answer())
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/aside"})
+@websocket_api.require_admin
+@callback
+def ws_aside(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """What was set aside across the home (setaside.py)."""
+    aside = _board(hass).aside
+    connection.send_result(msg["id"], aside.answer() if aside else {"now": time.time(), "items": {}})
 
 
 # (0.37.1b4) the commands that change what the integration keeps (see _while_set_up)
@@ -916,7 +928,7 @@ _CHANGES = frozenset(
         ws_snapshot_take,
         ws_snapshot_delete,
         ws_snapshot_settings,
-        ws_template_watch_dismiss,
+        ws_set_aside,
         ws_template_watch_marks,
     )
 )

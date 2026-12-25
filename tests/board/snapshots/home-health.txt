@@ -1,4 +1,4 @@
-style {160405 chars, #f929a0c7}
+style {161018 chars, #41b4aaee}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -439,7 +439,7 @@ Related, not in this function. Select it to add it."
               section.fbsec.hhpanel aria-label="Conflicts" data-key="conf" hidden role="tabpanel"
                 h4 | Conflicts
                   span.hhn | 0
-                p.vnote | Two automations that start from the same thing and command the same device opposite ways, or to different values. Their conditions may keep them apart: then it's fine.
+                p.vnote | Two automations that start from the same thing and command the same device opposite ways, or to different values. Their conditions may keep them apart: look into one to see whether it happens. If it is meant, say so and it isn't listed again.
                 p.hhnone.muted | No two automations start from the same thing and pull one device two ways.
               section.fbsec.hhpanel aria-label="What can't work as written" data-key="logic" hidden role="tabpanel"
                 h4 | What can't work as written

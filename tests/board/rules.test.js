@@ -1,0 +1,169 @@
+// The rules a saved check can hold its run to, made in its editor and broken by Explore; and a conflict looked into: tried in
+// the sandbox, looked for in the logbook, and said to be meant. (What a rule or a search comes to is tests/rules.test.js.)
+const { test } = require('./fixtures');
+const { fbq, until, suite, openFn } = require('./helpers');
+const { imported, el, addPiece, toastSaid } = require('./common');
+const { check, done } = suite('board-rules');
+const LAMP = 'light.bed_light', MOTION = 'binary_sensor.fb_hall', AWAY = 'input_boolean.fb_away', EV = 'automation.fb_evening', NI = 'automation.fb_night', T0 = Date.parse('2026-01-12T17:00:00Z');
+const cfg = (alias, svc, conditions = [], first = []) => ({ alias, description: '', mode: 'single', triggers: [{ trigger: 'state', entity_id: MOTION, to: 'on' }], conditions, actions: [...first, { action: 'light.' + svc, target: { entity_id: LAMP } }] });
+const ifAway = [{ condition: 'state', entity_id: AWAY, state: 'on' }];
+const st = (state) => ({ state, attributes: {} });
+const SUN = { state: 'below_horizon', attributes: {} };
+
+// the garage with two more automations that start from the same motion and pull the lamp two ways, when away is on
+async function ready(browser, fake, opts, o = {}) {
+  const { ctx, page } = await imported(browser, opts), lid = await openFn(page, /garage/i);
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true });
+  await fake.setState(MOTION, 'off', { friendly_name: 'Hall motion', device_class: 'motion' });
+  await fake.setState(LAMP, 'off', { friendly_name: 'Bed Light' });
+  await addPiece(page, fake, EV, cfg('Evening light', 'turn_on'), [lid]);
+  if (!o.one) await addPiece(page, fake, NI, cfg('Night light off', 'turn_off', ifAway, [{ delay: 3 }]), [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b, k) => (b._model && k.every((x) => b._model.nodes.has(x))) || null, o.one ? [EV] : [EV, NI]), 8000);
+  return { ctx, page, lid };
+}
+const saw = (page, where, sel) => el(page, (b, [w, s]) => [...b._$[w].querySelectorAll(s)].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), [where, sel]);
+const says = (page) => el(page, (b) => { const r = [...b._$.modal.querySelectorAll('.ckrl')].pop(); return r ? r.querySelector('.cket').textContent.replace(/\s+/g, ' ') : null; });
+const pick = (page, f, v) => fbq(page, `.modal .ckrl >> nth=-1 >> [data-f="${f}"]`).selectOption(v);
+
+test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake);
+  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+  await fbq(page, '.drawer .ckr [data-act="chk-more"]').click();
+  await fbq(page, '.menu [data-act="chk-rule"]').click();
+  await fbq(page, '.modal .ckrl').waitFor();
+  const kinds = await el(page, (b) => [...b._$.modal.querySelectorAll('.ckrl select[data-f="k"] option')].map((x) => x.textContent));
+  check('0.39.0 a rule is one of five kinds, picked where it stands, by name', kinds.join() === 'Never together,Not for too long,In time,How many times,Left alone', kinds);
+  await pick(page, 'k', 'atmost');
+  const one = await says(page), cut = { other: await fbq(page, '.modal .ckrl [data-f="other"]').count(), secs: await fbq(page, '.modal .ckrl input[data-f="secs"]').inputValue(), unit: await fbq(page, '.modal .ckrl [data-f="unit"]').inputValue() };
+  check('0.39.0 ... another kind is another sentence, with the parts it has, and its time in the unit it is whole in', /must not stay/.test(one) && cut.other === 0 && cut.secs === '1' && cut.unit === '3600', { one, cut });
+  await pick(page, 'unit', '60');
+  await fbq(page, '.modal .ckrl input[data-f="secs"]').fill('30');
+  await fbq(page, '.modal [data-act="chk-r-add"]').click();
+  await pick(page, 'k', 'within'); await pick(page, 'other', MOTION);
+  await fbq(page, '.modal [data-act="chk-r-add"]').click();
+  await pick(page, 'k', 'times'); await pick(page, 'id', EV);
+  const tm = await says(page);
+  check('0.39.0 ... of an automation it counts its runs, and asks for no state', /must run/.test(tm) && await fbq(page, '.modal .ckrl >> nth=-1 >> [data-f="is"]').count() === 0, tm);
+  await fbq(page, '.modal [data-act="chk-r-add"]').click();
+  await pick(page, 'k', 'hold'); await pick(page, 'other', MOTION); await pick(page, 'otherIs', 'on');
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  await until(() => el(page, (b) => { const r = b._$.drawer.querySelector('.ckr'); return r && r.classList.contains('ck-bad') ? true : null; }), 10000);
+  const kept = await el(page, (b, l) => b._checksOf(l)[0].expect.slice(1), lid);
+  check('0.39.0 ... kept with the check, each as it was made', JSON.stringify(kept) === JSON.stringify([{ k: 'atmost', id: LAMP, is: 'on', secs: 1800 }, { k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }, { k: 'times', id: EV, how: 'eq', n: 1 }, { k: 'hold', id: LAMP, other: MOTION, otherIs: 'on' }]), kept);
+  const row = (await saw(page, 'drawer', '.ckr'))[0], lines = await saw(page, 'drawer', '.ckrule');
+  check('0.39.0 ... each is said under its check, in words', lines.length === 4 && lines[0] === 'Bed Light must not stay on for longer than 30 min' && /^When Hall motion becomes .+, Bed Light must be on within 10 s$/.test(lines[1]) && lines[2] === 'Evening light must run exactly once' && /^Nothing here may change Bed Light while Hall motion is/.test(lines[3]), lines);
+  check('0.39.0 ... and a run that breaks one says which, from when and for how long', /Bed Light must not stay on for longer than 30 min \(broken from \d\d:\d\d, for 2 h\)/.test(row), row);
+  done();
+});
+
+test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, and it can be kept as a check', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake, {}, { one: true });
+  const rule = (x) => ({ id: 'r' + x.k, name: x.k, at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [x] });
+  await el(page, (b, c) => { b._setChecks(b._data.ui.current, c); b._save(); return b._openSandbox(); }, [rule({ k: 'apart', id: LAMP, is: 'on', other: AWAY, otherIs: 'on', secs: 5 }), rule({ k: 'atmost', id: LAMP, is: 'on', secs: 172800 })]);
+  await fbq(page, '.drawer [data-act="sbx-tab"][data-tab="ex"]').click();
+  await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
+  await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.sbex .sbxheld'); return x ? true : null; }), 40000);
+  const f = (await saw(page, 'drawer', '.sbxf.k-rule'))[0] || '', held = (await saw(page, 'drawer', '.sbxheld'))[0];
+  check('0.39.0 a way to break a rule no one thing breaks is found, and said: the rule, when, and what it takes', /A way to break a rule\. Bed Light must not be on while Away is on/.test(f) && /broken from/.test(f) && /Set Away to on/.test(f) && /Set Hall motion to on/.test(f), f);
+  check('0.39.0 ... the rule it found no way to break is counted, with how many it tried, and not called safe', /No way found to break the other rule, in \d+ scenarios\. That isn't proof/.test(held), held);
+  await fbq(page, '.drawer .sbxf.k-rule [data-act="sbx-ex-steps"]').click();
+  await until(() => el(page, (b, k) => (b._sbx.eng.get(k[0]).state === 'on' && b._sbx.eng.get(k[1]).state === 'on') || null, [LAMP, AWAY]), 8000).catch(() => null);
+  const now = await el(page, (b, k) => [b._sbx.tab, ...k.map((x) => b._sbx.eng.get(x).state)], [LAMP, AWAY]);
+  check('0.39.0 ... Show plays it in the sandbox', now.join() === 'tl,on,on', now);
+  await el(page, (b) => b._checkSaveDlg());
+  const ticks = await el(page, (b) => [...b._$.modal.querySelectorAll('input[name="ckx"]')].map((x) => [x.checked, x.parentNode.textContent]).filter(([, t]) => /must/.test(t)));
+  check('0.39.0 ... kept as a check, the rule it broke is ticked, and one it didn\'t isn\'t', ticks.length === 2 && ticks.some(([c, t]) => c && /while Away/.test(t)) && ticks.some(([c, t]) => !c && /longer than 2 d/.test(t)), ticks);
+  await fbq(page, '.modal [data-act="chk-save-go"]').click();
+  const res = await until(() => el(page, (b, l) => { const c = b._checksOf(l).slice(-1)[0], r = b._checkResOf(l).get(c.id); return b._checksOf(l).length === 3 && r ? { ok: r.ok, unsure: r.unsure } : null; }, lid), 10000).catch(() => null);
+  check('0.39.0 ... and fails until what broke it is put right', !!res && !res.ok && !res.unsure, res);
+  done();
+});
+
+test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, and every board going by it', async ({ browser, fake }) => {
+  const { ctx, page, lid } = await ready(browser, fake);
+  const now = Math.floor(Date.now() / 1000), by = (k) => ({ context_event_type: 'automation_triggered', context_entity_id: k, context_name: 'x' });
+  await el(page, (b) => b._openProblems());
+  const row = '.drawer .prow[data-key^="p-x_conflict"]';
+  await fbq(page, row).waitFor();
+  const acts = await el(page, (b, s) => [...b._$.drawer.querySelectorAll(s.replace('.drawer ', '') + ' [data-act]')].map((x) => x.dataset.act), row);
+  check('0.39.0 a conflict in Problems is looked into, or said to be meant', acts.includes('cfl-open') && acts.includes('cfl-meant') && !acts.includes('pdis'), acts);
+
+  // nothing in the logbook yet: the sandbox makes it happen
+  const mark = fake.calls.length;
+  await fbq(page, `${row} [data-act="cfl-open"]`).click();
+  const over = () => until(() => el(page, (b) => { const p = b._$.modal.querySelector('.cflsay'); return p && !/Looking whether/.test(p.textContent) && b._cflRes(b._cfl.c).busy === 0 ? true : null; }), 15000);
+  await over();
+  const a = { say: (await saw(page, 'modal', '.cflsay'))[0], why: await saw(page, 'modal', '.fbsec[data-key="why"] .fbrow') };
+  check('0.39.0 ... it can happen: the sandbox made it, and what it takes, who does what, how much later and how it is left are said', /^It can happen/.test(a.say) && /Set Away to on → Set Hall motion to on/.test(a.why[1]) && /Evening light turns it on, and 3 s later Night light off turns it off/.test(a.why[1]) && /left off/.test(a.why[1]), a);
+  check('0.39.0 ... what they share and that the logbook has none of it are said beside it', /Both start when Hall motion changes/.test(a.why[0]) && /hasn't happened here in the last 10 days/.test(a.why[2]), a.why);
+  const wrote = fake.calls.slice(mark).map((c) => c.type || '').filter((t) => /set_|call_service|save|put/.test(t));
+  check('0.39.0 ... looking changes nothing', wrote.length === 0, wrote);
+  await fbq(page, '.modal [data-act="cfl-show"]').click();
+  await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng && b._sbx.eng.log.some((e) => e.kind === 'state' && e.key === k && e.to === 'off') ? true : null), LAMP), 10000).catch(() => null);
+  const told = await el(page, (b, k) => (b._sbx && b._sbx.eng ? b._sbx.eng.log.filter((e) => e.kind === 'state' && e.key === k).map((e) => e.to) : null), LAMP);
+  check('0.39.0 ... Show it plays it on the board: the lamp on, then off', !!told && told.join() === 'on,off', told);
+  await el(page, (b) => { b._closeDrawer(); b._openProblems(); });
+
+  // seen in the logbook: surer than the sandbox. (Its answer is kept until a config changes)
+  fake.logbook = [[0, 'on', EV], [2, 'off', NI], [5000, 'on', EV], [5003, 'off', NI]].map(([t, state, who]) => Object.assign({ when: now - 86400 + t, entity_id: LAMP, state, name: 'Bed Light' }, by(who)));
+  await el(page, (b) => { b._cflGot.clear(); });
+  await fbq(page, `${row} [data-act="cfl-open"]`).click(); await over();
+  const s = { say: (await saw(page, 'modal', '.cflsay'))[0], hist: (await saw(page, 'modal', '.fbsec[data-key="why"] .fbrow'))[2] };
+  check('0.39.0 seen in the logbook: how often, and the last time: who, what and how much later', /^It has happened/.test(s.say) && /happened 2 times here/.test(s.hist) && /Evening light set it to on, and 3 s later Night light off set it to off/i.test(s.hist), s);
+
+  // meant, with a reason
+  await fbq(page, '.modal input[name="cflnote"]').fill('the night one wins <b>');
+  await fbq(page, '.modal .fbsec[data-key="meant"] [data-act="cfl-meant"]').click();
+  await toastSaid(page, /said to be meant/);
+  const key = `conflict|${LAMP}|${EV}|${NI}`, kept = (fake.aside || {})[key];
+  check('0.39.0 said to be meant: kept for the home, with why', !!kept && kept.level === 'meant' && kept.note === 'the night one wins <b>' && !!kept.sig, fake.aside);
+  await until(() => el(page, (b) => (b._$.modal.querySelector('[data-act="cfl-back"]') ? true : null)), 5000).catch(() => null);
+  const dlg = (await saw(page, 'modal', '.fbsec[data-key="meant"]'))[0];
+  await fbq(page, '.modal .dft [data-act="modal-cancel"]').click();
+  const p1 = await el(page, (b, r) => ({ rows: b._$.drawer.querySelectorAll(r.replace('.drawer ', '')).length, hid: b._model.dismissed.filter((p) => p.conf).length, n: (b._probCount(b._data.ui.current) || {}).w }), row);
+  check('0.39.0 ... it leaves the list and the counts, and the dialog says since when and why', p1.rows === 0 && p1.hid === 1 && p1.n === 0 && /Meant, since .+: the night one wins <b>/.test(dlg), { p1, dlg });
+  await el(page, (b) => b._openProblems(true));
+  const dis = (await saw(page, 'drawer', '.prow'))[0] || '';
+  check('0.39.0 ... it is among what was dismissed, with why, and can be taken back there', /the night one wins/.test(dis) && await fbq(page, `${row} [data-act="cfl-back"]`).count() === 1, dis);
+
+  // Home health goes by it too, and another board's word is followed
+  await el(page, (b) => b._hhOpen('conf'));
+  await fbq(page, '.page .hhdlg .fbsec[data-key="conf"]').waitFor({ state: 'attached', timeout: 20000 });
+  const hh = () => el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="conf"]'); return { list: x.querySelectorAll(':scope > .fbrow').length, meant: x.querySelectorAll('.fbfold .fbrow').length, n: (b._hhSummary() || { n: {} }).n.conf }; });
+  const h1 = await hh();
+  check('0.39.0 Home health has it under what is meant, and counts it nowhere', h1.list === 0 && h1.meant === 1 && h1.n === 0, h1);
+  delete fake.aside[key];
+  await fake.notifyStore({ what: 'aside', client: 'another-board' });
+  await until(async () => ((await hh()).list === 1 ? true : null), 8000).catch(() => null);
+  const h2 = await hh();
+  check('0.39.0 ... taken back on another board, it is listed again here', h2.list === 1 && h2.meant === 0 && h2.n === 1, h2);
+
+  // meant is of what they do now: changed, it is another question
+  await fbq(page, '.page .fbsec[data-key="conf"] [data-act="cfl-meant"]').click();
+  await until(async () => ((await hh()).meant === 1 ? true : null), 8000).catch(() => null);
+  const h3 = await hh();
+  await el(page, (b, l) => b._open(l), lid);
+  fake.autoByEntity[NI] = null; const id = Object.keys(fake.autos).find((k) => fake.autos[k].alias === 'Night light off');
+  fake.autos[id] = Object.assign({}, fake.autos[id], { triggers: [{ trigger: 'state', entity_id: MOTION, to: ['on', 'off'] }] });
+  await fake._automationSaved(id);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  const again = await until(() => el(page, (b) => b._model.problems.some((p) => p.conf) || null), 8000).catch(() => false);
+  check('0.39.0 ... meant, then one of them made to start from more: listed again', h3.meant === 1 && h3.list === 0 && (again === true || !!(await el(page, (b) => b._model.dismissed.some((p) => p.conf)))), { h3, again });
+  await ctx.close();
+  done();
+});
+
+test('0.39.0 A conflict and a rule on a phone: everything fits', async ({ browser, fake }) => {
+  const { page } = await ready(browser, fake, { viewport: { width: 390, height: 780 } });
+  const fits = (sel) => el(page, (b, s) => { const d = b._$.modal.querySelector(s); if (!d) return null; const w = b._$.board.getBoundingClientRect(); return [...d.querySelectorAll('*')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.right > w.right + 0.5 || r.left < w.left - 0.5); }).map((x) => x.className || x.tagName).slice(0, 5); }, sel);
+  await el(page, (b) => { const p = b._model.problems.find((x) => x.conf); b._cflOpen(p.conf); });
+  await until(() => el(page, (b) => (b._cflRes(b._cfl.c).busy === 0 ? true : null)), 15000);
+  const one = await fits('.cfldlg');
+  check('0.39.0 a conflict looked into fits a phone', !!one && one.length === 0, one);
+  await el(page, (b) => b._closeModal());
+  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._checkEditDlg('hall'); }, { id: 'hall', name: 'Hall', at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }, { k: 'times', id: EV, how: 'eq', n: 1 }] });
+  const two = await fits('.ckdlg');
+  check('0.39.0 ... and so does a check\'s editor with its rules', !!two && two.length === 0, two);
+  done();
+});

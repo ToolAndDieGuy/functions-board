@@ -62,8 +62,30 @@ cover and another closes it, both at 07:00.
 - Templates, toggles and values worked out at run time are left out: the board can't know what they'll do.
 - A trigger or step turned off (in Home Assistant's editor, or a sequence or branch it is in) does nothing, so it is no
   conflict. What it names still counts when you delete something.
-- Their conditions may keep them apart: then it's fine. Within one function, the same conflict is one of its
-  [problems](problems.md#what-it-finds), where you can dismiss it.
+
+Within one function, the same conflict is one of its [problems](problems.md#what-it-finds).
+
+### Looking into one
+
+Starting from the same thing doesn't mean both ever act: a condition may keep them apart. **Look into it** says how sure it is:
+
+- **It has happened**: in the last 10 days, one of the two changed it and the other changed it to something else within a
+  minute. It says how often, and when the last time was. This is read from Home Assistant's logbook, which can only show it when
+  the state itself changes (a thermostat's target temperature is kept beside its state, so that can't be seen).
+- **It can happen**: the [sandbox](sandbox.md) made it happen, from your home as it is now. It says what that takes, who does it
+  first, how much later the other does, and how it is left. **Show it** plays it on the board.
+- **Possible**: neither. That isn't proof it can't happen.
+
+Looking changes nothing.
+
+### When it's meant
+
+Some are on purpose: the night automation is supposed to win. **It's meant**, with a reason if you like, takes a conflict off
+this list and out of the function's problems, on every board. It is kept under **that are meant** below the list, where **It
+isn't meant** brings it back.
+
+What you say is about what the two do now. If either is changed in what it does to that device, or in what they both start
+from, the conflict is listed again.
 
 ## What can't work as written
 

@@ -1,4 +1,4 @@
-import { btn, clock, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, OUTCOME, P, row, section, T, tabs, tag, toList, unhtml } from '../lib/index.js';
+import { btn, clock, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, row, section, T, tabs, tag, toList, unhtml } from '../lib/index.js';
 
 // how many triggers, checks or steps Overview says in words before "and N more"
 const OV_FEW = 4;
@@ -134,7 +134,7 @@ export const inspectorPart = {
           { act: 'chk-del', icon: 'mdi:delete-outline', text: T('delete_3'), data: { id: c.id } },
         ]);
         // (a rule it is held to, said: the outcomes are what a run came to, a rule is the person's own)
-        const rules = c.expect.filter((x) => x.k === 'apart').map((x) => `<span class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}</span></span>`).join('');
+        const rules = c.expect.filter(isRule).map((x) => `<span class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}</span></span>`).join('');
         return row({
           key: 'ck-' + c.id, cls: `ckr ck-${how}`, lead: `<ha-icon icon="${ICON[how]}" aria-hidden="true"></ha-icon>`,
           title: `<span class="ckn">${esc(c.name)}</span>`,

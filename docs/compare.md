@@ -30,17 +30,10 @@ Your change is at the top of the page with its control. Change it again there an
 
 ## Rules
 
-A check looks at how things end. A **rule** looks at everything in between:
-
-> *Den light must not be on while Vacation is on, for longer than 5 seconds.*
-
-Add one with **Add a rule**: here, or in the function's **Checks** (a check's ⋯ menu). It is kept with the check, holds every time the check runs, and is tried on recorded history too.
-
-- The seconds are what you allow. Exactly that long is fine; any longer breaks the rule, from the moment the two came together.
-- Each time together counts by itself. Short ones aren't added up.
-- With **0**, not even a moment is allowed.
-- One still going on when the check ends counts for as long as it has lasted.
-- Both states can be any state: a door *open* while the alarm is *armed*.
+A check looks at how things end. A [rule](rules.md) looks at everything in between: *Den light must not be on while Vacation is
+on, for longer than 5 seconds.* Add one with **Add a rule** here, or in the function's **Checks**. Rules are tried on recorded
+history too, except the ones that say how many times something happens: that is said of one scenario, not of whatever your days
+brought.
 
 ## When it can't tell
 

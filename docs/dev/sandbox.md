@@ -83,13 +83,20 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   (`stays_unread`). Health's history and template reads count what failed or was capped. `inputsOnly(cfg)`: a
   blueprint config is skipped only when not filled in; `timeKey` to the second; `findUnusedBlueprints(bps, [{ id, cfg
   }])`.
-- **Rules** (after 0.38.2, `lib/sandbox/rules.js`): an expectation of a check held to the whole run, `{ k: 'apart', id, is,
-  other, otherIs, secs }`. `runRule` reads two lanes (`stateLane`: an entity's states over the log, in its order, so what
+- **Rules** (after 0.38.2, `lib/sandbox/rules.js`): an expectation of a check held to the whole run, of a kind in
+  `RULE_KINDS` (`apart`, `atmost`, `within`, `times`, `hold`, each with its parts). `runRule` reads lanes (`stateLane`: an entity's states over the log, in its order, so what
   happens in one moment counts) and gives when it was broken, or what isn't known that could have broken it (`unsure`: never a
   pass). What a rule means is written once, at the top of that file; `tests/compare.test.js` holds it to Home Assistant's own
-  record of the same homes. **A new rule** is a new kind there and in `CHECK_EXP`, with its words in `_expText`, its other
-  entities in `replaceInChecks`, and its editor in `ui/problems.js` (`_checkRuleHtml`). A kind a board doesn't know survives an
+  record of the same homes. **A new rule** is a new kind in `RULE_KINDS` and `KINDS` there, and in `ui/rules.js` (part `rules`, which
+  keeps nothing) its sentence (`_ruleText`), how it is broken (`_ruleBroke`) and its line in the editor (`_ruleHtml`); everything
+  else asks `isRule` and `ruleEnts`. A kind a board doesn't know survives an
   edit on it (`BoardSync`: `laterOf`, `withLater`).
+- **A search for a scenario** (0.39.0, `lib/sandbox/seek.js`): `sbxSeek(mk, goal, o)` does what Explore's tries do, first each by
+  itself, then several with waits between them (the waits and times of day written in the configs, `sbxSeekOf`; what is due next,
+  a moment before or after), each on for a day, until `goal(eng)` finds something, and cuts it to the fewest steps. The numbers
+  are the same every time (`sbxRandom`), so the same search finds the same thing. A rule is one goal (`seekRule`; Explore, after its
+  own tries: `_sbxSeekRules`), a conflict another (`conflictGoal`, `lib/conflict.js`). It stops at a number of tries and a time;
+  finding nothing proves nothing, and the words say so.
 - **An edit compared** (after 0.38.2, `lib/sandbox/compare.js`): `cmpRun` is `runCheck` on one version, `cmpPut` puts two side by
   side: outcomes (`cmpOutcome`; the whole is the worst, `cmpWorst`), what differs (`cmpEffects`, `cmpDiffs`: all an entity does
   in one moment, in order) and by whom (`cmpBy`). **History** is a scenario too: `cmpOwnOut` plays it through the saved version

@@ -99,9 +99,9 @@ stay; it never stops the integration starting.
 
 ### Rules
 
-What a check expects is looked at when it ends. A rule holds all the way through: *this must not be on while that is on, for
-longer than 5 seconds*. Add one with **Add a rule** in a check's ⋯ menu. What a rule counts and what it allows is in
-[Compare a change before you save it](compare.md#rules).
+What a check expects is looked at when it ends. A rule holds all the way through: two things never together, something not on for
+too long, something done in time, how many times something happens, something left alone. Add one with **Add a rule** in a
+check's ⋯ menu. See [Rules](rules.md).
 
 ## Writing good checks
 

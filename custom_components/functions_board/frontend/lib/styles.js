@@ -609,7 +609,11 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .sbsa{width:100%;border-collapse:collapse;font-size:var(--fb-t-sm);margin:0 0 var(--fb-s2)}.sbsa th,.sbsa td{text-align:left;padding:2px var(--fb-s3);vertical-align:top;border-top:1px solid var(--divider-color)}.sbsa th{font-weight:var(--fb-w-strong);color:var(--secondary-text-color);width:38%}
 .sbsa tr.ch td{color:var(--fb-amber-ink)}
 .sbxf{display:flex;gap:var(--fb-s2);align-items:flex-start;padding:var(--fb-s2) 0;font-size:var(--fb-t-md);border-bottom:1px solid var(--divider-color)}.sbxf ha-icon{--mdc-icon-size:16px;flex:none;color:var(--secondary-text-color)}.sbxf span{flex:1}
-.sbxf.k-fight ha-icon,.sbxf.k-loop ha-icon{color:var(--fb-amber-ink)}
+.sbxf.k-fight ha-icon,.sbxf.k-loop ha-icon,.sbxf.k-rule ha-icon{color:var(--fb-amber-ink)}
+.sbxf .sbxfs{display:block;margin-top:var(--fb-s1);color:var(--secondary-text-color)}
+.cflm{display:block}
+.dlg.cfldlg .cflsay{margin:0 0 var(--fb-s3)}
+.dlg.cfldlg .fbrs>span{display:block}
 .sbexh{margin:var(--fb-s3) 0 0;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
 .sbexr{margin:var(--fb-s3) 0}.sbexr summary{cursor:pointer;font-size:var(--fb-t-md)}
 .sbcv{border-bottom:1px solid var(--divider-color);font-size:var(--fb-t-md)}.sbcv summary{padding:var(--fb-s2) var(--fb-s3);cursor:pointer}
@@ -636,7 +640,12 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .dlg.ckdlg .cked .cket{flex:1;min-width:0}
 .dlg.ckdlg .cked input{width:120px;box-sizing:border-box}
 .dlg.ckdlg .ckadd{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s2);margin-top:var(--fb-s2)}
-.dlg.ckdlg .cked .ckrl .cket{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s1) var(--fb-s2);padding:var(--fb-s2) 0}
+.dlg.ckdlg .cked .ckrl{align-items:flex-start;padding:var(--fb-s2) 0}
+.dlg.ckdlg .cked .ckrl>ha-icon{--mdc-icon-size:18px;flex:none;margin-top:var(--fb-s2);color:var(--secondary-text-color)}
+.dlg.ckdlg .ckrb{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:var(--fb-s2)}
+.dlg.ckdlg .cked .ckrb>select{font-weight:var(--fb-w-medium,500)}
+.dlg.ckdlg .cked .ckrl .cket{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s1) var(--fb-s2)}
+.dlg.ckdlg .ckdur{display:inline-flex;gap:var(--fb-s1)}
 .dlg.ckdlg .cked .ckrl select{max-width:100%;min-height:var(--fb-h-dense)}
 .dlg.ckdlg .cked .ckrl input{width:80px}
 .dlg.ckdlg ul.cked{padding-left:0;list-style:none}

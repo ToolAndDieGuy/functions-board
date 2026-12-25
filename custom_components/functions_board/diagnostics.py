@@ -36,6 +36,7 @@ from homeassistant.helpers import (
 from homeassistant.loader import async_get_integration
 
 from .reader import all_devices
+from .setaside import KINDS
 from .const import DOMAIN
 
 # values under these keys are someone's words: anonymised, only their length is kept
@@ -488,6 +489,8 @@ async def async_build(
         "nodered": board.nodered.kept if board.nodered else None,
         # (0.37.0) when templates were last true (tplwatch.py): how many it watches, never which
         "template_watch": board.tplwatch.counts() if board.tplwatch else None,
+        # (0.39.0) what people set aside across the home (setaside.py): how many of each kind, never of what
+        "set_aside": {k: len(board.aside.of(k)) for k in KINDS} if getattr(board, "aside", None) else None,
         # (0.38.0) what the engine deleted and kept (kept.py): how many copies and how big, never what
         "kept": board.kept.counts() if getattr(board, "kept", None) else None,
         # (0.38.0rc6) what the engine did, for an issue report: the last of its operations (what kind, allowed or

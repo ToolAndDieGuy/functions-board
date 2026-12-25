@@ -68,6 +68,7 @@ export const sandboxPart = joinPart('sandbox', {
           'sbx-history': () => { if (!this._sbxOn()) return; const s = this._$.drawer.querySelector('.sbhist'); this._ha.soft(this._sbxHistory(s ? s.value : 'night'), 'replaying from history', null); },
           'sbx-explore': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-stop': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-steps': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-show': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-cov-run': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-vars-close': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },

@@ -520,13 +520,13 @@ class FakeHA {
           : [Object.assign({ s: this.states.get(k).state, lu: from / 1000 }, m.no_attributes ? {} : { a: clone(this.states.get(k).attributes || {}) })]]));
       }
       // (0.37.0) when templates were last true, as the integration keeps it (tplwatch.py): a test sets fake.tplWatch
-      // ({ since, sensors, autos, dismissed }, times in seconds); with none set, it has watched nothing yet
+      // ({ since, sensors, autos }, times in seconds; what was dismissed is in fake.aside); with none set, it has watched nothing yet
       case 'functions_board/template_watch': {
         this._admin();
         // (an integration from before 0.37.0, updated and not yet restarted, has no such command)
         if (this.tplWatchOff) throw new HAError('unknown_command', 'Unknown command.');
         const w = this.tplWatch || {};
-        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, beat: w.beat || Date.now() / 1000, gaps: w.gaps || [], sensors: w.sensors || {}, autos: w.autos || {}, dismissed: w.dismissed || {} });
+        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, beat: w.beat || Date.now() / 1000, gaps: w.gaps || [], sensors: w.sensors || {}, autos: w.autos || {}, dismissed: Object.fromEntries(Object.entries(this.aside || {}).filter(([k]) => !k.startsWith('conflict|'))) });
       }
       // (0.37.2) the template marks the board sees: one different from the kept mark starts the item's clock again
       case 'functions_board/template_watch_marks': {
@@ -542,14 +542,17 @@ class FakeHA {
         (this.marksSent = this.marksSent || []).push(clone(m.marks || {}));
         return { reset };
       }
-      case 'functions_board/template_watch_dismiss': {
+      // (0.39.0) what was set aside across the home (setaside.py): a test sets fake.aside ({ key: { level, sig, at, note } })
+      case 'functions_board/aside': this._admin(); return clone({ now: Date.now() / 1000, items: this.aside || {} });
+      case 'functions_board/set_aside': {
         this._admin();
-        if (!/^(sensor|trigger)\|[a-z0-9_]+\.[a-z0-9_]+$/.test(m.key)) throw new HAError('bad_key', 'That can\'t be dismissed');
-        const w = this.tplWatch || (this.tplWatch = {});
-        w.dismissed = w.dismissed || {};
-        if (m.level) w.dismissed[m.key] = { level: m.level, sig: String(m.sig || '').slice(0, 64), at: Date.now() / 1000 }; else delete w.dismissed[m.key];
-        await this.notifyStore({ what: 'tplwatch', client: m.client || '' });
-        return { dismissed: clone(w.dismissed) };
+        const p = String(m.key).split('|'), kind = { sensor: [2, ['week', 'month']], trigger: [2, ['week', 'month']], conflict: [4, ['meant']] }[p[0]];
+        if (!kind || p.length !== kind[0] || !p.slice(1).every((x) => /^[a-z0-9_]+\.[a-z0-9_]+$/.test(x))) throw new HAError('bad_key', 'That can\'t be set aside');
+        if (m.level && !kind[1].includes(m.level)) throw new HAError('bad_level', 'That can\'t be set aside');
+        this.aside = this.aside || {};
+        if (m.level) this.aside[m.key] = Object.assign({ level: m.level, sig: String(m.sig || '').slice(0, 64), at: Date.now() / 1000 }, m.note && m.note.trim() ? { note: m.note.trim() } : {}); else delete this.aside[m.key];
+        await this.notifyStore({ what: 'aside', client: m.client || '' });
+        return clone({ now: Date.now() / 1000, items: this.aside });
       }
       case 'functions_board/sources': {
         this._admin();

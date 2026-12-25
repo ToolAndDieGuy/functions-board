@@ -1,4 +1,4 @@
-import { btn, canon, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, cleanRule, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHistory, seg, T, tag, tzParts, unhtml } from '../lib/index.js';
+import { btn, canon, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHistory, seg, T, tag, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -116,12 +116,13 @@ export const comparePart = {
       return out;
     },
     // recorded history, as a scenario of its own: what the home went through from a quiet moment some days back until now, on
-    // both. The rules of the function's checks hold on any day, so they are held to it too
+    // both. The rules of the function's checks hold on any day, so they are held to it too (how many times something should happen is said of
+    // one scenario, not of days)
     async _cmpHistory(c, mine, edit, attrs, items0) {
       if (!this._cmpHist()) return null;
       c.n = 1;
-      const seen = new Set(), rules = this._checksOf(c.label).flatMap((x) => x.expect.filter((y) => y.k === 'apart')).map(cleanRule).filter((x) => { const k = canon(x); if (!x || seen.has(k)) return false; seen.add(k); return true; });
-      const tz = this._hass.config && this._hass.config.time_zone, now = Date.now(), about = [...new Set(rules.flatMap((x) => [x.id, x.other]))];
+      const rules = this._rulesOf(c.label).filter((x) => x.k !== 'times');
+      const tz = this._hass.config && this._hass.config.time_zone, now = Date.now(), about = [...new Set(rules.flatMap(ruleEnts))];
       const one = { id: 'history', name: '', at: now, start: {}, items: [], steps: [], answers: [], expect: rules };
       const run = await this._checksWith(c.label, [one], null, edit(items0)), items = run.items[0], ed = edit(items), o = await run.of(items);
       const from = cmpStart(now, c.days, this._tuneChangeRows(new Set()).times, tz), more = new Set(about);
@@ -179,13 +180,14 @@ export const comparePart = {
     _cmpAbout(one, r, at, many) {
       const x = r.x, name = `<b>${esc(this._boxName(x.id))}</b>`, st = (k, s) => esc(this._fmtState(k, s).toLowerCase());
       const what = x.k === 'apart' && at && at.at != null ? T('cmp_ab_rule', { name, is: st(x.id, x.is), other: `<b>${esc(this._boxName(x.other))}</b>`, otherIs: st(x.other, x.otherIs), t: `<b>${esc(this._cmpWhen(at.at, one))}</b>`, d: esc(this._cmpFor(at.to - at.at)) })
+        : isRule(x) && at && at.at != null ? T('cmp_ab_broke', { rule: this._ruleText(x), how: `<b>${esc(this._ruleBroke(x, at, one))}</b>` })
         : x.k === 'state' && at ? T('cmp_ab_state', { name, got: at.got == null ? T('cmp_nothing') : st(x.id, at.got), want: st(x.id, x.state) }) : this._expText(x);
       return what + (many ? ` (${esc(one.name)})` : '');
     },
     // one expectation: its outcome, what it is, and when it was broken in which version
     _cmpRowHtml(one, r) {
-      const [word, tone, icon] = OUT[r.outcome], x = r.x, rule = x.k === 'apart';
-      const at = (v) => (v && v.at != null ? T('cmp_from', { t: esc(this._cmpWhen(v.at, one)), d: esc(this._cmpFor(v.to - v.at)) }) : T('cmp_holds'));
+      const [word, tone, icon] = OUT[r.outcome], x = r.x, rule = isRule(x);
+      const at = (v) => (v && v.at != null ? esc(this._ruleBroke(x, v, one)) : T('cmp_holds'));
       const got = (v) => (v && v.got != null ? (x.k === 'state' ? T('cmp_ends', { state: esc(this._fmtState(x.id, v.got)) }) : T('chk_got', { got: esc(v.got) })) : '');
       const unk = one.unknown.slice(0, 3).map((u) => this._boxName(u.id)).join(', ');
       // (can't be told, though what one version did is known: that is said)
@@ -230,7 +232,7 @@ export const comparePart = {
       // (what it is about, said: the first of the worst, when it is, and in which check)
       const wOne = ones.find((x) => x.outcome === worst), wRow = wOne && (wOne.rows.find((r) => r.outcome === worst && r.told && r.told[1] === false) || wOne.rows.find((r) => r.outcome === worst)), wAt = wRow && (worst === 'fixed' ? wRow.saved : wRow.edited);
       // (can't be told, and nothing by name to say: why, as the sandbox says it)
-      const sure = worst === 'cant' && wRow && wRow.x.k === 'apart' && wRow.told && wRow.told[1] === false ? `<p class="cmpvs cmpabout">${T('cmp_cant_but')} ${this._cmpAbout(wOne, wRow, wRow.edited, ones.length > 1)}</p>` : '';
+      const sure = worst === 'cant' && wRow && isRule(wRow.x) && wRow.told && wRow.told[1] === false ? `<p class="cmpvs cmpabout">${T('cmp_cant_but')} ${this._cmpAbout(wOne, wRow, wRow.edited, ones.length > 1)}</p>` : '';
       const why = worst === 'cant' && !wOne.unknown.length && wOne.unsure ? `<p class="cmpvs">${esc(cap(wOne.unsure))}</p>` : '';
       const about = !wRow || worst === 'same' || worst === 'cant' ? '' : `<p class="cmpvs cmpabout">${this._cmpAbout(wOne, wRow, wAt, ones.length > 1)}</p>`;
       const head = worst ? say('v-' + worst, OUT[worst][2], `<b class="cmpw">${OUT[worst][0]()}.</b> ${text[worst]}`, sure + why + about + counts + none) : say('v-diff', diff ? 'mdi:swap-horizontal' : 'mdi:equal', diff ? T('cmp_hs_diff') : T('cmp_hs_same'), none);
@@ -293,10 +295,10 @@ export const comparePart = {
         }).join('');
         return b + (bad || []).filter((x) => x.to >= win.from && x.at <= win.to).map((x) => `<i class="cb-bad" style="left:${pct(Math.max(x.at, win.from)).toFixed(3)}%;width:${(pct(Math.min(x.to, win.to)) - pct(Math.max(x.at, win.from))).toFixed(3)}%"></i>`).join('');
       };
-      const bad = (k, side) => one.rows.filter((r) => r.x.k === 'apart' && r.x.id === k && r[side] && r[side].at != null).map((r) => r[side]);
+      const bad = (k, side) => one.rows.filter((r) => isRule(r.x) && r.x.id === k && r[side] && r[side].at != null).map((r) => r[side]);
       const track = (inner) => `<div class="cmptr">${inner}</div>`, mark = one.first && inWin(one.first.t) ? `<i class="cmpmk" style="left:${pct(one.first.t).toFixed(3)}%"></i>` : '';
       // what else decides it: the other halves of the rules, then what happens in the scenario; the same in both versions
-      const others = [...new Set([...one.rows.filter((r) => r.x.k === 'apart').flatMap((r) => [r.x.id, r.x.other]), ...one.c.steps.filter((s) => s.op === 'set').map((s) => s.id)])].filter((k) => !ids.includes(k) && !k.includes(':')).slice(0, 3);
+      const others = [...new Set([...one.rows.flatMap((r) => ruleEnts(r.x)), ...one.c.steps.filter((s) => s.op === 'set').map((s) => s.id)])].filter((k) => !ids.includes(k) && !k.includes(':')).slice(0, 3);
       const lanes = ids.map((k) => `<div class="cmplg" data-key="l-${esc(k)}"><div class="cmpln">${esc(this._boxName(k))}</div>${['saved', 'edited'].map((v) => `<div class="cmpla la-${v}"><span class="cmplb">${v === 'saved' ? T('cmp_saved') : T('cmp_edited')}</span>${track(mark + bars(k, v, bad(k, v)))}</div>`).join('')}</div>`).join('')
         + others.map((k) => `<div class="cmplg" data-key="l-${esc(k)}"><div class="cmpla la-both"><span class="cmplb cmpln">${esc(this._boxName(k))}</span>${track(mark + bars(k, 'edited'))}</div></div>`).join('');
       const ticks = cmpTicks(win, tz, this._compact ? 4 : 6).map((t) => { const p = tzParts(t, tz), day = long && !p.h && !p.mi; let l = `${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}`; if (day) { try { l = new Intl.DateTimeFormat(this._hass.language || undefined, { weekday: 'short', timeZone: tz || undefined }).format(new Date(t)); } catch (e) { /* the time then */ } } const at = pct(t); return `<span class="${at < 6 ? 'tl' : at > 94 ? 'tr' : ''}" style="left:${at.toFixed(3)}%">${esc(l)}</span>`; }).join('');

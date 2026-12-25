@@ -260,6 +260,9 @@ day after each, and says what looks wrong:
 - loops (something that set off more than the sandbox allows);
 - calls whose effect the sandbox doesn't know.
 
+When the function's saved checks have [rules](rules.md), it then looks for a way to break each one, with several things done one
+after another.
+
 Each finding has **Show**, which replays the try that found it. **Stop** stops early.
 
 **Coverage** runs the function's saved checks (and, ticked, what you did here) and marks what they reach of each

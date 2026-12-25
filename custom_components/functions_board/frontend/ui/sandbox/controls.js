@@ -528,6 +528,7 @@ export const sandboxPartControls = {
         case 'sbx-nact': { const id = q('.sbnact') && q('.sbnact').value; if (!id) return; const [type, key] = this._sbxNotifyEvent(); this._sbxStep({ op: 'event', type, data: { [key]: id } }); break; }
         case 'sbx-ex-stop': this._sbx.exStop = true; break;
         case 'sbx-ex-show': this._sbxExShow(+el.dataset.i); break;
+        case 'sbx-ex-steps': this._sbxExSteps(+el.dataset.i); break;
         case 'sbx-cov-run': this._sbxCovRun(); break;
         case 'sbx-vars-close': this._sbx.selYou = false; this._renderSbx(); break;
         case 'sbx-advby': {

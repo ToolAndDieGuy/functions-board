@@ -66,7 +66,9 @@ open · trigger 1"), with:
 - **Edit {automation}**: open it in Home Assistant's editor;
 - **Replace…**: for something that's broken or gone, replace it everywhere ([Replace](replace.md));
 - **Replay in the sandbox**: for a failing check;
-- **Dismiss**, and in its **More** menu, **Ignore for good**.
+- **Dismiss**, and in its **More** menu, **Ignore for good**;
+- for two automations that may pull one thing two ways, **Look into it** and **It's meant** in place of those
+  ([Conflicts](home-health.md#conflicts)).
 
 ## Dismissing a problem
 

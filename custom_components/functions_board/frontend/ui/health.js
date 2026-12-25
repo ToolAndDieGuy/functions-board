@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -147,7 +147,10 @@ export const healthPart = {
         if (!live()) return;
         if (got && !(got[b.dom] || []).length) blueprints.push(b);
       }
+      if (conflicts.length && !this._sync.aside && this._storeMode === 'shared') await this._ha.quiet(this._sync.asideRead(), 'without it, what is meant is listed with the rest', null);
+      if (!live()) return;
       r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
+      this._hhMeant(r.res);
       // (0.38.0) what is parked and what is kept: the integration's own lists (a section of their own)
       await this._ha.quiet(this._parkedRead(), 'without it the section says it could not be read', null);
       r.res.parked = this._parkedKnown();
@@ -186,6 +189,7 @@ export const healthPart = {
         // (0.37.0) Check every function above; then the sections as tabs, one in sight. Every section is drawn (a tab
         // only shows it), so switching is at once and a count never disagrees with its list.
         r.res.parked = this._parkedKnown() || r.res.parked || null;
+        this._hhMeant(r.res);
         const n = healthCounts(r.res), cur = this._hhTab(n);
         this._hhSum = { at: Date.now(), n, complete: !!r.res.looked.complete, full: true };
         const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title'), park: T('hh_park_title') };
@@ -287,14 +291,23 @@ export const healthPart = {
       return !!(last && last.ha && ver && last.ha !== ver && this._data.functions.some((l) => this._checksOf(l).length));
     },
     // ---- conflicts
+    // those said to be meant, apart (0.39.0): they count nowhere
+    _hhMeant(res) {
+      const all = res.conflicts.concat(res.meant || []), by = (x, y) => (x.entity < y.entity ? -1 : x.entity > y.entity ? 1 : 0);
+      res.meant = all.filter((c) => this._cflMeant(c)).sort(by);
+      res.conflicts = all.filter((c) => !res.meant.includes(c)).sort(by);
+    },
     _hhConflictSec() {
-      const list = this._hh.res.conflicts;
-      const body = `<p class="vnote">${T('hh_conf_note')}</p>` + (list.length ? list.map((c, i) => row({
-        key: 'conf-' + i, cls: 'hhrow', lead: '<ha-icon icon="mdi:call-split"></ha-icon>', title: this._conflictText(c),
-        sub: esc(`${this._nameOf(c.a.who)}: ${this._hhWhere(c.a.who)} · ${this._nameOf(c.b.who)}: ${this._hhWhere(c.b.who)}`),
-        actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(c.a.who) }), data: { key: c.a.who } })],
-        more: this._hhMoreBtn('conf-' + i, [{ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(c.b.who) }), data: { key: c.b.who } }], T('hh_conf_title')),
-      })).join('') : this._hhNone(T('hh_conf_none')));
+      const { conflicts: list, meant = [] } = this._hh.res;
+      // (0.39.0) each can be looked into (does it happen, has it), and said to be meant: those are under a fold
+      const line = (c, i, was) => row({
+        key: 'conf-' + conflictKey(c), cls: 'hhrow', lead: '<ha-icon icon="mdi:call-split"></ha-icon>', title: this._cflTag(c) + ' ' + this._conflictText(c),
+        sub: (was ? `<span class="cflm">${esc(this._cflMeantText(this._cflMeant(c)))}</span> ` : '') + esc(`${this._nameOf(c.a.who)}: ${this._hhWhere(c.a.who)} · ${this._nameOf(c.b.who)}: ${this._hhWhere(c.b.who)}`),
+        actions: this._cflActs(c),
+        more: this._hhMoreBtn((was ? 'meant-' : 'conf-') + i, [c.a.who, c.b.who].map((k) => ({ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })), T('hh_conf_title')),
+      });
+      const body = `<p class="vnote">${T('hh_conf_note')}</p>` + (list.length ? list.map((c, i) => line(c, i)).join('') : this._hhNone(meant.length ? T('hh_conf_only_meant') : T('hh_conf_none')))
+        + (meant.length ? fold({ key: 'meant', title: P('cfl_meant_n', meant.length), body: meant.map((c, i) => line(c, i, true)).join('') }) : '');
       return section({ key: 'conf', title: this._hhHead(T('hh_conf_title'), list.length), body });
     },
     // ---- (0.34.0) what can't work as written
@@ -510,14 +523,9 @@ export const healthPart = {
     async _hhTrueDismiss(key, back) {
       const x = this._hhTrueFind(key);
       if (!x) return;
-      const msg = Object.assign({ type: 'functions_board/template_watch_dismiss', key, client: this._client() }, back ? {} : { level: x.level, sig: x.sig });
-      let got;
-      try { got = await this._ws(msg); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
+      try { await this._sync.asidePut(key, back ? null : { level: x.level, sig: x.sig }); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
       const all = [this._hh && this._hh.res && this._hh.res.truth, this._hhTrueKept].filter((r) => r && !r.off);
-      // (0.37.2) the integration's times are seconds, on its clock: in the browser's milliseconds, as the read does them
-      // (compared with when each was last true, a dismissal in seconds was always before it: none stood)
-      const skew = got && typeof got.now === 'number' ? Date.now() - got.now * 1000 : 0;
-      const dismissed = Object.fromEntries(Object.entries((got && got.dismissed) || {}).map(([k, d]) => [k, Object.assign({}, d, { at: d && d.at ? d.at * 1000 + skew : d && d.at })]));
+      const dismissed = this._sync.aside || {};
       [...new Set(all)].forEach((r) => {
         const every = r.list.concat(r.dismissed).map((y) => Object.assign({}, y));
         Object.assign(r, notTrue(every, dismissed, Date.now(), r.gaps));
@@ -528,7 +536,7 @@ export const healthPart = {
     },
     // (an Undo of Bring back: dismissed again as it was)
     async _hhTrueRedismiss(key, x) {
-      await this._ws({ type: 'functions_board/template_watch_dismiss', key, client: this._client(), level: x.until === 'edited' ? 'month' : 'week', sig: x.sig });
+      await this._sync.asidePut(key, { level: x.until === 'edited' ? 'month' : 'week', sig: x.sig });
       this._hhTrueTheirs();
     },
     _hhTrueDrawn() {

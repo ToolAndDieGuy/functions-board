@@ -66,6 +66,7 @@ export class BoardSync {
     this.parking = {};       // (0.38.0) the integration's parking labels, by id: whose each is
     this.changed = null;     // (0.38.0) when each function last changed (ms), by label; null: nothing keeps it
     this.home = cleanHomeView(null); // (0.38.0) the order this person chose for Home, and their own orders
+    this.aside = null;       // (0.39.0) what people set aside across the home, by key ({ level, sig, at (ms), note }); null: not read
     this.perLayout = false;  // the integration takes one layout per write, with revisions (v0.4)
     this.sepChecks = false;  // saved checks in their own store (0.14.0)
     this.revs = {};
@@ -102,6 +103,15 @@ export class BoardSync {
     this.unmoved = false; this.last.shared = null; this.last.fns = null; this.last.layouts = new Map();
     return true;
   }
+  // ---- what people set aside across the home (0.39.0, setaside.py): a finding that is as it should be, shared by every board
+  // (the integration's times are seconds on its own clock: here they are this browser's milliseconds)
+  _asideIn(r) {
+    const skew = r && typeof r.now === 'number' ? Date.now() - r.now * 1000 : 0;
+    return (this.aside = Object.fromEntries(Object.entries((r && r.items) || {}).map(([k, d]) => [k, Object.assign({}, d, { at: d && d.at ? d.at * 1000 + skew : null })])));
+  }
+  async asideRead() { return this._asideIn(await this.link.ask({ type: 'functions_board/aside' }, { optional: 'an integration from before 0.39.0 (updated, not restarted) keeps no such list', fallback: null })); }
+  // rec: { level, sig, note }, or null to bring it back. Throws when it couldn't be kept
+  async asidePut(key, rec) { return this._asideIn(await this.link.ask(Object.assign({ type: 'functions_board/set_aside', key, client: this.client() }, rec || {}))); }
   // ---- the order this person chose for Home (0.38.0), under a key of its own: the rest of their view is written whole
   // by whichever page they last touched, so an order made on a phone was lost to a computer left open. Here each change
   // is made on what is stored now, one at a time

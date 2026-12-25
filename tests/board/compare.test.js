@@ -51,7 +51,7 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   const line = fbq(page, '.modal .ckrl').last();
   await line.locator('select[data-f="other"]').selectOption(AWAY);
   const sel = await line.locator('select').evaluateAll((l) => l.map((x) => x.value)), secs = await line.locator('input').inputValue();
-  check('0.39.0 a rule starts with two things of the check, on, five seconds allowed, and offers only what has a state', sel.join() === [LIGHT, 'on', AWAY, 'on'].join() && secs === '5', { sel, secs });
+  check('0.39.0 a rule starts with two things of the check, on, five seconds allowed, and offers only what has a state', sel.join() === ['apart', LIGHT, 'on', AWAY, 'on', '1'].join() && secs === '5', { sel, secs });
   await fbq(page, '.modal [data-act="chk-edit-go"]').click();
   await until(async () => /Newly broken/.test((await say(page, '.cmpv')).join()) || null, 8000).catch(() => null); await over(page);
   const broke = { v: (await say(page, '.cmpv'))[0], one: (await say(page, '.cmpone[data-check="trip"]'))[0], order: await say(page, '.cmpone h4') };

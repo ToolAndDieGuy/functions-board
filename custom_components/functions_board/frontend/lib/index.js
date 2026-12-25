@@ -45,6 +45,8 @@ export * from './sandbox/templates.js';
 export * from './sandbox/rules.js';
 export * from './sandbox/checks.js';
 export * from './sandbox/compare.js';
+export * from './sandbox/seek.js';
+export * from './conflict.js';
 export * from './sandbox/replay.js';
 export * from './sandbox/explore.js';
 export * from './sandbox/engine.js';

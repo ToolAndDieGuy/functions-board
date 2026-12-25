@@ -97,12 +97,21 @@ them.
   `ATTR_AT_ONCE` entities a call; `attrSeen`, `findAttrIssues`), never one in `lib/attrs.js` (`COMMON_ATTRS`,
   `DOMAIN_ATTRS`, `UNRECORDED_ATTRS`, generated from Home Assistant's code by `scripts/gen_entity_attrs.py`, `--check`
   weekly), nor an entity with no history, recorded without attributes (`MATCH_ALL`) or in one state all along.
+- **A conflict looked into** (0.39.0, `ui/conflict.js`, part `conflict`; `lib/conflict.js` is the pure part): `_cflLook` asks both at
+  once: `_cflTry` runs the two alone (with the scripts they call) through `sbxSeek`, `_cflPast` reads the logbook for the entity
+  and `conflictSeen` finds the two undoing each other within `CONF_NEAR`. What came of it is kept by the conflict, what it is about
+  (`conflictSig`) and the configs' generation. Problems and Home health draw its buttons with `_cflActs(c)`.
+- **What is set aside across the home** (0.39.0, `setaside.py`, `BoardSync.aside`): the one list of findings a person said are as
+  they should be, by key (`<kind>|<entity>|…`), with a level, the mark (`sig`) of what it was said of, and a note. Templates not true
+  in a while and conflicts that are meant are in it; a new kind is a line in its `KINDS`. It follows a renamed entity and lets go
+  of a removed one. `functions_board/aside` reads it, `functions_board/set_aside` writes it, and every board hears `aside`
+  (`_asideHeard`). A function's own problems are dismissed in its layout, as before.
 - **Templates not true in a while** (0.37.0): `tplwatch.py` (`TemplateWatch`, `.storage/functions_board.tplwatch`
   through `Kept`): it only listens (a template binary sensor turning on, `automation_triggered` whose `source` ends "
   via template"; a look at which there are 10 s after a registry change or an automation reload; one removed from the
   registry is let go at once and one renamed keeps its times, `_on_registry`), keeps `since`, `sensors {first, on}`,
-  `autos {first, fired}` and the shared `dismissed {key: {level, sig, at}}`, writes at most every 30 s, and is in the
-  diagnostics as counts only. `functions_board/template_watch` and `/template_watch_dismiss` (a `tplwatch` notice to
+  `autos {first, fired}` (what is dismissed is in `setaside.py`), writes at most every 30 s, and is in the
+  diagnostics as counts only. `functions_board/template_watch`; dismissed through `/set_aside` (an `aside` notice to
   other boards). `lib/tpltrue.js` is the rule, pure: `notTrueLevel` (existed for the window; watched for it, or for a
   week the recorder has rows), `notTrue(items, dismissed, now)` (a week's dismissal stands until a month, a month's
   until `sig` changes), `templateTriggers`, `lastOnFrom`, `tplSig`. `ui/health.js` `_hhTrueRead(logic, live)` gathers

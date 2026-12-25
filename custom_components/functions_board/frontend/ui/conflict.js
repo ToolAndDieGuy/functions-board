@@ -1,0 +1,161 @@
+import { analyze, btn, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictRecorded, conflictSeen, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxDoStep, sbxSeek, sbxSeekOf, section, T, tag, unhtml } from '../lib/index.js';
+
+const DAYS = 10;
+
+export const conflictPart = {
+    /* ======================================================================================================
+       part: conflict: a conflict looked into. Reading the configs says only that two automations could pull one thing two ways
+       (lib/health.js, listed by Problems and Home health); this says how sure that is: whether it can be made to happen in
+       the sandbox (a search from the home as it is now, lib/sandbox/seek.js) and whether the logbook has it happening here. And
+       a person can say it is meant, which every board then goes by
+       (lib/boardsync.js: aside). It reads and simulates only. Owns _cfl, _cflAll,
+       _cflGot, _cflAsked (PARTS):
+         _cfl     the dialog open: { c }
+         _cflAll  every conflict drawn somewhere, by its key, for its buttons
+         _cflGot  what a look came to, by key and what it is about: { busy, hit, tried, off, cant, seen, unread, days }
+         _cflAsked what is meant has been asked for
+       ====================================================================================================== */
+    plug() {
+      const of = (el) => this._cflAll.get(el.dataset.k);
+      return {
+        state: () => { this._cfl = null; this._cflAll = new Map(); this._cflGot = new Map(); this._cflAsked = false; },
+        actions: {
+          'cfl-open': (el) => { const c = of(el); if (c) this._cflOpen(c); },
+          'cfl-meant': (el) => { const c = of(el); if (c) { const n = this._cflOn() && this._$.modal.querySelector('input[name="cflnote"]'); this._ha.quiet(this._cflSay(c, true, n ? n.value : ''), 'it says so if it can\'t', null); } },
+          'cfl-back': (el) => { const c = of(el); if (c) this._ha.quiet(this._cflSay(c, false), 'it says so if it can\'t', null); },
+          'cfl-show': () => { this._ha.quiet(this._cflShow(), 'the sandbox says what it couldn\'t do', null); },
+        },
+      };
+    },
+    _cflNote(c) { const k = conflictKey(c); this._cflAll.set(k, c); return k; },
+    // what was said of it, or null. (Not read yet: asked for, and what shows it is told)
+    _cflMeant(c) {
+      if (!this._sync.aside && !this._cflAsked) {
+        this._cflAsked = true;
+        if (this._storeMode === 'shared') this._ha.quiet(this._sync.asideRead().then(() => this._asideHeard()), 'until it is read, what is meant shows like any other', null);
+      }
+      return conflictMeant(c, this._sync.aside);
+    },
+    _cflMeantText(r) { return (r.at ? T('cfl_meant_since', { d: new Date(r.at).toLocaleDateString(this._hass.language || undefined, { dateStyle: 'medium' }) }) : T('cfl_meant_w')) + (r.note ? `: ${r.note}` : ''); },
+    // something set aside, or brought back: everything that lists such things
+    _asideHeard() {
+      const label = this._data && this._data.ui.current;
+      if (this._model && label) this._applyCheckProblems(label);
+      this._hhTrueTheirs();
+      if (this._page && this._page.page === 'health') this._hhDraw();
+      this._cflDraw();
+    },
+    // its buttons in a list: look into it, and (listed) it is meant or (set aside) take that back
+    _cflActs(c) {
+      const k = this._cflNote(c), what = unhtml(this._conflictText(c)), has = this._storeMode === 'shared';
+      const second = !has ? [] : this._cflMeant(c) ? [btn({ kind: 'text', act: 'cfl-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k }, label: T('cfl_back_a', { what }) })]
+        : [btn({ kind: 'text', act: 'cfl-meant', icon: 'mdi:check-decagram-outline', text: T('cfl_meant'), data: { k }, title: T('cfl_meant_t'), label: T('cfl_meant_a', { what }) })];
+      return [btn({ kind: 'text', act: 'cfl-open', icon: 'mdi:magnify-expand', text: T('cfl_look'), data: { k }, label: T('cfl_look_a', { what }) }), ...second];
+    },
+    // how sure it is, once looked into
+    _cflTag(c) { const r = this._cflRes(c); return r && !r.busy ? this._cflLevel(r) : ''; },
+    _cflLevel(r) { const l = conflictLevel(r); return l === 'seen' ? tag(T('cfl_l_seen'), 'red') : l === 'sandbox' ? tag(T('cfl_l_sandbox'), 'amber') : tag(T('cfl_l_maybe'), 'neutral'); },
+    _cflRes(c) { return this._cflGot.get(conflictKey(c) + conflictSig(c) + (this._cfgGen || 0)) || null; },
+    async _cflSay(c, on, note = '') {
+      const nm = this._nameOf(c.entity);
+      try { await this._sync.asidePut(conflictKey(c), on ? { level: 'meant', sig: conflictSig(c), note } : null); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
+      this._asideHeard();
+      this._toast(on ? T('cfl_meant_done', { name: nm }) : T('cfl_back_done', { name: nm }), [{ text: T('undo'), fn: () => { this._ha.quiet(this._cflSay(c, !on, note), 'it says so if it can\'t', null); } }]);
+    },
+
+    /* ---------- looking */
+    // both looks, at once; kept until a config changes. again: () whenever one has something to show
+    async _cflLook(c, again = () => {}) {
+      const k = conflictKey(c) + conflictSig(c) + (this._cfgGen || 0), have = this._cflGot.get(k);
+      if (have) return have.p;
+      const r = { busy: 2, days: DAYS };
+      this._cflGot.set(k, r);
+      const one = (p, fail) => p.catch((e) => { r[fail] = errText(e); }).then(() => { r.busy--; again(); });
+      r.p = Promise.all([one(this._cflTry(c, r), 'cant'), one(this._cflPast(c, r), 'unread')]).then(() => r);
+      return r.p;
+    },
+    // the two of them alone (with the scripts they call), from the home as it is now, both turned on
+    async _cflTry(c, r) {
+      const ids = [c.a.who, c.b.who], known = (x) => this._known(x);
+      for (let i = 0; i < ids.length && i < 30; i++) {
+        const cfg = await this._fetchConfig(ids[i]);
+        if (cfg) analyze(cfg, ids[i].startsWith('script.'), known).refs.forEach((x) => { if (x.role !== 'trigger' && /^script\./.test(x.ref) && this._hass.states[x.ref] && !ids.includes(x.ref)) ids.push(x.ref); });
+      }
+      const run = await this._checksWith(null, [{ items: ids, start: {}, expect: [{ id: c.entity }] }]), items = run.items[0], cfgs = items.map((x) => x.cfg), o = await run.of(items);
+      r.off = [c.a.who, c.b.who].filter((k) => (this._hass.states[k] || {}).state === 'off');
+      const states = Object.assign({}, o.states);
+      r.off.forEach((k) => { states[k] = Object.assign({}, states[k], { state: 'on' }); });
+      const now = Date.now(), mk = () => new Sandbox(Object.assign({}, o, { states, now, onLog: null, onPause: null, ask: () => Promise.resolve(false) }));
+      const got = await sbxSeek(mk, conflictGoal(c), Object.assign({ max: 400, budget: 5000, breathe: () => this._clock.sleep(0) }, sbxSeekOf(cfgs, o.tz)));
+      r.tried = got.tried;
+      if (got.found) { r.hit = got.found.hit; r.steps = got.found.steps; r.extra = items; }
+    },
+    async _cflPast(c, r) {
+      if (!conflictRecorded(c)) { r.nohist = true; return; }
+      const to = Date.now(), rows = await this._ws({ type: 'logbook/get_events', start_time: new Date(to - DAYS * 864e5).toISOString(), end_time: new Date(to).toISOString(), entity_ids: [c.entity] });
+      r.rows = (rows || []).length;
+      r.seen = conflictSeen(c, rows);
+    },
+
+    /* ---------- the dialog */
+    _cflOpen(c) {
+      this._cflNote(c);
+      this._cfl = { c };
+      this._cflDraw(true);
+      const x = this._$.modal.querySelector('[data-act="modal-cancel"]'); if (x) x.focus();
+      this._ha.quiet(this._cflLook(c, () => this._cflDraw()), 'the dialog says what couldn\'t be looked at', null);
+    },
+    _cflOn() { return !!this._cfl && !this._$.modal.hidden && !!this._$.modal.querySelector('.cfldlg'); },
+    _cflDraw(first) {
+      if (!first && !this._cflOn()) return;
+      const c = this._cfl.c, k = conflictKey(c), r = this._cflRes(c) || { busy: 2, days: DAYS }, meant = this._cflMeant(c), m = this._$.modal;
+      const nm = (x) => esc(this._boxName(x)), does = (x) => (c.how === 'values' ? T('conf_sets', { v: esc(this._fmtState(c.entity, x.value)) }) : esc(this._svcWord(x.svc))), of = (who) => (who === c.a.who ? c.a : c.b), gap = (ms) => esc(this._cmpFor(ms));
+      const when = (t) => esc(new Date(t).toLocaleString(this._hass.language || undefined, { dateStyle: 'medium', timeStyle: 'short' }));
+      const icon = (i, cls = '') => `<ha-icon icon="${i}" class="${cls}" aria-hidden="true"></ha-icon>`, wait = icon('mdi:progress-clock', 'muted');
+      const pair = (x, y) => { const v = [nm(x.who), does(of(x.who)), nm(y.who), does(of(y.who))]; return y.t - x.t >= 1000 ? T('cfl_pair', { a: v[0], da: v[1], b: v[2], db: v[3], gap: gap(y.t - x.t) }) : T('cfl_pair_0', { a: v[0], da: v[1], b: v[2], db: v[3] }); };
+      const trying = r.tried == null && !r.cant, looking = !r.seen && !r.unread && !r.nohist;
+      const sand = trying ? { lead: wait, title: T('cfl_s_run') }
+        : r.cant ? { lead: icon('mdi:help-circle-outline'), title: T('cfl_s_cant'), sub: esc(r.cant) }
+          : r.hit ? { lead: icon('mdi:flask'), title: T('cfl_s_hit'), sub: `<span class="cflsteps">${r.steps.filter((s, i, all) => s.op !== 'advance' || i < all.length - 1).map((s) => this._chkStepText(s)).join(' → ')}</span><span>${pair(r.hit.first, r.hit.then)} ${r.hit.left != null ? T('cfl_left', { name: nm(c.entity), state: esc(this._fmtState(c.entity, r.hit.left).toLowerCase()) }) : ''}</span>`, actions: this._cflWhere() ? [btn({ act: 'cfl-show', icon: 'mdi:flask-outline', text: T('cfl_show') })] : [] }
+            : { lead: icon('mdi:flask-empty-outline'), title: T('cfl_s_none'), sub: P('cfl_s_none_n', r.tried) };
+      if (sand.sub && !trying && r.off && r.off.length) sand.sub += ` <span>${T('cfl_s_off', { name: r.off.map(nm).join(', ') })}</span>`;
+      const last = r.seen && r.seen[0], state = (x) => T('cfl_to', { name: nm(x.who), state: esc(this._fmtState(c.entity, x.state)) });
+      const past = looking ? { lead: wait, title: T('cfl_h_run') }
+        : r.unread ? { lead: icon('mdi:help-circle-outline'), title: T('cfl_h_unread'), sub: esc(r.unread) }
+          : r.nohist ? { lead: icon('mdi:help-circle-outline'), title: T('cfl_h_cant'), sub: T('cfl_h_cant_t') }
+            : last ? { lead: icon('mdi:history'), title: P('cfl_h_seen', r.seen.length, { d: r.days }), sub: T('cfl_h_last', { t: when(last.t), a: state(last.first), b: state(last.then), gap: gap(Math.max(1000, last.gap)) }) }
+              : { lead: icon('mdi:history'), title: T('cfl_h_none', { d: r.days }), sub: r.rows ? P('cfl_h_none_n', r.rows, { name: nm(c.entity) }) : T('cfl_h_none_0', { name: nm(c.entity) }) };
+      const level = conflictLevel(r), done = !trying && !looking;
+      const say = `<p class="cflsay" role="status">${done || level !== 'maybe' ? this._cflLevel(r) + ' ' + (level === 'seen' ? T('cfl_v_seen') : level === 'sandbox' ? T('cfl_v_sandbox') : T('cfl_v_maybe')) : T('cfl_v_run')}</p>`;
+      const auto = (x) => row({ key: 'au-' + x.who, title: `<b title="${esc(x.who)}">${nm(x.who)}</b>`, sub: does(x), actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { key: x.who }, label: T('prob_edit', { name: this._boxName(x.who) }) })] });
+      this._put(m, dialog({ help: 'home-health#conflicts', cls: 'cfldlg', icon: 'mdi:call-split', title: T('cfl_title', { name: nm(c.entity) }), wide: true,
+        body: say
+          + section({ key: 'why', title: T('cfl_h_why'), body: row({ key: 'sh', lead: icon('mdi:source-branch'), title: T('cfl_shared'), sub: T('cfl_shared_t', { cause: esc(this._causeText(c.cause, c.to)) }) }) + row(Object.assign({ key: 'sa' }, sand)) + row(Object.assign({ key: 'hi' }, past)) })
+          + section({ key: 'two', title: T('cfl_h_two', { name: nm(c.entity) }), body: auto(c.a) + auto(c.b) })
+          + (this._storeMode !== 'shared' ? '' : section({ key: 'meant', title: T('cfl_h_meant'), body: meant ? `<p>${icon('mdi:check-decagram')} ${esc(this._cflMeantText(meant))}</p>${btn({ act: 'cfl-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k } })}`
+            : `<p class="muted">${T('cfl_meant_lead')}</p>${field({ label: T('cfl_note'), control: '<input name="cflnote" maxlength="200" autocomplete="off">' })}${btn({ act: 'cfl-meant', icon: 'mdi:check-decagram-outline', text: T('cfl_meant_btn'), data: { k } })}` })),
+        foot: dialogFoot({ cancel: 'close' }) }));
+      m.hidden = false;
+    },
+    // a function one of the two is in, to show it there: the open one first
+    _cflWhere() {
+      const c = this._cfl && this._cfl.c, fset = new Set(this._data.functions), cur = this._data.ui.current;
+      if (!c) return null;
+      const fns = [c.a.who, c.b.who].flatMap((k) => ((this._entMap.get(k) || {}).labels || []).filter((l) => fset.has(l)));
+      return fns.includes(cur) && !this._page ? cur : fns[0] || null;
+    },
+    // the scenario found, played on the board
+    async _cflShow() {
+      const c = this._cfl && this._cfl.c, r = c && this._cflRes(c), label = this._cflWhere();
+      if (!r || !r.steps || !label) return;
+      this._closeModal();
+      if (this._page || !this._model || this._model.label !== label) await this._open(label);
+      if (!this._model || this._model.label !== label) return;
+      if (this._sbxOn()) this._closeDrawer();
+      const on = r.off.map((k) => ({ id: k, state: Object.assign({}, this._hass.states[k], { state: 'on' }) }));
+      await this._openSandbox({ extra: r.extra.map((x) => Object.assign({}, x, on.find((y) => y.id === x.id) || {})) });
+      const g = this._sbx;
+      if (!g || !this._sbxOn()) return;
+      await this._sbxDo(async (e) => { for (const s of r.steps) { this._sbxRec(s); await sbxDoStep(e, s); } });
+    },
+};

@@ -1,26 +1,54 @@
-// The sandbox: a rule a saved check holds its run to, all the way through and not only at its end: one thing must not be so
-// while another is, for longer than a while. An expectation of a check like the others (checks.js runs it):
-//   { k: 'apart', id, is, other, otherIs, secs }   "Den light must not be on while Vacation is on, for longer than 5 s"
-//  - Broken from the moment the two came together, once that has lasted longer than secs: exactly secs is allowed.
-//  - Each time together is by itself: short ones aren't added up.
-//  - With 0, any time together breaks it, one that begins and ends in the same moment too.
-//  - One still going on at the end counts for as long as it has lasted.
+// The sandbox: the rules a saved check holds its run to, all the way through and not only at its end. Each is an expectation
+// of a check like the others (checks.js runs it), of a kind (k):
+//   apart   { id, is, other, otherIs, secs }  id must not be `is` while other is `otherIs`, for longer than secs
+//   atmost  { id, is, secs }                  id must not be `is` for longer than secs at a time
+//   within  { id, is, other, otherIs, secs }  each time other becomes `otherIs`, id must be `is` within secs
+//   times   { id, is, how, n }                id must become `is` (an automation or a script: run; notify.x: be sent) exactly
+//                                             (how: eq), at most (most) or at least (least) n times
+//   hold    { id, other, otherIs }            nothing here may change id while other is `otherIs`; a person may
+//  - A stretch counts from when it began, once it has lasted longer than secs: exactly secs is allowed. Each is by itself:
+//    short ones aren't added up. With 0, any breaks it, one that begins and ends in the same moment too. One still going
+//    on at the end counts for as long as it has lasted.
 //  - A state that isn't known (not recorded, unknown, unavailable) could have been the one: where that would break the rule
-//    it can't be told, never a pass.
+//    it can't be told, never a pass. Nor can a time that isn't up when the run ends.
 import { EXACT_RE } from '../constants.js';
 import { FIXED_STATES } from '../states.js';
 
 export const RULE_SECS = 5;
 const RULE_MAX = 31 * 86400;
 const known = (s) => s != null && s !== 'unknown' && s !== 'unavailable';
+// each kind: the parts it has (other: a second entity and its state) and what a new one starts with
+export const RULE_KINDS = {
+  apart: { parts: ['id', 'is', 'other', 'otherIs', 'secs'], secs: RULE_SECS },
+  atmost: { parts: ['id', 'is', 'secs'], secs: 3600 },
+  within: { parts: ['id', 'is', 'other', 'otherIs', 'secs'], secs: 10 },
+  times: { parts: ['id', 'is', 'how', 'n'], n: 1 },
+  hold: { parts: ['id', 'other', 'otherIs'] },
+};
+export const isRule = (x) => !!(x && Object.prototype.hasOwnProperty.call(RULE_KINDS, x.k));
+// what a `times` rule counts, by what it is about
+export const ruleCounts = (id) => (/^(automation|script)\./.test(id) ? 'run' : /^notify\./.test(id) ? 'sent' : 'state');
+// the entities whose states a rule goes by (a run or a message has none)
+export const ruleEnts = (x) => (isRule(x) ? [...(x.k === 'times' && ruleCounts(x.id) !== 'state' ? [] : [x.id]), ...(x.other ? [x.other] : [])] : []);
 
 // a rule as it is kept, or null for what isn't one
 export function cleanRule(x) {
-  if (!x || x.k !== 'apart') return null;
+  if (!isRule(x)) return null;
+  const has = (p) => RULE_KINDS[x.k].parts.includes(p), out = { k: x.k };
   const id = (v) => typeof v === 'string' && v.length < 300 && EXACT_RE.test(v), st = (v) => (v == null ? 'on' : String(v));
-  const is = st(x.is), otherIs = st(x.otherIs), secs = x.secs == null ? RULE_SECS : +x.secs;
-  if (!id(x.id) || !id(x.other) || x.id === x.other || !is || !otherIs || is.length > 255 || otherIs.length > 255 || !Number.isFinite(secs) || secs < 0) return null;
-  return { k: 'apart', id: x.id, is, other: x.other, otherIs, secs: Math.min(RULE_MAX, Math.round(secs)) };
+  const num = (v, dflt, max) => { const n = v == null ? dflt : +v; return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n)) : null; };
+  if (!id(x.id) || (has('other') && (!id(x.other) || x.id === x.other))) return null;
+  for (const p of RULE_KINDS[x.k].parts) {
+    if (p === 'id' || p === 'other') out[p] = x[p];
+    else if (p === 'is' || p === 'otherIs') {
+      if (p === 'is' && x.k === 'times' && ruleCounts(x.id) !== 'state') continue;
+      const v = st(x[p]);
+      if (!v || v.length > 255) return null;
+      out[p] = v;
+    } else if (p === 'how') out.how = ['eq', 'most', 'least'].includes(x.how) ? x.how : 'eq';
+    else { const v = p === 'n' ? num(x.n, 1, 10000) : num(x.secs, RULE_KINDS[x.k].secs, RULE_MAX); if (v == null) return null; out[p] = v; }
+  }
+  return out;
 }
 
 // what an entity did in a run, as [{ t, s, lid }]: what it was at the start (null: not known), then each change of its state.
@@ -31,39 +59,98 @@ export function stateLane(log, id, at, first) {
   return out;
 }
 
-// the stretches where both are so, over two lanes read in the order of the log: [{ from, to, sure }]. sure: known all through
-// (two that touch, one sure and one not, are both given: the longer one that may have been is a stretch of its own)
-function stretches(a, b, is, otherIs, end) {
-  const evs = [...a.slice(1).map((x) => [x, 0]), ...b.slice(1).map((x) => [x, 1])].sort((x, y) => x[0].t - y[0].t || x[0].lid - y[0].lid);
-  const now = [a[0].s, b[0].s], want = [is, otherIs], sure = [], may = [];
+// the stretches where every lane is as wanted, read in the order of the log: { sure, may: [{ from, to }] }. sure: known all
+// through (two that touch, one sure and one not, are both given: the longer one that may have been is a stretch of its own)
+function stretches(lanes, want, end) {
+  const evs = lanes.flatMap((l, i) => l.slice(1).map((x) => [x, i])).sort((x, y) => x[0].t - y[0].t || x[0].lid - y[0].lid);
+  const now = lanes.map((l) => l[0].s), sure = [], may = [];
   let s0 = null, m0 = null;
   const look = (t) => {
     const yes = now.every((s, i) => s === want[i]), could = now.every((s, i) => s === want[i] || !known(s));
     if (yes && s0 == null) s0 = t; else if (!yes && s0 != null) { sure.push({ from: s0, to: t }); s0 = null; }
     if (could && m0 == null) m0 = t; else if (!could && m0 != null) { may.push({ from: m0, to: t }); m0 = null; }
   };
-  look(a[0].t);
+  look(lanes[0][0].t);
   evs.forEach(([x, i]) => { now[i] = x.s; look(x.t); });
   if (s0 != null) sure.push({ from: s0, to: end });
   if (m0 != null) may.push({ from: m0, to: end });
   return { sure, may };
 }
-
-// a rule over a run. laneOf(id) → its lane; end: when the run was over. Returns { ok, at, to: the first time it was broken;
-// n: how many times; unsure: [{ id, from, until }] what isn't known and could have broken it, from and until when (until null:
-// to the end) }
-export function runRule(x, laneOf, end) {
-  const a = laneOf(x.id), b = laneOf(x.other), long = (s) => s.to - s.from > x.secs * 1000 || x.secs === 0;
-  const { sure, may } = stretches(a, b, x.is, x.otherIs, end), bad = sure.filter(long);
-  if (bad.length) return { ok: false, at: bad[0].from, to: bad[0].to, n: bad.length, unsure: [] };
-  const maybe = may.filter(long), unsure = [];
-  [[x.id, a], [x.other, b]].forEach(([id, lane]) => {
-    const over = (s, j, m) => { const e = lane[j + 1] ? lane[j + 1].t : end; return (s.t < m.to && e > m.from) || (m.from === m.to && s.t <= m.from && e >= m.from); };
-    const i = lane.findIndex((s, j) => !known(s.s) && maybe.some((m) => over(s, j, m)));
-    if (i >= 0) unsure.push({ id, from: lane[i].t, until: (lane.slice(i).find((s) => known(s.s)) || { t: null }).t });
-  });
-  return { ok: !maybe.length, at: null, to: null, n: 0, unsure };
+// what wasn't known of these entities in a stretch: [{ id, from, until }] (until null: to the end)
+function unknownIn(ids, lanes, m, end) {
+  return ids.map((id, n) => {
+    const lane = lanes[n], over = (s, j) => { const e = lane[j + 1] ? lane[j + 1].t : end; return (s.t < m.to && e > m.from) || (m.from === m.to && s.t <= m.from && e >= m.from); };
+    const i = lane.findIndex((s, j) => !known(s.s) && over(s, j));
+    return i < 0 ? null : { id, from: lane[i].t, until: (lane.slice(i).find((s) => known(s.s)) || { t: null }).t };
+  }).filter(Boolean);
 }
+const firstOf = (list) => { const seen = new Set(); return list.filter((u) => !seen.has(u.id) && seen.add(u.id)); };
+const HOLDS = { ok: true, at: null, to: null, n: 0, unsure: [] };
+
+const KINDS = {
+  long(x, ids, want, laneOf, end) {
+    const lanes = ids.map(laneOf), over = (s) => s.to - s.from > x.secs * 1000 || x.secs === 0;
+    const { sure, may } = stretches(lanes, want, end), bad = sure.filter(over);
+    if (bad.length) return { ok: false, at: bad[0].from, to: bad[0].to, n: bad.length, unsure: [] };
+    const maybe = may.filter(over);
+    return Object.assign({}, HOLDS, { ok: !maybe.length, unsure: firstOf(maybe.flatMap((m) => unknownIn(ids, lanes, m, end))) });
+  },
+  apart: (x, laneOf, end) => KINDS.long(x, [x.id, x.other], [x.is, x.otherIs], laneOf, end),
+  atmost: (x, laneOf, end) => KINDS.long(x, [x.id], [x.is], laneOf, end),
+  // (being so already as the other one comes counts, and so does being so for a moment only: it answered)
+  within(x, laneOf, end) {
+    const a = laneOf(x.id), b = laneOf(x.other), bad = [], unsure = [];
+    b.forEach((e, i) => {
+      if (!i || e.s !== x.otherIs) return;
+      const till = e.t + x.secs * 1000, was = a.filter((s) => s.t < e.t || (s.t === e.t && (s.lid == null || s.lid < e.lid))).pop() || a[0], after = a.slice(a.indexOf(was) + 1);
+      if (was.s === x.is || after.some((s) => s.s === x.is && s.t <= till)) return;
+      const blind = [was, ...after.filter((s) => s.t <= till)].some((s) => !known(s.s));
+      if (blind) unsure.push(...unknownIn([x.id], [a], { from: e.t, to: Math.min(till, end) }, end));
+      else if (end < till) unsure.push({ id: x.id, from: e.t, until: null, short: true });
+      else if (!known(b[i - 1].s)) unsure.push({ id: x.other, from: b[i - 1].t, until: e.t });
+      else { const came = after.find((s) => s.s === x.is); bad.push({ at: e.t, to: came ? came.t : end, never: !came }); }
+    });
+    if (bad.length) return { ok: false, at: bad[0].at, to: bad[0].to, never: bad[0].never, n: bad.length, unsure: [] };
+    return Object.assign({}, HOLDS, { ok: !unsure.length, unsure: firstOf(unsure) });
+  },
+  times(x, laneOf, end, log) {
+    const what = ruleCounts(x.id);
+    let hits, may = [];
+    // (a run its conditions stopped, or that its mode didn't let start, did nothing. One still going has begun)
+    if (what === 'run') {
+      const over = log.filter((e) => e.kind === 'run' && e.key === x.id && !['stopped', 'cancelled'].includes(e.outcome));
+      hits = over.map((e) => ({ t: e.t }));
+    } else if (what === 'sent') hits = log.filter((e) => e.kind === 'call' && (e.svc === x.id || (e.ents || []).includes(x.id))).map((e) => ({ t: e.t }));
+    else {
+      const lane = laneOf(x.id), into = lane.map((s, i) => ({ t: s.t, i, s: s.s })).filter((s) => s.i && s.s === x.is);
+      hits = into.filter((s) => known(lane[s.i - 1].s));
+      may = into.filter((s) => !known(lane[s.i - 1].s)).map((s) => ({ id: x.id, from: lane[s.i - 1].t, until: s.t }));
+      lane.forEach((s, i) => { if (!known(s.s) && !(lane[i + 1] && lane[i + 1].s === x.is)) may.push({ id: x.id, from: s.t, until: lane[i + 1] ? lane[i + 1].t : null }); });
+    }
+    const n = hits.length, most = x.how !== 'least' ? x.n : Infinity, least = x.how !== 'most' ? x.n : 0;
+    if (n > most) return { ok: false, at: hits[most].t, to: hits[most].t, n: 1, count: n, unsure: [] };
+    if (n < least && !may.length) return { ok: false, at: end, to: end, n: 1, count: n, few: true, unsure: [] };
+    const could = may.length && (n < least || n + may.length > most);
+    return Object.assign({}, HOLDS, { ok: !could, count: n, unsure: could ? firstOf(may) : [] });
+  },
+  // (what the scenario sets is a person's doing, or something outside)
+  hold(x, laneOf, end, log) {
+    const b = laneOf(x.other), at = (e) => b.filter((s) => s.lid == null || s.lid < e.id).pop() || b[0], hits = [], unsure = [];
+    log.forEach((e) => {
+      if (e.kind !== 'state' || e.key !== x.id || e.by === 'you' || String(e.from) === String(e.to)) return;
+      const s = at(e);
+      if (s.s === x.otherIs) hits.push({ t: e.t, to: e.to, lid: e.id });
+      else if (!known(s.s)) unsure.push({ id: x.other, from: s.t, until: (b.slice(b.indexOf(s)).find((y) => known(y.s)) || { t: null }).t });
+    });
+    if (hits.length) return { ok: false, at: hits[0].t, to: hits[0].t, n: hits.length, became: String(hits[0].to), lid: hits[0].lid, unsure: [] };
+    return Object.assign({}, HOLDS, { ok: !unsure.length, unsure: firstOf(unsure) });
+  },
+};
+// a rule over a run. laneOf(id) → its lane; end: when the run was over; log: its log. Returns { ok, at, to: the first time it
+// was broken; n: how many times; unsure: [{ id, from, until, short }] what isn't known and could have broken it, from and until
+// when (until null: to the end; short: the run ended before the time was up) }; and what its kind has to say of it: count
+// and few (times), never (within), became (hold)
+export const runRule = (x, laneOf, end, log = []) => KINDS[x.k](x, laneOf, end, log);
 
 // the states a rule can name for an entity, the likeliest first: what Home Assistant holds it to, else those given (what it
 // was, what the steps set)

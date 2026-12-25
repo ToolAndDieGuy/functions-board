@@ -10,9 +10,16 @@
   long things are on, before and after; and each thing's day as bars, side by side. The days are the function's saved checks,
   or what Home Assistant recorded since yesterday or in the last 3 or 7 days. Change the value again right there and the
   answer follows. Nothing is written. See [Compare a change before you save it](docs/compare.md).
-- **Rules in saved checks.** A check can hold its run to a rule all the way through, not only to how it ends: *Den light must
-  not be on while Vacation is on, for longer than 5 seconds.* Any states can be named, and the seconds are yours to set. Add
-  one from Compare or from a check's ⋯ menu. See [Rules](docs/compare.md#rules).
+- **Rules in saved checks.** A check can hold its run to a rule all the way through, not only to how it ends: two things never
+  together (*Den light must not be on while Vacation is on, for longer than 5 seconds*), something not on for too long, something
+  done in time after something else, how many times something happens, or something left alone while an override is on. Add one
+  from Compare or from a check's ⋯ menu. See [Rules](docs/rules.md).
+- **Explore looks for a way to break your rules.** It tries several things one after another, with the waits your automations
+  use, and shows the fewest steps that break a rule. Play it on the board, or keep it as a check.
+- **Look into a conflict.** Two automations that start from the same thing and pull one device two ways may never do it
+  together. **Look into it**, in Problems and Home health, says whether the sandbox can make it happen and whether your home's
+  logbook has it happening, and what it takes. When it's on purpose, **It's meant** takes it off the list on every board, until
+  what either automation does there changes. See [Conflicts](docs/home-health.md#conflicts).
 
 ### Fixed
 
