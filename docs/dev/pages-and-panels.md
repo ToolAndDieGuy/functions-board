@@ -14,8 +14,9 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   `_pageDraw(name)`/`_pageTitle(name)` are the tables a new page joins. The panel opened at its own address shows Home
   and reads no function until one is opened; with no functions there is no Home (the welcome). Home's cards:
   `_homeCard`, one tag (`homeTag`: problem, check, paused) and the order (`homeOrder`, the person's choice since
-  0.38.0: see Home's order). The left column (`ui/list.js`) is navigation: `.lnav` (Home, Sort into functions and the
-  tools), the functions, `.lfoot` (Help). A card says **Paused** only while the function has a hold (`_pauseOf`, the
+  0.38.0: see Home's order). The left column (`ui/list.js`) is navigation: `.lnav` (Home, Map, Sort into functions,
+  Home health, and since 0.39.0 **Tools**, a fold over the rest: `_navTools`, `ui.navMore`; a tool's page showing keeps its button), the
+  functions, `.lfoot` (Help). A card says **Paused** only while the function has a hold (`_pauseOf`, the
   integration's word); automations off for any other reason are a gray count (`homeOff`, `offWords`: "3 of 10
   automations off", tag `off`, which moves no card), said beside the function's name on its board too (`ui/onoff.js`'s
   `_offState`, `_offChip`, `_renderOff` from `_renderPause`; `off-list` lists which, `off-pick` goes to one; not in a
@@ -105,6 +106,17 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   whose list; `at` from `tlStep` in time order, so back is towards what came first) and `_tlGo(which, dir)` hands the
   step to its list and keeps the focus on the bar. `_fitLitbar` hides the bar that names what's lit (`.covered`) while
   a drawer leaves no board to see.
+- **Find or do anything** (0.39.0; `lib/palette.js`, `ui/palette.js`, part `palette`, owns `_pal`): the one search, in place of the
+  column's own. Opened by the column's field, `.palb` (where the column is away) or `/` (`_hotkey`; Ctrl+K is Home Assistant's own
+  quick search and stays its). `palFind` orders the rows; `_palFns`, `_palActs`, `_palPages`, `_palThings` make them. An action is never
+  written again here: a row names a button's `data-act` and `_doAct` (core) sends it through `_onClick`, on the toolbar's own button
+  where that is in sight, so a menu opens there and Pause asks there. In a version's view only `VER_OK_ACTS` are listed. A new toolbar
+  button or page belongs in `_palActs` or `_navTools`.
+- **The panel's edge** (0.39.0, `ui/inspector.js`): `.shgrip` is one grip with two shapes: a phone's sheet's, and beside the board
+  (`.side`) the drawer's left edge. Its width is `--fb-dw` on `.stage` (the defaults in `styles.js`; `_inspWidth` sets it for a width
+  the person chose, `ui.pw` by `_sideKind()`, or the whole width, `_insp.full`), so the drawer and the grip always agree.
+- **Compact rows** (0.39.0): `ui.tight` → `.board.tight`, which only redefines the scale's tokens for the list, the panel, pages and
+  dialogs. The world isn't in it: boxes keep the geometry the layout tests hold.
 - **Edits and checks in History** (0.39.0; `fnlog.py`, `lib/fnlog.js`, `ui/fnlog.js`, part `fnlog`, owns `_fl`). `FunctionLog` keeps, per
   function, what was changed and what its checks said: `log` (days, each label's marks and last print) and `log.<hash>` (a label's rows
   and the pieces before and after). It hears nothing of its own: `Hub` (`entities.py`) hands it what a change is seen by (`look`, with the

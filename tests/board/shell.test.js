@@ -1,7 +1,7 @@
 // The board as a whole: starting, saving, staying in step with other boards, focus, pages, the toolbar, phones, themes, languages.
 const path = require('path');
 const { test } = require('./fixtures');
-const { BASE, ws, svc, fbq, until, suite, openFn, sleep } = require('./helpers');
+const { BASE, ws, svc, fbq, until, suite, openFn, sleep, toTool } = require('./helpers');
 const { answer } = require('./answers');
 const { imported, el, onBoard, toastSaid, holds, api, missWhileAway, sawBoth, shown, addPiece, rows, said, tops, look } = require('./common');
 const { check, done } = suite('board-shell');
@@ -428,15 +428,15 @@ test('0.16.2 a rebuild asked for just before the person goes to another function
 test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools, Pause), Tools in the list, the mode shown, the Key closed and left out of the fit, a narrow board', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await page.setViewportSize({ width: 1400, height: 900 });
-  // before any function is open: the studio and Explain are in the list's Tools
-  await el(page, (b) => { b._data.ui.current = null; b._renderList(); });
+  // before any function is open: the studio and Explain are in the list's Tools (0.39.0: a fold, opened here)
+  await el(page, (b) => { b._data.ui.navMore = true; b._data.ui.current = null; b._renderList(); });
   const tools = (await fbq(page, '.lnav').innerText()) + '\n' + (await fbq(page, '.lfoot').innerText());
   // (0.20.1: Explain a template moved into Template Studio, Replace entity / device joined in 0.20.0)
   // (0.37.0: the tools are the column's navigation, above the functions; Help and diagnostics stays at the foot)
   // (0.37.0, step 5: Import left the column: Home's "Sort them into functions" and a function's Add menu open it)
   check('0.18.0 Tools in the list: Template Studio, Replace entity / device, Help and diagnostics (Import has left it)', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && !/Import/.test(tools) && /Help and diagnostics/.test(tools), tools);
   check('0.18.0 ... and the list\'s header has only New (0.37.0: the import is Sort into functions, among the pages above it)', (await fbq(page, '.lhead [data-act="import"]').count()) === 0 && (await fbq(page, '.lnav [data-act="import"]').count()) === 1 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
-  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await toTool(page, 'tw-open');
   await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   check('0.18.0 the studio opens with no function open, its helper going into none until one is chosen', (await el(page, (b) => b._tsw && b._tsw.fn)) === '');
   await el(page, (b) => b._leavePage());
@@ -457,7 +457,7 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   await fbq(page, '.tools [data-act="layout-menu"]').click();
   const lay = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
   // (0.24.0: then Show, what the board shows, moved out of the Key)
-  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'nr-tog']), lay);
+  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'nr-tog', 'tight']), lay);
   await page.keyboard.press('Escape');
   // the Key: closed on a new board; open, the function is fitted beside it
   check('0.18.0 the Key starts closed', (await fbq(page, '.legend .lg').count()) === 0);
@@ -535,7 +535,7 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
     await page.waitForTimeout(300);
     const ph = await look();
     // (0.24.0: Undo and Redo moved to the top beside the name, so the bar has room for Tune)
-    check(`0.21.0 phone (${w} px): the words sit under the icons, Undo and Redo as icons, nothing scrolled out of sight`, ph.compact && all(ph, ['undo', 'redo']) && ph.over <= 0, ph);
+    check(`0.21.0 phone (${w} px): the words sit under the icons, Undo and Redo as icons, nothing scrolled out of sight`, ph.compact && all(ph, ['undo', 'redo', 'lens:now']) && ph.over <= 0, ph);
     check(`0.24.0 phone (${w} px): Undo and Redo at the top with the function's name (0.37.0: on a line under it when there's no room beside it), inside the screen`, ph.top, ph);
   }
   await fbq(page, '.tools [data-act="pause"]').click();
@@ -679,7 +679,7 @@ test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back
   await el(page, (b) => b._loadRegistries());
 
   // Labels: the list, a label, its merge, each an address; no dialog
-  await fbq(page, '.lnav [data-act="lm-open"]').click();
+  await toTool(page, 'lm-open');
   await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
   const lm = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), nav: (b._$.list.querySelector('.lnav [aria-current="page"]') || {}).textContent, inert: b._$.vp.inert }));
   check('0.37.0 Labels opens as a page at its own address, not a dialog: its name in the bar, its place marked in the column',
@@ -714,7 +714,7 @@ test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back
   await el(page, async (b) => { await b._snaps.take('named', { name: 'Before the change' }); });
   const sid = fake.snaps[fake.snaps.length - 1].meta.id;
   await el(page, async (b, aid) => { const cfg = Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' }); await b._w.saveConfig('automation', aid, cfg); }, Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')));
-  await fbq(page, '.lnav [data-act="snap-open"]').click();
+  await toTool(page, 'snap-open');
   await fbq(page, `.page .snapdlg [data-act="snap-plan"][data-id="${sid}"]`).waitFor({ timeout: 10000 });
   check('0.37.0 Snapshots opens as a page at its own address', (await el(page, (b) => b._$.modal.hidden && b._$.title.textContent.trim())) === 'Snapshots' && (await at()) === '/functions/-/snapshots', await at());
   await fbq(page, `.page .snapdlg [data-act="snap-plan"][data-id="${sid}"]`).click();
@@ -886,7 +886,7 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   await fbq(page, '.outline .olrow').first().waitFor({ timeout: 15000 });
   // the left column has the import again
   const nav = await el(page, (b) => [...b._$.list.querySelectorAll('.lnav [data-act]')].map((x) => x.dataset.act));
-  check('0.37.0 Sort into functions (the import) is in the left column, after Home', nav.indexOf('import') === nav.indexOf('go-home') + 1 && nav.includes('hh-open'), nav);
+  check('0.37.0 Sort into functions (the import) is in the left column, in sight, after Home and the Map (0.39.0)', nav.slice(0, 3).join() === 'go-home,fm-open,import' && nav.includes('hh-open'), nav);
   // the sandbox: saved checks are a tab; Save as a check is beside Undo once something was done
   await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
   await el(page, (b) => b._lensGo('sandbox'));
@@ -1050,7 +1050,7 @@ test('0.38.0 what is made in an editor while the board is away joins the functio
 test('0.38.0rc9 the Blueprints page: each blueprint, its YAML, a download and Home Assistant\'s import', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await page.evaluate(() => { window.__fbOpened = []; window.open = (u) => { window.__fbOpened.push(u); return null; }; });
-  await fbq(page, '.lnav [data-act="bp-open"]').click();
+  await toTool(page, 'bp-open');
   await fbq(page, '.page .bplist .fbsec').first().waitFor({ timeout: 8000 });
   const shown = await el(page, (b) => [...b._$.page.querySelectorAll('.bplist .fbsec')].map((x) => ({ name: x.querySelector('h4').textContent, say: x.querySelector('.bpsay p').textContent.length, acts: [...x.querySelectorAll('.bpacts [data-act]')].map((y) => y.dataset.act).filter((a) => a !== 'bp-more'), more: !!x.querySelector('[data-act="bp-more"]') })));
   check('0.38.0rc9 the Blueprints page lists every blueprint with what it does and its three actions, Home and away first, from the column',
@@ -1129,7 +1129,7 @@ test('0.38.0rc25 The GUI looked over on a phone: buttons at the right, tabs on o
   await el(page, (b) => b._openDebug());
   await fbq(page, '.drawer .dflt [role="tab"]').first().waitFor({ timeout: 8000 });
   const t = await tops('.drawer .dflt [role="tab"]');
-  check('0.38.0rc25 phone: History\'s five kinds are on one line', t.length === 5 && Math.max(...t) - Math.min(...t) < 4, t);
+  check('0.38.0rc25 phone: History\'s kinds are on one line (six since 0.39.0)', t.length === 6 && Math.max(...t) - Math.min(...t) < 4, t);
   await el(page, (b) => b._closeDrawer());
   await el(page, (b) => b._deleteItemDialog('automation.garage_left_open'));
   await fbq(page, '.modal .dftr .fbb-danger').waitFor({ timeout: 8000 });

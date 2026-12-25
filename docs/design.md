@@ -123,6 +123,13 @@ acts on and how often it's used.
   list of one): the board writes no step editor of its own, so a step is edited here exactly as it is there. Closed,
   a step is the board's sentence; open, it is Home Assistant's row, with **Done** under it. Adding a step is Home
   Assistant's own Add button under the section. A pinned step is a module in the function's Edit, opened the same way.
+- **Find or do anything** (0.39.0) reaches everything by typing; it is a second way to a button, never the only one.
+- **What's in sight** (0.39.0). The column keeps Home, Map, Sort into functions and Home health, and folds the other tools, so it is
+  mostly the functions. One button at a time is filled: with a panel open, whose own main action is, **Add** steps back to a tint. On a
+  phone the bar has no Now (a panel closed is now).
+- **The panel's edge** (0.39.0): where a thing is sized, the same grip says so: drag to size, click for all of it. A width is kept per
+  kind of panel, for the person.
+- **Compact rows** (0.39.0) is a choice, off as it comes, and only spacing: never less text, a smaller type or a smaller box.
 - **The Key** only explains the board's marks. Switches don't go in it.
 - **Bundles** (0.28.0): what the board works out for itself (a tray around boxes wired alike) is drawn quieter than
   what the person made: a tray is a light outline with a small heading, a frame a dashed one with its own name. A tray

@@ -301,10 +301,7 @@ export const viewPart = {
         if (e.key === 'Enter' && t.classList && t.classList.contains('search')) e.preventDefault();
         if (t.classList && t.classList.contains('tprename')) { if (e.key === 'Enter') { e.preventDefault(); this._tunePresetOk(); } else if (e.key === 'Escape') this._tunePresetCancel(); }
         if (e.key === 'Enter' && t.classList && t.classList.contains('sbval') && this._sbxOn()) { e.preventDefault(); this._sbxAction('sbx-set', t); }
-        if (t.classList && t.classList.contains('find')) {
-          if (e.key === 'Enter') { const b = this._$.list.querySelector('.fgo'); if (b) b.click(); }
-          if (e.key === 'Escape') this._findClear();
-        }
+        if (t.classList && t.classList.contains('palin')) this._palKey(e);
         return;
       }
       // a segmented control or tabs (lib/kit.js): the arrow keys move to the next choice and pick it
@@ -351,6 +348,7 @@ export const viewPart = {
         this._setHl({ depth: +e.key, mode: ['chain', 'off'].includes(hl.mode || 'chain') ? 'both' : hl.mode });
         return;
       }
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && this._$.modal.hidden) { e.preventDefault(); this._palOpen(); return; }
       if (this._frameKey(e)) return;
       if (e.key === 'Escape') {
         if (this._menuEl) this._closeMenu();

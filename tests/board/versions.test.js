@@ -79,7 +79,8 @@ test('0.38.1 a version\'s tab: Sandbox, Versions, the list, a panel\'s tabs and 
   check('the Sandbox button opens the sandbox on the version, as Try in sandbox does', !!sbx && !(await refused()), sbx);
 
   // a page is about the home as it is: the tab is left for it, and is there to go back to
-  const nav = await fbq(page, '.lnav [data-act]').evaluateAll((l) => l.map((x) => x.dataset.act)), bad = [];
+  await el(page, (b) => { b._data.ui.navMore = true; b._renderList(); });
+  const nav = (await fbq(page, '.lnav [data-act]').evaluateAll((l) => l.map((x) => x.dataset.act))).filter((a) => a !== 'nav-more'), bad = [];
   for (const act of [...new Set(nav)]) {
     if (!(await el(page, (b) => !!b._ver))) { if (await el(page, (b) => !!b._page)) await openFn(page, /garage/i); await fbq(page, '.vtabs .vtab [data-act="vtab"]').first().click(); await until(() => el(page, (b) => !!b._ver || null), 8000); }
     await fbq(page, `.lnav [data-act="${act}"]`).first().click();

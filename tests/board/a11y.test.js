@@ -160,7 +160,28 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'history, one piece and its runs', found);
     await fbq(page, '.drawer .dpause [data-act="dbg-pause"]').click(); await page.waitForTimeout(300);
     await audit(page, 'history, paused', found);
-    await el(page, (b) => b._closeDrawer());
+    // (0.39.0) the edits and what the checks said, one of each opened; the panel over the whole width; finding anything; the map
+    await el(page, (b) => {
+      const now = Date.now(), lid = b._data.ui.current, ck = (id, why) => ({ id, name: 'Check ' + id, ...(why ? { why } : {}) });
+      b._openDebug();
+      b._fl = { label: lid, days: 90, by: new Map([['e', { busy: false, err: '', items: { 'automation.garage_left_open': [{ id: 'x', name: 'G', cfg: { id: 'x', alias: 'G', triggers: [{ trigger: 'time', at: '05:00:00' }], actions: [] } }, { id: 'x', name: 'G', cfg: { id: 'x', alias: 'G', triggers: [{ trigger: 'time', at: '06:00:00' }], actions: [] } }] } }]]) };
+      const add = (row, t, kind) => b._dbgAdd({ id: 'log:' + row.id, kind, t, key: null, ents: row.items || [], row, old: true });
+      add({ id: 'e', kind: 'edited', items: ['automation.garage_left_open'] }, now - 9e6, 'edit'); add({ id: 'k', kind: 'checks', ok: [ck('1')], failed: [ck('2', 'It stayed on')], unsure: [ck('3', 'Nothing to go by')] }, now - 8e6, 'check');
+      b._dbgFlt = 'edit'; b._dbgPick('log:e');
+    });
+    await fbq(page, '.drawer .fldet').waitFor({ timeout: 5000 });
+    await audit(page, 'history, an edit opened', found);
+    await el(page, (b) => { b._dbgPick('log:k'); b._sheetToggle(); });
+    await audit(page, 'history, a check opened, over the whole width', found);
+    await el(page, (b) => { b._closeDrawer(); b._palOpen(); });
+    await audit(page, 'find or do anything', found);
+    await fbq(page, '.palin').fill('garage');
+    await audit(page, 'find or do anything, typed', found);
+    await page.keyboard.press('Escape');
+    await el(page, (b) => b._showPage({ page: 'map', parts: [] }));
+    await fbq(page, '.page .fmap .fmcols').waitFor({ timeout: 8000 });
+    await audit(page, 'the map', found);
+    await el(page, (b) => b._pageToBoard());
     // (0.37.0) the panel: a box's Overview, with its row of tabs
     // (step 4) opened by selecting the box: its actions above the tabs
     await el(page, (b) => { b._select('automation.garage_left_open'); b._inspShow(); });

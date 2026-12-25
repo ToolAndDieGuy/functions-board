@@ -581,6 +581,7 @@ export class FunctionsBoard extends HTMLElement {
     <header class="bar">
       <button class="ib hamenu" data-act="hamenu" title="${T('home_assistant_menu')}"><ha-icon icon="mdi:menu"></ha-icon></button>
       <button class="ib" data-act="togglelist" title="${T('show_or_hide_the_list')}"><ha-icon icon="mdi:format-list-bulleted"></ha-icon></button>
+      <button class="ib palb" data-act="pal-open" aria-haspopup="dialog" title="${T('pal_t')}"><ha-icon icon="mdi:magnify"></ha-icon></button>
       <div class="title"></div>
       <div class="barx">
         <div class="viewsw" hidden></div>
@@ -652,7 +653,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       const vp = this._$.vp;
       // (0.37.0) a phone's panel is a sheet: its grip is dragged up for the whole screen, down to close
-      this._$.shgrip.addEventListener('pointerdown', (e) => this._sheetDown(e));
+      ['pointerdown', 'keydown'].forEach((ev) => this._$.shgrip.addEventListener(ev, (e) => this._gripOn(e)));
       vp.addEventListener('pointerdown', (e) => this._onDown(e));
       vp.addEventListener('pointermove', (e) => { if (this._linking && !this._linking.drag) this._linkMove(e); });
       vp.addEventListener('wheel', (e) => this._onWheel(e), { passive: false });
@@ -912,6 +913,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._sbx && this._sbx.label !== label) this._closeDrawer();
       if (this._capture && this._capture.label !== label) this._capture = null;
       this._data.ui.current = label;
+      this._palSeen(label);
       if (!keep && !opt.fromRoute) this._pushRoute(label, !!opt.replace);
       this._save();
       // (a function with no layout yet gets one)
@@ -1003,6 +1005,14 @@ export class FunctionsBoard extends HTMLElement {
       if (r && typeof r.then === 'function') this._busy(el, r, a);
       // a menu item done is a menu closed (the problems' ⋯ items are the row's own actions, which don't close it)
       if (inMenu && this._menuEl && this._menuEl.contains(el)) this._closeMenu();
+    }
+    // (0.39.0) an action done from somewhere else than its button (the palette): through the same door, on the button itself where it
+    // is in sight (a menu opens there, Pause asks there), else on one that stands for it
+    _doAct(act, data = {}) {
+      const same = (b) => b.dataset.act === act && Object.entries(data).every(([k, v]) => b.dataset[k] === String(v)), seen = [...this._$.tools.querySelectorAll('[data-act]')].find((b) => same(b) && b.offsetParent);
+      const el = seen || Object.assign(document.createElement('button'), { type: 'button' });
+      if (!seen) { el.dataset.act = act; Object.entries(data).forEach(([k, v]) => { el.dataset[k] = v; }); }
+      this._onClick({ target: el });
     }
     // a handler that returns a promise: its button says it's busy, and is off, until the promise settles
     // (0.37.1) an action that throws is reported (the Diagnostics file, the console), not swallowed: before, the

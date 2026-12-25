@@ -5,10 +5,11 @@ every page, and [Getting started](getting-started.md) is the place to begin.
 
 ## Where things are
 
-- **The left column**: [Home](home.md) and the pages for the whole home (Home health, Labels, Snapshots, Replace
-  entity / device, Template Studio), then your functions, with **Find** for anything in them and **+** for a new
-  function. At its foot, Help and diagnostics and the board's mode. [The board](board.md#the-function-list)
-- **A function's header**: its name, the problems and quiet chips, and **⋮** (edit, hide, delete). Then the
+- **The left column**: [Home](home.md) and the pages for the whole home (the [Map](map.md) of how your functions depend on each other,
+  Sort into functions, Home health, and under **Tools** Labels, Snapshots, Replace entity / device, Template Studio and Blueprints), then your
+  functions, with **+** for a new one. At its foot, Help and diagnostics. [The board](board.md#the-function-list)
+- **Find or do anything**: press **/** and type. [Finding anything](board.md#finding-anything)
+- **A function's header**: its name, the problems and quiet chips, and **⋮** (edit, show on the map, hide, delete). Then the
   toolbar: **Add**, **Undo**, **Redo**, **Layout**, the lenses **Now**, **History**, **Sandbox** and **Versions**, **Edit**, **Pause**.
   [The toolbar](board.md#the-toolbar)
 - **On a narrow screen** the list opens from the list button and the toolbar is a bar along the bottom.

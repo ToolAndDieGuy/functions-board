@@ -17,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { fbq, board, until, suite, freshBoard, importAll, openFn, current } = require('./helpers');
+const { fbq, board, until, suite, freshBoard, importAll, openFn, current, toTool } = require('./helpers');
 const { test } = require('./fixtures');
 
 const { check, done } = suite('board-snapshots');
@@ -221,20 +221,20 @@ test('home', async ({ browser }) => {
   await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr && b._hh.res.truth) || null), 20000);
   await snap(page, 'home health');
   // (0.37.0) Labels, Snapshots (with none kept yet) and Replace as pages
-  await fbq(page, '.lnav [data-act="lm-open"]').click();
+  await toTool(page, 'lm-open');
   await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
   await snap(page, 'labels');
   await el(page, (b) => b._lmGo('one', b._data.functions[0]));
   await fbq(page, '.page .lmdlg .pgh').waitFor({ timeout: 8000 });
   await snap(page, 'labels: a label');
-  await fbq(page, '.lnav [data-act="snap-open"]').click();
+  await toTool(page, 'snap-open');
   await until(() => el(page, (b) => (b._snr && b._snr.list) || null), 10000);
   await snap(page, 'snapshots');
-  await fbq(page, '.lnav [data-act="rep-open"]').click();
+  await toTool(page, 'rep-open');
   await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
   await until(() => el(page, (b) => (b._rep && b._rep.broken) || null), 10000).catch(() => null);
   await snap(page, 'replace');
-  await fbq(page, '.lnav [data-act="bp-open"]').click();
+  await toTool(page, 'bp-open');
   await fbq(page, '.page .bplist .fbsec').first().waitFor({ timeout: 8000 });
   await snap(page, 'blueprints');
   // (step 5) Sort into functions: the import manager as a page, with functions on the board
@@ -242,7 +242,7 @@ test('home', async ({ browser }) => {
   await fbq(page, '.page .mgr .cand').first().waitFor({ timeout: 20000 });
   await snap(page, 'sort into functions');
   // (step 6) Template Studio as a page: its goals
-  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await toTool(page, 'tw-open');
   await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
   await snap(page, 'template studio');
   check('S no errors (home)', page.logs.length === 0, page.logs);

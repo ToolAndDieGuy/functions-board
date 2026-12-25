@@ -1,6 +1,6 @@
 // The Labels page.
 const { test } = require('./fixtures');
-const { ws, fbq, until, suite } = require('./helpers');
+const { ws, fbq, until, suite, toTool } = require('./helpers');
 const { imported, el, toastSaid, addPiece, verSetup, said, look } = require('./common');
 const { check, done } = suite('board-labels');
 
@@ -17,7 +17,7 @@ test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a funct
   await ws(page, { type: 'config/area_registry/update', area_id: 'kitchen', labels: [dash] });
   await until(() => el(page, (b, ids) => ids.every((x) => b._labelMap.has(x)) || null, [porch, dash, unused]), 15000);
   await el(page, (b) => b._loadRegistries());
-  await fbq(page, '.lnav [data-act="lm-open"]').click();
+  await toTool(page, 'lm-open');
   const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const alike = await until(async () => { const x = await text('alike'); return /hg-porch/.test(x) ? x : null; }, 15000);
   check('0.36.0 labels alike by name, the one with fewer merged into the one with more', /"hg-porch" is alike to "HG Porch"/.test(alike) && /hg-porch: 1 other entity, 1 area · HG Porch: 2 other entities/.test(alike), alike);

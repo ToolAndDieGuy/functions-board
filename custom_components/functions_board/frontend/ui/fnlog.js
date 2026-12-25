@@ -82,7 +82,7 @@ export const fnlogPart = {
         else {
           const big = Object.entries(c.items).filter(([, ab]) => !ab).map(([k]) => this._boxName(k)), d = diffSnapshots(...logSides(c.items), { name: (k) => this._boxName(k) }), can = logCanBack(c.items);
           html = this._verDiffHtml(Object.assign({}, d, { layoutChanged: false, checksChanged: false })) + (big.length ? `<p class="muted">${esc(T('fl_big', { list: big.join(', ') }))}</p>` : '')
-            + can.map((k) => btn({ act: 'fl-back', icon: 'mdi:undo-variant', text: can.length > 1 ? T('fl_back_n', { name: this._boxName(k) }) : T('fl_back'), data: { id, key: k }, title: T('fl_back_t'), label: T('fl_back_a', { name: this._boxName(k) }) })).join(' ');
+            + can.map((k) => btn({ act: 'fl-back', icon: 'mdi:undo-variant', text: can.length > 1 ? T('fl_back_n', { name: this._boxName(k) }) : T('fl_back'), data: { id, key: k }, title: T('fl_back_t'), ...(can.length > 1 ? {} : { label: T('fl_back_a', { name: this._boxName(k) }) }) })).join(' ');
         }
         const f = followed(entries, e), says = [f.runs ? P('fl_then_runs', f.runs) : T('fl_then_none'), f.failed ? P('fl_then_failed', f.failed) : '', f.stopped ? P('fl_then_stopped', f.stopped) : '', f.check ? this._flWords(f.check).main + '.' : ''].filter(Boolean).join(' ');
         html += `<p class="flthen"><b>${f.until ? T('fl_then_until') : T('fl_then')}</b> ${esc(says)}</p>`;

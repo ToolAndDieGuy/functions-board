@@ -312,8 +312,8 @@
  {
   "name": "rules: a board test file left out of run.sh's board suites",
   "file": "tests/run.sh",
-  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit fnlog functions health history home import labels map panel problems replace rules sandbox shell snaps studio undo versions\"",
-  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare early edit fnlog functions health history home import labels map panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit fnlog functions health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare early edit fnlog functions health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
   "suite": "static",
   "expect": "every test file in tests/board is a board suite"
  },
@@ -629,8 +629,8 @@
  {
   "name": "parts: two parts own the same state",
   "file": "custom_components/functions_board/frontend/lib/registry.js",
-  "find": "    owns: ['_findQ'],",
-  "replace": "    owns: ['_findQ', '_mgr'],",
+  "find": "    owns: ['_pal'],",
+  "replace": "    owns: ['_pal', '_mgr'],",
   "suite": "static",
   "expect": "no state is owned by two parts"
  },
@@ -8442,7 +8442,7 @@
  {
   "name": "sheet: the grip doesn't say what it is at (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "      g.setAttribute('aria-expanded', String(sheet && !!S.full));\n",
+  "find": "      g.setAttribute('aria-expanded', String((sheet || side) && !!S.full));\n",
   "replace": "",
   "suite": "board-panel",
   "only": "0.37.0 The phone's sheet",
@@ -17387,7 +17387,7 @@
   "replace": "",
   "suite": "board-shell",
   "only": "0.38.0rc25 The GUI looked over on a phone",
-  "expect": "0.38.0rc25 phone: History's five kinds are on one line"
+  "expect": "0.38.0rc25 phone: History's kinds are on one line (six since 0.39.0)"
  },
  {
   "name": "rc25 look: a dialog's buttons at the left on a phone",

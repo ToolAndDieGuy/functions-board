@@ -233,7 +233,7 @@ T_('hostile names: the tour', async ({ browser }) => {
   await closeAll(page);
   await step(page, 'problems', async () => { await el(page, (b) => b._openProblems()); await page.waitForTimeout(600); });
   await closeAll(page);
-  await step(page, 'list', async () => { await el(page, (b) => { b._data.ui.list = true; b._renderList(); }); const fi = fbq(page, '.find input, input.find').first(); await fi.fill('gar', { timeout: 1500 }).catch(() => {}); await page.waitForTimeout(500); });
+  await step(page, 'list', async () => { await el(page, (b) => { b._data.ui.list = true; b._renderList(); }); await fbq(page, '.lfind').first().click(); const fi = fbq(page, '.palin').first(); await fi.fill('gar', { timeout: 1500 }).catch(() => {}); await page.waitForTimeout(500); await page.keyboard.press('Escape'); });
   const shown = await el(page, (b) => { let c = 0; const w = document.createTreeWalker(b.shadowRoot, NodeFilter.SHOW_TEXT); for (let t = w.nextNode(); t; t = w.nextNode()) if (t.textContent.includes('<xss-')) c++; return c; });
   const hits = await made(page);
   // the detector itself: an element put in on purpose is seen

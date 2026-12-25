@@ -23,6 +23,12 @@
 - **Trouble seen early.** Home health and each function's problems now point out automations that aren't as usual for them: one a
   condition has stopped every time for a week, one that used to run daily and has gone quiet, one whose last run took far longer
   than its own runs do, and one that has failed ever since you changed it. See [Runs](docs/home-health.md#runs).
+- **Find or do anything.** Press **/** anywhere on the board, or the field in the left column: functions, automations, scripts, helpers,
+  devices, pages, and what you can do with the open function (History, Sandbox, run its checks, Pause and more), as you type. It
+  replaces the column's search. See [Finding anything](docs/board.md#finding-anything).
+- **Size the panel, or give it the whole width.** Drag the edge of the panel beside the board; click the edge for the whole width and
+  back. Each kind of panel keeps its width. See [Its size](docs/board.md#its-size).
+- **Compact rows**, for more on the screen at once: Layout → Show.
 - **One history: edits, checks and what followed.** History now has what was changed about the function between the runs before
   and after it: every edit, wherever it was made, versions, Pause and Resume, and what the saved checks said. Pick an edit to see
   what it changed, how the runs and checks went after it, and to put that one automation or script back as it was. Kept for 90
@@ -46,6 +52,9 @@
 
 ### Changed
 
+- **A calmer screen.** The left column keeps Home, Map, Sort into functions and Home health in sight, and **Tools** opens the rest, so
+  your functions get the room. With a panel open its own main button is the only filled one. The phone's bar no longer has **Now**:
+  close the panel instead. In a function's list, **Layout** offers only what applies to a list.
 - **The first open is up to twice as fast.** The page used to reach the browser as 88 files, each fetched in turn. The
   integration now sends them as one. It matters the first time a browser opens the board after an update, and most from
   away from home. After that the browser already has it.

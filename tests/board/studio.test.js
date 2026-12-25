@@ -1,6 +1,6 @@
 // Template Studio, and Explain a template.
 const { test } = require('./fixtures');
-const { states, fbq, until, suite, openFn } = require('./helpers');
+const { states, fbq, until, suite, openFn, toTool } = require('./helpers');
 const { answer } = require('./answers');
 const { imported, el, toastSaid, addPiece, said, look } = require('./common');
 const { check, done } = suite('board-studio');
@@ -8,7 +8,7 @@ const { check, done } = suite('board-studio');
 test('0.20.1 Explain a template: from Template Studio (it left the sidebar\'s Tools)', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   check('0.20.1 the sidebar\'s Tools no longer list Explain a template', (await fbq(page, '.list [data-act="tx-open"]').count()) === 0);
-  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await toTool(page, 'tw-open');
   await fbq(page, '.page .twdlg [data-act="tw-explain-any"]').click();
   await fbq(page, '.modal .txdlg textarea[name="txtpl"]').waitFor({ timeout: 8000 });
   check('0.20.1 Template Studio\'s Explain a template opens Explain, empty, asking for a template', (await el(page, (b) => !!b._tx && b._tx.text === '')), await el(page, (b) => ({ tx: !!b._tx, tsw: !!b._tsw })));
@@ -559,7 +559,7 @@ test('0.37.0 Template Studio is a page: what is being made stays under a dialog 
   const C = require('../tpl/corpus.json');
   const garage = await openFn(page, /garage/i);
   const at = () => page.evaluate(() => location.pathname);
-  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await toTool(page, 'tw-open');
   await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
   const st = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), nav: (b._$.list.querySelector('.lnav [aria-current="page"]') || {}).textContent, cancel: b._$.page.querySelectorAll('[data-act="modal-cancel"]').length, save: b._$.page.querySelectorAll('.dft [data-act="tw-save"]').length, fn: b._tsw.fn }));
   check('0.37.0 Template Studio opens as a page at its own address: its name in the bar, its place marked, one primary in its foot and no Close',
@@ -591,7 +591,7 @@ test('0.37.0 Template Studio is a page: what is being made stays under a dialog 
   // the column's Template Studio is the same one while something is kept; Start over (the toast) empties it
   await fbq(page, '.lnav [data-act="go-home"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
-  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await toTool(page, 'tw-open');
   await fbq(page, '.page .twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 8000 });
   const again = await el(page, (b) => b._tsw && b._tsw.mark);
   await el(page, (b) => b._twOpen({}));

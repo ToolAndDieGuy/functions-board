@@ -63,17 +63,16 @@ test('8.3 undo and redo for moves and frames', async ({ browser }) => {
 test('4.4 find anything; 4.6 unwired pieces explained', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   const g = await openFn(page, /garage/i);
-  await fbq(page, '.lfind .find').fill('closed stop');
-  await page.waitForTimeout(400);
-  const res = await page.locator('functions-board .fres').allInnerTexts();
+  const find = async () => { await fbq(page, '.lfind').click(); await fbq(page, '.pal .palin').fill('closed stop'); };
+  await find();
+  const res = await page.locator('functions-board .palrow').allInnerTexts();
   check('4.4 results show where an item lives', res.length >= 1 && /Garage/.test(res[0]), res);
+  await page.keyboard.press('Escape');
   await openFn(page, /morning/i);
-  await fbq(page, '.lfind .find').fill('closed stop');
-  await page.waitForTimeout(300);
-  await fbq(page, '.fres .fgo').first().click();
+  await find();
+  await fbq(page, '.palrow').first().click();
   await until(() => el(page, (b) => b._sel === 'automation.garage_closed_stop_timer'), 6000);
   check('4.4 choosing a result opens its function and selects the box', (await el(page, (b) => [b._data.ui.current, b._sel])).join() === g + ',automation.garage_closed_stop_timer');
-  await fbq(page, '[data-act="find-x"]').click();
   // a helper nothing uses
   await ws(page, { type: 'input_boolean/create', name: 'FB lonely toggle' });
   await until(() => page.evaluate(() => !!document.querySelector('home-assistant').hass.states['input_boolean.fb_lonely_toggle']), 6000);
@@ -904,7 +903,7 @@ test('0.24.0 Layout → Show: what the board shows, out of the Key', async ({ br
   check('0.24.0 the Key has no switches any more', await el(page, (bb) => bb._$.legend.querySelectorAll('input').length === 0 && !!bb._$.legend.querySelector('.lgn')), null);
   await fbq(page, '[data-act="layout-menu"]').click();
   const items = await el(page, (bb) => [...bb._$.board.querySelectorAll('.menu [role="menuitemcheckbox"]')].map((x) => [x.dataset.act, x.dataset.tog || '', x.getAttribute('aria-checked')]));
-  check('0.24.0 Layout → Show: outside items, suggestions, bundles (0.28.0), lookup-table arrows and connectors (0.30.0, off) and Node-RED flows as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['show-tog', 'bundles', 'true'], ['show-tog', 'lookups', 'false'], ['show-tog', 'connectors', 'false'], ['nr-tog', '', 'false']]), items);
+  check('0.24.0 Layout → Show: outside items, suggestions, bundles (0.28.0), lookup-table arrows and connectors (0.30.0, off) Node-RED flows and compact rows (0.39.0) as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['show-tog', 'bundles', 'true'], ['show-tog', 'lookups', 'false'], ['show-tog', 'connectors', 'false'], ['nr-tog', '', 'false'], ['tight', '', 'false']]), items);
   await fbq(page, '.menu [data-act="show-tog"][data-tog="outside"]').click();
   check('0.24.0 ... switching one changes what the board shows (for this function)', await until(() => el(page, (bb) => (bb._flt(bb._model.label).outside === false) || null), 3000).catch(() => false), null);
   await fbq(page, '[data-act="layout-menu"]').click();

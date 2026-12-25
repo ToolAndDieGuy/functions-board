@@ -1,6 +1,6 @@
 // Replace an entity or a device, everywhere or in one function.
 const { test } = require('./fixtures');
-const { ws, fbq, until, suite, openFn } = require('./helpers');
+const { ws, fbq, until, suite, openFn, toTool } = require('./helpers');
 const { answer } = require('./answers');
 const { imported, el, stepNamed, toastSaid, repScanned, shown, addPiece, rows, repNew, said } = require('./common');
 const { check, done } = suite('board-replace');
@@ -151,7 +151,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, apply a
   }, [garage, chkSpec]);
 
   // 1. Open from sidebar Tools: ha-selector mounts
-  await fbq(page, '.lnav [data-act="rep-open"]').click();
+  await toTool(page, 'rep-open');
   await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const selCheck = await el(page, (b) => {
     if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});

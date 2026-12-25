@@ -220,16 +220,22 @@ export const inspectorPart = {
       const sbx = open && this._dw.state.mode === 'sandbox';
       d.classList.toggle('sbxd', sbx);
       const sheet = !!this._compact && (box || sbx || (open && this._inspFn()));
-      if (!sheet) S.full = false;
+      // (0.39.0) beside the board its edge is the grip: dragged it sizes the panel, clicked it takes the whole width and gives it back.
+      // The width is kept for each kind of panel, for the person
+      const side = open && !this._compact, kept = side && (this._data.ui.pw || {})[this._sideKind()];
+      if (!sheet && !side) S.full = false;
+      const w = !side ? '' : S.full ? '100%' : kept ? `clamp(320px,${Math.round(kept)}px,calc(100% - 200px))` : '', st = this._$.stage.style;
+      if (st.getPropertyValue('--fb-dw') !== w) { if (w) st.setProperty('--fb-dw', w); else st.removeProperty('--fb-dw'); }
       const was = d.classList.contains('sheet');
       d.classList.toggle('sheet', sheet);
-      d.classList.toggle('full', sheet && !!S.full);
+      d.classList.toggle('full', (sheet || side) && !!S.full);
       if (!sheet) d.style.height = '';
       const g = this._$.shgrip;
-      g.hidden = !sheet;
-      g.classList.toggle('full', sheet && !!S.full);
-      g.setAttribute('aria-expanded', String(sheet && !!S.full));
-      const word = S.full ? T('sheet_small') : T('sheet_full');
+      g.hidden = !sheet && !side;
+      g.classList.toggle('side', side);
+      g.classList.toggle('full', (sheet || side) && !!S.full);
+      g.setAttribute('aria-expanded', String((sheet || side) && !!S.full));
+      const word = side ? (S.full ? T('side_small') : T('side_full_t')) : S.full ? T('sheet_small') : T('sheet_full');
       if (g.getAttribute('aria-label') !== word) { g.setAttribute('aria-label', word); g.title = word; }
       if (sheet !== was) { this._olFit(); if (sheet) this._sheetSee(); }
     },
@@ -254,10 +260,58 @@ export const inspectorPart = {
       this._fitLitbar();
       if (!S.full) this._sheetSee();
     },
+    _gripOn(e) { if (e.type === 'pointerdown') this._sheetDown(e); else this._sideKey(e); },
+    _inspFull() { return !!this._inspState().full; },
+    // which width the panel goes by: a box's, the sandbox's, or a lens's and the function's
+    _sideKind() { return this._inspBox() ? 'box' : this._dw.state && this._dw.state.mode === 'sandbox' ? 'sandbox' : 'wide'; },
+    // a width kept for this kind of panel (px; null: as it comes)
+    _sideSet(px) {
+      const u = this._data.ui, k = this._sideKind(), to = Object.assign({}, u.pw);
+      if (px == null) delete to[k]; else to[k] = Math.round(px);
+      u.pw = to;
+      this._inspState().full = false;
+      this._save();
+      this._inspWidth();
+      this._fitLitbar();
+    },
+    _sideKey(e) {
+      const by = { ArrowLeft: 32, ArrowRight: -32 }[e.key], d = this._$.drawer;
+      if (!by || !this._$.shgrip.classList.contains('side')) return;
+      e.preventDefault(); e.stopPropagation();
+      const W = this._$.stage.clientWidth;
+      this._sideSet(Math.max(320, Math.min(W - 200, Math.min(d.offsetWidth, W - 200) + by)));
+    },
+    _sideDown(e) {
+      const g = this._$.shgrip, S = this._inspState(), R = this._$.stage.getBoundingClientRect(), x0 = e.clientX;
+      let moved = false, w = 0;
+      const move = (ev) => {
+        if (!moved && Math.abs(ev.clientX - x0) < 5) return;
+        if (!moved) { moved = true; g.classList.add('dragging'); this._$.drawer.classList.add('dragging'); }
+        w = Math.max(320, Math.min(R.width, R.right - ev.clientX));
+        this._$.stage.style.setProperty('--fb-dw', w + 'px');
+      };
+      const up = () => {
+        g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+        g.classList.remove('dragging'); this._$.drawer.classList.remove('dragging');
+        if (!moved) return;
+        // the click that follows a drag is not one on the grip
+        S.dragged = true;
+        this._clock.after('sheet-drag', 0, () => { S.dragged = false; });
+        // dragged (nearly) all the way across: the whole width, and the width it had is kept
+        if (w > R.width - 120) { S.full = true; this._inspWidth(); this._fitLitbar(); return; }
+        // ... let go near the size it comes with: that one, which goes with the window
+        this._$.stage.style.removeProperty('--fb-dw');
+        this._sideSet(Math.abs(this._$.drawer.offsetWidth - w) < 16 ? null : Math.min(w, R.width - 200));
+      };
+      try { g.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that's gone: the drag just doesn't follow */ }
+      g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+    },
     // ... dragged, the sheet follows the finger: let go high it takes the whole screen, low it closes, else two thirds
     _sheetDown(e) {
       const d = this._$.drawer, g = this._$.shgrip, S = this._inspState();
-      if (!d.classList.contains('sheet') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (g.classList.contains('side')) { this._sideDown(e); return; }
+      if (!d.classList.contains('sheet')) return;
       const box = d.parentElement.getBoundingClientRect(), y0 = e.clientY, h0 = d.getBoundingClientRect().height;
       let moved = false;
       const at = (ev) => Math.max(0, Math.min(box.height, h0 + (y0 - ev.clientY)));

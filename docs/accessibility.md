@@ -25,6 +25,8 @@ The board works with the keyboard alone and with screen readers, in dark and lig
 | **Enter** on a row | edit it, as on a box |
 | **Enter** or **Space** on the grip of a phone's sheet | the panel takes the whole screen, or goes back to two thirds (dragging is never the only way) |
 | **Enter** or **Space** on a folded section | select it and move to its bar |
+| **/** | [find or do anything](board.md#finding-anything): type, **↑** and **↓** choose, **Enter** opens, **Escape** closes |
+| **←**, **→** on the panel's edge | size the panel; **Enter** gives it the whole width, and takes it back |
 | **1** to **6**, **0** | with a box selected: how many arrows away the highlight reaches (0 is all) |
 | **Escape** | go back a step: close a menu, then a dialog, cancel drawing an arrow, clear a selected arrow, clear a lit run, clear the selected box when the panel is its own (the panel closes with it), close the drawer, clear the selected frame, then clear the selected box |
 
@@ -45,7 +47,6 @@ The board works with the keyboard alone and with screen readers, in dark and lig
 
 **Lists, menus, tabs and dialogs**
 
-- **Enter** in Find opens the first result; **Escape** clears it.
 - Segmented controls move with the arrow keys; menu items are buttons, reached with **Tab**.
 - Dialogs and the side drawer take focus when they open, and give it back where it was when they close.
 

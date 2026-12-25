@@ -46,6 +46,7 @@ import { tunePart } from './ui/tune.js';
 import { comparePart } from './ui/compare.js';
 import { conflictPart } from './ui/conflict.js';
 import { mapPart } from './ui/map.js';
+import { palettePart } from './ui/palette.js';
 import { earlyPart } from './ui/early.js';
 import { fnlogPart } from './ui/fnlog.js';
 import { rulesPart } from './ui/rules.js';
@@ -99,6 +100,7 @@ if (loaded && !loaded.__fbLoader) {
     ['compare', comparePart],
     ['conflict', conflictPart],
     ['map', mapPart],
+    ['palette', palettePart],
     ['early', earlyPart],
     ['fnlog', fnlogPart],
     ['rules', rulesPart],

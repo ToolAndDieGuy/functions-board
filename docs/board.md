@@ -25,10 +25,11 @@ Every part of the Functions page, from left to right. [All the documentation](RE
 
 ## The function list
 
-The column on the left starts with [Home](home.md) and the pages for the whole home: [Home health](home-health.md),
-[Sort into functions](import.md) (the import), [Labels](labels.md), [Snapshots](snapshots.md), [Replace entity / device](replace.md) and
-[Template Studio](template-studio.md). Each is a page with its own address, so the browser's Back and Forward work and
-a page can be bookmarked. Under them the column lists your functions; only that part scrolls. They are in [the order you chose on Home](home.md#the-order-they-are-in). Each row has the function's icon and color, its name, what it holds
+The column on the left starts with [Home](home.md) and the pages for the whole home: [Map](map.md) (once you have two functions),
+[Sort into functions](import.md) (the import) and [Home health](home-health.md). **Tools** under them opens the ones used now and then:
+[Labels](labels.md), [Snapshots](snapshots.md), [Replace entity / device](replace.md), [Template Studio](template-studio.md) and
+[Blueprints](blueprints.md). It stays open or closed as you leave it. Each is a page with its own address, so the browser's Back and
+Forward work and a page can be bookmarked. Under them the column lists your functions; only that part scrolls. They are in [the order you chose on Home](home.md#the-order-they-are-in). Each row has the function's icon and color, its name, what it holds
 ("3 automations · 1 script · 2 helpers") and, when it has any, a red count of its [problems](problems.md). Click a
 row to open the function; the one open is highlighted.
 
@@ -36,6 +37,7 @@ row to open the function; the one open is highlighted.
 - **⋮** on a row (point at it to see it) opens the function's menu:
   - **Edit name, icon, color, areas**: changes the Home Assistant label behind it (and its description), and the areas
     the board [sorts it by on Home](home.md#a-functions-areas).
+  - **Show on the map**: the [Map](map.md) with this function picked.
   - **Hide from board**: takes the function off the list. Its label, everything in it and its layout stay; [Sort into
     functions](import.md) → **Labels** brings it back, and Undo does too. A paused function can't be hidden: resume it
     first.
@@ -53,13 +55,18 @@ At the foot of the list:
 
 ## Finding anything
 
-The search box at the top of the list finds automations, scripts, helpers, devices and entities, in every function
-and in none. Each result says which function it's in, or **In no function yet**:
+Press **/**, or **Find or do anything** in the left column (with the column closed and on a phone, the magnifier at the top). Before
+you type it lists the functions you opened last, what you can do with the one that is open, and the pages. Type to find, best first:
 
-- A result in a function: **Open it on its board** opens the function with the box selected and in view.
-- A result in no function: **Add to…** puts it in a function you pick (one Undo takes it out again).
+- **A function**: opens it.
+- **An automation, script, helper, device or entity**, by its name, its ID, its area or its device. Each says which function it is in,
+  one row for each: opens that function with the box selected and in view.
+- **One in no function yet**: asks which function it goes to, and puts it there (one Undo takes it out again).
+- **Something to do**: Edit, History, Sandbox, Versions, run the saved checks, Problems, Pause, show on the map, board or list, a new
+  function, compact rows. It does what its button does, and asks what its button asks.
+- **A page**: Home, Map, Home health and the tools.
 
-**Enter** opens the first result; **Escape** clears the search.
+**↑** and **↓** choose, **Enter** opens, **Escape** closes.
 
 ## A function's header
 
@@ -68,7 +75,7 @@ Above the board: the function's icon and name, then
 - **The problems chip** (red, "2 problems"): opens the [problems list](problems.md). When some are dismissed, a
   **Dismissed** chip shows how many.
 - **The quiet chip** ("4 quiet"): automations that haven't run in a while ([quiet automations](problems.md#quiet-automations)).
-- **⋮**: the same menu as the list's (edit, hide, delete).
+- **⋮**: the same menu as the list's (edit, show on the map, hide, delete).
 
 ## The toolbar
 
@@ -172,6 +179,13 @@ At the top, under the box's name, are its actions:
 - **⋯ More**: everything else that applies to this box ([the More menu](#the-more-menu)).
 
 With the keyboard, **Tab** from the selected box goes to these actions.
+
+### Its size
+
+Drag the panel's left edge to size it. A box's panel, the sandbox and the rest (History, Versions, Edit, Problems, Home Assistant's
+editor) each keep the width you gave them, for you, on every device. Let go near the width it comes with and it goes with the
+window again. **Click** the edge for the whole width, to read a long history or work in the editor, and click it again to have the
+board back beside it. With the keyboard, the left and right arrow keys size it and **Enter** switches.
 
 Under them are the box's tabs, so you can go from one to another without going back to the box:
 
@@ -304,6 +318,9 @@ box for half a second (until it lifts and the phone buzzes), then drag.
 **Keep in place** (in a box's **More**) pins a box: Auto-arrange leaves it where it is, and lays everything else out
 clear of it.
 
+**Compact rows** (last under **Show**, and in [Find or do anything](#finding-anything)) puts less space between the rows of lists, panels and
+pages, for you. The boxes on the board stay as they are, and on a touch screen buttons keep their size.
+
 ## Frames and notes
 
 **Frames** group part of a system under a title ("Night mode", "Alerts").
@@ -361,7 +378,8 @@ On a phone, a tablet or a small dashboard column the board works the same, laid 
   steps aside to give it the room.
 - A row's words always keep their room: where its buttons would squeeze them, the buttons go on a line under the words.
 - Pages stack into one column, with their main button in a bar at the foot.
-- The toolbar is a bar along the bottom.
+- The toolbar is a bar along the bottom. It has no **Now**: close the panel to be back.
+- The magnifier at the top [finds or does anything](#finding-anything), over the whole screen.
 - On the board: swipe to move around; pinch to zoom; hold a box for half a second to move it.
 - **The panel is a sheet.** Tap a row (or a box) and its [panel](#the-panel) comes up from the bottom, two thirds of
   the screen high, with what you tapped still in sight above it. Tap another row above the sheet and the panel moves to
