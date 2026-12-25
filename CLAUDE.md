@@ -11,7 +11,8 @@ after it (outside audits and reviews: who a saved thing is, versions and Put bac
 storage that loses nothing to a write that fails, every change in an undo step, one undo path) and 0.37.2 its
 review's fixes. 0.38.0 is Home Assistant's side of it: one engine in the integration that versions, Put back and
 deletes run on, each function a device with entities, actions and blueprints, no modes, and Home in the order the person
-chooses. All are released, and the work is on `main`. The project is in maintenance now: fix what's found, keep up with
+chooses. 0.38.1 is its fixes, most of them found by the new test system (the board on Home Assistant's own core, random
+sequences), and 0.38.2 puts on and off right after Home Assistant starts. All are released, and the work is on `main`. The project is in maintenance now: fix what's found, keep up with
 Home Assistant, and add a feature only when it brings real value and comes fully tested. Keep test rounds lean: the
 checks a change needs, run once, not round after round.
 
@@ -19,9 +20,11 @@ checks a change needs, run once, not round after round.
 
 **The loop for any change.** A branch, the change, then with it in the same pull request:
 
-1. **A regress case** named with the version it ships in, in `tests/board/regress.test.js` if the fake Home Assistant
-   can show it (else `tests/e2e/regress.test.js`), or a check in the Node suite of the library module changed. Put a
-   check in the lowest layer that can make it fail.
+1. **A test**, in the lowest layer that can make it fail: a check in the Node suite of the library module changed, or
+   a backend test of the engine's; what a person sees that needs only the board, in the file of its feature
+   (`tests/board/<feature>.test.js`, its name starting with the version it ships in); what goes from the page into the
+   integration and back (a pause, a version, put back, a delete), in `tests/core/<feature>.test.js`, on Home Assistant's
+   own core; what only a running Home Assistant can show, in `tests/e2e/`.
 2. **A mutant** for each check (`tests/mutants.json`): the break made by hand to see the check fail, written down. Run
    it: `node tests/mutants.js '<a pattern on the mutants' names>'`. A mutant passes only when the check it *names*
    fails, so a test must fail that check, not crash before it: read from the page with guards (`x && x.value`), and
@@ -35,8 +38,12 @@ checks a change needs, run once, not round after round.
 
 ```sh
 node --test tests/tune.test.js                 # one Node suite (static.test.js is the rules: run it often)
-FB_SUITE=regress FB_ONLY='0.37.0 Edit' npx playwright test -c tests/board.config.js --reporter=line
-                                               # one board suite on the fake; FB_ONLY narrows regress to matching cases
+sh tests/run.sh --changed                      # what this change needs run (tests/affected.js; against origin/main)
+node tests/mutants.js --changed=origin/main    # the breaks new, altered, or in the lines changed (40 at most)
+FB_SUITE=edit FB_ONLY='0.37.0 Edit' npx playwright test -c tests/board.config.js --reporter=line
+                                               # one board suite on the fake; FB_ONLY: only the tests whose names match
+FB_SUITE=pause npx playwright test -c tests/core.config.js --reporter=line
+                                               # one suite on Home Assistant's own core (all of them: about 3 minutes)
 FB_SNAP_UPDATE=1 FB_SUITE=snapshots npx playwright test -c tests/board.config.js --reporter=line
                                                # record the snapshots again on purpose, then read the diff
 node tests/mutants.js 'tune rework'            # the mutants whose names match
@@ -61,7 +68,7 @@ sh tests/run.sh                                # the whole quick layer (about 45
   into the version's entry; if that leaves two `### Changed` (or Added, Fixed) headings in one entry, merge them by
   hand.
 - **The real-HA suites** need the test Home Assistant (`sh tests/setup.sh all`). Where that isn't set up, they run in
-  CI only (all of Validate is about 12 minutes): write those tests so a wrong page fails the named check.
+  CI only (all of Validate is about 14 minutes): write those tests so a wrong page fails the named check.
 - **Look at the result.** For anything people see, take a picture of it at a phone's width and a wide one before
   calling it done. A phone is how the board is often used.
 
@@ -230,10 +237,10 @@ Set up once: `sh tests/setup.sh all` (Home Assistant's newest release in `venv31
 board supports, configs in `ha/config` and `ha-demo/config`, Playwright, the backend venv). Then:
 
 ```sh
-sh tests/run.sh                  # rules, library, Python units, the board on the fake Home Assistant (~45 min)
+sh tests/run.sh                  # rules, library, Python units, the board on the fake and on the core (~45 min)
 sh tests/run.sh --ha             # plus the API test and every real-HA suite, on a fresh test Home Assistant
 sh tests/run.sh --ha --keep --only e2e-ui   # the one running as it is; only the suites matching a pattern
-FB_ONLY=0.9.1 sh tests/run.sh --only board-regress   # only the regress cases whose names match
+FB_ONLY='Labels' sh tests/run.sh --only 'board-(labels|home)'   # by feature; only the cases whose names match
 ```
 
 `--ha` rebuilds `ha/config` from `tests/e2e/config` and starts Home Assistant new (`tests/start-ha.sh`, its log
@@ -241,7 +248,7 @@ FB_ONLY=0.9.1 sh tests/run.sh --only board-regress   # only the regress cases wh
 
 The tests are layers (`tests/README.md` explains the whole design): rules on the source; the library and the Python
 units; **the board on a fake Home Assistant** (`tests/board/`, Playwright Test in parallel, `tests/board.config.js`);
-the real Home Assistant (`tests/e2e/`); the weekly runs (beta, mutants, strict). Put a check in the lowest layer that
+**the board on Home Assistant's own core** (`tests/core/`, 0.38.1, below); the real Home Assistant (`tests/e2e/`); the weekly runs (beta, mutants, strict). Put a check in the lowest layer that
 can make it fail.
 
 The fake (`tests/board/fake-ha.js`) answers the board's calls from `tests/board/garage.json`, recorded from a fresh
@@ -257,10 +264,29 @@ a slow Home Assistant would. A change path's tests run it under these (the fault
 `tests/e2e/contract.test.js` compares the fake's answers with the real Home Assistant's, so the fake can't drift.
 `tests/board/helpers.js` has the same API as `tests/e2e/lib.js`. A box's action is clicked with `barAct(page, act)`
 (in the panel: its buttons, a tab, or its More menu) and looked at with `barItem(page, act)` (`{ count, disabled }`);
-`panelFor(page)` opens the panel for the selection as a click would, `moreMenu(page)` opens its More. In the regress
-suite: `onBoard(page)` asks for the board on a narrow screen (which opens on the list), `tline(p)`, `stepAct(page, p,
+`panelFor(page)` opens the panel for the selection as a click would, `moreMenu(page)` opens its More. In
+`tests/board/common.js`, for the suites by feature: `onBoard(page)` asks for the board on a narrow screen (which opens on the list), `tline(p)`, `stepAct(page, p,
 act)` and `stepMenu(page, p)` are a step's line and its menu in Tune, `stepNamed` and `toastSaid` wait for an Undo
 step or a toast.
+
+**The fake has no engine** (0.38.1): it holds the board's data and Home Assistant's, and reads versions and snapshots
+(`fake-reads.js`); it never plans or does a switch, a put back, a pause or a delete. A copy of the engine in JavaScript
+did until then, and tests passed on what the copy did. A board test that needs such an answer to draw takes one recorded
+from the real engine (`tests/board/answers.js`, `answers.json`; `tests/core/recorded.test.js` compares them with the
+engine's, `FB_RECORD=1` writes them again). A test of what the engine *does* belongs on the core.
+
+**The board on Home Assistant's own core** (0.38.1, `tests/core/`, its README): each test starts a new Home Assistant
+core with the integration really on it, on a home written as data (`home.js`), in about half a second (`host.py`, one
+Python process a worker), and the page the fake serves asks it everything (`core.js`). The rules: a test says what a
+person does and sees, only through the driver (`board.js`, the one file that knows how the board is built, and it only
+clicks, types and reads); nothing is waited for with a time (everything done ends settled); nothing is poked that the
+integration should have sent; names are sentences, with no version. `home.later(s)` is time passing,
+`home.restart({ cut })` Home Assistant stopped and started on the same folder (cut: the power went, so its record of on and
+off is the one `home.recorded()` last wrote; never `later()` a quarter of an hour, which drops the test's connection),
+`home.refuse/lose/ignore/hold(point)` Home Assistant going wrong, `home.picture()` the whole home by names.
+`sequences.test.js` does random things as a person would and holds the home to a few rules (Undo to the start puts
+everything back; a paused automation stays off; a version made active is what was saved): `FB_SEQ_N`, `FB_SEQ_SEED`, 200
+of them weekly (their seeds are the job's; one name's number plays it again: `FB_ONLY='<number>'`). When it finds a fault, the smallest sequence that shows it becomes a test of its own.
 
 The real-HA suites run on Playwright Test (`tests/playwright.config.js`, one suite at a time, one worker), with
 `tests/e2e/fixtures.js`: each test starts from a snapshot of what tests may change in Home Assistant (UI automations,
@@ -324,12 +350,15 @@ library section defines.
 | `tests/board/smoke.test.js` | the board starts, imports and draws the garage, on the fake |
 | `tests/board/a11y.test.js` | axe-core (WCAG 2.2 AA) on every view in dark and light mode, with a problem on the board; the keyboard (roving box focus, arrows, Space, Enter, Escape, dialog and drawer focus in and back); spoken names; less motion |
 | `tests/board/layout.test.js` | large synthetic functions in both directions: no overlap, arrows 16 px apart, none through a box, every crossing hops, rows wrap |
-| `tests/board/regress.test.js [FB_ONLY]` | the regress cases the fake can show, named by version |
+| `tests/board/<feature>.test.js` | every case the fake can show, named by version, by what it is about: `builders`, `canvas` (layout, arrows, frames, bundles, sections), `edit`, `functions` (made, deleted, renamed), `health`, `history` (History, Why?, traces), `home`, `import`, `labels`, `panel` (a box's panel, the list), `problems`, `replace`, `sandbox`, `shell` (toolbar, pages, dialogs, start, connection), `snaps`, `studio`, `undo`, `versions` |
 | `tests/board/snapshots.test.js` | every view's shadow DOM as text against `tests/board/snapshots/` (from 0.9.1): what the rebuild must keep; `FB_SNAP_UPDATE=1` records a change on purpose |
 | `tests/board/leak.test.js` | the board taken off and put back 50 times: nothing left subscribed, running or listening, every board let go |
 | `tests/board/draw.test.js` | `morph()` in a real page: what innerHTML would make, elements kept by what they are (focus, scroll and listeners with them), form fields, SVG |
 | `tests/board/hostile.test.js` | hostile names (0.36.11): every name the fake serves carries markup, and the board is toured view by view: no element made by a name, nothing escaped twice, no errors; the buttons that showed a name as markup; with `FB_MONKEY=<seeds>` (the weekly run) seeded walks over everything with a `data-act` |
 | `tests/board/gallery.test.js` | every component in every state inside the board, axe in dark and light, the arrow keys; each dialog on the shared pattern held to the dialog checker (`tests/board/dialogcheck.js`) wide and at 412 px |
+| `tests/core/versions`, `pause`, `delete`, `snapshots` `.test.js` | on Home Assistant's own core: versions made active, compared, parked and kept pieces; Pause, Resume, Partly on and their Undo; deleting an item or a function; snapshots put back |
+| `tests/core/sequences.test.js` | random sequences of what a person does, held to rules |
+| `tests/core/recorded.test.js` | the engine's answers the fake hands out are still the engine's |
 | `tests/e2e/apitest.py` | backend over the real API (setup, websocket commands, store, non-admin, config flow) |
 | `tests/e2e/isolation.test.js` | a test that changes Home Assistant and fails half way leaves nothing behind for the next |
 | `tests/e2e/contract.test.js` | the fake answers as the real Home Assistant does (read commands, changes, the snapshot) |
@@ -347,16 +376,12 @@ library section defines.
 - **One rule on both sides** (`tests/shared/*.json`): where the integration and the board each need the same answer (who a
   saved thing is, a fingerprint, whether two layouts are the same, how a function's automations stand, who uses what),
   one table of cases is read by a Node test and a Python one. Change such a rule in both, with a case.
-- **The fake's engine**: the integration's own plans and changes are played by `tests/board/fake-engine.js`,
-  `fake-putback.js` and `fake-restore.js` (the browser's old restore engine, kept for the fake only).
-  `tests/e2e/contract.test.js` holds them to the real one.
 - **Checkers** used by the suites: `tests/e2e/routecheck.js` (arrow spacing, arrows through boxes) and
   `tests/e2e/hopcheck.js` (every crossing hops). They read `board._ortho`, the router's last output.
 - **Look at the result**, not only the tests: `tests/e2e/layshot.js` screenshots a function's layout; `FB_SHOTS=1 sh
   tests/run.sh --only board-layout` saves the large ones; screenshots go to `tests/e2e/.state/shots/`.
-- Add a regress case for each bug fixed and each behaviour added, named with the version it ships in, in
-  `tests/board/regress.test.js` if the fake can show it. Make sure a new check can fail (break the code on purpose
-  once).
+- Add a test for each bug fixed and each behaviour added (which layer: "The loop for any change", above). Make sure a
+  new check can fail (break the code on purpose once).
 - `tools.test.js` 9.2 is timing-sensitive and fails now and then; CI's retry shows it as flaky. If it starts failing
   for real, quarantine it rather than letting the run go red for a reason everyone ignores.
 - One real-HA suite at a time: they share the Home Assistant. The board suites run in parallel, a fake each. The
@@ -429,20 +454,27 @@ foot); a box's panel and the function's own are a sheet.
   and never as latest, and only once Validate has passed on that commit. HACS offers it only to a home whose
   Pre-release switch for the integration is on. A branch can publish nothing else. Work on branches with PRs; stacked
   PRs merge in order.
-- CI (`.github/workflows/validate.yml`) runs the layers as parallel jobs on every push (`tests/README.md`, "In CI"):
-  the HACS action, hassfest, the quick tests, the backend tests, the board on the fake, and the real-HA suites split
-  over two jobs (a new suite goes into one of their `--only` patterns; a static rule checks). Main requires them all.
+- CI (`.github/workflows/validate.yml`) runs the layers as parallel jobs (`tests/README.md`, "In CI"): the HACS
+  action, hassfest, the quick tests (Board script), the backend tests, the board on the fake, the board on the core, and
+  the real-HA suites split over two jobs (a new suite goes into one of their `--only` patterns; a static rule checks).
+  **Everything runs on `main`**, by hand, and on a branch whose manifest has a version of its own (a pre-release's);
+  **a pull request and a branch's push run the layers the change touches** (0.38.1, `tests/affected.js`: a short table,
+  a file it doesn't know is everything; Board script's summary says what and why, and the others wait for it). A pull
+  request also runs the mutants of its change. A new kind of file gets its line in that table, or runs everything.
+  A job asks for its suites by whole names (`^(…)$`): "home" is the library's suite, `board-home` the board's.
   `.github/workflows/weekly.yml` runs weekly: against Home Assistant's newest release, betas included (`FB_HA=beta sh
   tests/setup.sh` does the same locally; it also checks the sandbox has every per-entity trigger it has,
   `gen_sandbox_triggers.py --check`, and integrations it can't import keep their entries; issues labelled `ha-beta`),
-  every mutant (`node tests/mutants.js --ha`), the board suites under jitter, and everything with `FB_STRICT=1` (no
+  every mutant (`node tests/mutants.js --ha`), the board and core suites under jitter with 200 random sequences, and everything with `FB_STRICT=1` (no
   flaky test, no check quarantined for more than 30 days). Each weekly job opens its issue under a label of its own
   (`ha-beta`, `ha-minimum`, `mutants`, `flaky`, `jitter`, `sandbox-diff`, `docs`), and the mutants run in eight parts
   (`node tests/mutants.js --shard=i/8`).
-- **Mutants** (`tests/mutants.json`, `node tests/mutants.js [--ha] [pattern]`): each entry breaks the code in one
+- **Mutants** (`tests/mutants.json`, `node tests/mutants.js [--ha] [--changed=<base>] [pattern]`): each entry breaks the code in one
   exact place and names the check that must catch it. When you fix a bug or add a check, add a mutant for it (the
   break you made by hand to see the check fail, written down). When code a mutant breaks changes, the mutant goes
-  stale and fails: update its text.
+  stale and fails: update its text. **The check it names must catch it every time** (0.38.2): never a random sequence (a static
+  rule; a new kind of step changes what every seed does), a state that may happen to change, or a look that may come first. See
+  the check pass on the good code before believing that it caught anything.
 - **Flaky and quarantined** (`tests/lib/checks.js`, `tests/quarantine.json`): CI runs a failed browser test once more;
   one that passes then is flaky, passes, and is listed in the run's summary. A check that can't be fixed at once can
   be quarantined (suite, check, why, since): it still runs and shows, but doesn't fail the run. Fix it within 30 days;
@@ -774,7 +806,9 @@ foot); a box's panel and the function's own are a sheet.
     off by its own last one is refused (`looped`).
   - **Parked**: a piece the version doesn't have gives up the function's label for its parking label (`<Function>
     (parked)`, known by its id), an automation turned off. Shared with another function or used outside this one, it only
-    leaves. The board's side is `ui/parked.js` (part `parked`, owns `_pk`): Problems and Home health.
+    leaves. The board's side is `ui/parked.js` (part `parked`, owns `_pk`): Problems and Home health. The
+    list is read again (`_parkedStale`) on the integration's own notice that versions, parking or an automation changed:
+    an open list follows by itself, never because something else drew it.
   - **`engine.py`** (`plan`, `apply`) puts things back as they were kept, for a snapshot (`PutBack`), a version, a kept
     copy: helpers before the configs that name them, a step whose prerequisite failed held, each write only over what the
     plan read, a label made again under a new id followed everywhere (`label_moves`), one step failing not stopping the
@@ -782,11 +816,20 @@ foot); a box's panel and the function's own are a sheet.
   - **`KeptItems`** (`kept.py`): **what the engine deletes, it keeps first**, written to the disk before the delete. The
     gateway refuses a delete with no such copy. Nothing is pruned by itself: full, the next delete is refused
     (`kept_full`). A deleted item's Undo on the board (`_undoDelete`) is `functions_board/kept_restore`.
-  - **`Pause`** (`pause.py`): three facts, by registry id, never entity id: `holds` (who pauses each function; `@person`,
-    or an automation's own), `wants` (what a held automation should be after), `exempt` (turned on by hand meanwhile).
+  - **`Pause`** (`pause.py`): four facts, by registry id, never entity id: `holds` (who pauses each function; `@person`,
+    or an automation's own), `wants` (what a held automation should be after), `exempt` (turned on by hand meanwhile),
+    `last` (0.38.2: how the board left each automation).
     **`reconcile()` is the only code that turns an automation on or off for a pause**: an operation changes a fact and
-    reconciles, and an Undo lets go of the hold it took, by its token. Home Assistant turns an automation on as it loads
-    it, so the gateway asks `may_load()` before every automation config it saves or enables.
+    reconciles, and an Undo lets go of the hold it took. Home Assistant turns an automation on as it loads
+    it, so the gateway asks `may_load()` before every automation config it saves or enables. **Undo of a pause or a
+    switch goes by what is** (`_stands`, `meant`, 0.38.1), as every other Undo on the board: a step is taken back while
+    what it left is still so. A hold is its own record (`{at, by}`), put back whole. Never keep beside the facts who
+    decided last (a counter, a token): each way of putting something back as it was had to put that back too, and three in
+    a row didn't. The pause model (`test_pause_model.py`) has the same rule: a rule of the pause is changed there too.
+    **After Home Assistant starts** (0.38.2; `_after_start`): one that came up otherwise than `last` is put back by the
+    reconciler, once, and said (`corrected_after_start` in Changes). `last` is written by a decision (`decide`), by what the
+    reconciler switches that no pause holds, and by parking; it goes the moment anything else has it otherwise. An event
+    whose state didn't change (on, and still on: it ran) is no switch.
   - **An automation being made again** in several steps is off, with a note in its own description, until its real config
     is saved last (`unfinished.py`); nothing beside it is kept of that.
   - **Locks**: whatever changes facts or things holds `Gateway.lock()`. A board's ordinary save doesn't take it, so an
@@ -1526,6 +1569,11 @@ foot); a box's panel and the function's own are a sheet.
   them too and, until the traps are read, Home counts them by themselves (`healthCounts`' `truth`, `home_n_true`). A
   section's word in the page's address is `HEALTH_ADDR` (`/-/health/conflicts`), read back by `healthTabOf`, never the
   short key.
+- **A version's tab** (0.38.1): what may be clicked on it is `VER_OK_ACTS` (`lib/constants.js`), a list of action names: a
+  button renamed or added that only looks goes in it, and a static rule holds every name in it to a button there is (0.37
+  renamed the toolbar's and the panel's, and all of them said "switch to the Now tab"). A page is about the home as it is:
+  `_showPage` leaves the tab (`_verLeave`), and whatever reads for a tab looks again that it is still the one showing.
+  Its banner (`_verStand`: active, and what differs) follows a change through `_verStandSoon`.
 - **Why?** (0.26.0, `ui/cause.js`, part `cause`, owns `_cz`; a box's More and History's `dbg-why`, drawer mode
   `cause`, part of the History lens with a ← back to it; named apart from History's "why did or didn't it run",
   `_renderWhy`): a box's changes (or runs) of the last 24 hours from `logbook/get_events`, the one picked followed
