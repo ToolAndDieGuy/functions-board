@@ -18179,5 +18179,13 @@
   "replace": "",
   "suite": "static",
   "expect": "every name in capitals they use"
+ },
+ {
+  "name": "notes: a file of the board that isn't there is named",
+  "file": "docs/dev/sandbox.md",
+  "find": "`runCheck()` in `lib/sandbox/checks.js`",
+  "replace": "`runCheck()` in `lib/sandbox.js`",
+  "suite": "static",
+  "expect": "every file of the board they name is there"
  }
 ]

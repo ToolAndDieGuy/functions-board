@@ -1,0 +1,124 @@
+# Rules that came of audits and bug hunts
+
+What outside reviews, the weekly jobs and a look at the GUI found late in 0.38.0, by area, each with the rule it left.
+Earlier ones are with the thing they are about.
+
+[The other notes](README.md) · [How to work here](../../CLAUDE.md)
+
+- **The bug hunt of rc19 and an outside audit of the older code** (0.38.0rc20). *Snapshots*: the automatic ones are
+  let go by when each last stood for the home (`_last_stood` in `snapshots.py`: taken, or found the same since,
+  `checked`), never by their place in the list. *Versions*: two limits, `MAX_VERSIONS` (30, a person's) and
+  `MAX_AUTO_VERSIONS` (50, the automatic saves), neither taking the other's room (`Versions.add`, `overwrite`,
+  `auto_room`; for space the function's oldest automatic saves give way before a save is `full`). *The template
+  watch*: an automation turned off and on starts no clock again; the stretches it was off (`offs`, `off_at`, kept
+  by `_off_now` from the state change and from `_scan`) reach the board's rows as `offs` and count as unwatched for
+  that row (`notTrueLevel` in `lib/tpltrue.js`). `reset` is an edited template's only. *A wait with a limit*:
+  `soon.py`'s `Soon(hass, delay, most, look)` is the one way a watcher looks "a while after the last change"
+  (`missing.py`, `tplwatch.py`); never cancel and start a timer again with no limit. *A message's Undo*:
+  `fn: this._undoLast()` (core: the step on top as the message is made, through `_undoThis`); never `() =>
+  this._undo()` in a message. *Diagnostics*: a dict keyed by label is named in `LABEL_KEYED`. *The pause facts* are
+  an atomic store. *The sandbox*: every pass of a repeat counts toward `SBX_LIMIT`; `states.<domain>[…]` is one
+  entity; `_patternNext` gives up after 49 hours. *Wiring*: an action's data is `actData(node)` (with
+  `data_template`), and `refsTo` walks shorthand `and`/`or`/`not` and `wait_for_trigger`, a step that names the
+  thing in two places going once. *A setting's date-time helper* is drawn by `dtInput(state)` and written by
+  `dtValue`; the Recorder's `setValue` sends `datetime`, `date` or `time` by the value's form. `card-loader.js`
+  waits longer after each failed load (and is still held under 4 KB).
+- **An outside bug hunt of the whole repository** (0.38.0rc21). *Put back and the board's own data*: the board's
+  list, layouts and checks are engine steps like any other, so they are written only over what the review read
+  (`Context.board_same`, `PutBack._board_same`: asked with nothing awaited before the write; changed since, the step
+  is `changed` and left). The engine's lock is the engine's own: a board's ordinary save doesn't take it, so every
+  engine write of the board's data compares first. Keys moved to a label's new id are worked out for all of them at
+  once (`engine.label_moves(keys, labels)`: a key whose place another mover is leaving is no clash; used by both the
+  make and the relabel path). *The board's sync* (`lib/boardsync.js`): the page is served by the integration it talks
+  to, so the checks have their own store whenever layouts have revisions; a checks read that fails is `checksUnread`
+  (no check written until `_checksRecover` has read them and put the ones made meanwhile on what is stored). A stored
+  check this board can't read whole is kept as stored (`opaque`, `_checksIn`/`_checksOut`; `hidden(label)` for the
+  Checks tab's line): **never send a cleaned list back as the whole list**. A first board is moved in with
+  `if_empty` (the integration answers `taken` when a functions list is there) and called moved only when it was
+  (`notStored()` has the board save it again when it wasn't). *Triggers*: `trigList(list)` in `lib/constants.js` is a
+  trigger list as Home Assistant runs it (an item that is only `{ triggers: [...] }` is its triggers, one level:
+  Home Assistant's `_is_trigger_sublist`); the sandbox's `_asTrigs`, `causesOf` and `templateTriggers` read through
+  it. Read a config's triggers through it, as a trigger's topic through `trigFlat`. *The sandbox*: a day is a
+  calendar day in the home's zone (`localOn(y, mo, d, hms, tz)`, `nextLocal(from, hms, tz, off)`: never
+  `+ 86400000`); a dated `input_datetime` is read in the home's zone and one with only a date is its midnight; a
+  timer's operations are Home Assistant's table (`_timer`: nothing on an idle finish, cancel or pause; change only of
+  a running one; each that acts fires its event after the state); a number is the whole value (`numWhole`, Python's
+  `float`), never `parseFloat` of its start. `tests/diff/corpus.js` has a scenario for each. *What people read*:
+  `pairLists` answers `moved` (what is in both lists, in another order) and `diffConfigs` says it (`vd_act_order`);
+  `fmtDiffDur` is to the millisecond. `splitDismissed` forgets a dismissal gone a day before it looks whether the
+  problem is back (`>=`, as `missing.py`). `neverBoth(a, b)` in `lib/health.js`: two triggers on one cause that no
+  moment starts both of (weekdays, numeric bounds, plain event data); only what is written plainly on both.
+  `replaceInChecks` replaces a step's id only for `STEP_ENTITY` ops, and reads `attrs` and `answers[].key`.
+  `option_names` shows a version named as one of `NO_VALUE` with its id's start. `yScalar` quotes `0b…` and writes
+  an exponent with its point. `scripts/bump.js` and `release.yml` take the same two forms and nothing else. The
+  live condition marks are cleared as the sandbox starts (`_testConds()` at the end of `_openSandbox`).
+- **The actions' forms** (0.38.0rc22, `services.yaml`). Home Assistant's form puts a tick box on every field that
+  isn't `required`, and indents the rest to match: a switch or a choice with a default is `required: true` with its
+  `default` there (the Python schema stays optional). `make_version_active` has a `target` (the function's Version
+  entity; `services.targeted` reads it, or its device, as one function, and refuses anything else) and its `version`
+  is a `state` selector, which lists the target's options: the saved versions. What the form sends is an option's
+  text, read through the Version entity's own `options` first. `function` stays for YAML and
+  blueprints; the forms show only the target since rc25. `not_in_version: as_set` is the form's first choice (the
+  function's own setting).
+- **After rc22** (0.38.0rc23). *Actions*: every action that takes a function reads it through
+  `services.asked_function(hass, board, data, also=)`: the action's target (one of the function's entities, or its
+  device: `targeted`) or `function` (YAML); each form has the `target`. *The
+  sandbox's timer* keeps what Home Assistant's does (`this._tm`: the duration it is set up with, the one it runs
+  with, what was left at the last start, change or pause); a refused `timer.change` is `sbxRefuse`'s, so the run
+  stops there. `nextLocal` gives both passes of an hour the clocks go back through. *The differential suite*: a
+  scenario may carry its own `start` and `tz` (the clock-change nights are in the corpus); `tests/diff/random.js`
+  makes timers (every operation; an automation that starts on a timer's event never acts on it), states that are no
+  plain number, and grouped triggers. Known and left: two automations around one MQTT topic, one publishing and one
+  hearing, can land in another order than Home Assistant's (seed 977, scenario 439; older than rc19). *Home and
+  away* takes a list for presence, scenes and the person's own actions.
+- **What the weekly jobs found on rc23** (0.38.0rc24; run from the release branch before a release, as the rule
+  above says). *On the oldest Home Assistant supported (2026.11)*: the entity keeps a blueprint's inputs as
+  `_raw_blueprint_inputs` (`Reader._inputs` reads either); its registries take any text as a label, so the gateway
+  checks itself that a label newly given exists (`Gateway._labels_there(new, old)`, raising as Home Assistant does
+  from 2026.12, in `relabel`, `entity_update` and `registry_labels`: **a rule the gateway needs is the gateway's,
+  never left to a check a Home Assistant release may not have**); a running timer changed to more than it was
+  started with is refused there (`sbxRefuse(…, ha)`; the diff harness hands the sandbox side `FB_HA_VERSION`).
+  *Under jitter*: a message with an Undo is shown only once that Undo can act. The parked section's actions return
+  what to say (`_parkedDone(run, id)`: `run` returns a function, called after the list is read again and `pk.busy`
+  is cleared). A save reads everything it saves from the page before its first `await` (`_twSave`: `_twHelper(made)`
+  first). The rest were tests reading the page before it was drawn: after a click, wait for the thing itself
+  (`stepNamed` for the undo step before `_undo()`, `toastSaid` for the action's own message before pressing its
+  button, `holds` for a state before a read that uses it, `fake.idle()` before a fault meant for the next call;
+  `fake.calls.slice(before)` when waiting for a call an earlier step also made). *The sandbox*: a numeric trigger is
+  armed as Home Assistant arms it (`_numFires`, `_numArmed`). *The mutants*: a backend mutant runs only the case it
+  names (`FB_PY_K`, pytest's `-k`, set by `tests/mutants.js` from the mutant's `expect`), so name a backend
+  mutant's check by the test function's name; the whole suite for each of 500 ran past the weekly job's time.
+- **The GUI looked over with pictures** (0.38.0rc25). Rules that came of it: **a message (`.toast`) is a child of
+  `.stage`, never of `.vp`**, which a page makes `inert` (its Undo couldn't be pressed on a page); **`.vp` is hidden
+  whole under a page** (`.board.onpage .vp{visibility:hidden}`), so nothing new drawn over the canvas needs a rule of
+  its own; **`.vp` is `overflow:clip`**, since the browser can scroll a hidden overflow to bring something into view;
+  the function's panel's bar (`.ibar.ifn`) is refreshed by `_inspFnRefresh` only. An action in words is
+  `_tuneSentence` everywhere, after `_svcWords()` has asked Home Assistant's frontend for its actions' names. A click on
+  one of a box's points, not dragged, selects the box (`_linking.port`). On a narrow board a dialog's foot is at the
+  right, and the words of its left buttons go only when there are two at the right. To look again: tour every view on
+  the test Home Assistant (`tests/e2e`'s `session`, 412 and 1440 px wide, dark and light), with a pass over the page for
+  text cut, off the screen, spilling or wrapped in a button.
+  *The five improvements after it*: words that open when asked for are `fold({ title, body, key, cls })` (`lib/kit.js`,
+  a `<details class="fbfold">`; `morph` keeps it as it was left); the chip beside the name is said by `_offSay(s)`
+  (null, Paused, or the count; `s` from `_onNow`) and drawn by `_offChip(x)`; `_promise()` returns `{ all, groups }`
+  for Help, and a new kind of change gets its line in one of the groups; a version's row has Make active (on the active
+  one, Save) first; Home health's `orph` section is Nothing uses, helpers and blueprints each under an `h4.hhsub`.
+  *A start that fails* (`_boot`): `BoardSync.load()` takes only `unknown_command` for "no integration" (its `user`
+  mode); any other failure of its reads, or of the registries, throws. Until the list is drawn (`up`) `_boot` then lets go
+  of what it held (`_data = null`) and starts again by the clock's `boot` wait (1 to 30 s, `_bootFails`); the `hass`
+  setter starts none meanwhile. The e2e isolation puts the owner's language back too.
+  *The board begun again on the same element* (`_relang`, another language): the old link is closed (`Link.close()`),
+  so what was asked before is answered to nobody and no old continuation touches the new services (a registry read in
+  flight kept the new store's nothing in `REG`, and the next start died on it); subscriptions are still answered, for
+  their stop. It waits while an action is at work (`_acting`). The start waits `START_WAIT_MS` at most for the pauses
+  and whether snapshots are kept.
+  *The backend tests* (`tests/backend/conftest.py`): from inside a task of the engine's (named `functions_board …`),
+  `async_block_till_done` waits only for what isn't the engine's: waiting for its other work, which waits for the lock
+  this one holds, stood still for ever now and then. A test over `TEST_SECONDS` (240) ends the run, naming itself and
+  what each task waits for. The integration never calls `async_block_till_done`.
+- **What an event starts comes a turn later** (after 0.38.0rc25): Home Assistant's event trigger hands what it starts to
+  the loop (`call_soon`), a state's starts it at once. In the sandbox `_soon(go)` puts it in the round in hand, or in a
+  turn of its own once all in hand has gone as far as it goes (`next`, `settle(1)`), and `_turns(ready, over)` is the
+  one loop of turns, the clock's (`advance`) too. An event's own handing out starts nothing any more, so `evOut` is an
+  MQTT message's only. A mutant of the backend must name a test that is there (a static rule), and one `mutants.js` runs
+  at a time (`tests/.results/mutants/running`).

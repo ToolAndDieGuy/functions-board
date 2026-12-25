@@ -32,8 +32,8 @@ test; how `analyze()` reads one automation shape is a unit test, not a board tes
 ### The board's structure, as the rules hold it (0.10.0)
 
 The board's class was rebuilt in 0.10.0 around a few parts, each with rules in `static.test.js` (layer 1), unit
-tests of its logic in Node (layer 2) and mutants that break each rule (`tests/mutants.json`). CLAUDE.md
-("Design notes") says how each works.
+tests of its logic in Node (layer 2) and mutants that break each rule (`tests/mutants.json`). `docs/dev/structure.md`
+says how each works.
 
 | Part | Where | Its rules | Its tests |
 |---|---|---|---|

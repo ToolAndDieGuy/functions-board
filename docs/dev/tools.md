@@ -1,0 +1,201 @@
+# The other tools
+
+Import, Problems, Pause, Home health, Why?, Impact Preview, Labels, a version's tab, and what later rounds changed in
+them.
+
+[The other notes](README.md) · [How to work here](../../CLAUDE.md)
+
+- **Import** (0.11.0): `findFunctions(roles, info)` in the library section makes **parts** (what belongs together on
+  any reading: helpers, scripts and scenes that link pieces, with category and name fences; an automation that only
+  switches others; Node-RED groups, a tab's and tabs named alike; pieces starting from one device, actuator or
+  switch's buttons; a family the name says; first-word pairs; helpers only checked) and **ties** between parts
+  (switches, uses, reads, starts, device), never merging them. `_cluster` adds the functions already made and the
+  categories (one over several parts is an offer too) and returns `{ parts, offers }`; the manager's `_mgrCands()`
+  makes the rows from the parts and the person's `_mgr.joins` (an offer taken, or Merge into…), keeping ticks
+  (`_mgr.drop`), names and selection with their rows. Node-RED groups are read only while the board's switch is on.
+  Its tests use small invented homes: nothing from a real home goes in the repo. Since 0.37.0 it is the page **Sort
+  into functions** (see Pages and Home), in the left column under Home.
+- **Problems** (`findProblems()` in the library section, 0.9.0): from `analyze()`'s refs and the registries;
+  `_buildModel` marks boxes (`n.prob`) and arrows (`e.prob`) and keeps `model.problems`; `_scanProblems()` counts
+  every function for the list in the background (configs come from the cache), the open one from its model. Dismissed
+  ones (`layout.dismissed`, `splitDismissed()`, keyed `kind|ref` by `probKey()`) are left out of `model.problems`
+  (kept in `model.dismissed`) before `markProblems()` marks the board; a dismissal notes `gone` when its problem isn't
+  there and is dropped a day later. A version tab shows every problem.
+- **Quiet automations, Where used, Compare** (0.16.0; worded in 0.16.2): quiet and never-run automations
+  (`findQuietAutomations` in `lib/wiring.js`, counted only once older than the window by the entity registry's
+  `created_at`; `.pqchip`/`.pqrow` in `ui/problems.js`, apart from the `.prow` errors); Where used (`_openImpact` in
+  `ui/tools.js`: what names the item, and what reaches it through an area, floor, label or device, resolved as the
+  board resolves targets; it says what it looked through, never that something is safe to remove); what changed
+  between two versions or a version and now, in sentences from the word table (`lib/ver_diff.js`, from the version to
+  the other; the Compare dialog and Make active in `ui/versions.js`). 0.16.0's Share as YAML package is the
+  Diagnostics dialog's YAML choice now (`snapshotYaml`, through the integration's anonymiser); a package import was
+  built and shelved (branch `shelved/package-import`): sharing for other homes is what Home Assistant's blueprints are
+  for.
+- **Pause, Resume and Partly on** (0.37.0rc2; the integration's to do since 0.38.0). The toolbar's button goes by
+  `onState(now, pause, ref)` (`lib/home.js`; the same rule as the Status entity's `status_of`,
+  `tests/shared/status.json`): `now` is `{ id: on }` for the function's automations, `pause` the integration's word
+  (`functions_board/pause_state`, `_pauses`, `_pauseOf`), `ref` what the reference version says (`snapOn`). States:
+  `on`, `paused` (it has a hold), `saved` (on and off exactly as `ref`), `partly`. `_pauseMode`: `pause` for `on` and
+  for `saved` with some on; `resume` for `paused`; else `menu` (the button reads **Partly on** or **All off**):
+  `on-all`, `on-ref`, `on-pause`, `on-save`. `_onDo` asks the engine for each (`functions_board/fn_onoff`), which
+  answers what it did and an `op`; `_onStep(op, …)` is its undo step: the engine takes it back or does it again
+  (`fn_onoff_check`, `fn_onoff_back`), only what is still as it was left. **The reference version** is the one the
+  function was last saved as or made active from, else the newest: read only once some automation is off
+  (`_onRefLoad`, `_onRef`), dropped by `_onRefDrop(label)`. A version keeps which automations are on (`items[k].on`);
+  a fingerprint doesn't count it, so turning one on or off never makes the function "changed". The count beside the
+  name is `_offChip`. **The function's Tune** (0.31.0 the function editor; 0.37.0 never empty): `_tuneDrawFn` draws
+  **Pinned** (`_tuneValHtml`: a step's value as its sentence with that one control, its pin pressed) in its groups,
+  then **From the other parts**: each part with nothing pinned, its main values (`_tuneMainOf`, `TUNE_MAIN` 4; a part
+  set up in YAML is left to its own Tune), each with a pin. Pins carry `g` (a group) and `link` (pins with one link id
+  are one control); `layout.panel = { groups: [{ id, name }], presets: [{ id, name, vals: [{ k, sig, v }] }] }`
+  (`cleanPanel`, `cleanPins`; in `_snap` and `_layoutStep`; every change through `_tunePanelEdit`, a layout step,
+  which drops a link left with one pin and a group that's gone). `panelBuckets` orders it (groups, then Other values;
+  with none, a heading per component); `linkSets`, `tuneKindOf` (what may link), `tuneNorm`/`tuneSame`/`tuneLike` (one
+  value in one form, written back in each place's own: `_tuneLinkSet`). Out of step: a linked set's values differ
+  (`tune-link-same`). Presets: values kept normalized; Apply (`_tunePresetApply`) puts them into the drafts, so Try,
+  Review and Save are as ever, and the Save step is named for the preset while the values still match it (`S.preset`,
+  `presetMatch`). **Arrange** (was Configure; `S.cfg`, `_tuneDrawFnCfg`, `.tfcfg`, back `tune-cfg-back`): groups, each
+  value's order (`tune-up`, `tune-down` within its heading), name (`.tpname`), group (a linked set moves together) and
+  link, Unpin all, and Add values (any value of a part, listed or not). It names a value by `_tuneSay(t, x)`: its
+  sentence with the value in brackets. **Make this a setting** (0.32.0, `lib/setting.js`): `settingPlan(f)` says where
+  Home Assistant takes a helper (checked against its own schemas: numeric_state above/below and time at/after/before
+  name an input_number or input_datetime; for, delay, timeout, a repeat's count and an action's data numbers read one
+  through a template); `settingRef` writes the reference (`{{ states('input_number.x') | float(<old>) * 60 }}`,
+  falling back to the old value), `settingOf` reads one back (a helper named there, or exactly the board's template),
+  so `tuneSteps` makes it a field of kind `setting` with the same `sig` (its pin stays). **Make … a setting**
+  (`tune-mkset`: in the step's menu, or the knob `.tmkb` on a linked control) opens `S.mk` (`_tuneDrawMk`: the places,
+  the helper's name and range; `_tuneMkTry` passes the configs and the helper as a state to the sandbox and comes back
+  through `S.keepMk`); `_tuneMkApply`: `rec.helper(create)`, then on that helper as a target (`rec.made`) its value
+  (`rec.setValue`) and its label (`_label(t, …, rec)`), each config saved; one step (0.37.1b6, one undo path: Tune
+  calls no service itself). A setting's control (`_tuneSetField`, `.tlive`) is the helper's state, set on change
+  (`_tuneLive`: `rec.setValue`, a step of its own). `_tuneUnset` writes `settingFixed` back (one step), then offers
+  the board's own Delete when the uses engine finds nothing else using the helper (the Recorder can't take back a
+  helper's deletion). `tests/diff` holds a threshold read from an input_number to Home Assistant's core;
+  `tests/e2e/regress.test.js` 0.32.0 has Home Assistant take every form and run on the helpers' values.
+- **Home health** (0.25.0, `ui/health.js`, part `health`, owns `_hh`; the page `/-/health`, in the left column): the
+  whole home where Problems is one function. `_usesRead({ dash })` (`ui/removal.js`) reads every automation's and script's
+  config, resolves targets, asks what derived helpers read (`functions_board/sources`), takes the Node-RED groups last
+  read and (with `dash`) every dashboard's config (`_readDashboards`, read only, as Replace reads them), and builds
+  the uses engine's index (`buildUses`, `lib/uses.js`; Where used is built on it too). On that: conflicts
+  (`findConflicts`: opposite commands or different values on one entity from two automations sharing a cause,
+  `causesOf`: a trigger's entity or event with its To states, or a time; a function's own are its Problems as
+  `x_conflict`, worth a look, via `_fnConflicts` in `ui/model.js`), helpers nothing uses (`findOrphans` over `ORPHAN_DOMAINS`),
+  configuration (`findConfigIssues`, plus `findProblems`' errors for automations outside any function,
+  `_probCtx(null)`), runs (`findRunIssues` on `trace/list`). Check every function (`_hhRun`) runs each function's
+  saved checks through `_runChecks` one after another (never a second engine), with progress, Cancel after the
+  function in hand (`run.stop`), and keeps `_data.ui.healthRun` (`at`, `ha` version, `failed`) only when it finished;
+  `_hhStale()` marks the Tools button when Home Assistant's version has changed since. The words never say something
+  is safe to remove. A row's ⋮ (`_hhMoreBtn`) is a menu above the dialog (`overmodal`). 0.34.0: `findLogicIssues` (a
+  state an entity is never in, from `FIXED_STATES` in `lib/states.js`, generated from Home Assistant's own enums by
+  `scripts/gen_entity_states.py`, `--check` weekly, and an entity's `options`; an action of an entity domain,
+  `ENTITY_ACTION_DOMAINS`, handed another kind; a trigger ID no trigger has), the templates' traps (`_hhTemplates`:
+  `tplFields`, each parsed by `functions_board/template_parse` `TPL_AT_ONCE` at a time, `tplTraps` kept to `HH_TRAPS`;
+  Explain on a row), `findGoneReads` (groups, scenes, helpers' sources, dashboards naming what's gone) and
+  `findUnusedBlueprints` (`blueprint/list`). Template Studio's `text_math` trap (a state in arithmetic) came with it.
+  0.35.0: an attribute an entity hasn't had (`attrRefs`: a trigger's or condition's `attribute`, `state_attr`,
+  `is_state_attr`, `states.x.attributes.y`; `_hhAttrs` reads `ATTR_DAYS` (10) of history with attributes,
+  `ATTR_AT_ONCE` entities a call; `attrSeen`, `findAttrIssues`), never one in `lib/attrs.js` (`COMMON_ATTRS`,
+  `DOMAIN_ATTRS`, `UNRECORDED_ATTRS`, generated from Home Assistant's code by `scripts/gen_entity_attrs.py`, `--check`
+  weekly), nor an entity with no history, recorded without attributes (`MATCH_ALL`) or in one state all along.
+- **Templates not true in a while** (0.37.0): `tplwatch.py` (`TemplateWatch`, `.storage/functions_board.tplwatch`
+  through `Kept`): it only listens (a template binary sensor turning on, `automation_triggered` whose `source` ends "
+  via template"; a look at which there are 10 s after a registry change or an automation reload; one removed from the
+  registry is let go at once and one renamed keeps its times, `_on_registry`), keeps `since`, `sensors {first, on}`,
+  `autos {first, fired}` and the shared `dismissed {key: {level, sig, at}}`, writes at most every 30 s, and is in the
+  diagnostics as counts only. `functions_board/template_watch` and `/template_watch_dismiss` (a `tplwatch` notice to
+  other boards). `lib/tpltrue.js` is the rule, pure: `notTrueLevel` (existed for the window; watched for it, or for a
+  week the recorder has rows), `notTrue(items, dismissed, now)` (a week's dismissal stands until a month, a month's
+  until `sig` changes), `templateTriggers`, `lastOnFrom`, `tplSig`. `ui/health.js` `_hhTrueRead(logic, live)` gathers
+  the items: the listener's times moved to the browser's clock, the recorder's week for the sensors, `last_triggered`
+  for an automation only templates start, the logbook's runs "via template" for one with other triggers that ran this
+  week; kept in `_hhTrueKept` for Problems (`_hhTruePrime`, `_hhTrueOf(label)`, the `.ptrue` section under the quiet
+  automations). Rows `tt-explain`, `tt-dismiss`, `tt-back`. An integration from before this (updated, not restarted)
+  has no such command: the part says to restart. They count in the Templates tab's number; Home's light look reads
+  them too and, until the traps are read, Home counts them by themselves (`healthCounts`' `truth`, `home_n_true`). A
+  section's word in the page's address is `HEALTH_ADDR` (`/-/health/conflicts`), read back by `healthTabOf`, never the
+  short key.
+- **A version's tab** (0.38.1): what may be clicked on it is `VER_OK_ACTS` (`lib/constants.js`), a list of action names: a
+  button renamed or added that only looks goes in it, and a static rule holds every name in it to a button there is (0.37
+  renamed the toolbar's and the panel's, and all of them said "switch to the Now tab"). A page is about the home as it is:
+  `_showPage` leaves the tab (`_verLeave`), and whatever reads for a tab looks again that it is still the one showing.
+  Its banner (`_verStand`: active, and what differs) follows a change through `_verStandSoon`.
+- **Why?** (0.26.0, `ui/cause.js`, part `cause`, owns `_cz`; a box's More and History's `dbg-why`, drawer mode
+  `cause`, part of the History lens with a ← back to it; named apart from History's "why did or didn't it run",
+  `_renderWhy`): a box's changes (or runs) of the last 24 hours from `logbook/get_events`, the one picked followed
+  back by `causeChain` (`lib/cause.js`). What a real logbook writes, and the chain rests on (read from the test home;
+  `tests/e2e/tools.test.js` 0.26.0 holds it): **a state change's row has no context id of its own**, only its origin
+  (`context_event_type`, `context_entity_id`, `context_name`, `context_source`, `context_user_id`,
+  `context_domain`/`context_service`); a run's row (`domain` automation | script, `item_id`, `run_id`, `source`) has
+  its own origin the same way. So: a change ← its origin's run (that automation's latest run at or before the change)
+  ← what triggered it (the kept trace's trigger, else `source`) ← that entity's change just before ← … to a person, a
+  device, a time or an event, `WHY_DEPTH` steps at most. A step's actions: its trace at that run (`?run_id=`), its
+  function. A button's data must not be `data-run` (the Runs list's rows; `_onClick` takes it first). Stepping
+  (0.37.0): `_cz.step` (0 the change asked about), `_causeGo(dir)`, `_causeAt(i)`, `_causeShow()` lights what led to
+  the step picked at once; a step's actions are in `.czacts` under it only while it is picked.
+- **Impact Preview** (0.27.0, `lib/impact.js`; `ui/removal.js`'s `_impactRead(dash)`, `_impactFor(read, ids, skip)`,
+  `_impactWho`, `_impactHtml`, `_fnsOfKey`): the delete dialogs, Versions' Make active and Tune's Review all ask the
+  uses engine (`_usesRead`) now; 0.11.0's `_usedBy` and `_outsideUses` are gone. Deleting a function with its items
+  keeps a piece that something of `KEEP_KINDS` outside it uses (`_sharedWhy(p, label, mine, imp)`); one only a
+  dashboard shows (`ASK_KINDS`) is listed unticked with `p.ask` (the maintainer's call). Deleting an item lists what
+  uses it, also when the board can't delete it (YAML: "when you delete it there"). Versions reads without dashboards,
+  as before.
+- **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the page `/-/labels`): `labelUsage`
+  (every label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case,
+  spaces, punctuation and a plural's s aside). Views `list` | `one` (holders with ticks,
+  Home Assistant's target picker to add) | `merge`. Every change through a recorder (`_lmWrite`: the gateway's
+  `ready('labels')`, then one step). The Recorder takes back a label's delete (`registry('label',
+  'delete')`: made again with its fields, and `this.ids` maps the old id to the new one for every labels list in the
+  change set, so a merge's relabels undo onto it). A function's label is never merged away or deleted there. 0.36.1 (a
+  bug hunt): `_lmFnState` (on the list, or hidden with a layout, checks or versions: protected alike); `_lmCheck`
+  before a merge or a delete (the `del` view): `labelRefs` (a target, a template naming its id or name, a dashboard)
+  from `_usesRead({ dash })`, refused while any, or while a config or the versions couldn't be read (`_lmBlock`), and
+  read again just before (`_lmReady`); every label change is `Recorder.relabel(reg, id, add, remove)` (applied from a
+  fresh read each time, undo and redo too); the Recorder deletes a label only through `_labelFree` (nothing has it,
+  its fields as they were); `_lmWrite(text, n, fn)` says a part done (`lm_part`); no area gets a function's label
+  (`lm_add_area_fn`).
+- **What the weekly run found on the rebuild** (after 0.37.0rc2). *In the board*: `morphAttrs(old, nu, focused)` keeps
+  the `tabindex` of the element that has the focus (the drawer's title is made focusable to take it; drawn again it
+  lost that, and the focus went nowhere when Edit opened on a config that had to be read). `_readConfig` notes a piece
+  read before it had a state (`_noState`); `_cfgSeen(id)` (from `_liveConfig`, and `_cfgLate` on the states' tick)
+  makes that answer stale once the state is there: the store kept "no config" a minute otherwise. Home's `_looseRead`
+  keeps the key from when its read began (`job.key` from `_loosePrime`), so what was made meanwhile is read again. A
+  step's line carries every entity it names in `data-hk`; which is a box is settled on hover. *In the tests*:
+  `restore()` in `tests/e2e/ha-api.js` gives an entity renamed by a test its entity id back (`reg.entIds`, by the
+  registry's own id): without it every suite after 0.20.1's rename case failed on the weekly's one Home Assistant.
+  `tests/mutants.js` starts a fresh Home Assistant for a real-Home Assistant mutant under `custom_components/`
+  (`served(m)`), and another after it: Home Assistant serves the board from a copy made at start, so such a mutant was
+  never on the page. The leak suite's `mine` matches `/fb/` (the fake's path for the board's modules). **Run the
+  weekly jobs on a long-lived branch before releasing from it**: Actions → Weekly → Run workflow → the branch, one job
+  at a time (`minimum`, `beta`, `mutants`, `strict`, `jitter`; not `pictures`, which overwrites `readme-pictures`).
+  **After renaming a check, run the mutants that name it** (`node tests/mutants.js '<pattern>'`): a stale `expect` is
+  only found by the weekly run. A check that reads the page right after a state changes waits for the page (`until`),
+  since under jitter the draw comes later.
+- **What the hardening round changed in the tools** (0.37.1 and 0.37.2). *Saved checks* (`runCheck`): a check is
+  unsure, saying why, when it reads a state it didn't capture (run a second time with that state turned the other
+  way, an outcome that differs is `uncaptured`; the first change of an uncaptured state a trigger listens to is
+  unsure whatever it is), holds a step or expectation this board doesn't know, or a value too long to keep; a check
+  saved from a run captures what the run read off the board too; the integration stores no check without steps or
+  expectations. *Replay from history* starts only from what the recorder shows (no row at the start: unknown, and
+  its first row is a change; a row within the first second is a change; a run told by its own `last_triggered`),
+  says what has no rows and doesn't compare it, and says agreement on what was recorded only part way as that.
+  *Templates not true in a while* (`tplwatch.py`): a heartbeat (`beat`, hourly) and the stretches nobody listened
+  (`gaps`); when a sensor went off; the template mark the board last saw and when its clock restarted (an edit, an
+  automation on again); a window with more than a tenth unwatched isn't judged, and the recorder's week counts only
+  when its rows reach the week's start. *Coverage that decides destructive actions*: `functions_board/sources` names
+  the helpers it couldn't look into (`unread`), and a read with any is incomplete, so nothing is called unused or
+  unshared on a guess; Replace asks about every helper 500 at a time. *On and off*: an unavailable automation is
+  neither (left out of the count and of Pause and Resume, and said apart); an automation added since the version
+  and off makes the function Partly on. *History's chain* takes the newest cause at or before what it led to, one a
+  moment after only when there is none (said as probably). *Home health* leaves out what can't run: automations and
+  scripts disabled in the registry are read (what they use counts as used) but `dormant`. *Edit*: a changed step's
+  pins follow it and are written with the save in every function pinning it, presets included; a step's areas,
+  floors, labels and target devices are part of what it is (`stepIdent`; a pin made before is carried over); only a
+  list is an answer from Home Assistant's step editor. *Replace*: **Choose places…** lists every place an item uses
+  the old one, to keep some (a choice that makes two keys one with different values isn't taken); done in part, the
+  board's layouts, checks and the old one's labels are left as they are; its Undo and Redo change only what is still
+  as they left it. *Elsewhere*: templates render with a time limit (`RENDER_SECS`, in `_renderRaw`: without one Home
+  Assistant rendered on its event loop); the layout worker's job has one too (`OFF_LIMIT`, 90 s); snapshots are
+  hashed in a worker thread; contrast themes mark what's selected by an outline; `hacs.json`'s minimum Home
+  Assistant is the one the weekly run tests (`FB_HA_MIN`, a static rule, with the README and Getting started).
+  Template Studio: a save moves the page only while its studio is still the one showing (`_twDone`, 0.37.2), and an
+  unsaved studio is held only when not saved and not saving.
