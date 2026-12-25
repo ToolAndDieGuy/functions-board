@@ -3,7 +3,8 @@ import { ENTITY_RE, EXACT_RE, canon } from '../constants.js';
 
 // Assistant (Python) reads, compares, rounds and prints them.
 export const SBX_LIMIT = 2000;  // steps one change may cause before the sandbox calls it a loop and stops
-export const SBX_CANCEL = { cancel: true }, SBX_STOP = { stop: true };
+export const SBX_CANCEL = { cancel: true };
+export const SBX_STOP = { stop: true };
 // turns of Home Assistant's loop a nested script that awaited takes to hand its end back (_nest)
 export const NEST_TURNS = 3;
 // and a parallel step's branches, two more (the branch's own task, then the gather: _act1)

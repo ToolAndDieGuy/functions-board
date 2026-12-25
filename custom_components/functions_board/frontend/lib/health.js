@@ -157,7 +157,8 @@ export function findConfigIssues(items) {
 // ---- runs, from the traces Home Assistant keeps (trace/list; the last few runs of each automation): the newest run
 // ended in an error; runs skipped because it was still running (its mode); or its kept runs all started within a minute.
 // traces: trace/list's summaries; idOf(item_id) → the automation's entity id (null: not one of them)
-export const BUSY_RUNS = 5, BUSY_SECS = 60;
+export const BUSY_RUNS = 5;
+export const BUSY_SECS = 60;
 export function findRunIssues(traces, idOf) {
   const by = new Map();
   (traces || []).forEach((t) => {

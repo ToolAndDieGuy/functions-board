@@ -7,7 +7,55 @@
 //     automation goes on as it was.
 // A state trigger's to / from can't read a helper (Home Assistant takes no template there), and a blueprint's inputs
 // are its author's: neither is offered. What's saved is plain Home Assistant config; the helper is an ordinary one.
-import { durLike, durSecs } from './tune.js';
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+// ---- durations, as Home Assistant takes them: seconds, "HH:MM", "HH:MM:SS", or { days, hours, minutes, seconds,
+// milliseconds }. null for a template or anything else (shown, not tuned)
+const UNITS = [['days', 86400000], ['hours', 3600000], ['minutes', 60000], ['seconds', 1000], ['milliseconds', 1]];
+const UNIT = Object.fromEntries(UNITS);
+export function durSecs(v) {
+  if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (/^\d+(\.\d+)?$/.test(s)) return +s;
+    const m = s.match(/^(\d+):(\d{1,2})(?::(\d{1,2}(?:\.\d+)?))?$/);
+    return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (m[3] ? +m[3] : 0) : null;
+  }
+  if (isObj(v)) {
+    const ks = Object.keys(v);
+    if (!ks.length || ks.some((k) => !UNIT[k] || typeof v[k] !== 'number' || !Number.isFinite(v[k]) || v[k] < 0)) return null;
+    return ks.reduce((t, k) => t + v[k] * UNIT[k], 0) / 1000;
+  }
+  return null;
+}
+// seconds written the way like was: a number stays a number, "00:05:00" stays a string of that form, a mapping keeps
+// its keys (adding a smaller one only when the value needs it: 5 min 30 s in { minutes: 5 } is { minutes: 5, seconds: 30 })
+export function durLike(secs, like) {
+  const ms = Math.round(secs * 1000);
+  if (typeof like === 'number') return ms / 1000;
+  if (typeof like === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(like)) return String(ms / 1000);
+  if (typeof like === 'string') {
+    const parts = like.trim().split(':'), w = Math.max(2, parts[0].length);
+    // (0.36.5, D11) a part of a second is kept (Home Assistant reads "00:00:00.5"), never rounded to a whole one
+    const h = Math.floor(ms / 3600000), mi = Math.floor((ms % 3600000) / 60000), sms = ms % 60000, se = Math.floor(sms / 1000), frac = sms % 1000;
+    const p2 = (n) => String(n).padStart(2, '0'), sec = p2(se) + (frac ? '.' + String(frac).padStart(3, '0').replace(/0+$/, '') : '');
+    return parts.length === 2 && !sms ? `${String(h).padStart(w, '0')}:${p2(mi)}` : `${String(h).padStart(w, '0')}:${p2(mi)}:${sec}`;
+  }
+  const on = new Set(isObj(like) ? Object.keys(like).filter((k) => UNIT[k]) : []);
+  if (!on.size) ['hours', 'minutes', 'seconds'].forEach((k) => on.add(k));
+  // the smallest unit in use must divide the value; add smaller ones until it does
+  for (;;) {
+    const small = UNITS.filter(([k]) => on.has(k)).pop()[0];
+    if (small === 'milliseconds' || ms % UNIT[small] === 0) break;
+    on.add(UNITS[UNITS.findIndex(([k]) => k === small) + 1][0]);
+  }
+  const out = {};
+  let rest = ms;
+  // in the order like had them, then the added ones from largest
+  const keys = UNITS.map(([k]) => k).filter((k) => on.has(k));
+  keys.forEach((k) => { const q = Math.floor(rest / UNIT[k]); out[k] = q; rest -= q * UNIT[k]; });
+  const order = (isObj(like) ? Object.keys(like).filter((k) => on.has(k)) : []).concat(keys.filter((k) => !(isObj(like) && k in like)));
+  return Object.fromEntries(order.map((k) => [k, out[k]]));
+}
 
 const DUR_KEYS = new Set(['for', 'delay', 'timeout']);
 const NUM_DIRECT = new Set(['above', 'below']);

@@ -9,7 +9,7 @@
 #   --size                           also the size test (1,000 automations; slow)
 #   --changed [BASE]                 only the suites that look at what is new since BASE (origin/main): tests/affected.js
 #                                    (FB_SUITES="a b c": only those of the suites asked for, as CI hands them on)
-# Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload backend diff tplha | board-smoke board-a11y board-layout
+# Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder joined boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload backend diff tplha | board-smoke board-a11y board-layout
 # board-snapshots board-leak board-draw board-gallery board-hostile, and by feature: board-builders canvas edit functions
 # health history home import labels panel problems replace sandbox shell snaps studio undo versions
 # (the board on the fake Home Assistant) | core-delete core-pause core-recorded core-restart core-sequences core-snapshots core-versions (the board on Home Assistant's core) | with --ha: apitest e2e-isolation e2e-contract e2e-ui e2e-regress
@@ -56,7 +56,7 @@ run() {
 nodetest() { run "$1" node --test --test-reporter=junit --test-reporter-destination="$R/$1.xml" --test-reporter=spec --test-reporter-destination=stdout "tests/$1.test.js"; }
 
 want selftest && run selftest node tests/selftest/run.js "$R"
-for s in static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload; do want "$s" && nodetest "$s"; done
+for s in static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder joined boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload; do want "$s" && nodetest "$s"; done
 # The suites on Home Assistant's own core (backend, diff, tplha) need its pytest-homeassistant, in venv314 with the
 # Home Assistant the browser suites use (0.20.1: Home Assistant publishes it from 2026.12; before that it doesn't
 # exist, so on the oldest supported version, FB_HA=min, they're skipped and say so)

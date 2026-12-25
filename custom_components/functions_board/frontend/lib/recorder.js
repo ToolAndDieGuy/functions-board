@@ -45,7 +45,8 @@ class UndoStep {
 // the Recorder's writes: while one is in hand the change set isn't finished
 const WRITES = ['saveConfig', 'registry', 'relabel', 'refile', 'helper', 'setValue', 'service', 'flowWrite', 'flowCreate'];
 // how long an automation's new state is waited for after it was switched, and how often it is looked at
-export const SWITCH_WAIT_MS = 2000, SWITCH_LOOK_MS = 100;
+export const SWITCH_WAIT_MS = 2000;
+export const SWITCH_LOOK_MS = 100;
 // how long a change set that holds a write may be left, with none in hand, before the board makes it an undo step
 // itself (core's _recSweep: no write without Undo because its caller never got to recording it)
 export const REC_IDLE_MS = 8000;

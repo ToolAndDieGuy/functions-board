@@ -4,10 +4,11 @@
 
 ### Changed
 
+- **The first open is up to twice as fast.** The page used to reach the browser as 88 files, each fetched in turn. The
+  integration now sends them as one. It matters the first time a browser opens the board after an update, and most from
+  away from home. After that the browser already has it.
 - **The largest files are split up.** The sandbox and its engine, the board's core, Edit, the Template Studio and, on
-  Home Assistant's side, versions are now in smaller files by what they do. Nothing works differently. The first open
-  after this update fetches 34 more files, a fraction of a second longer on a slow connection; after that the browser
-  has them.
+  Home Assistant's side, versions are now in smaller files by what they do. Nothing works differently.
 
 ## 0.38.2 (2026-12-24)
 
