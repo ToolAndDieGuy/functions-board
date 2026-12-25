@@ -168,7 +168,8 @@ test('privacy', async ({ browser }) => {
   await page.waitForTimeout(3000);
   const after = files(CONFIG), changed = Object.keys(after).filter((p) => !before[p] || before[p][1] !== after[p][1]);
   const holding = (text) => Object.keys(after).filter((p) => { try { return fs.readFileSync(path.join(CONFIG, p)).includes(Buffer.from(text)); } catch (e) { return false; } });
-  const ownFile = (p) => /^\.storage[\\/]functions_board(\.(versions(\.[0-9a-f]{16})?|checks|nodered|snapshots(\.items)?))?$/.test(p);
+  // (0.39.0: the log of what was changed, fnlog.py, holds a version's name too)
+  const ownFile = (p) => /^\.storage[\\/]functions_board(\.(versions(\.[0-9a-f]{16})?|log(\.[0-9a-f]{16})?|checks|nodered|snapshots(\.items)?))?$/.test(p);
   const note = holding('4321-alarm'), vname = holding('Bramblewood before winter');
   // (0.22.0: a snapshot holds the board's data too, so the note is in the snapshots' items as well)
   check('C3 the note is stored only in the integration\'s own files', note.length > 0 && note.every(ownFile), note);

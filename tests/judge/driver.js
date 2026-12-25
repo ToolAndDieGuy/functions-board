@@ -111,7 +111,7 @@ class Driver {
     await this._do('.modal [data-act="chk-edit-go"]'); await this.home.settled();
   }
   // the seconds of a check's one rule changed
-  async editRule(check, { seconds }) { await this._more(check, 'chk-edit'); await this.board.$('.modal input[data-f="secs"]').first().fill(String(seconds)); await this._do('.modal [data-act="chk-edit-go"]'); await this.home.settled(); }
+  async editRule(check, { seconds }) { await this._more(check, 'chk-edit'); const u = this.board.$('.modal select[data-f="unit"]').first(); await u.selectOption('1'); await this.board.$('.modal input[data-f="secs"]').first().fill(String(seconds)); await this._do('.modal [data-act="chk-edit-go"]'); await this.home.settled(); }
   // a check's rules as shown: [{ light, whileOn (entity ids), seconds, says }]
   // (as its row in Checks says them: "… must not be on while … is on, for longer than 5 s")
   async rules(check) {
