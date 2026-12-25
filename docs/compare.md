@@ -45,7 +45,11 @@ It says so instead of guessing, and it names what is missing:
 
 ## What it doesn't do
 
-- It replays what was recorded. Events (a button press, a tag) aren't in Home Assistant's history, so an automation started by one doesn't start on history. In a saved check it does.
+- It replays what was recorded. Button presses, tags and other events are part of that, unless your recorder settings leave them
+  out: Home Assistant keeps them, though its own history doesn't show them. Some things never become an event: a button read
+  over MQTT, a webhook, a sentence said to Assist. For those, Home Assistant keeps when the automation started, and that start is
+  played. What a message carried isn't kept, and neither are the times the automation's conditions stopped it, so where your
+  change could turn on those it says it can't tell.
 - On history, how other automations would have answered a different result isn't worked out: what they did is played as it was.
 - A change to a helper made of settings pages (a template or a group helper) isn't part of it.
 - History stops at 2,000 changes, and it says where.

@@ -107,6 +107,7 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/template_watch"},
         {"type": "functions_board/set_aside", "key": "sensor|binary_sensor.x", "level": "week"},
         {"type": "functions_board/aside"},
+        {"type": "functions_board/past_events", "start": 0, "end": 1},
         {"type": "functions_board/template_watch_marks", "marks": {}},
         {"type": "functions_board/set", "data": {}},
         {"type": "functions_board/set_functions", "functions": []},

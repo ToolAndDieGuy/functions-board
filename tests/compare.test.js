@@ -111,4 +111,46 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
   const ch = checkOf(R3); ch.start['input_number.n'] = { state: '5', attributes: { max: 10, step: 1 } };
   const rh = await L.cmpRun(ch, opts(HOME), { items: items(C.automations('05:00')), attrs: { 'input_number.n': { max: 20 } } });
   check('a helper\'s edited settings are what the edited run has, over what the check captured, and the check is left as it is', rh.eng.get('input_number.n').attributes.max === 20 && rh.eng.get('input_number.n').attributes.step === 1 && ch.start['input_number.n'].attributes.max === 10, rh.eng.get('input_number.n'));
+
+  // ---- presses, tags and the like on recorded history (0.39.0): what isn't a state
+  const EV0 = Date.parse('2026-01-12T12:00:00Z'), sec = (n) => EV0 / 1000 + n, LAMP = 'light.hall';
+  const press = { id: 'automation.press', cfg: { triggers: [{ trigger: 'event', event_type: 'remote', event_data: { button: 'a' } }], actions: [{ action: 'light.turn_on', target: { entity_id: LAMP } }] } };
+  const mq = (more = {}) => ({ id: 'automation.mq', cfg: Object.assign({ triggers: [{ trigger: 'mqtt', topic: 'z/hall/action', payload: 'single' }, { trigger: 'state', entity_id: LAMP, to: 'on', for: 60 }], conditions: [], actions: [{ action: 'light.turn_off', target: { entity_id: LAMP } }] }, more) });
+  const tagged = { id: 'automation.tag', cfg: { triggers: [{ trigger: 'tag', tag_id: 'door' }], actions: [{ wait_for_trigger: [{ trigger: 'event', event_type: 'answered' }] }, { action: 'light.turn_off', target: { entity_id: LAMP } }] } };
+  const h1 = L.sbxHears([press, mq(), tagged]);
+  check('past: what to ask the recorder: the events they listen for, a step\'s too, and a tag\'s; and the triggers that are never one', h1.types.join() === 'answered,remote,tag_scanned' && [...h1.blind.keys()].join() === 'automation.mq' && h1.blind.get('automation.mq')[0].ti === 0 && h1.blind.get('automation.mq').length === 1, [h1.types, [...h1.blind]]);
+  const zw = L.sbxHears([{ id: 'automation.z', cfg: { triggers: [{ trigger: 'device', domain: 'zwave_js', device_id: 'd', type: 'event.value_notification.central_scene', value: 1 }, { trigger: 'device', domain: 'zha', device_id: 'e', type: 'remote_button_short_press' }, { trigger: 'event', event_type: '{{ x }}' }] } }]);
+  check('past: a Z-Wave scene button is the event it fires; a ZHA one is a start; a templated name is said', zw.types.join() === 'zwave_js_value_notification' && zw.blind.get('automation.z').map((x) => x.ti).join() === '1' && zw.loose.join() === 'automation.z', zw);
+  const past = { events: [{ t: sec(60), type: 'remote', data: { button: 'a' } }, { t: sec(70), type: 'remote', data: { button: 'b' }, by: 'automation.press' }], starts: [{ t: sec(90), id: 'automation.mq', source: 'mqtt topic z/hall/action' }, { t: sec(300), id: 'automation.mq', source: 'state of light.hall' }], left_out: [], cut: false };
+  const played = async (items, rec, edited) => {
+    const hs = L.sbxHears(items.concat(edited || [])), pe = L.sbxPast(rec, hs, items, edited || []), hist = { [LAMP]: [{ s: 'off', lu: EV0 / 1000 - 10 }] };
+    const h = L.sbxHistory(hist, { inputs: [LAMP], outputs: [], autos: [], from: EV0, to: EV0 + 600e3, events: pe.events, starts: pe.starts });
+    const on = Object.fromEntries(items.map((x) => [x.id, S('on')])), o = opts(Object.assign({ [LAMP]: S('off') }, on));
+    const c = await L.cmpOwnOut({ id: 'h', name: '', at: EV0, start: h.start, items: items.map((x) => x.id), steps: h.steps, answers: [], expect: [] }, Object.assign({}, o, { items }), new Set([LAMP]));
+    const [a, b] = [await L.cmpRun(c, o, { items }), await L.cmpRun(c, o, { items: edited || items })];
+    return { pe, h, c, r: L.cmpPut(c, a, b), lamp: (side) => L.cmpLane(L.cmpPut(c, a, b), side, LAMP).map((x) => `${(x.t - EV0) / 1000}:${x.s}`).join() };
+  };
+  const p1 = await played([press, mq()], past);
+  check('past: a recorded press starts what it started; one of their own isn\'t played again; an MQTT button\'s start is, at its time', p1.lamp('saved') === '0:off,60:on,90:off' && p1.h.n === 2 && p1.pe.unknown.length === 0, [p1.lamp('saved'), p1.h.steps]);
+  const slow = { id: 'automation.press', cfg: Object.assign({}, press.cfg, { triggers: [{ trigger: 'event', event_type: 'remote', event_data: { button: 'c' } }] }) };
+  const p2 = await played([press, mq()], past, [slow, mq()]);
+  check('past: the edited version answers the same presses: another button, and the first difference is that press', p2.lamp('edited') === '0:off' && !!p2.r.first && p2.r.first.t === EV0 + 60e3 && p2.r.first.root === 'automation.press', [p2.lamp('edited'), p2.r.first]);
+  const asks = await played([press, mq()], past, [press, mq({ conditions: [{ condition: 'state', entity_id: LAMP, state: 'on' }] })]);
+  check('past: an edit to what an MQTT button\'s automation asks: the times it was stopped aren\'t kept, so it says so', asks.pe.unknown.map((x) => x.id + x.why).join() === 'automation.mqstopped', asks.pe.unknown);
+  const says = (cfg, rec = past, hears) => { const it = [{ id: 'automation.mq', cfg }], x = L.sbxPast(rec, hears || L.sbxHears(it), it); return x.unknown.map((u) => u.why).join() + '|' + x.starts.map((s) => s.ti).join(); };
+  const two = { triggers: [{ trigger: 'mqtt', topic: 'x' }, { trigger: 'mqtt', topic: 'z/hall/action', id: 'b' }], actions: [{ choose: [{ conditions: [{ condition: 'trigger', id: 'b' }], sequence: [] }] }] };
+  const devs = Object.assign({}, two, { triggers: [{ trigger: 'device', domain: 'mqtt', device_id: 'a', type: 'action', subtype: '1' }, { trigger: 'device', domain: 'mqtt', device_id: 'a', type: 'action', subtype: '2', id: 'b' }] });
+  check('past: which of its triggers a start was, by its topic; where nothing says which and it matters, that is said', says(two) === '|1' && says(devs) === 'which|0', [says(two), says(devs)]);
+  check('past: what a message carried isn\'t kept: an automation that uses it says so', says(Object.assign({}, mq().cfg, { actions: [{ variables: { x: '{{ trigger.payload_json.v }}' } }] })) === 'carried|0');
+  const none = L.sbxPast(null, h1, [press, mq()]), left = L.sbxPast({ events: [], starts: [], left_out: ['remote', 'automation_triggered'] }, h1, [press, mq()]);
+  check('past: nobody could ask, or the recorder leaves the kind out: said, of each it matters to', none.unknown.map((x) => x.why).join() === 'unread,unread' && left.unknown.map((x) => x.id + x.why).join() === 'remoteleft,automation_triggeredleft', [none.unknown, left.unknown]);
+  // a timer the automations start themselves finishes in the sandbox by itself: the record of it isn't a second one
+  const TM = 'timer.hall', tm = [{ id: 'automation.press', cfg: Object.assign({}, press.cfg, { actions: [{ action: 'timer.start', target: { entity_id: TM }, data: { duration: 30 } }] }) }, { id: 'automation.done', cfg: { triggers: [{ trigger: 'event', event_type: 'timer.finished', event_data: { entity_id: TM } }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] } }];
+  const eng = new L.Sandbox(Object.assign(opts({ [TM]: S('idle', { duration: '0:00:30' }), 'counter.n': S('0', { step: 1 }), 'automation.press': S('on'), 'automation.done': S('on') }), { items: tm, now: EV0 })), taken = new Set();
+  await eng.start();
+  for (const s of [{ op: 'event', type: 'remote', data: { button: 'a' } }, { op: 'advance', ms: 30010 }, { op: 'event', type: 'timer.finished', data: { entity_id: TM } }, { op: 'event', type: 'timer.finished', data: { entity_id: TM } }]) if (!L.sbxOwn(eng, s, taken)) await L.sbxDoStep(eng, s);
+  check('past: a timer of its own that finished isn\'t finished again by the record; another finishing is another', eng.get('counter.n').state === '2', eng.get('counter.n'));
+  const cutH = L.sbxHistory({ [LAMP]: [{ s: 'off', lu: EV0 / 1000 - 10 }, { s: 'on', lu: sec(100) }] }, { inputs: [LAMP], from: EV0, to: EV0 + 600e3, events: [{ t: EV0 + 20e3, type: 'remote', data: {} }], starts: [], short: EV0 + 50e3 });
+  check('past: only part of the events read: played as far as they go, and it says it was cut', cutH.cut && cutH.until === EV0 + 50e3 && cutH.steps.map((x) => x.op + (x.ms || '')).join() === 'advance20000,event,advance30000', cutH);
+  check('past: a tag keeps what it was read by', JSON.stringify(L.pastStep({ t: 1, type: 'tag_scanned', data: { tag_id: 'x', device_id: 'd' } })) === JSON.stringify({ op: 'tag', tag: 'x', device: 'd' }));
 })();

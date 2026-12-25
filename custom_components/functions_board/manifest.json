@@ -1,6 +1,9 @@
 {
   "domain": "functions_board",
   "name": "Functions Board",
+  "after_dependencies": [
+    "recorder"
+  ],
   "categories": [
     "helpers"
   ],

@@ -11385,8 +11385,8 @@
  {
   "name": "history: a cut replay is compared over the whole period (0.37.2, N12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
-  "find": "  const until = cut ? changes[max - 1].t : o.to;",
-  "replace": "  const until = o.to;",
+  "find": "const until = over ? changes[max - 1].t : end;",
+  "replace": "const until = o.to;",
   "suite": "sandbox",
   "expect": "N12 cut at 3 changes"
  },

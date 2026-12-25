@@ -32,6 +32,7 @@ from .const import (
 from .diagnostics import async_build as async_build_diagnostics
 from .gateway import Refused
 from .nodered import clean_groups
+from .pastevents import MAX_EVENTS, NoRecorder, async_past_events
 from .reader import Unread
 from .setaside import LEVELS, MAX_NOTE
 from .snapshots import Snapshots
@@ -79,6 +80,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_template_env,
         ws_template_watch,
         ws_aside,
+        ws_past_events,
         ws_set_aside,
         ws_template_watch_marks,
     ):
@@ -904,6 +906,28 @@ def ws_set_aside(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     board.notify(hass, {"what": "aside", "client": msg["client"]})
     # (0.37.1b5) with Home Assistant's clock: the board puts the times on its own
     connection.send_result(msg["id"], board.aside.answer())
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/past_events",
+        vol.Required("start"): vol.Coerce(float),
+        vol.Required("end"): vol.Coerce(float),
+        vol.Optional("event_types", default=list): vol.All([vol.All(str, vol.Length(min=1, max=64))], vol.Length(max=100)),
+        vol.Optional("automations", default=list): vol.All([vol.All(str, vol.Match(r"^automation\.[a-z0-9_]+\Z"))], vol.Length(max=500)),
+        vol.Optional("limit", default=MAX_EVENTS): vol.All(int, vol.Range(min=1, max=MAX_EVENTS)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The events the recorder kept, of the kinds asked for (pastevents.py). It only reads."""
+    try:
+        out = await async_past_events(hass, msg["event_types"], msg["automations"], msg["start"], msg["end"], msg["limit"])
+    except NoRecorder:
+        connection.send_error(msg["id"], "no_recorder", "The recorder isn't set up")
+        return
+    connection.send_result(msg["id"], out)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/aside"})

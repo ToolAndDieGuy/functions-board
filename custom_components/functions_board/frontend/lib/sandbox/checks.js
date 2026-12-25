@@ -23,7 +23,7 @@ export function sbxDoStep(eng, s) {
     case 'zwave': return eng.userZwave(s.dev, s.id, s.value);
     case 'ha': return eng.userHA(s.event);
     case 'webhook': return eng.userWebhook(s.id, s.data, s.method);
-    case 'tag': return eng.userTag(s.tag);
+    case 'tag': return eng.userTag(s.tag, s.device);
     case 'calendar': return eng.userCalendar(s.id, s.event, s.summary);
     case 'say': return eng.userSay(s.text);
     case 'behave': return eng.setBehave(s.id, s.how, s.ms);
@@ -62,7 +62,7 @@ export function cleanCheck(c) {
     if (x.op === 'zwave') return { op: 'zwave', dev: sem(x.dev, 64), id: sem(x.id, 255), value: x.value == null || typeof x.value === 'boolean' || typeof x.value === 'number' ? (x.value == null ? null : x.value) : sem(x.value, 255) };
     if (x.op === 'ha') return { op: 'ha', event: x.event === 'shutdown' ? 'shutdown' : 'start' };
     if (x.op === 'webhook') return { op: 'webhook', id: sem(x.id, 255), method: str(x.method || 'POST', 10).toUpperCase(), data: plain(x.data) };
-    if (x.op === 'tag') return { op: 'tag', tag: sem(x.tag, 255) };
+    if (x.op === 'tag') return Object.assign({ op: 'tag', tag: sem(x.tag, 255) }, typeof x.device === 'string' && x.device ? { device: sem(x.device, 64) } : {});
     if (x.op === 'calendar') return (id(x.id) || unknown()) && { op: 'calendar', id: x.id, event: x.event === 'end' ? 'end' : 'start', summary: sem(x.summary, 255) };
     if (x.op === 'say') return { op: 'say', text: sem(x.text, 500) };
     if (x.op === 'behave') return ((id(x.id) && ['ok', 'slow', 'fails', 'unavailable'].includes(x.how)) || unknown()) && { op: 'behave', id: x.id, how: x.how, ms: Math.max(0, Math.min(864e5, +x.ms || 0)) };

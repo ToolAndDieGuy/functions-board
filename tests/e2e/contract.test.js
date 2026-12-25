@@ -194,6 +194,15 @@ test('the fake answers like the real Home Assistant', async () => {
   const badMsg = { type: 'functions_board/set_aside', key: 'not a key', level: 'week' };
   const [xf, xr] = [await refused(() => fake.ws(Object.assign({}, badMsg))), await refused(() => ha.ws(badMsg))];
   check('contract: a key that names nothing of its kind is refused by both, with the same code', xf === 'bad_key' && xr === 'bad_key', [xf, xr]);
+  // (0.39.0) the events the recorder kept: the same parts, what was asked for only, and what each carried. (The real recorder
+  // writes a moment after)
+  const t0 = Date.now() / 1000 - 1;
+  await ha.ws({ type: 'fire_event', event_type: 'contract_press', event_data: { button: 'a', n: 2 } });
+  fake.past = { events: [{ t: Date.now() / 1000, type: 'contract_press', data: { button: 'a', n: 2 } }] };
+  const ask = { type: 'functions_board/past_events', start: t0, end: t0 + 60, event_types: ['contract_press'], automations: [] };
+  let [pf, pr] = await both(ask);
+  for (let i = 0; i < 20 && !pr.events.length; i++) { await new Promise((r) => setTimeout(r, 500)); pr = await ha.ws(ask); }
+  check('contract: a recorded event is handed over whole, by both, in the same parts', Object.keys(pf).sort().join() === Object.keys(pr).sort().join() && pr.events.length === 1 && JSON.stringify(Object.assign({}, pr.events[0], { t: 0 })) === JSON.stringify(Object.assign({}, pf.events[0], { t: 0 })) && Math.abs(pr.events[0].t - t0) < 10, { fake: pf, real: pr });
   // an automation saved and read back through the REST API
   const cfg = { alias: 'Contract automation', triggers: [{ trigger: 'event', event_type: 'contract' }], actions: [] };
   await fake.api('POST', 'config/automation/config/fbcontract1', cfg); await ha.rest('POST', 'config/automation/config/fbcontract1', cfg);

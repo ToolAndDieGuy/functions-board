@@ -542,6 +542,14 @@ class FakeHA {
         (this.marksSent = this.marksSent || []).push(clone(m.marks || {}));
         return { reset };
       }
+      // (0.39.0) the events the recorder kept (pastevents.py): a test sets fake.past ({ events: [{ t, type, data, by }], starts:
+      // [{ t, id, source }], left_out }, times in seconds), or fake.pastOff for an integration from before it
+      case 'functions_board/past_events': {
+        this._admin();
+        if (this.pastOff) throw new HAError('unknown_command', 'Unknown command.');
+        const p = this.past || {}, left = (m.event_types || []).concat('automation_triggered').filter((x) => (p.left_out || []).includes(x)), within = (x) => x.t >= m.start && x.t <= m.end;
+        return clone({ events: (p.events || []).filter((e) => within(e) && (m.event_types || []).includes(e.type) && !left.includes(e.type)), starts: (p.starts || []).filter((s) => within(s) && (m.automations || []).includes(s.id)), cut: !!p.cut, left_out: left });
+      }
       // (0.39.0) what was set aside across the home (setaside.py): a test sets fake.aside ({ key: { level, sig, at, note } })
       case 'functions_board/aside': this._admin(); return clone({ now: Date.now() / 1000, items: this.aside || {} });
       case 'functions_board/set_aside': {

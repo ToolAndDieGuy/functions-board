@@ -1,4 +1,4 @@
-import { btn, canon, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHistory, seg, T, tag, tzParts, unhtml } from '../lib/index.js';
+import { btn, canon, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, T, tag, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -127,13 +127,16 @@ export const comparePart = {
       const run = await this._checksWith(c.label, [one], null, edit(items0)), items = run.items[0], ed = edit(items), o = await run.of(items);
       const from = cmpStart(now, c.days, this._tuneChangeRows(new Set()).times, tz), more = new Set(about);
       let H, hist, h, r;
+      // (0.39.0) presses, tags and the like: the recorder has them, though its history doesn't
+      const hears = sbxHears(items.concat(ed)), got = await this._sbxPastOf(hears, from, now), pe = sbxPast(got, hears, items, ed);
+      if (!mine()) return null;
       // what a run turns out to read besides (in a value it works out, say) is asked for too, and it is run again
       for (let round = 0; round < 3; round++) {
         H = this._sbxHistOf(items.concat(ed), [...more, 'sun.sun']);
         try { hist = await H.read(from, now); } catch (e) { throw new Error(T('sbx_hist_none')); }
         if (!mine()) return null;
         const all = [...new Set(H.inputs.concat(H.outputs))].filter((k) => k !== 'sun.sun'), sun = cmpSun(hist['sun.sun'], this._hass.states['sun.sun'], from);
-        h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, from, to: now });
+        h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, from, to: now, events: pe.events, starts: pe.starts, short: this._sbxPastEnd(got) });
         const raw = Object.assign({}, one, { at: from, start: Object.assign({}, h.start, sun ? { 'sun.sun': sun } : {}), items: items.map((x) => x.id), steps: h.steps });
         const ck = await cmpOwnOut(raw, Object.assign({}, o, { items }), H.writes);
         if (!mine()) return null;
@@ -146,9 +149,9 @@ export const comparePart = {
       // what they go by and the recorder doesn't have, or has only from later on: that part isn't known, whatever came of it
       const unk = new Map(r.unknown.map((x) => [x.id, x]));
       H.inputs.filter((id) => id !== 'sun.sun' && h.known[id] !== 'yes').forEach((id) => unk.set(id, { id, never: h.known[id] !== 'late', first: true, until: h.known[id] === 'late' ? histT(hist[id][0]) : null }));
-      r.unknown = [...unk.values()];
+      r.unknown = [...unk.values()].concat(pe.unknown.map((x) => ({ id: x.id, past: x })));
       if ((r.unknown.length || r.unsure) && r.outcome !== 'broken') r.outcome = 'cant';
-      r.history = { from, to: h.until, cut: h.cut, capped: H.capped, n: h.n };
+      r.history = { from, to: h.until, cut: h.cut, capped: H.capped, n: h.n, starts: pe.starts.length };
       c.i = 1;
       return [r];
     },
@@ -248,9 +251,9 @@ export const comparePart = {
     // what couldn't be known, of what, and until when
     _cmpUnknown(ones) {
       const by = new Map();
-      ones.forEach((x) => x.unknown.forEach((u) => { if (!by.has(u.id)) by.set(u.id, { u, x, n: 0 }); by.get(u.id).n++; }));
+      ones.forEach((x) => x.unknown.forEach((u) => { const k = u.past ? `${u.past.why}|${u.id}` : u.id; if (!by.has(k)) by.set(k, { u, x, n: 0 }); by.get(k).n++; }));
       if (!by.size) return '';
-      const li = [...by.values()].slice(0, 8).map(({ u, x }) => { const nm = `<b title="${esc(u.id)}">${esc(this._boxName(u.id))}</b>`; return `<li data-key="${esc(u.id)}">${u.first ? (u.never ? T('cmp_u_never', { name: nm }) : T('cmp_u_until', { name: nm, t: esc(this._cmpWhen(u.until, x)) }))
+      const li = [...by.values()].slice(0, 8).map(({ u, x }) => { const nm = `<b title="${esc(u.id)}">${esc(this._boxName(u.id))}</b>`; return `<li data-key="${esc(u.id)}">${u.past ? this._sbxPastSays(u.past) : u.first ? (u.never ? T('cmp_u_never', { name: nm }) : T('cmp_u_until', { name: nm, t: esc(this._cmpWhen(u.until, x)) }))
         : u.from != null ? (u.until != null ? T('cmp_u_part', { name: nm, a: esc(this._cmpWhen(u.from, x)), b: esc(this._cmpWhen(u.until, x)) }) : T('cmp_u_from', { name: nm, a: esc(this._cmpWhen(u.from, x)) })) + (x.history ? '' : ` (${esc(x.name)})`)
           : x.history ? T('cmp_u_never', { name: nm }) : T('cmp_u_check', { name: nm, check: esc(x.name) })}</li>`; }).join('');
       return `<section class="fbsec cmpunk" data-key="unk"><h4>${T('cmp_h_unknown')}</h4><ul>${li}${by.size > 8 ? `<li>${esc(T('and_more', { n: by.size - 8 }))}</li>` : ''}</ul></section>`;
@@ -258,7 +261,7 @@ export const comparePart = {
     // what it does differently: the first thing, for how long things were on, and the bars
     _cmpWhat(c, one, many) {
       const f = one.first, h = one.history;
-      const cover = h ? `<p class="cmpcover">${P('cmp_cover', h.n, { from: esc(this._cmpWhen(h.from, one)), to: esc(this._cmpWhen(h.to - (h.to % 6e4), one)) })}${h.cut ? ' ' + T('cmp_cover_cut') : ''}${h.capped ? ' ' + T('sbx_hist_capped') : ''}</p>` : '';
+      const cover = h ? `<p class="cmpcover">${P('cmp_cover', h.n, { from: esc(this._cmpWhen(h.from, one)), to: esc(this._cmpWhen(h.to - (h.to % 6e4), one)) })}${h.cut ? ' ' + T('cmp_cover_cut') : ''}${h.capped ? ' ' + T('sbx_hist_capped') : ''}${h.starts ? ' ' + P('past_starts', h.starts) : ''}</p>` : '';
       const head = `<h4 class="cmpwhat" tabindex="-1">${many ? T('cmp_h_what_in', { name: esc(one.name) }) : T('cmp_h_what')}</h4>${cover}`;
       if (!one.saved) return '';
       if (!f) return `<section class="fbsec cmpw1" data-key="what">${head}<p class="cmpno">${T('cmp_no_diff')}</p></section>`;

@@ -1,4 +1,4 @@
-import { humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHistory, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart } from '../lib/index.js';
+import { humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
 import { sandboxPartPanes } from './sandbox/panes.js';
@@ -450,26 +450,44 @@ export const sandboxPart = joinPart('sandbox', {
       g.busy = true;
       this._renderSbx();
       let hist;
-      try { hist = await H.read(from, to); }
+      let past;
+      const hears = sbxHears(g.opts.items);
+      try { [hist, past] = await Promise.all([H.read(from, to), this._sbxPastOf(hears, from, to)]); }
       catch (e) { g.busy = false; this._renderSbx(); this._toast(T('sbx_hist_none')); return; }
       g.busy = false;
       if (this._sbx !== g) return;
-      const h = sbxHistory(hist, { inputs, outputs, autos, from, to });
+      const pe = sbxPast(past, hears, g.opts.items), h = sbxHistory(hist, { inputs, outputs, autos, from, to, events: pe.events, starts: pe.starts, short: this._sbxPastEnd(past) });
       // from the home as it was then, the same automations (and outside ones, whole home), the real changes in order
       const dw = this._dw.state;
       await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);
       const g2 = this._sbx;
       if (!g2 || g2 === g || this._dw.state !== dw) return;
       this._renderSbxCtl();
-      await this._sbxDo(async (e) => { for (const st of h.steps) { this._sbxRec(st); await sbxDoStep(e, st); } }, true);
+      const taken = new Set();
+      await this._sbxDo(async (e) => { for (const st of h.steps) { if (sbxOwn(e, st, taken)) continue; this._sbxRec(st); await sbxDoStep(e, st); } }, true);
       if (this._sbx !== g2) return;
-      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, capped, cmp: sbxCompare(h, g2.eng.log) };
+      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, past: pe.unknown, starts: pe.starts.length, capped, cmp: sbxCompare(h, g2.eng.log) };
       g2.tab = 'tl';
       this._renderSbxCtl();
       this._renderSbx();
     },
     // what history a set of automations and scripts goes by: { inputs: what they read, outputs: what they only change,
     // autos, capped, read(from, to) → Home Assistant's history of all of it }. more: these read too (what a rule is about)
+    // (0.39.0) what isn't a state, as the recorder has it (the integration reads it: pastevents.py), or null when nobody could
+    // ask. hears: sbxHears
+    async _sbxPastOf(hears, from, to) {
+      if (!hears.types.length && !hears.blind.size) return { events: [], starts: [], cut: false, left_out: [] };
+      if (this._storeMode !== 'shared') return null;
+      return this._ws({ type: 'functions_board/past_events', start: from / 1000, end: to / 1000, event_types: hears.types.slice(0, 100), automations: [...hears.blind.keys()].slice(0, 500) },
+        { optional: 'without them the replay has states only, and says so', fallback: null });
+    },
+    // where what could be read of them stops, when there was more
+    _sbxPastEnd(past) { return past && past.cut && past.events.length ? Math.round(past.events[past.events.length - 1].t * 1000) : null; },
+    // what the replay can't say of what isn't a state, in words. x: { id, why } (sbxPast)
+    _sbxPastSays(x) {
+      const name = esc(/^automation\.|^script\./.test(x.id) ? this._boxName(x.id) : x.id);
+      return { unread: () => T('past_unread', { name }), left: () => T('past_left', { name }), loose: () => T('past_loose', { name }), big: () => T('past_big', { name }), carried: () => T('past_carried', { name }), which: () => T('past_which', { name }), stopped: () => T('past_stopped', { name }) }[x.why]();
+    },
     _sbxHistOf(items, more = []) {
       const known = (x) => this._known(x), reads = new Set(more), writes = new Set();
       items.forEach((it) => {
@@ -500,7 +518,7 @@ export const sandboxPart = joinPart('sandbox', {
       // it ran on the automations as they are now
       const known = H.known || {}, late = Object.keys(known).filter((k) => known[k] === 'late'), gone = Object.keys(known).filter((k) => known[k] === 'none');
       const names = (ks) => ks.slice(0, 4).map(nm).join(', ') + (ks.length > 4 ? ', …' : '');
-      const cover = [T('sbx_hist_approx'), gone.length ? P('sbx_hist_unrec', gone.length, { list: names(gone) }) : '', late.length ? P('sbx_hist_late', late.length, { list: names(late) }) : '', H.capped ? T('sbx_hist_capped') : ''].filter(Boolean).map((x) => `<p class="muted">${x}</p>`).join('');
+      const cover = [T('sbx_hist_approx'), gone.length ? P('sbx_hist_unrec', gone.length, { list: names(gone) }) : '', late.length ? P('sbx_hist_late', late.length, { list: names(late) }) : '', H.capped ? T('sbx_hist_capped') : '', H.starts ? P('past_starts', H.starts) : '', ...(H.past || []).map((x) => this._sbxPastSays(x))].filter(Boolean).map((x) => `<p class="muted">${x}</p>`).join('');
       const row = (x) => {
         const f = x.first;
         if (x.kind === 'runs') return `<li class="bad">${T('sbx_hist_runs_diff', { name: nm(x.id), real: f.real ? t(f.real.t) : T('sbx_hist_never'), here: f.here ? t(f.here.t) : T('sbx_hist_never'), nr: x.real.length, nh: x.here.length })}</li>`;

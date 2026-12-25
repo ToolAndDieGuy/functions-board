@@ -13,11 +13,11 @@ const checkOf = (id, name, away, expect) => ({ id, name, at: T0, items: [K], sta
 const RULE = { k: 'apart', id: LIGHT, is: 'on', other: AWAY, otherIs: 'on', secs: 5 };
 
 // the garage with one more automation, its Edit open; checks: what is saved of it
-async function ready(browser, fake, checks, opts) {
+async function ready(browser, fake, checks, opts, own) {
   const { page } = await imported(browser, opts), lid = await openFn(page, /garage/i);
   fake.config.time_zone = 'America/New_York';
   await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true });
-  await addPiece(page, fake, K, cfg('05:30:00'), [lid]);
+  await addPiece(page, fake, K, own || cfg('05:30:00'), [lid]);
   await el(page, (b) => { b._hass.config.time_zone = 'America/New_York'; b._store.changed('cfg:'); return b._reload(); });
   await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
   await el(page, (b, c) => { b._setChecks(b._data.ui.current, c); b._save(); }, checks);
@@ -148,6 +148,26 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   fake.history = () => { throw new Error('no recorder'); };
   await fbq(page, '.cmpsrc [data-act="cmp-days"][data-v="7"]').click(); await over(page);
   check('0.39.0 history that can\'t be read is said, and Save still works', /couldn.t/.test((await say(page, '.cmpv'))[0]) && await fbq(page, '.drawer [data-act="tune-save"]').isEnabled(), await say(page, '.cmpv'));
+});
+
+test('0.39.0 Compare on history knows the button presses the recorder kept, and says what it couldn\'t read', async ({ browser, fake }) => {
+  const { page } = await ready(browser, fake, [], undefined, Object.assign(cfg('x'), { triggers: [{ trigger: 'event', event_type: 'remote_pressed', event_data: { button: 'a' } }], conditions: [{ condition: 'time', after: '06:00:00' }] }));
+  fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
+  const at = (h) => { const n = new Date(); return Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(n - 864e5)) + 'T00:00:00-05:00') / 1000 + h * 3600; };
+  fake.history = (from) => ({ [LIGHT]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
+  fake.past = { events: [{ t: at(5.5), type: 'remote_pressed', data: { button: 'a' } }, { t: at(5.2), type: 'remote_pressed', data: { button: 'b' } }] };
+  await time(page, '05:00'); await open(page); await over(page);
+  const first = (await say(page, '.cmpfirst'))[0] || '', asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events').pop();
+  check('0.39.0 a press that its condition stopped starts it once the change lets it: found on history, at its time', /05:30/.test(first) && /by Dawn light/.test(first), first);
+  check('0.39.0 ... only the kinds its automations listen for are asked for', !!asked && asked.event_types.includes('remote_pressed') && asked.event_types.every((x) => /^(remote_pressed|timer\.finished)$/.test(x)), asked);
+  await fbq(page, '.drawer [data-act="cmp-back"]').first().click();
+  fake.pastOff = true;
+  await time(page, '05:10'); await open(page); await over(page);
+  const u = (await say(page, '.cmpunk'))[0] || '';
+  check('0.39.0 ... an integration that can\'t read them: said, not passed over', /Dawn light can start from something that isn't a state/.test(u) && /Restart Home Assistant/.test(u), u);
+  done();
 });
 
 test('0.39.0 Compare from the function\'s own Edit, and a step taken out: what changed is all there', async ({ browser, fake }) => {

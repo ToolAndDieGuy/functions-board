@@ -3,6 +3,7 @@
 // by side: each expectation's outcome, the first thing that happens differently, and what each entity did.
 import { EXACT_RE } from '../constants.js';
 import { playCheck, runCheck } from './checks.js';
+import { sbxOwn } from './past.js';
 import { stateLane } from './rules.js';
 import { localAt } from './values.js';
 
@@ -90,9 +91,11 @@ export const cmpLane = (one, side, id) => { const f = (one.c.start || {})[id]; r
 // automations' own changes would be done to the edited ones too. So it is played through the saved ones first, and a change
 // they have just made themselves is taken out; what is left (a hand on a switch, another automation) happens to both.
 export async function cmpOwnOut(c, o, written) {
-  const steps = [];
+  const steps = [], taken = new Set();
   await playCheck(c, Object.assign({}, o, { play: async (eng, s, go) => {
     if (s.op === 'set' && written.has(s.id)) { const now = eng.get(s.id); if (now && String(now.state) === String(s.state)) return; }
+    // (0.39.0) ... or an event they just fired, or a start of theirs that came about by itself
+    if (sbxOwn(eng, s, taken)) return;
     const last = steps[steps.length - 1];
     if (s.op === 'advance' && last && last.op === 'advance') steps[steps.length - 1] = { op: 'advance', ms: last.ms + s.ms }; else steps.push(s);
     await go(eng, s);

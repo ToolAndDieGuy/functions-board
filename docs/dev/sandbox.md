@@ -97,6 +97,11 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   are the same every time (`sbxRandom`), so the same search finds the same thing. A rule is one goal (`seekRule`; Explore, after its
   own tries: `_sbxSeekRules`), a conflict another (`conflictGoal`, `lib/conflict.js`). It stops at a number of tries and a time;
   finding nothing proves nothing, and the words say so.
+- **What isn't a state, in history** (0.39.0, `lib/sandbox/past.js`, `pastevents.py`): Home Assistant's history commands give
+  states only. `functions_board/past_events` reads the recorder's events of the kinds a function listens for (`sbxHears`), with
+  the automation whose run fired each (`by`, by context), and when automations with a trigger that is never an event were
+  started. `sbxPast` makes events and starts of them and says what isn't known; `sbxHistory` puts them among the changes;
+  `sbxOwn` drops one the sandbox did by itself (a timer of its own finishing, a start that came about).
 - **An edit compared** (after 0.38.2, `lib/sandbox/compare.js`): `cmpRun` is `runCheck` on one version, `cmpPut` puts two side by
   side: outcomes (`cmpOutcome`; the whole is the worst, `cmpWorst`), what differs (`cmpEffects`, `cmpDiffs`: all an entity does
   in one moment, in order) and by whom (`cmpBy`). **History** is a scenario too: `cmpOwnOut` plays it through the saved version

@@ -165,9 +165,12 @@ clock. Then it compares what it did with what really happened:
   that ended differently.
 
 A replay is an approximation, and says so: it replays the changes Home Assistant recorded, on your automations as
-they are now (not as they were then), and some events and attributes may be missing. It uses only what the recorder
+they are now (not as they were then), and some attributes may be missing. It uses only what the recorder
 shows:
 
+- Button presses, tags and other events are replayed as they were recorded. What never becomes an event (a button read over MQTT,
+  a webhook, a sentence said to Assist) is played as the automation's start, at the time Home Assistant recorded for it. What
+  it can't know of those, it lists.
 - Something the recorder has from the start is the state it starts in. Something recorded only from later on starts
   **unknown**, and its first recorded state is replayed as a change at its time, even within the first second. A run
   is told by its own time, so one in the first second is a run of the period. The result lists these ("Recorded only
