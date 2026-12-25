@@ -1,4 +1,4 @@
-style {165018 chars, #a20576c9}
+style {167565 chars, #dfd3310c}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -14,29 +14,19 @@ div.board.m-panel.onpage.pc
       button.cur.lbtn aria-current="page" data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
-      button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
-        ha-icon icon="mdi:label-multiple-outline"
-        span.lbt | Labels
-      button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
-        ha-icon icon="mdi:camera-timer"
-        span.lbt | Snapshots
-      button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
-        ha-icon icon="mdi:swap-horizontal-bold"
-        span.lbt | Replace entity / device
-      button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
-        ha-icon icon="mdi:code-braces-box"
-        span.lbt | Template Studio
-      button.lbtn data-act="bp-open" title="Blueprints for Home Assistant that use your functions: home and away, pause while something is on, and more"
-        ha-icon icon="mdi:file-document-multiple-outline"
-        span.lbt | Blueprints
+      button.lbtn.navmore aria-expanded="false" data-act="nav-more" title="Labels, snapshots, replace, Template Studio and blueprints"
+        ha-icon icon="mdi:tools"
+        span.lbt | Tools
+        ha-icon icon="mdi:chevron-down"
     div.lhead
       span | Functions
       span
         button data-act="newfn" title="New empty function"
           ha-icon icon="mdi:plus"
-    div.lfind
+    button.lfind aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
+      span | Find or do anything…
+      kbd aria-hidden="true" | /
     div.fns
       div.fnrow
         button.fn data-fn="furnace_filter"
@@ -84,6 +74,8 @@ div.board.m-panel.onpage.pc
         ha-icon icon="mdi:menu"
       button.ib data-act="togglelist" title="Show or hide the list of functions"
         ha-icon icon="mdi:format-list-bulleted"
+      button.ib.palb aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
+        ha-icon icon="mdi:magnify"
       div.title
         ha-icon icon="mdi:heart-pulse"
         div.tt
