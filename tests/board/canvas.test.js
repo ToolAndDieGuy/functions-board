@@ -1218,7 +1218,7 @@ test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold
   const offs1 = await el(page, (b, ks) => { const f = b._layout(b._model.label).frames.find((x) => x.id === 'fsec'); return ks.map((k) => { const p = b._layout(b._model.label).nodes[k]; return [p.x - f.x, p.y - f.y]; }); }, S);
   check('0.30.0 ... Auto-arrange lays it out as one box and moves its pieces with it', JSON.stringify(offs1) === JSON.stringify(offs0), { offs0, offs1 });
   const rc2 = await board(page).evaluate(routeCheck, { min: 16 });
-  // (the router's known limit, CLAUDE.md "Connectors": two arrows into one small side can come in 10 px apart; nothing else)
+  // (the router's known limit, docs/dev/canvas.md "Connectors": two arrows into one small side can come in 10 px apart; nothing else)
   const end = (id) => id.split('>').pop(), shortSide = (rc2.sample || []).every((x) => end(x.a) === end(x.b) && x.gap >= 9.5);
   check('0.30.0 ... and after it no arrow runs through a box, and none closer than 16 px but two into one small side', !rc2.through && rc2.close <= 2 && shortSide, rc2);
   // the keyboard: the folded box takes the focus; Enter selects it and moves the focus to its bar

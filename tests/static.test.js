@@ -811,6 +811,16 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     { bytes: Buffer.byteLength(loader, 'utf8'), loaderUrls, loaderNet, loaderImports, ctorBody });
 }
 
+// the notes for working on the board (CLAUDE.md, docs/dev/): each file listed in both indexes, and every file of the
+// board they name is there (CLAUDE.md went on naming files that had been split)
+{
+  const dev = path.join(ROOT, 'docs', 'dev'), names = fs.readdirSync(dev).filter((f) => f.endsWith('.md') && f !== 'README.md'), bad = [];
+  const text = { 'CLAUDE.md': fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8'), 'README.md': fs.readFileSync(path.join(dev, 'README.md'), 'utf8') };
+  for (const f of names) { if (!text['CLAUDE.md'].includes(`](docs/dev/${f})`)) bad.push(`CLAUDE.md doesn't list ${f}`); if (!text['README.md'].includes(`](${f})`)) bad.push(`docs/dev/README.md doesn't list ${f}`); text[f] = fs.readFileSync(path.join(dev, f), 'utf8'); }
+  for (const [f, t] of Object.entries(text)) for (const m of t.matchAll(/`((?:ui|lib)\/[\w/-]+\.js)`/g)) if (!fs.existsSync(path.join(FRONT, m[1]))) bad.push(`${f} names ${m[1]}`);
+  check('the notes: each file of docs/dev/ is in both indexes, and every file of the board they name is there', names.length > 5 && bad.length === 0, [...new Set(bad)]);
+}
+
 // 0.21.0 the design scale (docs/design.md): sizes, spaces, corners, shadows and colors in the board's styles come
 // from the tokens on :host (custom properties, wherever they're set, are the tokens). Nothing else is written by hand
 // (enforced since 0.21.0, after every view moved onto the scale): a length in pixels (a hairline of 1 or 2 px aside;

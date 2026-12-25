@@ -1,0 +1,152 @@
+# Pages, the list, the lenses and the panel
+
+What the page shows and where it is: addresses and Home, a function as a list, the timeline and History, a box's panel.
+
+[The other notes](README.md) · [How to work here](../../CLAUDE.md)
+
+- **Pages and Home** (0.37.0, the GUI rebuild's first phase; `lib/router.js`, `lib/home.js`, `ui/home.js`, part
+  `home`): addresses under the panel's prefix are `''` (Home), `/<label>` (a function, as ever) and
+  `/-/<page>[/<part>…]` (a page; `-` is reserved, since Home Assistant's slugifier can't make a label id of it).
+  `parseRoute`/`routePath` are pure; the `pages` part's `_followRoute`, `_pushRoute` (a function) and `_pagePush` (a page) do the
+  navigating. `this._page` (core's: `{ page, parts }` or null) is the page showing; `_showPage(pg, { fromRoute,
+  replace })` draws it into `.page`, an overlay inside `.stage`, with `.vp` and `.drawer` made `inert` (the canvas
+  keeps its size and state underneath); `_leavePage()` (from `_open`) takes it off;
+  `_pageDraw(name)`/`_pageTitle(name)` are the tables a new page joins. The panel opened at its own address shows Home
+  and reads no function until one is opened; with no functions there is no Home (the welcome). Home's cards:
+  `_homeCard`, one tag (`homeTag`: problem, check, paused) and the order (`homeOrder`, the person's choice since
+  0.38.0: see Home's order). The left column (`ui/list.js`) is navigation: `.lnav` (Home, Sort into functions and the
+  tools), the functions, `.lfoot` (Help). A card says **Paused** only while the function has a hold (`_pauseOf`, the
+  integration's word); automations off for any other reason are a gray count (`homeOff`, `offWords`: "3 of 10
+  automations off", tag `off`, which moves no card), said beside the function's name on its board too (`ui/onoff.js`'s
+  `_offState`, `_offChip`, `_renderOff` from `_renderPause`; `off-list` lists which, `off-pick` goes to one; not in a
+  version tab). Home shows every function's card at every width. The fake's panel route follows the address
+  (`routeNow`, on `location-changed` and `popstate`), as Home Assistant's panel resolver hands it on. **Home health as
+  a page** (step 3): `/-/health[/<section>]`; `page()` in the kit is a page's frame (lead, help, body; the tool keeps
+  its class, `.hhdlg`); `_pageLeft(name)` is what a page stops when it's left (`_closeModal` no longer ends Home
+  health's look), `_pageToBoard()` goes from a page to the function's board under it. `_hhPage` starts the look when
+  the page shows and keeps it while it does; `_hhDraw` draws every section and shows one (`HEALTH_TABS`,
+  `healthCounts(res)` in `lib/health.js`; `hh-tab` and the phone's `.hhsel` replace the address); `_hhOpen` while it
+  shows looks again. Home's card reads `_hhSummary()` (`_hhSum`: the page's own look, or `_hhPrime`'s light one,
+  `_hhLoad(r, { light })`: no template traps, no attributes) and `_hhRunLine()`; `healthRun.fns` keeps how each
+  function's checks did (`_hhRunOf`), for its card's `check` tag. **Labels, Snapshots and Replace as pages** (step 4):
+  `page()` takes `title` and `back` for a view under a page's first; a page's foot is `dialogFoot` (`cancel: false`
+  where the way back is at the top), and `modal-cancel` inside `.page` is `_pageBack()` (up one view, else Home).
+  Labels: `_lmPage` reads the view from the address (`[]`, `[lid]`, `[lid, 'merge' | 'delete']`; a label that's gone
+  is the list, with a toast), `_lmGo` sets the state and navigates, and arriving by address reads what refers to the
+  label as `_lmGo` does. Snapshots: `_snapPage` (`[id]` is Put back: `_snapPlanLoad`; put back, the list takes the
+  plan's place in history). Replace: `_repState(opt)` makes the state, `_repOpen` shows the page, `_repPage` draws the
+  frame once (`_rep.shown`) and then only `_repDraw`, so the column drawn again keeps the pickers; what's picked is
+  the page's (not the address's) and goes when the page is left (`_pageLeft`), never when a dialog over it closes
+  (`_closeModal` ends only Template Studio and Explain now). Opened at a page's address (a reload), boot shows that
+  page. **Not in any function yet, and Sort into functions** (step 5): `lib/loose.js` `looseItems(ids, roles, fnsOf,
+  devOf)` (pure; a function suggested only by wiring: `starts`, `runs`, `changes`, `checks`, `ran`, `switched`,
+  `device`; `with`: the helpers and scenes only that item uses, in no function). The manager's `_scanRoles(read)` is
+  the scan both it and Home use (Home passes `_liveConfig`). Home (`ui/home.js`, owns `_loose`): `_loosePrime`
+  3.5 s after Home shows and whenever `_looseKey()` (which automations and scripts, whose they are, `_cfgGen`) has
+  changed; the list drawn leaves out what a function has by now, so an Add's row goes and an Undo's comes back with no
+  read. `_homeAddTo` is `_labelMany` (one step). The import manager is the page `sort` (`/-/sort[/labels|/pick]`):
+  `_mgrState`, `_openManager` (sets the state, shows the page), `_mgrPage` (draws when the tab shown isn't the one
+  asked, `g.shown`; the column drawn again doesn't redraw it), tabs replace the address; `_mgr` is kept between
+  visits. With no functions there is no Home: `_followRoute` leaves a page for the welcome. `docs/home.md` is Home's
+  page.
+  **Template Studio as a page** (step 6, `/-/studio`): `_twOpen(opt)` makes `_tsw` (closing whatever dialog asked for
+  it) and shows the page; `_twPage` draws the frame once (`tw.shown`), then the studio's own `_twDraw` does the rest,
+  so the column drawn again leaves fields, pickers and the preview alone. Explain stays a dialog, over the page
+  (`fromWizard: true`; `_txBack` only closes it: the studio under it was never closed, so no snapshot of its state is
+  taken any more). `_closeModal` ends only Explain now; the studio's preview flow is given up by `_pageLeft('studio')`
+  (`_twClosed`). `_pageDone(label)` (`ui/pages.js`) is where a page's finished work lands: the function it was for, else the
+  board under the page, else Home (the studio's three saves use it).
+- **The list** (0.37.0, the rebuild's second phase; `lib/outline.js`, `ui/outline.js`, part `outline`, owns `_ol`): a
+  function as rows, beside its board. **Board | List** (`.viewsw` in the header, `ol-view`; `_olView()`, kept per
+  person in `_data.ui.outline` under `wide`, `narrow` or `card`: a narrow board opens on the list, a dashboard card
+  stays on the board). It reads the model and nothing else: `_olRows()` from `_visibleKeys()` and `_visEdges({ all:
+  true })`, a row's state line from `_status(n)`, its wiring from `_conn`, its problem from `_probTitle`.
+  `outlineGroups` says which heading a piece comes under (`in`, `logic`, `mid`, `out`, `loose`, `related`; an arrow to
+  a related automation or a flow doesn't count; an outside item is an input or output like a member, tagged Outside; a
+  test button or monitor is no row), `outlineSort` the four orders, `outlineFind` the search. The list (`.outline`,
+  inside `.vp`) lies over the canvas, which keeps its zoom, place and selection (`.vp.ol`, `.world` inert); `_onDown`
+  and `_onWheel` leave what starts in it alone. A row selected is `_sel`, and its panel opens beside the list as a
+  box's does. `_olApply` (from `_render`, `_clearWorld`, `_checkCompact`) puts the view on the page, `_olStates` (from
+  `_refreshStates`) keeps the rows up with the states in the same pass as the boxes, `_olMark` (from `_applyFocus`)
+  marks the selected row and what is lit (`.lit`, `.now` with `aria-current="step"`, the rest `.unlit`), `_olFit`
+  (from `_fitLitbar`) keeps the list beside an open drawer, `_olPad` leaves room for the lit bar and ends the list
+  above a phone's sheet. Up, Down, Home and End move between rows without selecting; Space selects; Enter and a
+  double-click open as a box's do. A test about the canvas on a narrow board asks for the board first
+  (`onBoard(page)`); `openFn` waits for the boxes to be attached, not seen.
+- **Home's order** (0.38.0; `lib/home.js`, `ui/home.js`, `BoardSync`): `HOME_SORTS` (name, the start; prob, area, size,
+  ran, changed) or an order of the person's own, at most `ORDERS_MAX` (10). `_homeCards()` is the cards in order,
+  `_fnOrder()` the labels (the left column's too). Kept as `{ sort, orders: [{ id, name, order }] }` (`cleanHomeView`)
+  under a user-data key of its own, `<key>_home`, **not in `_data.ui`**: that is written whole by whichever page was
+  touched last, so an order made on a phone would be lost to a computer left open. `BoardSync.homeChange(fn)` makes a
+  change on what is stored now, one after another; `homeRead()` when Home shows. Arranging is `_harr` (`{ id, name,
+  order, said }`; `_homeArrHtml` draws the functions alone, `.harr`, with a bar that sticks): a handle is dragged,
+  clicked for a menu, or moved with the arrow keys, and nothing is kept until Save. **When a function last changed** is
+  the Hub's (`entities.py`, `_note_changed`: the slow look's fingerprint against the one kept in
+  `.storage/functions_board.changed`, so what changed while Home Assistant was off counts), handed out as `changed` by
+  `functions_board/get` and told with `{ what: 'changed', label, at }`.
+- **A function's areas** (0.38.0): `layout.area_id`, a list of Home Assistant's area ids (that key, so the anonymiser
+  knows it), read with `_areasOf(label)`, set in the function's Edit dialog (`_areasSet`, a note in its undo step). On
+  purpose not the area of the function's device: an action aimed at the switches of an area would reach the function's
+  own Pause switch. `LAYOUT_ASIDE` in `const.py` (`view`, `area_id`) is what a layout keeps that is no part of a version:
+  never saved in one, never a change since one, left alone by a switch (`ver_diff.js` leaves out the same two;
+  `tests/shared/layout.json`).
+- **The timeline** (0.37.0, the rebuild's third phase; `lib/timeline.js`, `ui/timeline.js`, part `timeline`, owns
+  nothing): one model for every list of what happened. A row is `{ id, t, kind, key, tone, cause, from }` (`TL_KINDS`;
+  `from` is the source's own entry, for the words): `tlFromDebug` (History's entries), `tlFromSandbox` (the sandbox's
+  log, whose `cause` is the entry that led to it), `tlFromCause` (a Why? chain, newest first). `tlFilter`/`tlCounts`
+  are the tabs (`TL_FILTERS`; a note is kept by every tab and counted in none). What led to a row: `tlChain` by the
+  rows' own causes, `tlDebugChain` by what History's entries say of themselves (its latest run before a change, what
+  triggered a run within a minute, a person's call within five seconds). What a chain lights: `tlLit` (the boxes in
+  order, the arrow for each move either way round) and `tlLitAt` (lit so far; a run's own path at the end);
+  `_lightSteps` and `_dbgChain` call them. `tlStep` steps through a list and stops at its ends. `_tlRowHtml(r, { time,
+  icon, main, sub, on, cls, attrs, lead, extra, plain })` is a row of any timeline (a button: time, icon, what
+  happened, a line under it, its tone as a color class); each list writes its own words and hands them over.
+  `_tlBarHtml(which, at, what)` is the step bar (`tl-first`, `tl-back`, `tl-fwd`, `tl-last` with `data-tl` naming
+  whose list; `at` from `tlStep` in time order, so back is towards what came first) and `_tlGo(which, dir)` hands the
+  step to its list and keeps the focus on the bar. `_fitLitbar` hides the bar that names what's lit (`.covered`) while
+  a drawer leaves no board to see.
+- **The lenses and History** (0.37.0): the toolbar's `.lens` buttons (`data-act="lens"`, `data-v` now | history |
+  sandbox | versions; the one showing is `aria-pressed` and `.on`) say what the board shows of the function. A lens is
+  the drawer's mode, so nothing is kept: `_lensOf()` (debug, cause, and a frame opened with a way back are History),
+  `_lensGo(v)` (the one showing pressed again, or Now, closes the drawer), `_lensDraw()` (from the Drawer's `show`).
+  Tune stays a button. **History** is the drawer's `debug` mode (`ui/debug.js`): `_openDebug({ key, tab, keep })`
+  (narrowed to one piece: `_dbg.only`, a box's History tab; `keep`: as it was left, for Back from a trace or from
+  Why?; open already, it only changes what it shows). Newest first (`_renderDbg` reverses; a list scrolled down holds
+  still when rows come in). `_dbgTraces` keeps the stored runs from before the reach as `old`, shown only under the
+  Runs tab or when narrowed (`_dbgShown`), under the `.dbold` line. `_dbgPause` (`_dbg.paused`: `_dbgResume` leaves it
+  alone). The reach is `_dbgBack` (`_data.ui.dbgBack`: 15, 60, 360 or 1440 minutes, `DBG_MAX` entries). A row picked
+  keeps its chain (`_dbg.chain`, ids oldest first) and `.dstep` has the timeline's step bar (`_dbgStep`: that moment
+  at once, `_lightSteps(…, { atOnce: true })`) and `dbg-why` (`_openCause(key, { at, back })`; Why?'s `cause-back` is
+  `_causeBack`). The sandbox's log is the timeline's rows too (`_sbxRow`) and its flow bar has the same step bar
+  (`_flowStep`). **Test buttons** (`_toolRun`): under the Sandbox lens they act on the sandbox at once; anywhere else
+  `_confirmTest` asks every time, `test-sbx` (`_testTry`: opens the sandbox without its intro and runs it there) or
+  `test-confirm` (for real). The Test dialog's foot is `_testFoot` (`test-run-sbx` and `test-run`). A
+  test that needs a toolbar lens clicks `.tools [data-act="lens"][data-v="history"]`.
+- **The panel** (0.37.0, the rebuild's fourth phase; `lib/inspector.js`, `ui/inspector.js`, part `inspector`, owns
+  `_insp`, `_chkMore`): nothing floats over the board. The rules are pure (`inspKind`, `inspTabs`, `inspTab`,
+  `inspRemember`, `inspHolds`, `inspActions`). Underneath it is still the drawer (one mode at a time). **A box's
+  panel** is the drawer in `overview` (`_openOverview`, `_ovDraw`: what the box is and does in words, the first four
+  triggers, checks and steps), `tune` with a `key`, `impact` (Uses), or `debug` narrowed to one piece (`_inspBox()`);
+  each of those views puts `_inspBarHtml(key, tab)` under its head (`.ibar`: the box's actions `.iacts` from
+  `_inspActs(n)`, shown only for the box that's selected, then its tabs, `insp-tab`) and calls `_inspAt(key, tab)`. A
+  box has only the tabs that fit it, and the tab last used is kept by kind of box for the visit. `_nodeActs(n)` is a
+  box's own actions in order; the panel's buttons are Edit first and up to two of `INSP_MORE` (toggle, test); the rest
+  is `node-more` (`_nodeMoreItems`). Edit, double-click and Enter are `_openItem` (Home Assistant's editor; a
+  builder's script, its builder). **It follows the selection**: `_select()` ends with `_inspFollow(false, was)`, a
+  gesture (a click, Space, the arrow keys, a row, Find) adds `_inspFollow(true)`; 120 ms later `_inspShow(asked, own)`
+  opens, moves or closes. `own` is noted when the selection changed (the panel open then was that selection's): only
+  the selection's own panel is closed or moved, never one opened since or for another box. Not asked, a panel is never
+  opened over something else. A lens, Home Assistant's editor (`frame` with `edKey`) and Tune with unsaved changes
+  keep theirs. Opened by the selection it doesn't take the focus (`_drawerNoFocus`); Tab from the box or row goes in
+  (`_inspFocus`). It is narrow (`.drawer.ipanel`, `_inspWidth`), and `_showBox` keeps the box in sight. Under a lens
+  the selected box's actions are a row at the lens's top (`.ibarh`, filled by `_inspBarRefresh`; the sandbox's own
+  actions under the Sandbox lens). **The function's own panel** (`_inspFn()`: `tune` with `fn`, `problems`, `checks`)
+  has `_inspFnBarHtml(tab)` (`.ibar.ifn`: Tune, Problems, Checks with counts; `_inspFnGo`; `_inspFnRefresh` keeps the
+  counts). `_openChecks`/`_checksDraw` is the Checks tab (`.fchk`: a row a check, how it did from `_checkResOf`, Run
+  and Replay, `chk-more`); `_checksHtml(label, { sandbox, can })` draws the same rows in the sandbox's Checks tab. **A
+  phone's sheet** (`.drawer.sheet`, set by `_inspWidth` when `_compact` and the panel is a box's or the function's):
+  67% high, `.full` the whole screen; the grip is `.shgrip` (a button beside the drawer: `sheet-size` →
+  `_sheetToggle`; dragged, `_sheetDown`); `_sheetSee` keeps what was tapped in sight, `_openHeight()` is the board the
+  sheet leaves. The lenses and Home Assistant's editor keep the whole screen. `_renderNodebar` now draws only the
+  handle an arrow is drawn from. **Layout → Show** (`_showItems`, `menuitemcheckbox` items, `_setShow`, `_nrSet`)
+  holds what the board shows; the Key only explains marks. Where every kind of action lives: `docs/design.md`.

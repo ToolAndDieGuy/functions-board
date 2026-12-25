@@ -1,0 +1,85 @@
+# The sandbox and saved checks
+
+The engine (`lib/sandbox/`), what a check may hold and when it can't say, and how both are held to Home Assistant.
+
+[The other notes](README.md) · [How to work here](../../CLAUDE.md)
+
+- **Where it is** (after 0.38.2, `lib/sandbox/`, 14 modules in place of one of 3,400 lines): `engine.js` is `class Sandbox`
+  (its state, the clock and the work in hand, the start, the triggers read), with its methods by what they do in
+  `engine_you.js` (what the person does, and could), `engine_states.js` (states, events, MQTT, what follows),
+  `engine_triggers.js`, `engine_runs.js` (runs, templates, conditions) and `engine_actions.js`. Beside it: `values.js`
+  (limits, times, values as Python has them), `feeds.js` (helpers that follow, MQTT), `effects.js` (what an action does),
+  `devices.js` (per-entity, device and Z-Wave triggers; the generated `SBX_ETRIG`), `templates.js` (`sbxRewrite`,
+  `SBX_PRELUDE`), `checks.js`, `replay.js` (history), `explore.js` (Explore, coverage). One engine: the files are mixed
+  into one class, and a name in two of them is refused.
+- **Sandbox.** `class Sandbox` runs a function's automations and scripts on a copy of the states with its own clock.
+  Templates go to Home Assistant's `render_template` with `sbxRewrite()` renaming the state functions to `as_function`
+  stand-ins (`SBX_PRELUDE`) that read the sandbox's states (`fb_s`) and clock (`fb_t`). `SBX_ETRIG` is generated from
+  Home Assistant's own per-entity trigger classes: rerun `venv314/bin/python scripts/gen_sandbox_triggers.py` after
+  moving to a newer Home Assistant. Triggers with rules of their own are written by hand in `SBX_ETRIG_OWN` (0.20.1:
+  2026.12's `button.pressed` on event buttons with `press_count`, `button.held` repeating on the sandbox clock,
+  `button.hold_ended`); `since` keeps them off on an older Home Assistant (`haAtLeast`, from the board's
+  `hass.config.version` as `o.haVersion`). The order things happen in (0.11.2) is Home Assistant's: `_dispatch()` is
+  its event bus, so a state change or event made while another is being handed out waits in a queue until that one is
+  done, except a state change made while an event is handed out, which Home Assistant hands out at once (`evOut`,
+  0.16.1). Handing one out fires its triggers in order; for each, the automation's variables and conditions are looked
+  at first (`_triggered`), then its mode, then its run goes as far as it goes at once (to its first wait, an MQTT
+  publish or its end, `_parked`) before the next trigger. Only the waits listening when a change happened hear it
+  (`_listening`), and a wait it satisfies goes on after the handing out. In general (0.11.3) a run that awaits (woken
+  from a delay or a wait, after `mqtt.publish`, restarted while the old run stops) goes on only after the work in
+  hand: the handing out, or every timer due at that moment, which `advance` runs as one round (`_later`). 0.30.1
+  (#128): turns of the loop are counted where Home Assistant's tasks hand back (`_yield`): a nested sequence that
+  waited (`_nest`: a choose's or an if's branch, a sequence step, a repeat's pass) `NEST_TURNS` (3), a parallel step's
+  branches `PAR_TURNS` (2) more, an MQTT publish `PUB_TURNS` (4); the next queued run starts through `_later`; an MQTT
+  message's triggers are handed out like an event's (`evOut`). The diff harness's mocked broker hands a publish back
+  on the loop's next turn (`_broker_echo_later`), as a broker does, not inside the publish. `tests/diff` holds all of
+  this to Home Assistant's core: when it finds a difference, put the smallest scenario that shows it in
+  `tests/diff/corpus.js` with the fix, and a check in `tests/sandbox.test.js`. Helpers that follow what they read
+  (0.11.2): `functions_board/sources` gives a template, min/max, threshold or group helper's `rule` (read from the
+  live entity, like the template listeners); the board passes them as `derived` (`_followRules`, which asks for any
+  it's missing) and the engine applies Home Assistant's rules (`sbxFollow`, `pyRound`) in `_onState` before the
+  automations hear the change. Whole home (`_data.ui.sbxWhole`, `_sbxReach`) adds the automations outside the function
+  that start from what it reads or changes, marked `outside` in the items (left out of coverage). A replay from
+  history (`_sbxHistory`) starts a sandbox from the states at a period's start (`sbxHistory`, from
+  `history/history_during_period`), replays the inputs' real changes as steps and compares outputs and runs
+  (`last_triggered` against each run's `started`) with `sbxCompare`. A device's own triggers (0.13.0): the Press row
+  offers every one of the function's devices has (the device boxes, its entities' devices, those its device triggers
+  name), from `device_automation/trigger/list` and `/capabilities`, kept in the store as `'dtrig:<device>'`
+  (`_readDevTrig`); those with an entity are left to the Set row, and one asking for a setting with no list of choices
+  (Z-Wave value updated) is left out (`sbxDevPressable`). A press with a choice starts every trigger whose settings it
+  has (`sbxPressHits`). An MQTT device trigger is rewritten into the MQTT trigger Home Assistant attaches for it
+  (`sbxDevMqtt`, from the device's `mqtt/device/debug_info`), and its press is sent as the message (`sbxMqttSend`).
+  The fake answers these from `devTrig` in `garage.json`. Z-Wave values (0.13.0): `functions_board/zwave_values`
+  (`zwave.py`) reads a Z-Wave device's values from the node the loaded Z-Wave JS integration holds (no Z-Wave JS
+  import), each with its states and the entities that show it (`'zw:<device>'` in the store, a minute). The Z-Wave row
+  reports one (`userZwave`): a stateful value is updated (`zwave_js.value_updated` triggers, from/to coerced as HA's
+  `VALUE_SCHEMA`, `sbxZwMatch`; its entities follow, `sbxZwState`); a stateless one (a scene button) is the
+  `zwave_js_value_notification` event and its event entity. Z-Wave device triggers are rewritten into what HA attaches
+  for them (`sbxDevZwave`: events, or the value-updated trigger). A state Notification (door open) fires no
+  `zwave_js_notification` event in Z-Wave JS, so not here either. `tests/e2e/sandbox.test.js` makes the mock nodes
+  report for real and compares HA's trigger data with the sandbox's. MQTT entities (0.11.3) follow their topics:
+  `functions_board/sources` gives each its topics and a rule (`sources.py` `_mqtt`, read from the entity as Home
+  Assistant's MQTT platforms use it) and the engine applies a message to them after the MQTT triggers (`_mqttEnts`).
+  The board asks for every MQTT entity on it, member or not, draws an arrow from each of its exact topics' boxes into
+  it, and a publish to a literal topic is an arrow to that topic's box.
+- **Saved checks** (0.9.0; own store in 0.14.0): `cleanCheck()` and `runCheck()` in `lib/sandbox/checks.js`; checks are kept
+  per function in `.storage/functions_board.checks` (`checks.py`, `functions_board/checks`,
+  `functions_board/set_checks`, moved from the old `layout.checks` on start). The open sandbox records into
+  `_sbx.rec`; `_runChecks()` replays them on the current configs (results per config generation, `_cfgGen`), and
+  failing ones join the problems (`c_failed`, `c_unsure`). The engine passes itself to `tpl(template, vars, engine)`,
+  so templates read the states of the engine that asked. **Never simulate in a second engine** (0.16.1 removed one): a
+  check is only as good as the sandbox that runs it, and the sandbox is held to Home Assistant's core by `tests/diff`.
+  Where they show (0.37.0): the function's **Checks** tab (`_openChecks`) and the sandbox's own **Checks** tab
+  (`.sbchk`, a tab pane beside Timeline, States, Explore and Coverage, with its count; **Save as a check** is in the
+  `.sbrec` row beside Undo), both from `_checksHtml`.
+- **Truthful results** (0.36.4, an audit): `runCheck` returns `gaps` (`cut`, `partly`, `action`, `halted`, `missing`,
+  `trigger`) from the engine's log (`gap` on a log entry; `eng.unfollowed`, automations with a trigger it doesn't
+  follow) and is unsure on any, worded by `chk_gap_*`; a check replays its captured attributes (none: none) at its own
+  time; `cleanCheck` keeps `cut` (over `CHECK_MAX`, `checkOver`) and the board refuses to save one (`chk_too_big`);
+  `sbxRewrite` leaves `{% raw %}` blocks. `_runChecks` returns `{ n, done, failed, unsure }`; `_hhRun` keeps
+  `healthRun` `{ v: 2, failed, unsure, notrun }` (no `v`: `hh_run_old`). `_usesRead` reads live configs
+  (`_liveConfig`, never a version tab's) and sets `looked.complete` (every config, the helpers' sources unless capped,
+  every dashboard: `_readDashboards`' `missed`); orphans only when complete, `_impactFor`'s `incomplete` keeps a piece
+  (`stays_unread`). Health's history and template reads count what failed or was capped. `inputsOnly(cfg)`: a
+  blueprint config is skipped only when not filled in; `timeKey` to the second; `findUnusedBlueprints(bps, [{ id, cfg
+  }])`.
