@@ -16,7 +16,15 @@ home* turns on *Away*, and *Heating* starts from *Away*. An arrow is there when 
 - fires an event the second listens for;
 - runs, turns on or turns off an automation or script of the second.
 
-A solid arrow starts something there. A dashed one is only asked about: a condition reads it.
+The arrows are drawn as [on a function's board](board.md#how-the-arrows-are-worked-out), and mean the same:
+
+- **Orange**, with a dot where it leaves: it starts something there.
+- **Green**: it runs an automation or script there, or turns one on or off.
+- **Gray and dashed**: it is only asked about; a condition reads it.
+
+There is one arrow for each of these between two functions. One that stands for several things is thicker, with their number at its end.
+Crossings hop, a dot is where one line splits, and a run going back carries its arrowhead along the way. **Curved arrows** and what
+lights up around a function you pick (how far, and which way) follow your [Arrows menu](board.md#the-arrows-menu).
 
 Pick an arrow, in the picture or the list, to see exactly what makes it: which automation sets what, and which goes by it. Pick a
 function to see what it goes by and what it does for others. Each automation's name opens it in its function.

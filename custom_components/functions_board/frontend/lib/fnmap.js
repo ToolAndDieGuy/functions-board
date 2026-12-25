@@ -117,3 +117,7 @@ export function feltBy(ent, o) {
 }
 // every entity that makes a connection, for the picker
 export const mapEnts = (m) => [...new Set(m.links.flatMap((l) => l.why.flatMap((y) => [y.ent, ...(y.as ? [y.as] : [])])).concat(m.both.flatMap((b) => b.ents.map((e) => e.ent))))].filter((e) => EID.test(e)).sort();
+// the arrows of the picture, as a function's board has them: one for each way in (what starts something there, what runs or turns it
+// on or off, what is only asked about), with how many things make it → [{ id, link, from, to, role, n }]
+const ROLE = { starts: 'trigger', runs: 'call', asks: 'condition' };
+export const mapArrows = (m) => m.links.flatMap((l) => Object.entries(ROLE).map(([how, role]) => ({ id: l.id + '|' + role, link: l.id, from: l.from, to: l.to, role, n: l.why.filter((y) => y.read.some((r) => r.how === how)).length })).filter((e) => e.n));

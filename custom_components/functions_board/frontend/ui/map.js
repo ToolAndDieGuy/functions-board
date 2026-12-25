@@ -1,4 +1,4 @@
-import { btn, cssColor, esc, feltBy, functionMap, layered, mapEnts, P, page, row, section, T } from '../lib/index.js';
+import { arrowGeo, arrowLook, backMarks, btn, countMark, cssColor, DEFS, esc, feltBy, focusSet, functionMap, keyLine, layered, mapArrows, mapEnts, markersOf, orthoSides, P, page, portMarks, PROTO, routeApply, routePack, routeRun, row, section, shapeCurved, shapeRoutes, sides, splitDots, T } from '../lib/index.js';
 
 const W = 184, H = 58, PAD = 24;
 
@@ -9,6 +9,7 @@ export const mapPart = {
        _usesRead). An arrow picked says exactly what makes it: which automation sets what, and which goes by it, and how; a function
        picked, what it does for others and what it goes by; an entity picked, every function that feels a change to it, near and
        far, and the way there. The list beside the picture says all of it in words (on a phone it is what is used). It reads only.
+       Its arrows are a board's own: laid out, routed and drawn by the same code (lib/arrows.js), lit by the same rule (the Arrows menu's).
        Owns _fm (PARTS): { busy, err, m: the map, o: what it was worked out from, missed: what couldn't be read, sel: { kind: fn |
        link | ent, id } | null, at: when }
        ====================================================================================================== */
@@ -73,14 +74,15 @@ export const mapPart = {
       }
       this._put(this._$.page, page({ help: 'map', cls: 'fmap', lead: T('fm_lead'), body }));
     },
-    // which functions and arrows what is picked is about (null: nothing is, so all are as they are)
-    _fmHot(f) {
-      const s = f.sel, m = f.m;
+    // which functions and arrows what is picked is about (null: nothing is, so all are as they are). A function lights as a box on a
+    // board does, as far and either way as the Arrows menu says; an arrow picked is only marked, and what it joins
+    _fmHot(f, E) {
+      const s = f.sel, m = f.m, hl = this._data.ui.hl || {};
       if (!s) return null;
-      if (s.kind === 'link') { const l = m.links.find((x) => x.id === s.id); return l ? { fns: new Set([l.from, l.to]), links: new Set([l.id]) } : null; }
-      if (s.kind === 'fn') { const ls = m.links.filter((l) => l.from === s.id || l.to === s.id); return { fns: new Set([s.id, ...ls.flatMap((l) => [l.from, l.to])]), links: new Set(ls.map((l) => l.id)) }; }
-      const felt = feltBy(s.id, f.o), fns = new Set(felt.all.map((x) => x.label).concat(felt.direct.flatMap((d) => d.labels)));
-      return { fns, links: new Set(m.links.filter((l) => l.why.some((y) => y.ent === s.id || y.as === s.id)).map((l) => l.id)), far: new Set(felt.all.filter((x) => x.steps > 1).map((x) => x.label)) };
+      if (s.kind === 'link') { const l = m.links.find((x) => x.id === s.id); return l ? { fns: new Set([l.from, l.to]), arrows: null } : null; }
+      if (s.kind === 'fn') { const r = focusSet(E, s.id, hl.mode || 'chain', hl.depth || 0); return (hl.mode || 'chain') === 'off' ? { fns: new Set([s.id]), arrows: null } : { fns: new Set(r.dist.keys()), arrows: r.edges, far: new Set([...r.dist].filter(([, d]) => d > 1).map(([k]) => k)) }; }
+      const felt = feltBy(s.id, f.o), fns = new Set(felt.all.map((x) => x.label).concat(felt.direct.flatMap((d) => d.labels))), ls = new Set(m.links.filter((l) => l.why.some((y) => y.ent === s.id || y.as === s.id)).map((l) => l.id));
+      return { fns, arrows: new Set(E.filter((e) => ls.has(e.link)).map((e) => e.id)), far: new Set(felt.all.filter((x) => x.steps > 1).map((x) => x.label)) };
     },
     _fmPicture(f) {
       const m = f.m, wired = m.nodes.filter((n) => !n.lone).map((n) => n.label), lone = m.nodes.filter((n) => n.lone).map((n) => n.label);
@@ -88,37 +90,37 @@ export const mapPart = {
       // left to right or top to bottom, whichever shows larger in the room there is; drawn smaller to fit, down to where the
       // names can still be read. Past that it scrolls
       const pg = this._$.page, small = !!this._compact, room = [(pg.clientWidth || 1000) * (small ? 1 : 0.6) - 60, (pg.clientHeight || 800) * (small ? 0.5 : 0.7)];
-      const lay = (down) => { const at = layered(wired, m.links, () => ({ w: W, h: H }), () => '', down), w = Math.max(...wired.map((k) => at.get(k).x + W)) + PAD * 2, h = Math.max(...wired.map((k) => at.get(k).y + H)) + PAD * 2 + 30; return { down, at, w, h, z: Math.min(1, room[0] / w, room[1] / h) }; };
-      if (!f.pos || f.pos.small !== small) { const a = lay(false), b = lay(true); f.pos = Object.assign(b.z > a.z + 0.02 ? b : a, { small }); }
-      const { down, at: pos, w, h } = f.pos, z = Math.max(0.8, f.pos.z), hot = this._fmHot(f), X = (k) => pos.get(k).x + PAD, Y = (k) => pos.get(k).y + PAD;
-      const twice = new Set(m.links.filter((l) => m.links.some((x) => x.from === l.to && x.to === l.from)).map((l) => l.id));
-      // forward, through where the layout left room for a long one (past the boxes between)
-      const through = (pts) => pts.slice(1).reduce((d, q, i) => { const p = pts[i], a = down ? 1 : 0, k = Math.max(24, Math.abs(q[a] - p[a]) / 2); return d + (down ? `C${p[0]} ${p[1] + k} ${q[0]} ${q[1] - k} ${q[0]} ${q[1]}` : `C${p[0] + k} ${p[1]} ${q[0] - k} ${q[1]} ${q[0]} ${q[1]}`); }, `M${pts[0][0]} ${pts[0][1]}`);
-      const ways = (l) => ((pos.routes && pos.routes.get(l.id)) || []).map((q) => (down ? [q[1] + PAD, q[0] + PAD] : [q[0] + PAD, q[1] + PAD]));
-      // back against the flow: past every box it runs beside (a curve like this one reaches three quarters of the way to its handles)
-      const back = (l) => {
-        const [A, B] = down ? [Y, X] : [X, Y], [a, b] = down ? [H, W] : [W, H], lo = Math.min(A(l.from), A(l.to)), hi = Math.max(A(l.from), A(l.to)) + a;
-        const far = Math.max(...wired.filter((k) => A(k) < hi && A(k) + a > lo).map((k) => B(k) + b)) + 16, p = [A(l.from) + a / 2, B(l.from) + b], q = [A(l.to) + a / 2, B(l.to) + b], c = far + Math.max(14, (far - Math.min(p[1], q[1])) / 3), xy = (u, v) => (down ? `${v} ${u}` : `${u} ${v}`);
-        return `M${xy(p[0], p[1])}C${xy(p[0], c)} ${xy(q[0], c)} ${xy(q[0], q[1])}`;
+      this._drawnIn();
+      const E = mapArrows(m), ortho = PROTO().ortho, key = [small, ortho].join();
+      // laid out as a board is, and the arrows' room (a run back goes outside the boxes) with it
+      const lay = (down) => {
+        const at = layered(wired, E, () => ({ w: W, h: H }), () => '', down), one = new Map(wired.map((k) => { const q = at.get(k); return [k, down ? { x: q.y, y: q.x, w: H, h: W } : { x: q.x, y: q.y, w: W, h: H }]; }));
+        const boxes = [...one.values()], geo = arrowGeo(E, (k) => one.get(k), ortho ? orthoSides : sides), way = (e, sd) => (sd[0] === 'r' && sd[1] === 'l' && at.routes && at.routes.get(e.id)) || null;
+        let r = null;
+        if (ortho) { r = routeApply(geo, routeRun(routePack(geo, (e) => way(e, ['r', 'l']), boxes))); shapeRoutes(geo, r); } else shapeCurved(geo, way, boxes);
+        const xs = boxes.flatMap((b) => [b.x, b.x + b.w]), ys = boxes.flatMap((b) => [b.y, b.y + b.h]);
+        if (r) r.routes.forEach((pts) => pts.forEach(([x, y]) => { xs.push(x); ys.push(y); }));
+        const x0 = Math.min(...xs) - PAD, y0 = Math.min(...ys) - PAD, w = Math.max(...xs) + PAD - x0, h = Math.max(...ys) + PAD - y0;
+        const v = down ? { x0: y0, y0: x0, w: h, h: w } : { x0, y0, w, h };
+        return Object.assign(v, { down, at, geo, r, key, z: Math.min(1, room[0] / v.w, room[1] / v.h) });
       };
-      const line = (l) => {
-        // out of one side and into the other; back against the flow, round the outside
-        const off = twice.has(l.id) ? 10 : 0;
-        if (down) {
-          const x1 = X(l.from) + W / 2 + off, y1 = Y(l.from) + H, x2 = X(l.to) + W / 2 + off, y2 = Y(l.to);
-          return y2 >= y1 ? through([[x1, y1], ...ways(l).filter((q) => q[1] > y1 && q[1] < y2), [x2, y2]]) : back(l);
-        }
-        const x1 = X(l.from) + W, y1 = Y(l.from) + H / 2 + off, x2 = X(l.to), y2 = Y(l.to) + H / 2 + off;
-        if (x2 >= x1) return through([[x1, y1], ...ways(l).filter((q) => q[0] > x1 && q[0] < x2), [x2, y2]]);
-        return back(l);
-      };
-      const lines = m.links.map((l) => { const d = line(l), c = hot ? (hot.links.has(l.id) ? ' hot' : ' dim') : ''; return `<g class="fml${l.starts ? '' : ' weak'}${c}" data-act="fm-link" data-id="${esc(l.id)}"><title>${esc(this._fmLinkName(l))}</title><path class="hit" d="${d}"/><path class="ln" d="${d}" marker-end="url(#fmarr${c.trim()})"/></g>`; }).join('');
-      const arr = ['', 'hot', 'dim'].map((c) => `<marker id="fmarr${c}" class="fmarr ${c}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z"/></marker>`).join('');
-      const box = (k) => { const l = this._labelMap.get(k) || {}, n = m.nodes.find((x) => x.label === k), c = hot ? (hot.fns.has(k) ? (hot.far && hot.far.has(k) ? ' far' : ' hot') : ' dim') : ''; return `<button class="fmn${c}" data-key="n-${esc(k)}" data-act="fm-fn" data-id="${esc(k)}" aria-pressed="${!!(f.sel && f.sel.kind === 'fn' && f.sel.id === k)}" style="left:${X(k)}px;top:${Y(k)}px;width:${W}px;height:${H}px"><ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}" aria-hidden="true"></ha-icon><span><b>${esc(this._fnName(k))}</b><small>${esc(T('fm_box', { out: n.out, into: n.into }))}</small></span></button>`; };
-      return `<div class="fmscroll" tabindex="0" role="group" aria-label="${esc(T('fm_pic_a', { n: wired.length, links: m.links.length }))}"><div class="fmfit" style="width:${Math.ceil(w * z)}px;height:${Math.ceil(h * z)}px"><div class="fmin" style="width:${w}px;height:${h}px;transform:scale(${z.toFixed(3)})"><svg width="${w}" height="${h}" aria-hidden="true"><defs>${arr}</defs>${lines}</svg>${wired.map(box).join('')}</div></div></div>`
-        + `<p class="fmkey muted"><span class="fmk1"></span>${T('fm_key_starts')} <span class="fmk2"></span>${T('fm_key_asks')}</p>`
+      if (!f.pos || f.pos.key !== key) { const a = lay(false), b = lay(true); f.pos = b.z > a.z + 0.02 ? b : a; }
+      const { down, at: pos, geo, r, x0, y0, w, h } = f.pos, z = Math.max(0.8, f.pos.z), hot = this._fmHot(f, E), picked = f.sel && f.sel.kind === 'link' ? f.sel.id : null;
+      const lit = hot && hot.arrows, litOf = (e) => (lit ? lit.has(e.id) : null), tp = (x, y) => (down ? [y, x] : [x, y]), counts = [];
+      const lines = geo.map((g, i) => {
+        const e = g.e, hi = !!lit && lit.has(e.id), look = arrowLook(e, { hi, focus: !!lit, sel: e.link === picked, many: e.n > 1, ids: 'fbm-' });
+        if (e.n > 1 && r) counts.push(countMark(r.routes[i], false, e.n, !!lit && !hi, tp));
+        return `<path class="${look.cls}" data-edge="${esc(e.id)}" d="${g.gm.d}"${look.ends}></path>`;
+      }).join('') + (r ? backMarks(geo, r, litOf) + splitDots(geo, r, litOf) : '')
+        + geo.map(({ e, gm }) => `<path class="hit" data-act="fm-link" data-id="${esc(e.link)}" d="${gm.d}"><title>${esc(this._fmArrowName(e))}</title></path>`).join('');
+      const box = (k) => { const l = this._labelMap.get(k) || {}, n = m.nodes.find((x) => x.label === k), c = hot ? (hot.fns.has(k) ? (hot.far && hot.far.has(k) ? ' far' : ' hot') : ' dim') : ''; return `<button class="fmn${c}" data-key="n-${esc(k)}" data-act="fm-fn" data-id="${esc(k)}" aria-pressed="${!!(f.sel && f.sel.kind === 'fn' && f.sel.id === k)}" style="left:${pos.get(k).x}px;top:${pos.get(k).y}px;width:${W}px;height:${H}px"><ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}" aria-hidden="true"></ha-icon><span class="fmt"><b>${esc(this._fnName(k))}</b><small>${esc(T('fm_box', { out: n.out, into: n.into }))}</small></span>${portMarks(W, H, down)}</button>`; };
+      const roles = new Set(E.map((e) => e.role)), keys = [['trigger', T('fm_key_starts')], ['call', T('fm_key_runs')], ['condition', T('fm_key_asks')]].filter(([x]) => roles.has(x));
+      return `<div class="fmscroll${down ? ' vert' : ''}" tabindex="0" role="group" aria-label="${esc(T('fm_pic_a', { n: wired.length, links: m.links.length }))}"><div class="fmfit" style="width:${Math.ceil(w * z)}px;height:${Math.ceil(h * z)}px"><div class="fmin" style="width:${w}px;height:${h}px;transform:scale(${z.toFixed(3)})"><div class="fmat" style="left:${-x0}px;top:${-y0}px">`
+        + `<svg class="edges" aria-hidden="true">${markersOf(DEFS, 'fbm-')}${down ? `<g transform="matrix(0 1 1 0 0 0)">${lines}</g>` : lines}${counts.join('')}</svg>${wired.map(box).join('')}</div></div></div></div>`
+        + `<div class="lg fmkey">${keys.map(([x, t]) => `${keyLine('role-' + x)}<span>${t}</span>`).join('')}${E.some((e) => e.n > 1) ? `<b class="fmcount" aria-hidden="true">3</b><span>${T('fm_key_many')}</span>` : ''}</div>`
         + (lone.length ? `<p class="muted fmlone">${P('fm_lone', lone.length, { list: esc(lone.map((k) => this._fnName(k)).join(', ')) })}</p>` : '');
     },
+    _fmArrowName(e) { return `${this._fnName(e.from)} → ${this._fnName(e.to)}: ${e.role === 'trigger' ? T('fm_key_starts') : e.role === 'call' ? T('fm_key_runs') : T('fm_key_asks')}${e.n > 1 ? ` (${e.n})` : ''}`; },
     _fmLinkName(l) { return `${this._fnName(l.from)} → ${this._fnName(l.to)}`; },
     /* ---------- in words */
     _fmWho(id, label) { return `<button class="lnk" data-act="fm-go" data-key="${esc(id)}" data-label="${esc(label || '')}" title="${esc(id)}">${esc(this._boxName(id))}</button>`; },

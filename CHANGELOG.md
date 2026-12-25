@@ -35,7 +35,7 @@
   days on your Home Assistant, or as long as you say. A run that took far longer than usual says so. See
   [Edits](docs/debugging.md#edits).
 - **Map: how your functions depend on each other.** A new page draws each function and an arrow wherever something one does is
-  something another goes by. Pick an arrow to see exactly what makes it, or an entity to see every function that would feel a
+  something another goes by, with the same arrows as a function's board. Pick an arrow to see exactly what makes it, or an entity to see every function that would feel a
   change to it, near and far. See [Map](docs/map.md).
 - **Look into a conflict.** Two automations that start from the same thing and pull one device two ways may never do it
   together. **Look into it**, in Problems and Home health, says whether the sandbox can make it happen and whether your home's
@@ -44,6 +44,7 @@
 
 ### Fixed
 
+- **An arrow that passes several columns no longer curls back on itself.** Two of its turns could be put in the wrong order.
 - **A saved check no longer passes on something that isn't there.** A check whose automation asks about something that neither
   the check nor your home has now says it can't tell, and what is missing. It could pass.
 - **A check made on a newer version of the board can be edited on an older one.** What the older one doesn't know stays as it is.

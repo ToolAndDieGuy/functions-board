@@ -1,4 +1,4 @@
-import { arrowGeo, BADGES, cssColor, DEFS, docUrl, edgeGeom, errText, esc, focusSet, HOP, isSection, jobKey, lessMotion, orthoSides, P, portYs, PROTO, roundPath, routeApply, routePack, routeRun, setCurved, sides, T, TGT_RE, TYPE } from '../lib/index.js';
+import { arrowGeo, arrowLook, backMarks, BADGES, countMark, cssColor, DEFS, docUrl, errText, esc, focusSet, isSection, jobKey, keyLine, lessMotion, orthoSides, P, portMarks, PROTO, routeApply, routePack, routeRun, setCurved, shapeCurved, shapeRoutes, sides, splitDots, T, TGT_RE, TYPE } from '../lib/index.js';
 
 export const drawingPart = {
     /* ======================================================================================================
@@ -70,7 +70,7 @@ export const drawingPart = {
         + (b ? `<div class="badges">${b}</div>` : '')
         // the points arrows leave from (right) and enter by (left); drag from one to draw an arrow
         // (top to bottom: in by the top edge, out by the bottom one)
-        + (PROTO().ortho ? (() => { const V = this._vert(), at = V ? 'left' : 'top'; return portYs(V ? n.w : n.h).map((y) => `<span class="port pl" data-y="${y - 4}" style="${at}:${y - 4}px"></span><span class="port pr" data-y="${y - 4}" style="${at}:${y - 4}px"></span>`).join(''); })() : '') + '</div>';
+        + portMarks(n.w, n.h, this._vert()) + '</div>';
     },
 
     _renderFrames() {
@@ -225,6 +225,14 @@ export const drawingPart = {
         if (res !== undefined && this._model && this.isConnected) this._drawEdges();
       });
     },
+    // the colors arrows are drawn in, on the page before anything is
+    _drawnIn() {
+      setCurved(this._data.ui.curved === true);
+      this._$.board.classList.toggle('pc', !!PROTO().color);
+      const light = !(this._hass && this._hass.themes && this._hass.themes.darkMode);
+      this._$.board.classList.toggle('light', light);
+      this._$.modal.classList.toggle('light', light);
+    },
     _drawEdges() {
       const m = this._model;
       if (!m) { this._$.edges.innerHTML = ''; return; }
@@ -233,10 +241,7 @@ export const drawingPart = {
       const trayOf = new Map((this._trays || []).map((t) => [t.id, t]));
       this._renderTrays();
       this._secMark();
-      this._$.board.classList.toggle('pc', !!PR.color);
-      const light = !(this._hass && this._hass.themes && this._hass.themes.darkMode);
-      this._$.board.classList.toggle('light', light);
-      this._$.modal.classList.toggle('light', light);
+      this._drawnIn();
       // top to bottom: the arrows are routed left to right between the boxes turned a quarter turn (proxies with x and
       // y, width and height swapped), then drawn in a group reflected across the diagonal, which turns them back.
       // Text and check marks are put outside it, at the turned-back point, so they aren't mirrored
@@ -254,8 +259,9 @@ export const drawingPart = {
       const marks = [], condOn = this._data.ui.condres !== false, mids = new Map(), fl = this._flow && this._sbxOn() ? this._flow : null;
       const dot = fl && fl.anim && fl.steps[fl.at] ? fl.steps[fl.at].links.find((l) => l.edge) : null;
       const geo = arrowGeo(E, boxOf, PR.ortho ? orthoSides : sides);
-      let dots = [];
-      const chev = [];
+      // (0.39.0) how they look is lib/arrows.js: the map of functions has the same arrows
+      const litOf = (e) => (F ? this._focusEdges.has(e.id) : null);
+      let dots = '', chev = '';
       if (PR.ortho) {
         // (0.37.0) the routes as a job (lib/laywork.js), kept by what they were worked out from: drawn again with
         // nothing moved, they aren't worked out again. A big function's are worked out off the page: the arrows
@@ -274,53 +280,27 @@ export const drawingPart = {
         const r = routeApply(geo, kept);
         this._orthoFor = m.label;
         this._ortho = { ids: geo.map((g) => g.e.id), routes: r.routes, owners: r.owners, hops: r.hops.map((m) => [...m]), boxes: geo.map((g) => [g.e.from, g.e.to]), vert: V };
-        geo.forEach((g, i) => { const rp = roundPath(r.routes[i], r.hops[i]); g.gm = { d: rp.d, mx: rp.mid[0], my: rp.mid[1] }; });
-        // a bus's dots light with it
-        // a branch lights with its arrow
-        dots = r.dots.map((dt) => Object.assign({ lit: !F || (dt.tag == null ? geo.some((g, i) => (r.owners[i] || []).includes(dt.own) && this._focusEdges.has(g.e.id)) : this._focusEdges.has(geo[dt.ri].e.id)) }, dt));
-        // each arrow's direction, on runs that go back (right to left)
-        geo.forEach((g, i) => {
-          const pts = r.routes[i], hi = !!F && this._focusEdges.has(g.e.id), hp = r.hops[i] || new Map();
-          for (let j = 1; j < pts.length; j++) {
-            const u = pts[j - 1], v = pts[j], len = u[0] - v[0];
-            if (Math.abs(u[1] - v[1]) > 0.5 || len < 70) continue;
-            const n = Math.max(1, Math.floor(len / 320));
-            for (let q = 1; q <= n; q++) {
-              let x = u[0] - (len * q) / (n + 1);
-              // (not on a hop)
-              (hp.get(j) || []).forEach(([h0, h1]) => { if (x > Math.min(h0, h1) - HOP - 6 && x < Math.max(h0, h1) + HOP + 6) x = Math.min(h0, h1) - HOP - 8; });
-              chev.push(`<path class="chev role-${esc(g.e.role)}${F && !hi ? ' dim' : ''}" d="M${x - 4},${u[1]} L${x + 4},${u[1] - 4.5} L${x + 4},${u[1] + 4.5} z"></path>`);
-            }
-          }
-        });
-      }
+        shapeRoutes(geo, r);
+        dots = splitDots(geo, r, litOf);
+        chev = backMarks(geo, r, litOf);
+      } else shapeCurved(geo, (e, sd) => this._routeFor(e, sd), boxes);
       for (const g of geo) {
-        const e = g.e, way = g.gm ? null : this._routeFor(e, g.s), of = e.of || null;
-        const gm = g.gm || edgeGeom(g.a, g.b, { sides: g.s, fa: g.fa, fb: g.fb, way, boxes: way ? null : boxes });
+        const e = g.e, of = e.of || null, gm = g.gm;
         // a bundle's arrow stands for its members' arrows: lit, live or with a problem when any of them is
         const any = (f) => (of ? of.some(f) : f(e));
         const hi = !!F && any((x) => this._focusEdges.has(x.id)), live = any((x) => (this._live.get(x.from) || 0) > now || (this._liveE.get(x.id) || 0) > now);
-        const cls = ['e', 'role-' + e.role];
-        if (of) cls.push('bdl');
-        if (any((x) => x.loop)) cls.push('loop');
-        if (any((x) => x.prob)) cls.push('prob');
-        if (F) cls.push(hi ? 'hi' : 'dim');
-        if (live) cls.push('live');
-        if (this._selEdge === e.id) cls.push('esel');
-        const RC = { trigger: 'trig', action: 'act', call: 'call' };
-        const mk = PR.color ? (live ? 'hi' : RC[e.role] || (hi ? 'hi' : 'n')) : live ? 'blue' : e.loop ? 'amber' : hi ? 'hi' : 'n';
-        const ms = e.role === 'trigger' ? ` marker-start="url(#fb-${PR.color && !live ? 'dottrig' : hi ? 'dothi' : 'dot'})"` : '';
+        const look = arrowLook(e, { hi, focus: !!F, live, sel: this._selEdge === e.id, many: !!of, loop: any((x) => x.loop), prob: any((x) => x.prob) });
         if (of) {
           // one arrow for many: it says how many, and points to the tray's boxes for the rest (no bar of its own)
-          out.push(`<path class="${cls.join(' ')}" data-edge="${esc(e.id)}" d="${gm.d}" marker-end="url(#fb-${mk})"${ms}></path>`);
+          out.push(`<path class="${look.cls}" data-edge="${esc(e.id)}" d="${gm.d}"${look.ends}></path>`);
           hits.push(`<path class="hit" d="${gm.d}"><title>${esc(this._edgeTitle(of[0]) + ' · ' + P('bdl_and_more', of.length - 1))}</title></path>`);
-          const r = this._ortho && this._ortho.routes[geo.indexOf(g)], end = r && (trayOf.has(e.from) ? r[0] : r[r.length - 1]);
-          if (end) { const near = trayOf.has(e.from) ? r[1] : r[r.length - 2], dir = near && near[0] < end[0] ? -1 : 1, [cx, cy] = tp(end[0] + dir * 14, end[1] - 7); labels.push(`<text class="bcount${F && !hi ? ' dim' : ''}" x="${cx}" y="${cy}" text-anchor="middle">${of.length}</text>`); }
+          const r = this._ortho && this._ortho.routes[geo.indexOf(g)];
+          if (r) labels.push(countMark(r, trayOf.has(e.from), of.length, !!F && !hi, tp));
           if (dot && of.some((x) => x.id === dot.edge)) out.push(`<circle class="fdot" r="5.5"><animateMotion begin="indefinite" dur="0.65s" fill="freeze" path="${gm.d}"${dot.rev ? ' keyPoints="1;0" keyTimes="0;1" calcMode="linear"' : ''}></animateMotion></circle>`);
           continue;
         }
         const title = e.tpls && e.tpls.size ? '' : `<title>${esc(this._edgeTitle(e))}</title>`;
-        out.push(`<path class="${cls.join(' ')}" data-edge="${esc(e.id)}" d="${gm.d}" marker-end="url(#fb-${mk})"${ms}></path>`);
+        out.push(`<path class="${look.cls}" data-edge="${esc(e.id)}" d="${gm.d}"${look.ends}></path>`);
         // a wider, invisible copy that is easier to hover; arrows from templates show their live value instead of a title
         hits.push(`<path class="hit${e.tpls && e.tpls.size ? ' tpl' : ''}" data-act="edge" data-e="${esc(e.id)}" d="${gm.d}">${title}</path>`);
         const [lx, ly] = tp(gm.mx, gm.my);
@@ -337,9 +317,7 @@ export const drawingPart = {
           marks.push(`<g class="cres ${kind}${fc ? ' sbxc' : ''}${F && !hi ? ' dim' : ''}" data-edge="${esc(e.id)}" transform="translate(${lx},${ly})"><circle r="8"></circle>${glyph}<title>${esc(fc ? fc.title : this._condTitle(e, c))}</title></g>`);
         }
       }
-      // where a shared line splits, and where an arrow leaves it: a plain dot (joined here, not crossing)
-      const jd = dots.map((dt) => `<circle class="jd split role-${esc(dt.role)}${dt.lit ? '' : ' dim'}" cx="${dt.x}" cy="${dt.y}" r="${dt.tag == null ? 3.6 : 3.2}"></circle>`);
-      const drawn = out.slice(1).join('') + chev.join('') + jd.join('') + hits.join('');
+      const drawn = out.slice(1).join('') + chev + dots + hits.join('');
       this._$.edges.innerHTML = DEFS + (V ? `<g transform="matrix(0 1 1 0 0 0)">${drawn}</g>` : drawn) + labels.join('') + marks.join('');
       this._applyTrace();
       this._edgeMid = mids;
@@ -531,9 +509,8 @@ export const drawingPart = {
       const u0 = (this._data && this._data.ui) || { legend: false, outside: true, suggest: true };
       const u = this._model ? Object.assign({}, u0, this._flt(this._model.label)) : u0;
       const open = this._compact ? !!this._legendOpen : u.legend;
-      const line = (cls) => `<svg width="38" height="10"><path class="${cls}" d="M4,5 L30,5"></path><path class="ah ${cls}" d="M30,1 L37,5 L30,9 z"></path>${cls === 'role-trigger' ? '<circle class="ah trig" cx="4" cy="5" r="3.5"></circle>' : ''}</svg>`;
       this._put(this._$.legend, `<button class="lgt" data-act="legend"><ha-icon icon="mdi:map-legend"></ha-icon>${open ? T('hide_key') : T('key')}</button>`
-        + (open ? `<div class="lg">${line('role-trigger')}<span>${T('triggers')}</span>${line('role-condition')}<span>${T('is_checked_or_read_by')}</span>${line('role-action')}<span>${T('changes_2')}</span>${line('role-call')}<span>${T('runs_script_call')}</span>${line('role-source')}<span>${T('is_read_by_a_helper')}</span>${line('loop')}<span>${T('loop_can_retrigger_itself')}</span>${line('role-tool')}<span>${T('a_test_button_or_a')}</span>`
+        + (open ? `<div class="lg">${keyLine('role-trigger')}<span>${T('triggers')}</span>${keyLine('role-condition')}<span>${T('is_checked_or_read_by')}</span>${keyLine('role-action')}<span>${T('changes_2')}</span>${keyLine('role-call')}<span>${T('runs_script_call')}</span>${keyLine('role-source')}<span>${T('is_read_by_a_helper')}</span>${keyLine('loop')}<span>${T('loop_can_retrigger_itself')}</span>${keyLine('role-tool')}<span>${T('a_test_button_or_a')}</span>`
           + `<svg width="38" height="14"><path d="M4,3 L16,3 L16,11 L30,11"></path><path d="M16,3 L30,3"></path><circle cx="16" cy="3" r="2.6" style="fill:var(--fb-edge)"></circle></svg><span>${T('one_line_that_branches_dot')}</span>`
           + `<svg width="38" height="14"><path d="M19,1 L19,13"></path><path d="M4,8 L15,8 A4,4 0 0 1 23,8 L34,8"></path></svg><span>${T('crosses_without_meeting')}</span>`
           + `<svg width="38" height="14"><path d="M4,7 L34,7"></path><path class="ah" d="M15,7 L23,2.5 L23,11.5 z"></path></svg><span>${T('runs_back')}</span></div><div class="lgn"><span class="sw dashed"></span>${T('related_not_in_this_function')}<br><span class="sw pill"></span>${T('outside_item_it_touches')}<br><span class="sw st amber"></span>${T('unavailable')}<span class="sw st red"></span>${T('last_run_failed')}<span class="sw st blue"></span>${T('running')}<br><span class="cres-k ok">✓</span><span class="cres-k bad">✕</span> ${T('a_check_passes_or_fails')}${u.lookups ? `<br><ha-icon class="lgi" icon="mdi:table-search"></ha-icon> ${T('key_lookups')}` : ''}${u.connectors ? `<br><ha-icon class="lgi" icon="mdi:arrow-expand-right"></ha-icon><ha-icon class="lgi" icon="mdi:arrow-collapse-right"></ha-icon> ${T('key_connectors')}` : ''}<br><span class="sw dashed2"></span>${T('simulated_state')}${this._sbxOn() ? `<br><span class="sw sbk"></span>${T('sbx_changed_key')}<br><span class="sw sbg"></span>${T('sbx_ghost_key')}` : ''}</div>` : ''));

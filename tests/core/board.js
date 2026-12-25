@@ -54,7 +54,8 @@ class Board {
   async layoutMenu(text) { await this._click('.tools [data-act="layout-menu"]'); await this.choose(text); }
 
   // ---- the pages in the left column, by their names; and the page showing, in words
-  async goTo(name) { await this._click(`.lnav button:has-text("${name}")`); }
+  // (0.39.0: the tools used now and then are under Tools)
+  async goTo(name) { const at = this.$(`.lnav button:has-text("${name}")`); if (!(await at.count())) await this._click('.lnav [data-act="nav-more"]'); await this._click(`.lnav button:has-text("${name}")`); }
   words() { return this._text('.page'); }
 
   // time spent looking at the page, in seconds: what it does after a while is done

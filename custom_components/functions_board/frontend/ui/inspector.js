@@ -282,12 +282,12 @@ export const inspectorPart = {
       this._sideSet(Math.max(320, Math.min(W - 200, Math.min(d.offsetWidth, W - 200) + by)));
     },
     _sideDown(e) {
-      const g = this._$.shgrip, S = this._inspState(), R = this._$.stage.getBoundingClientRect(), x0 = e.clientX;
+      const g = this._$.shgrip, S = this._inspState(), R = this._$.stage.getBoundingClientRect(), x0 = e.clientX, w0 = this._$.drawer.offsetWidth;
       let moved = false, w = 0;
       const move = (ev) => {
         if (!moved && Math.abs(ev.clientX - x0) < 5) return;
         if (!moved) { moved = true; g.classList.add('dragging'); this._$.drawer.classList.add('dragging'); }
-        w = Math.max(320, Math.min(R.width, R.right - ev.clientX));
+        w = Math.max(320, Math.min(R.width, w0 + x0 - ev.clientX));
         this._$.stage.style.setProperty('--fb-dw', w + 'px');
       };
       const up = () => {

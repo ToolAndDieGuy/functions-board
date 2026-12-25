@@ -48,3 +48,16 @@ check('what feels a change: near and far, each with the way there', f.all.map((x
 check('... what names it: what goes by it and what sets it, which doesn\'t feel it', f.direct.map((d) => d.id + '=' + d.how).join() === 'automation.leave=starts,automation.vac=sets' && !f.all.some((x) => x.label === 'clean'), f.direct);
 check('... round in a circle ends', L.feltBy('switch.a', base([{ id: 'automation.leave', refs: [r('trigger', 'switch.b'), r('action', 'switch.a')] }, { id: 'automation.heat', refs: [r('trigger', 'switch.a'), r('action', 'switch.b')] }])).all.length === 2);
 check('the picker offers what makes connections', L.mapEnts(m).join() === 'input_boolean.away,light.hall,script.warm', L.mapEnts(m));
+
+// ---- the picture's arrows are a board's (0.39.0)
+{
+  const m = { links: [{ id: 'A>B', from: 'A', to: 'B', why: [{ ent: 'x', read: [{ id: '1', how: 'starts' }, { id: '2', how: 'asks' }] }, { ent: 'y', read: [{ id: '1', how: 'starts' }] }, { ent: 'automation.z', read: [{ id: 'automation.z', how: 'runs' }] }] }] };
+  check('one arrow for each way in, named as a board names them, with how many things make it', L.mapArrows(m).map((e) => [e.id, e.role, e.n].join()).join(' ') === 'A>B|trigger,trigger,2 A>B|call,call,1 A>B|condition,condition,1', L.mapArrows(m));
+  // seven functions of an ordinary home, top to bottom: the arrow past two rows turned in the wrong order and curled back on itself
+  const e = (f, t, role) => ({ id: `${f}>${t}|${role}`, from: f, to: t, role }), K = ['Leave', 'Heat', 'Night', 'Alarm', 'Garage', 'Morn', 'Vac'];
+  const E = [e('Leave', 'Heat', 'trigger'), e('Leave', 'Alarm', 'trigger'), e('Leave', 'Vac', 'trigger'), e('Night', 'Heat', 'condition'), e('Night', 'Garage', 'trigger'), e('Night', 'Morn', 'trigger'), e('Alarm', 'Night', 'trigger'), e('Alarm', 'Vac', 'condition'), e('Garage', 'Alarm', 'trigger'), e('Morn', 'Night', 'trigger')];
+  const at = L.layered(K, E, () => ({ w: 184, h: 58 }), () => '', true), one = new Map(K.map((k) => [k, { x: at.get(k).y, y: at.get(k).x, w: 58, h: 184 }])), boxes = [...one.values()];
+  const geo = L.arrowGeo(E, (k) => one.get(k), L.orthoSides), r = L.routeApply(geo, L.routeRun(L.routePack(geo, (x) => at.routes.get(x.id) || null, boxes)));
+  const curls = geo.flatMap((g, i) => (g.b.x > g.a.x && r.routes[i].some((p, j, all) => j && p[0] < all[j - 1][0] - 1) ? [[g.e.id, r.routes[i]]] : []));
+  check('an arrow past two rows never turns back on itself (on a board either)', curls.length === 0, curls);
+}

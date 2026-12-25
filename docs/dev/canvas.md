@@ -9,6 +9,12 @@ Layout, arrows, bundles, lookup tables, connectors, sections, frames.
   arrows: three ports per side, shared lines beyond three (with coloured branch dots), lanes spread 16 px apart, hops
   at crossings. Rules the tests hold it to: 16 px between parallel arrows, no arrow through a box, every crossing
   hops.
+- **How arrows look** (0.39.0) is `lib/arrows.js`, for a board and for the map of functions alike: `arrowLook` (classes and ends),
+  `shapeRoutes`/`shapeCurved`, `backMarks`, `splitDots`, `countMark`, `portMarks`, `keyLine`, `markersOf` (a second picture on the page
+  names its own markers). The map (`ui/map.js`) lays out with `layered`, routes with `routePack`/`routeRun` and lights with `focusSet`, so a
+  rule changed here changes both. `_drawnIn()` sets the colors, light or dark and curved, before either draws.
+- **Two turns of one arrow** a stretch apart never share a lane channel (0.39.0, `laneSpread`): put side by side, the later could come
+  first, and the arrow curled back between them.
 - **Big functions** (0.28.0): `laneSpread` reports level lanes squeezed between rows too (`{ a: 1, y, lo, hi, need
   }`), and `layered()` puts that much more room under the box above them in each column they cross (`rowMin[l][i]`,
   `res.cols`), in up to six rounds with the column gaps. Ports on one side of a box are at least 10 px apart where the

@@ -43,7 +43,7 @@ export const PARTS = {
   },
   drawing: {
     owns: ['_condSig', '_focusDist', '_hov', '_ortho', '_orthoFor', '_trace', '_traceKeep'],
-    offers: ['_applyFocus', '_applyWhy', '_autosize', '_busEdgesOf', '_clearWorld', '_drawEdges', '_hlMenu', '_hover',
+    offers: ['_applyFocus', '_applyWhy', '_autosize', '_busEdgesOf', '_clearWorld', '_drawEdges', '_drawnIn', '_hlMenu', '_hover',
       '_positionNodebar', '_pulse', '_refreshHl', '_refreshStates', '_render', '_renderFrames', '_renderHeader',
       '_renderLegend', '_renderNodebar', '_renderNotes', '_select', '_setEmpty', '_setHl', '_setTrace', '_status'],
   },
@@ -556,6 +556,7 @@ export const USES = {
   },
   map: {
     core: ['_boxName', '_open', '_put'],
+    drawing: ['_drawnIn'],
     list: ['_findGo', '_fnName'],
     model: ['_reached'],
     pages: ['_showPage'],
@@ -790,6 +791,7 @@ export const USES = {
   },
 };
 export const LIBS = {
+  'arrows': ['constants', 'geometry'],
   'attrs': [],
   'blueprints': [],
   'boardsync': ['clean', 'home', 'sandbox/checks'],
@@ -816,7 +818,7 @@ export const LIBS = {
   'i18n': [],
   'identity': [],
   'impact': [],
-  'index': ['attrs', 'blueprints', 'boardsync', 'builders', 'bundles', 'cause', 'change', 'clean', 'clock',
+  'index': ['arrows', 'attrs', 'blueprints', 'boardsync', 'builders', 'bundles', 'cause', 'change', 'clean', 'clock',
     'conflict', 'connectors', 'constants', 'drag', 'draw', 'drawer', 'early', 'fnlog', 'fnmap', 'frames', 'geometry',
     'health', 'home', 'homesnap', 'i18n', 'identity', 'impact', 'inspector', 'kit', 'labels', 'laywork', 'link',
     'loose', 'offload', 'outline', 'palette', 'recorder', 'replace', 'router', 'runtime', 'sandbox/checks',
