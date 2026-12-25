@@ -14700,7 +14700,7 @@
   "find": "            if self._slow_due <= due:\n                return\n",
   "replace": "",
   "suite": "backend",
-  "expect": "test_they_follow_by_themselves"
+  "expect": "test_the_slow_look_comes_when_it_was_first_due"
  },
  {
   "name": "entities: an edit said for a switch's own writes (0.38.0)",
@@ -15719,7 +15719,7 @@
   "find": "        if (masked and entry.id not in self.data[\"exempt\"]) or self.unfinished(entry):",
   "replace": "        if masked or self.unfinished(entry):",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_the_plan_is_worked_out_from_the_facts"
  },
  {
   "name": "rc11 pause: another function's pause doesn't hold (0.38.0rc11)",
@@ -15727,7 +15727,7 @@
   "find": "        return [f for f in self.held() if f in entry.labels or f == joining]",
   "replace": "        return [f for f in self.held() if (f in entry.labels or f == joining) and f == min(entry.labels)]",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_the_review_knows_what_a_version_puts_in_a_paused_function"
  },
  {
   "name": "rc11 pause: a newer decision doesn't replace what waited (0.38.0rc11)",
@@ -15735,7 +15735,7 @@
   "find": "            self.data[\"wants\"][rid] = {\"on\": bool(on)}",
   "replace": "            self.data[\"wants\"].setdefault(rid, {\"on\": bool(on)})",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_a_version_decides_for_one_unavailable"
  },
  {
   "name": "rc11 pause: what is settled is kept (0.38.0rc11)",
@@ -15743,7 +15743,7 @@
   "find": "            if w is None or now is w:\n                self.data[\"wants\"].pop(rid, None)",
   "replace": "            if w is None:\n                self.data[\"wants\"].pop(rid, None)",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_deleting_a_function_ends_its_pause"
  },
  {
   "name": "rc11 pause: Undo lets go of a hold taken again since (0.38.0rc11)",
@@ -15775,7 +15775,7 @@
   "find": "            if e.id in self.data[\"exempt\"]:\n                self.data[\"exempt\"].remove(e.id)\n        res",
   "replace": "            pass\n        res",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_pause_asked_again_turns_off_what_was_turned_on_by_hand"
  },
  {
   "name": "rc11 pause: a switch from Home Assistant ends the pause (0.38.0rc11)",
@@ -15783,7 +15783,7 @@
   "find": "released = self.release(label, None) if attended else {}",
   "replace": "released = self.release(label, None)",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_go_back_while_paused_goes_back_to_what_was_wanted"
  },
  {
   "name": "rc11 pause: the board's switch leaves the pause (0.38.0rc11)",
@@ -15791,7 +15791,7 @@
   "find": "released = self.release(label, None) if attended else {}",
   "replace": "released = {}",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_undo_is_its_own_inverse"
  },
  {
   "name": "rc11 pause: put in or taken out of a paused function, nothing happens (0.38.0rc11)",
@@ -15799,7 +15799,7 @@
   "find": "        if self.data[\"holds\"] or self.data[\"wants\"]:\n            self.soon()",
   "replace": "        return",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_put_in_a_paused_function_it_is_held_and_taken_out_it_comes_back"
  },
  {
   "name": "rc11 pause: one that was unavailable isn't switched once back (0.38.0rc11)",
@@ -15815,7 +15815,7 @@
   "find": "                self._loaded.append(e.id)\n                self.soon()",
   "replace": "                self._loaded.append(e.id)",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_one_that_comes_back_on_while_held_is_turned_off"
  },
  {
   "name": "rc11 pause: what loads on is asked of this function's pause only (0.38.0rc11)",
@@ -15887,7 +15887,7 @@
   "find": "        self.data = await self.store.load(_clean)\n",
   "replace": "        self.data = _clean(None)\n",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_what_came_up_otherwise_is_put_right_and_said"
  },
  {
   "name": "rc11 pause: a pause from before isn't found by who it was (0.38.0rc11)",
@@ -15911,7 +15911,7 @@
   "find": "        self.pauses.forget([entity_id])\n",
   "replace": "",
   "suite": "backend",
-  "expect": "test_a_pause_holds_whatever_the_order"
+  "expect": "test_one_parked_while_held_stays_off"
  },
  {
   "name": "rc11 switch: on and off only leaves what an unavailable one waited for (0.38.0rc11)",
@@ -17813,9 +17813,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      this._verOnFollow();\n    }\n    async _onShared",
   "replace": "    }\n    async _onShared",
-  "suite": "core-versions",
-  "only": "Save, Save as copy and Make active: a version",
-  "expect": "only the layout changed: said so, and Save is there"
+  "suite": "board-versions",
+  "only": "A layout saved with the list open",
+  "expect": "the open list read again after it"
  },
  {
   "name": "parked: one turned on while the list is open isn't marked (0.38.1)",
@@ -18155,5 +18155,13 @@
   "suite": "core-restart",
   "only": "A version made active just before a power cut",
   "expect": "Changes says what was put right"
+ },
+ {
+  "name": "the tests: the watchdog's thread is left behind (0.38.2)",
+  "file": "tests/backend/conftest.py",
+  "find": "        timer.join()\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_the_watchdog_leaves_no_thread_behind"
  }
 ]

@@ -247,4 +247,21 @@ test('0.38.0rc13 a version saved without its blueprint: the review says it would
   await ctx.close();
 });
 
+// (here and not on the core: there any state that changes in the home has the list looked at again too, now and then in time)
+test('A layout saved with the list open: the list is read again, with nothing in the home changing', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b) => b._openVersions());
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Good');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 8000 });
+  await fake.idle();
+  const from = fake.calls.length, asked = (re) => fake.calls.slice(from).filter((c) => re.test(c.type || '')).length;
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await fbq(page, '.menu button:has-text("Top to bottom")').first().click();
+  check('the layout is saved', await until(() => asked(/set_layout$/) > 0), fake.calls.slice(from).map((c) => c.type));
+  check('... and the open list read again after it', await until(() => asked(/version_now$/) > 0), fake.calls.slice(from).map((c) => c.type));
+});
+
 test.afterAll(() => done());

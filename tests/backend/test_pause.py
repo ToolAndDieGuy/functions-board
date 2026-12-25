@@ -231,6 +231,58 @@ async def test_one_home_assistant_loads_on_while_held_is_turned_off_and_said(has
     assert h.reader.is_on(A)
 
 
+async def test_one_that_comes_back_on_while_held_is_turned_off(hass, tmp_path):
+    """Nothing but its own state says so: no config saved, nothing in the registry changed."""
+    h = await _home(hass, tmp_path)
+    await h.switch.pause(h.label)
+    await soon(h)
+    ent = hass.data[DATA_INSTANCES]["automation"].get_entity(A)
+    ent.async_set_context(Context())
+    ent._attr_available = False
+    ent.async_write_ha_state()
+    await ent.async_turn_on()
+    ent._attr_available = True
+    ent.async_write_ha_state()
+    assert h.reader.is_on(A)
+    await soon(h)
+    assert not h.reader.is_on(A) and sorted(waiting(h)) == [B, A]
+
+
+async def test_pause_asked_again_turns_off_what_was_turned_on_by_hand(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    await h.switch.pause(h.label)
+    await _by_hand(hass, A)
+    await soon(h)
+    assert h.reader.is_on(A)  # (left on till the pause ends, or is asked for again)
+    await h.switch.pause(h.label)
+    assert not h.reader.is_on(A) and sorted(waiting(h)) == [B, A]
+
+
+async def test_put_in_a_paused_function_it_is_held_and_taken_out_it_comes_back(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    h.reg.async_update_entity(B, labels=set())
+    await soon(h)
+    await h.switch.pause(h.label)
+    await soon(h)
+    assert h.reader.is_on(B)
+    h.reg.async_update_entity(B, labels={h.label})
+    await soon(h)
+    assert not h.reader.is_on(B)
+    h.reg.async_update_entity(B, labels=set())
+    await soon(h)
+    assert h.reader.is_on(B) and not h.reader.is_on(A)
+
+
+async def test_one_parked_while_held_stays_off(hass, tmp_path):
+    h = await _home(hass, tmp_path)
+    await h.switch.pause(h.label)
+    await h.switch.park(h.label, A, who=h.reader.who(A))
+    await soon(h)
+    await h.switch.resume(h.label)
+    await soon(h)
+    assert not h.reader.is_on(A) and h.reader.is_on(B)
+
+
 async def test_disabled_and_enabled_while_held_it_comes_back_with_the_rest(hass, tmp_path):
     h = await _home(hass, tmp_path)
     await h.switch.pause(h.label, hold="m")

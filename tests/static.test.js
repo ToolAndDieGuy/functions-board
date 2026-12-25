@@ -708,6 +708,10 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   }).map((x) => `${x.name}: ${x.only}`);
   check('every mutant of the board\'s suites picks a test that is there', none.length === 0, none);
   check('every mutant of the backend names a test that is there', names.length > 500 && nobody.length === 0, nobody);
+  // (0.38.2) nor one that tries things by chance: a new kind of step there changes what every seed does, and one break was no
+  // longer met by any of them, though nothing was wrong with what it breaks
+  const chance = ms.filter((m) => /test_a_pause_holds_whatever_the_order/.test(m.expect) || m.suite === 'core-sequences').map((m) => m.name);
+  check('no mutant relies on a random sequence to be caught', chance.length === 0, chance);
 }
 
 // 0.9.1: the real-HA suites are split between two CI jobs by --only patterns
