@@ -545,6 +545,8 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     const known = new Set();
     for (const imp of t.matchAll(/^import \{([^}]*)\}/gm)) imp[1].split(',').forEach((x) => known.add(x.trim().split(/\s+as\s+/).pop()));
     for (const m of t.matchAll(/\b(?:const|let|var|function|class)\s+([\w$]+)/g)) known.add(m[1]);
+    // (and the ones after the first on a line: const a = …, b = …)
+    for (const m of t.matchAll(/\b(?:const|let|var)\s+([^\n]+)/g)) for (const x of m[1].matchAll(/,\s*([\w$]+)\s*=(?![=>])/g)) known.add(x[1]);
     for (const m of t.matchAll(/\b(?:const|let|var)\s*[{[]([^=]*)[}\]]\s*=/g)) m[1].match(/[\w$]+/g)?.forEach((x) => known.add(x));
     const params = (s) => (s.match(/[\w$]+/g) || []).forEach((x) => known.add(x));
     for (const m of t.matchAll(/\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*=>/g)) params(m[1]);
@@ -602,7 +604,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const joined = actionMap({ list: { 'a-go': () => 1 }, canvas: { 'b-go': () => 2 } });
   check('actionMap joins the tables, and refuses a name in two of them', /x-go is in two tables \(list and canvas\)/.test(refused || '') && joined.get('b-go')() === 2 && joined.get('a-go').view === 'list', refused);
   const pushes = (cls.match(/_undoStack\.push\(/g) || []).length;
-  check('an undo step is made in one place (_history)', pushes === 1 && /_history\(step\) \{[^}]*this\._undoStack\.push\(step\)/.test(coreSrc), pushes);
+  check('an undo step is made in one place (_history)', pushes === 1 && /_history\(step\) \{[^}]*this\._undoStack\.push\(step\)/.test(readFront('ui/undo.js')), pushes);
 }
 
 // 0.10.0: the views a person works in are drawn in place (this._put, morph())
@@ -766,7 +768,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     [fb + 'manifest.json']: 'all', 'package-lock.json': 'all', 'tests/run.sh': 'all', 'tests/affected.js': 'all', 'tests/lib/report.js': 'all', '.github/workflows/validate.yml': 'all', 'something/new.txt': 'all' };
   const wrong = Object.keys(want).filter((f) => got(f) !== want[f]).map((f) => `${f}: ${got(f)}`);
   check('what a change needs run: the layers that look at it, one test file by itself, and everything for what it can\'t tell', wrong.length === 0, wrong);
-  const fake = affected(['tests/board/fake-ha.js']).suites, eng = affected([fb + 'frontend/lib/sandbox.js']).suites;
+  const fake = affected(['tests/board/fake-ha.js']).suites, eng = affected([fb + 'frontend/lib/sandbox/engine.js']).suites;
   check('the fake is held to the real one when it changes, and the sandbox to Home Assistant\'s core', ['e2e-contract', 'core-pause', 'board-home'].every((s) => fake.includes(s)) && ['diff', 'board-sandbox', 'e2e-sandbox'].every((s) => eng.includes(s)), { fake, eng });
   const jobs = Object.fromEntries(wf.split(/^jobs:$/m)[1].split(/\n(?= {2}\w+:\n)/).map((b) => [(b.match(/^\s*(\w+):/) || [])[1], b]));
   const gate = { backend: 'python', fake: 'board', core: 'core', e2e: 'real', e2e2: 'real' };

@@ -1,0 +1,165 @@
+// The sandbox: the engine's limits, its clock (times of day in Home Assistant's time zone, durations), and values as Home
+import { ENTITY_RE, EXACT_RE, canon } from '../constants.js';
+
+// Assistant (Python) reads, compares, rounds and prints them.
+export const SBX_LIMIT = 2000;  // steps one change may cause before the sandbox calls it a loop and stops
+export const SBX_CANCEL = { cancel: true }, SBX_STOP = { stop: true };
+// turns of Home Assistant's loop a nested script that awaited takes to hand its end back (_nest)
+export const NEST_TURNS = 3;
+// and a parallel step's branches, two more (the branch's own task, then the gather: _act1)
+export const PAR_TURNS = 2;
+// and an MQTT publish, waiting for the broker's answer: more than a branch's three, fewer than two branches' six (#128)
+export const PUB_TURNS = 4;
+export const SBX_COND_FAIL = { condFail: true };
+export const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+export function tzParts(ms, tz) {
+  const f = tzParts.f || (tzParts.f = new Map());
+  let fmt = f.get(tz || '');
+  if (!fmt) {
+    const o = { hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', weekday: 'short' };
+    try { fmt = new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: tz || undefined }, o)); } catch (e) { fmt = new Intl.DateTimeFormat('en-US', o); }
+    f.set(tz || '', fmt);
+  }
+  const p = {};
+  fmt.formatToParts(new Date(ms)).forEach((x) => { p[x.type] = x.value; });
+  return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute, s: +p.second, wd: WD.indexOf(String(p.weekday).toLowerCase().slice(0, 3)) };
+}
+// the moment a time of day ([h, m, s]) falls on, on the same local date as ms
+export function localAt(ms, hms, tz) {
+  const p = tzParts(ms, tz), wall = Date.UTC(p.y, p.mo - 1, p.d, hms[0], hms[1], hms[2] || 0);
+  let t = wall;
+  for (let i = 0; i < 3; i++) { const q = tzParts(t, tz); t = wall - (Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - t); }
+  return t;
+}
+// (rc21) the moment a wall-clock date and time of day is, in the home's zone (a day past the month's end is the next
+// month's), and the next time a time of day comes round after a moment: the first of the local days around it whose
+// time (moved by off) is later. A day was taken for 24 hours: on the day the clocks go back, 00:10 asked at 00:30 gave
+// 00:10 of that same day, already gone, and a time trigger set for it fired until the sandbox stopped it; on the day
+// they go forward, 08:00 asked at night gave the day after's
+export function localOn(y, mo, d, hms, tz) {
+  const wall = Date.UTC(y, mo - 1, d, hms[0], hms[1], hms[2] || 0);
+  let t = wall;
+  for (let i = 0; i < 3; i++) { const q = tzParts(t, tz); t = wall - (Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - t); }
+  return t;
+}
+export function nextLocal(from, hms, tz, off) {
+  const p = tzParts(from, tz);
+  // (a time the clocks go back through comes twice that night, an hour apart, and Home Assistant's time trigger
+  // fires at both: found by the differential suite)
+  const wall = (t) => { const q = tzParts(t, tz); return [q.y, q.mo, q.d, q.h, q.mi, q.s].join(); };
+  for (let k = -3; k <= 4; k++) {
+    const t = localOn(p.y, p.mo, p.d + k, hms, tz), same = wall(t);
+    const both = [t - 3600000, t, t + 3600000].filter((x) => wall(x) === same);
+    for (const x of both) if (x + (off || 0) > from) return x + (off || 0);
+  }
+  return null;
+}
+export const tzOffset = (ms, tz) => { const q = tzParts(ms, tz); return Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - Math.floor(ms / 1000) * 1000; };
+// (rc21) a number as Home Assistant's numeric_state reads one (Python's float of the whole value): "22 °C" is no
+// number. Read by its leading digits, it was 22, and crossed a threshold of 20 that Home Assistant never sees crossed
+export function numWhole(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  const t = String(v == null ? '' : v).trim().replace(/(\d)_(?=\d)/g, '$1');
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)) return null;
+  const n = parseFloat(t);
+  return isFinite(n) ? n : null;
+}
+export function parseHMS(v) {
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(v == null ? '' : v).trim());
+  return m ? [+m[1], +m[2], +(m[3] || 0)] : null;
+}
+// a duration as Home Assistant reads it: seconds, "HH:MM:SS(.ms)", "HH:MM", or { days, hours, minutes, seconds, milliseconds }
+export function durMs(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number' && isFinite(v)) return v * 1000;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (/^-?\d+(\.\d+)?$/.test(s)) return parseFloat(s) * 1000;
+    const m = /^(-)?(\d+):(\d{1,2})(?::(\d{1,2})(\.\d+)?)?$/.exec(s);
+    if (!m) return null;
+    const ms = ((+m[2] * 60 + +m[3]) * 60 + +(m[4] || 0) + parseFloat(m[5] || 0)) * 1000;
+    return m[1] ? -ms : ms;
+  }
+  if (typeof v === 'object' && !Array.isArray(v)) {
+    const DUR_KEYS = ['days', 'hours', 'minutes', 'seconds', 'milliseconds'];
+    const ks = Object.keys(v);
+    if (!ks.length || !ks.every((k) => DUR_KEYS.includes(k))) return null;
+    const mult = { days: 86400000, hours: 3600000, minutes: 60000, seconds: 1000, milliseconds: 1 };
+    let total = 0;
+    for (const k of ks) {
+      const x = v[k];
+      if (x == null || x === '') continue;
+      if (typeof x === 'boolean' || (typeof x !== 'number' && !/^\s*-?\d+(\.\d+)?\s*$/.test(String(x)))) return null;
+      const num = Number(x);
+      if (!isFinite(num)) return null;
+      total += num * mult[k];
+    }
+    return total;
+  }
+  return null;
+}
+export const fmtDur = (ms) => {
+  const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
+};
+export const fmtDurLong = (ms) => {
+  const s = Math.max(0, Math.round(ms / 1000)), d = Math.floor(s / 86400);
+  if (!d) return fmtDur(s * 1000);
+  const h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return `${d}d ${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`;
+};
+// a template's result as a condition reads it (Home Assistant's result_as_boolean)
+export function asBool(v) {
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v !== 0;
+  if (typeof v === 'string') return ['1', 'true', 'yes', 'on', 'enable'].includes(v.trim().toLowerCase());
+  return false;
+}
+// part of an event's data matching what a trigger asks for
+export function subsetOf(want, got) {
+  if (want == null) return true;
+  if (typeof want !== 'object' || Array.isArray(want)) return canon(want) === canon(got) || String(want) === String(got);
+  if (!got || typeof got !== 'object') return false;
+  return Object.entries(want).every(([k, v]) => subsetOf(v, got[k]));
+}
+export const PYNUM_RE = /^\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$/;
+// Python's round(x, d): the float's exact value rounded, an exact tie to even (multiplying by 10^d first would make
+// ties of numbers that aren't: 4.45 is 4.4500000000000002, which rounds to 4.5); and a float as Home Assistant writes
+// it in a state (20.0, 21.5)
+export function pyRound(x, d) {
+  const s = Math.abs(x).toFixed(Math.min(100, d + 25)), i = s.indexOf('.');
+  if (/^50*$/.test(s.slice(i + 1 + d))) {
+    const cut = Number(s.slice(0, i + 1 + d)), last = Number(d === 0 ? s[i - 1] : s[i + d]);
+    return Math.sign(x) * (last % 2 ? Number((cut + Math.pow(10, -d)).toFixed(d)) : cut);
+  }
+  return Number(x.toFixed(d));
+}
+export const pyFloat = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+// Python's str.isnumeric (digits only), int() and float() of a payload, and how Home Assistant writes the number
+export const pyNumber = (p) => {
+  const t = String(p).replace(/_/g, '').trim();
+  if (/^[+-]?(inf(inity)?|nan)$/i.test(t)) return null;
+  return PYNUM_RE.test(t) ? Number(t) : null;
+};
+// Python's ==, for what a Z-Wave value can be: True is 1, 1 is 1.0, a number is never the same as text
+export const sbxPyEq = (a, b) => { const n = (x) => (typeof x === 'boolean' ? +x : x); const x = n(a), y = n(b); return typeof x === typeof y && x === y; };
+// a choice picked on the Press row: a number-like value as a number, as the automation editor stores it
+export const sbxNum = (v) => (typeof v === 'string' && /^-?\d+$/.test(v) ? +v : v);
+// is this Home Assistant version at least `want` ("2026.12")? Not known: yes (the newest rules)
+export function haAtLeast(v, want) {
+  if (!v) return true;
+  const a = String(v).split('.').map((x) => parseInt(x, 10) || 0), b = String(want).split('.').map(Number);
+  for (let i = 0; i < b.length; i++) if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i];
+  return true;
+}
+// the entities a condition reads, for drawing it on the board
+export const sbxReads = (c) => {
+  const out = new Set();
+  const walk = (v, k) => {
+    if (typeof v === 'string') { if (k === 'entity_id' && EXACT_RE.test(v)) out.add(v); else (v.match(ENTITY_RE) || []).forEach((x) => out.add(x)); }
+    else if (Array.isArray(v)) v.forEach((x) => walk(x, k));
+    else if (v && typeof v === 'object') Object.entries(v).forEach(([kk, x]) => { if (kk !== 'alias') walk(x, kk); });
+  };
+  walk(c, '');
+  return [...out].slice(0, 8);
+};

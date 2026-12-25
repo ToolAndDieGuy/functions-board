@@ -27,7 +27,7 @@ export function tlFromDebug(e) {
   const tone = kind !== 'run' ? '' : e.nt ? 'muted' : !e.exec && e.state === 'running' ? 'run' : endOf(e);
   return { id: e.id, t: e.t || 0, kind, key: e.key || null, tone, cause: null, from: e };
 }
-// an entry of the sandbox's log (lib/sandbox.js: its cause is the entry that led to it). What you did there is a
+// an entry of the sandbox's log (lib/sandbox/engine.js: its cause is the entry that led to it). What you did there is a
 // person's doing; a trigger is a run starting and a run its end; a question waits for you. The tone is the color the
 // sandbox gives the row: going (a start, a pause), failed (a check not met, a run that ended in an error), a warning
 // (a warned note, an action it doesn't know, a question) and muted (a run stopped or cancelled).

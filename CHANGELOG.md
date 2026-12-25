@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The board's two largest files are split up.** The sandbox's engine and the board's core are now in smaller files by
+  what they do. Nothing on the page works differently. The first open after this update fetches 24 more files, a
+  fraction of a second longer on a slow connection; after that the browser has them.
+
 ## 0.38.2 (2026-12-24)
 
 ### Added

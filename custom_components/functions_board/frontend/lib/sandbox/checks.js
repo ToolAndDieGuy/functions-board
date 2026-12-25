@@ -1,0 +1,201 @@
+// The sandbox: saved checks: what one may hold, and one replayed.
+import { EXACT_RE, SAFE_ID, toList } from '../constants.js';
+import { P, T } from '../i18n.js';
+import { Sandbox } from './engine.js';
+
+/* ---------- saved checks (0.9.0): a run in the sandbox kept with what should come of it, replayed on the
+   function's current configs, so "did I just break it?" has an answer. A check is
+     { id, name, at: the sandbox clock it started at, start: { entity: { state, attributes } } as they were,
+       items: the automations and scripts that took part (the function's own and the related ones on its board),
+       steps: [{ op: set|event|mqtt|run|advance|next, … }], answers: [{ key, text, value }] given to its questions,
+       expect: [{ k: state, id, state } | { k: ran|stopped|notran, id }] } ---------- */
+export const CHECK_OPS = new Set(['set', 'event', 'mqtt', 'run', 'advance', 'next', 'press', 'ha', 'webhook', 'tag', 'calendar', 'say', 'behave', 'zwave']);
+// one step of a check (or of what you do in the sandbox), done on an engine
+export function sbxDoStep(eng, s) {
+  switch (s.op) {
+    case 'set': return eng.userSet(s.id, s.state, s.attrs, s.whole);
+    case 'event': return eng.userEvent(s.type, s.data);
+    case 'mqtt': return eng.userMqtt(s.topic, s.payload);
+    case 'run': return eng.userRun(s.id, s.conds, s.ti, s.vars);
+    case 'advance': return eng.advance(s.ms);
+    case 'press': return eng.userPress(s.key);
+    case 'zwave': return eng.userZwave(s.dev, s.id, s.value);
+    case 'ha': return eng.userHA(s.event);
+    case 'webhook': return eng.userWebhook(s.id, s.data, s.method);
+    case 'tag': return eng.userTag(s.tag);
+    case 'calendar': return eng.userCalendar(s.id, s.event, s.summary);
+    case 'say': return eng.userSay(s.text);
+    case 'behave': return eng.setBehave(s.id, s.how, s.ms);
+    default: return eng.toNext();
+  }
+}
+export const CHECK_EXP = new Set(['state', 'ran', 'stopped', 'notran']);
+// what a check may hold, and no more (it's kept in the layout, shared and synced)
+// (0.36.4, D23) the limits a check is held to; one over them is cut, and the cut is kept (cut: what), so it's never
+// replayed as though it were whole
+export const CHECK_MAX = { start: 300, steps: 100, answers: 50, expect: 100, items: 300 };
+export function checkOver(c) {
+  if (!c || typeof c !== 'object') return [];
+  const n = (v) => (Array.isArray(v) ? v.length : 0);
+  return Object.keys(CHECK_MAX).filter((k) => (k === 'start' ? Object.keys(c.start && typeof c.start === 'object' ? c.start : {}).length : n(c[k])) > CHECK_MAX[k]);
+}
+export function cleanCheck(c) {
+  if (!c || typeof c !== 'object' || !SAFE_ID.test(String(c.id))) return null;
+  const cut = new Set([...checkOver(c), ...(Array.isArray(c.cut) ? c.cut.filter((k) => k in CHECK_MAX || k === 'value' || k === 'unknown') : [])]);
+  // (0.37.2, N13) a value the check acts on or expects (a state, a payload, a topic, an answer) that is too long is
+  // cut and the cut kept ('value'): the scenario is no longer the one recorded, so it can't pass. A name is only a name
+  const str = (v, n) => String(v == null ? '' : v).slice(0, n), id = (v) => (typeof v === 'string' && v.length < 300 ? v : null);
+  const sem = (v, n) => { const t = String(v == null ? '' : v); if (t.length > n) cut.add('value'); return t.slice(0, n); };
+  // (0.37.2, N14) a step or an expectation this board doesn't know (a newer board's, or malformed) is left out and the
+  // check marked ('unknown'): a check missing part of itself never passes
+  const unknown = () => { cut.add('unknown'); return null; };
+  const plain = (v) => { try { const j = JSON.stringify(v == null ? {} : v); if (j.length <= 4000) return JSON.parse(j); } catch (e) { /* cut below */ } cut.add('value'); return {}; };
+  const start = {};
+  Object.entries(c.start && typeof c.start === 'object' ? c.start : {}).slice(0, 300).forEach(([k, v]) => {
+    if (EXACT_RE.test(k) && v && typeof v === 'object') start[k] = { state: sem(v.state, 255), attributes: plain(v.attributes) };
+  });
+  const steps = (Array.isArray(c.steps) ? c.steps : []).slice(0, 100).map((x) => {
+    if (!x || !CHECK_OPS.has(x.op)) return unknown();
+    if (x.op === 'set') return (id(x.id) || unknown()) && Object.assign({ op: 'set', id: x.id, state: x.state == null ? null : sem(x.state, 255) }, x.attrs && typeof x.attrs === 'object' && (Object.keys(x.attrs).length || x.whole === true) ? { attrs: plain(x.attrs) } : {}, x.whole === true ? { whole: true } : {});
+    if (x.op === 'press') return { op: 'press', key: sem(x.key, 1000) };
+    if (x.op === 'zwave') return { op: 'zwave', dev: sem(x.dev, 64), id: sem(x.id, 255), value: x.value == null || typeof x.value === 'boolean' || typeof x.value === 'number' ? (x.value == null ? null : x.value) : sem(x.value, 255) };
+    if (x.op === 'ha') return { op: 'ha', event: x.event === 'shutdown' ? 'shutdown' : 'start' };
+    if (x.op === 'webhook') return { op: 'webhook', id: sem(x.id, 255), method: str(x.method || 'POST', 10).toUpperCase(), data: plain(x.data) };
+    if (x.op === 'tag') return { op: 'tag', tag: sem(x.tag, 255) };
+    if (x.op === 'calendar') return (id(x.id) || unknown()) && { op: 'calendar', id: x.id, event: x.event === 'end' ? 'end' : 'start', summary: sem(x.summary, 255) };
+    if (x.op === 'say') return { op: 'say', text: sem(x.text, 500) };
+    if (x.op === 'behave') return ((id(x.id) && ['ok', 'slow', 'fails', 'unavailable'].includes(x.how)) || unknown()) && { op: 'behave', id: x.id, how: x.how, ms: Math.max(0, Math.min(864e5, +x.ms || 0)) };
+    if (x.op === 'event') return { op: 'event', type: sem(x.type, 255), data: plain(x.data) };
+    if (x.op === 'mqtt') return { op: 'mqtt', topic: sem(x.topic, 255), payload: sem(x.payload, 4000) };
+    // (0.36.5, D09) variables are a script's (its fields); an automation is run as Home Assistant runs one, with none,
+    // so none are kept for it that its replay would leave out
+    if (x.op === 'run') return (id(x.id) || unknown()) && Object.assign({ op: 'run', id: x.id, conds: !!x.conds, ti: Number.isInteger(x.ti) ? x.ti : null }, x.vars && typeof x.vars === 'object' && Object.keys(x.vars).length && !x.id.startsWith('automation.') ? { vars: plain(x.vars) } : {});
+    if (x.op === 'advance') return { op: 'advance', ms: Math.max(0, Math.min(366 * 864e5, Math.round(+x.ms || 0))) };
+    return { op: 'next' };
+  }).filter(Boolean);
+  const answers = (Array.isArray(c.answers) ? c.answers : []).slice(0, 50).filter((a) => a && typeof a === 'object').map((a) => ({ key: sem(a.key, 300), text: sem(a.text, 500), value: typeof a.value === 'boolean' || typeof a.value === 'number' ? a.value : sem(a.value, 500) }));
+  const expect = (Array.isArray(c.expect) ? c.expect : []).slice(0, 100).filter((x) => (x && CHECK_EXP.has(x.k) && id(x.id)) || unknown() !== null).map((x) => (x.k === 'state' ? { k: 'state', id: x.id, state: sem(x.state, 255) } : { k: x.k, id: x.id }));
+  const items = (Array.isArray(c.items) ? c.items : []).filter((k) => typeof k === 'string' && /^(automation|script)\.[a-z0-9_]+$/.test(k)).slice(0, 300);
+  if (!steps.length || !expect.length) return null;
+  return Object.assign({ id: String(c.id), name: str(c.name, 160) || 'Check', at: Number.isFinite(+c.at) ? Math.round(+c.at) : Date.now(), start, items, steps, answers, expect }, cut.size ? { cut: [...cut].sort() } : {});
+}
+// replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
+// { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
+// (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a
+// step or device action it doesn't know, a run of something not there, steps stopped by the loop limit, or a check cut to
+// the limits makes it unsure (gaps), never a pass. "Doesn't run" about an automation with a trigger it doesn't follow is
+// unsure too: nothing here could have started it
+// (0.37.1, a third review: 25) a state turned the other way, to see whether an outcome hangs on it: on and off, open
+// and closed swapped, a number moved by one, anything else unknown (unknown and unavailable: on)
+export function sbxFlip(s) {
+  const st = s ? String(s.state) : 'unknown', n = Number(st);
+  const to = { on: 'off', off: 'on', open: 'closed', closed: 'open', home: 'not_home', not_home: 'home', locked: 'unlocked', unlocked: 'locked', unknown: 'on', unavailable: 'on' }[st]
+    || (st.trim() !== '' && Number.isFinite(n) ? String(n + 1) : 'unknown');
+  return Object.assign({}, s || { attributes: {} }, { state: to });
+}
+export async function runCheck(c, o) {
+  // (0.37.1, a third review: 32) a time no date can hold (a check damaged, or written by hand) is said, for this
+  // check alone: it threw, and stopped every check after it
+  if (!Number.isFinite(new Date(c.at).getTime())) return { ok: false, unsure: T('chk_bad_time'), gaps: [{ why: 'time' }], res: c.expect.map(() => ({ ok: false, got: null })), log: [], eng: null };
+  const first = await runOnce(c, o, o.states);
+  // (0.37.1, a third review: 25) what it read of this home and didn't capture, turned the other way: an outcome that
+  // then differs hung on the home as it is now (a toggle, a count, a trigger's "from"), whatever the run changed after
+  // it read it. Such a check is unsure, never a pass or a fail on that alone
+  if (first.touched.length && !first.gaps.some((g) => g.why === 'uncaptured')) {
+    const alt = Object.assign({}, o.states);
+    first.touched.forEach((id) => { alt[id] = sbxFlip(o.states[id]); });
+    const second = await runOnce(c, o, alt);
+    const differs = first.res.some((r, i) => !second.res[i] || r.ok !== second.res[i].ok || r.got !== second.res[i].got);
+    if (differs && !first.gaps.some((g) => g.why === 'uncaptured')) {
+      const unc = first.touched.slice().sort();
+      first.gaps.push({ why: 'uncaptured', what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });
+    }
+  }
+  const { gaps, res } = first;
+  let unsure = first.asked;
+  if (!unsure && gaps.length) {
+    const g = gaps[0], name = g.id ? (o.name ? o.name(g.id) : g.id) : '';
+    const what = g.what || '';
+    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), halted: () => T('chk_gap_halted'),
+      missing: () => T('chk_gap_missing', { name }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }) }[g.why] || (() => T('chk_gap_other'));
+    unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
+  } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
+  return { ok: !unsure && res.every((r) => r.ok), unsure, gaps, res, log: first.log, eng: first.eng };
+}
+// one run of a check, from these states of the home (what it didn't capture)
+async function runOnce(c, o, live) {
+  const states = Object.assign({}, live);
+  // (0.36.4, D10) the states as they were captured, attributes and all (none captured: none), at the check's own time
+  const when = new Date(c.at).toISOString();
+  Object.entries(c.start).forEach(([k, v]) => { states[k] = Object.assign({}, live[k] || {}, { state: v.state, attributes: v.attributes || {}, last_changed: when, last_updated: when }); });
+  const answers = c.answers.slice();
+  let unsure = null;
+  const eng = new Sandbox(Object.assign({}, o, {
+    states, now: c.at, onLog: null,
+    ask: (q) => {
+      const key = q.run ? q.run.item.id || '' : '', i = answers.findIndex((a) => a.key === key && a.text === q.text);
+      if (i >= 0) return Promise.resolve(answers.splice(i, 1)[0].value);
+      unsure = unsure || q.text;
+      return Promise.resolve(false);
+    },
+  }));
+  // (0.37.2, N23) what it reads that it didn't capture: such a state is this home's now, not the check's, so a pass on
+  // it says nothing of the check. What the run itself changed was set by the check, and counts as captured
+  const captured = new Set(Object.keys(c.start)), uncaptured = new Set(), get0 = eng.get.bind(eng);
+  const mine = (id) => captured.has(id) || eng.items.has(id) || c.items.includes(id) || !eng.real[id];
+  eng.get = (id) => {
+    const x = get0(id);
+    // (the automations and scripts it runs are its own: their being on is the run's, not a reading of the home)
+    if (x && !eng.changed.has(id) && !mine(id)) uncaptured.add(id);
+    return x;
+  };
+  // (0.37.1, a fourth review: 25) the first change of something it didn't capture that a trigger listens to: whether
+  // that trigger fires hangs on what it was before, the home's now (a "from", a number crossing a line, the same
+  // state set again), whatever the change. Turning it the other way once can't show that (18 and 19 both miss a
+  // "from 20"), so such a check is unsure. Something set that no trigger listens to is the check's own: a pass
+  const prevDep = new Set(), first = new Set(), onState0 = eng._onState.bind(eng);
+  const names = (t, id) => {
+    const p = eng._plat(t);
+    if (p === 'template') return eng._reads(t.value_template, id);
+    return toList(t.entity_id).includes(id) || !!(t.target && toList(t.target.entity_id).includes(id)) || (p === 'time' && toList(t.at).some((a) => (typeof a === 'object' && a ? a.entity_id : a) === id));
+  };
+  const listened = (id) => [...eng.items.values()].some((it) => it.kind === 'automation' && eng._on(it) && eng._trigs(it).some((t) => t.enabled !== false && names(t, id)));
+  eng._onState = async (id, old, nu, lid) => {
+    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }
+    return onState0(id, old, nu, lid);
+  };
+  await eng.start();
+  for (const s of c.steps) await sbxDoStep(eng, s);
+  await eng.settle();
+  const runs = (k) => eng.log.filter((e) => e.kind === 'run' && e.key === k).map((e) => e.outcome);
+  const gaps = [];
+  const gap = (why, extra) => { if (!gaps.some((g) => g.why === why && g.id === (extra && extra.id))) gaps.push(Object.assign({ why }, extra || {})); };
+  if (c.cut && c.cut.includes('unknown')) gap('unknown');
+  if (c.cut && c.cut.filter((k) => k !== 'unknown').length) gap('cut', { what: c.cut.filter((k) => k !== 'unknown').join(', ') });
+  eng.log.forEach((e) => {
+    if (e.gap) gap(e.gap, e.key ? { id: e.key } : null);
+    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });
+  });
+  const res = c.expect.map((x) => {
+    if (x.k === 'state') { const st = eng.get(x.id), got = st ? String(st.state) : null; return { ok: got === x.state, got }; }
+    const r = runs(x.id), got = r.length ? r.join(', ') : 'none';
+    if (x.k === 'ran') return { ok: r.includes('finished'), got };
+    if (x.k === 'stopped') return { ok: r.includes('stopped') && !r.includes('finished'), got };
+    // (0.36.4, D08) "doesn't run" about something the sandbox doesn't hold, or can't start: unsure, not a pass
+    if (!eng.items.has(x.id)) gap('missing', { id: x.id });
+    else if (eng.unfollowed && eng.unfollowed.has(x.id)) gap('trigger', { id: x.id });
+    return { ok: !r.includes('finished'), got };
+  });
+  // (read last: the expectations read too)
+  // (what the run changed at any point was the check's to set, though it was read before it changed: the engine reads
+  // what it is about to set, as it sets it)
+  // (0.37.1, a review: R10) ... but not a condition's read made before the check set it: that read the home as it is
+  // now, and decided the run, whatever the check set afterwards. The log says what each condition read, and when
+  const setAt = new Map(), condFirst = new Set();
+  eng.log.forEach((e, i) => { if (e.kind === 'state' && !setAt.has(e.key)) setAt.set(e.key, i); });
+  eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (!mine(id) && !(setAt.has(id) && setAt.get(id) < i)) condFirst.add(id); }); });
+  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep]))].sort();
+  if (unc.length) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });
+  // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
+  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort() };
+}

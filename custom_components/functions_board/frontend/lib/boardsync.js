@@ -7,7 +7,7 @@
 // Where it's kept: with the integration (shared by every administrator: functions_board/*), else in this person's
 // own frontend data (frontend/set_user_data). This is the integration's data, not Home Assistant's configuration:
 // the write gateway is for that.
-import { cleanCheck } from './sandbox.js';
+import { cleanCheck } from './sandbox/checks.js';
 import { cleanLayout } from './clean.js';
 import { cleanHomeView } from './home.js';
 

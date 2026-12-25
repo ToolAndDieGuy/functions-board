@@ -33,7 +33,7 @@ const TOUCHES = [
   [/^tests\/diff\//, ['diff']],
   [/^tests\/tpl\//, ['tplha']],
   [new RegExp(`^${FB}manifest\\.json$`), 'all'], // a version of its own: it is about to be released
-  [new RegExp(`^${FB}frontend/lib/(sandbox|wiring|constants|states)\\.js$`), ['diff', 'board', 'core', 'real']],
+  [new RegExp(`^${FB}frontend/lib/(sandbox/\\w+|wiring|constants|states)\\.js$`), ['diff', 'board', 'core', 'real']],
   [new RegExp(`^${FB}frontend/lib/tpl/`), ['tplha', 'board', 'core', 'real']],
   [new RegExp(`^${FB}frontend/`), ['board', 'core', 'real']],
   [new RegExp(`^${FB}`), ['python', 'core', 'real']],

@@ -1,0 +1,92 @@
+// The sandbox: what really happened, from history: replayed, and compared with what the sandbox did.
+// ---- replay from history (0.11.2): Home Assistant's history (history/history_during_period, compressed rows: s
+// the state, a its attributes, lu and lc the times in seconds) made into what the sandbox needs. o: { inputs (read
+// by the function: their real changes are replayed), outputs (only changed by it: compared), autos (its automations:
+// their runs, from last_triggered, compared), from, to (ms), max (changes at most) }. Returns the states at the start,
+// the steps (time passing, then each input's change, in order), what the outputs and automations really did, how
+// many changes there were and whether they were cut at max.
+// (0.37.2) Only what the recorder shows is used, and what it doesn't show is said:
+//  - N10: a state at the start is a row at or before the start (include_start_time_state gives one). One whose first
+//    row is later wasn't recorded then: it starts unknown, and that row is a change like the others (it was made the
+//    start, which invented an earlier state and dropped the change);
+//  - N11: each change is the whole state as recorded (whole: its attributes replace the ones before, so one removed
+//    is gone);
+//  - N12: what has no rows at all is "not recorded" (known), never compared as the same; and a replay cut at max is
+//    compared only up to where it was cut.
+// known: { id: 'yes' | 'late' (not at the start) | 'none' (no rows) }; at: when a cut replay stops.
+export const histT = (r) => Math.round(((r.lu != null ? r.lu : r.lc) || 0) * 1000);
+export function sbxHistory(hist, o) {
+  const start = {}, changes = [], real = {}, runs = {}, known = {}, max = o.max || 2000;
+  const rows = (id) => (Array.isArray(hist && hist[id]) ? hist[id] : []);
+  // each row's state with the attributes as they stand (a row without "a" keeps the last; "a": {} is none)
+  const walk = (id, each) => { let A = {}; rows(id).forEach((r, i) => { if (r.a && typeof r.a === 'object') A = r.a; each({ t: histT(r), lc: r.lc != null ? r.lc * 1000 : histT(r), state: String(r.s), attributes: Object.assign({}, A) }, i); }); };
+  const ins = new Set(o.inputs || []), outs = new Set(o.outputs || []);
+  // the start: a row at or before it (Home Assistant writes the start's row at the start; a millisecond's slack for
+  // its time in seconds). (0.37.1, a fourth review: 26) A row later than that, even within the first second, is a
+  // change of the period, and the start isn't known (a second's slack took a change at +0.5 s for the start)
+  const at0 = (x) => x.t <= o.from + 1;
+  [...ins, ...(o.outputs || []), ...(o.autos || [])].forEach((id) => {
+    const r = rows(id);
+    known[id] = !r.length ? 'none' : at0({ t: histT(r[0]) }) ? 'yes' : 'late';
+    walk(id, (x, i) => { if (i === 0 && at0(x)) start[id] = { state: x.state, attributes: x.attributes, last_changed: new Date(x.lc).toISOString() }; });
+    // not recorded at the start: unknown then, not borrowed from now (an input's later rows are its changes). (0.37.1, a
+    // third review: 27) an output too: a toggle or a count from it went from how it is today
+    if (known[id] !== 'yes' && (ins.has(id) || outs.has(id))) start[id] = { state: 'unknown', attributes: {} };
+  });
+  ins.forEach((id) => walk(id, (x, i) => { if ((i > 0 || !at0(x)) && x.t > o.from && x.t <= o.to) changes.push(Object.assign({ id }, x)); }));
+  changes.sort((a, b) => a.t - b.t);
+  const cut = changes.length > max, steps = [];
+  // (0.37.2, N12) a cut replay is compared only as far as it went
+  const until = cut ? changes[max - 1].t : o.to;
+  (o.outputs || []).forEach((id) => {
+    const out = [];
+    walk(id, (x, i) => { if ((i > 0 || !at0(x)) && x.t > o.from && x.t <= until && (!out.length || out[out.length - 1].s !== x.state)) out.push({ t: x.t, s: x.state }); });
+    real[id] = out;
+  });
+  (o.autos || []).forEach((id) => {
+    const out = [];
+    let last = null;
+    // (0.37.1, a third review: 26) the first row is the run before the period only when it is at its start: a later first
+    // row whose last run falls inside the period is a run of the period (it was taken as the start, and the run lost)
+    // (0.37.1, a fourth review: 26) told by the run's own time: a last_triggered inside the period is a run of it,
+    // whichever row carries it; one before it is the run before; the same time again is the same run
+    walk(id, (x) => { const lt = x.attributes.last_triggered; if (lt && lt !== last) { const t = Date.parse(lt); if (t > o.from && t <= until) out.push({ t }); } last = lt; });
+    runs[id] = out;
+  });
+  let tAt = o.from;
+  changes.slice(0, max).forEach((x) => {
+    if (x.t > tAt) steps.push({ op: 'advance', ms: x.t - tAt });
+    tAt = Math.max(tAt, x.t);
+    steps.push({ op: 'set', id: x.id, state: x.state, attrs: x.attributes, whole: true });
+  });
+  if (!cut && o.to > tAt) steps.push({ op: 'advance', ms: o.to - tAt });
+  return { start, steps, real, runs, known, n: changes.length, cut, until };
+}
+// what the sandbox did against what the home did: per output, its states in order (each within slack ms of the
+// real one); per automation, its runs. [{ id, kind: 'state' | 'runs', real, here, same, first: the first that
+// differs }]. (0.37.2, N12) One the recorder has nothing on is { recorded: false, same: null }: not known, never "the
+// same"; what the sandbox did after a cut replay stopped isn't compared.
+export function sbxCompare(h, log, slack) {
+  const sl = slack == null ? 60e3 : slack, out = [], until = h.until == null ? Infinity : h.until;
+  const near = (a, b) => Math.abs(a - b) <= sl;
+  const none = (id) => h.known && h.known[id] === 'none';
+  // (0.37.1, a third review: 26) recorded only from later on: what came before isn't known, so agreeing so far is not
+  // "the same" (recorded: 'partly', same: null); a difference is still one
+  const part = (id, x) => (h.known && h.known[id] === 'late' && x.same ? Object.assign(x, { same: null, recorded: 'partly' }) : x);
+  Object.entries(h.real).forEach(([id, real]) => {
+    if (none(id)) { out.push({ id, kind: 'state', real, here: [], same: null, recorded: false, first: null }); return; }
+    const here = [];
+    log.filter((e) => e.kind === 'state' && e.key === id && e.by !== 'you' && (e.t == null || e.t <= until)).forEach((e) => { if (!here.length || here[here.length - 1].s !== String(e.to)) here.push({ t: e.t, s: String(e.to) }); });
+    let first = null;
+    for (let i = 0; i < Math.max(real.length, here.length) && !first; i++) if (!real[i] || !here[i] || real[i].s !== here[i].s || !near(real[i].t, here[i].t)) first = { i, real: real[i] || null, here: here[i] || null };
+    out.push(part(id, { id, kind: 'state', real, here, same: !first, first }));
+  });
+  Object.entries(h.runs).forEach(([id, real]) => {
+    if (none(id)) { out.push({ id, kind: 'runs', real, here: [], same: null, recorded: false, first: null }); return; }
+    const here = log.filter((e) => e.kind === 'run' && e.key === id && e.outcome !== 'stopped' && e.started != null && e.started <= until).map((e) => ({ t: e.started })).sort((a, b) => a.t - b.t);
+    let first = null;
+    for (let i = 0; i < Math.max(real.length, here.length) && !first; i++) if (!real[i] || !here[i] || !near(real[i].t, here[i].t)) first = { i, real: real[i] || null, here: here[i] || null };
+    out.push(part(id, { id, kind: 'runs', real, here, same: !first, first }));
+  });
+  return out;
+}
