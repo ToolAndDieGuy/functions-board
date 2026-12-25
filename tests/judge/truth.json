@@ -1,0 +1,14 @@
+{
+ "05:00 guard off 05:10=on 05:20=off": {"changes": [["05:00:00", "light.den", "on"], ["05:10:00", "input_boolean.vacation", "on"], ["05:10:00", "light.den", "off"], ["05:20:00", "input_boolean.vacation", "off"]], "end": "off"},
+ "05:00 guard off 06:00=on 06:10=off": {"changes": [["05:00:00", "light.den", "on"], ["06:00:00", "input_boolean.vacation", "on"], ["06:00:00", "light.den", "off"], ["06:10:00", "input_boolean.vacation", "off"]], "end": "off"},
+ "05:00 plain off": {"changes": [["05:00:00", "light.den", "on"], ["20:00:00", "light.den", "off"]], "end": "off"},
+ "05:00 plain off 05:10=on 05:20=off": {"changes": [["05:00:00", "light.den", "on"], ["05:10:00", "input_boolean.vacation", "on"], ["05:20:00", "input_boolean.vacation", "off"], ["20:00:00", "light.den", "off"]], "end": "off"},
+ "05:00 plain off 06:00=on 06:10=off": {"changes": [["05:00:00", "light.den", "on"], ["06:00:00", "input_boolean.vacation", "on"], ["06:10:00", "input_boolean.vacation", "off"], ["20:00:00", "light.den", "off"]], "end": "off"},
+ "05:00 plain on": {"changes": [], "end": "off"},
+ "05:30 guard off 05:10=on 05:20=off": {"changes": [["05:10:00", "input_boolean.vacation", "on"], ["05:20:00", "input_boolean.vacation", "off"], ["05:30:00", "light.den", "on"], ["20:00:00", "light.den", "off"]], "end": "off"},
+ "05:30 guard off 06:00=on 06:10=off": {"changes": [["05:30:00", "light.den", "on"], ["06:00:00", "input_boolean.vacation", "on"], ["06:00:00", "light.den", "off"], ["06:10:00", "input_boolean.vacation", "off"]], "end": "off"},
+ "05:30 plain off": {"changes": [["05:30:00", "light.den", "on"], ["20:00:00", "light.den", "off"]], "end": "off"},
+ "05:30 plain off 05:10=on 05:20=off": {"changes": [["05:10:00", "input_boolean.vacation", "on"], ["05:20:00", "input_boolean.vacation", "off"], ["05:30:00", "light.den", "on"], ["20:00:00", "light.den", "off"]], "end": "off"},
+ "05:30 plain off 06:00=on 06:10=off": {"changes": [["05:30:00", "light.den", "on"], ["06:00:00", "input_boolean.vacation", "on"], ["06:10:00", "input_boolean.vacation", "off"], ["20:00:00", "light.den", "off"]], "end": "off"},
+ "05:30 plain on": {"changes": [], "end": "off"}
+}
