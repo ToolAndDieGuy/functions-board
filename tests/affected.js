@@ -32,6 +32,7 @@ const TOUCHES = [
   [/^tests\/(backend|shared)\//, ['backend']],
   [/^tests\/diff\//, ['diff']],
   [/^tests\/tpl\//, ['tplha']],
+  [/^tests\/judge\//, []], // the contest's: run by hand (its README), not part of any layer
   [new RegExp(`^${FB}manifest\\.json$`), 'all'], // a version of its own: it is about to be released
   [new RegExp(`^${FB}frontend/lib/(sandbox/\\w+|wiring|constants|states)\\.js$`), ['diff', 'board', 'core', 'real']],
   [new RegExp(`^${FB}frontend/lib/tpl/`), ['tplha', 'board', 'core', 'real']],
