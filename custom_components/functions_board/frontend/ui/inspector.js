@@ -109,6 +109,8 @@ export const inspectorPart = {
       this._fitLitbar();
     },
     _checksDraw() {
+      // (an edit being compared is held to them too: a rule added there is in its answer)
+      this._cmpChanged();
       const d = this._$.drawer, box = this._dw.is('checks') && d.querySelector('.fchk'), label = this._data.ui.current;
       if (!box) return;
       this._put(box, this._checksHtml(label));
@@ -123,17 +125,20 @@ export const inspectorPart = {
         const r = res.get(c.id), how = !r ? 'none' : r.unsure ? 'unsure' : r.ok ? 'ok' : 'bad';
         const WORD = { none: T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, ICON = { none: 'mdi:circle-outline', unsure: 'mdi:help-circle-outline', ok: 'mdi:check-circle', bad: 'mdi:close-circle' };
         const i = how === 'bad' && r.res ? r.res.findIndex((x) => !x.ok) : -1;
-        const why = how === 'unsure' ? esc(r.unsure) : i >= 0 ? this._expText(c.expect[i], r.res[i].got) : '';
+        const why = how === 'unsure' ? esc(r.unsure) : i >= 0 ? this._expText(c.expect[i], r.res[i].got, r.res[i]) : '';
         this._chkMore.set(c.id, [
           { act: 'chk-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { id: c.id } },
+          { act: 'chk-rule', icon: 'mdi:ruler', text: T('chk_rule_add'), data: { id: c.id } },
           { act: 'chk-export', icon: 'mdi:export-variant', text: T('chk_share'), data: { id: c.id } },
           { sep: true },
           { act: 'chk-del', icon: 'mdi:delete-outline', text: T('delete_3'), data: { id: c.id } },
         ]);
+        // (a rule it is held to, said: the outcomes are what a run came to, a rule is the person's own)
+        const rules = c.expect.filter((x) => x.k === 'apart').map((x) => `<span class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}</span></span>`).join('');
         return row({
           key: 'ck-' + c.id, cls: `ckr ck-${how}`, lead: `<ha-icon icon="${ICON[how]}" aria-hidden="true"></ha-icon>`,
           title: `<span class="ckn">${esc(c.name)}</span>`,
-          sub: `<span class="ckhow">${esc(WORD[how])}${why ? `: ${why}` : ''}</span><span class="cksteps1">${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}</span>`,
+          sub: `<span class="ckhow">${esc(WORD[how])}${why ? `: ${why}` : ''}</span><span class="cksteps1">${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}</span>` + rules,
           actions: [btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-circle-outline', text: T('run_2'), data: { id: c.id }, title: T('chk_run_t'), label: T('chk_run_a', { name: c.name }) }),
             btn({ kind: 'text', act: 'chk-replay', icon: 'mdi:movie-open-play-outline', text: T('replay'), data: { id: c.id }, title: T('chk_replay_t'), label: T('chk_replay_a', { name: c.name }) })],
           more: btn({ kind: 'icon', act: 'chk-more', icon: 'mdi:dots-vertical', data: { id: c.id }, label: T('chk_more_a', { name: c.name }) }),

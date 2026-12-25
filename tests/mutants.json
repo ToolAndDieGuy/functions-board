@@ -312,8 +312,8 @@
  {
   "name": "rules: a board test file left out of run.sh's board suites",
   "file": "tests/run.sh",
-  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas edit functions health history home import labels panel problems replace sandbox shell snaps studio undo versions\"",
-  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas edit functions health history home import labels panel problems replace sandbox shell snaps studio undo versions\"",
+  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare edit functions health history home import labels panel problems replace sandbox shell snaps studio undo versions\"",
+  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare edit functions health history home import labels panel problems replace sandbox shell snaps studio undo versions\"",
   "suite": "static",
   "expect": "every test file in tests/board is a board suite"
  },
@@ -1728,8 +1728,8 @@
  {
   "name": "board: a replay doesn't ask for the automations' runs",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "      try { const [a, b] = await Promise.all([ask(inputs.concat(autos)), ask(outputs)]);",
-  "replace": "      try { const [a, b] = await Promise.all([ask(inputs), ask(outputs)]);",
+  "find": "const [a, b] = await Promise.all([ask(inputs.concat(autos), from, to), ask(outputs, from, to)]);",
+  "replace": "const [a, b] = await Promise.all([ask(inputs, from, to), ask(outputs, from, to)]);",
   "suite": "board-sandbox",
   "expect": "asks Home Assistant's history for what the function reads and its automations",
   "only": "0.11.2 the sandbox: replay a period from history"
@@ -8302,7 +8302,7 @@
   "replace": "      if (!items.length) this._menu(el, items);\n    },\n",
   "suite": "board-panel",
   "only": "0.37.0 The function's panel",
-  "expect": "0.37.0 a check's menu has Edit, Share and Delete"
+  "expect": "0.37.0 a check's menu has Edit, Add a rule, Share and Delete"
  },
  {
   "name": "fn panel: how a check did is an icon only (0.37.0)",
@@ -11345,16 +11345,16 @@
  {
   "name": "checks: a state never captured is read from the home now (0.37.2, N23)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "  if (unc.length) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });\n  // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)\n  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort() };",
-  "replace": "  if (false) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });\n  // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)\n  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [] };",
+  "find": "  if (unc.length) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });",
+  "replace": "  uncaptured.clear();\n  if (false) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });",
   "suite": "sandbox",
   "expect": "N23 a state it never captured"
  },
  {
   "name": "checks: a state the check set is said to be uncaptured (0.37.2, N23)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep]))].sort();",
-  "replace": "  const unc = [...new Set([...uncaptured].concat([...condFirst], [...prevDep]))].sort();",
+  "find": "[...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep], ruled)",
+  "replace": "[...uncaptured].concat([...condFirst], [...prevDep], ruled)",
   "suite": "sandbox",
   "expect": "N23 ... set by the check itself"
  },
@@ -11813,8 +11813,8 @@
  {
   "name": "checks: a condition's read made before the check set it counts as the check's (0.37.1, a review: R10)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep]))].sort();",
-  "replace": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...prevDep]))].sort();",
+  "find": "[...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep], ruled)",
+  "replace": "[...uncaptured].filter((id) => !eng.changed.has(id)).concat([...prevDep], ruled)",
   "suite": "sandbox",
   "expect": "R10 \\.\\.\\. a number the second run doesn't move across the line"
  },
@@ -18259,5 +18259,238 @@
   "replace": "        joined.joined(files)",
   "suite": "backend",
   "expect": "test_page_is_sent_as_one_file"
+ },
+ {
+  "name": "compare: exactly the seconds allowed breaks a rule",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "s.to - s.from > x.secs * 1000 ||",
+  "replace": "s.to - s.from >= x.secs * 1000 ||",
+  "suite": "compare",
+  "expect": "the rule: together for exactly its seconds is allowed"
+ },
+ {
+  "name": "compare: with 0 a moment together is let pass",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": " || x.secs === 0;",
+  "replace": ";",
+  "suite": "compare",
+  "expect": "the rule: at 0, a time together"
+ },
+ {
+  "name": "compare: a rule still broken at the end isn't counted",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "  if (s0 != null) sure.push({ from: s0, to: end });\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "the rule: still together at the end"
+ },
+ {
+  "name": "compare: a state that isn't known passes a rule",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "could = now.every((s, i) => s === want[i] || !known(s));",
+  "replace": "could = yes;",
+  "suite": "compare",
+  "expect": "the rule: something not known for longer"
+ },
+ {
+  "name": "compare: a rule is kept with any seconds",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "|| !Number.isFinite(secs) || secs < 0) return null;",
+  "replace": ") return null;",
+  "suite": "compare",
+  "expect": "a rule is kept with its check"
+ },
+ {
+  "name": "compare: a rule may be about one thing twice",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": " || x.id === x.other",
+  "replace": "",
+  "suite": "compare",
+  "expect": "a rule about one thing twice"
+ },
+ {
+  "name": "compare: what neither the check nor the home has is passed over",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "  if (gone.size) gap('absent'",
+  "replace": "  if (false) gap('absent'",
+  "suite": "compare",
+  "expect": "nor in the home: the same"
+ },
+ {
+  "name": "compare: a rule reads the home as it is now for what the check left out",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "if (!captured.has(id) && eng.real[id] && live[id]) uncaptured.add(id);",
+  "replace": "",
+  "suite": "compare",
+  "expect": "a rule about something only it reads"
+ },
+ {
+  "name": "compare: a broken check is called fixed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "saved ? 'broken' : edited ? 'fixed'",
+  "replace": "saved ? 'fixed' : edited ? 'broken'",
+  "suite": "compare",
+  "expect": "compare R3: the outcomes"
+ },
+ {
+  "name": "compare: the best answer is given for all of them",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "CMP_ORDER.find((o) => outs.includes(o))",
+  "replace": "CMP_ORDER.slice().reverse().find((o) => outs.includes(o))",
+  "suite": "compare",
+  "expect": "the worst of several outcomes"
+ },
+ {
+  "name": "compare: a message sent isn't a difference",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "else if (e.kind === 'call' && (e.msg || e.unknown))",
+  "replace": "else if (e.kind === 'call' && e.unknown)",
+  "suite": "compare",
+  "expect": "a message sent at another time is a difference"
+ },
+ {
+  "name": "compare: a script is taken for what began it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "if (!by) by = e.key; if (e.key.startsWith('automation.'))",
+  "replace": "if (!by) by = e.key; if (e.key)",
+  "suite": "compare",
+  "expect": "a message sent at another time is a difference"
+ },
+ {
+  "name": "compare: history plays the function's own changes at the edited version",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "if (now && String(now.state) === String(s.state)) return;",
+  "replace": "",
+  "suite": "compare",
+  "expect": "history: what the saved automations did themselves is taken out"
+ },
+ {
+  "name": "compare: a period starts at midnight whatever is changed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "h = [0, 3, 12, 15, 9, 18, 6, 21].find((x) => !inside(x));",
+  "replace": "h = 0;",
+  "suite": "compare",
+  "expect": "a period starts at midnight, or at another hour"
+ },
+ {
+  "name": "compare: the sun in history starts as it is now",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "let t = i > 0 ? l[i].t : Date.parse(A[attr]);",
+  "replace": "let t = Date.parse(A[attr]);",
+  "suite": "compare",
+  "expect": "history: the sun starts as it was"
+ },
+ {
+  "name": "compare: a helper's edited settings aren't tried",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "if (start[k]) start[k] =",
+  "replace": "if (false) start[k] =",
+  "suite": "compare",
+  "expect": "a helper's edited settings are what the edited run has"
+ },
+ {
+  "name": "replace: a rule's other half stays behind",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "        if (x.k === 'apart' && em[x.other]) { x.other = em[x.other]; changed = true; }\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "Replace follows the rule's other half"
+ },
+ {
+  "name": "compare: an old answer stays while the new one is worked out",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "c.seq++; c.sig = ''; c.ones = []; c.i = 0; c.n = 0; c.phase = 'run'; }\n      this._cmpDraw();",
+  "replace": "c.seq++; c.sig = ''; }\n      this._clock.after('cmp-late', 900, () => this._cmpDraw());",
+  "suite": "board-compare",
+  "expect": "the old one goes at once",
+  "only": "0.39.0 Compare: what breaks"
+ },
+ {
+  "name": "compare: the board stays where the sandbox left it",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "if (c.was) { this._view = c.was.view;",
+  "replace": "if (false) { this._view = c.was.view;",
+  "suite": "board-compare",
+  "expect": "and the board where it was",
+  "only": "0.39.0 Compare: the first difference"
+ },
+ {
+  "name": "compare: Escape closes the panel instead of going back",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "        else if (this._cmpOn()) this._cmpClose();\n",
+  "replace": "",
+  "suite": "board-compare",
+  "expect": "Escape goes back to Edit",
+  "only": "0.39.0 Compare: the first difference"
+ },
+ {
+  "name": "compare: a config changed elsewhere leaves the answer up",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      this._cmpChanged();\n      this._clock.after('tune-ref', 400,",
+  "replace": "      this._clock.after('tune-ref', 400,",
+  "suite": "board-compare",
+  "expect": "a config changed elsewhere: the answer goes",
+  "only": "0.39.0 Compare: the first difference"
+ },
+ {
+  "name": "compare: Edit's foot runs out of the panel",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".drawer .tfoot .tfrow{display:flex;flex-wrap:wrap;",
+  "replace": ".drawer .tfoot .tfrow{display:flex;",
+  "suite": "board-compare",
+  "expect": "every button of the foot is inside the panel",
+  "only": "0.39.0 Compare: what breaks"
+ },
+ {
+  "name": "compare: what isn't recorded isn't said",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "H.inputs.filter((id) => id !== 'sun.sun' && h.known[id] !== 'yes').forEach(",
+  "replace": "[].forEach(",
+  "suite": "board-compare",
+  "expect": "recorded only from later on",
+  "only": "0.39.0 Compare on recorded history"
+ },
+ {
+  "name": "compare: a step changed in Home Assistant's editor isn't in the list",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "if (canon(rest) !== canon(t.base)) this._tuneChanges(",
+  "replace": "if (false) this._tuneChanges(",
+  "suite": "board-compare",
+  "expect": "a step changed in Home Assistant",
+  "only": "0.39.0 Compare from the function"
+ },
+ {
+  "name": "compare: the sandbox opens on the saved version whatever is asked",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "extra: side === 'saved' ? [] : extra,",
+  "replace": "extra: [],",
+  "suite": "board-compare",
+  "expect": "the sandbox opens at the first difference",
+  "only": "0.39.0 Compare: the first difference"
+ },
+ {
+  "name": "checks: a rule of a newer board is lost when its check is edited here",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "const out = Object.assign({}, c, { expect: c.expect.concat(late) });",
+  "replace": "const out = Object.assign({}, c);",
+  "suite": "boardsync",
+  "expect": "a check edited here keeps what a newer board expects of it"
+ },
+ {
+  "name": "compare: a rule that can't be told takes the check's other answers with it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "(r.blind || (r.res[i]",
+  "replace": "(r.unsure || (r.res[i]",
+  "suite": "compare",
+  "expect": "and how it ends, which that hour doesn't touch"
+ },
+ {
+  "name": "compare: what is known of one version isn't said when the two can't be told",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "r.told.some((x) => x === false)",
+  "replace": "false",
+  "suite": "board-compare",
+  "expect": "what is known all the same is said",
+  "only": "0.39.0 Compare on recorded history"
  }
 ]

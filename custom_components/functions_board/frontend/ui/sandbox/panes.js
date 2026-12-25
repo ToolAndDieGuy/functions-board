@@ -27,6 +27,7 @@ export const sandboxPartPanes = {
       this._renderChecks(true);
       const g = this._sbx, d = this._$.drawer;
       if (!g || !this._sbxOn()) return;
+      this._cmpStrip();
       const eng = g.eng, box = d.querySelector('.sbtl');
       // (0.37.0rc3) on a phone, one thing at a time is two views: what to do, and what came of it
       const sx = d.querySelector('.sbx'), split = !!this._compact && !this._sbxAllOn(), see = split && g.view === 'see';

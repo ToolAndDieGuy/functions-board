@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, identify, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer } from './lib/index.js';
+import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, fmtDiffDur, helpBtn, HomeSnapshots, identify, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer } from './lib/index.js';
 
 let REG = null;
 // how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
@@ -1410,8 +1410,15 @@ export class FunctionsBoard extends HTMLElement {
         ],
       };
     }
-    _expText(x, got) {
+    // (r: how it went, for a rule: when it was broken, and for how long)
+    _expText(x, got, r) {
       const nm = esc(this._checkName(x.id)), g = got == null ? '' : ' ' + T('chk_got', { got: esc(got) });
+      if (x.k === 'apart') {
+        const who = (k) => `<span class="ckwho" title="${esc(k)}">${esc(this._checkName(k))}</span>`, st = (k, s) => esc(this._fmtState(k, s).toLowerCase());
+        const name = who(x.id), is = st(x.id, x.is), other = who(x.other), otherIs = st(x.other, x.otherIs);
+        return (x.secs ? T('chk_x_apart', { name, is, other, otherIs, dur: fmtDiffDur(x.secs) }) : T('chk_x_apart_0', { name, is, other, otherIs }))
+          + (r && r.at != null ? ' ' + T('chk_got_apart', { t: esc(this._cmpWhen(r.at)), d: esc(this._cmpFor(r.to - r.at)) }) : '');
+      }
       if (x.k === 'state') return T('chk_x_state', { name: nm, state: esc(x.state) }) + g;
       if (x.k === 'ran') return T('chk_x_ran', { name: nm }) + g;
       if (x.k === 'stopped') return T('chk_x_stopped', { name: nm }) + g;

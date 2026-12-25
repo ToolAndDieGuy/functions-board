@@ -24,6 +24,8 @@ have installed.
   of boxes.
 - [Building and editing](building.md): adding automations, scripts and helpers, editing in Home Assistant's own
   editors, drawing arrows, recipes, the notification builder, Pause, and deleting.
+- [Compare a change before you save it](compare.md): what a change you haven't saved would break, fix or do differently, on
+  your saved checks and on recorded history; and the rules a check can hold a run to.
 - [Edit](edit.md): change a delay or a threshold in place, or open any step in Home Assistant's own editor where
   it is; add, move and delete steps; pin what you change most to the function's own panel; try it in the sandbox,
   and save only what you changed.

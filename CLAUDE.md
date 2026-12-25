@@ -27,7 +27,7 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
 | anything that writes: gateways, the engine, versions, Undo, snapshots, the board's own data | [changing-home-assistant.md](docs/dev/changing-home-assistant.md) |
 | the layout, arrows, bundles, frames, sections | [canvas.md](docs/dev/canvas.md) |
 | the sandbox, saved checks | [sandbox.md](docs/dev/sandbox.md) |
-| Edit, recipes, Template Studio | [edit-and-templates.md](docs/dev/edit-and-templates.md) |
+| Edit, Compare, recipes, Template Studio | [edit-and-templates.md](docs/dev/edit-and-templates.md) |
 | the import, Problems, Pause, Home health, Why?, Labels | [tools.md](docs/dev/tools.md) |
 | what 0.38.0's reviews found in any of these | [rules-from-audits.md](docs/dev/rules-from-audits.md) |
 | a test, or a check that fails | [testing.md](docs/dev/testing.md) |
@@ -176,7 +176,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     `undo`, `removal` (deleting, and what uses a thing), `groups` (what the import offers). What a person opens:
     `list`, `functions`, `manager`, `problems`, `tools`, `debug`, `arrows`, `sandbox`, `builders`, `explain`,
     `wizard`, `versions`, `nodered`, `diagnostics`, `replace`, `snaps`, `tune`, `health`, `cause`, `sections`,
-    `labels`, `parked`, `blueprints`, `home`, `outline`, `timeline`, `inspector`. `tune`, `wizard` and `sandbox` are in
+    `labels`, `parked`, `blueprints`, `compare`, `home`, `outline`, `timeline`, `inspector`. `tune`, `wizard` and `sandbox` are in
     several files: `ui/<part>.js` and the ones it joins from `ui/<part>/`.
   - `lib/`: pure functions and the services, loaded directly in Node via `tests/lib/board-lib.js` (which returns
     everything `lib/index.js` exports). By what they are for:
@@ -202,6 +202,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     - **the canvas**: `geometry.js` (`arrowGeo`, `orthoAll`, `focusSet`, `setCurved`, `setStyle`), `frames.js`,
       `bundles.js`, `connectors.js`, `sections.js`, `clean.js` (`cleanLayout`).
     - **the tools**: `sandbox/` (`engine.js`: `class Sandbox`, with `engine_*.js`; `checks.js`: `cleanCheck`, `runCheck`;
+      `rules.js`: what a check holds a whole run to; `compare.js`: an edit against what is saved;
       the rest in `docs/dev/sandbox.md`), `tune.js`, `steps.js` and `setting.js` (Edit: values in place, a step in Home
       Assistant's own editor), `builders.js` (`notifyScript`, the recipes), `ver_diff.js` (`diffConfigs`,
       `diffSnapshots`, `trigSummary`, `condSummary`, `actSummary`: a step in words), `snapshot_yaml.js`

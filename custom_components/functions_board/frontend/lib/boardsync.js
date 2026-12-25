@@ -7,7 +7,7 @@
 // Where it's kept: with the integration (shared by every administrator: functions_board/*), else in this person's
 // own frontend data (frontend/set_user_data). This is the integration's data, not Home Assistant's configuration:
 // the write gateway is for that.
-import { cleanCheck } from './sandbox/checks.js';
+import { CHECK_EXP, cleanCheck } from './sandbox/checks.js';
 import { cleanLayout } from './clean.js';
 import { cleanHomeView } from './home.js';
 
@@ -35,6 +35,17 @@ export function mergeChecks(base, mine, now) {
   const order = now.map((c) => c.id).filter((id) => out.has(id)).concat([...m.keys()].filter((id) => out.has(id) && !n.has(id)));
   return { list: order.map((id) => out.get(id)), ids: [...ids].sort(), back: back.sort() };
 }
+// what a newer board expects of a check, of kinds this one doesn't know; whether that is all it can't read of it; and the check
+// as edited here with them put back, whole again
+const laterOf = (raw) => (Array.isArray(raw && raw.expect) ? raw.expect : []).filter((x) => x && typeof x === 'object' && typeof x.k === 'string' && !CHECK_EXP.has(x.k));
+const laterOnly = (raw) => { const late = laterOf(raw), c = late.length ? cleanCheck(Object.assign({}, raw, { expect: raw.expect.filter((x) => !late.includes(x)) })) : null; return !!c && !c.cut; };
+const withLater = (c, raw) => {
+  const late = laterOf(raw);
+  if (!late.length) return c;
+  const out = Object.assign({}, c, { expect: c.expect.concat(late) });
+  if (laterOnly(raw) && out.cut) { out.cut = out.cut.filter((x) => x !== 'unknown'); if (!out.cut.length) delete out.cut; }
+  return out;
+};
 const checksOf = (raw) => (Array.isArray(raw) ? raw : []).slice(0, 50).map(cleanCheck).filter(Boolean);
 // (rc21) a stored check this board can't read whole: none of it (a step from a newer board only, a malformed row), or
 // with a step or an expectation left out that the stored one doesn't itself say is left out
@@ -83,7 +94,7 @@ export class BoardSync {
     const keep = this.opaque.get(label) || [];
     if (!keep.length) return mine;
     const by = new Map(keep.filter((k) => k.id != null).map((k) => [k.id, k]));
-    return mine.map((c) => { const k = by.get(c.id); return k && k.clean === JSON.stringify(c) ? k.raw : c; }).concat(keep.filter((k) => k.clean == null).map((k) => k.raw));
+    return mine.map((c) => { const k = by.get(c.id); return !k ? c : k.clean === JSON.stringify(c) ? k.raw : withLater(c, k.raw); }).concat(keep.filter((k) => k.clean == null).map((k) => k.raw));
   }
   // (rc21) a first board that wasn't moved into the integration: forgotten as stored, once (true: save it again)
   notStored() {
@@ -111,6 +122,9 @@ export class BoardSync {
       return next;
     });
   }
+  // how many things a newer board expects of a check, where they are all this board can't read of it: it can be edited here,
+  // and they go back with it (0: none, or there is more it can't read)
+  later(label, id) { const k = (this.opaque.get(label) || []).find((x) => x.id === id); return k && laterOnly(k.raw) ? laterOf(k.raw).length : 0; }
   // how many of a function's stored checks this board can't show at all
   hidden(label) { return (this.opaque.get(label) || []).filter((k) => k.clean == null).length; }
   // what's stored, as last written or read (so nothing already there is written again)

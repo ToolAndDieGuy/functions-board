@@ -333,6 +333,12 @@ and what else uses what you changed ("Garage open timer is also used by Porch li
 one automation doesn't surprise another. That list comes from the same look through your home as
 [Where used](where-used.md).
 
+## Compare
+
+**Compare**, beside **Save**, tries the change and what is saved on the same days and says what would break, what would be
+fixed, and what would first happen differently, before anything is saved. See
+[Compare a change before you save it](compare.md).
+
 ## Try in sandbox
 
 **Try in sandbox** opens the [sandbox](sandbox.md) with your changes in place of what's saved: an automation's or

@@ -215,7 +215,9 @@ export const sandboxPartFlow = {
         const t = Math.min(1, (now - t0) / ms), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
         this._view = { k: from.k + (to.k - from.k) * e, x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e };
         this._applyView();
-        if (t < 1) this._clock.frame('follow', step); else this._saveView();
+        if (t < 1) this._clock.frame('follow', step);
+        // (a comparison's visit to the sandbox is a look: the board goes back to where it was, so where it went isn't kept)
+        else if (!(this._sbx && this._sbx.cmp)) this._saveView();
       };
       this._clock.frame('follow', step);
     },

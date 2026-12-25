@@ -83,3 +83,17 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   (`stays_unread`). Health's history and template reads count what failed or was capped. `inputsOnly(cfg)`: a
   blueprint config is skipped only when not filled in; `timeKey` to the second; `findUnusedBlueprints(bps, [{ id, cfg
   }])`.
+- **Rules** (after 0.38.2, `lib/sandbox/rules.js`): an expectation of a check held to the whole run, `{ k: 'apart', id, is,
+  other, otherIs, secs }`. `runRule` reads two lanes (`stateLane`: an entity's states over the log, in its order, so what
+  happens in one moment counts) and gives when it was broken, or what isn't known that could have broken it (`unsure`: never a
+  pass). What a rule means is written once, at the top of that file; `tests/compare.test.js` holds it to Home Assistant's own
+  record of the same homes. **A new rule** is a new kind there and in `CHECK_EXP`, with its words in `_expText`, its other
+  entities in `replaceInChecks`, and its editor in `ui/problems.js` (`_checkRuleHtml`). A kind a board doesn't know survives an
+  edit on it (`BoardSync`: `laterOf`, `withLater`).
+- **An edit compared** (after 0.38.2, `lib/sandbox/compare.js`): `cmpRun` is `runCheck` on one version, `cmpPut` puts two side by
+  side: outcomes (`cmpOutcome`; the whole is the worst, `cmpWorst`), what differs (`cmpEffects`, `cmpDiffs`: all an entity does
+  in one moment, in order) and by whom (`cmpBy`). **History** is a scenario too: `cmpOwnOut` plays it through the saved version
+  and takes out what that version just did itself, so its own changes aren't played at the edited one; `cmpStart` begins a
+  period where none of the times being changed lies around it; `cmpSun` gives the sun its next rising and setting, which the
+  recorder leaves out. What a run turns out to read besides is asked for, and it is run again.
+- **What isn't there** (`absent`): a condition or a rule that reads what neither the check nor the home has makes the check unsure.

@@ -9,7 +9,7 @@ import { engineStates } from './engine_states.js';
 import { engineTriggers } from './engine_triggers.js';
 import { engineYou } from './engine_you.js';
 import { SBX_FOLLOW, sbxDevMqtt, sbxFeeds } from './feeds.js';
-import { SBX_CANCEL, SBX_LIMIT, asBool } from './values.js';
+import { SBX_CANCEL, SBX_LIMIT, asBool, sbxTurn } from './values.js';
 
 /* ---------- Sandbox (Phase 10): a function run on a copy of Home Assistant's states ----------
    Nothing is sent to Home Assistant but templates to render, which only read. The sandbox keeps its own states
@@ -117,7 +117,9 @@ export class Sandbox {
   _task(fn) { this.busy++; return Promise.resolve().then(fn).catch((e) => { if (e !== SBX_CANCEL) this._log({ kind: 'note', warn: true, text: T('sbx_error', { e: (e && e.message) || String(e) }) }); }).finally(() => { this.busy--; }); }
   // over: how many are at work around whoever asks (its own task)
   async settle(over = 0) {
-    for (let i = 0; i < 6000 && this.busy > over; i++) await new Promise((r) => setTimeout(r, i < 50 ? 0 : 10));
+    // (after 0.38.2: a turn of the page's loop first, which waits for nothing; a browser holds a timer of 0 to 4 ms, and that
+    // was nearly all of the time a run took. What takes longer is an answer of Home Assistant's: looked for as before)
+    for (let i = 0; i < 6000 && this.busy > over; i++) await (i < 50 ? sbxTurn() : new Promise((r) => setTimeout(r, i < 100 ? 0 : 10)));
   }
   _at(at, fn, run, label, key) {
     const t = { at, fn, run, label, key, n: ++this.n };

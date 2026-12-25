@@ -4,6 +4,17 @@
 
 [The other notes](README.md) · [How to work here](../../CLAUDE.md)
 
+- **Compare** (after 0.38.2, `ui/compare.js`, part `compare`, owns `_cmp`): an unsaved edit against what is saved. It is a view
+  of Edit: the drawer stays in the mode `tune` and the draft in `_tune.cur`, and `_tuneDraw` hands over to `_cmpDraw` while
+  `_cmpOn()`. What it takes from Edit: `_tuneNow()` (what is open and changed), `_tuneExtras(items)` (a draft as configs and
+  helper settings, which Try in sandbox uses too) and `_tuneChangeRows(seen)` (the changed values with their controls).
+  **An answer has one question**: `_cmpSig()` is the drafts, the checks, the configs' generation and the scenario;
+  `_cmpChanged()` (an input, a check saved, `_tuneRefresh`) clears the answer the moment it differs and asks again 350 ms
+  after the last change; `seq` drops a run that is no longer the newest. What changes an answer has to be in `_cmpSig`.
+  **See it in the sandbox** (`_cmpShow`) plays the scenario to just before the first difference, then the difference as an act
+  of its own (so it is what is lit and said), with `g.cmp` on the sandbox for the strip over it (`_cmpStrip`); `c.away` keeps
+  the comparison while it is open, and ← (`tune-back`, `_cmpBack`) puts back the answer, the view and the selection. It
+  saves nothing, a followed flow's view of the board included (`_flowFollow`).
 - **Builders** (0.11.3, the `builders` part; the toolbar's **Recipes** menu, `_bldMenu`, a new builder goes there): a
   builder writes an ordinary Home Assistant script; no runtime or format of the board's own. What the person picked
   (the spec) is kept in the function's layout (`layout.builders`, by the script's entity id, `cleanNotify` in

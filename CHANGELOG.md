@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Added
+
+- **Compare a change before you save it.** **Compare**, beside **Save** in Edit, tries your unsaved change and what is saved
+  on the same days, and says what would come of it: what is newly broken, already broken, fixed, or still passes, and what
+  can't be told and why. It shows the first thing that would happen differently, when, and which automation does it; for how
+  long things are on, before and after; and each thing's day as bars, side by side. The days are the function's saved checks,
+  or what Home Assistant recorded since yesterday or in the last 3 or 7 days. Change the value again right there and the
+  answer follows. Nothing is written. See [Compare a change before you save it](docs/compare.md).
+- **Rules in saved checks.** A check can hold its run to a rule all the way through, not only to how it ends: *Den light must
+  not be on while Vacation is on, for longer than 5 seconds.* Any states can be named, and the seconds are yours to set. Add
+  one from Compare or from a check's ⋯ menu. See [Rules](docs/compare.md#rules).
+
+### Fixed
+
+- **A saved check no longer passes on something that isn't there.** A check whose automation asks about something that neither
+  the check nor your home has now says it can't tell, and what is missing. It could pass.
+- **A check made on a newer version of the board can be edited on an older one.** What the older one doesn't know stays as it is.
+  It couldn't be saved.
+- **Closing the sandbox takes its highlighting with it.** The last box it lit on the board could stay marked.
+
 ### Changed
 
 - **The first open is up to twice as fast.** The page used to reach the browser as 88 files, each fetched in turn. The

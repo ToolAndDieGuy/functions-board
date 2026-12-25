@@ -413,4 +413,19 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     const sent = st.sentChecks.checks;
     check('0.38.0rc21 a stored check this board can\u2019t read goes back as it was stored', shown === 'mixed' && sync.hidden('garage') === 1 && sent.length === 3 && JSON.stringify(sent.find((c) => c.id === 'later')) === JSON.stringify(future) && JSON.stringify(sent.find((c) => c.id === 'mixed')) === JSON.stringify(mixed), { shown, sent });
   }
+  // a check with something a newer board expects of it, edited on this one: that goes back with it, and is no reason not to
+  // save it. One with a step this board doesn't know can't be: where it went isn't known any more
+  {
+    const late = { k: 'of_a_newer_board', id: 'light.x', minutes: 7 }, a = row('a'), b = row('b', [{ op: 'next' }, { op: 'future' }]);
+    a.expect.push(late); b.expect.push(late);
+    const { st, sync } = pretend({ checks: { garage: [a, b, row('c')] } });
+    const data = (await sync.load()).data;
+    sync.markSaved(data);
+    const n = ['a', 'b', 'c'].map((id) => sync.later('garage', id));
+    data.checks.garage = data.checks.garage.map((c) => (c.id === 'a' ? Object.assign({}, c, { name: 'renamed' }) : c));
+    await sync.write(data);
+    const sent = st.sentChecks.checks.find((c) => c.id === 'a');
+    check('a check edited here keeps what a newer board expects of it, as it was, and is whole again', sent.name === 'renamed' && JSON.stringify(sent.expect[1]) === JSON.stringify(late) && !sent.cut, sent);
+    check('... which is said of one that has only that this board can\u2019t read', n.join() === '1,0,0', n);
+  }
 })();

@@ -186,6 +186,25 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'tune', found);
     await el(page, (b) => b._$.drawer.querySelector('.tune [data-act="tune-step"]').click());
     await audit(page, 'tune, a step\'s menu', found);
+    // an edit compared with what is saved: one check that breaks, one that can't tell; then a rule in its check's editor, and
+    // the first difference in the sandbox
+    await el(page, (b) => {
+      b._closeMenu(); const L = b._data.ui.current, st = b._hass.states, base = { at: Date.now(), items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }, { op: 'advance', ms: 36e5 }], start: Object.fromEntries(Object.keys(st).slice(0, 280).concat(['cover.garage_door', 'timer.garage_open', 'input_boolean.garage_auto_close', 'sun.sun']).filter((k) => st[k]).map((k) => [k, { state: k === 'cover.garage_door' ? 'closed' : k === 'timer.garage_open' ? 'idle' : k === 'input_boolean.garage_auto_close' ? 'on' : st[k].state, attributes: k === 'cover.garage_door' ? { supported_features: 15 } : k === 'sun.sun' || k === 'timer.garage_open' ? st[k].attributes : {} }])) };
+      const start2 = Object.assign({}, base.start); delete start2['input_boolean.garage_auto_close'];
+      b._setChecks(L, [Object.assign({ id: 'ca', name: 'Closes by itself', expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }, { k: 'apart', id: 'cover.garage_door', is: 'open', other: 'input_boolean.garage_auto_close', otherIs: 'on', secs: 1800 }] }, base), Object.assign({ id: 'cb', name: 'An old one', expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }] }, base, { start: start2 })]);
+      const t = b._tune.cur.items[0]; t.draft = Object.assign({}, t.base, { triggers: [], actions: [] }); b._tuneDraw(); b._cmpOpen();
+    });
+    await until(() => el(page, (b) => { const c = b._$.drawer.querySelector('.cmp'); return (c && c.dataset.phase === 'done') || null; }), 15000);
+    await audit(page, 'compare', found);
+    const cmp = await el(page, (b) => [...b._$.drawer.querySelectorAll('.cmpr .fbtag, .cmpfirst .cmpft, .cb-bad')].map((x) => x.textContent || 'bar'));
+    check('X1 ... the comparison audited has an answer of each kind on it', cmp.some((x) => /Newly broken/.test(x)) && cmp.some((x) => /Can.t tell/.test(x)) && cmp.some((x) => /First difference/.test(x)) && cmp.includes('bar'), cmp);
+    await fbq(page, '.drawer [data-act="chk-rule"]').first().click(); await fbq(page, '.modal .ckrl').first().waitFor();
+    await audit(page, 'a rule of a check', found);
+    await el(page, (b) => b._closeModal());
+    await fbq(page, '.drawer [data-act="cmp-show"]').click(); await fbq(page, '.drawer .sbcmp .cmpt').waitFor({ timeout: 15000 });
+    await audit(page, 'the first difference in the sandbox', found);
+    await el(page, (b) => { b._closeDrawer(); b._setChecks(b._data.ui.current, []); b._tune.drafts.clear(); b._openTune(b._model.nodes.get('automation.garage_left_open')); });
+    await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
     await el(page, (b) => { b._closeMenu(); const t = b._tune.cur.items[0]; b._tuneExtra(t.key).clear(); b._tuneDiscard(); const L = b._layout(b._model.label); delete L.pins; b._closeDrawer(); });
     // 0.31.0 the function's panel: a group, two values linked out of step, a preset, the preset's name field; then its Configure
     await el(page, async (b) => {

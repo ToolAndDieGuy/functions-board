@@ -121,7 +121,7 @@ export const sandboxPart = joinPart('sandbox', {
       this._clearLit(true);
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead">${opt.tune ? btn({ kind: 'icon', act: 'tune-back', icon: 'mdi:arrow-left', label: T('tune_back') }) : opt.studio ? btn({ kind: 'icon', act: 'tw-back', icon: 'mdi:arrow-left', label: T('tw_back_studio') }) : ''}<span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="dbg sbx"><div class="sbviews" role="tablist" aria-label="${T('sbx_views')}"><button role="tab" data-act="sbx-view" data-v="do" aria-selected="true">${T('sbx_view_do')}</button><button role="tab" data-act="sbx-view" data-v="see" aria-selected="false">${T('sbx_view_see')}</button></div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
+      this._put(d, `<div class="dhead">${opt.tune ? btn({ kind: 'icon', act: 'tune-back', icon: 'mdi:arrow-left', label: T('tune_back') }) : opt.studio ? btn({ kind: 'icon', act: 'tw-back', icon: 'mdi:arrow-left', label: T('tw_back_studio') }) : ''}<span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="sbcmp" hidden></div><div class="dbg sbx"><div class="sbviews" role="tablist" aria-label="${T('sbx_views')}"><button role="tab" data-act="sbx-view" data-v="do" aria-selected="true">${T('sbx_view_do')}</button><button role="tab" data-act="sbx-view" data-v="see" aria-selected="false">${T('sbx_view_see')}</button></div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
       this._$.board.classList.add('sbx');
       this._$.sbxpill.hidden = false;
       this._fitLitbar();
@@ -249,6 +249,8 @@ export const sandboxPart = joinPart('sandbox', {
       this._$.board.classList.remove('sbx');
       this._$.sbxpill.hidden = true;
       this._clearLit(true);
+      // (what its last flow lit on the board goes with it: the boxes stayed lit after the sandbox was closed)
+      this._applyFocus();
       this._refreshStates();
       this._renderNodebar();
       this._renderLegend();
@@ -443,24 +445,11 @@ export const sandboxPart = joinPart('sandbox', {
     async _sbxHistory(kind, period) {
       const g = this._sbx;
       if (!g || g.busy || this._ver) return;
-      const { from, to } = period || this._sbxPeriod(kind), known = (x) => this._known(x), reads = new Set(), writes = new Set();
-      g.opts.items.forEach((it) => {
-        if (!it.cfg) return;
-        analyze(it.cfg, it.id.startsWith('script.'), known).refs.forEach((r) => {
-          const set = r.role === 'trigger' || r.role === 'condition' ? reads : r.role === 'action' ? writes : null;
-          if (set) this._refEnts(r.ref).forEach((x) => set.add(x));
-        });
-      });
-      const have = (k) => !!this._hass.states[k] && !/^(automation|script)\./.test(k);
-      const inputs = [...reads].filter(have).slice(0, 300), outputs = [...writes].filter((k) => have(k) && !reads.has(k)).slice(0, 300);
-      const autos = g.opts.items.filter((x) => x.id.startsWith('automation.') && !x.outside).map((x) => x.id);
-      // (0.37.2, N11, N43) with their attributes, outputs too: what the replay starts from is the state as it was
-      const ask = (ids) => (ids.length ? this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: ids,
-        include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: false }) : Promise.resolve({}));
+      const { from, to } = period || this._sbxPeriod(kind), H = this._sbxHistOf(g.opts.items), { inputs, outputs, autos, capped } = H;
       g.busy = true;
       this._renderSbx();
       let hist;
-      try { const [a, b] = await Promise.all([ask(inputs.concat(autos)), ask(outputs)]); hist = Object.assign({}, a, b); }
+      try { hist = await H.read(from, to); }
       catch (e) { g.busy = false; this._renderSbx(); this._toast(T('sbx_hist_none')); return; }
       g.busy = false;
       if (this._sbx !== g) return;
@@ -473,10 +462,30 @@ export const sandboxPart = joinPart('sandbox', {
       this._renderSbxCtl();
       await this._sbxDo(async (e) => { for (const st of h.steps) { this._sbxRec(st); await sbxDoStep(e, st); } }, true);
       if (this._sbx !== g2) return;
-      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, capped: [...reads].filter(have).length > 300 || [...writes].filter((k) => have(k) && !reads.has(k)).length > 300, cmp: sbxCompare(h, g2.eng.log) };
+      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, capped, cmp: sbxCompare(h, g2.eng.log) };
       g2.tab = 'tl';
       this._renderSbxCtl();
       this._renderSbx();
+    },
+    // what history a set of automations and scripts goes by: { inputs: what they read, outputs: what they only change,
+    // autos, capped, read(from, to) → Home Assistant's history of all of it }. more: these read too (what a rule is about)
+    _sbxHistOf(items, more = []) {
+      const known = (x) => this._known(x), reads = new Set(more), writes = new Set();
+      items.forEach((it) => {
+        if (!it.cfg) return;
+        analyze(it.cfg, it.id.startsWith('script.'), known).refs.forEach((r) => {
+          const set = r.role === 'trigger' || r.role === 'condition' ? reads : r.role === 'action' ? writes : null;
+          if (set) this._refEnts(r.ref).forEach((x) => set.add(x));
+        });
+      });
+      const have = (k) => !!this._hass.states[k] && !/^(automation|script)\./.test(k);
+      const ins = [...reads].filter(have), outs = [...writes].filter((k) => have(k) && !reads.has(k)), inputs = ins.slice(0, 300), outputs = outs.slice(0, 300);
+      const autos = [...new Set(items.filter((x) => x.id.startsWith('automation.') && !x.outside).map((x) => x.id))];
+      // (0.37.2, N11, N43) with their attributes, outputs too: what the replay starts from is the state as it was
+      const ask = (ids, from, to) => (ids.length ? this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: ids,
+        include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: false }) : Promise.resolve({}));
+      return { inputs, outputs, writes, autos, capped: ins.length > 300 || outs.length > 300,
+        read: async (from, to) => { const [a, b] = await Promise.all([ask(inputs.concat(autos), from, to), ask(outputs, from, to)]); return Object.assign({}, a, b); } };
     },
     // how the replay compares, over the timeline
     _sbxHistPane() {

@@ -1,4 +1,4 @@
-style {153580 chars, #d281dc9c}
+style {160405 chars, #f929a0c7}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -463,6 +463,7 @@ Related, not in this function. Select it to add it."
           button.fbb.fbb-icon aria-label="Close the sandbox: the board shows your home again" data-act="close" title="Close the sandbox: the board shows your home again" type="button"
             ha-icon icon="mdi:close"
         div.ibarh
+        div.sbcmp hidden
         div.dbg.sbx
           div.sbviews aria-label="The sandbox's two views" role="tablist"
             button aria-selected="true" data-act="sbx-view" data-v="do" role="tab" tabindex="0" | Do

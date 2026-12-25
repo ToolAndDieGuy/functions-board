@@ -358,6 +358,8 @@ export const viewPart = {
         else if (this._linking) { this._endLink(); this._$.toast.hidden = true; }
         else if (this._selEdge) this._clearEdgeSel();
         else if (this._lit) this._clearLit();
+        // an edit being compared: back to the edit
+        else if (this._cmpOn()) this._cmpClose();
         // a box's panel is the selection's: Escape lets the box go, and its panel with it
         else if (this._sel && this._inspOn()) { this._select(null); this._inspShow(); }
         else if (this._dw.state) this._closeDrawer();

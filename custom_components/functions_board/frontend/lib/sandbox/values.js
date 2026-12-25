@@ -1,7 +1,18 @@
 // The sandbox: the engine's limits, its clock (times of day in Home Assistant's time zone, durations), and values as Home
+// Assistant (Python) reads, compares, rounds and prints them.
 import { ENTITY_RE, EXACT_RE, canon } from '../constants.js';
 
-// Assistant (Python) reads, compares, rounds and prints them.
+// the loop's next turn: everything ready now goes as far as it goes first, as with a timer of 0, with no least wait
+let chan = null;
+const turns = [];
+export function sbxTurn() {
+  return new Promise((r) => {
+    if (typeof setImmediate === 'function') { setImmediate(r); return; }
+    if (!chan) { chan = new MessageChannel(); chan.port1.onmessage = () => { const next = turns.shift(); if (next) next(); }; }
+    turns.push(r);
+    chan.port2.postMessage(0);
+  });
+}
 export const SBX_LIMIT = 2000;  // steps one change may cause before the sandbox calls it a loop and stops
 export const SBX_CANCEL = { cancel: true };
 export const SBX_STOP = { stop: true };

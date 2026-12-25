@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, findQuietAutomations, fmtDurLong, helpBtn, markProblems, P, probKey, QUIET_DAYS, row, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml } from '../lib/index.js';
+import { analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, findQuietAutomations, fmtDurLong, helpBtn, markProblems, P, probKey, QUIET_DAYS, row, RULE_SECS, ruleStates, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -8,6 +8,8 @@ export const problemsPart = {
     // what this part plugs into the board (core's _plugs() says what each piece is for)
     plug() {
       return {
+        // a rule's entity picked: its own states to choose from
+        change: (t) => { if (!t.dataset || t.dataset.ckr == null) return false; this._checkRulePick(t); return true; },
         state: () => { this._probs = new Map(); this._checkRes = new Map(); },
         // problems and saved checks
         actions: {
@@ -18,6 +20,8 @@ export const problemsPart = {
           'chk-del': (el) => { this._checkDel(el.dataset.id); },
           'chk-edit': (el) => { this._checkEditDlg(el.dataset.id); },
           'chk-edit-go': () => { this._checkEditGo(); },
+          'chk-rule': (el) => { this._checkEditDlg(el.dataset.id, true); },
+          'chk-r-add': () => { this._checkRuleAdd(); },
           'chk-st-up': (el) => { this._checkEditMove(+el.dataset.i, -1); },
           'chk-st-down': (el) => { this._checkEditMove(+el.dataset.i, 1); },
           'chk-st-del': (el) => { this._checkEditDrop('steps', +el.dataset.i); },
@@ -192,12 +196,59 @@ export const problemsPart = {
     },
     // ---- editing a saved check (0.11.2): its name, its steps (order, values, taking one out) and what it expects
     // (each one's state, taking one out, adding one); saved through cleanCheck as a new one is
-    _checkEditDlg(id) {
+    // rule: opened to add one
+    _checkEditDlg(id, rule) {
       const c = this._checksOf(this._data.ui.current).find((x) => x.id === id);
       if (!c || this._ver) return;
       this._chkEdit = { id, c: JSON.parse(JSON.stringify(c)) };
+      if (rule) { this._checkRuleAdd(); return; }
       this._checkEditDraw();
       const n = this._$.modal.querySelector('input[name="ckname"]'); if (n) n.focus();
+    },
+    // ---- a rule of a check (lib/sandbox/rules.js), in its editor: a sentence with a control where each part of it is
+    // what a rule can be about: what the check starts from or sets (it knows those all through), then what else is on the
+    // board, which it can't tell anything of until it is recorded again
+    _checkRuleEnts(c) {
+      const ent = (k) => EXACT_RE.test(k) && !/^(automation|script|scene|button|input_button|event)\./.test(k), by = (a, b) => this._checkName(a).localeCompare(this._checkName(b));
+      const mine = [...new Set(Object.keys(c.start).concat(c.steps.filter((s) => s.op === 'set').map((s) => s.id)))].filter(ent).sort(by);
+      return { mine, other: (this._model ? [...this._model.nodes.keys()] : []).filter((k) => ent(k) && !mine.includes(k)).sort(by) };
+    },
+    _checkRuleStates(c, id, now) {
+      const list = ruleStates(id, [c.start[id] && c.start[id].state, ...c.steps.filter((s) => s.op === 'set' && s.id === id).map((s) => s.state)]);
+      return now && !list.includes(now) ? list.concat([now]) : list;
+    },
+    _checkRuleAdd() {
+      const d = this._chkEdit;
+      if (!d) return;
+      this._checkEditRead();
+      // to start with: something it expects or changes, while something the steps set
+      const { mine, other } = this._checkRuleEnts(d.c), all = mine.concat(other), sets = d.c.steps.filter((s) => s.op === 'set').map((s) => s.id), ends = d.c.expect.filter((x) => x.k === 'state').map((x) => x.id);
+      const id = ends.find((k) => all.includes(k)) || all.find((k) => !sets.includes(k)) || all[0], o = sets.concat(all).find((k) => all.includes(k) && k !== id);
+      if (!id || !o) { this._checkEditDraw(); this._$.modal.querySelector('.dval').textContent = T('chk_rule_two'); return; }
+      d.c.expect.push({ k: 'apart', id, is: this._checkRuleStates(d.c, id)[0], other: o, otherIs: this._checkRuleStates(d.c, o)[0], secs: RULE_SECS });
+      this._checkEditDraw();
+      const f = [...this._$.modal.querySelectorAll('select[data-ckr][data-f="id"]')].pop();
+      if (f) { f.focus(); f.scrollIntoView({ block: 'nearest' }); }
+    },
+    _checkRuleHtml(c, x, i) {
+      const { mine, other } = this._checkRuleEnts(c), opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
+      const ents = (f, on) => {
+        const list = (ks) => ks.map((k) => opt(k, this._checkName(k), k === on)).join(''), gone = mine.concat(other).includes(on) ? '' : opt(on, this._checkName(on), true);
+        return `<select data-ckr="${i}" data-f="${f}" aria-label="${esc(f === 'id' ? T('chk_rule_what') : T('chk_rule_while'))}">${gone}<optgroup label="${esc(T('chk_rule_in'))}">${list(mine)}</optgroup>${other.length ? `<optgroup label="${esc(T('chk_rule_out'))}">${list(other)}</optgroup>` : ''}</select>`;
+      };
+      const sts = (f, id, on) => `<select data-ckr="${i}" data-f="${f}" aria-label="${esc(T('chk_e_state'))}: ${esc(this._checkName(id))}">${this._checkRuleStates(c, id, on).map((s) => opt(s, this._fmtState(id, s).toLowerCase(), s === on)).join('')}</select>`;
+      return `<li class="ckeo ckrl" data-key="r${i}" data-rule="${i}"><span class="cket">${T('chk_rule_edit', { id: ents('id', x.id), is: sts('is', x.id, x.is), other: ents('other', x.other), otherIs: sts('otherIs', x.other, x.otherIs), n: `<input type="number" min="0" step="1" inputmode="numeric" data-ckr="${i}" data-f="secs" value="${esc(x.secs)}" aria-label="${esc(T('chk_rule_secs'))}">` })}</span>`
+        + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_rule_drop'))}"${c.expect.length < 2 ? ' disabled' : ''}><ha-icon icon="mdi:close"></ha-icon></button></li>`;
+    },
+    // another entity picked: its own states to choose from, the likeliest first
+    _checkRulePick(t) {
+      const d = this._chkEdit, i = +t.dataset.ckr, f = t.dataset.f, x = d && d.c.expect[i];
+      if (!x || (f !== 'id' && f !== 'other')) return;
+      this._checkEditRead();
+      x[f === 'id' ? 'is' : 'otherIs'] = this._checkRuleStates(d.c, x[f])[0];
+      this._checkEditDraw();
+      const el = this._$.modal.querySelector(`select[data-ckr="${i}"][data-f="${f}"]`);
+      if (el) el.focus();
     },
     // what's typed in the dialog, into the draft (before it's drawn again or saved)
     _checkEditRead() {
@@ -211,6 +262,11 @@ export const problemsPart = {
         else if (s.op === 'advance') { const v = parseFloat(x.value); if (isFinite(v) && v >= 0) s.ms = Math.round(v * 1000); }
         else if (s.op === 'event') s.type = x.value;
       });
+      m.querySelectorAll('[data-ckr]').forEach((x) => {
+        const r = d.c.expect[+x.dataset.ckr], f = x.dataset.f;
+        if (!r || r.k !== 'apart') return;
+        if (f !== 'secs') r[f] = x.value; else if (x.value !== '' && +x.value >= 0) r.secs = Math.round(+x.value);
+      });
       m.querySelectorAll('input[data-ckx]').forEach((x) => { const e = d.c.expect[+x.dataset.ckx]; if (e && e.k === 'state') e.state = x.value; });
     },
     _checkEditDraw() {
@@ -223,8 +279,9 @@ export const problemsPart = {
         + `<button class="ib" data-act="chk-st-up" data-i="${i}" title="${esc(T('chk_e_up'))}"${off(i === 0)}><ha-icon icon="mdi:arrow-up"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-down" data-i="${i}" title="${esc(T('chk_e_down'))}"${off(i === c.steps.length - 1)}><ha-icon icon="mdi:arrow-down"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-del" data-i="${i}" title="${esc(T('chk_e_drop_step'))}"${off(c.steps.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`).join('');
-      const exps = c.expect.map((x, i) => `<li class="ckeo" data-key="x${i}"><span class="cket">${x.k === 'state' ? T('chk_x_state', { name: esc(this._checkName(x.id)), state: '' }) : this._expText(x)}</span>${x.k === 'state' ? `<input data-ckx="${i}" aria-label="${esc(T('chk_e_state'))}" value="${esc(x.state)}">` : ''}`
-        + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_e_drop_x'))}"${off(c.expect.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`).join('');
+      const rules = c.expect.map((x, i) => (x.k === 'apart' ? this._checkRuleHtml(c, x, i) : '')).join(''), later = this._sync.later(this._data.ui.current, d.id);
+      const exps = c.expect.map((x, i) => (x.k === 'apart' ? '' : `<li class="ckeo" data-key="x${i}"><span class="cket">${x.k === 'state' ? T('chk_x_state', { name: esc(this._checkName(x.id)), state: '' }) : this._expText(x)}</span>${x.k === 'state' ? `<input data-ckx="${i}" aria-label="${esc(T('chk_e_state'))}" value="${esc(x.state)}">` : ''}`
+        + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_e_drop_x'))}"${off(c.expect.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`)).join('');
       // what an expectation can be about: what it starts from, what took part, and what's on the board
       const ids = [...new Set(Object.keys(c.start).concat(c.items, this._model ? [...this._model.nodes.keys()].filter((k) => !k.includes(':')) : []))].sort((a, b) => this._checkName(a).localeCompare(this._checkName(b)));
       const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
@@ -236,7 +293,8 @@ export const problemsPart = {
           + section({ title: T('chk_steps_h'), body: `<ol class="cksteps cked">${steps}</ol>` })
           + section({ title: T('chk_expect_h'), body: `<ul class="cksteps cked">${exps}</ul>` })
           + `<div class="ckadd"><select name="ckxk" aria-label="${esc(T('chk_e_kind'))}">${opt('state', T('chk_e_k_state'))}${opt('ran', T('chk_e_k_ran'))}${opt('stopped', T('chk_e_k_stopped'))}${opt('notran', T('chk_e_k_notran'))}</select>`
-          + `<select name="ckxid" aria-label="${esc(T('chk_e_what'))}">${ids.map((k) => opt(k, this._checkName(k))).join('')}</select><input name="ckxs" aria-label="${esc(T('chk_e_state'))}" placeholder="${esc(T('chk_e_state'))}"><button class="chip" data-act="chk-x-add">${T('chk_e_add')}</button></div>`
+          + `<select name="ckxid" aria-label="${esc(T('chk_e_what'))}">${ids.map((k) => opt(k, this._checkName(k))).join('')}</select><input name="ckxs" aria-label="${esc(T('chk_e_state'))}" placeholder="${esc(T('chk_e_state'))}"><button class="chip" data-act="chk-x-add">${T('chk_e_add')}</button></div>${later ? `<p class="muted">${P('chk_later', later)}</p>` : ''}`
+          + section({ title: T('chk_rules_h'), body: `<p class="muted">${T('chk_rules_lead')}</p>${rules ? `<ul class="cksteps cked">${rules}</ul>` : ''}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}` })
           + '<div class="dval" role="status"></div>',
         foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save') } }),
       });
@@ -272,9 +330,11 @@ export const problemsPart = {
       const d = this._chkEdit, m = this._$.modal;
       if (!d) return;
       this._checkEditRead();
+      if (d.c.expect.some((x) => x.k === 'apart' && x.id === x.other)) { m.querySelector('.dval').textContent = T('chk_rule_same'); return; }
       const c = cleanCheck(Object.assign({}, d.c, { name: (d.c.name || '').trim() || T('chk_default') }));
       if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
-      if (c.cut) { m.querySelector('.dval').textContent = T('chk_too_big', { what: c.cut.join(', ') }); return; }
+      // (what a newer board expects of it isn't cut: it goes back as it is with the check. It couldn't be saved at all)
+      if (c.cut && !(c.cut.join() === 'unknown' && this._sync.later(this._data.ui.current, d.id))) { m.querySelector('.dval').textContent = T('chk_too_big', { what: c.cut.join(', ') }); return; }
       const label = this._data.ui.current;
       this._setChecks(label, this._checksOf(label).map((x) => (x.id === d.id ? c : x)));
       const r = this._checkRes.get(label); if (r) r.res.delete(d.id);
@@ -348,35 +408,12 @@ export const problemsPart = {
       if (!list.length || this._ver) return { n: list.length, done: 0, failed: 0, unsure: 0 };
       const gen = this._cfgGen || 0, have = this._checkRes.get(label);
       if (!force && have && have.gen === gen && list.every((c) => have.res.has(c.id))) return sum(have);
-      const members = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).filter((e) => /^(automation|script)\./.test(e));
-      const cfgOf = new Map((given || []).map((x) => [x.id, x.cfg]));
-      const itemsFor = async (c) => {
-        const ids = [...new Set(members.concat(c.items || []))];
-        const cfgs = await Promise.all(ids.map((e) => (cfgOf.has(e) ? cfgOf.get(e) : this._fetchConfig(e))));
-        return ids.map((e, i) => ({ id: e, cfg: cfgs[i] })).filter((x) => x.cfg);
-      };
-      const itemsList = await Promise.all(list.map((c) => itemsFor(c)));
-      const seenItems = new Map();
-      itemsList.forEach((items) => items.forEach((x) => { if (!seenItems.has(x.id)) seenItems.set(x.id, x.cfg); }));
-      const known = (x) => this._known(x);
-      const allRefs = [...seenItems.entries()].flatMap(([id, cfg]) => analyze(cfg, id.startsWith('script.'), known).refs);
-      await this._reachPrep(allRefs);
-      const resolve = (ref) => { if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id); const t = this._tgt.get(ref); return t ? t.entities : []; };
-      const candIds = new Set(this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id));
-      allRefs.forEach((r) => { if (EXACT_RE.test(r.ref)) candIds.add(r.ref); this._reached(r).forEach((x) => candIds.add(x)); });
-      list.forEach((c) => {
-        Object.keys(c.start || {}).forEach((k) => { if (EXACT_RE.test(k)) candIds.add(k); });
-        (c.expect || []).forEach((x) => { if (x && EXACT_RE.test(x.id || '')) candIds.add(x.id); });
-      });
-      const o = { states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), resolve,
-        fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, (x) => this._boxName(x)),
-        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived: await this._followRules([...candIds].map((k) => [k, { kind: 'member' }]), this._hass.states) };
+      const run = await this._checksWith(label, list, given);
       const rec = have && have.gen === gen ? have : { gen, res: new Map() };
       for (let idx = 0; idx < list.length; idx++) {
-        const c = list[idx], items = itemsList[idx];
+        const c = list[idx];
         try {
-          const cfgs = items.map((x) => x.cfg);
-          const r = await runCheck(c, Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o));
+          const r = await runCheck(c, await run.of(run.items[idx]));
           rec.res.set(c.id, { ok: r.ok, unsure: r.unsure, res: r.res });
         }
         catch (e) { rec.res.set(c.id, { ok: false, unsure: errText(e), res: [] }); }
@@ -388,6 +425,36 @@ export const problemsPart = {
       else this._checksDraw();
       return sum(rec);
     },
+    // what a function's checks run with (runCheck's o), read once for all of them: { items: each check's automations and
+    // scripts [{ id, cfg }], of(items) → o for those }. (Apart since the comparison of an edit runs them too, on two versions)
+    // also: configs that run besides ([{ id, cfg }]: an edit's)
+    async _checksWith(label, list, given, also = []) {
+      const members = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).filter((e) => /^(automation|script)\./.test(e));
+      const cfgOf = new Map((given || []).map((x) => [x.id, x.cfg]));
+      const itemsFor = async (c) => {
+        const ids = [...new Set(members.concat(c.items || []))];
+        const cfgs = await Promise.all(ids.map((e) => (cfgOf.has(e) ? cfgOf.get(e) : this._fetchConfig(e))));
+        return ids.map((e, i) => ({ id: e, cfg: cfgs[i] })).filter((x) => x.cfg);
+      };
+      const itemsList = await Promise.all(list.map((c) => itemsFor(c)));
+      const seenItems = new Map();
+      itemsList.forEach((items) => items.forEach((x) => { if (!seenItems.has(x.id)) seenItems.set(x.id, x.cfg); }));
+      const known = (x) => this._known(x);
+      const allRefs = [...seenItems.entries(), ...also.filter((x) => x.cfg).map((x) => [x.id, x.cfg])].flatMap(([id, cfg]) => analyze(cfg, id.startsWith('script.'), known).refs);
+      await this._reachPrep(allRefs);
+      const resolve = (ref) => { if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id); const t = this._tgt.get(ref); return t ? t.entities : []; };
+      const candIds = new Set(this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id));
+      allRefs.forEach((r) => { if (EXACT_RE.test(r.ref)) candIds.add(r.ref); this._reached(r).forEach((x) => candIds.add(x)); });
+      list.forEach((c) => {
+        Object.keys(c.start || {}).forEach((k) => { if (EXACT_RE.test(k)) candIds.add(k); });
+        (c.expect || []).forEach((x) => { if (x) [x.id, x.other].forEach((id) => { if (EXACT_RE.test(id || '')) candIds.add(id); }); });
+      });
+      const o = { states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), resolve,
+        fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, (x) => this._boxName(x)),
+        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived: await this._followRules([...candIds].map((k) => [k, { kind: 'member' }]), this._hass.states) };
+      const of = async (items) => { const cfgs = items.map((x) => x.cfg); return Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o); };
+      return { items: itemsList, of };
+    },
     _checkProblems(label) {
       const r = this._checkRes.get(label), out = [];
       if (!r) return out;
@@ -396,7 +463,7 @@ export const problemsPart = {
         if (!x || x.ok) return;
         if (x.unsure) { out.push({ sev: 'warn', kind: 'c_unsure', ref: 'check:' + c.id, by: [], name: c.name, detail: x.unsure }); return; }
         const i = x.res.findIndex((y) => !y.ok);
-        out.push({ sev: 'error', kind: 'c_failed', ref: 'check:' + c.id, by: [], name: c.name, detail: i >= 0 ? unhtml(this._expText(c.expect[i], x.res[i].got)) : '' });
+        out.push({ sev: 'error', kind: 'c_failed', ref: 'check:' + c.id, by: [], name: c.name, detail: i >= 0 ? unhtml(this._expText(c.expect[i], x.res[i].got, x.res[i])) : '' });
       });
       return out;
     },

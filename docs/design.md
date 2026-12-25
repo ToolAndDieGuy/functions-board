@@ -88,6 +88,11 @@ acts on and how often it's used.
 - **Impact Preview** (0.27.0): before something is deleted or changed, what it reaches, from the uses engine, in the
   place the decision is made (the delete dialog, Edit's Review), grouped by function, as an amber note
   (`_impactHtml`). It names what will be affected and never says something is safe.
+- **Compare** (after 0.38.2): a view of Edit, not a tool beside it. Its button is beside Save, there only once something is
+  changed, and Save never moves out of reach for it. The answer comes first and says what, when and in which check; words
+  before the bars, which only show what the words say. The values changed are on it with their own controls, and an answer
+  that isn't for what they are now is taken away at once, never left standing. Its colors are the outcomes': red newly broken,
+  amber can't tell, green passes or fixed, gray already broken (not this change's doing).
 - **Why?** (0.26.0) is the first item of a box's More (understand): "Why is it {state}?", or "What started it?" on an
   automation or script. It's a drawer (mode `cause`), as Where used is: a question about one box, answered beside it.
 - **The function** (the toolbar): Add, Undo and Redo, Layout (what goes where, and **Show**: what the board shows),

@@ -283,6 +283,8 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
     const exp = new Map();
     (Array.isArray(c.expect) ? c.expect : []).forEach((x) => {
       if (!x || typeof x !== 'object' || !x.id) return;
+      // a rule is about two things: made one, it would say a thing must not be so while it is so
+      if (x.k === 'apart') { const [a, b] = [em[x.id] || x.id, em[x.other] || x.other]; if (a === b) keys.add(a); return; }
       // (0.37.1b5) ran, didn't run and stopped are one question of a run, asked two ways: one of them each
       const kind = x.k === 'state' ? 'state' : 'run';
       const k = (em[x.id] || x.id) + '|' + kind, was = exp.get(k);
@@ -359,6 +361,7 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
       copy.expect = copy.expect.map((x) => {
         if (!x || typeof x !== 'object') return x;
         if (x.id && em[x.id]) { x.id = em[x.id]; changed = true; }
+        if (x.k === 'apart' && em[x.other]) { x.other = em[x.other]; changed = true; }
         return x;
       });
     }

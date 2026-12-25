@@ -183,6 +183,22 @@ T_('hostile names: the tour', async ({ browser }) => {
     await step(page, 'delete item ' + key, async () => { await el(page, (b, k) => { b._deleteItemDialog(k); }, key); await page.waitForTimeout(400); });
     await closeAll(page);
   }
+  // (an edit compared with what is saved: every name a check, a rule and a difference has, and the editor of a rule)
+  await step(page, 'compare', async () => {
+    const ok = await el(page, (b, ks) => {
+      const k = ks.find((x) => x.startsWith('automation.') && b._model.nodes.get(x) && b._canTune(b._model.nodes.get(x))), now = b._hass.states, ents = Object.keys(now).filter((x) => /^(light|cover|input_boolean|switch)\./.test(x) && b._model.nodes.has(x)).concat(['cover.garage_door']);
+      const start = Object.fromEntries(Object.entries(now).slice(0, 250).map(([id, st]) => [id, { state: st.state, attributes: {} }])), other = ents.find((x) => x !== 'cover.garage_door') || 'sun.sun';
+      b._setChecks(b._data.ui.current, [{ id: 'hx', name: '<img src=x onerror=window.__pwned=1>', at: Date.now(), start: Object.assign(start, { [other]: start[other] || { state: 'on', attributes: {} } }), items: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }, { op: 'advance', ms: 36e5 }], answers: [], expect: [{ k: 'apart', id: 'cover.garage_door', is: 'open', other, otherIs: (start[other] || { state: 'on' }).state, secs: 0 }] }]);
+      b._openTune(b._model.nodes.get(k)); return true;
+    }, keys);
+    if (!ok) return;
+    await until(() => el(page, (b) => (b._tune.cur && b._tune.cur.items[0].base) || null), 8000);
+    await el(page, (b) => { const t = b._tune.cur.items[0]; t.draft = Object.assign({}, t.draft, { triggers: [], actions: [] }); b._tuneDraw(); b._cmpOpen(); });
+    await until(() => el(page, (b) => { const c = b._$.drawer.querySelector('.cmp'); return (c && c.dataset.phase === 'done') || null; }), 15000);
+  });
+  await step(page, 'a rule of a check', async () => { await fbq(page, '.drawer [data-act="chk-rule"]').first().click(); await fbq(page, '.modal .ckrl').first().waitFor(); });
+  await closeAll(page);
+  await el(page, (b) => { b._setChecks(b._data.ui.current, []); b._tune.drafts.clear(); });
   await step(page, 'fn tune', async () => { await fbq(page, '[data-act="fn-tune"]').first().click(); await page.waitForTimeout(600); });
   await closeAll(page);
   await step(page, 'sandbox', async () => {

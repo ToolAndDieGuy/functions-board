@@ -43,6 +43,7 @@ import { replacePart } from './ui/replace.js';
 import { snapsPart } from './ui/snaps.js';
 import { blueprintsPart } from './ui/blueprints.js';
 import { tunePart } from './ui/tune.js';
+import { comparePart } from './ui/compare.js';
 import { healthPart } from './ui/health.js';
 import { causePart } from './ui/cause.js';
 import { sectionsPart } from './ui/sections.js';
@@ -90,6 +91,7 @@ if (loaded && !loaded.__fbLoader) {
     ['snaps', snapsPart],
     ['blueprints', blueprintsPart],
     ['tune', tunePart],
+    ['compare', comparePart],
     ['health', healthPart],
     ['cause', causePart],
     ['sections', sectionsPart],

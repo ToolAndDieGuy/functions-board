@@ -97,6 +97,12 @@ each once; moving them again adds nothing.
 A saved check that isn't a check any more (damaged, or written by hand) is set aside, and the others of its function
 stay; it never stops the integration starting.
 
+### Rules
+
+What a check expects is looked at when it ends. A rule holds all the way through: *this must not be on while that is on, for
+longer than 5 seconds*. Add one with **Add a rule** in a check's ⋯ menu. What a rule counts and what it allows is in
+[Compare a change before you save it](compare.md#rules).
+
 ## Writing good checks
 
 - **One behavior per check.** "Closes after 15 minutes" and "doesn't close while auto-close is off" are two checks.
