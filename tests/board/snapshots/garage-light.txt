@@ -1,10 +1,13 @@
-style {161018 chars, #41b4aaee}
+style {165018 chars, #a20576c9}
 div.board.light.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
       button.lbtn data-act="go-home" title="Every function in this home, and what's worth a look"
         ha-icon icon="mdi:home-outline"
         span.lbt | Home
+      button.lbtn data-act="fm-open" title="How your functions depend on each other"
+        ha-icon icon="mdi:map-outline"
+        span.lbt | Map
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
