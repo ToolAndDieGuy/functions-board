@@ -13,3 +13,19 @@ export function actionMap(tables) {
   }
   return m;
 }
+
+// a class's methods from more than one file: each part's ([name, methods]) are put on it, and a name two of them have is
+// a mistake (the later would silently win), so it throws. → which part each method is in. The board's class
+// (ui/mix.js) and the sandbox's engine (sandbox/engine.js) are made so
+export function addMethods(Cls, parts, own = 'core') {
+  const proto = Cls.prototype, seen = new Map();
+  for (const name of Object.getOwnPropertyNames(proto)) if (name !== 'constructor') seen.set(name, own);
+  for (const [part, methods] of parts) {
+    for (const key of Object.getOwnPropertyNames(methods)) {
+      if (seen.has(key)) throw new Error(`${Cls.name} method ${key} is defined in both ${seen.get(key)} and ${part}`);
+      seen.set(key, part);
+      Object.defineProperty(proto, key, Object.getOwnPropertyDescriptor(methods, key));
+    }
+  }
+  return seen;
+}

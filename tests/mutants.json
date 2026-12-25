@@ -121,7 +121,7 @@
  },
  {
   "name": "sandbox: a \"not\" condition passes when what it negates is true",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "return x.hit ? { ok: false, why: T('sbx_not_true'), partly: x.partly }",
   "replace": "return x.hit ? { ok: true, partly: x.partly }",
   "suite": "sandbox",
@@ -129,7 +129,7 @@
  },
  {
   "name": "sandbox: mode single runs again while running",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "if (mode === 'single') { this._log(",
   "replace": "if (false) { this._log(",
   "suite": "sandbox",
@@ -162,7 +162,7 @@
  },
  {
   "name": "board: a box loses focus when the board redraws",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "      this._put(this._$.nodes, [...vis].map((k) => this._nodeHTML(m.nodes.get(k))).join(''));",
   "replace": "      this._$.nodes.innerHTML = [...vis].map((k) => this._nodeHTML(m.nodes.get(k))).join('');",
   "suite": "board-shell",
@@ -213,7 +213,7 @@
  },
  {
   "name": "sandbox: is_state() and the like read Home Assistant's states, not the sandbox's",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
   "find": "(m, f) => `fb_${f}(`);",
   "replace": "(m, f) => `${f}(`);",
   "suite": "e2e-sandbox",
@@ -221,7 +221,7 @@
  },
  {
   "name": "board: a simulated state's mark goes before Home Assistant's word of it comes",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "else if (st && at && Date.parse(st.last_updated) < at) { /* not yet */ }",
   "replace": "",
   "suite": "board-shell",
@@ -230,7 +230,7 @@
  },
  {
   "name": "sandbox: and/or/not as they were before 0.9.1",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "if (r.ok === want) return { hit: true, r, partly };",
   "replace": "if (r.ok !== want) return { hit: true, r, partly };",
   "suite": "sandbox",
@@ -563,7 +563,7 @@
  },
  {
   "name": "actions: an undo step made around _history",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/undo.js",
   "find": "      this._histGen = (this._histGen || 0) + 1;\n      this._undoStack.push(step);",
   "replace": "      this._histGen = (this._histGen || 0) + 1;\n      this._undoStack.push(step); if (step.twice) this._undoStack.push(step);",
   "suite": "static",
@@ -644,7 +644,7 @@
  },
  {
   "name": "board: a box turned off since the board was built keeps its old problems",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "      if (m.probSig != null && !this._ver && this._probSig(m, this._hass.states) !== m.probSig) {",
   "replace": "      if (false) {",
   "suite": "board-problems",
@@ -671,7 +671,7 @@
  },
  {
   "name": "board: the config of an automation that isn't loaded is asked for (and its not_found reported)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
   "find": "      if (!this._hass.states[entityId]) { (this._noState || (this._noState = new Set())).add(entityId); return null; }\n",
   "replace": "",
   "suite": "board-problems",
@@ -832,7 +832,7 @@
  },
  {
   "name": "import manager: no offer for a category over two groups",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/groups.js",
   "find": "if (mine.length >= 2) offers.push(",
   "replace": "if (false) offers.push(",
   "suite": "board-import",
@@ -841,7 +841,7 @@
  },
  {
   "name": "import manager: a category over one group leaves the rest out",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/groups.js",
   "find": "          rest.forEach((id) => o.ids.add(id));\n",
   "replace": "",
   "suite": "board-import",
@@ -859,7 +859,7 @@
  },
  {
   "name": "Node-RED box: a disabled tab isn't shown",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "return n.nr.off ? { text: T('node_red_off', { tabLabel, count }), off: true } :",
   "replace": "return false ? { text: T('node_red_off', { tabLabel, count }), off: true } :",
   "suite": "board-import",
@@ -876,7 +876,7 @@
  },
  {
   "name": "delete with items: a piece in another function goes",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "if (other.size) return plain ? T('shared_also_in'",
   "replace": "if (false) return plain ? T('shared_also_in'",
   "suite": "board-functions",
@@ -885,7 +885,7 @@
  },
  {
   "name": "delete with items: a piece used outside goes",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      if (keep.length) return plain ? T('shared_used_by'",
   "replace": "      if (false) return plain ? T('shared_used_by'",
   "suite": "board-functions",
@@ -894,7 +894,7 @@
  },
  {
   "name": "delete with items: a helper set up with something outside goes",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "if (with_.length) return T('stays_set_up_with'",
   "replace": "if (false) return T('stays_set_up_with'",
   "suite": "board-functions",
@@ -939,7 +939,7 @@
  },
  {
   "name": "scenes and groups: arrows to what they set or hold",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
   "find": "      const held = this._wireGroups(nodes);",
   "replace": "      const held = this._wireGroups(nodes); [...nodes.keys()].forEach((k) => { const st = this._hass.states[k]; if (st && /^(scene|group)\\./.test(k)) toList(st.attributes.entity_id).forEach((x) => { if (nodes.has(x)) this._link(edges, k, x, { role: 'action', svc: '' }); }); });",
   "suite": "board-canvas",
@@ -948,7 +948,7 @@
  },
  {
   "name": "scenes: no count of what they set",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "      if (n.setN) r.text += ' · ' + P('sets_n', n.setN);",
   "replace": "",
   "suite": "board-canvas",
@@ -957,7 +957,7 @@
  },
  {
   "name": "groups: no count of their members",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "      if (n.memN) r.text += ' · ' + P('members_n', n.memN);",
   "replace": "",
   "suite": "board-canvas",
@@ -984,7 +984,7 @@
  },
  {
   "name": "scenes: loops through them not found",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
   "find": "      const plain = list.filter((e) => !TGT_RE.test(e.from) && !TGT_RE.test(e.to)), extra = held.slice();",
   "replace": "      const plain = list.filter((e) => !TGT_RE.test(e.from) && !TGT_RE.test(e.to)), extra = [];",
   "suite": "board-canvas",
@@ -1020,7 +1020,7 @@
  },
  {
   "name": "sandbox: no note on a trigger firing into a From state",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "&& trigger.from_state && to != null && from.includes(to)) {",
   "replace": "&& trigger.from_state && to != null && from.includes(to) && false) {",
   "suite": "sandbox",
@@ -1028,7 +1028,7 @@
  },
  {
   "name": "sandbox: the From note ignores To",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "if (this._plat(t) === 'state' && from.length && t.to == null && t.not_to == null",
   "replace": "if (this._plat(t) === 'state' && from.length && t.not_to == null",
   "suite": "sandbox",
@@ -1121,7 +1121,7 @@
  },
  {
   "name": "sandbox: binary sensor device types all on",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
   "find": "  return /^(no|not)_/.test(ty) ? 'off' : 'on';",
   "replace": "  return 'on';",
   "suite": "sandbox",
@@ -1129,7 +1129,7 @@
  },
  {
   "name": "sandbox: device triggers not translated",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "      if (!this.devT.has(t)) this.devT.set(t, sbxDevTrig(t, this.o.entityOf) || sbxDevMqtt(t, this.o.devMqtt) || sbxDevZwave(t) || t);",
   "replace": "      if (!this.devT.has(t)) this.devT.set(t, sbxDevMqtt(t, this.o.devMqtt) || sbxDevZwave(t) || t);",
   "suite": "sandbox",
@@ -1137,7 +1137,7 @@
  },
  {
   "name": "sandbox: device conditions asked",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "        const x = sbxDevCond(c, this.o.entityOf);\n        if (x) return this._cond(x, run);",
   "replace": "        const x = null;",
   "suite": "sandbox",
@@ -1145,7 +1145,7 @@
  },
  {
   "name": "sandbox: zone.home isn't \"home\"",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "    if (id === 'zone.home') return 'home';\n",
   "replace": "",
   "suite": "sandbox",
@@ -1153,7 +1153,7 @@
  },
  {
   "name": "sandbox: before sunrise and after sunset both at once",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "c.before === 'sunrise' && c.after === 'sunset' ? this.now < b || this.now >= a :",
   "replace": "false ? this.now < b || this.now >= a :",
   "suite": "sandbox",
@@ -1161,7 +1161,7 @@
  },
  {
   "name": "sandbox: sun offsets left out",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "    this._at(base + off, () => {",
   "replace": "    this._at(base, () => {",
   "suite": "sandbox",
@@ -1169,7 +1169,7 @@
  },
  {
   "name": "sandbox: no value past an above threshold",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "if (a != null) { add(id, attr, sbxStep(a, true),",
   "replace": "if (a != null) { add(id, attr, sbxStep(a, false),",
   "suite": "sandbox",
@@ -1177,7 +1177,7 @@
  },
  {
   "name": "sandbox: attributes of per-entity triggers not offered",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "const attr = ds.attr && !(ds.attr === 'is_closed' && id.startsWith('cover.')) ? ds.attr : null;",
   "replace": "const attr = null;",
   "suite": "sandbox",
@@ -1185,7 +1185,7 @@
  },
  {
   "name": "sandbox: a press fires every button",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "      (t) => this._plat(t) !== 'state' && !t._mq && sbxPressHits(t, pick),",
   "replace": "      (t) => this._plat(t) !== 'state' && !t._mq,",
   "suite": "sandbox",
@@ -1193,7 +1193,7 @@
  },
  {
   "name": "sandbox: webhook methods ignored",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": " && (!t.allowed_methods || toList(t.allowed_methods).map((x) => String(x).toUpperCase()).includes(String(method || 'POST').toUpperCase())),",
   "replace": ",",
   "suite": "sandbox",
@@ -1201,7 +1201,7 @@
  },
  {
   "name": "sandbox: optional words required",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
   "find": "    else if (ch === ']') src += ')?';",
   "replace": "    else if (ch === ']') src += ')';",
   "suite": "sandbox",
@@ -1209,7 +1209,7 @@
  },
  {
   "name": "sandbox: scenes set nothing",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "          if (st != null) await this._answer(id, String(st), A, cid);\n",
   "replace": "",
   "suite": "sandbox",
@@ -1217,7 +1217,7 @@
  },
  {
   "name": "sandbox: timers don't say they finished",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "    const arm = (at) => this._at(at, () => this._task(async () => { await this.setState(id, 'idle', idle('finished'), cid);",
   "replace": "    const arm = (at) => this._at(at, () => this._task(async () => { await this.setState(id, 'idle', { finishes_at: null, remaining: '0:00:00' }, cid);",
   "suite": "sandbox",
@@ -1225,7 +1225,7 @@
  },
  {
   "name": "sandbox: other triggers not offered to fire",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": " || (!SBX_PLATS.has(p) && !spec && p)) presses.set(",
   "replace": " || false) presses.set(",
   "suite": "sandbox",
@@ -1233,7 +1233,7 @@
  },
  {
   "name": "checks: a press step dropped",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "    if (x.op === 'press') return { op: 'press', key: sem(x.key, 1000) };\n",
   "replace": "",
   "suite": "sandbox",
@@ -1268,7 +1268,7 @@
  },
  {
   "name": "sandbox: never pauses",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "    if (!this.stepping && !this.breaks.has(run.item.id)) return;\n    if (run.cancelled) throw SBX_CANCEL;",
   "replace": "    return;",
   "suite": "sandbox",
@@ -1276,7 +1276,7 @@
  },
  {
   "name": "sandbox: going on isn't counted as work",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "this.paused.delete(lid); this.busy++; p.res(); return true; }",
   "replace": "this.paused.delete(lid); p.res(); return true; }",
   "suite": "sandbox",
@@ -1284,7 +1284,7 @@
  },
  {
   "name": "sandbox: a slow device has no moving state",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "    if (mid) await this.setState(id, mid, {}, cid);\n",
   "replace": "",
   "suite": "sandbox",
@@ -1292,7 +1292,7 @@
  },
  {
   "name": "sandbox: a lock that fails doesn't jam",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "      if (id.startsWith('lock.')) await this.setState(id, 'jammed', {}, cid);\n",
   "replace": "",
   "suite": "sandbox",
@@ -1300,7 +1300,7 @@
  },
  {
   "name": "sandbox: calls ignore how a device answers",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "      await this._answer(id, eff[0] == null ? (this.get(id) || {}).state : eff[0], eff[1], cid);",
   "replace": "      await this.setState(id, eff[0] == null ? (this.get(id) || {}).state : eff[0], eff[1], cid);",
   "suite": "sandbox",
@@ -1308,7 +1308,7 @@
  },
  {
   "name": "sandbox: calls keep no variables",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "ents: dom === 'script' && !['turn_on', 'turn_off', 'toggle'].includes(s) ? ['script.' + s] : ents, vars: this._snap(run.vars) });",
   "replace": "ents: dom === 'script' && !['turn_on', 'turn_off', 'toggle'].includes(s) ? ['script.' + s] : ents });",
   "suite": "sandbox",
@@ -1316,7 +1316,7 @@
  },
  {
   "name": "coverage: a choose option taken isn't marked",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "if (r.ok) { if (opt && typeof opt === 'object') this.hit.add(opt); return this._nest(opt.sequence, run); }",
   "replace": "if (r.ok) { return this._nest(opt.sequence, run); }",
   "suite": "sandbox",
@@ -1324,7 +1324,7 @@
  },
  {
   "name": "coverage: every condition seen true",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "const x = this.cres.get(c) || { t: false, f: false }; if (r.ok) x.t = true; else x.f = true;",
   "replace": "const x = this.cres.get(c) || { t: false, f: false }; x.t = true;",
   "suite": "sandbox",
@@ -1332,7 +1332,7 @@
  },
  {
   "name": "coverage: triggers never marked fired",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/explore.js",
   "find": "push(`t/${i}`, 'trigger', t, { hit: engs.some((e) => e.fired.has(id + '#' + i)) });",
   "replace": "push(`t/${i}`, 'trigger', t, { hit: false });",
   "suite": "sandbox",
@@ -1340,7 +1340,7 @@
  },
  {
   "name": "explorer: no fights",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/explore.js",
   "find": "if (a.id === b.id && a.by && b.by && a.by !== b.by && a.to !== b.to &&",
   "replace": "if (false &&",
   "suite": "sandbox",
@@ -1348,7 +1348,7 @@
  },
  {
   "name": "explorer: a day passing not tried",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/explore.js",
   "find": "  const out = [{ step: { op: 'advance', ms: 864e5 }, what: T('sbx_x_day') }];",
   "replace": "  const out = [];",
   "suite": "sandbox",
@@ -1356,7 +1356,7 @@
  },
  {
   "name": "sun: moved when nothing reads it",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "    if (!this.get('sun.sun') || !this._readsSun()) return;",
   "replace": "    if (!this.get('sun.sun')) return;",
   "suite": "sandbox",
@@ -1364,7 +1364,7 @@
  },
  {
   "name": "sun: a template reading it not seen",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "    return [...this.items.values()].some((it) => has(it.cfg)) ||",
   "replace": "    return false &&",
   "suite": "sandbox",
@@ -1372,7 +1372,7 @@
  },
  {
   "name": "explorer: a day past what's due next",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/explore.js",
   "find": "&& e.nextAt() <= end; k++) await e.toNext();",
   "replace": "&& e.nextAt() - e.now <= 864e5; k++) await e.toNext();",
   "suite": "sandbox",
@@ -1434,7 +1434,7 @@
  },
  {
   "name": "sandbox: queued max counts only the running",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "act.length + (mode === 'queued' ? (this.queue.get(it.id) || []).length : 0) >= max",
   "replace": "act.length >= max",
   "suite": "sandbox",
@@ -1442,7 +1442,7 @@
  },
  {
   "name": "sandbox: a paused timer keeps what's left in words",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "await this.setState(id, 'paused', { remaining: hms(m.rem),",
   "replace": "await this.setState(id, 'paused', { remaining: fmtDur(Math.max(0, m.rem)),",
   "suite": "sandbox",
@@ -1450,7 +1450,7 @@
  },
  {
   "name": "sandbox: refuses nothing",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "      if (no) throw Object.assign(new Error(no.text), { cfg: !!no.cfg });\n",
   "replace": "",
   "suite": "sandbox",
@@ -1458,7 +1458,7 @@
  },
  {
   "name": "sandbox: continue_on_error carries on from anything",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "if (a.continue_on_error && !(e && e.cfg))",
   "replace": "if (a.continue_on_error)",
   "suite": "sandbox",
@@ -1466,7 +1466,7 @@
  },
  {
   "name": "sandbox: conditions not looked at when triggered",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "      if (opt.conds !== false) {\n        for (const c of toList(cfg.conditions != null ? cfg.conditions : cfg.condition)) {",
   "replace": "      if (false) {\n        for (const c of toList(cfg.conditions != null ? cfg.conditions : cfg.condition)) {",
   "suite": "sandbox",
@@ -1474,7 +1474,7 @@
  },
  {
   "name": "sandbox: automation.trigger doesn't wait",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "        if (r) await new Promise((res) => { r.parkP.then(() => { if (!r.done) this._parked(run); }); this.busy--; r.onDone = () => { this.busy++; this._moving(run); res(); }; });\n",
   "replace": "",
   "suite": "sandbox",
@@ -1482,7 +1482,7 @@
  },
  {
   "name": "sandbox: not_from ignored (the differential test sees it)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "    if (t.not_from != null && inList(ov, t.not_from)) return false;",
   "replace": "",
   "suite": "diff",
@@ -1490,7 +1490,7 @@
  },
  {
   "name": "sandbox: a change made while another is handed out isn't queued",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "    if (this.dispatching) { this.evq.push(fn); return; }\n",
   "replace": "",
   "suite": "sandbox",
@@ -1498,7 +1498,7 @@
  },
  {
   "name": "sandbox: a satisfied wait goes on in the middle of the handing out",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "        this._later(() => { this.busy++; this._moving(run); res(v); });",
   "replace": "        this.busy++; this._moving(run); res(v);",
   "suite": "sandbox",
@@ -1506,7 +1506,7 @@
  },
  {
   "name": "sandbox: handing out a change doesn't wait for the runs it starts",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "    this._start(it, { trigger }, lid, { conds: true, stop });\n    await stop.p;",
   "replace": "    this._start(it, { trigger }, lid, { conds: true, stop });",
   "suite": "sandbox",
@@ -1514,7 +1514,7 @@
  },
  {
   "name": "sandbox: a run hears the change that started it",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "  _listening() { const ws = [...this.waiters]; return () => ws.filter((w) => this.waiters.has(w)); }",
   "replace": "  _listening() { return () => [...this.waiters]; }",
   "suite": "sandbox",
@@ -1522,7 +1522,7 @@
  },
  {
   "name": "sandbox: Python's round without its exact ties",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "  if (/^50*$/.test(s.slice(i + 1 + d))) {",
   "replace": "  if (Number.isInteger(x * Math.pow(10, d) * 2) && !Number.isInteger(x * Math.pow(10, d))) {",
   "suite": "sandbox",
@@ -1530,7 +1530,7 @@
  },
  {
   "name": "sandbox: helpers don't follow what they read",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "    await this._follow(id, lid);\n",
   "replace": "",
   "suite": "sandbox",
@@ -1538,7 +1538,7 @@
  },
  {
   "name": "sandbox: a threshold without its hysteresis",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
   "find": "    const below = (x, t) => x < t - h, above = (x, t) => x > t + h;",
   "replace": "    const below = (x, t) => x < t, above = (x, t) => x > t;",
   "suite": "sandbox",
@@ -1546,7 +1546,7 @@
  },
  {
   "name": "sandbox: a group's all is any",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
   "find": "    const mode = rule.all ? (f) => sts.every(f) : (f) => sts.some(f);",
   "replace": "    const mode = (f) => sts.some(f);",
   "suite": "sandbox",
@@ -1554,7 +1554,7 @@
  },
  {
   "name": "sandbox: a min/max takes a state that isn't a number",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
   "find": "      if (!PYNUM_RE.test(String(st.state))) return;\n",
   "replace": "",
   "suite": "sandbox",
@@ -1562,7 +1562,7 @@
  },
  {
   "name": "sandbox: a min/max sum leaves out the unknown",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
   "find": "      case 'sum': v = vals.some(([, x]) => x === 'unknown') ? null : pyRound(vals.reduce((a, [, x]) => a + x, 0), dig); break;",
   "replace": "      case 'sum': v = !ok.length ? null : pyRound(ok.reduce((a, [, x]) => a + x, 0), dig); break;",
   "suite": "sandbox",
@@ -1570,7 +1570,7 @@
  },
  {
   "name": "board: the sandbox doesn't ask for the rules it's missing",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
   "find": "    async _followRules(nodes, states) {\n      await this._askSources(nodes);",
   "replace": "    async _followRules(nodes, states) {",
   "suite": "board-sandbox",
@@ -1686,7 +1686,7 @@
  },
  {
   "name": "history: changes after the end are replayed",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "  ins.forEach((id) => walk(id, (x, i) => { if ((i > 0 || !at0(x)) && x.t > o.from && x.t <= o.to) changes.push(Object.assign({ id }, x)); }));",
   "replace": "  ins.forEach((id) => walk(id, (x, i) => { if ((i > 0 || !at0(x)) && x.t > o.from) changes.push(Object.assign({ id }, x)); }));",
   "suite": "sandbox",
@@ -1694,7 +1694,7 @@
  },
  {
   "name": "history: an attribute-only row is a change of an output",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "&& x.t <= until && (!out.length || out[out.length - 1].s !== x.state)) out.push({ t: x.t, s: x.state }); });",
   "replace": "&& x.t <= until) out.push({ t: x.t, s: x.state }); });",
   "suite": "sandbox",
@@ -1702,7 +1702,7 @@
  },
  {
   "name": "history: every automation row is a run",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "if (lt && lt !== last) { const t = Date.parse(lt);",
   "replace": "if (lt) { const t = Date.parse(lt);",
   "suite": "sandbox",
@@ -1710,7 +1710,7 @@
  },
  {
   "name": "history: the comparison ignores times",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "  const near = (a, b) => Math.abs(a - b) <= sl;",
   "replace": "  const near = () => true;",
   "suite": "sandbox",
@@ -1754,7 +1754,7 @@
  },
  {
   "name": "integrations: a value_template's field isn't made JSON",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
   "find": "  return m ? JSON.stringify({ [m[1] || m[2]]: p }) : p;",
   "replace": "  return p;",
   "suite": "sandbox",
@@ -1762,7 +1762,7 @@
  },
  {
   "name": "integrations: no Frigate events",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
   "find": "  if (p[1] === 'events') {",
   "replace": "  if (p[1] === 'events_') {",
   "suite": "sandbox",
@@ -1770,7 +1770,7 @@
  },
  {
   "name": "sandbox awaits: a run woken from its delay goes on at once",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "const t = this._at(this.now + Math.max(0, ms), () => this._later(() => { this.busy++; this._moving(run); res(); }), run, label);",
   "replace": "const t = this._at(this.now + Math.max(0, ms), () => { this.busy++; this._moving(run); res(); }, run, label);",
   "suite": "sandbox",
@@ -1778,7 +1778,7 @@
  },
  {
   "name": "sandbox awaits: the timers due at one moment are not one round",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "    else if (this.round) this.round.push(go);\n",
   "replace": "",
   "suite": "sandbox",
@@ -1786,7 +1786,7 @@
  },
  {
   "name": "sandbox awaits: a run that published goes on at once",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "data.payload != null ? data.payload : data.payload_template, cid); for (let i = 0; i < PUB_TURNS; i++) await this._yield(run); return; }",
   "replace": "data.payload != null ? data.payload : data.payload_template, cid); return; }",
   "suite": "sandbox",
@@ -1794,7 +1794,7 @@
  },
  {
   "name": "sandbox awaits: a restarted run starts at once",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "if (restarting && (this.dispatching || this.round)) {",
   "replace": "if (false) {",
   "suite": "sandbox",
@@ -1842,7 +1842,7 @@
  },
  {
   "name": "board: the board doesn't ask what an MQTT entity follows unless it's a member",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
   "find": "['template', 'mqtt'].includes((this._entMap.get(k) || {}).platform)",
   "replace": "['template'].includes((this._entMap.get(k) || {}).platform)",
   "suite": "board-canvas",
@@ -1851,7 +1851,7 @@
  },
  {
   "name": "board: no arrow from a topic's box into the MQTT entity that follows it",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
   "find": "toList(s.topics).forEach((tp) => { if (nodes.has('mqtt:' + tp)) this._link(",
   "replace": "toList(s.topics).forEach((tp) => { if (false) this._link(",
   "suite": "board-canvas",
@@ -1868,7 +1868,7 @@
  },
  {
   "name": "sandbox: an MQTT entity on the board isn't given its topics",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "if (d && d.rule && d.rule.kind === 'mqtt') { this.mq.set(id, { rule: d.rule, mem: null }); return; }",
   "replace": "if (d && d.rule && d.rule.kind === 'mqtt') { return; }",
   "suite": "e2e-sandbox",
@@ -1949,7 +1949,7 @@
  },
  {
   "name": "sandbox: a wait's event data not rendered",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "ts.push(this._plat(t) === 'event' && /\\{[{%]/.test(",
   "replace": "ts.push(false && /\\{[{%]/.test(",
   "suite": "builder",
@@ -1957,7 +1957,7 @@
  },
  {
   "name": "sandbox: runs have no context",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "        if (cfg.variables) Object.assign(run.vars, await this._render(cfg.variables, run));\n        run.vars.context = this._ctx();\n",
   "replace": "        if (cfg.variables) Object.assign(run.vars, await this._render(cfg.variables, run));\n",
   "suite": "builder",
@@ -1965,7 +1965,7 @@
  },
  {
   "name": "builder: Edit on its box opens Home Assistant's editor",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "if (!ha && this._bldHas(n.key)) { this._bldEdit(n); return; }",
   "replace": "",
   "suite": "board-builders",
@@ -2008,7 +2008,7 @@
  },
  {
   "name": "sandbox: a script's own variables see the run's context",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "      } else {\n        if (cfg.variables) Object.assign(run.vars, await this._render(cfg.variables, run));\n        run.vars.context",
   "replace": "      } else {\n        run.vars.context = this._ctx();\n        if (cfg.variables) Object.assign(run.vars, await this._render(cfg.variables, run));\n        run.vars.context",
   "suite": "builder",
@@ -2025,7 +2025,7 @@
  },
  {
   "name": "toolbar: no recipes in the Add menu",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
   "find": "        { act: 'recipes', icon: 'mdi:chef-hat', text: T('add_recipe'), title: T('rcp_t') },",
   "replace": "",
   "suite": "board-builders",
@@ -2061,7 +2061,7 @@
  },
  {
   "name": "sandbox: an MQTT device trigger isn't the MQTT trigger it stands for",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "      if (!this.devT.has(t)) this.devT.set(t, sbxDevTrig(t, this.o.entityOf) || sbxDevMqtt(t, this.o.devMqtt) || sbxDevZwave(t) || t);",
   "replace": "      if (!this.devT.has(t)) this.devT.set(t, sbxDevTrig(t, this.o.entityOf) || sbxDevZwave(t) || t);",
   "suite": "sandbox",
@@ -2069,7 +2069,7 @@
  },
  {
   "name": "sandbox: a device trigger's choice is ignored when pressed",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
   "find": "  return Object.keys(t).filter((k) => !SBX_DEV_SKIP.has(k)).every((k) => k in pick && same(t[k], pick[k]));",
   "replace": "  return Object.keys(t).filter((k) => !SBX_DEV_SKIP.has(k) && k !== 'value').every((k) => k in pick && same(t[k], pick[k]));",
   "suite": "sandbox",
@@ -2077,7 +2077,7 @@
  },
  {
   "name": "sandbox: an MQTT press sends its payload bare whatever the template reads",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
   "find": "  const out = keys.reduceRight((v, k) => ({ [k]: v }), p);\n  return { payload: JSON.stringify(out), exact: true };",
   "replace": "  return { payload: p, exact: true };",
   "suite": "sandbox",
@@ -2085,7 +2085,7 @@
  },
  {
   "name": "sandbox: an MQTT press found by device, type and subtype only, never by discovery id",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
   "find": "  return (t.discovery_id != null && list.find((x) => x.discovery_id === t.discovery_id)) || list.find(",
   "replace": "  return (t.discovery_id != null && list.find((x) => x.discovery_id === t.discovery_id + 'x')) || list.find(",
   "suite": "sandbox",
@@ -2093,7 +2093,7 @@
  },
  {
   "name": "sandbox: a press doesn't name the choice it was set to",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "      const what = [t.type, t.subtype].filter((x) => x != null && x !== '').map((x, i) => (i === 0 ? String(x).split('.').pop() : String(x)).replace(/_/g, ' ')).concat(more ? [more] : []).join(' · ');",
   "replace": "      const what = [t.type, t.subtype].filter((x) => x != null && x !== '').map((x, i) => (i === 0 ? String(x).split('.').pop() : String(x)).replace(/_/g, ' ')).join(' · ');",
   "suite": "sandbox",
@@ -2145,7 +2145,7 @@
  },
  {
   "name": "sandbox: Z-Wave from and to don't read hex digits as Home Assistant does",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
   "find": "  if (/^(0x)?[0-9a-f]+$/.test(w)) return parseInt(w.replace(/^0x/, ''), 16);\n",
   "replace": "",
   "suite": "sandbox",
@@ -2153,7 +2153,7 @@
  },
  {
   "name": "sandbox: a Z-Wave true isn't 1",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "const n = (x) => (typeof x === 'boolean' ? +x : x); const x = n(a), y = n(b);",
   "replace": "const n = (x) => x; const x = n(a), y = n(b);",
   "suite": "sandbox",
@@ -2161,7 +2161,7 @@
  },
  {
   "name": "sandbox: the entities that show a Z-Wave value don't follow it",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "      else await this.setState(eid, st, null, lid);",
   "replace": "      else if (false) await this.setState(eid, st, null, lid);",
   "suite": "sandbox",
@@ -2169,7 +2169,7 @@
  },
  {
   "name": "sandbox: a scene button's event entity doesn't show the key",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "      if (eid.startsWith('event.') && cur && raw != null)",
   "replace": "      if (false && eid.startsWith('event.') && cur && raw != null)",
   "suite": "sandbox",
@@ -2177,7 +2177,7 @@
  },
  {
   "name": "sandbox: a Z-Wave press isn't the event Home Assistant fires",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "    if (dev && pick.domain === 'zwave_js' && /^event\\./.test(String(pick.type))) return this._pressZwave(pick);\n",
   "replace": "",
   "suite": "sandbox",
@@ -2185,7 +2185,7 @@
  },
  {
   "name": "sandbox: a Z-Wave value-updated trigger hears every value of its device",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "      if (sbxZwId(z.node, sbxZwInt(t.command_class), sbxZwInt(t.endpoint), sbxZwInt(t.property), sbxZwInt(t.property_key)) !== v.id) return null;\n",
   "replace": "",
   "suite": "sandbox",
@@ -2218,7 +2218,7 @@
  },
  {
   "name": "sandbox: a Z-Wave value updated gives endpoint 0 when the trigger names none",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "        endpoint: t.endpoint == null ? null : sbxZwInt(t.endpoint),",
   "replace": "        endpoint: t.endpoint == null ? 0 : sbxZwInt(t.endpoint),",
   "suite": "e2e-sandbox",
@@ -2253,7 +2253,7 @@
  },
  {
   "name": "board: no buzz when a box lifts",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "    window.dispatchEvent(new CustomEvent('haptic', { detail: 'medium', bubbles: true, composed: true }));\n",
   "replace": "",
   "suite": "board-canvas",
@@ -2297,7 +2297,7 @@
  },
  {
   "name": "sandbox: sbxRewrite rewrites plain text outside Jinja blocks",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
   "find": "res += raw.slice(pos, next);",
   "replace": "res += rewriteCode(raw.slice(pos, next));",
   "suite": "sandbox",
@@ -2314,7 +2314,7 @@
  },
  {
   "name": "sandbox: MQTT cover position drops JSON zero again",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "if (pos === '' || pos == null || n == null) continue;",
   "replace": "if (!pos || n == null) continue;",
   "suite": "sandbox",
@@ -2338,7 +2338,7 @@
  },
  {
   "name": "sandbox: target.exclude ignored in action targets",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "this._excludeSet(t.exclude).forEach((e) => out.delete(e));",
   "replace": "",
   "suite": "sandbox",
@@ -2346,7 +2346,7 @@
  },
  {
   "name": "sandbox: script.toggle starts instead of cancelling an active script",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "if (s === 'toggle' && this._active(id).length > 0) { this._active(id).forEach((r) => this._cancel(r)); continue; }",
   "replace": "",
   "suite": "sandbox",
@@ -2445,7 +2445,7 @@
  },
  {
   "name": "sandbox: a change made while an MQTT message is handed out waits, as one made while a change is",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "if ((h.now || this.evOut) && this.dispatching) {",
   "replace": "if (h.now && this.dispatching) {",
   "suite": "sandbox",
@@ -2594,7 +2594,7 @@
  },
  {
   "name": "sandbox: an MQTT cover position is rounded instead of divided as Home Assistant does",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "Math.max(0, Math.floor(((n - closed) * 100) / (open - closed)))",
   "replace": "Math.max(0, Math.round(((n - closed) * 100) / (open - closed)))",
   "suite": "sandbox",
@@ -2602,7 +2602,7 @@
  },
  {
   "name": "sandbox: a time pattern reads the clock at a fixed offset, so the hour the clocks repeat goes by",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "      const p = tzParts(u, this.tz);\n      if (!H(p.h))",
   "replace": "      const p = tzParts(u, 'Etc/GMT+4');\n      if (!H(p.h))",
   "suite": "sandbox",
@@ -2610,7 +2610,7 @@
  },
  {
   "name": "sandbox: followAll asks a min/max with nothing moved after the first pass",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "        if (pass && f.rule.kind === 'min_max') {",
   "replace": "        if (false) {",
   "suite": "sandbox",
@@ -2705,7 +2705,7 @@
  },
  {
   "name": "sandbox: a number set out of range is clamped (the differential test sees it)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
   "find": "    if ((lo != null && v < lo) || (hi != null && v > hi)) return { text: T('sbx_refused_number', { name, v, lo, hi }) };",
   "replace": "",
   "suite": "diff",
@@ -2897,7 +2897,7 @@
  },
  {
   "name": "layout: Fit puts the function under the open Key",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "      const lw = lg && !this._compact ? Math.max(0, lg.right - r.left) : 0;",
   "replace": "      const lw = 0;",
   "suite": "board-shell",
@@ -3268,7 +3268,7 @@
  },
  {
   "name": "sandbox: button.pressed takes any declared press type, not the first (0.20.1)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "const want = first(pc === 1 ? ['single_press', 'press_end', 'press_start'] : ['multi_press']);",
   "replace": "const want = pc === 1 && ['single_press', 'press_end', 'press_start'].includes(A.event_type) ? A.event_type : first(pc === 1 ? ['single_press', 'press_end', 'press_start'] : ['multi_press']);",
   "suite": "sandbox",
@@ -3276,7 +3276,7 @@
  },
  {
   "name": "sandbox: button.pressed ignores press_count (0.20.1)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "(pc === 1 || Number(A.press_count) === pc)",
   "replace": "true",
   "suite": "sandbox",
@@ -3284,7 +3284,7 @@
  },
  {
   "name": "sandbox: button.held repeats past 30 s (0.20.1)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
   "find": "export const SBX_HOLD_MS = 30000;",
   "replace": "export const SBX_HOLD_MS = 300000;",
   "suite": "sandbox",
@@ -3292,7 +3292,7 @@
  },
  {
   "name": "sandbox: button.held repeats go on after the next event (0.20.1)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "if (p === 'button.held') this._heldStop(it, i, id, old, nu);",
   "replace": "",
   "suite": "sandbox",
@@ -3300,7 +3300,7 @@
  },
  {
   "name": "sandbox: 2026.12 button rules on an older Home Assistant (0.20.1)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "return spec && spec.since && !haAtLeast(this.o.haVersion, spec.since) ? null : spec;",
   "replace": "return spec;",
   "suite": "sandbox",
@@ -3410,7 +3410,7 @@
  },
  {
   "name": "kit: arrow keys don't move along a segmented control (0.21.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "t.parentElement.matches('.fbseg,.fbtabs')",
   "replace": "t.parentElement.matches('.fbsegx')",
   "suite": "board-gallery",
@@ -3769,7 +3769,7 @@
  },
  {
   "name": "undo: a layout step checks nothing (0.22.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/undo.js",
   "find": "      rec.note({ now: async () => this._snap(label), before, after, undo: async () => apply(before), redo: async () => apply(after) });",
   "replace": "      rec.note({ undo: async () => apply(before), redo: async () => apply(after) });",
   "suite": "board-canvas",
@@ -3856,7 +3856,7 @@
  },
  {
   "name": "undo: busy only after the step's check (0.22.2)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/undo.js",
   "find": "      this._undoBusy = true; this._renderUndo();\n      if (anyway) this._confirmStep = true;",
   "replace": "      if (anyway) this._confirmStep = true;",
   "suite": "board-undo",
@@ -3865,7 +3865,7 @@
  },
  {
   "name": "undo: a step refused for no snapshot is dropped (0.22.2)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/undo.js",
   "find": "          if ((e && e.code === 'no_snapshot') || st.resumable) from.push(st);\n",
   "replace": "          if (st.resumable) from.push(st);\n",
   "suite": "board-undo",
@@ -3947,7 +3947,7 @@
  },
  {
   "name": "toggle: a refusal unsaid (0.22.2)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "          if (err) this._toast(T('toggle_err',",
   "replace": "          if (false) this._toast(T('toggle_err',",
   "suite": "board-undo",
@@ -4097,7 +4097,7 @@
  },
  {
   "name": "frames: resize handles are not rendered above boxes (0.23.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/frames.js",
   "find": "      this._put(ov, `<div class=\"foutline\"></div>` + handles.map(([d, lbl]) => `<button type=\"button\" class=\"fh fh-${d}\" data-dir=\"${d}\" data-fid=\"${id}\" aria-label=\"${esc(lbl)}\" title=\"${esc(lbl)}\"></button>`).join(''));",
   "replace": "      this._put(ov, `<div class=\"foutline\"></div>`);",
   "suite": "board-canvas",
@@ -4106,7 +4106,7 @@
  },
  {
   "name": "frames: west/north resize does not shift origin (0.23.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/frames.js",
   "find": "      if (dir.includes('w')) { const w = Math.max(MIN_W, Math.round(ow - dx)); f.x = ox + ow - w; f.w = w; }",
   "replace": "      if (dir.includes('w')) { f.w = Math.max(MIN_W, Math.round(ow - dx)); }",
   "suite": "board-canvas",
@@ -4115,7 +4115,7 @@
  },
  {
   "name": "frames: Move frame alone still drags boxes inside (0.23.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "          const alone = (this._frameAlone && this._selFrame === f.id) || e.altKey;\n          this._drag = { type: 'frame', sx: e.clientX, sy: e.clientY, moved: false, f, el: fel, ox: f.x, oy: f.y, alone, items: alone ? [] : this._inFrame(f), before: this._snap(this._model.label) };",
   "replace": "          const alone = false;\n          this._drag = { type: 'frame', sx: e.clientX, sy: e.clientY, moved: false, f, el: fel, ox: f.x, oy: f.y, alone, items: this._inFrame(f), before: this._snap(this._model.label) };",
   "suite": "board-canvas",
@@ -4124,7 +4124,7 @@
  },
  {
   "name": "frames: Alt-drag still drags boxes inside when toggle is off (0.23.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "          const alone = (this._frameAlone && this._selFrame === f.id) || e.altKey;\n          this._drag = { type: 'frame',",
   "replace": "          const alone = this._frameAlone && this._selFrame === f.id;\n          this._drag = { type: 'frame',",
   "suite": "board-canvas",
@@ -4133,7 +4133,7 @@
  },
  {
   "name": "frames: clicking frame border does not select unselected frame (0.23.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); this._inspFollow(true); } }",
   "replace": "        if (!d.moved) { this._select(null); }",
   "suite": "board-canvas",
@@ -4142,7 +4142,7 @@
  },
  {
   "name": "frames: keyboard Shift+Arrow resize ignored (0.23.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "      if (this._frameKey(e)) return;",
   "replace": "      if (false && this._frameKey(e)) return;",
   "suite": "board-canvas",
@@ -4269,7 +4269,7 @@
  },
  {
   "name": "arrange: frames ignored (0.23.1)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "      if ((L.frames || []).length && m && m.label === label) { this._arrangeFramed(L, keep); return; }\n",
   "replace": "",
   "suite": "board-canvas",
@@ -4278,7 +4278,7 @@
  },
  {
   "name": "arrange inside: other boxes moved too (0.23.1)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "      const ks = (frameKeys(L.frames, this._boxesNow()).get(id) || []).filter((k) => !keep.has(k));",
   "replace": "      const ks = this._boxesNow().map((b) => b.k).filter((k) => !keep.has(k));",
   "suite": "board-canvas",
@@ -4475,7 +4475,7 @@
  },
  {
   "name": "drawer: a click on the board's empty space leaves the drawer open (0.23.2)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "else { this._select(null); this._clickAway(); this._inspFollow(true); }",
   "replace": "else { this._select(null); }",
   "suite": "board-shell",
@@ -4501,7 +4501,7 @@
  },
  {
   "name": "box bar: More offers Explain on a box with no template (0.24.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "      if (this._canExplainTemplate(n)) groups[0].push(",
   "replace": "      if (true) groups[0].push(",
   "suite": "board-edit",
@@ -4587,7 +4587,7 @@
  },
  {
   "name": "layout menu: no Show switches (0.24.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "        ...this._showItems(),",
   "replace": "",
   "suite": "board-canvas",
@@ -4614,7 +4614,7 @@
  },
  {
   "name": "box bar: a helper with nothing to change loses Edit (0.24.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "        if (ed) acts.push(this._canTune(n) && !ed.off ?",
   "replace": "        if (ed && !ed.off) acts.push(this._canTune(n) && !ed.off ?",
   "suite": "board-panel",
@@ -4720,7 +4720,7 @@
  },
  {
   "name": "Problems: a function's conflicts left out (0.25.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
   "find": "        .concat(this._fnConflicts(logic, an.map((x) => (x ? x.refs : [])), cfgs));",
   "replace": "        ;",
   "suite": "board-problems",
@@ -4729,7 +4729,7 @@
  },
  {
   "name": "Where used: no dashboards read (0.25.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      const dashboards = o.dash ? await this._readDashboards() : [];",
   "replace": "      const dashboards = [];",
   "suite": "board-problems",
@@ -4774,7 +4774,7 @@
  },
  {
   "name": "sandbox: the board's live condition marks drawn over it (0.25.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "        const fc = fl && fl.cond.get(e.id), c = !fc && condOn && !this._sbxOn() && this._cond.get(e.id);",
   "replace": "        const fc = fl && fl.cond.get(e.id), c = !fc && condOn && this._cond.get(e.id);",
   "suite": "board-sandbox",
@@ -4831,7 +4831,7 @@
  },
  {
   "name": "why: not in a box's More (0.26.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "      if (st && !n.key.includes(':') && n.kind !== 'tool') groups[0].push({ act: 'cause',",
   "replace": "      if (false) groups[0].push({ act: 'cause',",
   "suite": "board-history",
@@ -4900,7 +4900,7 @@
  },
  {
   "name": "delete: dashboards not read (0.27.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "    async _impactRead(dash = true) { return this._usesRead({ dash }); }",
   "replace": "    async _impactRead(dash = true) { return this._usesRead({ dash: false }); }",
   "suite": "board-functions",
@@ -4958,7 +4958,7 @@
  },
  {
   "name": "bundles: not laid out as one box (0.28.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "      const G = bundledGraph(keys, edges, B), grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));\n      return {",
   "replace": "      const G = { keys, edges }, grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));\n      return {",
   "suite": "board-layout",
@@ -4967,7 +4967,7 @@
  },
  {
   "name": "bundles: a member doesn't light its tray's arrow (0.28.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "        const hi = !!F && any((x) => this._focusEdges.has(x.id)), live",
   "replace": "        const hi = !!F && this._focusEdges.has(e.id), live",
   "suite": "board-canvas",
@@ -4976,7 +4976,7 @@
  },
  {
   "name": "bundles: a member traces nothing (0.28.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "      if (t) { const ids = o.ids.filter((id, i) => o.boxes[i][0] === t || o.boxes[i][1] === t); return ids.length ? new Set(ids) : null; }",
   "replace": "      if (t) return null;",
   "suite": "board-canvas",
@@ -4985,7 +4985,7 @@
  },
  {
   "name": "bundles: the tray's heading moves nothing (0.28.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "      if (d.type === 'tray') d.items.forEach((it) => { mv(it.n, it.ox + dx / k, it.oy + dy / k); if (it.el) { it.el.style.left = it.n.x + 'px'; it.el.style.top = it.n.y + 'px'; } });",
   "replace": "      if (d.type === 'tray') d.items.slice(1).forEach((it) => { mv(it.n, it.ox + dx / k, it.oy + dy / k); if (it.el) { it.el.style.left = it.n.x + 'px'; it.el.style.top = it.n.y + 'px'; } });",
   "suite": "board-canvas",
@@ -4994,7 +4994,7 @@
  },
  {
   "name": "bundles: Show can't turn them off (0.28.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "    _bundleOn() { return !!this._model && this._flt(this._model.label).bundles !== false; }",
   "replace": "    _bundleOn() { return !!this._model; }",
   "suite": "board-canvas",
@@ -5003,7 +5003,7 @@
  },
  {
   "name": "bundles: Keep as frame drawn twice (0.28.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "        const id = esc(t.id), title = esc(this._trayTitle(t)), framed = fm.includes(t.members.slice().sort().join('|'));",
   "replace": "        const id = esc(t.id), title = esc(this._trayTitle(t)), framed = false;",
   "suite": "board-canvas",
@@ -5087,7 +5087,7 @@
  },
  {
   "name": "lookup tables: a ref also named elsewhere left a lookup (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
   "find": " if (r.via !== 'vars') e.lookup = false; }",
   "replace": " }",
   "suite": "board-canvas",
@@ -5096,7 +5096,7 @@
  },
  {
   "name": "lookup tables: the setting ignored (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "look = f.lookups && !all",
   "replace": "look = false && !all",
   "suite": "board-canvas",
@@ -5105,7 +5105,7 @@
  },
  {
   "name": "lookup tables: the box selected doesn't show its lookups (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "!(look && e.lookup && e.from !== sel && e.to !== sel)",
   "replace": "!(look && e.lookup)",
   "suite": "board-canvas",
@@ -5114,7 +5114,7 @@
  },
  {
   "name": "lookup tables: a box only looked up called one with no arrows (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "      if (this._lookupsOn() && this._model.edges.some((e) => e.lookup && (e.from === k || e.to === k))) return T('looked_up_only', { kind });\n",
   "replace": "",
   "suite": "board-canvas",
@@ -5139,7 +5139,7 @@
  },
  {
   "name": "connectors: the box selected doesn't draw its long arrows (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "const shown = (e) => !lay && (e.from === sel || e.to === sel || ",
   "replace": "const shown = (e) => !lay && (",
   "suite": "board-canvas",
@@ -5148,7 +5148,7 @@
  },
  {
   "name": "connectors: an arrow drawn far against the flow not long (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "return !!a && !!b && a.x != null && b.x != null && drawnLong(a, b, V, pitch);",
   "replace": "return false;",
   "suite": "board-canvas",
@@ -5157,7 +5157,7 @@
  },
  {
   "name": "connectors: Auto-arrange given the long arrows (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "const long = cx ? (lay ? ((L) => (e) => L.has(e.id))(this._longIds()) : this._isLong()) : null;",
   "replace": "const long = cx && !lay ? this._isLong() : null;",
   "suite": "board-canvas",
@@ -5166,7 +5166,7 @@
  },
  {
   "name": "connectors: the chain lit from a box stops at a long arrow (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "const r = focusSet(this._visEdges({ keepLong: true }), k,",
   "replace": "const r = focusSet(this._visEdges(), k,",
   "suite": "board-canvas",
@@ -5175,7 +5175,7 @@
  },
  {
   "name": "connectors: More doesn't list where they go (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "      cx.slice(0, 8).forEach((c) => groups[0].push(",
   "replace": "      cx.slice(0, 0).forEach((c) => groups[0].push(",
   "suite": "board-canvas",
@@ -5208,7 +5208,7 @@
  },
  {
   "name": "sections: Auto-arrange leaves the pieces of a folded section behind (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "f.section.members.forEach((q) => { if (P[q]) P[q] = { x: P[q].x + mx, y: P[q].y + my }; });",
   "replace": "",
   "suite": "board-canvas",
@@ -5235,7 +5235,7 @@
  },
  {
   "name": "sections: Auto-arrange in a section moves the whole board (0.30.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "if (this._secViewOn()) { this._secViewReset(); return this._placeSoon(() => { this._place(); ",
   "replace": "if (this._secViewOn()) { this._secViewReset(); this._layout(label).nodes = {}; return this._placeSoon(() => { this._place(); ",
   "suite": "board-canvas",
@@ -5244,7 +5244,7 @@
  },
  {
   "name": "sandbox: a branch that waited hands its end back at once (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "const NEST_TURNS = 3;",
   "replace": "const NEST_TURNS = 0;",
   "suite": "sandbox",
@@ -5252,7 +5252,7 @@
  },
  {
   "name": "sandbox: a branch costs its turns even when it didn't wait (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "if ((run.parks || 0) !== p && !run.cancelled) for",
   "replace": "if (!run.cancelled) for",
   "suite": "sandbox",
@@ -5260,7 +5260,7 @@
  },
  {
   "name": "sandbox: a queued run starts as the one before ends (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
   "find": "this._later(() => { if (!this.halted) this._start(it, v, c, o); });",
   "replace": "this._start(it, v, c, o);",
   "suite": "sandbox",
@@ -5268,7 +5268,7 @@
  },
  {
   "name": "sandbox: a change an MQTT-started run makes waits for the message's handing out (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "      // an MQTT message isn't a change being handed out: a change a run it started makes is handed out at once, as\n      // for an event (#128, found by the differential test)\n      this.evOut = (this.evOut || 0) + 1;",
   "replace": "      this.evOut = (this.evOut || 0);",
   "suite": "sandbox",
@@ -5276,7 +5276,7 @@
  },
  {
   "name": "sandbox: a parallel step's branches hand back as a sequence's do (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "const PAR_TURNS = 2;",
   "replace": "const PAR_TURNS = 0;",
   "suite": "diff",
@@ -5284,7 +5284,7 @@
  },
  {
   "name": "sandbox: an MQTT publish waits one turn (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "const PUB_TURNS = 4;",
   "replace": "const PUB_TURNS = 1;",
   "suite": "diff",
@@ -5342,7 +5342,7 @@
  },
  {
   "name": "function editor: a layout step forgets the panel (0.31.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/undo.js",
   "find": "        if (v.panel) L.panel = v.panel; else delete L.panel;\n",
   "replace": "",
   "suite": "board-edit",
@@ -5641,7 +5641,7 @@
  },
  {
   "name": "undo: a check that throws taken as unchanged (0.36.2, D15)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/undo.js",
   "find": "          try { ok = await st.check(dir); } catch (e) { ok = false; why = e; }",
   "replace": "          try { ok = await st.check(dir); } catch (e) { ok = true; }",
   "suite": "board-undo",
@@ -5717,7 +5717,7 @@
  },
  {
   "name": "checks: doesn't run about something not there passes (0.36.4, D08)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "    if (!eng.items.has(x.id)) gap('missing', { id: x.id });\n    else if",
   "replace": "    if (false) gap('missing', { id: x.id });\n    else if",
   "suite": "sandbox",
@@ -5725,7 +5725,7 @@
  },
  {
   "name": "checks: an unfollowed trigger ignored (0.36.4, D25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "    else if (eng.unfollowed && eng.unfollowed.has(x.id)) gap('trigger', { id: x.id });",
   "replace": "",
   "suite": "sandbox",
@@ -5733,7 +5733,7 @@
  },
  {
   "name": "checks: a template that read the real house ignored (0.36.4, D25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });",
   "replace": "",
   "suite": "sandbox",
@@ -5741,7 +5741,7 @@
  },
  {
   "name": "checks: an unknown device action ignored (0.36.4, D25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "ents: ['device:' + a.device_id], unknown: true, gap: 'action' });",
   "replace": "ents: ['device:' + a.device_id], unknown: true });",
   "suite": "sandbox",
@@ -5749,7 +5749,7 @@
  },
  {
   "name": "checks: captured empty attributes filled from now (0.36.4, D10)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "{ state: v.state, attributes: v.attributes || {}, last_changed: when, last_updated: when }",
   "replace": "{ state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : (o.states[k] || {}).attributes || {}, last_changed: when, last_updated: when }",
   "suite": "sandbox",
@@ -5757,7 +5757,7 @@
  },
  {
   "name": "checks: a check cut to the limits replayed as whole (0.36.4, D23)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "  if (c.cut && c.cut.filter((k) => k !== 'unknown').length) gap('cut', { what: c.cut.filter((k) => k !== 'unknown').join(', ') });",
   "replace": "",
   "suite": "sandbox",
@@ -5765,7 +5765,7 @@
  },
  {
   "name": "sandbox: raw blocks rewritten (0.36.4, D17)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
   "find": "    if (ch === '%' && /^[-+]?\\s*raw\\s*[-+]?$/.test(raw.slice(next + 2, end))) {",
   "replace": "    if (false) {",
   "suite": "sandbox",
@@ -5791,7 +5791,7 @@
  },
  {
   "name": "uses: a read that missed something taken as complete (0.36.4, B08)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed && !srcUnread.length;",
   "replace": "      looked.complete = true;",
   "suite": "board-health",
@@ -5800,7 +5800,7 @@
  },
  {
   "name": "uses: the whole home read from a version tab (0.36.4, D27)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "(o.cfg ? o.cfg(e) : this._liveConfig(e))",
   "replace": "(o.cfg ? o.cfg(e) : this._fetchConfig(e))",
   "suite": "board-health",
@@ -5849,7 +5849,7 @@
  },
  {
   "name": "checks: an automation's run keeps variables its replay ignores (0.36.5, D09)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "Object.keys(x.vars).length && !x.id.startsWith('automation.') ? { vars: plain(x.vars) } : {});",
   "replace": "Object.keys(x.vars).length ? { vars: plain(x.vars) } : {});",
   "suite": "sandbox",
@@ -5938,7 +5938,7 @@
  },
  {
   "name": "uses: Node-RED's unread flows ignored (0.36.6, D30)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "&& !dashMissed && !nrMissed && !srcUnread.length;",
   "replace": "&& !dashMissed && !srcUnread.length;",
   "suite": "board-functions",
@@ -6038,7 +6038,7 @@
  },
  {
   "name": "board: an old Node-RED read counted as complete without its own integration (0.36.8, C05)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      const nrMissed = !nrFresh && (nrCompanion || (nrOn && !!(nr && nr.slug)));",
   "replace": "      const nrMissed = !nrFresh && nrCompanion;",
   "suite": "board-health",
@@ -6047,7 +6047,7 @@
  },
  {
   "name": "board: the whole home takes Node-RED's flows from whenever they were last read (0.36.8, C05)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      const nr = nrOn ? await this._nodered() : this._nrState(), groups",
   "replace": "      const nr = this._nrState(), groups",
   "suite": "board-health",
@@ -6247,7 +6247,7 @@
  },
  {
   "name": "board: items deleted before a label's delete failed are no undo step (0.36.11, J04)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "        kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome'",
   "replace": "        kept = this._recs.delete(rec) && null && this._keep(rec, { label, text: e && e.code === 'unknown_outcome'",
   "suite": "core-delete",
@@ -6392,7 +6392,7 @@
  },
  {
   "name": "pages: an address that names nothing left as it is (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/pages.js",
   "find": "        if (here) { if (!known && r.kind !== 'home') this._pagePush(this._page, true); return; }",
   "replace": "        if (here) return;",
   "suite": "board-home",
@@ -6480,7 +6480,7 @@
  },
  {
   "name": "pages: Cancel in a page's foot goes Home, not up one view (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/pages.js",
   "find": "      if (pg.parts.length) this._showPage({ page: pg.page, parts: pg.parts.slice(0, -1) }); else this._showPage({ page: 'home', parts: [] });",
   "replace": "      this._showPage({ page: 'home', parts: [] });",
   "suite": "board-shell",
@@ -6698,7 +6698,7 @@
  },
  {
   "name": "pages: with no functions, Back from the import's page leaves it showing (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/pages.js",
   "find": "        if (!this._data.functions.length && !known) { if (this._page) this._leavePage(); else if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }",
   "replace": "        if (!this._data.functions.length && !known) { if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }",
   "suite": "board-import",
@@ -6752,7 +6752,7 @@
  },
  {
   "name": "pages: work done on a page over a function lands on Home (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/pages.js",
   "find": "      if (under) { this._pageToBoard(); await this._open(cur, true); return; }\n",
   "replace": "",
   "suite": "board-studio",
@@ -7095,7 +7095,7 @@
  },
  {
   "name": "outline: the wheel over the list zooms the board (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "    _onWheel(e) {\n      if (e.target.closest('.outline')) return;\n",
   "replace": "    _onWheel(e) {\n",
   "suite": "board-panel",
@@ -7104,7 +7104,7 @@
  },
  {
   "name": "outline: a drag over the list pans the board (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "      // the list is no canvas: nothing in it pans, drags or draws an arrow\n      if (e.target.closest('.outline')) return;\n",
   "replace": "",
   "suite": "board-panel",
@@ -7122,7 +7122,7 @@
  },
  {
   "name": "outline: the row of the box selected isn't marked (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "      this._drawEdges();\n      this._olMark();\n      this._renderNodebar();",
   "replace": "      this._drawEdges();\n      this._renderNodebar();",
   "suite": "board-panel",
@@ -7194,7 +7194,7 @@
  },
  {
   "name": "outline: the switch shows on a page (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "      this._$.viewsw.hidden = !!pt || !l;\n",
   "replace": "      this._$.viewsw.hidden = !l;\n",
   "suite": "board-panel",
@@ -7230,7 +7230,7 @@
  },
  {
   "name": "outline: the rows wait for the board to be drawn again (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "      // (0.37.0) the list's rows say what the boxes say, in the same pass\n      this._olStates();\n",
   "replace": "",
   "suite": "board-panel",
@@ -8082,7 +8082,7 @@
  },
  {
   "name": "panel: a box selected opens no panel (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "        if (!d.moved) { this._select(d.n.key); this._inspFollow(true); }\n",
   "replace": "        if (!d.moved) { this._select(d.n.key); }\n",
   "suite": "board-panel",
@@ -8163,7 +8163,7 @@
  },
  {
   "name": "panel: Tab from the selected box doesn't reach its actions (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "if (e.key === 'Tab' && !e.shiftKey && k === this._sel && this._inspFocus()) { e.preventDefault(); return true; }",
   "replace": "",
   "suite": "board-panel",
@@ -8190,7 +8190,7 @@
  },
  {
   "name": "panel: Escape closes the panel and keeps the box selected (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "        else if (this._sel && this._inspOn()) { this._select(null); this._inspShow(); }\n",
   "replace": "",
   "suite": "board-a11y",
@@ -8450,7 +8450,7 @@
  },
  {
   "name": "sheet: on the board the box picked is left under it (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "const v = this._view, W = this._openWidth(), H = this._openHeight();",
   "replace": "const v = this._view, W = this._openWidth(), H = this._$.vp.clientHeight;",
   "suite": "board-panel",
@@ -8637,7 +8637,7 @@
  },
  {
   "name": "off the page: a layout isn't kept (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "const r = this._lays.get(key) || this._lays.set(key, layRun(c.job));",
   "replace": "const r = layRun(c.job);",
   "suite": "board-canvas",
@@ -8646,7 +8646,7 @@
  },
  {
   "name": "off the page: routes aren't kept (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "if (!kept) kept = this._ways.set(jk, routeRun(job));",
   "replace": "if (!kept) kept = routeRun(job);",
   "suite": "board-canvas",
@@ -8655,7 +8655,7 @@
  },
  {
   "name": "off the page: a usual function goes to the worker (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "_layIsBig(job) { return this._offMode === 'always' || layBig(job); }",
   "replace": "_layIsBig(job) { return !!job; }",
   "suite": "board-canvas",
@@ -8673,7 +8673,7 @@
  },
  {
   "name": "off the page: big routes are worked out on the page (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "        if (!kept && this._routeIsBig(job) && this._offOn()) {\n",
   "replace": "        if (false) {\n",
   "suite": "board-canvas",
@@ -8682,7 +8682,7 @@
  },
  {
   "name": "off the page: arrows waiting for routes aren't dimmed (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "      this._routeWant = key;\n      this._$.edges.classList.add('stale');",
   "replace": "      this._routeWant = key;",
   "suite": "board-canvas",
@@ -8691,7 +8691,7 @@
  },
  {
   "name": "off the page: arrows stay dimmed (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "        this._$.edges.classList.remove('stale');\n",
   "replace": "",
   "suite": "board-canvas",
@@ -8700,7 +8700,7 @@
  },
  {
   "name": "off the page: an older answer is drawn (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "        if (this._routeWant !== key) return;\n        this._routeWant = null;",
   "replace": "        this._routeWant = null;",
   "suite": "board-canvas",
@@ -8718,7 +8718,7 @@
  },
  {
   "name": "off the page: Auto-arrange lays a big function out on the page (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "      const m = this._model, w = this._layWarm();\n      if (!w) return then();",
   "replace": "      const m = this._model, w = null;\n      if (!w) return then();",
   "suite": "board-canvas",
@@ -8727,7 +8727,7 @@
  },
  {
   "name": "off the page: a worker that failed is asked again (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/layout.js",
   "find": "_offOn() { return !this._off.broken && this._offMode !== 'never'; }",
   "replace": "_offOn() { return this._offMode !== 'never'; }",
   "suite": "board-canvas",
@@ -8760,7 +8760,7 @@
  },
  {
   "name": "off the page: the last function's routes are kept while a new one's are on their way (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "          if (this._orthoFor !== m.label) { this._ortho = null; this._$.edges.innerHTML = ''; }\n",
   "replace": "",
   "suite": "board-canvas",
@@ -9392,7 +9392,7 @@
  },
  {
   "name": "off: the header's count isn't kept in step (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "      this._renderOff(s);\n      if (!s || (!s.n",
   "replace": "      if (!s || (!s.n",
   "suite": "board-home",
@@ -9401,7 +9401,7 @@
  },
  {
   "name": "off: the header counts the automations still on (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "const off = known.filter((id) => !this._onOff(id)), na =",
   "replace": "const off = known.filter((id) => this._onOff(id)), na =",
   "suite": "board-home",
@@ -9410,7 +9410,7 @@
  },
  {
   "name": "off: the list of which are off has no heading (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "data: { k: id } }))), T('off_menu'));",
   "replace": "data: { k: id } }))));",
   "suite": "board-home",
@@ -9446,7 +9446,7 @@
  },
  {
   "name": "off: a version tab says how many are off (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "      const p = this._ver ? null : this._pauseState();\n      if (!p) return null;\n      // (0.37.2, N46) one unavailable",
   "replace": "      const p = this._pauseState();\n      if (!p) return null;\n      // (0.37.2, N46) one unavailable",
   "suite": "board-home",
@@ -9664,7 +9664,7 @@
  },
  {
   "name": "Edit: Enter on an automation opens Home Assistant's editor (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "if (n.kind !== 'nodered' && n.kind !== 'tool' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
   "replace": "if (n.kind === 'nodered' && n.kind !== 'tool' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
   "suite": "board-panel",
@@ -9707,7 +9707,7 @@
  },
  {
   "name": "mqtt options: the sandbox reads only a flat topic (0.37.0)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "      const t = trigFlat(t0);",
   "replace": "      const t = t0;",
   "suite": "sandbox",
@@ -9976,7 +9976,7 @@
  },
  {
   "name": "rest: a double-click on a helper opens Home Assistant's dialog (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "if (n.kind !== 'nodered' && n.kind !== 'tool' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
   "replace": "if ((n.domain === 'automation' || n.domain === 'script') && n.kind !== 'nodered' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
   "suite": "board-edit",
@@ -10240,7 +10240,7 @@
  },
  {
   "name": "pause: partly on is called Pause (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "s.state === 'on' || (s.state === 'saved' && s.on > 0) ? 'pause' : 'menu'",
   "replace": "s.on > 0 ? 'pause' : 'menu'",
   "suite": "core-pause",
@@ -10284,7 +10284,7 @@
  },
  {
   "name": "board: a config read as none before its state is kept a minute (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
   "find": "{ (this._noState || (this._noState = new Set())).add(entityId); return null; }",
   "replace": "{ return null; }",
   "suite": "board-edit",
@@ -11130,7 +11130,7 @@
  },
  {
   "name": "uses: helpers the integration couldn't look into don't make the read incomplete (0.37.1, N51)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "&& !dashMissed && !nrMissed && !srcUnread.length;",
   "replace": "&& !dashMissed && !nrMissed;",
   "suite": "board-health",
@@ -11320,7 +11320,7 @@
  },
  {
   "name": "checks: a value too long is cut without a mark (0.37.2, N13)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "const sem = (v, n) => { const t = String(v == null ? '' : v); if (t.length > n) cut.add('value'); return t.slice(0, n); };",
   "replace": "const sem = (v, n) => String(v == null ? '' : v).slice(0, n);",
   "suite": "sandbox",
@@ -11328,7 +11328,7 @@
  },
  {
   "name": "checks: a step it doesn't know is dropped without a mark (0.37.2, N14)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "  const unknown = () => { cut.add('unknown'); return null; };",
   "replace": "  const unknown = () => null;",
   "suite": "sandbox",
@@ -11336,7 +11336,7 @@
  },
  {
   "name": "checks: a check missing a part it doesn't know can pass (0.37.2, N14)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "  if (c.cut && c.cut.includes('unknown')) gap('unknown');\n",
   "replace": "",
   "suite": "sandbox",
@@ -11344,7 +11344,7 @@
  },
  {
   "name": "checks: a state never captured is read from the home now (0.37.2, N23)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "  if (unc.length) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });\n  // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)\n  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort() };",
   "replace": "  if (false) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });\n  // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)\n  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [] };",
   "suite": "sandbox",
@@ -11352,7 +11352,7 @@
  },
  {
   "name": "checks: a state the check set is said to be uncaptured (0.37.2, N23)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep]))].sort();",
   "replace": "  const unc = [...new Set([...uncaptured].concat([...condFirst], [...prevDep]))].sort();",
   "suite": "sandbox",
@@ -11360,7 +11360,7 @@
  },
  {
   "name": "checks: a whole state is merged (0.37.2, N11)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "null, true, null, whole ? { whole: true } : null); r(); }); });",
   "replace": "null, true, null, null); r(); }); });",
   "suite": "sandbox",
@@ -11368,7 +11368,7 @@
  },
  {
   "name": "history: the first row is the start whatever its time (0.37.2, N10)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "  const at0 = (x) => x.t <= o.from + 1;",
   "replace": "  const at0 = () => true;",
   "suite": "sandbox",
@@ -11376,7 +11376,7 @@
  },
  {
   "name": "history: what isn't recorded compares as the same (0.37.2, N12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "    if (none(id)) { out.push({ id, kind: 'state', real, here: [], same: null, recorded: false, first: null }); return; }\n",
   "replace": "",
   "suite": "sandbox",
@@ -11384,7 +11384,7 @@
  },
  {
   "name": "history: a cut replay is compared over the whole period (0.37.2, N12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "  const until = cut ? changes[max - 1].t : o.to;",
   "replace": "  const until = o.to;",
   "suite": "sandbox",
@@ -11443,7 +11443,7 @@
  },
  {
   "name": "0.37.2 N23: a run's reads off the board aren't kept",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "    if (s) this.reads.add(id);\n",
   "replace": "",
   "suite": "board-sandbox",
@@ -11485,7 +11485,7 @@
  },
  {
   "name": "off: the header counts an unavailable automation as off (0.37.2, N46)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "known = ids.filter((id) => this._onOff(id) != null);\n",
   "replace": "known = ids;\n",
   "suite": "board-history",
@@ -11494,7 +11494,7 @@
  },
  {
   "name": "off: Pause takes in an unavailable automation (0.37.2, N46)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "ids: Object.keys(now).filter((k) => now[k] != null), ref, label",
   "replace": "ids: Object.keys(now), ref, label",
   "suite": "board-history",
@@ -11715,7 +11715,7 @@
  },
  {
   "name": "home: as saved doesn't say what is new since (0.37.3, N04)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "T('off_as_saved') + (s.added ? P('off_as_saved_new', s.added) : '')",
   "replace": "T('off_as_saved')",
   "suite": "board-history",
@@ -11812,7 +11812,7 @@
  },
  {
   "name": "checks: a condition's read made before the check set it counts as the check's (0.37.1, a review: R10)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep]))].sort();",
   "replace": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...prevDep]))].sort();",
   "suite": "sandbox",
@@ -11962,7 +11962,7 @@
  },
  {
   "name": "delete: Redo deletes whatever has the entity id now (0.37.1, a third review: 01)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "        redo: () => this._redoDelete(done, !!this._confirmStep),",
   "replace": "        redo: async () => { const again = await this._howDelete(p.id); if (again.can && again.how === 'config') await this._w.deleteConfig(again.dom, again.cid); },",
   "suite": "core-delete",
@@ -11980,7 +11980,7 @@
  },
  {
   "name": "delete: an Undo that put nothing back says Undone (0.37.1, a third review: 11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      if (left.length) throw Object.assign(new Error(T('del_undo_left',",
   "replace": "      if (false) throw Object.assign(new Error(T('del_undo_left',",
   "suite": "core-delete",
@@ -11989,7 +11989,7 @@
  },
  {
   "name": "history: an Undo whose check was pending pops a step added meanwhile (0.37.1, a third review: 12)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/undo.js",
   "find": "        if (!current()) { this._toast(T('undo_moved_on', { text: st.text })); return; }\n",
   "replace": "",
   "suite": "board-sandbox",
@@ -12025,7 +12025,7 @@
  },
  {
   "name": "uses: what is turned off in the registry isn't read (0.37.1, a third review: 16)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      const dormant = o.cfg ? [] :",
   "replace": "      const dormant = [] ||",
   "suite": "core-delete",
@@ -12190,7 +12190,7 @@
  },
  {
   "name": "checks: an outcome that hangs on a state not captured passes (0.37.1, a third review: 25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "  if (first.touched.length && !first.gaps.some((g) => g.why === 'uncaptured')) {",
   "replace": "  if (false) {",
   "suite": "sandbox",
@@ -12198,7 +12198,7 @@
  },
  {
   "name": "checks: a time no date can hold throws (0.37.1, a third review: 32)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "  if (!Number.isFinite(new Date(c.at).getTime())) return {",
   "replace": "  if (false) return {",
   "suite": "sandbox",
@@ -12206,7 +12206,7 @@
  },
  {
   "name": "replay: a late first row is taken as the start, its run lost (0.37.1, a third review: 26)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "    walk(id, (x) => { const lt = x.attributes.last_triggered; if (lt && lt !== last) {",
   "replace": "    walk(id, (x, i) => { const lt = x.attributes.last_triggered; if (i === 0) { last = lt; return; } if (lt && lt !== last) {",
   "suite": "sandbox",
@@ -12214,7 +12214,7 @@
  },
  {
   "name": "replay: agreeing on what was recorded only from later on is 'the same' (0.37.1, a third review: 26)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "  const part = (id, x) => (h.known && h.known[id] === 'late' && x.same ? Object.assign(x, { same: null, recorded: 'partly' }) : x);",
   "replace": "  const part = (id, x) => x;",
   "suite": "sandbox",
@@ -12222,7 +12222,7 @@
  },
  {
   "name": "replay: an output with no rows starts as it is today (0.37.1, a third review: 27)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "(ins.has(id) || outs.has(id))",
   "replace": "ins.has(id)",
   "suite": "sandbox",
@@ -12280,7 +12280,7 @@
  },
  {
   "name": "undo: Undo anyway does whatever step is on top (0.37.1, a fourth review: 12)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/undo.js",
   "find": "      if (anyway && (st !== anyway.st || (this._histGen || 0) !== anyway.gen)) { this._toast(T('undo_moved_on', { text: anyway.st.text })); return; }",
   "replace": "      if (false) { this._toast(T('undo_moved_on', { text: anyway.st.text })); return; }",
   "suite": "board-undo",
@@ -12289,7 +12289,7 @@
  },
  {
   "name": "undo: a step that gave way offers Undo anyway (0.37.1, a fourth review: 12)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/undo.js",
   "find": "          if (!ok && !current()) { this._toast(T('undo_moved_on', { text: st.text })); return; }",
   "replace": "",
   "suite": "board-undo",
@@ -12298,7 +12298,7 @@
  },
  {
   "name": "undo: Undo anyway checks again and does nothing (0.37.1, a fourth review: 12)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/undo.js",
   "find": "fn: () => this._step(from, to, dir, { st, gen }) }",
   "replace": "fn: () => this._step(from, to, dir) }",
   "suite": "board-undo",
@@ -12387,7 +12387,7 @@
  },
  {
   "name": "checks: a trigger's previous value on a state not captured is the check's (0.37.1, a fourth review: 25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }",
   "replace": "    if (!first.has(id)) { first.add(id); if (false) prevDep.add(id); }",
   "suite": "sandbox",
@@ -12395,7 +12395,7 @@
  },
  {
   "name": "checks: a captured state's previous value counts as the home's (0.37.1, a fourth review: 25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }",
   "replace": "    if (!first.has(id)) { first.add(id); if (listened(id)) prevDep.add(id); }",
   "suite": "sandbox",
@@ -12403,7 +12403,7 @@
  },
  {
   "name": "checks: a state nothing listens to counts as decided by its previous value (0.37.1, a fourth review: 25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "  const listened = (id) => [...eng.items.values()].some(",
   "replace": "  const listened = (id) => true || [...eng.items.values()].some(",
   "suite": "sandbox",
@@ -12411,7 +12411,7 @@
  },
  {
   "name": "replay: a change in the first second taken for the start (0.37.1, a fourth review: 26)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "  const at0 = (x) => x.t <= o.from + 1;",
   "replace": "  const at0 = (x) => x.t <= o.from + 1000;",
   "suite": "sandbox",
@@ -12419,7 +12419,7 @@
  },
  {
   "name": "replay: a run in the first second taken for the one before (0.37.1, a fourth review: 26)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "    walk(id, (x) => { const lt = x.attributes.last_triggered; if (lt && lt !== last) {",
   "replace": "    walk(id, (x, i) => { const lt = x.attributes.last_triggered; if (i === 0 && x.t <= o.from + 1000) { last = lt; return; } if (lt && lt !== last) {",
   "suite": "sandbox",
@@ -12476,7 +12476,7 @@
  },
  {
   "name": "uses: no automation is marked as turned off in the registry (0.37.1b2)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], dormant: i >= nLive }));",
   "replace": "refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], dormant: false }));",
   "suite": "board-health",
@@ -12521,7 +12521,7 @@
  },
  {
   "name": "board: Home health counts the live automations again after reading their configs (0.37.1b3)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "dormant: i >= nLive }));",
   "replace": "dormant: i >= this._logicIds().length }));",
   "suite": "board-health",
@@ -12706,7 +12706,7 @@
  },
  {
   "name": "sandbox: set_datetime pads a short time with ':00' (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
   "find": "      if (d.date != null && d.time != null) return [`${d.date} ${hms(d.time) || d.time}`, {}];",
   "replace": "      if (d.date != null && d.time != null) return [`${d.date} ${parseHMS(d.time) ? String(d.time).padEnd(8, ':00').slice(0, 8) : d.time}`, {}];",
   "suite": "sandbox",
@@ -12756,7 +12756,7 @@
  },
  {
   "name": "uses: what has no registry entry isn't asked what it reads (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "\n          .concat(Object.keys(this._hass.states).filter((id) => !this._entMap.has(id) && !/^(automation|script|scene)\\./.test(id)));",
   "replace": ";",
   "suite": "board-health",
@@ -12819,7 +12819,7 @@
  },
  {
   "name": "toggle: an automation turned off from its box is no undo step (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "          const kept = this._keep(rec, { label, text: on ? T('toggle_step_on', { name: n.name }) : T('toggle_step_off', { name: n.name }) });",
   "replace": "          const kept = false;",
   "suite": "board-undo",
@@ -12873,7 +12873,7 @@
  },
  {
   "name": "frames: a folded section deleted leaves its boxes hidden (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/frames.js",
   "find": "      if (sec) this._render(); else this._renderFrames();",
   "replace": "      this._renderFrames();",
   "suite": "board-canvas",
@@ -12954,7 +12954,7 @@
  },
  {
   "name": "board: a function deleted without taking its label off what has it (0.37.1b6)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      try { await rec.registry('label', 'delete', { label_id: label }, { strip: true, ours }); } catch (e) {",
   "replace": "      try { await rec.registry('label', 'delete', { label_id: label }, { ours }); } catch (e) {",
   "suite": "board-functions",
@@ -12963,7 +12963,7 @@
  },
  {
   "name": "board: Redo of an import leaves the function off the list (0.37.1b6)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/groups.js",
   "find": "            onRedo: async () => { put(); if (!this._data.ui.current) this._data.ui.current = rec.idOf(lid); await this._loadRegistries(); },",
   "replace": "            onRedo: async () => { if (!this._data.ui.current) this._data.ui.current = rec.idOf(lid); await this._loadRegistries(); },",
   "suite": "board-import",
@@ -12989,7 +12989,7 @@
  },
  {
   "name": "static: a piece labelled with no change set (0.37.1b6)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "            await this._label(n.key, label, false, false, rec);",
   "replace": "            await this._label(n.key, label, false, false);",
   "suite": "static",
@@ -13048,7 +13048,7 @@
  },
  {
   "name": "board: Redo of a function's delete doesn't look at its own data (0.37.2, R4)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      rec.note({ check: async (dir) => dir !== 'redo' || restored == null || ownNow() === restored, undo: async () => {}, redo: async () => {} });",
   "replace": "      rec.note({ check: async () => true, undo: async () => {}, redo: async () => {} });",
   "suite": "board-functions",
@@ -13066,7 +13066,7 @@
  },
  {
   "name": "board: items not all back taken as undone (0.37.2, R5)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { throw Object.assign(e, { carryOn: true }); } },",
   "replace": "            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { this._toast(errText(e)); } },",
   "suite": "core-delete",
@@ -13083,7 +13083,7 @@
  },
  {
   "name": "board: what Undo put back itself taken for new holders (0.37.2, R7)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      const ours = async () => items.filter((p) => p.isBack).map((p) => p.id);",
   "replace": "      const ours = async () => [];",
   "suite": "core-delete",
@@ -13125,7 +13125,7 @@
  },
  {
   "name": "board: Undo again takes a newer edit for what it put back (0.37.2, F1)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "          if (!boardBack) { put(); restored = ownNow(); boardBack = true; }",
   "replace": "          { put(); restored = ownNow(); boardBack = true; }",
   "suite": "core-delete",
@@ -13143,7 +13143,7 @@
  },
  {
   "name": "board: Redo clears the board's own data changed while it ran (0.37.2, F3)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "          if (restored != null && ownNow() !== restored) {",
   "replace": "          if (false) {",
   "suite": "board-functions",
@@ -14137,7 +14137,7 @@
  },
  {
   "name": "core: a deleted function's parking label stays (0.38.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "if (park) { try { await rec.registry('label', 'delete', { label_id: park }",
   "replace": "if (false) { try { await rec.registry('label', 'delete', { label_id: park }",
   "suite": "core-delete",
@@ -14629,7 +14629,7 @@
  },
  {
   "name": "undo delete: the ids made again aren't sent (0.38.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "if (n && n !== x) ids[x] = n;",
   "replace": "",
   "suite": "core-delete",
@@ -14647,7 +14647,7 @@
  },
  {
   "name": "undo delete: a made-again item's settings refused is said nowhere (0.38.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "undo: async () => { const said = await this._undoDelete(done); if (said && def.say) def.say(said); },",
   "replace": "undo: async () => { await this._undoDelete(done); },",
   "suite": "core-delete",
@@ -15297,7 +15297,7 @@
  },
  {
   "name": "rc4 D01: who the reference version means is kept from when it was read (0.38.0rc4)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "      if (ref && ref.snap) ref.on = snapOn(ref.snap, (k, it) => this._liveOf(k, it));",
   "replace": "      if (ref && ref.snap && !ref.on) ref.on = snapOn(ref.snap, (k, it) => this._liveOf(k, it));",
   "suite": "core-pause",
@@ -15499,7 +15499,7 @@
  },
  {
   "name": "rc7: the toolbar's Pause is no undo step (0.38.0rc7)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "      if (!op) return null;\n      const def = { label, text, check:",
   "replace": "      if (op) return null;\n      const def = { label, text, check:",
   "suite": "core-pause",
@@ -15508,7 +15508,7 @@
  },
  {
   "name": "rc7: the toolbar's Undo doesn't ask the engine first (0.38.0rc7)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "      return !r || (!r.changed.length && !r.paused_changed);",
   "replace": "      return true;",
   "suite": "core-pause",
@@ -15517,7 +15517,7 @@
  },
  {
   "name": "rc7: why a switch was refused isn't said (0.38.0rc7)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": ", sw.why || ''].filter(Boolean).join(' ');",
   "replace": "].filter(Boolean).join(' ');",
   "suite": "core-pause",
@@ -15614,7 +15614,7 @@
  },
  {
   "name": "rc8 R7-07: Resume doesn't say what is unavailable and still paused (0.38.0rc8)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "waiting.length ? T('on_waiting'",
   "replace": "false ? T('on_waiting'",
   "suite": "core-pause",
@@ -15671,7 +15671,7 @@
  },
  {
   "name": "rc9 R8-02: the board doesn't say who still holds what Undo left off (0.38.0rc9)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "held.length ? T('on_back_held'",
   "replace": "false ? T('on_back_held'",
   "suite": "core-pause",
@@ -15995,7 +15995,7 @@
  },
  {
   "name": "rc11 the button doesn't follow who holds the pause (0.38.0rc11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "s.back.length, s.state, s.by, s.ref",
   "replace": "s.back.length, s.state, s.ref",
   "suite": "core-pause",
@@ -16305,7 +16305,7 @@
  },
  {
   "name": "rc13 what Undo says of a part deletion is lost (0.38.0rc13)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "        kept = this._keep(rec, { label, text: e && e.code",
   "replace": "        const kept = this._keep(rec, { label, text: e && e.code",
   "suite": "core-delete",
@@ -16988,7 +16988,7 @@
  },
  {
   "name": "rc20 sandbox: states.light['kitchen'] read as the whole domain",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
   "find": "(m, d, idx) => (/^[a-z0-9_]+$/.test(lits[+idx].val) ? `fb_obj('${d}.${lits[+idx].val}')` : m));",
   "replace": "(m) => m);",
   "suite": "sandbox",
@@ -17108,7 +17108,7 @@
  },
  {
   "name": "rc21 sandbox: a day is 24 hours",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "    const t = localOn(p.y, p.mo, p.d + k, hms, tz), same = wall(t);",
   "replace": "    const t = (k === 0 ? localAt(from, hms, tz) : localAt(from + 86400000 * k, hms, tz)), same = wall(t);",
   "suite": "sandbox",
@@ -17116,7 +17116,7 @@
  },
  {
   "name": "rc21 sandbox: a dated helper is read by the browser's zone",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "          const ms = localOn(+m[1], +m[2], +m[3], A.has_time === false ? [0, 0, 0] : [+(m[4] || 0), +(m[5] || 0), +(m[6] || 0)], this.tz) + off;",
   "replace": "          const ms = Date.parse(String(s.state).replace(' ', 'T') + 'Z') + off;",
   "suite": "sandbox",
@@ -17124,7 +17124,7 @@
  },
  {
   "name": "rc21 sandbox: an idle timer finishes",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "    if (s === 'finish') { if (cur.state !== 'idle') await finish('timer.finished'); return; }",
   "replace": "    if (s === 'finish') { await finish('timer.finished'); return; }",
   "suite": "sandbox",
@@ -17132,7 +17132,7 @@
  },
  {
   "name": "rc21 sandbox: a number is read by its start",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "    const v = numWhole(raw);\n    if (v == null) return 'err';",
   "replace": "    const v = parseFloat(raw);\n    if (!isFinite(v)) return 'err';",
   "suite": "sandbox",
@@ -17189,7 +17189,7 @@
  },
  {
   "name": "rc23 sandbox: a repeated hour comes once",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "    const both = [t - 3600000, t, t + 3600000].filter((x) => wall(x) === same);",
   "replace": "    const both = [t];",
   "suite": "diff",
@@ -17197,7 +17197,7 @@
  },
  {
   "name": "rc23 sandbox: a timer started again goes by the duration it is set up with",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "      if (own) m.rem = m.run = own; else if (!m.rem) m.rem = m.run;",
   "replace": "      if (own) m.rem = m.run = own; else m.rem = m.conf;",
   "suite": "diff",
@@ -17205,7 +17205,7 @@
  },
  {
   "name": "rc23 sandbox: a refused timer change lets the run go on",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
   "find": "        if (no) throw new Error(no.text);\n        await this._timer(id, s, data, cid);",
   "replace": "        await this._timer(id, s, data, cid);",
   "suite": "diff",
@@ -17221,7 +17221,7 @@
  },
  {
   "name": "rc23 sandbox: a numeric trigger goes by the value before alone",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
   "find": "    if (m === 'err') return false;\n    if (m === false) { set.add(id); return false; }",
   "replace": "    if (m === 'err') { set.add(id); return false; }\n    if (m === false) { set.add(id); return false; }",
   "suite": "diff",
@@ -17255,7 +17255,7 @@
  },
  {
   "name": "rc24 sandbox: a timer changed past what it was started with is taken on every Home Assistant",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
   "find": "if (!haAtLeast(ha, '2026.12') && rem && left != null && run != null && left + by > run) return",
   "replace": "if (false && rem && left != null && run != null && left + by > run) return",
   "suite": "sandbox",
@@ -17328,7 +17328,7 @@
  },
  {
   "name": "rc25 a tap on a box's point starts an arrow",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "        else if (L.port) { this._endLink();",
   "replace": "        else if (false) { this._endLink();",
   "suite": "board-canvas",
@@ -17445,7 +17445,7 @@
  },
  {
   "name": "rc25 five: paused is said as so many off",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "      if (s.state === 'paused') {\n        const na",
   "replace": "      if (s.state === 'never') {\n        const na",
   "suite": "board-shell",
@@ -17454,7 +17454,7 @@
  },
  {
   "name": "rc25 five: one on by hand in a pause isn't said",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/onoff.js",
   "find": "s.on ? T('off_paused_on', { k: s.on, n: s.n }) : T('home_paused')",
   "replace": "T('home_paused')",
   "suite": "board-shell",
@@ -17559,7 +17559,7 @@
  },
  {
   "name": "sandbox: what an event starts begins at once (0.38.0rc25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "    if (this.round) { this.round.push(go); return; }\n    this.next.push(go);",
   "replace": "    if (this.round || !this.round) { go(); return; }\n    this.next.push(go);",
   "suite": "sandbox",
@@ -17567,7 +17567,7 @@
  },
  {
   "name": "sandbox: a turn's own work isn't waited for before it (0.38.0rc25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "await this.settle(1); await this._turns(this.next.splice(0), 1);",
   "replace": "await this._turns(this.next.splice(0), 1);",
   "suite": "sandbox",
@@ -17854,7 +17854,7 @@
  },
  {
   "name": "board: a drawer stays open with no function left (0.38.1)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "        if (this._dw.state) this._closeDrawer();\n",
   "replace": "",
   "suite": "core-delete",
@@ -17937,7 +17937,7 @@
  },
  {
   "name": "a config: an item put back while it was read isn't read again (after 0.38.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
   "find": "if (!this._hass.states[entityId]) return null;\n          cfg = await ask();",
   "replace": "if (!this._hass.states[entityId]) return null;\n          throw e;",
   "suite": "board-functions",
@@ -17979,7 +17979,7 @@
  },
  {
   "name": "a version's tab: still there under a page (0.38.1)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/pages.js",
   "find": "      this._verLeave(!!opt.fromRoute);\n",
   "replace": "",
   "suite": "board-versions",
@@ -18024,7 +18024,7 @@
  },
  {
   "name": "deleting: what is gone is set up in YAML (0.38.1)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "      if (!reg && (known || !st)) return",
   "replace": "      if (false) return",
   "suite": "core-delete",
@@ -18033,7 +18033,7 @@
  },
  {
   "name": "deleting: what couldn't be read is gone (0.38.1)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
   "find": "if (!isNotFound(e)) unread = e;",
   "replace": "",
   "suite": "core-delete",
@@ -18163,5 +18163,21 @@
   "replace": "",
   "suite": "backend",
   "expect": "test_the_watchdog_leaves_no_thread_behind"
+ },
+ {
+  "name": "parts: a method two parts have is taken from the later one, with no word of it",
+  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "find": "      if (seen.has(key)) throw new Error(`${Cls.name} method",
+  "replace": "      if (false) throw new Error(`${Cls.name} method",
+  "suite": "static",
+  "expect": "mixParts refuses duplicate method names across parts"
+ },
+ {
+  "name": "parts: a variable at the top of a file is used in another",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "let DESC = null;",
+  "replace": "",
+  "suite": "static",
+  "expect": "every name in capitals they use"
  }
 ]

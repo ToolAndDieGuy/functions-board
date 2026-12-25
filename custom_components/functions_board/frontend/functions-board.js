@@ -14,6 +14,17 @@
 import { VERSION, STR, T, setLang, morph } from './lib/index.js';
 import { FunctionsBoard } from './board-core.js';
 import { mixParts, traceParts } from './ui/mix.js';
+import { pagesPart } from './ui/pages.js';
+import { modelPart } from './ui/model.js';
+import { layoutPart } from './ui/layout.js';
+import { drawingPart } from './ui/drawing.js';
+import { framesPart } from './ui/frames.js';
+import { onoffPart } from './ui/onoff.js';
+import { viewPart } from './ui/view.js';
+import { itemsPart } from './ui/items.js';
+import { undoPart } from './ui/undo.js';
+import { removalPart } from './ui/removal.js';
+import { groupsPart } from './ui/groups.js';
 import { listPart } from './ui/list.js';
 import { functionsPart } from './ui/functions.js';
 import { managerPart } from './ui/manager.js';
@@ -50,6 +61,17 @@ if (loaded && !loaded.__fbLoader) {
   }
 } else {
   mixParts(FunctionsBoard, [
+    ['pages', pagesPart],
+    ['model', modelPart],
+    ['layout', layoutPart],
+    ['drawing', drawingPart],
+    ['frames', framesPart],
+    ['onoff', onoffPart],
+    ['view', viewPart],
+    ['items', itemsPart],
+    ['undo', undoPart],
+    ['removal', removalPart],
+    ['groups', groupsPart],
     ['list', listPart],
     ['functions', functionsPart],
     ['manager', managerPart],

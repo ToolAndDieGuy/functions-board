@@ -1,6 +1,6 @@
 import { EXACT_RE, SAFE_ID, cleanTest } from './constants.js';
 import { T } from './i18n.js';
-import { cleanCheck } from './sandbox.js';
+import { cleanCheck } from './sandbox/checks.js';
 import { AUTO_RECIPE_KINDS, cleanAutoRecipe, cleanNotify } from './builders.js';
 import { tplCleanSpec } from './tpl/blocks.js';
 import { TPL_KINDS } from './tpl/helper.js';

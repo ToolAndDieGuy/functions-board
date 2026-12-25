@@ -302,4 +302,42 @@ export const arrowsPart = {
       this._configChanged();
     },
 
+    // ---- what an arrow can be drawn between, and whose config it is in
+    // the config of the automation or script that holds an arrow, or why it can't be changed from here
+    async _ownerCfg(owner) {
+      const n = this._model && this._model.nodes.get(owner), dom = owner.split('.')[0], id = n && this._itemId(n);
+      if (!n) return { err: T('it_isn_t_on_the') };
+      if (!id) return { err: T('has_no_id_so_it', { name: n.name }) };
+      let cfg;
+      try { cfg = await this._api('GET', `config/${dom}/config/${encodeURIComponent(id)}`); }
+      catch (e) {
+        const nf = e && (e.status_code === 404 || /404|not.found/i.test(String(e.message || e.body || e.error || '')));
+        return { err: nf ? T('is_set_up_in_yaml', { name: n.name, dom }) : T('could_not_read_its_config', { e: errText(e) }), n };
+      }
+      if (cfg && cfg.use_blueprint) return { err: T('comes_from_a_blueprint_its', { name: n.name }), n };
+      return { cfg, id, dom, n, isScript: dom === 'script' };
+    },
+    _yamlWarn(dom) {
+      return this._data.ui.yamlOk ? '' : `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('saving_writes_s_yaml_the', { dom })}</span></div>`;
+    },
+    // drawing an arrow: pick the box to connect to
+    _canLink(n) {
+      if (!n || n.kind === 'tool') return false;
+      const k = n.key;
+      return /^(automation|script)\./.test(k) || /^(event|nact):/.test(k) || TGT_RE.test(k) || (!k.includes(':') && !!this._hass.states[k]);
+    },
+    // which way an arrow between two boxes can go, and what it can mean
+    _linkKinds(from, to) {
+      const logic = (k) => /^(automation|script)\./.test(k);
+      const ent = (k) => !k.includes(':') && !!this._hass.states[k];
+      if (to.startsWith('automation.') && (ent(from) || /^(event|nact):/.test(from)) && !logic(from)) return { owner: to, other: from, kinds: /^(event|nact):/.test(from) ? ['trigger'] : ['trigger', 'condition'] };
+      if (logic(from) && to.startsWith('script.')) return { owner: from, other: to, kinds: ['call'] };
+      if (logic(from) && (ent(to) || TGT_RE.test(to))) return { owner: from, other: to, kinds: ['action'] };
+      return null;
+    },
+    _linkKey(kind, isScript, cfg) {
+      if (isScript) return 'sequence';
+      const plural = { trigger: 'triggers', condition: 'conditions', action: 'actions', call: 'actions' }[kind], single = plural.slice(0, -1);
+      return cfg[plural] == null && cfg[single] != null ? single : plural;
+    },
 };

@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, dialog, dialogFoot, dialogOpen, errText, esc, helpBtn, NO_MONITOR, OUTCOME, P, parseLoose, scalar, shorten, T, TARGET_KEYS, TEST_WARN, TGT_RE, toList, TPL_RE, whyStopped, XW } from '../lib/index.js';
+import { btn, clock, clockShort, dialog, dialogFoot, dialogOpen, errText, esc, helpBtn, NO_MONITOR, OUTCOME, P, parseLoose, scalar, shorten, T, TARGET_KEYS, TEST_WARN, TGT_RE, toList, TPL_RE, whyStopped, XW, NOTIFY_EVENTS, toLoose, uid } from '../lib/index.js';
 
 export const toolsPart = {
     /* ======================================================================================================
@@ -718,4 +718,168 @@ export const toolsPart = {
       });
     },
 
+    // ---- making a test button or a monitor, and what a test can send
+    // Add: something new in this function, something already in Home Assistant, a template, a recipe
+    _addMenu(btn) {
+      this._menu(btn, [
+        { act: 'new-automation', icon: 'mdi:robot-outline', text: T('automation'), title: T('new_automation_in_this_function') },
+        { act: 'new-script', icon: 'mdi:script-text-outline', text: T('script'), title: T('new_script_in_this_function') },
+        { act: 'new-helper', icon: 'mdi:tune-variant', text: T('helper') + '…', title: T('new_helper_in_this_function') },
+        { act: 'tw-open', icon: 'mdi:code-braces-box', text: T('add_tpl_helper'), title: T('tw_menu_t') },
+        { sep: true },
+        { act: 'add-existing', icon: 'mdi:link-variant-plus', text: T('add_existing'), title: T('bring_automations_scripts_helpers_or') },
+        { act: 'recipes', icon: 'mdi:chef-hat', text: T('add_recipe'), title: T('rcp_t') },
+      ], T('add_menu_h'));
+    },
+    // states worth offering for a simulated change: what the function's triggers wait for first
+    _stateHints(n) {
+      const st = this._hass.states[n.key], A = (st && st.attributes) || {}, out = new Set();
+      (this._model ? this._model.edges : []).forEach((e) => { if (e.from === n.key) e.tfs.forEach((f) => (f.to || []).forEach((s) => out.add(s))); });
+      const by = { binary_sensor: ['on', 'off'], cover: ['open', 'closed', 'opening', 'closing'], lock: ['locked', 'unlocked', 'jammed'], valve: ['open', 'closed'],
+        light: ['on', 'off'], switch: ['on', 'off'], fan: ['on', 'off'], siren: ['on', 'off'], schedule: ['on', 'off'], person: ['home', 'not_home'],
+        device_tracker: ['home', 'not_home'], media_player: ['playing', 'paused', 'idle', 'off'], vacuum: ['cleaning', 'docked', 'returning', 'idle'],
+        alarm_control_panel: ['disarmed', 'armed_home', 'armed_away', 'armed_night', 'triggered'] };
+      (by[n.domain] || []).forEach((s) => out.add(s));
+      if (n.domain === 'climate') toList(A.hvac_modes).forEach((s) => out.add(s));
+      if (n.domain === 'select' || n.domain === 'input_select') toList(A.options).forEach((s) => out.add(s));
+      if (n.domain === 'input_boolean') ['on', 'off'].forEach((s) => out.add(s));
+      if (n.domain === 'timer') ['idle', 'active', 'paused'].forEach((s) => out.add(s));
+      if (n.domain === 'sun') ['above_horizon', 'below_horizon'].forEach((s) => out.add(s));
+      if (n.domain === 'input_number' || n.domain === 'number') [A.min, A.max].forEach((s) => { if (s != null) out.add(String(s)); });
+      if (st) out.add(st.state);
+      return [...out].filter((s) => s != null && s !== '').map(String).slice(0, 30);
+    },
+    // what a test starts from: the data the function's own triggers and actions use
+    _prefill(n, what) {
+      const m = this._model, k = n.key;
+      if (what === 'event' || what === 'mqtt') {
+        for (const e of (m ? m.edges : [])) {
+          if (e.from !== k || !e.trigs) continue;
+          for (const t of e.trigs) {
+            const node = t.t || {};
+            if (what === 'event' && node.event_data && typeof node.event_data === 'object') return JSON.parse(JSON.stringify(node.event_data));
+            if (what === 'mqtt' && node.payload != null) return String(node.payload);
+          }
+        }
+        return what === 'mqtt' ? '' : {};
+      }
+      for (const e of (m ? m.edges : [])) {
+        if (e.to !== k || !e.acts) continue;
+        const a = e.acts.find((x) => x && x.data && typeof x.data === 'object');
+        if (a) { const d = JSON.parse(JSON.stringify(a.data)); delete d.entity_id; return d; }
+      }
+      return { message: T('test_from_the_functions_board') };
+    },
+    // a notification button: the event a phone fires when it is pressed, as the function's own trigger waits for it
+    _buttonEvent(n) {
+      const id = n.key.slice(5);
+      for (const e of (this._model ? this._model.edges : [])) {
+        if (e.from !== n.key || !e.trigs) continue;
+        for (const t of e.trigs) { const et = t.t && t.t.event_type; if (typeof et === 'string' && NOTIFY_EVENTS[et]) return { event_type: et, event_data: { [NOTIFY_EVENTS[et]]: id } }; }
+      }
+      return { event_type: 'mobile_app_notification_action', event_data: { action: id } };
+    },
+    async _scriptFields(k) {
+      const cfg = await this._fetchConfig(k);
+      const f = cfg && cfg.fields && typeof cfg.fields === 'object' ? cfg.fields : {};
+      return Object.entries(f).map(([name, x]) => ({ name, type: 'selector', label: (x && x.name) || name, selector: (x && x.selector) || { text: {} },
+        value: x && x.default !== undefined ? x.default : undefined, required: !!(x && x.required),
+        hint: (x && (x.description || (x.example != null ? T('for_example', { stringify: typeof x.example === 'object' ? JSON.stringify(x.example) : x.example }) : ''))) || '' }));
+    },
+    // a kept test back into the fields it was made with
+    _valsOf(spec, t) {
+      if (t.kind === 'action') return Object.assign({}, t.data || {});
+      if (t.kind === 'state') return { state: t.state };
+      if (t.kind === 'event') return { event_data: t.event_data || {} };
+      if (t.kind === 'mqtt') return { payload: t.payload };
+      if (t.kind === 'notify') return { data: t.data || {} };
+      if (t.kind === 'run') return t.target.startsWith('automation.') ? { check: !t.skip_condition } : Object.assign({}, t.variables || {});
+      return {};
+    },
+    _fieldHTML(f, i, vals) {
+      const v = vals && f.name in vals ? vals[f.name] : f.value, id = 'tf' + i;
+      const lab = (inner) => `<label>${esc(f.label)}${inner}${f.hint ? `<span class="fh">${esc(f.hint)}</span>` : ''}</label>`;
+      if (f.type === 'bool') return `<label class="chk"><input type="checkbox" name="${id}" ${v ? 'checked' : ''}>${esc(f.label)}</label>`;
+      if (f.type === 'select') return lab(`<select name="${id}">${toList(f.options).map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`);
+      if (f.type === 'number') {
+        const at = (k, x) => (x != null && x !== '' ? ` ${k}="${esc(x)}"` : '');
+        return lab(`<input type="number" name="${id}" value="${esc(v == null ? '' : v)}"${at('min', f.min)}${at('max', f.max)}${f.step != null ? at('step', f.step) : ' step="any"'}>`);
+      }
+      if (f.type === 'date' || f.type === 'time') return lab(`<input type="${f.type}" name="${id}" value="${esc(v || '')}"${f.type === 'time' ? ' step="1"' : ''}>`);
+      if (f.type === 'object') return `<div class="selbox" data-f="${i}">${lab(`<textarea name="${id}" rows="4" spellcheck="false">${esc(toLoose(v))}</textarea>`)}</div>`;
+      if (f.type === 'selector') return `<div class="selbox" data-f="${i}">${lab(`<input name="${id}" value="${esc(v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v)}">`)}</div>`;
+      const opts = f.options && f.options.length ? `<datalist id="dl${i}">${f.options.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>` : '';
+      return lab(`<input name="${id}" value="${esc(v == null ? '' : v)}"${opts ? ` list="dl${i}"` : ''}>${opts}`);
+    },
+    // a test in a few words, for its button, its toast and the logbook
+    _describeTest(t) {
+      const who = this._boxName(t.target);
+      switch (t.kind) {
+        case 'action': {
+          const s = t.service.split('.')[1], v = t.data || {};
+          const verb = { turn_on: T('turn_on'), turn_off: T('turn_off'), toggle: T('toggle'), press: T('press_2'), increment: T('increment'), decrement: T('decrement'), reset: T('reset'),
+            set_value: T('set'), select_option: T('set'), set_datetime: T('set'), start: T('start'), finish: T('finish'), cancel: T('cancel'), pause: T('pause') }[s] || t.service;
+          const val = v.value != null ? ' to ' + v.value : v.option != null ? ' to ' + v.option : v.duration ? ' for ' + v.duration : (v.date || v.time) ? ' to ' + [v.date, v.time].filter(Boolean).join(' ') : '';
+          return verb + ' ' + who + val;
+        }
+        case 'state': return T('simulated', { who, state: t.state });
+        case 'event': return t.target.startsWith('nact:') ? T('press', { who }) : T('fire', { event_type: t.event_type });
+        case 'mqtt': return T('publish_to', { topic: t.topic });
+        case 'notify': return T('send_a_test_notification_with', { who });
+        case 'run': return T('run', { who, extra: t.skip_condition ? T('without_its_conditions') : '' });
+        default: return T('test_2');
+      }
+    },
+    // a notification's templates, filled in by Home Assistant, as sending it from an automation would
+    async _fillTemplates(v) {
+      if (typeof v === 'string') { if (!TPL_RE.test(v)) return v; const r = await this._renderOnce(v); return r == null ? v : typeof r === 'string' ? r : JSON.stringify(r); }
+      if (Array.isArray(v)) return Promise.all(v.map((x) => this._fillTemplates(x)));
+      if (v && typeof v === 'object') { const out = {}; for (const [k, x] of Object.entries(v)) out[k] = await this._fillTemplates(x); return out; }
+      return v;
+    },
+    _renderOnce(template) {
+      return new Promise((resolve) => {
+        let done = false, unsub = null;
+        const fin = (v) => { if (done) return; done = true; this._clock.cancel(to); resolve(v); this._ha.drop(unsub); };
+        unsub = this._haConn.subscribeMessage((msg) => fin(msg && !msg.error ? msg.result : null), { type: 'render_template', template, strict: false, report_errors: true, timeout: 3 }, { fallback: null }).then((u) => { if (!u) fin(null); return u; });
+        const to = this._clock.deadline(4000, () => fin(null));
+      });
+    },
+    // the open function's tool boxes, again from its layout (after adding, removing or undoing one)
+    _syncTools() {
+      const m = this._model;
+      if (!m) return;
+      [...m.nodes.keys()].filter((k) => k.startsWith('tool:')).forEach((k) => m.nodes.delete(k));
+      m.edges = m.edges.filter((e) => e.role !== 'tool');
+      this._toolNodes(m.label, m.nodes, m.edges);
+    },
+    _freeSpot(x, y, w, h) {
+      const boxes = this._model ? [...this._model.nodes.values()] : [];
+      const hit = (px, py) => boxes.some((o) => px < o.x + o.w + 16 && px + w + 16 > o.x && py < o.y + o.h + 12 && py + h + 12 > o.y);
+      let px = Math.round(x), py = Math.round(y);
+      for (let i = 0; i < 40 && hit(px, py); i++) py += h + 12;
+      return { x: px, y: py };
+    },
+    _addTool(tool, near, w, h, text) {
+      const label = this._model.label, L = this._layout(label), before = this._snap(label), c = this._center();
+      L.tools = (L.tools || []).concat([tool]);
+      const n = near && this._model.nodes.get(near);
+      L.nodes['tool:' + tool.id] = tool.type === 'inject'
+        ? this._freeSpot(n ? n.x - w - 70 : c.x - w / 2, n ? n.y : c.y, w, h)
+        : this._freeSpot(n ? n.x : c.x - w / 2, n ? n.y + n.h + 30 : c.y - h / 2, w, h);
+      this._save(); this._syncTools(); this._place(); this._render(); this._startMonitors();
+      this._layoutStep(label, before, text);
+      this._showBox('tool:' + tool.id);
+    },
+    _keepTest(test) { this._addTool({ id: uid(), type: 'inject', title: this._describeTest(test), test }, test.target, XW, 48, T('keep_a_test_on_the')); },
+    _saveTool(id, test) {
+      const label = this._model.label, L = this._layout(label), before = this._snap(label);
+      L.tools = (L.tools || []).map((t) => (t.id === id ? Object.assign({}, t, { test, title: this._describeTest(test) }) : t));
+      this._save(); this._syncTools(); this._place(); this._render();
+      this._layoutStep(label, before, T('change_a_test_button'));
+    },
+    _addMonitor(spec) {
+      this._addTool({ id: uid(), type: 'monitor', what: spec.what, topic: spec.topic, target: spec.target || null,
+        title: spec.title || (spec.what === 'mqtt' ? T('mqtt_2') : T('events')) + spec.topic }, spec.target, 280, 176, T('add_a_monitor'));
+    },
 };
