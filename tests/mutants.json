@@ -966,7 +966,7 @@
  },
  {
   "name": "sandbox: an entity shown only as its device gets a temporary box",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/flow.js",
   "find": "        if (reg && reg.device_id && vis.has('device:' + reg.device_id)) return 'device:' + reg.device_id;",
   "replace": "",
   "suite": "board-sandbox",
@@ -975,7 +975,7 @@
  },
  {
   "name": "sandbox: one arrow drawn twice",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/flow.js",
   "find": "          if (old) { if (via && !old.via.includes(via)) old.via.push(via); return; }",
   "replace": "",
   "suite": "board-sandbox",
@@ -993,7 +993,7 @@
  },
  {
   "name": "sandbox: no words over a stand-in box",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/flow.js",
   "find": "      if (f && f.at >= 0) {\n        const say = new Map();",
   "replace": "      if (false) {\n        const say = new Map();",
   "suite": "board-sandbox",
@@ -1002,7 +1002,7 @@
  },
  {
   "name": "sandbox: a call's words name only the first entity",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/flow.js",
   "find": "          if (old) { if (via && !old.via.includes(via)) old.via.push(via); return; }",
   "replace": "          if (old) return;",
   "suite": "board-sandbox",
@@ -1011,7 +1011,7 @@
  },
  {
   "name": "sandbox: a call's words leave out its settings",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/flow.js",
   "find": "return `${e.svc} → ${via.map(nm).join(', ')}${set.length ? ' (' + set.join(', ') + ')' : ''}`;",
   "replace": "return `${e.svc} → ${via.map(nm).join(', ')}`;",
   "suite": "board-sandbox",
@@ -1076,7 +1076,7 @@
  },
  {
   "name": "sandbox: a dismissed note is said again",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
   "find": "      const log = eng.log.filter((e) => !(e.pk && off.has(e.pk)));",
   "replace": "      const log = eng.log;",
   "suite": "board-problems",
@@ -1103,7 +1103,7 @@
  },
  {
   "name": "sandbox: words over a box don't hold the play",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/flow.js",
   "find": "words ? Math.min(5000, 1200 + 45 * words) : 0);",
   "replace": "0);",
   "suite": "board-sandbox",
@@ -1112,7 +1112,7 @@
  },
  {
   "name": "sandbox: words over a box only for the current step",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/flow.js",
   "find": "f.steps.slice(0, f.at + 1).forEach((st, i) => this._flowSays(st)",
   "replace": "f.steps.slice(f.at, f.at + 1).forEach((st, i) => this._flowSays(st)",
   "suite": "board-sandbox",
@@ -1241,7 +1241,7 @@
  },
  {
   "name": "sandbox: Set's values don't say why",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "((g.ins && g.ins.ents) || []).filter((x) => x.id === k && (x.attr || '') === (attr || ''))",
   "replace": "((g.ins && g.ins.ents) || []).filter((x) => false)",
   "suite": "board-sandbox",
@@ -1250,7 +1250,7 @@
  },
  {
   "name": "sandbox: no attribute choice",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "      sel.hidden = !attrs.length && !rest.length;",
   "replace": "      sel.hidden = true;",
   "suite": "board-sandbox",
@@ -1259,7 +1259,7 @@
  },
  {
   "name": "sandbox: typed minutes read as seconds",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "{ s: 1e3, m: 6e4, h: 36e5, d: 864e5, w: 6048e5 }",
   "replace": "{ s: 1e3, m: 6e3, h: 36e5, d: 864e5, w: 6048e5 }",
   "suite": "board-sandbox",
@@ -1380,7 +1380,7 @@
  },
  {
   "name": "sandbox: no sentence of what came of it",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "      if (g.rec.steps.length === step0 && step0 > 0 && g.lastAdv === g.rec.steps[step0 - 1]) act.step0 = step0 - 1;\n      act.sum = this._sbxSum(act);",
   "replace": "      if (g.rec.steps.length === step0 && step0 > 0 && g.lastAdv === g.rec.steps[step0 - 1]) act.step0 = step0 - 1;",
   "suite": "board-sandbox",
@@ -1398,7 +1398,7 @@
  },
  {
   "name": "sandbox: changed states not first",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
   "find": ".sort((a, b) => (changed(b) - changed(a)) || nm(a).localeCompare(nm(b)));",
   "replace": ".sort((a, b) => nm(a).localeCompare(nm(b)));",
   "suite": "board-sandbox",
@@ -1407,7 +1407,7 @@
  },
  {
   "name": "sandbox: the clock at speed moves a second a second",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "this._sbxStep({ op: 'advance', ms: 1000 * g.speed });",
   "replace": "this._sbxStep({ op: 'advance', ms: 1000 });",
   "suite": "board-sandbox",
@@ -1416,7 +1416,7 @@
  },
  {
   "name": "sandbox: a power cut cuts nothing",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "g.cut.set(id, eng.get(id).state); steps.push({ op: 'set', id, state: 'unavailable' });",
   "replace": "g.cut.set(id, eng.get(id).state);",
   "suite": "board-sandbox",
@@ -1425,7 +1425,7 @@
  },
  {
   "name": "sandbox: Pause here does nothing",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "const br = this._sbx.eng.breaks; if (br.has(k)) br.delete(k); else br.add(k);",
   "replace": "const br = this._sbx.eng.breaks; br.delete(k);",
   "suite": "board-sandbox",
@@ -1614,7 +1614,7 @@
  },
  {
   "name": "sandbox: coverage counts the automations outside",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
   "find": "      return sbxCoverage(engs, g.opts.items.filter((x) => !x.outside), (k, x) =>",
   "replace": "      return sbxCoverage(engs, g.opts.items, (k, x) =>",
   "suite": "board-sandbox",
@@ -1745,7 +1745,7 @@
  },
  {
   "name": "integrations: a button press fires the wrong event",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "        case 'sbx-nact': { const id = q('.sbnact') && q('.sbnact').value; if (!id) return; const [type, key] = this._sbxNotifyEvent(); this._sbxStep({ op: 'event', type, data: { [key]: id } }); break; }",
   "replace": "        case 'sbx-nact': { const id = q('.sbnact') && q('.sbnact').value; if (!id) return; const [, key] = this._sbxNotifyEvent(); this._sbxStep({ op: 'event', type: 'notification_pressed', data: { [key]: id } }); break; }",
   "suite": "board-sandbox",
@@ -2110,7 +2110,7 @@
  },
  {
   "name": "board: the choice picked on the Press row isn't pressed",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "          if (fs.length) { const o = JSON.parse(key); fs.forEach((f) => { o[f.dataset.f] = sbxNum(f.value); }); key = sbxPressKey(o); }",
   "replace": "          if (fs.length) { const o = JSON.parse(key); key = sbxPressKey(o); }",
   "suite": "e2e-sandbox",
@@ -2209,7 +2209,7 @@
  },
  {
   "name": "board: no Z-Wave row",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "      if (zwl.length) {",
   "replace": "      if (false) {",
   "suite": "board-sandbox",
@@ -2279,7 +2279,7 @@
  },
  {
   "name": "board: the sandbox's section headers are disabled while a run is busy",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
   "find": "d.querySelectorAll('.sbctl button:not([data-act=\"sbx-sec\"])')",
   "replace": "d.querySelectorAll('.sbctl button')",
   "suite": "board-sandbox",
@@ -2950,7 +2950,7 @@
  },
  {
   "name": "studio: an offset that can't be read moves the time anyway (0.18.2)",
-  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "file": "custom_components/functions_board/frontend/ui/wizard/answers.js",
   "find": "        if (sec === null) this._twDraw();\n",
   "replace": "        if (sec === null) this._twSet((s) => { s.offset = 0; });\n",
   "suite": "board-studio",
@@ -3208,7 +3208,7 @@
  },
  {
   "name": "wizard: How long ignores entity current state and leaves 'on' (0.19.2)",
-  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "file": "custom_components/functions_board/frontend/ui/wizard/answers.js",
   "find": "          if (tw.goal === 'since' && picked) s.state = this._twSinceDefault(picked);",
   "replace": "          if (false && tw.goal === 'since' && picked) s.state = this._twSinceDefault(picked);",
   "suite": "board-studio",
@@ -5062,7 +5062,7 @@
  },
  {
   "name": "Quick Tune: a pin's name not shown (0.29.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "parts.push({ v: wrap(this._tuneValHtml(e.t, e.x, { label: c.label, name: p.name || '', ctx }),",
   "replace": "parts.push({ v: wrap(this._tuneValHtml(e.t, e.x, { label: c.label, name: '', ctx }),",
   "suite": "board-edit",
@@ -5324,7 +5324,7 @@
  },
  {
   "name": "function editor: a linked control sets only its first place (0.31.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "      this._tuneLinkMembers(link).forEach(({ t, x }) => {",
   "replace": "      this._tuneLinkMembers(link).slice(0, 1).forEach(({ t, x }) => {",
   "suite": "board-edit",
@@ -5333,7 +5333,7 @@
  },
  {
   "name": "function editor: Apply leaves a preset's values out (0.31.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "        e.t.draft = tunePut(e.t.draft, e.t.base, e.x.f.path, tuneLike(kind, x.v, tuneGet(e.t.base, e.x.f.path)), e.x.f.dflt);\n",
   "replace": "",
   "suite": "board-edit",
@@ -5367,7 +5367,7 @@
  },
  {
   "name": "setting: only the first linked place reads the helper (0.32.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/setting.js",
   "find": "      this._tuneMkPlaces().forEach((p, i) => {",
   "replace": "      this._tuneMkPlaces().slice(0, 1).forEach((p, i) => {",
   "suite": "board-edit",
@@ -5376,7 +5376,7 @@
  },
  {
   "name": "setting: the helper isn't labelled with the function (0.32.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/setting.js",
   "find": "        await this._label(t, c.label, true, true, rec);\n",
   "replace": "",
   "suite": "board-edit",
@@ -5385,7 +5385,7 @@
  },
  {
   "name": "setting: a live change makes no Undo step (0.32.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/setting.js",
   "find": "      this._keep(rec, { label, text });\n      this._toast(T('set_live_done'",
   "replace": "      this._toast(T('set_live_done'",
   "suite": "board-edit",
@@ -5394,7 +5394,7 @@
  },
  {
   "name": "setting: Make it fixed again writes nothing back (0.32.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/setting.js",
   "find": "          cfgs.set(p.t.key, tuneSet(cfgs.get(p.t.key) || p.t.base, p.f.path, v));\n",
   "replace": "",
   "suite": "board-edit",
@@ -5403,7 +5403,7 @@
  },
  {
   "name": "docs: a help link to a heading that isn't there (0.33.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/setting.js",
   "find": "helpBtn('edit#make-this-a-setting', T('set_title'))",
   "replace": "helpBtn('edit#make-a-setting', T('set_title'))",
   "suite": "static",
@@ -6283,7 +6283,7 @@
  },
  {
   "name": "board: a setting's helper made with no step when its entity isn't found (0.36.11, J07)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/setting.js",
   "find": "      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }) });",
   "replace": "      if (eid) this._keep(rec, { label: c.label, text: T('set_step', { name }) });",
   "suite": "board-edit",
@@ -7575,7 +7575,7 @@
  },
  {
   "name": "sandbox: its rows lose the sandbox's own kind (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
   "find": "own = row.kind === e.kind ? '' : 'k-' + e.kind;",
   "replace": "own = '';",
   "suite": "board-sandbox",
@@ -7584,7 +7584,7 @@
  },
  {
   "name": "sandbox: the steps of what you did aren't numbered in their rows (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
   "find": "lead: fn ? `<i class=\"fsn\">${fn}</i>` : '', icon: ic,",
   "replace": "lead: '', icon: ic,",
   "suite": "board-sandbox",
@@ -7593,7 +7593,7 @@
  },
  {
   "name": "sandbox: the step bar's steps go nowhere (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/flow.js",
   "find": "if (at.id != null && at.id !== f.at) this._flowGo(at.id, true);",
   "replace": "if (at.id != null && at.id !== f.at) this._flowGo(f.at, true);",
   "suite": "board-sandbox",
@@ -8207,7 +8207,7 @@
  },
  {
   "name": "fn panel: the function's Tune has no tabs (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "        + this._inspFnBarHtml('tune')\n",
   "replace": "",
   "suite": "board-panel",
@@ -8805,7 +8805,7 @@
  },
  {
   "name": "phone: no Save as a check beside Undo (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
   "find": "          + (this._ver ? '' : `<button class=\"chip sbsave\"",
   "replace": "          + (true ? '' : `<button class=\"chip sbsave\"",
   "suite": "board-shell",
@@ -8978,7 +8978,7 @@
  },
  {
   "name": "tune rework: a step's menu has no Explain (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "r.tpls.forEach((x) => items.push({ act: 'tune-tpl', data: { k, p: pathKey(x.path) }, icon: 'mdi:code-braces',",
   "replace": "[].forEach((x) => items.push({ act: 'tune-tpl', data: { k, p: pathKey(x.path) }, icon: 'mdi:code-braces',",
   "suite": "board-edit",
@@ -9005,9 +9005,9 @@
  },
  {
   "name": "tune rework: a value added doesn't get the focus (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      if (i) i.focus();\n    },\n    // a value's control by itself",
-  "replace": "    },\n    // a value's control by itself",
+  "file": "custom_components/functions_board/frontend/ui/tune/setting.js",
+  "find": "      if (i) i.focus();\n    },\n",
+  "replace": "    },\n",
   "suite": "board-edit",
   "only": "0.37.0 Tune: sentences",
   "expect": "picked, the state is a control in its step"
@@ -9050,7 +9050,7 @@
  },
  {
   "name": "fn tune: a part set up in YAML listed with the other parts (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "&& !mine.has(t.key) && t.ro !== 'yaml').map(",
   "replace": "&& !mine.has(t.key)).map(",
   "suite": "board-edit",
@@ -9059,7 +9059,7 @@
  },
  {
   "name": "fn tune: no headings between what's pinned and the rest (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "(secs.length && restAll.length ? `<h3 class=\"tsup\">",
   "replace": "(false ? `<h3 class=\"tsup\">",
   "suite": "board-edit",
@@ -9068,7 +9068,7 @@
  },
  {
   "name": "fn tune: a part with pins listed again under the other parts (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "c.items.filter((t) => t.base && !mine.has(t.key) && ",
   "replace": "c.items.filter((t) => t.base && ",
   "suite": "board-edit",
@@ -9086,7 +9086,7 @@
  },
  {
   "name": "fn tune: every value of a part shown, not its main four (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "const TUNE_MAIN = 4;",
   "replace": "const TUNE_MAIN = 9;",
   "suite": "board-edit",
@@ -9095,7 +9095,7 @@
  },
  {
   "name": "fn tune: Arrange names a value by its YAML word (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "          const word = this._tuneSay(e.t, e.x);",
   "replace": "          const word = this._tuneLabel(e.t, e.x.f);",
   "suite": "board-edit",
@@ -9104,7 +9104,7 @@
  },
  {
   "name": "fn tune: Add values lists YAML words (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "title: esc(this._tuneSay(t, x)), sub: esc(x.set",
   "replace": "title: esc(this._tuneLabel(t, x.f)), sub: esc(x.set",
   "suite": "board-edit",
@@ -9131,7 +9131,7 @@
  },
  {
   "name": "tune rework: a step can't be switched off (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "if (r.toggle && !t.ro) items.push({ act: 'tune-on',",
   "replace": "if (r.toggle && t.ro) items.push({ act: 'tune-on',",
   "suite": "board-edit",
@@ -9529,7 +9529,7 @@
  },
  {
   "name": "Edit: the editor is handed the board's own step (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "if (el._fbGave !== give) { el._fbGave = give; el.value = copy(want); }",
   "replace": "if (el._fbGave !== give) { el._fbGave = give; el.value = want; }",
   "suite": "board-edit",
@@ -9538,7 +9538,7 @@
  },
  {
   "name": "Edit: an answer before a touch is an edit (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "      if (!t || t.ro || !box._fbTouched || stepSame(t.draft, at.path, items)) return;",
   "replace": "      if (!t || t.ro || stepSame(t.draft, at.path, items)) return;",
   "suite": "board-edit",
@@ -9547,7 +9547,7 @@
  },
  {
   "name": "Edit: a bare template written out is an edit in the panel (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "      if (!t || t.ro || !box._fbTouched || stepSame(t.draft, at.path, items)) return;",
   "replace": "      if (!t || t.ro || !box._fbTouched) return;",
   "suite": "board-edit",
@@ -9556,7 +9556,7 @@
  },
  {
   "name": "Edit: the editor isn't told its answer (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "el.value = items; this._tuneFoot();\n        return;",
   "replace": "this._tuneFoot();\n        return;",
   "suite": "board-edit",
@@ -9574,7 +9574,7 @@
  },
  {
   "name": "Edit: what Add made isn't opened (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "        this._tuneOpen(it.key).add(pathKey(Array.isArray(now) ? at.path.concat(now.length - 1) : at.path));",
   "replace": "        void now;",
   "suite": "board-edit",
@@ -9583,7 +9583,7 @@
  },
  {
   "name": "Edit: Move up moves down (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "const next = what === 'up' ? stepMove(t.draft, t.base, path, -1)",
   "replace": "const next = what === 'up' ? stepMove(t.draft, t.base, path, 1)",
   "suite": "board-edit",
@@ -9592,7 +9592,7 @@
  },
  {
   "name": "Edit: a duplicate is the same object (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "stepPut(t.draft, t.base, path, [node, JSON.parse(JSON.stringify(node))])",
   "replace": "stepPut(t.draft, t.base, path, [node, node])",
   "suite": "board-edit",
@@ -9601,7 +9601,7 @@
  },
  {
   "name": "Edit: an open step's foot has no pin (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "pin = label !== null ? this._tuneLinePin(t, r, [], label, plain, 'step') : '';",
   "replace": "pin = '';",
   "suite": "board-edit",
@@ -9610,7 +9610,7 @@
  },
  {
   "name": "Edit: a pinned step isn't a module in the function's Edit (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "          if (st) { parts.push({ v: wrap(this._tuneModHtml(",
   "replace": "          if (st && !st) { parts.push({ v: wrap(this._tuneModHtml(",
   "suite": "board-edit",
@@ -9619,7 +9619,7 @@
  },
  {
   "name": "Edit: a pin doesn't follow its step (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "this._tuneStepSigs(t).get(now.sig) === 1) (t.rekeys",
   "replace": "this._tuneStepSigs(t).get(now.sig) === 1 && false) (t.rekeys",
   "suite": "board-edit",
@@ -9637,7 +9637,7 @@
  },
  {
   "name": "Edit: Find lists what doesn't match (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "(text.toLowerCase().includes(q) || (byName && t.name.toLowerCase().includes(q)))) hits.push(",
   "replace": "(true || (byName && t.name.toLowerCase().includes(q)))) hits.push(",
   "suite": "board-edit",
@@ -9646,7 +9646,7 @@
  },
  {
   "name": "Edit: a drag drops before where it was let go (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "        pins.splice(j + (after ? 1 : 0), 0, p);",
   "replace": "        pins.splice(j, 0, p);",
   "suite": "board-edit",
@@ -9655,7 +9655,7 @@
  },
  {
   "name": "Edit: one pinned alone has a grip, two have none (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "const wrap = (html, what) => (pins.length > 1 ? `<div class=\"tpinw\"",
   "replace": "const wrap = (html, what) => (pins.length === 1 ? `<div class=\"tpinw\"",
   "suite": "board-edit",
@@ -9690,7 +9690,7 @@
  },
  {
   "name": "Edit: the editor's answer is kept as the editor's own objects (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "t.draft = stepPut(t.draft, t.base, at.path, copy(items));",
   "replace": "t.draft = stepPut(t.draft, t.base, at.path, items);",
   "suite": "board-edit",
@@ -9814,7 +9814,7 @@
  },
  {
   "name": "rest: a step dropped after another lands before it (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "      let to = over + (after ? 1 : 0);\n      if (from < to) to--;",
   "replace": "      let to = over;\n      if (from < to) to--;",
   "suite": "board-edit",
@@ -9823,7 +9823,7 @@
  },
  {
   "name": "rest: a step can be dropped into another list (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": ".filter((x) => !grp || x.dataset.drag === grp),",
   "replace": ".filter(() => true),",
   "suite": "board-edit",
@@ -9841,7 +9841,7 @@
  },
  {
   "name": "rest: What it does has its steps to open (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "{ shown: () => false, off: true, pins: false, steps: false, nomenu: true, label: null }",
   "replace": "{ shown: () => false, off: true, pins: false, steps: true, nomenu: true, label: null }",
   "suite": "board-edit",
@@ -9868,7 +9868,7 @@
  },
  {
   "name": "rest: Take control keeps the blueprint (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "      const to = Object.assign({}, head, d.cfg, head);",
   "replace": "      const to = Object.assign({}, t.draft, d.cfg, head);",
   "suite": "board-edit",
@@ -9877,7 +9877,7 @@
  },
  {
   "name": "rest: Take control loses the automation's name (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "      ['id', 'alias', 'description'].forEach((k) => { if (t.draft[k] !== undefined) head[k] = t.draft[k]; });",
   "replace": "      ['id'].forEach((k) => { if (t.draft[k] !== undefined) head[k] = t.draft[k]; });",
   "suite": "board-edit",
@@ -9931,7 +9931,7 @@
  },
  {
   "name": "rest: the form is handed the board's own values (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "if (el._fbGave !== give) { el._fbGave = give; el.data = copy(t.draft); }",
   "replace": "if (el._fbGave !== give) { el._fbGave = give; el.data = t.draft; }",
   "suite": "board-edit",
@@ -9940,7 +9940,7 @@
  },
  {
   "name": "rest: the form is taken at its word before a touch (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "        if (!it || it.ro || !box._fbTouched) return;",
   "replace": "        if (!it || it.ro) return;",
   "suite": "board-edit",
@@ -9985,7 +9985,7 @@
  },
  {
   "name": "rest: the form's choices aren't in Home Assistant's words (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "      el.localizeValue = (key) => say(`component.${t.dom}.selector.${key}`);",
   "replace": "      el.localizeValue = undefined;",
   "suite": "board-edit",
@@ -10115,7 +10115,7 @@
  },
  {
   "name": "studio: a goal left out of its group (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "file": "custom_components/functions_board/frontend/ui/wizard/questions.js",
   "find": "[['bool', ['yesno', 'above', 'window', 'logic']],",
   "replace": "[['bool', ['yesno', 'above', 'window']],",
   "suite": "board-studio",
@@ -10142,7 +10142,7 @@
  },
  {
   "name": "studio: Jinja the questions can't make is dropped without a word (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "file": "custom_components/functions_board/frontend/ui/wizard/answers.js",
   "find": "          if (!spec) { this._toast(T('tw_cant_answers')); return; }",
   "replace": "          if (!spec) return;",
   "suite": "board-studio",
@@ -10160,7 +10160,7 @@
  },
  {
   "name": "studio: a picker's first words taken as an answer (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "file": "custom_components/functions_board/frontend/ui/wizard/questions.js",
   "find": "              if (!box._fbTouched) return;\n              const raw = e.detail ? e.detail.value : undefined;",
   "replace": "              const raw = e.detail ? e.detail.value : undefined;",
   "suite": "board-studio",
@@ -10178,7 +10178,7 @@
  },
  {
   "name": "studio: Home Assistant's triggers cleaned as the board's own (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "file": "custom_components/functions_board/frontend/ui/wizard/answers.js",
   "find": "tw.trigs = Array.isArray(v) ? v : []; tw.trigsRaw = true;",
   "replace": "tw.trigs = Array.isArray(v) ? v : [];",
   "suite": "board-studio",
@@ -10187,7 +10187,7 @@
  },
  {
   "name": "studio: More steps starts from nothing (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "file": "custom_components/functions_board/frontend/ui/wizard/answers.js",
   "find": "        tw.acts[v] = { raw: JSON.parse(JSON.stringify(have)) };",
   "replace": "        tw.acts[v] = { raw: [] };",
   "suite": "board-studio",
@@ -10257,7 +10257,7 @@
  },
  {
   "name": "fn Edit: Hide suggestions hides nothing (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
   "find": "const rest = sug ? restAll : [];",
   "replace": "const rest = restAll;",
   "suite": "board-edit",
@@ -10445,7 +10445,7 @@
  },
  {
   "name": "sandbox: the row picked isn't the one shown (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "r.classList.toggle('on', r.dataset.row === g.verb || r.dataset.row === 'clock'));",
   "replace": "r.classList.toggle('on', r.dataset.row === 'set' || r.dataset.row === 'clock'));",
   "suite": "board-sandbox",
@@ -10454,7 +10454,7 @@
  },
  {
   "name": "sandbox: a device's delay offered whatever its answer (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "if (h && w) w.hidden = h.value !== 'slow'; },",
   "replace": "if (h && w) w.hidden = false; },",
   "suite": "board-sandbox",
@@ -10472,7 +10472,7 @@
  },
  {
   "name": "sandbox: an action's row is its id (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
   "find": "const main = e.msg && said ? T('sbx_would_say', { text: said }) : sv ? sv + (who ? ': ' + who : '') : `${e.svc}${who ? ' → ' + who : ''}`;",
   "replace": "const main = `${e.svc}${who ? ' → ' + who : ''}`;",
   "suite": "board-sandbox",
@@ -10481,7 +10481,7 @@
  },
  {
   "name": "sandbox: the clock's distance only in its tip (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
   "find": "+ (off > 999 ? ' · ' + T('sbx_ahead', { d: far }) : '');",
   "replace": "+ '';",
   "suite": "board-sandbox",
@@ -10490,7 +10490,7 @@
  },
  {
   "name": "sandbox: a row's variables shown for a row nobody picked, or not at all (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
   "find": "(g.sel === e.id && g.selYou && e.vars ? this._sbxVarsHtml(e) : '');",
   "replace": "'';",
   "suite": "board-sandbox",
@@ -10499,7 +10499,7 @@
  },
  {
   "name": "sandbox: Whole home throws the session away (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "this._ha.soft(this._sbxReset({ again: true }), 'starting the sandbox again (whole home)', null); return true; }",
   "replace": "this._ha.soft(this._sbxReset(), 'starting the sandbox again (whole home)', null); return true; }",
   "suite": "board-sandbox",
@@ -10526,7 +10526,7 @@
  },
  {
   "name": "sandbox: the find field narrows nothing (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "hit = (k) => !want || k.toLowerCase().includes(want) || this._boxName(k).toLowerCase().includes(want);",
   "replace": "hit = (k) => true || want;",
   "suite": "board-sandbox",
@@ -10544,7 +10544,7 @@
  },
  {
   "name": "sandbox: on a phone, what was done isn't shown (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "{ (g.acts = g.acts || []).push(act); g.view = 'see'; }",
   "replace": "{ (g.acts = g.acts || []).push(act); }",
   "suite": "board-sandbox",
@@ -10612,7 +10612,7 @@
  },
  {
   "name": "Template Studio: Custom Jinja lists every function of the newest Home Assistant (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "file": "custom_components/functions_board/frontend/ui/wizard/questions.js",
   "find": "      const has = (f) => !tw.env || !!tw.env.globals[f];",
   "replace": "      const has = (f) => !tw.env || true;",
   "suite": "board-studio",
@@ -11571,7 +11571,7 @@
  },
  {
   "name": "edit: pins follow a changed step at once, before it is saved (0.37.3, N39)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "this._tuneStepSigs(t).get(now.sig) === 1) (t.rekeys || (t.rekeys = [])).push([was.sig, now.sig]);",
   "replace": "this._tuneStepSigs(t).get(now.sig) === 1) { (t.rekeys || (t.rekeys = [])).push([was.sig, now.sig]); this._tuneRekey(t.key, [[was.sig, now.sig]]); }",
   "suite": "board-edit",
@@ -11580,7 +11580,7 @@
  },
  {
   "name": "edit: presets don't follow a changed step (0.37.3, N19)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "        ((L.panel && Array.isArray(L.panel.presets)) ? L.panel.presets : []).forEach((pr) => (Array.isArray(pr.vals) ? pr.vals : []).forEach(mv));\n",
   "replace": "",
   "suite": "board-edit",
@@ -11589,7 +11589,7 @@
  },
  {
   "name": "edit: a changed step's pins are written only where it is open (0.37.3, N39)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "      Object.entries(this._data.layouts || {}).forEach(([label, L]) => {\n        if (!L) return;\n        let hit = false;",
   "replace": "      Object.entries(this._data.layouts || {}).forEach(([label, L]) => {\n        if (!L || label !== (this._tune.cur && this._tune.cur.label)) return;\n        let hit = false;",
   "suite": "board-edit",
@@ -11598,7 +11598,7 @@
  },
  {
   "name": "edit: an answer that isn't a list deletes the step (0.37.3, N22)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "      if (!Array.isArray(list) || el !== box.firstElementChild || !box.isConnected || box._fbFor !== box.dataset.step) return;\n      const at = this._tuneStepAt(box.dataset.step), t = this._tuneItemOf(at.k), items = list;",
   "replace": "      if (el !== box.firstElementChild || !box.isConnected || box._fbFor !== box.dataset.step) return;\n      const at = this._tuneStepAt(box.dataset.step), t = this._tuneItemOf(at.k), items = Array.isArray(list) ? list : [];",
   "suite": "board-edit",
@@ -11607,7 +11607,7 @@
  },
  {
   "name": "edit: an editor let go still answers (0.37.3, N22)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
   "find": "      if (!Array.isArray(list) || el !== box.firstElementChild || !box.isConnected || box._fbFor !== box.dataset.step) return;",
   "replace": "      if (!Array.isArray(list)) return;",
   "suite": "board-edit",
@@ -12765,7 +12765,7 @@
  },
  {
   "name": "sandbox: an answer is read as data, never a plain value (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "      if (value) { const t = String(raw == null ? '' : raw).trim(); try { return JSON.parse(t); } catch (e) { return scalar(t); } }",
   "replace": "      if (value) return String(raw);",
   "suite": "board-sandbox",
@@ -12774,7 +12774,7 @@
  },
  {
   "name": "sandbox: no answer in time is kept as 'needs a newer Home Assistant' (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
   "find": "/as_function|no filter named/i.test(String((e && e.message) || '')) ? false : null;",
   "replace": "false;",
   "suite": "board-sandbox",
@@ -13601,7 +13601,7 @@
  },
  {
   "name": "switch: nothing is saved before a switch (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        if back is None and not (plan[\"is_active\"] and plan[\"recovers\"]):",
   "replace": "        if False:",
   "suite": "backend",
@@ -13609,7 +13609,7 @@
  },
  {
   "name": "switch: a plan changed since the review is carried out (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "            if sig is not None and plan[\"sig\"] != sig:",
   "replace": "            if False:",
   "suite": "backend",
@@ -13617,7 +13617,7 @@
  },
  {
   "name": "switch: asked by Home Assistant, a switch that can't be whole is made in part (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "                if refuse:\n                    raise Refused(\"refused\", self.refusal_text(plan, refuse))",
   "replace": "                if False:\n                    raise Refused(\"refused\", self.refusal_text(plan, refuse))",
   "suite": "backend",
@@ -13625,7 +13625,7 @@
  },
  {
   "name": "switch: a switch asked for by what its last switch set off is made (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        if self.looped(label, context):",
   "replace": "        if False:",
   "suite": "backend",
@@ -13633,7 +13633,7 @@
  },
  {
   "name": "switch: what is shared is parked or deleted like anything added (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "            if why:\n                shared.append({\"k\": k, \"why\": why})\n                continue",
   "replace": "            if False:\n                shared.append({\"k\": k, \"why\": why})\n                continue",
   "suite": "backend",
@@ -13641,7 +13641,7 @@
  },
  {
   "name": "switch: what a version doesn't have is deleted unless asked otherwise (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        default = extra if extra in EXTRA_CHOICES else plan[\"extra_default\"]",
   "replace": "        default = EXTRA_DELETE",
   "suite": "backend",
@@ -13657,7 +13657,7 @@
  },
  {
   "name": "switch: a helper set up through a form is deleted when asked (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "                if act == EXTRA_DELETE and EXTRA_DELETE not in (plan[\"allowed\"].get(k) or ()):",
   "replace": "                if False:",
   "suite": "backend",
@@ -13665,7 +13665,7 @@
  },
  {
   "name": "switch: something added since is deleted though it changed since the review (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "                left, e = await self._extra_still(k, plan[\"extra\"].get(k), True)",
   "replace": "                left, e = None, self.reader.ent(k)",
   "suite": "backend",
@@ -13673,7 +13673,7 @@
  },
  {
   "name": "switch: a version is noted active though not all of it was read back so (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        failed = [r for r in rows if r[\"state\"] in (\"not\", \"held\", \"unknown\")]",
   "replace": "        failed = []",
   "suite": "backend",
@@ -13681,7 +13681,7 @@
  },
  {
   "name": "switch: read back once, a state that follows a moment later is a failure (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_check.py",
   "find": "        for i in range(SETTLE_TRIES if settle else 1):",
   "replace": "        for i in range(1):",
   "suite": "backend",
@@ -13689,7 +13689,7 @@
  },
  {
   "name": "switch: what names an entity id taken since is written (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "                if names:\n                    holds[k] = names",
   "replace": "                if False:\n                    holds[k] = names",
   "suite": "backend",
@@ -13697,7 +13697,7 @@
  },
  {
   "name": "switch: a value is put back on a helper something changes by now (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "            if not uses.complete or uses.changed_by(live):\n                p[\"value_left\"].append(k)",
   "replace": "            if False:\n                p[\"value_left\"].append(k)",
   "suite": "backend",
@@ -13705,7 +13705,7 @@
  },
  {
   "name": "switch: a replaced device isn't swapped in (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "\n            cfg = swap_devices(it[\"cfg\"], devmap)\n",
   "replace": "\n            cfg = it[\"cfg\"]\n",
   "suite": "backend",
@@ -13713,7 +13713,7 @@
  },
  {
   "name": "switch: a piece set up in YAML is planned to be written (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "            if it.get(\"yaml\") or it.get(\"cfg\") is None or (not it.get(\"id\") and dom in (\"automation\", \"script\")):",
   "replace": "            if it.get(\"cfg\") is None:",
   "suite": "backend",
@@ -13721,7 +13721,7 @@
  },
  {
   "name": "switch: a kept copy is put over what is there again (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "                if there is not None:\n                    raise Refused(\"taken\", \"Something is there under its id again",
   "replace": "                if False:\n                    raise Refused(\"taken\", \"Something is there under its id again",
   "suite": "backend",
@@ -13729,7 +13729,7 @@
  },
  {
   "name": "switch: a helper made again from its copy has no value (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "                want_value = dom in VALUE_ACTIONS and state not in (None, \"unavailable\", \"unknown\")",
   "replace": "                want_value = False",
   "suite": "backend",
@@ -13737,7 +13737,7 @@
  },
  {
   "name": "switch: an automation made again from its copy comes back on (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "want_on = rec.get(\"on\") if dom == \"automation\" and isinstance(rec.get(\"on\"), bool) else None",
   "replace": "want_on = None",
   "suite": "backend",
@@ -14258,7 +14258,7 @@
  },
  {
   "name": "switch: a place left over from a box that is gone counts as another layout (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_rules.py",
   "find": "        c[\"nodes\"] = {k: v for k, v in (c.get(\"nodes\") or {}).items() if k in keys or k.startswith(\"tool:\")} if isinstance(c.get(\"nodes\"), dict) else c.get(\"nodes\")\n",
   "replace": "",
   "suite": "backend",
@@ -14282,7 +14282,7 @@
  },
  {
   "name": "switch: the automatic save answers without its number (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "back = {k: saved.get(k) for k in (\"id\", \"name\", \"auto\", \"n\", \"before\")}",
   "replace": "back = {k: saved.get(k) for k in (\"id\", \"name\", \"auto\")}",
   "suite": "backend",
@@ -14290,7 +14290,7 @@
  },
  {
   "name": "switch: a tab isn't told what only its version has (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "            \"only\": only,\n",
   "replace": "            \"only\": [],\n",
   "suite": "backend",
@@ -14298,7 +14298,7 @@
  },
  {
   "name": "switch: a YAML piece with no id is copied to move it (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "            raise Refused(\"no_id\", \"It has no id, so Home Assistant couldn't keep it as the same automation: give it an id in your YAML first\")\n",
   "replace": "            pass\n",
   "suite": "backend",
@@ -14306,7 +14306,7 @@
  },
  {
   "name": "switch: a copy is made again while the YAML one still runs (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "if kind in (\"automation\", \"script\") and rec.get(\"entity_id\") and self.reader.live_config(kind, rec[\"entity_id\"]) is not None:",
   "replace": "if False:",
   "suite": "backend",
@@ -14338,7 +14338,7 @@
  },
  {
   "name": "switch: an automation is turned on before what was saved is what runs (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        await self._landed(res[\"wrote\"], target)",
   "replace": "        pass",
   "suite": "backend",
@@ -14605,7 +14605,7 @@
  },
  {
   "name": "switch: Undo of a delete puts back the old label ids, not the new (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "\"labels\": [x for x in (ids.get(lab, lab) for lab in ent.get(\"labels\") or [])",
   "replace": "\"labels\": [x for x in (lab for lab in ent.get(\"labels\") or [])",
   "suite": "backend",
@@ -14613,7 +14613,7 @@
  },
  {
   "name": "switch: a form helper deleted with no copy of its settings (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "        if e.get(\"config_entry_id\") in entries:",
   "replace": "        if False:",
   "suite": "backend",
@@ -14621,7 +14621,7 @@
  },
  {
   "name": "switch: a deleted item made again without its registry settings (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "**{f: ent.get(f) for f in (\"platform\", \"unique_id\", \"name\", \"icon\", \"area_id\")}, \"entity_id\": eid,",
   "replace": "**{f: ent.get(f) for f in (\"platform\", \"unique_id\")}, \"entity_id\": eid,",
   "suite": "backend",
@@ -14736,7 +14736,7 @@
  },
  {
   "name": "switch: the asker's context not remembered by the loop guard (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        if context is not None:\n            self._seen(label, context.id, \"asker\")\n",
   "replace": "",
   "suite": "backend",
@@ -14744,7 +14744,7 @@
  },
  {
   "name": "switch: a switch refused as a loop is said (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        if self.looped(label, context):\n            raise Refused(\"loop\", \"This switch was asked for by something the function's last switch set off, so it wasn't made\")\n        if not attended",
   "replace": "        if self.looped(label, context):\n            changes.said(self.hass, label, changes.FAILED, code=\"loop\")\n            raise Refused(\"loop\", \"This switch was asked for by something the function's last switch set off, so it wasn't made\")\n        if not attended",
   "suite": "backend",
@@ -14793,7 +14793,7 @@
  },
  {
   "name": "switch: the flows a switch didn't switch not said (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "waiting_for_resume=len(out.get(\"waits\") or []) or None, nodered_flows=((warn.get(\"nodered\") or {}).get(\"flows\")) or None, blueprints_changed=",
   "replace": "waiting_for_resume=len(out.get(\"waits\") or []) or None, blueprints_changed=",
   "suite": "backend",
@@ -14801,7 +14801,7 @@
  },
  {
   "name": "rc2 R01: a plain member whose entity id is another thing's now isn't held (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "if w[\"state\"] == \"reused\" or (w[\"state\"] == \"renamed\" and w[\"holder\"]):",
   "replace": "if w[\"state\"] == \"renamed\" and w[\"holder\"]:",
   "suite": "backend",
@@ -14833,7 +14833,7 @@
  },
  {
   "name": "rc2 R03: on and off only turns on an automation parked or taken out of the function (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/onoff.py",
   "find": "                else \"parked\" if park and park in e.labels\n                else \"outside\" if label not in e.labels\n",
   "replace": "",
   "suite": "backend",
@@ -14841,7 +14841,7 @@
  },
  {
   "name": "rc2 R03: on and off only says the version was made active (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/onoff.py",
   "find": "out = {\"ok\": ok, \"active\": False, \"rows\": rows, \"onoff_only\": True,",
   "replace": "out = {\"ok\": ok, \"active\": True, \"rows\": rows, \"onoff_only\": True,",
   "suite": "backend",
@@ -14857,7 +14857,7 @@
  },
  {
   "name": "rc2 R04: a version whose automations are on or off otherwise stands for what's there now (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "(kept.get(k) or {}).get(\"on\") != it[\"on\"]",
   "replace": "False",
   "suite": "backend",
@@ -14865,7 +14865,7 @@
  },
  {
   "name": "rc2 R05: a version whose saved checks differ stands for what's there now (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "        return same(now.get(\"checks\") or [], saved.get(\"checks\") or [])",
   "replace": "        return True",
   "suite": "backend",
@@ -14873,7 +14873,7 @@
  },
  {
   "name": "rc2 R06: a copy kept made again with its state refused is let go (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "                    ok = False\n                    rows.append({\"key\": \"state\", \"name\": rec.get(\"name\"), \"kind\": dom, \"state\": \"not\"",
   "replace": "                    rows.append({\"key\": \"state\", \"name\": rec.get(\"name\"), \"kind\": dom, \"state\": \"not\"",
   "suite": "backend",
@@ -14889,7 +14889,7 @@
  },
  {
   "name": "rc2 R08: a switch that deletes starts with no room to keep the copies (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "        if sizes and not self.kept.fits(sizes):",
   "replace": "        if False:",
   "suite": "backend",
@@ -14921,7 +14921,7 @@
  },
  {
   "name": "rc2 R11: a device's replacement asked again once picked (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "if devs.async_get(d) is None and d not in moves]",
   "replace": "if devs.async_get(d) is None]",
   "suite": "backend",
@@ -14929,7 +14929,7 @@
  },
  {
   "name": "rc2 R11: a config the same but for a device replaced isn't written (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "return [k for k in plan[\"same\"] if devmap and",
   "replace": "return [k for k in plan[\"same\"] if False and",
   "suite": "backend",
@@ -14937,7 +14937,7 @@
  },
  {
   "name": "rc2 R12: the automatic save said in no context of the switch's (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "context=ctx, keep={vid})",
   "replace": "keep={vid})",
   "suite": "backend",
@@ -14961,7 +14961,7 @@
  },
  {
   "name": "rc2 R05: a plan made before the saved checks changed carried out (0.38.0rc2)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "\"checksNow\": canon(now.get(\"checks\") or []), ",
   "replace": "",
   "suite": "backend",
@@ -14969,7 +14969,7 @@
  },
  {
   "name": "rc3 C01: a light renamed with its old entity id another's isn't a conflict (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "if w[\"state\"] == \"reused\" or (w[\"state\"] == \"renamed\" and w[\"holder\"]):",
   "replace": "if w[\"state\"] == \"reused\":",
   "suite": "backend",
@@ -14977,7 +14977,7 @@
  },
  {
   "name": "rc3 C01: what names a renamed light's old entity id written (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "                p[\"taken\"].append(k)\n            if w[\"state\"] == \"renamed\":\n                moved[k] = w[\"id\"]",
   "replace": "                p[\"taken\"].append(k)\n            if False:\n                moved[k] = w[\"id\"]",
   "suite": "backend",
@@ -14985,7 +14985,7 @@
  },
  {
   "name": "rc3 C01: a plain member labelled by its entity id, not by who it was (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "saved = self._saved(k, it, plan.get(\"_idents\"))",
   "replace": "saved = self._saved(k, it)",
   "suite": "backend",
@@ -14993,7 +14993,7 @@
  },
  {
   "name": "rc3 C01: a plain member left out of the function not read back (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_check.py",
   "find": "if r[\"state\"] in (\"same\", \"renamed\") and r[\"id\"] not in cur:",
   "replace": "if False:",
   "suite": "backend",
@@ -15001,7 +15001,7 @@
  },
  {
   "name": "rc3 C02: an automation kept on comes back as its initial_state says (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "want_on = rec.get(\"on\") if dom == \"automation\" and isinstance(rec.get(\"on\"), bool) else None",
   "replace": "want_on = False if dom == \"automation\" and rec.get(\"on\") is False else None",
   "suite": "backend",
@@ -15009,7 +15009,7 @@
  },
  {
   "name": "rc3 C03: a copy made again is set before Home Assistant has loaded it (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "ready = await self._ready(now_id, str((made or {}).get(\"unique_id\")), dom) if (want_value or want_on is not None) else \"ok\"",
   "replace": "ready = \"ok\"",
   "suite": "backend",
@@ -15017,7 +15017,7 @@
  },
  {
   "name": "rc3 C03: a copy made again that never loaded is set anyway (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "                    if ready == \"timeout\":",
   "replace": "                    if False:",
   "suite": "backend",
@@ -15025,7 +15025,7 @@
  },
  {
   "name": "rc3 C04: saved checks changed while a switch runs written over (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "if board.checks.rev(label) != plan.get(\"_checks_rev\"):",
   "replace": "if False:",
   "suite": "backend",
@@ -15033,7 +15033,7 @@
  },
  {
   "name": "rc3 C05: the copies' room counted, not their sizes (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "sizes.append(self.kept.size_of(record))",
   "replace": "sizes.append(0)",
   "suite": "backend",
@@ -15057,7 +15057,7 @@
  },
  {
   "name": "rc3 C08: no room for the automatic save found only once the switch starts (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "and not self.versions.auto_room(label, keep={vid}):",
   "replace": "and False:",
   "suite": "backend",
@@ -15065,7 +15065,7 @@
  },
  {
   "name": "rc3 C09: an automation enabled again isn't loaded before it is turned on (0.38.0rc3)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "                await self.gw.action(dom, \"reload\", None, ctx, who=None)",
   "replace": "                pass",
   "suite": "backend",
@@ -15097,7 +15097,7 @@
  },
  {
   "name": "rc4 D06: a config is written though what it names moved since the plan (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "            if kind == \"config\" and self.reader.moved(plan.get(\"_idents\"), (st.get(\"target\") or {}).get(\"cfg\")):",
   "replace": "            if False:",
   "suite": "backend",
@@ -15129,7 +15129,7 @@
  },
  {
   "name": "rc4 D02: a config written isn't waited for before its automation is switched (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "and not (reg_by.get(eid) or {}).get(\"disabled_by\"):\n                loading[k] = (eid, str(meant[eid][1]))",
   "replace": "and not (reg_by.get(eid) or {}).get(\"disabled_by\"):\n                pass",
   "suite": "backend",
@@ -15137,7 +15137,7 @@
  },
  {
   "name": "rc4 D03: a copy is made again though what it names moved (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "                if away := self.reader.moved(rec.get(\"names\"), item.get(\"cfg\")):",
   "replace": "                if away := []:",
   "suite": "backend",
@@ -15169,7 +15169,7 @@
  },
  {
   "name": "rc4 F2: the asker's own next switch is refused as a loop (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        return context.id in own or (",
   "replace": "        return context.id in {cid for cid, _ in recent} or (",
   "suite": "backend",
@@ -15177,7 +15177,7 @@
  },
  {
   "name": "rc4 F2: nothing stops Home Assistant switching a function round and round (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        if not attended and self._too_often(label):",
   "replace": "        if False and self._too_often(label):",
   "suite": "backend",
@@ -15185,7 +15185,7 @@
  },
  {
   "name": "rc4 F2: a person at the board is counted among Home Assistant's switches (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        if not attended and self._too_often(label):",
   "replace": "        if self._too_often(label):",
   "suite": "backend",
@@ -15193,7 +15193,7 @@
  },
  {
   "name": "rc4 F3: a switch stops half way when whoever asked is cancelled (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        return await self.gw.whole(self._switch(label, vid, **how), \"switch\")",
   "replace": "        return await self._switch(label, vid, **how)",
   "suite": "backend",
@@ -15209,7 +15209,7 @@
  },
  {
   "name": "rc4 F5: after a switch that failed part way, Go back has nothing to go back to (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "            await self.versions.set_fn(label, prev=back[\"id\"])\n        if not failed:",
   "replace": "            pass\n        if not failed:",
   "suite": "backend",
@@ -15217,7 +15217,7 @@
  },
  {
   "name": "rc4 F6: a version from before isn't given identities when it is planned (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "            await self.stamp(label)\n            version = ",
   "replace": "            version = ",
   "suite": "backend",
@@ -15257,7 +15257,7 @@
  },
  {
   "name": "rc4: a label made again goes back on whatever has a holder's entity id (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "            return (w.get(\"platform\"), w.get(\"id\")) if isinstance(w, dict) and w.get(\"id\") is not None else None",
   "replace": "            return None",
   "suite": "backend",
@@ -15281,7 +15281,7 @@
  },
  {
   "name": "rc4: asked while Home Assistant starts, a switch doesn't wait (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "        if self.hass.state is not CoreState.starting:\n            return",
   "replace": "        if True:\n            return",
   "suite": "backend",
@@ -15289,7 +15289,7 @@
  },
  {
   "name": "rc4: an engine change to an entity that names nobody (0.38.0rc4)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "await self.gw.set_value(eid, items[k][\"value\"], ctx, who=meant.get(eid))",
   "replace": "await self.gw.set_value(eid, items[k][\"value\"], ctx)",
   "suite": "static",
@@ -15663,7 +15663,7 @@
  },
  {
   "name": "rc9 R8-08: on and off only from Home Assistant with an unavailable one succeeds (0.38.0rc9)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/onoff.py",
   "find": "\"state\": \"not\" if x[\"why\"] in (\"unavailable\", \"unfinished\") else \"skipped\"",
   "replace": "\"state\": \"skipped\"",
   "suite": "backend",
@@ -15915,7 +15915,7 @@
  },
  {
   "name": "rc11 switch: on and off only leaves what an unavailable one waited for (0.38.0rc11)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/onoff.py",
   "find": "                want[eid] = it[\"on\"]\n                if cur is None:",
   "replace": "                if cur is not None:\n                    want[eid] = it[\"on\"]\n                if cur is None:",
   "suite": "backend",
@@ -15931,7 +15931,7 @@
  },
  {
   "name": "rc11 switch: a paused function is never its saved version (0.38.0rc11)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "self._recovers(self._as_wanted(now), (",
   "replace": "self._recovers(now, (",
   "suite": "backend",
@@ -15939,7 +15939,7 @@
  },
  {
   "name": "rc11 switch: a copy made again runs in a paused function (0.38.0rc11)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "dec = await self.pauses.decided(rec.get(\"label\") or \"\", {now_id: want_on}, attended=False,",
   "replace": "dec = await self.pauses.decided(rec.get(\"label\") or \"\", {now_id: want_on}, attended=True,",
   "suite": "backend",
@@ -15955,7 +15955,7 @@
  },
  {
   "name": "rc11 switch: one renamed is looked for by its old entity id (0.38.0rc11)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "            live = moved.get(k) or k\n            e = reg.async_get(live)",
   "replace": "            live = k\n            e = reg.async_get(live)",
   "suite": "backend",
@@ -16061,7 +16061,7 @@
  },
  {
   "name": "rc13 a version that would cut a blueprint isn't refused (0.38.0rc13)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "        if unblueprint:\n            refuse.append({\"code\": \"blueprint_filled\", \"items\": unblueprint})\n",
   "replace": "",
   "suite": "backend",
@@ -16077,7 +16077,7 @@
  },
  {
   "name": "rc13 landing goes by the inputs, not the steps (0.38.0rc13)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_check.py",
   "find": "await self.reader.filled(cfg, target[key][\"dom\"]) for key",
   "replace": "cfg for key",
   "suite": "backend",
@@ -16191,7 +16191,7 @@
  },
  {
   "name": "rc13 a parked piece is deleted as it was when asked (0.38.0rc13)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "                if e is None or not lid or lid not in e[\"labels\"]:\n                    raise Refused(\"not_found\", \"It isn't parked for this function\")\n                return await self._delete_item_now",
   "replace": "                if e is None:\n                    raise Refused(\"not_found\", \"It isn't parked for this function\")\n                return await self._delete_item_now",
   "suite": "backend",
@@ -16314,7 +16314,7 @@
  },
  {
   "name": "rc13 made again in part is forgotten (0.38.0rc13)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "{\"unique_id\": str(item.get(\"id\")), \"settings\": False} if mine else",
   "replace": "None if mine else",
   "suite": "backend",
@@ -16386,7 +16386,7 @@
  },
  {
   "name": "rc14 one that was off is made on (0.38.0rc14)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "engine.Context(off=[key] if rec.get(\"on\") is False else [], of=kid)",
   "replace": "engine.Context(of=kid)",
   "suite": "backend",
@@ -16394,7 +16394,7 @@
  },
  {
   "name": "rc14 a version makes one without saying whose it is (0.38.0rc14)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "joins=[label], off=",
   "replace": "off=",
   "suite": "backend",
@@ -16418,7 +16418,7 @@
  },
  {
   "name": "rc14 one not told is taken for plain (0.38.0rc14)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "(not told or k in (snap.get(\"filled\") or []))",
   "replace": "k in (snap.get(\"filled\") or [])",
   "suite": "backend",
@@ -16523,7 +16523,7 @@
  },
  {
   "name": "rc14 one a version has off is made on (0.38.0rc14)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": ".get(\"on\") is False], later=True)",
   "replace": ".get(\"on\") is None and False], later=True)",
   "suite": "backend",
@@ -16571,7 +16571,7 @@
  },
  {
   "name": "rc15 a copy half made is left with what it was made off with (0.38.0rc15)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "                left, theirs = await self._kept_left(rec, made, now_id, ids)\n",
   "replace": "                left, theirs = [], []\n",
   "suite": "backend",
@@ -16579,7 +16579,7 @@
  },
  {
   "name": "rc15 a copy half made goes over an edit (0.38.0rc15)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "if note.get(\"of\") != rec[\"id\"] or not same(unfinished.marked(item.get(\"cfg\") or {}, rec[\"id\"], note[\"needs\"]), there):",
   "replace": "if False:",
   "suite": "backend",
@@ -16587,7 +16587,7 @@
  },
  {
   "name": "rc15 a copy half made is left without its settings (0.38.0rc15)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "if made.get(\"settings\") is False and",
   "replace": "if False and",
   "suite": "backend",
@@ -16603,7 +16603,7 @@
  },
  {
   "name": "rc15 two of one name are said as one (0.38.0rc15)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "return f\"{name} ({at[k]})\" if any(len(who[n]) > 1 for n in said[k]) else name",
   "replace": "return name",
   "suite": "backend",
@@ -16611,7 +16611,7 @@
  },
  {
   "name": "rc15 a dry run forgets another's pause of one made again (0.38.0rc15)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "\"held_by\": self.pauses.holders(str(items[k].get(\"id\")), [label])}",
   "replace": "\"held_by\": []}",
   "suite": "backend",
@@ -16707,7 +16707,7 @@
  },
  {
   "name": "rc16 a version turns on what it could not put in the function (0.38.0rc16)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "or (on and k in unjoined)",
   "replace": "",
   "suite": "backend",
@@ -16715,7 +16715,7 @@
  },
  {
   "name": "rc16 a copy is taken for what it looks like (0.38.0rc16)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "(unfinished.read(await self.reader.stored(dom, item.get(\"id\"))) or {}).get(\"of\") == kid",
   "replace": "await self.reader.stored(dom, item.get(\"id\")) is not None",
   "suite": "backend",
@@ -16723,7 +16723,7 @@
  },
  {
   "name": "rc16 trying again goes over what someone changed (0.38.0rc16)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "out.update({f: cur.get(f) for f in theirs})",
   "replace": "pass",
   "suite": "backend",
@@ -16731,7 +16731,7 @@
  },
  {
   "name": "rc16 trying again takes off a label put on since (0.38.0rc16)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "out[\"labels\"] = sorted({*(cur.get(\"labels\") or []), *(target.get(\"labels\") or [])})",
   "replace": "pass",
   "suite": "backend",
@@ -16739,7 +16739,7 @@
  },
  {
   "name": "rc16 trying again puts its own category back (0.38.0rc16)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "{**(target.get(\"categories\") or {}), **(cur.get(\"categories\") or {})}",
   "replace": "{**(cur.get(\"categories\") or {}), **(target.get(\"categories\") or {})}",
   "suite": "backend",
@@ -16787,7 +16787,7 @@
  },
  {
   "name": "rc17 a version that has it whole leaves it unfinished (0.38.0rc17)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "                await self.gw.config_finish(o[\"dom\"], o[\"key\"], o[\"cfg\"], o[\"first\"], joins=o[\"joins\"] or [], off=o[\"off\"])\n",
   "replace": "                pass\n",
   "suite": "backend",
@@ -16891,7 +16891,7 @@
  },
  {
   "name": "rc18 a dry run says a version finishes what it saved unfinished (0.38.0rc18)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_plan.py",
   "find": "if unfinished.read(items[k].get(\"cfg\")) is None]",
   "replace": "if True]",
   "suite": "backend",
@@ -16899,7 +16899,7 @@
  },
  {
   "name": "rc18 all made again and not switched, the copy stays (0.38.0rc18)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/deletes.py",
   "find": "                if not ok and dom == \"automation\":\n",
   "replace": "                if False:\n",
   "suite": "backend",
@@ -17770,7 +17770,7 @@
  },
  {
   "name": "areas: a version made active takes them off (0.38.0)",
-  "file": "custom_components/functions_board/switching.py",
+  "file": "custom_components/functions_board/version_apply.py",
   "find": "            aside = {k: live[k] for k in LAYOUT_ASIDE if k in live} if live else {}",
   "replace": "            aside = {k: live[k] for k in (\"view\",) if k in live} if live else {}",
   "suite": "backend",
@@ -18187,5 +18187,21 @@
   "replace": "`runCheck()` in `lib/sandbox.js`",
   "suite": "static",
   "expect": "every file of the board they name is there"
+ },
+ {
+  "name": "sizes: a file of code grows past the limit",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, shorten, toList, trigFlat } from './constants.js';",
+  "replace": "import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, shorten, toList, trigFlat } from './constants.js';\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n",
+  "suite": "static",
+  "expect": "no file of code is longer than 1,450 lines"
+ },
+ {
+  "name": "parts: a piece of a part imports past the library",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
+  "find": "from '../../lib/index.js';",
+  "replace": "from '../../lib/tune.js';",
+  "suite": "static",
+  "expect": "a UI part imports the library's index and nothing else"
  }
 ]

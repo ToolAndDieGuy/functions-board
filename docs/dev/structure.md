@@ -37,6 +37,12 @@ The parts of the board's class and their registry, the actions, drawing, and the
   map doesn't have). A variable at the top of a file is that file's alone: moving a method means looking for the ones it
   reads (a static rule on names in capitals; the first cut of this left one behind, and the board didn't start).
   `addMethods` (`lib/runtime.js`) is the one way a class is made of several files, the sandbox's engine too.
+  **A part in more than one file** (after 0.38.2: `tune`, `wizard`, `sandbox`): `ui/<part>.js` has its `plug()` and joins
+  the rest from `ui/<part>/` (`joinPart(name, {…}, piece, …)`, `lib/runtime.js`: a name two of them have is refused). It
+  stays one part, with one `owns` and one line in `PARTS`: the scan and the static rules read the folder as the part's. A
+  piece imports the library and its own `words.js` (what several pieces share), and another piece's method is `this.…`.
+  **A file has a limit** (static rule): 1,450 lines, lists aside (words, styles, what is generated, the registry). One that
+  meets it is split by what it does, not given a higher limit.
   **A new part is its file with its `plug()`, its line in `functions-board.js` and its entry in `PARTS`; core isn't
   edited.** Static rules: core names no part for what a plug carries; core's `_init` touches no part's state.
   **The trace**: `FunctionsBoard.trace((from, to, method) => …, board)` reports every call from one part into another

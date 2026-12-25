@@ -17,7 +17,7 @@
   phone's pushes arrive on `mobile_app/push_notification_channel` (`tests/e2e/builder.test.js`). Other builders wait.
 - **Template Studio** (0.17.0; the 0.15 studio was removed): Explain (`ui/explain.js`, part `explain`) reads any
   template from Home Assistant's own parse (`functions_board/template_parse`) and renders each step's value (probes; a
-  step inside a branch only when it's taken). The studio (`ui/wizard.js`, part `wizard`, owns `_tsw`) is goals first:
+  step inside a branch only when it's taken). The studio (`ui/wizard.js` and `ui/wizard/`, part `wizard`, owns `_tsw`) is goals first:
   the person's answers make a spec, `lib/tpl/blocks.js` compiles it to Home Assistant's idioms (`tplCompile`) and
   reads it back (`tplDecompile`: candidates from the tree, settled by compiling them to the same text, so a reopened
   helper is never changed by opening it). Home Assistant renders it as it's built (`render_template`, and
@@ -25,7 +25,7 @@
   Saved through the template helper config flow (availability in `additional_options`), kept as `layout.builders[eid]
   = { kind: 'blocks', spec }`; or into an automation with `tplPut` (`lib/tpl/fields.js`). A new goal: its spec and
   compile in `blocks.js`, a preset in `tests/tpl/presets.json` (then `venv314/bin/python tests/tpl/make_parsed.py`),
-  its questions in `ui/wizard.js`.
+  its questions in `ui/wizard/questions.js`.
   **Template Studio and Explain, 0.37.0rc2.** *Kept when left*: `_twClosed()` holds an unsaved `tw` in `_twHeld`
   (`tw.saved` set before each `_pageDone`); `_twPage()` gives it back with a toast (`tw_restored`, Start over);
   `tw-open` with no goal shows a held one. *A place found again*: sources carry `path`; `_twPlaceAt(fields, pick)` (by
@@ -48,7 +48,7 @@
   and `last_changed` (a note); `HH_TRAPS` has `attr_math` and `map_default`. A set's attribute, an attribute condition
   and a JSON path don't read back from a bare template (presets marked `"reads": false`). `tests/e2e/regress.test.js`
   "0.37.0 Template Studio on the real one" sets the states it reads (a test before it may have changed them).
-- **Tune panel** (0.24.0, `ui/tune.js`, part `tune`, owns `_tune`): a drawer (mode `tune`) over a list of items
+- **Tune panel** (0.24.0, `ui/tune.js` and `ui/tune/`: a function's own settings, one setting, steps; part `tune`, owns `_tune`): a drawer (mode `tune`) over a list of items
   (`_tune.cur = { mode: one | fn, label, items }`; an item `{ key, kind: logic | helper, dom, id, base, draft, ro,
   meta, stale, bp }`). A box's **Tune** tab (`_openTune(n)`, there when `_canTune(n)`): an automation or script (its
   stored config, `config/<dom>/config/<id>`; in a version tab or set up in YAML it's read-only, `ro`), drawn from
@@ -72,7 +72,7 @@
   `durOne(secs)` (a duration as one number and a unit, else null); `tuneLine(r, shown, o)` is a step as a sentence
   with `TUNE_SLOT<i>TUNE_SLOT` where `r.fields[i]`'s control goes (a sentence of its own only when it holds a control;
   a value not shown is said in words, `o.text`; a step with an alias keeps its name), `tuneLineParts` its words and
-  places. An action's data gives text fields too (never `DATA_TARGETS`). In `ui/tune.js`: `_tuneModel`'s fields carry
+  places. An action's data gives text fields too (never `DATA_TARGETS`). In `ui/tune.js` and `ui/tune/`: `_tuneModel`'s fields carry
   `r` (their step); `_tuneShows(t, label)` is what a component's Tune shows (offered, pinned, added from "not listed":
   `S.extra`, by component, the paths added while the page is open; or changed); `_tuneLineHtml(t, r, { shown, off,
   pins, label, broken })` draws a step (`.tline` with `data-key` its path and `data-hk` the box it names, `.tlt`, each
@@ -91,7 +91,7 @@
   `stepTake(cfg, path, sec)` (the step as a list of one; a bare-string template condition written out, since the
   editor draws no row for the bare string), `stepPut(draft, base, path, list)` (one back replaces, none deletes,
   several are put in; a step written without a list stays so while it is one), `stepAdd`, `stepMove`/`stepCanMove`,
-  `stepSame` (the same step, or that bare template written out: no edit)). In `ui/tune.js`: `_tune.open` (item key →
+  `stepSame` (the same step, or that bare template written out: no edit)). In `ui/tune.js` and `ui/tune/`: `_tune.open` (item key →
   the paths open), `tune-st-open` (`_tuneStepToggle`; the line's `.topen` arrow, **Done** under the open step, Home
   Assistant's own arrow via `expanded-changed`), `_tuneStepHtml` (`.tstep`, `.selbox.tstepbox[data-step="key|path|
   sec"]`), `_tuneMount` → `_tuneStepReady` (`_ensureSelector`, then the editor's words: `hass.loadFragmentTranslation

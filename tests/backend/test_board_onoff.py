@@ -6,7 +6,7 @@ from homeassistant.helpers import entity_registry as er
 
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from custom_components.functions_board import changes, pause, switching
+from custom_components.functions_board import changes, pause, version_check
 from custom_components.functions_board.gateway import Refused
 from fb_home import edit_auto, make_home, waiting
 from test_switching import _add_auto
@@ -17,7 +17,7 @@ B = "automation.porch_off"
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def ws(hass, client, **m):

@@ -10,7 +10,7 @@ from pathlib import Path
 from homeassistant.exceptions import HomeAssistantError
 import pytest
 
-from custom_components.functions_board import switching
+from custom_components.functions_board import version_check
 from custom_components.functions_board.prints import ver_print
 
 from test_blueprints import settle
@@ -44,7 +44,7 @@ CFG = {"id": "echo", "alias": "Echo", "use_blueprint": USE}
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def _echo(hass, tmp_path):
@@ -116,9 +116,9 @@ async def test_the_file_says_what_it_is_made_from(hass, tmp_path, monkeypatch):
     for cfg, want in ((bare, {"path": "review/bare.yaml", "input": {}}), (own, None), (CFG, USE)):
         await h.gw.config_save("automation", "echo", cfg)
         waits = []
-        real = switching.asyncio.sleep
+        real = version_check.asyncio.sleep
         with monkeypatch.context() as m:
-            m.setattr(switching.asyncio, "sleep", lambda s: waits.append(s) or real(0))
+            m.setattr(version_check.asyncio, "sleep", lambda s: waits.append(s) or real(0))
             await h.switch.landed({h.echo: cfg}, {h.echo: {"dom": "automation", "id": "echo"}})
         assert waits == []  # (the same steps are what runs already: nothing to wait for)
         await settle(hass)

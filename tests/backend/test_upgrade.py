@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import async_fire_time_changed
 
-from custom_components.functions_board import snapshots as snapmod, versions as vmod
+from custom_components.functions_board import snapshots as snapmod, version_check, versions as vmod
 from custom_components.functions_board.checks import Checks
 
 OLD = json.loads((Path(__file__).parent / "fixtures" / "storage_0_36.json").read_text())
@@ -85,10 +85,10 @@ OLD37 = json.loads((Path(__file__).parent / "fixtures" / "storage_0_37.json").re
 async def test_what_0_37_kept_is_made_active_and_put_back_by_the_engine(hass: HomeAssistant, tmp_path, hass_storage, monkeypatch) -> None:
     """(0.38.0rc4) The engine on what the release before kept: its version (format 1) is given identities and made
     active, its snapshot put back, and what its Pause turned off is turned on again."""
-    from custom_components.functions_board import putback as pbmod, switching  # noqa: PLC0415
+    from custom_components.functions_board import putback as pbmod, version_check  # noqa: PLC0415
     from fb_home import auto_cfg, edit_auto, make_home  # noqa: PLC0415
 
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
     hass_storage.update(json.loads(json.dumps(OLD37)))
     h = await make_home(hass, tmp_path)
     a, b = "automation.porch_on", "automation.porch_off"

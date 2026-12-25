@@ -6,7 +6,7 @@ from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import label_registry as lr
 
-from custom_components.functions_board import switching
+from custom_components.functions_board import version_check
 from fb_home import auto_cfg, edit_auto, waiting
 from test_entities import _call, _home, _look, _someone
 
@@ -18,7 +18,7 @@ DOM = "functions_board"
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def test_pause_and_resume_as_actions(hass, tmp_path):

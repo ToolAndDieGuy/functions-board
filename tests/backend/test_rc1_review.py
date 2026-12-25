@@ -6,7 +6,7 @@ import asyncio
 import pytest
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
-from custom_components.functions_board import kept, switching
+from custom_components.functions_board import kept, version_check
 from custom_components.functions_board.gateway import Refused
 from fb_home import make_home, edit_auto, auto_cfg, waiting, soon
 from test_entities import _home, _call, _look, _heard
@@ -19,7 +19,7 @@ REQ = {"function": "Porch", "version": "Winter"}
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def service(hass, **kw):

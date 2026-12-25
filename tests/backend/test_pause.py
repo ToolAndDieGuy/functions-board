@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_component import DATA_INSTANCES
 import pytest
 from pytest_homeassistant.common import flush_store
 
-from custom_components.functions_board import changes, pause, switching
+from custom_components.functions_board import changes, pause, version_check
 from custom_components.functions_board.gateway import Refused
 from custom_components.functions_board.pause import PERSON, _clean, loads_on
 from custom_components.functions_board.unfinished import marked
@@ -28,7 +28,7 @@ A, B = "automation.porch_on", "automation.porch_off"
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 def test_what_is_kept_is_made_sound() -> None:

@@ -13,7 +13,7 @@ from homeassistant.helpers import label_registry as lr
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import load_yaml
 
-from custom_components.functions_board import switching
+from custom_components.functions_board import switching, version_check
 from custom_components.functions_board.gateway import Refused
 from fb_home import auto_cfg, edit_auto, waiting
 from test_entities import _call, _home, _look
@@ -27,7 +27,7 @@ SERVICES = yaml.safe_load((Path(switching.__file__).parent / "services.yaml").re
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 def test_there_are_five_and_each_is_a_blueprint_home_assistant_reads():

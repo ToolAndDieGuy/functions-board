@@ -29,3 +29,16 @@ export function addMethods(Cls, parts, own = 'core') {
   }
   return seen;
 }
+
+// a part of the board written in more than one file (ui/<part>.js joins ui/<part>/*.js): one set of methods, a name two of
+// the files have refused
+export function joinPart(name, ...files) {
+  const out = {};
+  for (const f of files) {
+    for (const [key, d] of Object.entries(Object.getOwnPropertyDescriptors(f))) {
+      if (Object.prototype.hasOwnProperty.call(out, key)) throw new Error(`${name}: ${key} is in two of its files`);
+      Object.defineProperty(out, key, d);
+    }
+  }
+  return out;
+}

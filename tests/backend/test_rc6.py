@@ -5,7 +5,7 @@ import json
 import pytest
 from homeassistant.const import EntityCategory
 
-from custom_components.functions_board import diagnostics, switching
+from custom_components.functions_board import diagnostics, version_check
 from fb_home import edit_auto
 from test_entities import _home, _look
 
@@ -14,7 +14,7 @@ LABEL_CANARY = "Porch"
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(switching, "SETTLE_SECONDS", 0.01)
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
 
 
 async def test_parked_is_a_diagnostic(hass, tmp_path):

@@ -24,7 +24,7 @@ from custom_components.functions_board.missing import missing_by_function
 from custom_components.functions_board.nodered import clean_groups
 from custom_components.functions_board.prints import as_saved
 from custom_components.functions_board.storage import WriteFailed
-from custom_components.functions_board.switching import layout_key
+from custom_components.functions_board.version_rules import layout_key
 from custom_components.functions_board.uses import build_uses, read_uses
 
 from fb_home import make_home
