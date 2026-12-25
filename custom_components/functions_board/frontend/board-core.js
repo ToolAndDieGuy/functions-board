@@ -1,6 +1,6 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, identify, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, RENDER_SECS, routeRun, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer } from './lib/index.js';
+import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, identify, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer } from './lib/index.js';
 
-let REG = null, DESC = null;
+let REG = null;
 // how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
 const START_WAIT_MS = 1500;
 
@@ -732,6 +732,18 @@ export class FunctionsBoard extends HTMLElement {
       else if (how !== 'held') await this._store.load('reg');
       if (!this._regWarm) REG = { data: this._store.get('reg'), asked: this._store.at('reg'), at: Date.now(), user };
       this._index();
+    }
+    // after a warm start: fetch the registries again, and redraw only if something changed while the board was away
+    async _refreshWarm() {
+      if (!this._regWarm || !this.isConnected) return;
+      const old = this._store.get('reg');
+      const d = await this._ha.quiet(this._store.load('reg'), 'its calls to Home Assistant report their own failures', null);
+      this._regWarm = false;
+      if (!d || !this.isConnected) return;
+      REG = { data: d, asked: this._store.at('reg'), at: Date.now(), user: this._hass.user && this._hass.user.id };
+      // the same as the warm ones: only what deletion waited for (they're newer than the board data now)
+      if (old && regSig(d) === regSig(old)) { this._index(); return; }
+      await this._reload(true);
     }
     // registries asked now, for a plan the person is about to carry out (a change Home Assistant hasn't told of yet,
     // as an automation just deleted, is in them); a reload in flight asked after the click is shared

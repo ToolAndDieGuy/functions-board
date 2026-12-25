@@ -31,8 +31,8 @@ export const PARTS = {
   model: {
     owns: ['_grefsAt', '_noState'],
     offers: ['_buildModel', '_cfgLate', '_fetchConfig', '_fnConflicts', '_followRules', '_liveConfig',
-      '_loadDescriptions', '_logicIds', '_mkNode', '_reachPrep', '_reached', '_readConfig', '_refreshWarm',
-      '_resolveTargets', '_targetEntities'],
+      '_loadDescriptions', '_logicIds', '_mkNode', '_reachPrep', '_reached', '_readConfig', '_resolveTargets',
+      '_targetEntities'],
   },
   layout: {
     owns: ['_autoPos', '_layWaits', '_longMemo', '_routes', '_secArranged'],
@@ -219,12 +219,11 @@ export const PARTS = {
 export const CORE = {
   offers: ['_api', '_boxName', '_categories', '_checksOf', '_clickAway', '_client', '_closeDrawer', '_closeMenu',
     '_closeModal', '_configChanged', '_ensureSelector', '_expText', '_fitLitbar', '_fmtState', '_fnIconHtml',
-    '_frameKeys', '_goTo', '_haRunning', '_identOf', '_index', '_keep', '_known', '_layout', '_lensDraw', '_lensOf',
-    '_listen', '_liveLayout', '_liveOf', '_loadRegistries', '_menu', '_menuAt', '_mode', '_nameClash', '_nameOf',
-    '_open', '_openDrawer', '_openHeight', '_openWidth', '_pageOf', '_placeMenu', '_promise', '_put', '_ranText',
-    '_rec', '_regNow', '_reload', '_renderRaw', '_save', '_savedNow', '_setChecks', '_sharedNow', '_snapFresh',
-    '_snapFreshNote', '_stOf', '_stepText', '_svcWords', '_toast', '_twoStep', '_undoLast', '_undoThis', '_viewFor',
-    '_viewKey', '_ws'],
+    '_frameKeys', '_goTo', '_haRunning', '_identOf', '_keep', '_known', '_layout', '_lensDraw', '_lensOf', '_listen',
+    '_liveLayout', '_liveOf', '_loadRegistries', '_menu', '_menuAt', '_mode', '_nameClash', '_nameOf', '_open',
+    '_openDrawer', '_openHeight', '_openWidth', '_pageOf', '_placeMenu', '_promise', '_put', '_ranText', '_rec',
+    '_regNow', '_renderRaw', '_save', '_savedNow', '_setChecks', '_sharedNow', '_snapFresh', '_snapFreshNote',
+    '_stOf', '_stepText', '_svcWords', '_toast', '_twoStep', '_undoLast', '_undoThis', '_viewFor', '_viewKey', '_ws'],
 };
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
@@ -287,7 +286,7 @@ export const USES = {
     layout: ['_arrange', '_arrangeFrame', '_bundleFrame', '_cxGo', '_flt', '_layWait', '_layWarmFor', '_place',
       '_placeSoon', '_setDir', '_setFlt'],
     list: ['_fnName', '_renderList'],
-    model: ['_buildModel', '_cfgLate', '_loadDescriptions', '_readConfig', '_refreshWarm'],
+    model: ['_buildModel', '_cfgLate', '_loadDescriptions', '_readConfig'],
     nodered: ['_nrBack', '_nrTheirs'],
     onoff: ['_offList', '_onDo', '_pause', '_pausesHeard', '_pausesRead', '_renderPause'],
     outline: ['_olFit'],
@@ -484,7 +483,7 @@ export const USES = {
     pages: ['_pageToBoard', '_showPage'],
   },
   model: {
-    core: ['_index', '_known', '_reload', '_ws'],
+    core: ['_known', '_ws'],
     groups: ['_scopeOf'],
     layout: ['_flt'],
     nodered: ['_nrNodes'],

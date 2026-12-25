@@ -18171,5 +18171,13 @@
   "replace": "      if (false) throw new Error(`${Cls.name} method",
   "suite": "static",
   "expect": "mixParts refuses duplicate method names across parts"
+ },
+ {
+  "name": "parts: a variable at the top of a file is used in another",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "let DESC = null;",
+  "replace": "",
+  "suite": "static",
+  "expect": "every name in capitals they use"
  }
 ]

@@ -1,4 +1,7 @@
-import { analyze, bothWays, conflictProblems, EXACT_RE, findConflicts, findProblems, ICONS, loopEdges, markProblems, NH, NW, regSig, ROLE_RANK, T, TARGET_KEYS, TGT_RE, toList, TPL_RE, XH, XW } from '../lib/index.js';
+import { analyze, bothWays, conflictProblems, EXACT_RE, findConflicts, findProblems, ICONS, loopEdges, markProblems, NH, NW, ROLE_RANK, T, TARGET_KEYS, TGT_RE, toList, TPL_RE, XH, XW } from '../lib/index.js';
+
+// Home Assistant's descriptions of its triggers and conditions, kept for the next board on this page
+let DESC = null;
 
 export const modelPart = {
     /* ======================================================================================================
@@ -239,18 +242,6 @@ export const modelPart = {
       });
       [this._trigDesc, this._condDesc] = await Promise.all([get('trigger_platforms/subscribe'), get('condition_platforms/subscribe')]);
       if (Object.keys(this._trigDesc).length && Object.keys(this._condDesc).length) DESC = [this._trigDesc, this._condDesc];
-    },
-    // after a warm start: fetch the registries again, and redraw only if something changed while the board was away
-    async _refreshWarm() {
-      if (!this._regWarm || !this.isConnected) return;
-      const old = this._store.get('reg');
-      const d = await this._ha.quiet(this._store.load('reg'), 'its calls to Home Assistant report their own failures', null);
-      this._regWarm = false;
-      if (!d || !this.isConnected) return;
-      REG = { data: d, asked: this._store.at('reg'), at: Date.now(), user: this._hass.user && this._hass.user.id };
-      // the same as the warm ones: only what deletion waited for (they're newer than the board data now)
-      if (old && regSig(d) === regSig(old)) { this._index(); return; }
-      await this._reload(true);
     },
     async _resolveTargets(keys) {
       const todo = [...new Set(keys)].filter((k) => !this._tgt.has(k));

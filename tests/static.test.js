@@ -537,7 +537,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     + 'String Object Array Promise Math JSON Number Boolean Date Set Map WeakMap WeakSet WeakRef RegExp Error TypeError Symbol BigInt Intl '
     + 'encodeURIComponent decodeURIComponent parseInt parseFloat isNaN isFinite structuredClone queueMicrotask fetch Blob URL '
     + 'URLSearchParams Worker ResizeObserver MutationObserver IntersectionObserver CustomEvent Event KeyboardEvent PointerEvent DOMParser AbortController TextEncoder TextDecoder Image Proxy Reflect Function Uint8Array ArrayBuffer DataView Float64Array Int32Array getComputedStyle matchMedia requestAnimationFrame atob btoa alert confirm prompt escape unescape sbx calc var rgba rgb hsl hsla translate translateX translateY rotate scale matrix color-mix mix url drop-shadow min max clamp cubic-bezier steps attr not is where has nth-child').split(/\s+/));
-  const out = [];
+  const out = [], caps = [];
   for (const rel of files) {
     let t = fs.readFileSync(path.join(FRONT, rel), 'utf8');
     t = t.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''")
@@ -555,6 +555,8 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     for (const m of t.matchAll(/^\s+(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?[\w$]+\(([^)]*)\)\s*\{/gm)) params(m[1]);
     for (const m of t.matchAll(/([\w$]+)\s*=\s*(?:async\s*)?(?:\([^()]*(?:\([^()]*\)[^()]*)*\)|[\w$]+)\s*=>/g)) known.add(m[1]);
     for (const m of t.matchAll(/catch\s*\(([\w$]+)\)/g)) known.add(m[1]);
+    // one read or set, where no template's words can be meant: after ( , = ? : ! or return, or before = or .
+    for (const m of t.matchAll(/(?:^|[^.\w$-])([A-Z][A-Z0-9_]{2,})(?=\s*=[^=>]|\.\w|\[)|(?:[(,=?:!&|]\s?|\breturn )([A-Z][A-Z0-9_]{2,})(?=[),;\s\]])/g)) { const n = m[1] || m[2]; if (!known.has(n) && !GLOBAL.has(n) && !caps.includes(`${rel} ${n}`)) caps.push(`${rel} ${n}`); }
     for (const m of t.matchAll(/(^|[^.\w$-])([A-Za-z_$][\w$]*)\(/g)) {
       const name = m[2];
       if (known.has(name) || GLOBAL.has(name)) continue;
@@ -564,6 +566,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     }
   }
   check('every name the board and its parts call is defined somewhere it can be reached', out.length === 0, out);
+  check('... and every name in capitals they use (a variable at the top of a file is that file\'s alone)', caps.length === 0, caps);
 }
 
 // 0.10.0: what every button does is in one table per view (_actionTables): every action a button, a menu item or the
