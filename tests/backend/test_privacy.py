@@ -468,7 +468,8 @@ def test_manifest_keeps_it_local() -> None:
     m = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
     assert m["requirements"] == []
     assert sorted(m["dependencies"]) == ["frontend", "http", "panel_custom", "websocket_api"]
-    assert m.get("after_dependencies", []) == []
+    # (0.39.0) Home Assistant's own recorder, on this computer: the events it kept are read from it (pastevents.py)
+    assert m.get("after_dependencies", []) == ["recorder"]
     assert m["iot_class"] == "calculated"
     assert not {"zeroconf", "ssdp", "dhcp", "usb", "bluetooth", "mqtt", "homekit", "cloud"} & set(m)
 

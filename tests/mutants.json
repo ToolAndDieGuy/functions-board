@@ -312,8 +312,8 @@
  {
   "name": "rules: a board test file left out of run.sh's board suites",
   "file": "tests/run.sh",
-  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare edit functions health history home import labels panel problems replace rules sandbox shell snaps studio undo versions\"",
-  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare edit functions health history home import labels panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit functions health history home import labels map panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare early edit functions health history home import labels map panel problems replace rules sandbox shell snaps studio undo versions\"",
   "suite": "static",
   "expect": "every test file in tests/board is a board suite"
  },
@@ -6881,8 +6881,8 @@
  {
   "name": "Python: any run of an automation kept as its template firing (0.37.0)",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "        if not isinstance(eid, str) or not isinstance(source, str) or not source.endswith(VIA_TEMPLATE):",
-  "replace": "        if not isinstance(eid, str):",
+  "find": "        if not isinstance(source, str) or not source.endswith(VIA_TEMPLATE):\n            return\n",
+  "replace": "",
   "suite": "backend",
   "expect": "test_watches_template_binary_sensors_and_template_triggers"
  },
@@ -6905,7 +6905,7 @@
  {
   "name": "Python: the template watch written at every change (0.37.0)",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "        self.store.save(self._to_store, SAVE_AFTER)",
+  "find": "        self.store.save(self._to_store, after)",
   "replace": "        self.store.save(self._to_store, 0)",
   "suite": "backend",
   "expect": "test_kept_across_a_restart_and_only_in_its_own_store"
@@ -11212,8 +11212,8 @@
  {
   "name": "Python: an automation on again keeps its clock (0.37.2, N32)",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "            return eid in self.data[\"autos\"] and old is not None and new is not None and {old.state, new.state} == {\"on\", \"off\"}",
-  "replace": "            return False",
+  "find": "{old.state, new.state} == {\"on\", \"off\"} or bool(",
+  "replace": "bool(",
   "suite": "backend",
   "expect": "test_an_edited_template_or_an_automation_on_again"
  },

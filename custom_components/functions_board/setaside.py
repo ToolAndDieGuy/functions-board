@@ -31,6 +31,10 @@ KINDS: dict[str, tuple[int, tuple[str, ...]]] = {
     "sensor": (1, ("week", "month")),
     "trigger": (1, ("week", "month")),
     "conflict": (3, ("meant",)),
+    # an automation nothing gets through, one that stopped, one slower than its own usual (lib/early.js)
+    "blocked": (1, ("meant",)),
+    "stopped": (1, ("meant",)),
+    "slower": (1, ("meant",)),
 }
 LEVELS = ("week", "month", "meant")
 _KEY = re.compile(rf"^([a-z]+)((?:\|{ENT})+)\Z")

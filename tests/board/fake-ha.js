@@ -526,7 +526,7 @@ class FakeHA {
         // (an integration from before 0.37.0, updated and not yet restarted, has no such command)
         if (this.tplWatchOff) throw new HAError('unknown_command', 'Unknown command.');
         const w = this.tplWatch || {};
-        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, beat: w.beat || Date.now() / 1000, gaps: w.gaps || [], sensors: w.sensors || {}, autos: w.autos || {}, dismissed: Object.fromEntries(Object.entries(this.aside || {}).filter(([k]) => !k.startsWith('conflict|'))) });
+        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, beat: w.beat || Date.now() / 1000, gaps: w.gaps || [], sensors: w.sensors || {}, autos: w.autos || {}, dismissed: Object.fromEntries(Object.entries(this.aside || {}).filter(([k]) => /^(sensor|trigger)\|/.test(k))) });
       }
       // (0.37.2) the template marks the board sees: one different from the kept mark starts the item's clock again
       case 'functions_board/template_watch_marks': {
@@ -550,11 +550,13 @@ class FakeHA {
         const p = this.past || {}, left = (m.event_types || []).concat('automation_triggered').filter((x) => (p.left_out || []).includes(x)), within = (x) => x.t >= m.start && x.t <= m.end;
         return clone({ events: (p.events || []).filter((e) => within(e) && (m.event_types || []).includes(e.type) && !left.includes(e.type)), starts: (p.starts || []).filter((s) => within(s) && (m.automations || []).includes(s.id)), cut: !!p.cut, left_out: left });
       }
+      // (0.39.0) each automation's own rhythm (tplwatch.py): a test sets fake.rhythm ({ gaps, autos: { id: { runs, edited, offs } } })
+      case 'functions_board/rhythm': this._admin(); return clone(Object.assign({ now: Date.now() / 1000, since: Date.now() / 1000, gaps: [], autos: {} }, this.rhythm || {}));
       // (0.39.0) what was set aside across the home (setaside.py): a test sets fake.aside ({ key: { level, sig, at, note } })
       case 'functions_board/aside': this._admin(); return clone({ now: Date.now() / 1000, items: this.aside || {} });
       case 'functions_board/set_aside': {
         this._admin();
-        const p = String(m.key).split('|'), kind = { sensor: [2, ['week', 'month']], trigger: [2, ['week', 'month']], conflict: [4, ['meant']] }[p[0]];
+        const p = String(m.key).split('|'), kind = { sensor: [2, ['week', 'month']], trigger: [2, ['week', 'month']], conflict: [4, ['meant']], blocked: [2, ['meant']], stopped: [2, ['meant']], slower: [2, ['meant']] }[p[0]];
         if (!kind || p.length !== kind[0] || !p.slice(1).every((x) => /^[a-z0-9_]+\.[a-z0-9_]+$/.test(x))) throw new HAError('bad_key', 'That can\'t be set aside');
         if (m.level && !kind[1].includes(m.level)) throw new HAError('bad_level', 'That can\'t be set aside');
         this.aside = this.aside || {};

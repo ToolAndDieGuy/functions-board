@@ -131,6 +131,8 @@ export const healthPart = {
       const traces = await this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'traces that can\'t be read are said, not taken as no errors', fallback: null });
       if (!live()) return;
       const byItem = new Map(Object.keys(states).filter((k) => k.startsWith('automation.') && states[k].attributes && states[k].attributes.id).map((k) => [String(states[k].attributes.id), k]));
+      const early = await this._earlyRead(runs0, Array.isArray(traces) ? traces : null, !!o.light);
+      if (!live()) return;
       const runs = findRunIssues(Array.isArray(traces) ? traces : [], (i) => byItem.get(String(i)) || null);
       // (0.34.0) what can't work as written, what reads something that's gone, blueprints nothing uses
       const logicIssues = findLogicIssues(runs0.filter((x) => x.cfg), { state: (id) => states[id] || null });
@@ -147,9 +149,9 @@ export const healthPart = {
         if (!live()) return;
         if (got && !(got[b.dom] || []).length) blueprints.push(b);
       }
-      if (conflicts.length && !this._sync.aside && this._storeMode === 'shared') await this._ha.quiet(this._sync.asideRead(), 'without it, what is meant is listed with the rest', null);
+      if ((conflicts.length || early.found.length) && !this._sync.aside && this._storeMode === 'shared') await this._ha.quiet(this._sync.asideRead(), 'without it, what is meant is listed with the rest', null);
       if (!live()) return;
-      r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
+      r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
       this._hhMeant(r.res);
       // (0.38.0) what is parked and what is kept: the integration's own lists (a section of their own)
       await this._ha.quiet(this._parkedRead(), 'without it the section says it could not be read', null);
@@ -190,6 +192,7 @@ export const healthPart = {
         // only shows it), so switching is at once and a count never disagrees with its list.
         r.res.parked = this._parkedKnown() || r.res.parked || null;
         this._hhMeant(r.res);
+        r.res.early = this._earlyList();
         const n = healthCounts(r.res), cur = this._hhTab(n);
         this._hhSum = { at: Date.now(), n, complete: !!r.res.looked.complete, full: true };
         const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title'), park: T('hh_park_title') };
@@ -634,16 +637,17 @@ export const healthPart = {
     // ---- runs
     _hhRunsSec() {
       const list = this._hh.res.runs, nm = (k) => esc(this._nameOf(k));
-      const body = `<p class="vnote">${T('hh_runs_note')}</p>` + (list.length ? list.map((x) => {
+      const early = this._earlyHtml(), nE = this._earlyList().length;
+      const body = `<p class="vnote">${T('hh_runs_note')}</p>${early}` + (list.length ? list.map((x) => {
         const text = x.kind === 'error' ? T('hh_runs_error', { name: nm(x.id), msg: esc(x.msg || T('hh_runs_no_msg')) })
           : x.kind === 'skipped' ? T('hh_runs_skipped', { name: nm(x.id), n: x.n, of: x.of }) : T('hh_runs_busy', { name: nm(x.id), n: x.n, secs: x.secs });
         return row({
           key: 'run-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'error' ? 'mdi:alert-circle' : x.kind === 'busy' ? 'mdi:speedometer' : 'mdi:skip-next-circle-outline'}"></ha-icon>`,
-          title: text, sub: esc(this._hhWhere(x.id)),
+          title: text + (x.kind === 'error' && this._earlyFailed(x.id) ? ` <span class="warn">${this._earlyFailed(x.id)}</span>` : ''), sub: esc(this._hhWhere(x.id)),
           actions: [btn({ kind: 'text', act: 'hh-traces', icon: 'mdi:timeline-clock-outline', text: T('hh_traces'), data: { key: x.id } })],
         });
-      }).join('') : this._hh.res.runsMissed ? `<p class="hhbad" role="status">${esc(T('hh_runs_missed'))}</p>` : this._hhNone(T('hh_runs_none')));
-      return section({ key: 'runs', title: this._hhHead(T('hh_runs_title'), list.length), body });
+      }).join('') : this._hh.res.runsMissed ? `<p class="hhbad" role="status">${esc(T('hh_runs_missed'))}</p>` : nE ? '' : this._hhNone(T('hh_runs_none')));
+      return section({ key: 'runs', title: this._hhHead(T('hh_runs_title'), list.length + nE), body });
     },
     // ---- actions: Home Assistant's own pages, or the function (the page gives way first)
     _hhEdit(key, traces) {

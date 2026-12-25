@@ -106,6 +106,13 @@ them.
   in a while and conflicts that are meant are in it; a new kind is a line in its `KINDS`. It follows a renamed entity and lets go
   of a removed one. `functions_board/aside` reads it, `functions_board/set_aside` writes it, and every board hears `aside`
   (`_asideHeard`). A function's own problems are dismissed in its layout, as before.
+- **How functions depend on each other** (0.39.0, `lib/fnmap.js`, `ui/map.js`, the page `/-/map`): `functionMap` on the same reading of
+  the home as Home health (`_usesRead`): what an automation changes, what follows that by itself (a helper's sources, a group), and
+  what goes by it. `feltBy` walks it automation by automation. The picture is `layered`, both ways round, whichever shows larger.
+- **Trouble seen early** (0.39.0, `lib/early.js`, `ui/early.js`): `earlyOf` holds one automation to its own usual, from three tellings
+  of its runs (`earlyRuns`): the traces, the recorder's starts (`past_events`), and what `tplwatch.py` keeps by listening
+  (`functions_board/rhythm`: the last 30 runs with how long each took, the configuration's fingerprint and when it was last
+  another). A stretch off or unwatched is never held against it. What is meant is in the home's one list, per kind.
 - **Templates not true in a while** (0.37.0): `tplwatch.py` (`TemplateWatch`, `.storage/functions_board.tplwatch`
   through `Kept`): it only listens (a template binary sensor turning on, `automation_triggered` whose `source` ends "
   via template"; a look at which there are 10 s after a registry change or an automation reload; one removed from the

@@ -302,7 +302,7 @@ async def test_diagnostics_say_how_many_never_which(hass: HomeAssistant, hass_ws
         out = (await ws.receive_json())["result"]
         tw = out["template_watch"]
         assert tw["sensors"] == 2 and tw["automations"] == 2 and tw["dismissed"] == 1 and set(tw) == {"since", "sensors", "automations", "dismissed"}
-        assert out["set_aside"] == {"sensor": 1, "trigger": 0, "conflict": 0}
+        assert out["set_aside"] == {"sensor": 1, "trigger": 0, "conflict": 0, "blocked": 0, "stopped": 0, "slower": 0}
         assert "canary-sig-5521" not in json.dumps(out) and "door_open" not in json.dumps(tw)
 
 
@@ -422,3 +422,46 @@ async def test_a_dismissal_goes_with_its_entity(hass: HomeAssistant) -> None:
     reg.async_remove("automation.when_hot")
     await hass.async_block_till_done()
     assert "trigger|automation.when_hot" not in a.items
+
+
+async def test_an_automations_own_rhythm(hass: HomeAssistant, freezer) -> None:
+    """0.39.0: when each automation ran and how long it took, kept to the last thirty; when it was last changed."""
+    from custom_components.functions_board.tplwatch import RUNS, _clean  # noqa: PLC0415
+
+    await _home(hass)
+    w, eid = _watch(hass), "automation.on_the_door"
+    rec = lambda: w.rhythm()["autos"][eid]  # noqa: E731
+    assert "runs" not in rec() and len(rec()["cfg"]) == 16 and "edited" not in rec()
+    hass.states.async_set("input_boolean.door", "on")
+    await hass.async_block_till_done()
+    assert len(rec()["runs"]) == 1 and rec()["runs"][0][1] == 0.0
+    # one that takes a while, as Home Assistant tells it: its count of runs going up, and back to none
+    st = hass.states.get(eid)
+    hass.bus.async_fire("automation_triggered", {"entity_id": eid, "name": "x", "source": "x"})
+    hass.states.async_set(eid, "on", {**st.attributes, "current": 1})
+    await hass.async_block_till_done()
+    assert rec()["runs"][-1][1] is None
+    freezer.tick(90)
+    hass.states.async_set(eid, "on", {**st.attributes, "current": 0})
+    await hass.async_block_till_done()
+    assert rec()["runs"][-1][1] == 90.0
+    # two at once can't be told apart
+    for _ in range(2):
+        hass.bus.async_fire("automation_triggered", {"entity_id": eid, "name": "x", "source": "x"})
+    hass.states.async_set(eid, "on", {**st.attributes, "current": 2})
+    hass.states.async_set(eid, "on", {**st.attributes, "current": 0})
+    await hass.async_block_till_done()
+    assert [r[1] for r in rec()["runs"][-2:]] == [-1, -1]
+    for _ in range(RUNS + 5):
+        hass.bus.async_fire("automation_triggered", {"entity_id": eid, "name": "x", "source": "x"})
+    await hass.async_block_till_done()
+    assert len(rec()["runs"]) == RUNS
+    # what the templates' part is asked for doesn't carry it
+    assert not {"runs", "cfg", "edited"} & set(w.seen()["autos"][eid])
+    # its configuration another: noted when it is next looked at
+    w.data["autos"][eid]["cfg"] = "0" * 16
+    w._scan()
+    assert abs(rec()["edited"] - time.time()) < 5 and rec()["cfg"] != "0" * 16
+    # read back as stored; what's damaged is left out
+    back = _clean({"autos": {eid: {**w.data["autos"][eid], "runs": [[5, 1.5], ["x", 1], [6, "y"], [7]]}, "automation.b": {"first": 5, "cfg": "zz", "edited": "x"}}}, time.time())["autos"]
+    assert back[eid]["runs"] == [[5.0, 1.5], [6.0, None]] and back[eid]["cfg"] == rec()["cfg"] and set(back["automation.b"]) == {"first", "fired"}

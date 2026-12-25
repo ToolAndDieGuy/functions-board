@@ -229,9 +229,25 @@ Assistant's own search has it.
 
 ## Runs
 
+**Not as usual** compares each automation with its own past, never with a fixed number:
+
+- **It hasn't got past a condition.** Something still sets it off, and the same condition has stopped it every time for a week or
+  more. It says which condition, and since when.
+- **It stopped.** It ran in a rhythm of its own and has been quiet for at least three times as long as it ever was in between.
+  If you changed it during that quiet, it is listed sooner, with when you changed it.
+- **It is slower than its own usual.** Its last run took at least three times as long as its runs do, and longer than any of
+  them. One that always takes an hour is as usual. One still going far past its usual is listed while it goes.
+
+An automation that is turned off isn't judged, and neither is time when Home Assistant was down. **It's meant** takes one off the
+list on every board: a stopped one until it has run and stopped again, the others until you change them. An automation's own
+usual comes from what the recorder still has and from what the integration has noted since you updated it, so the slow ones need
+a while before there is enough to go by. The same list, for its own automations, is in each function's
+[problems](problems.md).
+
 From the last few runs Home Assistant keeps of each automation:
 
-- **Its last run ended in an error**, with what the error said.
+- **Its last run ended in an error**, with what the error said. If it has failed every time since you changed it, and not before,
+  it says so.
 - **Skipped by its mode**: it was started again while it was still running, and its mode skipped some of its last runs
   ("skipped 3 of its last 5 runs"). Often a sign it should be `restart` or `queued`.
 - **Runs too fast**: all its kept runs came within a minute ("ran 5 times in 12 s"), often a loop or a noisy trigger.

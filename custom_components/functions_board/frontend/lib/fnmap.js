@@ -1,0 +1,119 @@
+// How a home's functions depend on each other (0.39.0). One function depends on another when something the other does is something
+// it goes by: an automation of the one changes an entity (or a group of them, an area) that an automation of the other starts
+// from or asks about, fires an event it listens for, or runs or turns off an automation or script of it. Worked out from what the
+// automations and scripts say (analyze()'s refs), never from guesses about names. Pure: everything comes in.
+//
+// o: { logic: [{ id, refs }], fnsOf(id) → labels, reached(ref) → entities a target reaches, sources: { helper: { entities } }
+//      (what each template sensor, group helper, threshold … reads), states (groups hold their members), functions: [labels] }
+import { toList } from './constants.js';
+
+const EID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+const isLogic = (id) => /^(automation|script)\./.test(id);
+
+function wires(o) {
+  const next = new Map(), put = (a, b) => { if (a !== b) { if (!next.has(a)) next.set(a, new Set()); next.get(a).add(b); } };
+  // what follows an entity by itself: a helper worked out from it, a group it is in
+  Object.entries(o.sources || {}).forEach(([hid, src]) => ((src && src.entities) || []).forEach((x) => put(x, hid)));
+  const members = new Map();
+  Object.entries(o.states || {}).forEach(([id, st]) => {
+    const list = toList(st && st.attributes && st.attributes.entity_id).filter((x) => typeof x === 'string' && EID.test(x));
+    if (!list.length || id.startsWith('scene.')) { if (list.length) members.set(id, list); return; }
+    members.set(id, list); list.forEach((x) => put(x, id));
+  });
+  // each automation's and script's writes and reads: entity (or event:x) → how
+  const does = new Map(), goes = new Map();
+  (o.logic || []).forEach(({ id, refs }) => {
+    const w = new Map(), r = new Map();
+    (refs || []).forEach((x) => {
+      if (x.off || /^(svc|nact|device|area|floor|label):/.test(x.ref) && !(o.reached && (o.reached(x) || []).length)) return;
+      const ents = [x.ref].concat(o.reached ? o.reached(x) || [] : []).filter((e) => EID.test(e) || e.startsWith('event:'));
+      const out = x.role === 'action' || x.role === 'call';
+      ents.forEach((e) => {
+        if (e === id) return;
+        if (out) { [e, ...(members.get(e) || [])].forEach((y) => { if (!w.has(y)) w.set(y, { via: y === e ? null : e, svc: x.svc || null }); }); }
+        else if (r.get(e) !== 'starts') r.set(e, x.role === 'trigger' ? 'starts' : 'asks');
+      });
+    });
+    does.set(id, w); goes.set(id, r);
+  });
+  // what changes with an entity, itself first: [{ ent, via: [what it goes through] }], three steps at most
+  const after = (e) => { const out = [{ ent: e, via: [] }], seen = new Set([e]); for (let i = 0; i < out.length; i++) if (out[i].via.length < 3) (next.get(out[i].ent) || []).forEach((x) => { if (!seen.has(x)) { seen.add(x); out.push({ ent: x, via: out[i].via.concat(out[i].ent) }); } }); return out; };
+  return { does, goes, after };
+}
+
+// → { nodes: [{ label, n: how many automations and scripts, out, into, lone }], links: [{ id, from, to, starts: whether it sets it
+//     going (else it is only asked about), why: [{ ent, as: what the other reads when it isn't ent itself, via, set: [ids],
+//     read: [{ id, how: starts | asks | runs }] }] }], both: [{ a, b, ents: [{ ent, a: [ids], b: [ids] }] }] } (both: two that
+//     command one entity, neither going by it)
+export function functionMap(o) {
+  const W = wires(o), fns = new Set(o.functions || []), of = (id) => (o.fnsOf(id) || []).filter((l) => fns.has(l));
+  const readers = new Map();
+  W.goes.forEach((r, id) => { if (of(id).length) r.forEach((how, e) => { if (!readers.has(e)) readers.set(e, []); readers.get(e).push({ id, how }); }); });
+  const links = new Map(), setters = new Map();
+  W.does.forEach((w, id) => {
+    const from = of(id);
+    if (!from.length) return;
+    w.forEach((x, ent) => {
+      const hits = W.after(ent).flatMap((y) => (readers.get(y.ent) || []).map((z) => ({ ent, as: y.ent, via: x.via, id: z.id, how: z.how }))).concat(isLogic(ent) ? [{ ent, as: ent, via: x.via, id: ent, how: 'runs' }] : []);
+      hits.forEach((h) => {
+        if (h.id === id) return;
+        of(h.id).forEach((to) => from.forEach((f) => {
+          // (one in both functions is no dependence of the one on the other)
+          if (f === to || from.includes(to) || of(h.id).includes(f)) return;
+          const k = f + '>' + to, why = `${h.ent}|${h.as}`;
+          if (!links.has(k)) links.set(k, { id: k, from: f, to, why: new Map() });
+          const l = links.get(k);
+          if (!l.why.has(why)) l.why.set(why, { ent: h.ent, as: h.as === h.ent ? null : h.as, via: h.via, set: new Set(), read: new Map() });
+          const y = l.why.get(why);
+          y.set.add(id);
+          if (y.read.get(h.id) !== 'starts') y.read.set(h.id, h.how);
+        }));
+      });
+      if (!isLogic(ent) && !ent.startsWith('event:')) from.forEach((f) => { if (!setters.has(ent)) setters.set(ent, new Map()); const m = setters.get(ent); if (!m.has(f)) m.set(f, new Set()); m.get(f).add(id); });
+    });
+  });
+  const rank = { starts: 0, runs: 1, asks: 2 };
+  const out = [...links.values()].map((l) => {
+    const why = [...l.why.values()].map((y) => ({ ent: y.ent, as: y.as, via: y.via, set: [...y.set].sort(), read: [...y.read].map(([id, how]) => ({ id, how })).sort((a, b) => rank[a.how] - rank[b.how] || (a.id < b.id ? -1 : 1)) }))
+      .sort((a, b) => rank[a.read[0].how] - rank[b.read[0].how] || (a.ent < b.ent ? -1 : 1));
+    return { id: l.id, from: l.from, to: l.to, starts: why.some((y) => y.read.some((r) => r.how !== 'asks')), why };
+  }).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const both = new Map();
+  setters.forEach((m, ent) => {
+    const ls = [...m.keys()].sort();
+    ls.forEach((a, i) => ls.slice(i + 1).forEach((b) => {
+      const A = [...m.get(a)], B = [...m.get(b)];
+      if (A.some((x) => B.includes(x)) || links.has(a + '>' + b) && links.get(a + '>' + b).why.has(`${ent}|${ent}`) || links.has(b + '>' + a) && links.get(b + '>' + a).why.has(`${ent}|${ent}`)) return;
+      const k = a + '|' + b;
+      if (!both.has(k)) both.set(k, { a, b, ents: [] });
+      both.get(k).ents.push({ ent, a: A.sort(), b: B.sort() });
+    }));
+  });
+  const count = new Map();
+  (o.logic || []).forEach((x) => of(x.id).forEach((l) => count.set(l, (count.get(l) || 0) + 1)));
+  const nodes = (o.functions || []).map((label) => { const a = out.filter((l) => l.from === label).length, b = out.filter((l) => l.to === label).length; return { label, n: count.get(label) || 0, out: a, into: b, lone: !a && !b }; });
+  return { nodes, links: out, both: [...both.values()].map((x) => Object.assign(x, { ents: x.ents.sort((p, q) => (p.ent < q.ent ? -1 : 1)) })).sort((x, y) => (x.a + x.b < y.a + y.b ? -1 : 1)) };
+}
+
+// what feels it when an entity changes, fails or goes: the automations that go by it, what those change, those that go by that,
+// and so on → [{ label, steps: how many automations away, path: [entity, automation, entity, …, the automation in this function] }],
+// nearest first; and direct: [{ id, how: starts | asks | sets, labels }] everything that names it
+export function feltBy(ent, o) {
+  const W = wires(o), fns = new Set(o.functions || []), of = (id) => (o.fnsOf(id) || []).filter((l) => fns.has(l));
+  const readers = new Map();
+  W.goes.forEach((r, id) => r.forEach((how, e) => { if (!readers.has(e)) readers.set(e, []); readers.get(e).push(id); }));
+  const direct = [];
+  W.goes.forEach((r, id) => { if (r.has(ent)) direct.push({ id, how: r.get(ent), labels: of(id) }); });
+  W.does.forEach((w, id) => { if (w.has(ent) && !direct.some((d) => d.id === id)) direct.push({ id, how: 'sets', labels: of(id) }); });
+  const at = new Map(), seen = new Set(), queue = [];
+  const from = (e, path, n) => W.after(e).forEach((y) => (readers.get(y.ent) || []).concat(isLogic(y.ent) && n ? [y.ent] : []).forEach((id) => { if (!seen.has(id)) { seen.add(id); queue.push({ id, n: n + 1, path: path.concat(y.via.filter((v) => v !== e), y.ent === e ? [] : [y.ent], id) }); } }));
+  from(ent, [ent], 0);
+  while (queue.length) {
+    const q = queue.shift();
+    of(q.id).forEach((l) => { if (!at.has(l)) at.set(l, { label: l, steps: q.n, path: q.path }); });
+    if (q.n < 12) (W.does.get(q.id) || new Map()).forEach((x, e) => from(e, q.path.concat(e), q.n));
+  }
+  return { all: [...at.values()], direct: direct.sort((a, b) => (a.id < b.id ? -1 : 1)) };
+}
+// every entity that makes a connection, for the picker
+export const mapEnts = (m) => [...new Set(m.links.flatMap((l) => l.why.flatMap((y) => [y.ent, ...(y.as ? [y.as] : [])])).concat(m.both.flatMap((b) => b.ents.map((e) => e.ent))))].filter((e) => EID.test(e)).sort();

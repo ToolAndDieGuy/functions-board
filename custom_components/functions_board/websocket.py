@@ -81,6 +81,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_template_watch,
         ws_aside,
         ws_past_events,
+        ws_rhythm,
         ws_set_aside,
         ws_template_watch_marks,
     ):
@@ -928,6 +929,15 @@ async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveCo
         connection.send_error(msg["id"], "no_recorder", "The recorder isn't set up")
         return
     connection.send_result(msg["id"], out)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/rhythm"})
+@websocket_api.require_admin
+@callback
+def ws_rhythm(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """When each automation last ran, how long it took, and when it was last changed (tplwatch.py)."""
+    watch = _board(hass).tplwatch
+    connection.send_result(msg["id"], watch.rhythm() if watch else {"now": time.time(), "since": time.time(), "gaps": [], "autos": {}})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/aside"})

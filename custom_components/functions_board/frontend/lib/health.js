@@ -414,7 +414,7 @@ export function healthCounts(res) {
     gone: len(r.gone),
     orph: len(r.orphans) + len(r.blueprints),
     cfg: len(r.config) + len(r.broken),
-    runs: len(r.runs),
+    runs: len(r.runs) + len(r.early),
     // (0.38.0) parked pieces worth a look; not read yet is not counted (null, never 0)
     park: r.parked ? len((r.parked.parked || []).filter((p) => parkedFlag(p))) : null,
     // (0.37.0) templates not true in a while, alone: Home's light look counts these before the traps are read

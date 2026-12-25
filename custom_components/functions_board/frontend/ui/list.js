@@ -61,6 +61,7 @@ export const listPart = {
       const nv = (act, icon, text, title, extra = '', cls = '') => `<button class="lbtn${cls}" ${act} title="${title}"><ha-icon icon="${icon}"></ha-icon><span class="lbt">${text}</span>${extra}</button>`;
       this._put(this._$.list, `<nav class="lnav" aria-label="${T('nav_a')}">`
         + (this._data.functions.length ? nv('data-act="go-home"', 'mdi:home-outline', T('home_title'), T('home_nav_t'), '', on('home')) : '')
+        + (this._data.functions.length > 1 ? nv('data-act="fm-open"', 'mdi:map-outline', T('fm_title'), T('fm_nav_t'), '', on('map')) : '')
         // (the import, always a click away: it left the column in phase 1 and was then only on Home while something
         // was unsorted, and in a function's Add menu)
         + nv('data-act="import"', 'mdi:import', T('sort_title'), T('sort_nav_t'), '', on('sort'))

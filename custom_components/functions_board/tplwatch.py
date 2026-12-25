@@ -21,13 +21,19 @@ in a week" from it on day one; this keeps the same two facts for good, so it can
   function paused every few days was never listed again);
 - a dismissal goes with its entity: removed, it goes; renamed, it moves (kept in `setaside.py`, the home's one list of them).
 
-It only listens. It changes nothing in Home Assistant, reads no automation's config and renders no template; it keeps
-entity IDs and times in `.storage/functions_board.tplwatch` (through `Kept`) and nothing else. What's worth a look is
+0.39.0: and each automation's own rhythm, so the board can say one stopped or is slower than its own usual (`lib/early.js`):
+its last RUNS runs (when each began and how long it took, -1 when several went on at once: from Home Assistant's event and from the automation's `current` going
+back to 0), a fingerprint of its configuration as it runs, and when that was last another (`edited`).
+
+It only listens. It changes nothing in Home Assistant, keeps nothing of an automation's config but that fingerprint, and renders no
+template; it keeps entity IDs and times in `.storage/functions_board.tplwatch` (through `Kept`) and nothing else. What's worth a look is
 worked out by the board (`lib/tpltrue.js`).
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import time
 from typing import Any
@@ -58,6 +64,10 @@ MAX_WATCHED = 5000
 KEY = re.compile(r"^(sensor|trigger)\|[a-z0-9_]+\.[a-z0-9_]+\Z")
 # what's kept is written at most this often (a sensor that flickers doesn't write the disk each time)
 SAVE_AFTER = 30.0
+# ... and a run by itself, which can wait longer: an automation that runs all day doesn't write the disk all day
+SAVE_RUNS = 900.0
+# the runs kept of each automation
+RUNS = 30
 # a look at which sensors and automations there are, this long after something changed
 SCAN_AFTER = 10.0
 # (rc20) ... and this long after the first change at the latest
@@ -71,6 +81,7 @@ MAX_GAPS = 200
 # (rc20) the stretches one automation was off, kept for as long as a gap is; the oldest go first
 MAX_OFFS = 60
 SIG = re.compile(r"^[a-z0-9]{1,16}:[a-z0-9]{1,12}\Z")
+PRINT = re.compile(r"^[a-f0-9]{16}\Z")
 
 
 def _clean(raw: Any, now: float) -> dict[str, Any]:
@@ -110,6 +121,15 @@ def _clean(raw: Any, now: float) -> dict[str, Any]:
                         one["offs"] = offs
                     if (off_at := num(rec.get("off_at"))) is not None:
                         one["off_at"] = off_at
+                    runs = [[t, secs if isinstance(secs, int | float) and not isinstance(secs, bool) and secs >= -1 else None]
+                            for r in (rec.get("runs") if isinstance(rec.get("runs"), list) else [])[-RUNS:]
+                            if isinstance(r, list | tuple) and len(r) == 2 and (t := num(r[0])) is not None for secs in (r[1],)]
+                    if runs:
+                        one["runs"] = runs
+                    if isinstance(rec.get("cfg"), str) and PRINT.match(rec["cfg"]):
+                        one["cfg"] = rec["cfg"]
+                    if (edited := num(rec.get("edited"))) is not None:
+                        one["edited"] = edited
                 out[part][eid] = one
     return out
 
@@ -126,7 +146,8 @@ class TemplateWatch:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._start_unsub: CALLBACK_TYPE | None = None
         self._look = Soon(hass, SCAN_AFTER, SCAN_MOST, self._scan)
-        self._pending = False
+        # how soon what changed will be written (seconds), or None: nothing is waiting
+        self._pending: float | None = None
         self._loaded = False
         # (0.37.0rc3) whether Home Assistant has started: no look at what there is before that
         self._started = False
@@ -199,14 +220,14 @@ class TemplateWatch:
     # ---- what's kept, written shortly after it changes
 
     @callback
-    def _save(self) -> None:
-        if self._pending:
+    def _save(self, after: float = SAVE_AFTER) -> None:
+        if self._pending is not None and self._pending <= after:
             return
-        self._pending = True
-        self.store.save(self._to_store, SAVE_AFTER)
+        self._pending = after
+        self.store.save(self._to_store, after)
 
     def _to_store(self) -> dict[str, Any]:
-        self._pending = False
+        self._pending = None
         return self.data
 
     # ---- which entities are a template binary sensor, and which automations there are
@@ -265,8 +286,23 @@ class TemplateWatch:
             state = hass.states.get(eid)
             if state is not None and state.state in ("on", "off"):
                 changed = self._off_now(rec, state.state == "off", now) or changed
+            if (mark := self._print(eid)) is not None and rec.get("cfg") != mark:
+                # (the first one kept says nothing changed: it was so all along, as far as anyone knows)
+                if rec.get("cfg"):
+                    rec["edited"] = now
+                rec["cfg"] = mark
+                changed = True
         if changed:
             self._save()
+
+    def _print(self, entity_id: str) -> str | None:
+        """A fingerprint of an automation's configuration as Home Assistant runs it, or None when there's none to read."""
+        comp = self.hass.data.get(DATA_INSTANCES, {}).get("automation")
+        entity = comp.get_entity(entity_id) if comp is not None else None
+        raw = getattr(entity, "raw_config", None)
+        if not isinstance(raw, dict):
+            return None
+        return hashlib.sha256(json.dumps(raw, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
     @staticmethod
     def _off_now(rec: dict[str, Any], off: bool, now: float) -> bool:
@@ -314,7 +350,10 @@ class TemplateWatch:
         old, new = data.get("old_state"), data.get("new_state")
         # (rc20) an automation turned off, or on again: the stretch it is off is one nobody listened for it
         if eid.startswith("automation."):
-            return eid in self.data["autos"] and old is not None and new is not None and {old.state, new.state} == {"on", "off"}
+            if eid not in self.data["autos"] or old is None or new is None:
+                return False
+            # (0.39.0) or its last run going has ended
+            return {old.state, new.state} == {"on", "off"} or bool(old.attributes.get("current")) and new.attributes.get("current") == 0
         if not eid.startswith("binary_sensor."):
             return False
         was_on, is_on = old is not None and old.state == "on", new is not None and new.state == "on"
@@ -326,8 +365,18 @@ class TemplateWatch:
         eid, old, new = event.data["entity_id"], event.data.get("old_state"), event.data.get("new_state")
         now = time.time()
         if eid.startswith("automation."):
-            if self._off_now(self.data["autos"][eid], new.state == "off", now):
+            rec = self.data["autos"][eid]
+            if self._off_now(rec, new.state == "off", now):
                 self._save()
+            # (one run was going: how long it took. Several at once can't be told apart)
+            going = [r for r in rec.get("runs", []) if r[1] is None]
+            if old.attributes.get("current") and new.attributes.get("current") == 0 and going:
+                if old.attributes["current"] == 1 and len(going) == 1:
+                    going[0][1] = round(now - going[0][0], 1)
+                else:
+                    for r in going:
+                        r[1] = -1
+                self._save(SAVE_RUNS)
             return
         kept = self.data["sensors"]
         if eid not in kept:
@@ -343,9 +392,15 @@ class TemplateWatch:
     @callback
     def _on_fired(self, event: Event) -> None:
         eid, source = event.data.get("entity_id"), event.data.get("source")
-        if not isinstance(eid, str) or not isinstance(source, str) or not source.endswith(VIA_TEMPLATE):
+        if not isinstance(eid, str):
             return
         kept, now = self.data["autos"], time.time()
+        # (0.39.0) when it ran
+        if eid in kept:
+            kept[eid]["runs"] = [*kept[eid].get("runs", []), [round(now, 1), None]][-RUNS:]
+            self._save(SAVE_RUNS)
+        if not isinstance(source, str) or not source.endswith(VIA_TEMPLATE):
+            return
         if eid not in kept:
             if len(kept) >= MAX_WATCHED:
                 return
@@ -357,7 +412,14 @@ class TemplateWatch:
 
     def seen(self) -> dict[str, Any]:
         """What's kept, with the time here now (the board's clock may differ)."""
-        return {"now": time.time(), **self.data, "dismissed": self.aside.of("sensor", "trigger")}
+        autos = {k: {x: y for x, y in rec.items() if x not in ("runs", "cfg", "edited")} for k, rec in self.data["autos"].items()}
+        return {"now": time.time(), **self.data, "autos": autos, "dismissed": self.aside.of("sensor", "trigger")}
+
+    def rhythm(self) -> dict[str, Any]:
+        """(0.39.0) Each automation's last runs, and when it was last changed, with the stretches nobody was listening."""
+        parts = ("first", "runs", "cfg", "edited", "offs", "off_at")
+        return {"now": time.time(), "since": self.data["since"], "gaps": self.data["gaps"],
+                "autos": {k: {x: rec[x] for x in parts if x in rec} for k, rec in self.data["autos"].items()}}
 
     def marks(self, sigs: dict[str, str]) -> dict[str, Any]:
         """(0.37.2, N32) The template marks the board sees now ({ "sensor|<id>": sig, "trigger|<id>": sig }). One
