@@ -3,7 +3,8 @@ import { parseRoute, routePath, T } from '../lib/index.js';
 export const pagesPart = {
     /* ======================================================================================================
        part: pages: where the board is: the address and what it shows (0.37.0). Home, a function or a page; going there, Back,
-       and a page drawn over the board. What each page is comes from the parts' plugs (core's _pageOf). Owns nothing: the
+       and a page put over the board or taken off. What each page is comes from the parts' plugs, which only core
+       asks (its _pageOf, _pageDraw, _pageSync). Owns nothing: the
        page showing (_page) is core's.
        ====================================================================================================== */
     _routeNow() { return parseRoute(this._route && this._route.path); },
@@ -39,11 +40,6 @@ export const pagesPart = {
     _pagePush(pg, replace) { this._pushPath(routePath(pg.page === 'home' ? { kind: 'home' } : { kind: 'page', page: pg.page, parts: pg.parts }), replace); },
 
     /* ---------- pages (0.37.0): Home, and the whole-home tools as they move out of dialogs ---------- */
-    // what draws a page into the page host, by its name; none: the board has no such page (yet)
-    _pageDraw(name) { const pg = this._pageOf(name); return pg ? pg.draw : null; },
-    _pageTitle(name) { const pg = this._pageOf(name); return pg ? pg.title() : null; },
-    // what a page stops when it's left, as closing its dialog did (Home health's running check, after the function in hand)
-    _pageLeft(name) { const pg = this._pageOf(name); if (pg && pg.left) pg.left(); },
     // a page's work done: to the function it was for (the board under the page as it was, if it's that one), else
     // the function under the page, else Home
     async _pageDone(label) {
@@ -84,16 +80,4 @@ export const pagesPart = {
       this._pageLeft(was);
       this._pageSync();
     },
-    _pageSync(top) {
-      const on = !!this._page, $ = this._$;
-      $.board.classList.toggle('onpage', on);
-      $.vp.inert = on;
-      $.drawer.inert = on;
-      $.page.hidden = !on;
-      if (on) { if (top) this._put($.page, ''); this._pageDraw(this._page.page)(); if (top) $.page.scrollTop = 0; } else this._put($.page, '');
-      this._renderHeader();
-      this._renderList();
-    },
-    // the page showing drawn again from what's held now (the list was: counts and names may have changed)
-    _pageRefresh() { if (this._page && !this._$.page.hidden) this._pageDraw(this._page.page)(); },
 };

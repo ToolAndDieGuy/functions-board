@@ -6383,7 +6383,7 @@
  },
  {
   "name": "pages: the canvas under a page can still be reached (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/pages.js",
+  "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      $.vp.inert = on;",
   "replace": "      $.vp.inert = false;",
   "suite": "board-home",
@@ -17337,7 +17337,7 @@
  },
  {
   "name": "rc25 look: a page's message is inside what the page makes inert",
-  "file": "custom_components/functions_board/frontend/ui/pages.js",
+  "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      $.vp.inert = on;\n",
   "replace": "      $.vp.inert = on; $.toast.inert = on;\n",
   "suite": "board-shell",

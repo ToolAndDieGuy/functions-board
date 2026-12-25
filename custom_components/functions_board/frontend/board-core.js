@@ -115,6 +115,23 @@ export class FunctionsBoard extends HTMLElement {
     // mixed in (functions-board.js) and its entry in the map (lib/registry.js).
     _plugs() { return this._plugList || (this._plugList = (this.constructor.plugs || []).map(([part, make]) => Object.assign({ part }, make.call(this)))); }
     _pageOf(name) { const g = this._plugs().find((x) => x.pages && x.pages[name]); return g ? g.pages[name] : null; }
+    // what draws a page into the page host, by its name; none: the board has no such page (yet)
+    _pageDraw(name) { const pg = this._pageOf(name); return pg ? pg.draw : null; }
+    _pageTitle(name) { const pg = this._pageOf(name); return pg ? pg.title() : null; }
+    // what a page stops when it's left, as closing its dialog did (Home health's running check, after the function in hand)
+    _pageLeft(name) { const pg = this._pageOf(name); if (pg && pg.left) pg.left(); }
+    _pageSync(top) {
+      const on = !!this._page, $ = this._$;
+      $.board.classList.toggle('onpage', on);
+      $.vp.inert = on;
+      $.drawer.inert = on;
+      $.page.hidden = !on;
+      if (on) { if (top) this._put($.page, ''); this._pageDraw(this._page.page)(); if (top) $.page.scrollTop = 0; } else this._put($.page, '');
+      this._renderHeader();
+      this._renderList();
+    }
+    // the page showing drawn again from what's held now (the list was: counts and names may have changed)
+    _pageRefresh() { if (this._page && !this._$.page.hidden) this._pageDraw(this._page.page)(); }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
     _relang() {
