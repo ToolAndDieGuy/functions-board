@@ -14700,7 +14700,7 @@
   "find": "            if self._slow_due <= due:\n                return\n",
   "replace": "",
   "suite": "backend",
-  "expect": "test_they_follow_by_themselves"
+  "expect": "test_the_slow_look_comes_when_it_was_first_due"
  },
  {
   "name": "entities: an edit said for a switch's own writes (0.38.0)",

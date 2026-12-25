@@ -482,6 +482,30 @@ async def test_the_two_options_that_are_gone_are_let_go_of(hass: HomeAssistant, 
 
 
 
+@pytest.mark.parametrize("asked", [(3, 15), (15, 3), (3,)])
+async def test_the_slow_look_comes_when_it_was_first_due(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, asked: tuple[int, ...]) -> None:
+    """Asked again it comes sooner, never later, whichever was asked first."""
+    from datetime import timedelta  # noqa: PLC0415
+
+    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+    from pytest_homeassistant.common import async_fire_time_changed  # noqa: PLC0415
+
+    hub, looks = (await _home(hass, tmp_path)).hub, []
+    if hub._slow is not None:
+        hub._slow()
+        hub._slow = None
+
+    async def look() -> None:
+        looks.append(1)
+
+    monkeypatch.setattr(hub, "async_look", look)
+    for seconds in asked:
+        hub.slow_soon(seconds)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
+    await hass.async_block_till_done()
+    assert looks == [1]
+
+
 async def test_they_follow_by_themselves(hass: HomeAssistant, tmp_path: Path) -> None:
     """No one asks them to look: a moment after an automation is turned off, and a while after a config changes."""
     from datetime import timedelta  # noqa: PLC0415
