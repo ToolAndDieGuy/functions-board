@@ -15,7 +15,12 @@ export const SAVE_RETRY_MS = 2000;
 export const SAVE_RETRY_MAX = 60000;
 // a cheap fingerprint of the registries: how many of each, and the newest change
 export const regSig = (d) => d.map((list) => (list || []).length + ':' + (list || []).reduce((m, x) => Math.max(m, x.modified_at || x.created_at || 0), 0)).join('|');  // a create that left the board (phone app), in sessionStorage
-export const NW = 240, NH = 62, XW = 204, XH = 40, COLG = 100, ROWG = 24;
+export const NW = 240;
+export const NH = 62;
+export const XW = 204;
+export const XH = 40;
+export const COLG = 100;
+export const ROWG = 24;
 
 export const HELPER_DOMAINS = new Set(['input_boolean', 'input_number', 'input_text', 'input_select', 'input_datetime',
   'input_button', 'counter', 'timer', 'schedule']);
@@ -23,7 +28,10 @@ export const HELPER_PLATFORMS = new Set(['template', 'group', 'utility_meter', '
   'threshold', 'statistics', 'trend', 'filter', 'random', 'switch_as_x', 'tod', 'history_stats',
   'generic_thermostat', 'generic_hygrostat', 'mold_indicator', 'combine']);
 // the helper types Home Assistant's helpers page can create directly (/config/helpers/add?domain=...)
-export let HELPER_TYPES, TYPE, BADGES, VERB;
+export let HELPER_TYPES;
+export let TYPE;
+export let BADGES;
+export let VERB;
 onLang(() => {
   HELPER_TYPES = [['input_boolean', T('toggle'), 'mdi:toggle-switch-outline'], ['input_number', T('number'), 'mdi:ray-vertex'],
     ['input_text', T('text'), 'mdi:form-textbox'], ['input_select', T('dropdown'), 'mdi:format-list-bulleted'],
@@ -194,7 +202,8 @@ export const humanize = (s) => { const x = String(s).replace('.', ' ').replace(/
 // a copy of a config without the given references (from refsTo on the same config)
 
 // what the developer tools say and use (Phase 9)
-export let TEST_WARN, DBG_FILTERS;
+export let TEST_WARN;
+export let DBG_FILTERS;
 onLang(() => {
   TEST_WARN = T('tests_change_your_home_assistant');
   DBG_FILTERS = { all: [T('all'), null], state: [T('changes'), ['state', 'log']], run: [T('runs'), ['run']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
@@ -202,7 +211,8 @@ onLang(() => {
 export const NO_MONITOR = new Set(['state_changed', 'call_service', 'state_reported', 'service_registered', 'component_loaded']);
 export const DBG_BACK = 15 * 60000;  // the debugger starts with the last 15 minutes
 // (0.26.0) or as far back as the person picks, in minutes; the timeline keeps at most DBG_MAX entries
-export const DBG_BACKS = [15, 60, 360, 1440], DBG_MAX = 1500;
+export const DBG_BACKS = [15, 60, 360, 1440];
+export const DBG_MAX = 1500;
 export const DBG_QUIET = new Set(['logbook', 'system_log', 'recorder', 'frontend', 'browser_mod']);
 export const DBG_ICON = { state: 'mdi:swap-horizontal', run: 'mdi:play-circle-outline', call: 'mdi:gesture-tap', test: 'mdi:flask-outline', watch: 'mdi:eye-outline', log: 'mdi:text-box-outline' };
 export const fmtValue = (v) => shorten(v === undefined ? '' : v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v), 300);

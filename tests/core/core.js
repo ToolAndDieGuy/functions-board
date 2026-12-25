@@ -107,6 +107,12 @@ class Core extends FakeHA {
   }
   // Home Assistant's own record of what is on and off, written now (it writes it every 15 minutes, and as it stops)
   async recorded() { await this.settled(); await this.host.ask('record'); }
+  // the page's files from the address this Home Assistant gives them, so what these suites open is what a browser is sent:
+  // the page and its worker as one file each (joined.py)
+  async _file(rel) {
+    const conf = this.panel.config, at = (conf._panel_custom || conf).module_url.replace(/[^/]+$/, '');
+    return (await fetch(this.url + at + rel)).text();
+  }
   owner() { return { id: this.user.id, name: this.user.name, is_admin: true, is_owner: true, credentials: [], mfa_modules: [] }; }
   open(browser, opts = {}) { return super.open(browser, { ...opts, init: WAITS + ';' + (opts.init || '') }); }
   view(dark) { return { ...super.view(dark), states: Object.fromEntries(this.states), config: this.config, services: this.services, panel: this.panel }; }

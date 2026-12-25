@@ -136,6 +136,8 @@ class FakeHA {
   // Open the board in a new browser context. opts: { light, viewport, clock (a Date or ISO time to install the
   // page clock at), route ('/functions' path), reducedMotion, init (a script run in the page before anything
   // else, as a test's own instruments) }. Returns { ctx, page }.
+  // a file of the page's: as it is on the disk (tests/core/core.js: as Home Assistant sends it)
+  _file(rel, full) { return fs.readFileSync(full, 'utf8'); }
   async open(browser, opts = {}) {
     const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1400, height: 860 }, colorScheme: opts.light ? 'light' : 'dark', reducedMotion: opts.reducedMotion || 'no-preference' });
     const page = await ctx.newPage();
@@ -155,14 +157,14 @@ class FakeHA {
     page.on('close', () => { this.pages.delete(page); for (const [k, v] of this.subs) if (v.page === page) this.subs.delete(k); });
     // nothing reaches a network: the page is served from here, and any other request (an editor's iframe, an
     // icon) gets an empty answer
-    await ctx.route('**/*', (r) => {
+    await ctx.route('**/*', async (r) => {
       const url = r.request().url();
       if (url.startsWith('http://fake.ha/functions')) return r.fulfill({ contentType: 'text/html', body: this._html(opts) });
       if (url.startsWith('http://fake.ha/fb/')) {
         const rel = url.slice('http://fake.ha/fb/'.length).split('?')[0];
         const full = path.resolve(FRONTEND_DIR, rel);
         if (full.startsWith(FRONTEND_DIR + path.sep) && full.endsWith('.js') && fs.existsSync(full)) {
-          return r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(full, 'utf8') });
+          return r.fulfill({ contentType: 'text/javascript', body: await this._file(rel, full) });
         }
       }
       return r.fulfill({ status: 204, body: '' });

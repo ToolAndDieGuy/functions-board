@@ -42,6 +42,9 @@ test('privacy', async ({ browser }) => {
   const reqs = [];
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Network.enable');
+  // (what the board asks for goes through Home Assistant's own frontend, some of it after a wait: the browser has to keep
+  // what came before the wait too. Until the page was sent as one file, all this saw were its modules fetching each other)
+  await cdp.send('Debugger.enable'); await cdp.send('Debugger.setAsyncCallStackDepth', { maxDepth: 32 });
   cdp.on('Network.requestWillBeSent', (e) => {
     const frames = [];
     for (let s = e.initiator && e.initiator.stack; s; s = s.parent) frames.push(...s.callFrames.map((f) => f.url));
@@ -139,9 +142,12 @@ test('privacy', async ({ browser }) => {
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   await page.waitForTimeout(2500);
 
+  // (nearly all the board reads goes over the websocket: one read of its own the other way, which has to be seen as its)
+  await el(page, (b) => b._api('GET', 'events', undefined, { fallback: [] }));
+
   // C1: what the page asked for
   const ours = reqs.filter((r) => r.board), away = reqs.filter((r) => !r.url.startsWith(ORIGIN) && !/^(data|blob|chrome-extension):/.test(r.url));
-  check('C1 the tour made requests the board started (so the attribution works)', ours.length > 0, reqs.length);
+  check('C1 the tour made requests the board started, a read of its own among them (so the attribution works)', ours.some((r) => r.url === ORIGIN + '/api/events'), { all: reqs.length, ours: ours.map((r) => r.url).slice(0, 20) });
   check('C1 every request the board started went to this Home Assistant', ours.every((r) => r.url.startsWith(ORIGIN) || /^(data|blob):/.test(r.url)), ours.filter((r) => !r.url.startsWith(ORIGIN)).map((r) => r.url));
   check('C1 no request to anywhere else carried the board\'s data, whoever started it', away.every((r) => !/bramblewood|4321-alarm/i.test(r.url + r.body)), away.map((r) => r.url));
   if (away.length) console.log('   (Home Assistant\'s own requests elsewhere, not the board\'s: ' + [...new Set(away.map((r) => new URL(r.url).host))].join(', ') + ')');

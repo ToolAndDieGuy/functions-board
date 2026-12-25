@@ -17,7 +17,8 @@ import { trigVar } from './wiring.js';
 export const WHY_DEPTH = 10;
 // how far back a cause is looked for: a run that made a change (an automation with a delay can take a while), the
 // change that started a run (it's within a moment)
-export const WHY_RUN_BACK = 24 * 3600 * 1000, WHY_TRIG_BACK = 120 * 1000;
+export const WHY_RUN_BACK = 24 * 3600 * 1000;
+export const WHY_TRIG_BACK = 120 * 1000;
 
 const ENT = /^(?:numeric )?state of ([a-z_]+\.[a-z0-9_]+)/;
 // the entity a run's source names ("state of light.x", "numeric state of sensor.y"), or null

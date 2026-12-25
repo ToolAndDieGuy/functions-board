@@ -172,8 +172,8 @@
  {
   "name": "layout: parallel arrows 10 px apart, not 16",
   "file": "custom_components/functions_board/frontend/lib/geometry.js",
-  "find": "const STUB = 18, SEP = 16,",
-  "replace": "const STUB = 18, SEP = 10,",
+  "find": "const SEP = 16;",
+  "replace": "const SEP = 10;",
   "suite": "board-layout",
   "expect": "arrows at least 16 px apart"
  },
@@ -4355,7 +4355,7 @@
  },
  {
   "name": "tune: a duration string is written as seconds (0.24.0)",
-  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "file": "custom_components/functions_board/frontend/lib/setting.js",
   "find": "  if (typeof like === 'string' && /^\\s*\\d+(\\.\\d+)?\\s*$/.test(like)) return String(ms / 1000);",
   "replace": "  if (typeof like === 'string') return ms / 1000;",
   "suite": "tune",
@@ -4363,7 +4363,7 @@
  },
  {
   "name": "tune: a mapping duration gets every key (0.24.0)",
-  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "file": "custom_components/functions_board/frontend/lib/setting.js",
   "find": "  const on = new Set(isObj(like) ? Object.keys(like).filter((k) => UNIT[k]) : []);",
   "replace": "  const on = new Set();",
   "suite": "tune",
@@ -5841,7 +5841,7 @@
  },
  {
   "name": "tune: a part of a second rounded away (0.36.5, D11)",
-  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "file": "custom_components/functions_board/frontend/lib/setting.js",
   "find": "frac = sms % 1000;",
   "replace": "frac = 0;",
   "suite": "tune",
@@ -9232,10 +9232,10 @@
   "expect": "LIBS in lib/registry.js is what the library imports"
  },
  {
-  "name": "registry: an import cycle not named (0.37.0)",
+  "name": "registry: an import cycle named that isn't there (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/registry.js",
-  "find": "export const CYCLES = [['setting', 'tune']];",
-  "replace": "export const CYCLES = [];",
+  "find": "export const CYCLES = [];",
+  "replace": "export const CYCLES = [['setting', 'tune']];",
   "suite": "static",
   "expect": "the library has no import cycle but the ones the registry names"
  },
@@ -18203,5 +18203,61 @@
   "replace": "from '../../lib/tune.js';",
   "suite": "static",
   "expect": "a UI part imports the library's index and nothing else"
+ },
+ {
+  "name": "joined: a changing name is copied, not shared",
+  "file": "custom_components/functions_board/joined.py",
+  "find": "            own = [n for n in names if n not in lets]",
+  "replace": "            own = names",
+  "suite": "joined",
+  "expect": "an exported let that changes is seen changed"
+ },
+ {
+  "name": "joined: a module placed before what it imports",
+  "file": "custom_components/functions_board/joined.py",
+  "find": "        going.pop()\n        order.append(rel)",
+  "replace": "        going.pop()\n        order.insert(0, rel)",
+  "suite": "joined",
+  "expect": "each module runs once, after what it imports"
+ },
+ {
+  "name": "joined: what can't be joined is let through",
+  "file": "custom_components/functions_board/joined.py",
+  "find": "        if left := _LEFT.search(body):",
+  "replace": "        if (left := _LEFT.search(body)) and not body:",
+  "suite": "joined",
+  "expect": "refused, not guessed: a default export"
+ },
+ {
+  "name": "joined: a name nobody exports is taken",
+  "file": "custom_components/functions_board/joined.py",
+  "find": " or (n not in gives[of] and n not in lets):",
+  "replace": ":",
+  "suite": "joined",
+  "expect": "refused, not guessed: a name that isn't exported"
+ },
+ {
+  "name": "joined: the source map is a line off",
+  "file": "custom_components/functions_board/joined.py",
+  "find": "\"offset\": {\"line\": len(lines),",
+  "replace": "\"offset\": {\"line\": len(lines) + 1,",
+  "suite": "joined",
+  "expect": "the source map puts every module's lines where they are"
+ },
+ {
+  "name": "joined: a module of the board can't be joined",
+  "file": "custom_components/functions_board/frontend/lib/clock.js",
+  "find": "export class Clock",
+  "replace": "export default class Clock",
+  "suite": "joined",
+  "expect": "the page and its worker can be joined"
+ },
+ {
+  "name": "joined: the page is sent in its modules",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "        files.update(joined.joined(files))",
+  "replace": "        joined.joined(files)",
+  "suite": "backend",
+  "expect": "test_page_is_sent_as_one_file"
  }
 ]

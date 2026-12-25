@@ -13,7 +13,8 @@ export function docUrl(where) {
 // language, else in English, with the {name} placeholders filled in. P('id', n) does the same for a count and
 // picks the plural form the language needs. Tables of words the code keeps at hand are built by onLang(), and
 // built again when the language changes.
-export let LANG = 'en', RULES = null;
+export let LANG = 'en';
+export let RULES = null;
 export const WORDS = [];
 export function onLang(build) { WORDS.push(build); }
 export function setLang(lang) {

@@ -85,7 +85,10 @@ let STYLE = null;
 export function setStyle(o) { STYLE = o || null; }
 export const PROTO = () => Object.assign({ color: 1, ortho: !CURVED, align: 1, bands: 1, pack: 1 }, (typeof window !== 'undefined' && window.__fbStyle) || {}, STYLE || {});
 // SEP: the least room between two arrows that run side by side
-export const STUB = 18, SEP = 16, RAD = 14, HOP = 5;
+export const STUB = 18;
+export const SEP = 16;
+export const RAD = 14;
+export const HOP = 5;
 // right side to left side whenever the boxes stand apart sideways (a target to the left is reached round the
 // outside), so every arrow reads left to right at both ends; top and bottom only for boxes stacked in a column
 export function orthoSides(a, b) {

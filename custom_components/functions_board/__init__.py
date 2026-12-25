@@ -31,7 +31,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
-from . import changes, services, websocket
+from . import changes, joined, services, websocket
 from .entities import BOARD_DEVICE, PLATFORMS, Hub
 from .checks import Checks
 from .gateway import Gateway, Refused
@@ -313,6 +313,13 @@ def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
         h.update(b"\0")
         h.update(files[rel])
         h.update(b"\0")
+    # (after 0.38.2) the page and its worker each go out as one file, everything they import in it (joined.py); how they are
+    # joined is part of what is served, so it is in the digest too
+    h.update(Path(joined.__file__).read_bytes())
+    try:
+        files.update(joined.joined(files))
+    except joined.JoinError as err:
+        _LOGGER.warning("The page's files are served one by one, which is slower to open the first time: %s", err)
     digest = h.hexdigest()[:8]
     dest = cache / digest
     if not dest.is_dir():

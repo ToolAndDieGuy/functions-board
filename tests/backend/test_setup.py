@@ -117,11 +117,39 @@ async def test_static_files_sent_gzipped(hass: HomeAssistant, hass_client) -> No
     assert "javascript" in zipped.headers["Content-Type"]
     as_is = await client.get(base + "/lib/i18n.js", headers={"Accept-Encoding": "identity"})
     assert as_is.status == 200 and "Content-Encoding" not in as_is.headers and await as_is.read() == plain
-    # every module has its copy, and nothing else gets one
+    # every module has its copy, and nothing else gets one (the source maps are asked for by a browser's tools only)
     copy = Path(hass.config.cache_path(fb.DOMAIN)) / base.rsplit("/", 1)[1]
     mods = [p for p in copy.rglob("*.js")]
     assert mods and all(p.with_name(p.name + ".gz").is_file() for p in mods)
     assert not list(copy.rglob("*.gz.gz"))
+
+
+async def test_page_is_sent_as_one_file(hass: HomeAssistant, hass_client, caplog, monkeypatch) -> None:
+    """The page and its worker go out with everything they import in them, at the addresses they had; modules that
+    can't be joined go out one by one, and the log says so."""
+    import shutil  # noqa: PLC0415
+
+    import custom_components.functions_board as fb  # noqa: PLC0415
+
+    shutil.rmtree(hass.config.cache_path(fb.DOMAIN), ignore_errors=True)
+    await _setup(hass)
+    client = await hass_client()
+    url = hass.data[fb.DATA_KEY].module_url
+    for at in (url, url.rsplit("/", 1)[0] + "/lib/layworker.js"):
+        text = await (await client.get(at)).text()
+        assert "\nimport " not in text and "\nexport " not in text and "layRun" in text
+        assert text.rstrip().endswith(".map") and (await client.get(at + ".map")).status == 200
+    assert "one by one" not in caplog.text
+
+    def refuse(files):
+        raise fb.joined.JoinError("a.js: made up")
+
+    monkeypatch.setattr(fb.joined, "joined", refuse)
+    cache = Path(hass.config.cache_path(fb.DOMAIN))
+    shutil.rmtree(cache)
+    _, copy = await hass.async_add_executor_job(fb._frontend_snapshot, cache, set())  # noqa: SLF001
+    assert (copy / fb.BOARD_FILE).read_bytes() == (fb.FRONTEND_DIR / fb.BOARD_FILE).read_bytes()
+    assert "one by one" in caplog.text and "made up" in caplog.text
 
 
 async def test_static_served_from_its_snapshot_until_restart(hass: HomeAssistant, hass_client, tmp_path, monkeypatch) -> None:

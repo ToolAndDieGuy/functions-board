@@ -4,10 +4,13 @@
 // its bundle on its own. Every arrow a member has is one of the bundle's, so lighting a member lights the bundle's.
 
 // a bundle: at least four boxes wired alike, or three wired alike to two or more other boxes
-export const BUNDLE_MIN = 4, BUNDLE_MIN_LINKED = 3;
+export const BUNDLE_MIN = 4;
+export const BUNDLE_MIN_LINKED = 3;
 // the tray around a bundle's boxes: room for its heading on top, a margin on the other sides, and the gap between
 // its boxes
-export const TRAY_HEAD = 30, TRAY_PAD = 12, TRAY_GAP = 14;
+export const TRAY_HEAD = 30;
+export const TRAY_PAD = 12;
+export const TRAY_GAP = 14;
 
 // keys: the boxes that may be bundled (those laid out); edges: { id, from, to, role }; o.skip(k): a box that can't
 // be in one. Returns [{ id, members (in keys' order), links: [{ dir: 'out' | 'in', other, role }] }], biggest first.

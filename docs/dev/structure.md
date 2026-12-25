@@ -5,6 +5,17 @@ The parts of the board's class and their registry, the actions, drawing, and the
 
 [The other notes](README.md) · [How to work here](../../CLAUDE.md)
 
+- **The page is sent as one file** (after 0.38.2, `joined.py`): when `_frontend_snapshot` makes the copy it serves, the two
+  ways in (`functions-board.js`, and the worker's `lib/layworker.js`) are written with everything they import in them, at
+  the addresses they had, with a source map each, so a browser's tools and an error still name the module and its line.
+  Nothing is built or committed: a file added is in the next copy. Each module becomes a function run once that returns
+  what it exports, and an exported `let` is the joined file's own variable, so its changes are seen. That works for the
+  forms the modules are written in, each beginning its line, and for no other: `import { a, b } from './x.js';` (no `as`,
+  no default, no `* as`), `export * from './x.js';`, `export const|let NAME` (**one name each**), `export function`,
+  `export async function`, `export class`. No two modules import each other (`CYCLES` is empty), and `import.meta` is only
+  used beside a way in. `tests/joined.test.js` fails for anything else, and compares the class made both ways. In a home, a
+  file that can't be joined means the modules are served one by one, with a warning in the log. The fake serves the modules
+  as they are on the disk; `tests/core` and the real Home Assistant suites open what is sent.
 - **Parts and the registry** (0.10.0; the registry 0.37.0, `lib/registry.js`): the board's class is in blocks, one per
   part, each under a `part: <name>:` heading in its own `ui/<part>.js` (core in `board-core.js`). In `PARTS`, a part
   has what it `owns` (its state: used only by its own code) and what it `offers`: the methods another part or core may
@@ -16,7 +27,7 @@ The parts of the board's class and their registry, the actions, drawing, and the
   takes out of the offers what nobody uses any more. Static rules: every method is in a part, no part uses another's
   state, no state is owned by two parts; **a part uses only what another offers**; everything offered is that part's
   own method and is used by another (so removing a method's last outside use means taking it out of `offers`); `USES`
-  and `LIBS` are what the code does; the library has no import cycle but those in `CYCLES`; a UI part imports
+  and `LIBS` are what the code does; the library has no import cycle; a UI part imports
   `../lib/index.js` and nothing else; the services (`SERVICES`) are made in core's `_init` (a Recorder in `_rec`) and
   nowhere else; no method is reached by a computed name; nothing loads the registry in the browser. So: a new method
   goes in the block of its part; new state of a part goes in its `owns` and is made in its plug's `state`; a new use

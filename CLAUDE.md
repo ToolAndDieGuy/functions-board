@@ -124,7 +124,8 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
 - `custom_components/functions_board/`: the integration. By what the modules are for:
   - **set-up and what is kept**: `__init__.py` (panel, hashed static path `/functions_board_static_v/<digest>/`, served
     from a copy of `frontend/` in `.cache/functions_board/<digest>` (with a gzipped copy beside each module, 0.37.1b3,
-    which Home Assistant's server sends a browser that takes it) so an update before the restart never mixes modules, plus
+    which Home Assistant's server sends a browser that takes it) so an update before the restart never mixes modules, and the page and its worker each sent as one file (`joined.py`:
+    the forms an import or export may take are in `docs/dev/structure.md`), plus
     unversioned `/functions_board_static/` fallback, optional lazy dashboard card loader, the board's store with its
     migration `_migrate_board`, and `BoardData`, which holds every service below), `config_flow.py` (its options: the
     dashboard card, and 0.37.1b4's `on_delete`: `keep`, the default, or `delete`, which `async_remove_entry` carries out
@@ -163,7 +164,8 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     `functions_board/diagnostics`).
   - `blueprints/automation/functions_board/`: the project's blueprints. After changing one, `scripts/gen_blueprints.py`
     writes `frontend/lib/blueprints.js`, which the Blueprints page shows.
-- `custom_components/functions_board/frontend/`: native zero-build ES modules (no bundler, no runtime dependencies):
+- `custom_components/functions_board/frontend/`: native zero-build ES modules (no bundler, no runtime dependencies; the integration joins
+  them into one file as it serves them):
   - `functions-board.js`: the thin entrypoint. It mixes the UI parts onto `FunctionsBoard` (`ui/mix.js`: `mixParts`,
     and `traceParts`, the trace), registers `<functions-board>` or hands off to `card-loader.js` via
     `<functions-board-app>`, registers `window.customCards`. `card-loader.js` is the ~3 KB admin-gated lazy loader for
