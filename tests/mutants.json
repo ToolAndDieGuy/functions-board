@@ -9090,8 +9090,8 @@
  {
   "name": "tune rework: a step with nothing to tune isn't quiet (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "${r.on ? '' : ' off'}${n ? '' : ' quiet'}${open ? ' opens' : ''}${grip ? ' drags' : ''}\" data-key=",
-  "replace": "${r.on ? '' : ' off'}${open ? ' opens' : ''}${grip ? ' drags' : ''}\" data-key=",
+  "find": "${r.on ? '' : ' off'}${n ? '' : ' quiet'}${open ? ' opens' : ''}${grip ? ' drags' : ''}${ev ? ' hasev' : ''}\" data-key=",
+  "replace": "${r.on ? '' : ' off'}${open ? ' opens' : ''}${grip ? ' drags' : ''}${ev ? ' hasev' : ''}\" data-key=",
   "suite": "board-edit",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "a step with nothing to tune is a quiet line"
@@ -19868,5 +19868,164 @@
   "replace": "super().__init__(hub, label, \"runs_now\")",
   "suite": "e2e-entities",
   "expect": "each function has Runs today and Failed runs today"
+ },
+ {
+  "name": "evidence: several entities are read as the first",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "Array.isArray(v) && v.length === 1 && typeof v[0] === 'string' ? v[0] : null);",
+  "replace": "Array.isArray(v) && typeof v[0] === 'string' ? v[0] : null);",
+  "suite": "evidence",
+  "expect": "the past can speak to a state or a number of one entity"
+ },
+ {
+  "name": "evidence: a state trigger naming no state is counted",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "  } else if ((sec === 'condition' ? node.state : node.to) == null) return null;\n",
+  "replace": "  }\n",
+  "suite": "evidence",
+  "expect": "a state trigger that names no state is left alone"
+ },
+ {
+  "name": "evidence: what it already was counts as happening",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "came: i > 0 && (!was ||",
+  "replace": "came: (!was ||",
+  "suite": "evidence",
+  "expect": "a trigger happened as often as it came to be so"
+ },
+ {
+  "name": "evidence: the wait isn't asked of how long it lasted",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "n: came.filter((s) => len(s) >= sp.forMs).length,",
+  "replace": "n: came.length,",
+  "suite": "evidence",
+  "expect": "with a wait, how often it lasted that long"
+ },
+ {
+  "name": "evidence: the longest is only of those that began in the days",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "longest: spans.reduce((m, s) => Math.max(m, len(s)), 0),",
+  "replace": "longest: came.reduce((m, s) => Math.max(m, len(s)), 0),",
+  "suite": "evidence",
+  "expect": "the longest it was so counts what was already so"
+ },
+ {
+  "name": "evidence: what it was before isn't asked",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "(!was || (prev != null && was.includes(String(prev))))",
+  "replace": "(!was || prev != null)",
+  "suite": "evidence",
+  "expect": "a trigger that asks what it was before"
+ },
+ {
+  "name": "evidence: a condition's wait isn't taken off",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "a + Math.max(0, len(s) - sp.forMs), 0) / span",
+  "replace": "a + len(s), 0) / span",
+  "suite": "evidence",
+  "expect": "with a wait, only once it has lasted that long"
+ },
+ {
+  "name": "evidence: at the threshold counts as above",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "(node.above == null || n > node.above)",
+  "replace": "(node.above == null || n >= node.above)",
+  "suite": "evidence",
+  "expect": "at the threshold itself is not above it"
+ },
+ {
+  "name": "evidence: below is not asked",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": " && (node.below == null || n < node.below) ? 'y' : null; }",
+  "replace": " ? 'y' : null; }",
+  "suite": "evidence",
+  "expect": "a band is entered from either side"
+ },
+ {
+  "name": "evidence: an attribute is read from the state",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "v: sp.attr ? (r.a || {})[sp.attr] : r.s }))",
+  "replace": "v: r.s }))",
+  "suite": "evidence",
+  "expect": "an attribute is read from the rows"
+ },
+ {
+  "name": "evidence: unavailable is a number",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "if (p.v != null && !GONE.has(String(p.v)) && isFinite(n)) {",
+  "replace": "if (p.v != null) {",
+  "suite": "evidence",
+  "expect": "unavailable, or no number at all"
+ },
+ {
+  "name": "evidence: the days are the days asked for",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "came = spans.filter((s) => s.came), span = to - pts[0].t;",
+  "replace": "came = spans.filter((s) => s.came), span = to - from;",
+  "suite": "evidence",
+  "expect": "recorded only from later on"
+ },
+ {
+  "name": "evidence: asked for without Home Assistant's history",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "const ents = c && ((this._hass.config && this._hass.config.components) || []).includes('history')\n",
+  "replace": "const ents = c\n",
+  "suite": "board-edit",
+  "expect": "without Home Assistant's history nothing is asked",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "evidence: read again at every draw",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "if (S.ev && S.ev.sig === sig && now - S.ev.at < EV_KEEP) return;",
+  "replace": "if (S.ev && S.ev.sig === sig && now - S.ev.at < 0) return;",
+  "suite": "board-edit",
+  "expect": "read once for the steps that are open",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "evidence: a wait that was never lasted is said as lasted",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "(e.n ? P('ev_lasted', e.n, { for: dur(e.forMs), longest: dur(e.longest) }) : T('ev_lasted_none', { for: dur(e.forMs), longest: dur(e.longest) }))",
+  "replace": "P('ev_lasted', e.n, { for: dur(e.forMs), longest: dur(e.longest) })",
+  "suite": "board-edit",
+  "expect": "longer than it ever lasted",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "evidence: the range of a number isn't said",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "const range = !e.numeric || e.lo == null ? '' :",
+  "replace": "const range = true ? '' :",
+  "suite": "board-edit",
+  "expect": "under a threshold: how often it was crossed",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "evidence: a condition says how often it happened",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "if (e.as === 'condition') main =",
+  "replace": "if (e.as === 'none') main =",
+  "suite": "board-edit",
+  "expect": "under a condition: how much of the time",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "evidence: not said again when a value is typed",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      });\n      this._tuneEvFill();\n    },",
+  "replace": "      });\n    },",
+  "suite": "board-edit",
+  "expect": "the wait made longer: fewer of the times lasted it",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "evidence: it stands inside the step's words",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "<span class=\"tlt\">${text}</span>${ev}${tags}${more}${pin}</div>`;",
+  "replace": "<span class=\"tlt\">${text}${ev}</span>${tags}${more}${pin}</div>`;",
+  "suite": "board-edit",
+  "expect": "it stands under the step's own words across the line",
+  "only": "0.39.0 Edit: what the past week"
  }
 ]

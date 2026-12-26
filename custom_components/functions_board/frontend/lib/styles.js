@@ -1448,6 +1448,7 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .board.compact .iacts .fbb-ha{position:relative}
 .board.compact .iacts .fbb-ha span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .tline .tmore{flex:none;align-self:flex-start}
+.tline.hasev{flex-wrap:wrap}.tev{flex:0 0 100%;order:9;display:flex;align-items:flex-start;gap:var(--fb-s1);padding:0 0 var(--fb-s1) var(--fb-s2);font-size:var(--fb-t-sm);line-height:var(--fb-lh);color:var(--secondary-text-color)}.tev:empty{display:none}.tev ha-icon{--mdc-icon-size:14px;flex:none;margin-top:1px}
 /* 0.37.0: a line's pin is the last thing on it, so the pins are one column down the right edge */
 .tline>.tpin,.tstepft>.tpin{align-self:flex-start;width:var(--fb-h-dense);height:var(--fb-h-dense)}
 .tstepft>.tpin{align-self:center}

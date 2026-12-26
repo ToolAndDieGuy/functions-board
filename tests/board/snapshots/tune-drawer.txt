@@ -1,4 +1,4 @@
-style {169859 chars, #da2f94ef}
+style {170173 chars, #add3d703}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -424,10 +424,13 @@ Related, not in this function. Select it to add it."
           section.fbsec.tgrp data-key="conditions"
             h4 | Only if
             div.tlines
-              div.d0.opens.quiet.tline data-hk="cover.garage_door" data-key="["conditions",0]"
+              div.d0.hasev.opens.quiet.tline data-hk="cover.garage_door" data-key="["conditions",0]"
                 button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: Garage Door is open" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["conditions",0]" title="Edit this step: Garage Door is open" type="button"
                   ha-icon icon="mdi:chevron-right"
                 span.tlt | Garage Door is open
+                span.tev data-ev="automation.garage_left_open|["conditions",0]" data-sec="condition"
+                  ha-icon aria-hidden="true" icon="mdi:history"
+                  span | Past <dur>: this was never true.
                 button.fbb.fbb-icon.tmore aria-label="More for: Garage Door is open" data-act="tune-step" data-k="automation.garage_left_open" data-p="["conditions",0]" title="More for: Garage Door is open" type="button"
                   ha-icon icon="mdi:dots-vertical"
                 button.fbb.fbb-icon.tpin aria-label="Pin this step: Garage Door is open" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="condition|state|cover.garage_door||||" title="Pin this step: Garage Door is open" type="button"
@@ -457,10 +460,13 @@ Related, not in this function. Select it to add it."
                 button.fbb.fbb-icon.tpin aria-label="Pin this step: An if-then" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="action|if|||||" title="Pin this step: An if-then" type="button"
                   ha-icon icon="mdi:pin-outline"
               div.d1.thd | If
-              div.d1.opens.quiet.tline data-hk="input_boolean.garage_auto_close" data-key="["actions",1,"if",0]"
+              div.d1.hasev.opens.quiet.tline data-hk="input_boolean.garage_auto_close" data-key="["actions",1,"if",0]"
                 button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: Garage auto-close is on" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["actions",1,"if",0]" title="Edit this step: Garage auto-close is on" type="button"
                   ha-icon icon="mdi:chevron-right"
                 span.tlt | Garage auto-close is on
+                span.tev data-ev="automation.garage_left_open|["actions",1,"if",0]" data-sec="condition"
+                  ha-icon aria-hidden="true" icon="mdi:history"
+                  span | Past <dur>: this was never true.
                 button.fbb.fbb-icon.tmore aria-label="More for: Garage auto-close is on" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",1,"if",0]" title="More for: Garage auto-close is on" type="button"
                   ha-icon icon="mdi:dots-vertical"
                 button.fbb.fbb-icon.tpin aria-label="Pin this step: Garage auto-close is on" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="action|if|||||/if>condition|state|input_boolean.garage_auto_close||||" title="Pin this step: Garage auto-close is on" type="button"

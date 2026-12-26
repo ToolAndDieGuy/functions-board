@@ -29,6 +29,9 @@
   small bars, and Home health's Runs says it for the whole home. Each function also has two new sensors, **Runs today** and
   **Failed runs today**, which Home Assistant keeps long-term statistics for: chart them, or let an automation of yours watch
   for a failed run.
+- **What the past week shows, under a step in Edit.** A trigger or condition on one entity now says what that entity's history
+  shows for it as written: how often it happened, how often it lasted the wait, between what a number was, how much of the
+  time a condition was true. It changes as you type a new wait or threshold, before you save.
 - **Shake it.** Explore can take everything a function reads that changed in the past week and play the states each was in, in
   every combination (or, when there are too many, every pair and more at random), in more than one order and with different
   waits. It says how they ended, what the order decided, and what made no difference.

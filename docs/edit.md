@@ -84,6 +84,25 @@ Shown as controls in the sentences without asking, because they are what gets ch
 Each value is written back the way it was written: a delay of `00:05:00` stays that form, and `{ minutes: 5 }` stays a
 mapping. A template is shown, not a control: **Explain** it from the step's menu, or open its step.
 
+## What the past week shows
+
+Under a step whose trigger or condition is one entity's state or number, Edit says what that entity's recorded history
+shows for the step **as it is written now**:
+
+- a trigger: how often it happened in the past 7 days. With a wait ("has been on for 5 min"), how many of those times lasted
+  that long, and the longest it ever was: "this happened 3 times. 2 times it lasted 5 min or longer (the longest: 30 min)".
+- a number against a threshold: how often it was crossed, and between what the number was in those days.
+- a condition: how much of the time it was true.
+
+Change the wait or the threshold and the line changes as you type, before anything is saved: make a wait longer than the
+thing ever lasts and it says so.
+
+It is about that one step by itself: whether the automation would have gone on to do anything is for
+[the sandbox](sandbox.md) and the line above Save, which try the whole of it. It is about the days Home Assistant recorded: an
+entity recorded for three days says "Past 3 days". And it needs Home Assistant's history; without it, or for a step the
+rows can't speak to (a template, a value read from a helper, several entities at once, a state trigger that names no state),
+nothing is said rather than something guessed.
+
 ## A value that isn't listed
 
 Everything else that can be changed is one click away. **Add a value not listed…** at the foot lists it:

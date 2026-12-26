@@ -59,6 +59,15 @@
   and `last_changed` (a note); `HH_TRAPS` has `attr_math` and `map_default`. A set's attribute, an attribute condition
   and a JSON path don't read back from a bare template (presets marked `"reads": false`). `tests/e2e/regress.test.js`
   "0.37.0 Template Studio on the real one" sets the states it reads (a test before it may have changed them).
+- **Evidence under a step** (0.39.0, `lib/evidence.js`, `ui/tune/evidence.js` in part `tune`): `evSpec(node, sec)` says
+  whether the past can speak to a step (a `state` or `numeric_state` trigger or condition on one entity, fixed values, a state
+  named), `evidenceOf(node, sec, rows, from, to)` holds it against that entity's recorder rows: the stretches it was so, how
+  many began in the days looked at (`all`), how many lasted the wait (`n`), the longest, the share of the time, the least and
+  most of a number. The history is read once for the entities of the steps that are open, through the sandbox's reader
+  (`_sbxHistOf([], ents)`: the one way history is read for a function's pieces), kept ten minutes (`_tune.ev`). Its place is a
+  `.tev` in the step's `.tline` (after `.tlt`, never in it; the pin stays the last child); `_tuneFoot` says it again
+  (`_tuneEvFill`) so a typed value doesn't draw the panel again. A new kind of step goes into `evSpec` only when the rows can
+  count it honestly: a state trigger naming no state also starts on attribute changes, so it is left alone.
 - **Tune panel** (0.24.0, `ui/tune.js` and `ui/tune/`: a function's own settings, one setting, steps; part `tune`, owns `_tune`): a drawer (mode `tune`) over a list of items
   (`_tune.cur = { mode: one | fn, label, items }`; an item `{ key, kind: logic | helper, dom, id, base, draft, ro,
   meta, stale, bp }`). A box's **Tune** tab (`_openTune(n)`, there when `_canTune(n)`): an automation or script (its

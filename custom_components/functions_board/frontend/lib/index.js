@@ -62,6 +62,7 @@ export * from './health.js';
 export * from './arrows.js';
 export * from './early.js';
 export * from './activity.js';
+export * from './evidence.js';
 export * from './palette.js';
 export * from './fnlog.js';
 export * from './fnmap.js';

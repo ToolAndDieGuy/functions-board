@@ -2,6 +2,7 @@ import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNI
 import { tunePartSteps } from './tune/steps.js';
 import { tunePartFn } from './tune/fn.js';
 import { tunePartSetting } from './tune/setting.js';
+import { tunePartEvidence } from './tune/evidence.js';
 import { copy, BROKEN, SECS } from './tune/words.js';
 // a step that has others beside it in a list can be dragged among them
 const stepCanDrag = (cfg, path) => stepCanMove(cfg, path, -1) || stepCanMove(cfg, path, 1);
@@ -439,6 +440,8 @@ export const tunePart = joinPart('tune', {
       if (!c || !this._dw.is('tune')) return;
       if (S.mk) { this._tuneDrawMk(); return; }
       if (this._cmpOn()) { this._cmpDraw(); return; }
+      // (0.39.0) what the past days show for its steps, read by itself
+      this._tuneEvAsk();
       if (c.mode === 'fn') { this._tuneDrawFn(); return; }
       const t = c.items[0], close = btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') });
       if (!t.base) {
@@ -531,7 +534,9 @@ export const tunePart = joinPart('tune', {
       const grip = o.steps && o.drag && stepCanDrag(t.draft, r.path) ? `<button class="tgrip tsgrip" type="button" tabindex="-1" aria-hidden="true" title="${esc(T('tune_drag_t2'))}"><ha-icon icon="mdi:drag-vertical"></ha-icon></button>` : '';
       const dg = grip ? ` data-drag="${esc(t.key + '|' + pathKey(r.path.slice(0, -1)))}" data-di="${r.path[r.path.length - 1]}"` : '';
       const open = o.steps ? btn({ kind: 'icon', act: 'tune-st-open', icon: 'mdi:chevron-right', cls: 'topen', data: { k: t.key, p: pathKey(r.path) }, label: T('tune_step_open', { step: plain }) }).replace('<button ', '<button aria-expanded="false" ') : '';
-      return `<div class="tline d${Math.min(r.depth, 4)}${r.on ? '' : ' off'}${n ? '' : ' quiet'}${open ? ' opens' : ''}${grip ? ' drags' : ''}" data-key="${esc(pathKey(r.path))}"${hk ? ` data-hk="${esc(hk)}"` : ''}${dg}>${grip}${open}<span class="tlt">${text}</span>${tags}${more}${pin}</div>`;
+      // (0.39.0) under it, what the past days show for the step as it is written now
+      const ev = o.off && !o.steps ? '' : this._tuneEvHtml(t, r);
+      return `<div class="tline d${Math.min(r.depth, 4)}${r.on ? '' : ' off'}${n ? '' : ' quiet'}${open ? ' opens' : ''}${grip ? ' drags' : ''}${ev ? ' hasev' : ''}" data-key="${esc(pathKey(r.path))}"${hk ? ` data-hk="${esc(hk)}"` : ''}${dg}>${grip}${open}<span class="tlt">${text}</span>${ev}${tags}${more}${pin}</div>`;
     },
     // (0.37.0) What a line's pin can pin: each value it shows; and the step itself when the line shows no value or
     // more than one, or the step is pinned already (a step with one value is pinned from its open editor). only:
@@ -744,6 +749,7 @@ export const tunePart = joinPart('tune', {
         const v = tuneGet(t.draft, f.path), was = tuneGet(t.base, f.path);
         el.classList.toggle('ed', canon(v === undefined ? f.dflt : v) !== canon(was === undefined ? f.dflt : was));
       });
+      this._tuneEvFill();
     },
     _tuneReview() {
       const S = this._tune;
@@ -1034,4 +1040,4 @@ export const tunePart = joinPart('tune', {
         if (moved) this._tuneDraw();
       });
     },
-}, tunePartSteps, tunePartFn, tunePartSetting);
+}, tunePartSteps, tunePartFn, tunePartSetting, tunePartEvidence);

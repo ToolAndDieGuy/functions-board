@@ -856,7 +856,8 @@ test('0.37.0 Edit: a step opens as Home Assistant\'s own editor in place; steps 
   await el(page, (bb, sig) => [...bb._$.drawer.querySelectorAll('.tune .tfound [data-act="tune-pin"]')].find((x) => x.dataset.sig === sig).click(), hit.sig);
   const p2 = await until(() => el(page, (bb, l) => { const ps = (bb._layout(l).pins || []).map((p) => p.sig); return ps.length === 2 ? { ps, mods: bb._$.drawer.querySelectorAll('.tune .tmod').length, grips: bb._$.drawer.querySelectorAll('.tune .tpinw .tgrip').length, q: bb._$.drawer.querySelector('.tune .tfindq').value } : null; }, lid), 5000).catch(() => null);
   check('0.37.0 ... pinned from there it is a module too (what was typed stays), and with two pinned each has a grip', !!p2 && p2.ps.join() === [SIG, hit.sig].join() && p2.mods === 2 && p2.grips === 2 && p2.q === 'bed light', p2);
-  // dragged into order by its grip
+  // dragged into order by its grip (both in sight and clear of the pane's edges, where a drag scrolls)
+  await el(page, (bb) => { const pane = bb._$.drawer.querySelector('.tune'), w = bb._$.drawer.querySelector('.tune .tpinw'); pane.scrollTop += w.getBoundingClientRect().top - pane.getBoundingClientRect().top - 60; });
   const g = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tpinw')].map((x) => { const r = x.querySelector('.tgrip').getBoundingClientRect(), w = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: w.bottom, top: w.top }; }));
   await page.mouse.move(g[0].x, g[0].y);
   await page.mouse.down();
@@ -1328,6 +1329,88 @@ test('0.37.2 a setting\'s value: what Undo compares with is what was asked, when
   await el(page, (b) => b._redo());
   await fake.idle(300);
   check('0.37.2 (R1) ... and Redo sets it again', fake.states.get(id).state === '7.0', fake.states.get(id).state);
+  await ctx.close();
+});
+
+
+// 0.39.0 evidence beside a step: a trigger or condition on one entity is held against that entity's recorded week as it is
+// written now, and said under its line; said again as its wait or its threshold is typed, with the panel not drawn again
+test('0.39.0 Edit: what the past week shows under a step, said again as its values change', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_evid', DOOR = 'binary_sensor.movement_backyard', TEMP = 'sensor.fb_hall', COVER = 'cover.garage_door';
+  await fake.setState(TEMP, '21', { friendly_name: 'Hall temperature', unit_of_measurement: '°C' });
+  await addPiece(page, fake, K, {
+    alias: 'Hall: evidence', mode: 'single',
+    triggers: [{ trigger: 'state', entity_id: DOOR, to: 'on', for: '00:05:00' }, { trigger: 'numeric_state', entity_id: TEMP, above: 20 }, { trigger: 'time', at: '07:00:00' }],
+    conditions: [{ condition: 'state', entity_id: COVER, state: 'closed' }],
+    actions: [{ delay: { seconds: 30 } }, { action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }],
+  }, [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
+  // the week: movement three times (2, 8 and 30 minutes); 18 → 22 → 19 → 25 → 20 degrees; the door closed three quarters of it
+  const M = 60, H = 3600;
+  fake.history = (from, to) => {
+    const f = from / 1000, span = (to - from) / 1000;
+    return {
+      [DOOR]: [['off', 0], ['on', H], ['off', H + 2 * M], ['on', 5 * H], ['off', 5 * H + 8 * M], ['on', 9 * H], ['off', 9 * H + 30 * M]].map(([s, t]) => ({ s, a: {}, lu: f + t })),
+      [TEMP]: [18, 22, 19, 25, 20].map((s, i) => ({ s: String(s), a: {}, lu: f + i * H })),
+      [COVER]: [{ s: 'closed', a: {}, lu: f }, { s: 'open', a: {}, lu: f + span * 0.75 }],
+    };
+  };
+  const asked = () => fake.calls.filter((c) => c.type === 'history/history_during_period' || (c.msg && c.msg.type === 'history/history_during_period')).length;
+  const open = async () => {
+    await el(page, (bb) => bb._closeDrawer());
+    await until(() => el(page, (bb, k) => { if (!bb._model || !bb._model.nodes.has(k)) return null; bb._select(k); return true; }, K), 8000);
+    await barAct(page, 'tune');
+    await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  };
+  const evs = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const e = x.querySelector('.tev'); return e ? e.textContent.trim() : null; }));
+
+  // a home without Home Assistant's history: nothing is asked, nothing is said
+  const hadHistory = fake.config.components || [];
+  fake.config.components = hadHistory.filter((x) => x !== 'history');
+  await fake.setState(TEMP, '21', { friendly_name: 'Hall temperature', unit_of_measurement: '°C', x: 0 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? null : true)), 5000);
+  const n0 = asked();
+  await open();
+  await page.waitForTimeout(400);
+  const none = await evs();
+  check('0.39.0 without Home Assistant\'s history nothing is asked for and no step says anything of the past', none.length === 6 && none.every((x) => x === null) && asked() === n0, { none, asked: asked() - n0 });
+
+  fake.config.components = hadHistory.filter((x) => x !== 'history').concat('history');
+  await fake.setState(TEMP, '21', { friendly_name: 'Hall temperature', unit_of_measurement: '°C', x: 1 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
+  await open();
+  const got = await until(async () => { const e = await evs(); return e[0] ? e : null; }, 8000);
+  const ev = got || await evs();
+  check('0.39.0 under a trigger with a wait: how often it happened in the past week, how often it lasted the wait, and the longest',
+    !!ev[0] && /^Past 7 days: this happened 3 times\. 2 times it lasted 5 min or longer \(the longest: 30 min\)\.$/.test(ev[0]), ev);
+  check('0.39.0 ... under a threshold: how often it was crossed, and between what the number was', !!ev[1] && /^Past 7 days: this happened 2 times\. Hall temperature was between 18(\.0)?( ?°C)? and 25(\.0)?( ?°C)?\.$/.test(ev[1]), ev);
+  check('0.39.0 ... under a condition: how much of the time it was true', !!ev[3] && /^Past 7 days: this was true 75% of the time\.$/.test(ev[3]), ev);
+  check('0.39.0 ... a time, a wait among the actions and an action say nothing: the past can\'t speak to them', ev[2] === null && ev[4] === null && ev[5] === null, ev);
+  const shape = await el(page, (b) => { const l = b._$.drawer.querySelector('.tune .tline.hasev'), e = l.querySelector('.tev'), t = l.querySelector('.tlt'); return { last: l.lastElementChild.matches('.tpin'), under: e.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1, wide: e.getBoundingClientRect().width > l.getBoundingClientRect().width * 0.8, inTlt: !!t.querySelector('.tev'), icon: !!e.querySelector('ha-icon[aria-hidden="true"]') }; });
+  check('0.39.0 ... it stands under the step\'s own words across the line, the pin still the last thing on the line', shape.last && shape.under && shape.wide && !shape.inTlt && shape.icon, shape);
+  const once = asked();
+  check('0.39.0 ... read once for the steps that are open, for their entities only', once - n0 === 1 && (() => { const c = fake.calls.filter((x) => (x.msg || x).type === 'history/history_during_period').pop(); const ids = ((c.msg || c).entity_ids || []).slice().sort(); return ids.join() === [DOOR, COVER, TEMP].sort().join(); })(), { n: once - n0 });
+
+  // typed: said again for the value as it is now, in the same input (the panel isn't drawn again), with nothing read again
+  const inp = (pathArr, extra = '') => `.tune [data-p='${JSON.stringify(pathArr)}']${extra}`;
+  const put = (sel, v) => el(page, (bb, [s, val]) => { const i = bb._$.drawer.querySelector(s); if (!i) return false; i._fbSame = true; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
+  await put(inp(['triggers', 0, 'for'], '[data-u="n"]'), '10');
+  const e10 = await until(async () => { const e = await evs(); return e[0] && /10 min/.test(e[0]) ? e : null; }, 3000) || await evs();
+  check('0.39.0 the wait made longer: fewer of the times lasted it, said at once', /this happened 3 times\. Once it lasted 10 min or longer \(the longest: 30 min\)\.$/.test(e10[0] || ''), e10);
+  await put(inp(['triggers', 0, 'for'], '[data-u="n"]'), '45');
+  const e45 = await until(async () => { const e = await evs(); return e[0] && /45 min/.test(e[0]) ? e : null; }, 3000) || await evs();
+  check('0.39.0 ... longer than it ever lasted: it never did, and the longest it was is said', /this happened 3 times\. It never lasted 45 min \(the longest: 30 min\)\.$/.test(e45[0] || ''), e45);
+  await put(inp(['triggers', 1, 'above']), '23');
+  const e23 = await until(async () => { const e = await evs(); return e[1] && /once/.test(e[1]) ? e : null; }, 3000) || await evs();
+  check('0.39.0 the threshold raised: crossed less often', /this happened once\. Hall temperature was between/.test(e23[1] || ''), e23);
+  await put(inp(['triggers', 1, 'above']), '30');
+  const e30 = await until(async () => { const e = await evs(); return e[1] && /didn/.test(e[1]) ? e : null; }, 3000) || await evs();
+  check('0.39.0 ... above anything it was: it didn\'t happen', /^Past 7 days: this didn't happen\. Hall temperature was between/.test(e30[1] || ''), e30);
+  const same = await el(page, (b, sel) => { const i = b._$.drawer.querySelector(sel); return { same: !!(i && i._fbSame), focus: b.shadowRoot.activeElement === i || (b._$.drawer.getRootNode().activeElement === i) }; }, inp(['triggers', 1, 'above']));
+  check('0.39.0 ... the input typed into is the one still there, and nothing was read again', same.same && asked() === once, { same, asked: asked() - once });
   await ctx.close();
 });
 
