@@ -158,6 +158,7 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/snapshot_apply", "snapshot_id": "x", "ticks": {}},
         {"type": "functions_board/snapshot_check", "snapshot_id": "x", "rows": []},
         {"type": "functions_board/item_delete", "entity_id": "automation.x", "cause": "item"},
+        {"type": "functions_board/log_remake", "label": "x", "row": "y", "entity_id": "automation.x"},
         # (0.38.0rc7) the board's own Pause and on/off, by the engine
         {"type": "functions_board/fn_onoff", "label": "a", "what": "pause"},
         {"type": "functions_board/fn_onoff_check", "op": "x", "dir": "undo"},

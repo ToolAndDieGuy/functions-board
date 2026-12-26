@@ -1,4 +1,4 @@
-style {168360 chars, #54c0eb89}
+style {168783 chars, #90a4d39d}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -472,17 +472,6 @@ Related, not in this function. Select it to add it."
                 span | Dismiss
               button.fbb.fbb-icon aria-label="More for: cover.garage_door_gone doesn't exist: renamed or removed?" data-act="prob-more" data-k="e_missing|cover.garage_door_gone" title="More for: cover.garage_door_gone doesn't exist: renamed or removed?" type="button"
                 ha-icon icon="mdi:dots-vertical"
-          div.pquiet
-            div.pqhead
-              b | Quiet automations
-                ha-icon icon="mdi:sleep"
-              div.fbseg.pqtabs aria-label="Quiet automations" role="radiogroup"
-                button.on aria-checked="true" data-act="pquiet-days" data-v="30" role="radio" type="button" | <dur>
-                button aria-checked="false" data-act="pquiet-days" data-v="90" role="radio" type="button" | <dur>
-                button aria-checked="false" data-act="pquiet-days" data-v="365" role="radio" type="button" | A year
-                button aria-checked="false" data-act="pquiet-days" data-v="0" role="radio" type="button" | Only never run
-            div.vnote | Automations that are on but haven't run in this long (one made more recently isn't counted). Nothing here is broken; it may just not be needed.
-            div.muted.pad | Every automation here that's on has run in this time.
           div.pother
             button.lnk data-act="hh-open" | Home health: what's worth a look across the whole home
               ha-icon icon="mdi:heart-pulse"
