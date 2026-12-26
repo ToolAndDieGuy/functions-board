@@ -788,7 +788,7 @@ export const replacePart = {
           const layRes = replaceInLayout(layBefore, entityMap, deviceMap);
           if (layRes.changed) layouts.push({ label: lid, before: JSON.parse(JSON.stringify(layBefore)), after: layRes.layout });
 
-          const chkBefore = this._checksOf(lid);
+          const chkBefore = this._checksAll(lid);
           const chkRes = replaceInChecks(chkBefore, entityMap, deviceMap);
           if (chkRes.changed) checks.push({ label: lid, before: JSON.parse(JSON.stringify(chkBefore)), after: chkRes.checks });
           // (0.37.2, N17) a check that holds both: left as it is, to record again (listed by hand)
@@ -915,7 +915,7 @@ export const replacePart = {
           const lb = this._liveLayout(lid) ? JSON.parse(JSON.stringify(this._liveLayout(lid))) : null, lr = lb ? replaceInLayout(lb, p.board.em, p.board.dm) : null;
           // (what was written, kept apart from the layout itself: the board goes on changing that)
           if (lr && lr.changed) { this._data.layouts[lid] = lr.layout; doneLayouts.push({ label: lid, before: lb, after: JSON.parse(JSON.stringify(lr.layout)) }); }
-          const cb = JSON.parse(JSON.stringify(this._checksOf(lid) || [])), cr = replaceInChecks(cb, p.board.em, p.board.dm);
+          const cb = JSON.parse(JSON.stringify(this._checksAll(lid) || [])), cr = replaceInChecks(cb, p.board.em, p.board.dm);
           if ((cr.conflicts || []).length) { errs.push(T('rep_checks_clash_now')); return; }
           if (cr.changed) { this._setChecks(lid, cr.checks); doneChecks.push({ label: lid, before: cb, after: JSON.parse(JSON.stringify(cr.checks)) }); }
         });
@@ -948,13 +948,13 @@ export const replacePart = {
           // board changed since is kept
           onUndo: async () => {
             doneLayouts.forEach((x) => { this._data.layouts[x.label] = mergeOnto(this._data.layouts[x.label] || null, x.after, x.before).value; });
-            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksOf(x.label) || [], x.after, x.before).value || []); });
+            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksAll(x.label) || [], x.after, x.before).value || []); });
             if (doneLayouts.length || doneChecks.length) this._save();
             await refresh();
           },
           onRedo: async () => {
             doneLayouts.forEach((x) => { this._data.layouts[x.label] = mergeOnto(this._data.layouts[x.label] || null, x.before, x.after).value; });
-            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksOf(x.label) || [], x.before, x.after).value || []); });
+            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksAll(x.label) || [], x.before, x.after).value || []); });
             if (doneLayouts.length || doneChecks.length) this._save();
             await refresh();
           },

@@ -57,6 +57,28 @@ test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', a
   done();
 });
 
+test('0.39.0 Rules are the function\'s own: made with no saved check, and held on every check', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake, undefined, { one: true });
+  await el(page, (b) => b._openChecks());
+  const lead = (await saw(page, 'drawer', '.fnrules'))[0];
+  check('0.39.0 fn rules: the Checks tab says what a rule is and that it needs no saved check', /Rules What must always hold here/.test(lead) && /needs no saved check/.test(lead), lead);
+  await fbq(page, '.drawer .fnrules [data-act="rules-edit"][data-add="1"]').click();
+  await fbq(page, '.modal .ckrl').waitFor();
+  const kinds = await el(page, (b) => [...b._$.modal.querySelectorAll('.ckrl select[data-f="k"] option')].map((x) => x.textContent));
+  check('0.39.0 fn rules: its kinds, how many times left to a check to say', kinds.join() === 'Never together,Not for too long,In time,Left alone', kinds);
+  await pick(page, 'k', 'atmost'); await pick(page, 'id', LAMP); await pick(page, 'is', 'on'); await pick(page, 'unit', '60');
+  await fbq(page, '.modal .ckrl input[data-f="secs"]').fill('30');
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  const kept = await until(() => el(page, (b, l) => (b._fnRules(l).length ? { rules: b._fnRules(l), checks: b._checksOf(l).length, all: b._checksAll(l).map((c) => c.id), lines: [...b._$.drawer.querySelectorAll('.fnrl .ckrule')].map((x) => x.textContent.trim()) } : null), lid), 8000);
+  check('0.39.0 fn rules: kept as the function\'s, never one of its checks, and said on the tab', kept && JSON.stringify(kept.rules) === JSON.stringify([{ k: 'atmost', id: LAMP, is: 'on', secs: 1800 }]) && kept.checks === 0 && kept.all.join() === 'fn-rules' && kept.lines.join() === 'Bed Light must not stay on for longer than 30 min', kept);
+  // a check saved after it holds no rule of its own, and is held to the function's
+  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._save(); b._runChecks(b._data.ui.current, null, true); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+  await until(() => el(page, (b) => { const r = b._$.drawer.querySelector('.ckr'); return r && r.classList.contains('ck-bad') ? true : null; }), 10000);
+  const row = (await saw(page, 'drawer', '.ckr'))[0], after = await el(page, (b, l) => ({ rules: b._fnRules(l).length, own: b._checksOf(l)[0].expect.length, of: b._rulesOf(l).length }), lid);
+  check('0.39.0 fn rules: a saving of checks leaves them be, and a check that breaks one fails by it', after.rules === 1 && after.own === 1 && after.of === 1 && /Bed Light must not stay on for longer than 30 min \(broken from \d\d:\d\d, for 2 h\)/.test(row), { after, row });
+  done();
+});
+
 test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, and it can be kept as a check', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake, {}, { one: true });
   const rule = (x) => ({ id: 'r' + x.k, name: x.k, at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [x] });

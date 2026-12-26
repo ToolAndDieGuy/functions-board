@@ -1129,6 +1129,7 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .fcbtns{display:flex;flex-wrap:wrap;gap:var(--fb-s2)}
 .fclead{margin:0;font-size:var(--fb-t-md);color:var(--secondary-text-color)}
 .ckr .cksteps1{display:block}
+.fnrules{border-bottom:1px solid var(--divider-color);margin-bottom:var(--fb-s3);padding-bottom:var(--fb-s2)}.fnrl{list-style:none;margin:0;padding:0 0 var(--fb-s2)}.fnrl .ckrule{display:flex;align-items:flex-start;gap:var(--fb-s2);padding:var(--fb-s1) 0}.fnrl ha-icon{color:var(--secondary-text-color);flex:none}
 .ckr .ckrule{display:flex;align-items:flex-start;gap:var(--fb-s1);margin-top:var(--fb-s1);color:var(--primary-text-color)}
 .ckr .ckrule ha-icon{--mdc-icon-size:16px;flex:none;color:var(--secondary-text-color)}
 .ckr.ck-ok .fbrl{color:var(--success-color,#43a047)}

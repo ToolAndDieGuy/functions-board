@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, findQuietAutomations, fmtDurLong, helpBtn, isRule, markProblems, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, findQuietAutomations, fmtDurLong, FN_RULES_ID, helpBtn, isRule, markProblems, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -22,6 +22,7 @@ export const problemsPart = {
           'chk-edit-go': () => { this._checkEditGo(); },
           'chk-rule': (el) => { this._checkEditDlg(el.dataset.id, true); },
           'chk-r-add': () => { this._checkRuleAdd(); },
+          'rules-edit': (el) => { this._rulesDlg(el.dataset.add === '1'); },
           'chk-st-up': (el) => { this._checkEditMove(+el.dataset.i, -1); },
           'chk-st-down': (el) => { this._checkEditMove(+el.dataset.i, 1); },
           'chk-st-del': (el) => { this._checkEditDrop('steps', +el.dataset.i); },
@@ -123,7 +124,8 @@ export const problemsPart = {
       runs.forEach((r, k) => { if (r.includes('finished')) out.push({ x: { k: 'ran', id: k }, on: true }); else if (r.includes('stopped')) out.push({ x: { k: 'stopped', id: k }, on: true }); });
       [...this._model.nodes.values()].filter((n) => n.kind === 'member' && /^(automation|script)$/.test(n.domain) && !runs.has(n.key)).forEach((n) => out.push({ x: { k: 'notran', id: n.key }, on: false }));
       // (0.39.0) the function's rules, to be held to here too: one this run breaks, ticked (it is why it is worth keeping)
-      this._rulesOf(g.label).forEach((x) => { const r = runRule(x, seekLanes(eng, g.rec.at), eng.now, eng.log); out.push({ x, on: !r.ok && !r.unsure.length }); });
+      const fnHas = new Set(this._fnRules(g.label).map((x) => canon(x)));
+      this._checkRules(g.label).filter((x) => !fnHas.has(canon(x))).forEach((x) => { const r = runRule(x, seekLanes(eng, g.rec.at), eng.now, eng.log); out.push({ x, on: !r.ok && !r.unsure.length }); });
       return out;
     },
     _renderChecks(soft) {
@@ -207,13 +209,24 @@ export const problemsPart = {
       this._checkEditDraw();
       const n = this._$.modal.querySelector('input[name="ckname"]'); if (n) n.focus();
     },
+    // (0.39.0) the function's own rules, in the same dialog: only its Rules. add: opened to add one. x: with this one added
+    _rulesDlg(add, x) {
+      const label = this._data.ui.current;
+      if (!label || this._ver) return;
+      this._chkEdit = { id: FN_RULES_ID, fn: true, c: this._fnRulesDraft(label) };
+      if (x && cleanRule(x)) { this._chkEdit.c.expect.push(cleanRule(x)); this._checkEditDraw(); return; }
+      if (add || !this._chkEdit.c.expect.length) { this._checkRuleAdd(); return; }
+      this._checkEditDraw();
+    },
+    // whatever shows what the rules come to is drawn again: an open comparison runs again by itself
+    _rulesChanged() { this._cmpDraw(); if (this._sbx) this._renderSbx(); },
     // a rule added to it (ui/rules.js writes the line)
     _checkRuleAdd() {
       const d = this._chkEdit;
       if (!d) return;
       this._checkEditRead();
-      const x = this._ruleNew(d.c, 'apart') || this._ruleNew(d.c, 'times');
-      if (!x) { this._checkEditDraw(); this._$.modal.querySelector('.dval').textContent = T('chk_rule_two'); return; }
+      const x = d.fn ? this._ruleNew(d.c, 'atmost') || this._ruleNew(d.c, 'apart') : this._ruleNew(d.c, 'apart') || this._ruleNew(d.c, 'times');
+      if (!x) { this._checkEditDraw(); this._$.modal.querySelector('.dval').textContent = d.fn ? T('rules_nothing') : T('chk_rule_two'); return; }
       d.c.expect.push(x);
       this._checkEditDraw();
       const f = [...this._$.modal.querySelectorAll('select[data-ckr][data-f="k"]')].pop();
@@ -259,7 +272,17 @@ export const problemsPart = {
         + `<button class="ib" data-act="chk-st-up" data-i="${i}" title="${esc(T('chk_e_up'))}"${off(i === 0)}><ha-icon icon="mdi:arrow-up"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-down" data-i="${i}" title="${esc(T('chk_e_down'))}"${off(i === c.steps.length - 1)}><ha-icon icon="mdi:arrow-down"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-del" data-i="${i}" title="${esc(T('chk_e_drop_step'))}"${off(c.steps.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`).join('');
-      const rules = c.expect.map((x, i) => (isRule(x) ? this._ruleHtml(c, x, i, c.expect.length < 2) : '')).join(''), later = this._sync.later(this._data.ui.current, d.id);
+      const rules = c.expect.map((x, i) => (isRule(x) ? this._ruleHtml(c, x, i, !d.fn && c.expect.length < 2, d.fn) : '')).join(''), later = this._sync.later(this._data.ui.current, d.id);
+      if (d.fn) {
+        const held = this._checkRules(this._data.ui.current).filter((x) => x.k !== 'times').length;
+        m.hidden = false;
+        m.innerHTML = dialog({ help: 'testing#rules',
+          cls: 'ckdlg ckfn', icon: 'mdi:ruler', title: T('rules_h', { fnName: esc(this._fnName(this._data.ui.current)) }), lead: T('rules_lead'), wide: true,
+          body: `${rules ? `<ul class="cksteps cked">${rules}</ul>` : `<p class="muted">${T('rules_none')}</p>`}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}${held ? `<p class="muted">${P('rules_in_checks', held)}</p>` : ''}<div class="dval" role="status"></div>`,
+          foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save') } }),
+        });
+        return;
+      }
       const exps = c.expect.map((x, i) => (isRule(x) ? '' : `<li class="ckeo" data-key="x${i}"><span class="cket">${x.k === 'state' ? T('chk_x_state', { name: esc(this._checkName(x.id)), state: '' }) : this._expText(x)}</span>${x.k === 'state' ? `<input data-ckx="${i}" aria-label="${esc(T('chk_e_state'))}" value="${esc(x.state)}">` : ''}`
         + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_e_drop_x'))}"${off(c.expect.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`)).join('');
       // what an expectation can be about: what it starts from, what took part, and what's on the board
@@ -290,7 +313,7 @@ export const problemsPart = {
     },
     _checkEditDrop(what, i) {
       const d = this._chkEdit;
-      if (!d || d.c[what].length < 2) return;
+      if (!d || (d.c[what].length < 2 && !d.fn)) return;
       this._checkEditRead();
       d.c[what].splice(i, 1);
       this._checkEditDraw();
@@ -311,6 +334,19 @@ export const problemsPart = {
       if (!d) return;
       this._checkEditRead();
       if (d.c.expect.some((x) => isRule(x) && x.id === x.other)) { m.querySelector('.dval').textContent = T('chk_rule_same'); return; }
+      if (d.fn) {
+        const label = this._data.ui.current, rules = d.c.expect.map(cleanRule).filter(Boolean), seen = new Set();
+        this._setFnRules(label, rules.filter((x) => { const k = canon(x); if (seen.has(k)) return false; seen.add(k); return true; }));
+        this._checkRes.delete(label);
+        this._chkEdit = null;
+        this._save();
+        this._closeModal();
+        this._toast(P('rules_saved', rules.length));
+        this._renderChecks();
+        this._rulesChanged(label);
+        this._runChecks(label, null, true);
+        return;
+      }
       const c = cleanCheck(Object.assign({}, d.c, { name: (d.c.name || '').trim() || T('chk_default') }));
       if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
       // (what a newer board expects of it isn't cut: it goes back as it is with the check. It couldn't be saved at all)
@@ -393,15 +429,15 @@ export const problemsPart = {
       for (let idx = 0; idx < list.length; idx++) {
         const c = list[idx];
         try {
-          const r = await runCheck(c, await run.of(run.items[idx]));
-          rec.res.set(c.id, { ok: r.ok, unsure: r.unsure, res: r.res });
+          const held = this._checkHeld(label, c), r = await runCheck(held, await run.of(run.items[idx]));
+          rec.res.set(c.id, { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect });
         }
         catch (e) { rec.res.set(c.id, { ok: false, unsure: errText(e), res: [] }); }
       }
       rec.at = Date.now();
       this._checkRes.set(label, rec);
       // (0.39.0) in History too, when it says something new
-      this._flChecks(label, this._checksOf(label), rec.res, (c, r) => { const i = r.res.findIndex((x) => !x.ok); return i < 0 ? '' : unhtml(this._expText(c.expect[i], r.res[i].got, r.res[i])); });
+      this._flChecks(label, this._checksOf(label), rec.res, (c, r) => { const i = r.res.findIndex((x) => !x.ok); return i < 0 ? '' : unhtml(this._expText((r.exp || c.expect)[i], r.res[i].got, r.res[i])); });
       this._applyCheckProblems(label);
       if (this._sbx && this._sbx.label === label) this._renderChecks();
       else this._checksDraw();
@@ -445,7 +481,7 @@ export const problemsPart = {
         if (!x || x.ok) return;
         if (x.unsure) { out.push({ sev: 'warn', kind: 'c_unsure', ref: 'check:' + c.id, by: [], name: c.name, detail: x.unsure }); return; }
         const i = x.res.findIndex((y) => !y.ok);
-        out.push({ sev: 'error', kind: 'c_failed', ref: 'check:' + c.id, by: [], name: c.name, detail: i >= 0 ? unhtml(this._expText(c.expect[i], x.res[i].got, x.res[i])) : '' });
+        out.push({ sev: 'error', kind: 'c_failed', ref: 'check:' + c.id, by: [], name: c.name, detail: i >= 0 ? unhtml(this._expText((x.exp || c.expect)[i], x.res[i].got, x.res[i])) : '' });
       });
       return out;
     },

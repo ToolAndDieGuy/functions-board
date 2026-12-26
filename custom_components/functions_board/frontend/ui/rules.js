@@ -1,4 +1,4 @@
-import { EXACT_RE, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, ruleCounts, ruleStates, unhtml } from '../lib/index.js';
+import { EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, ruleCounts, ruleStates, unhtml } from '../lib/index.js';
 
 // how long, as a number and its unit: the largest one it is whole in (0: seconds)
 const UNITS = [3600, 60, 1];
@@ -15,9 +15,28 @@ export const rulesPart = {
        ====================================================================================================== */
 
     // the rules of a function's saved checks, each once, however many checks hold it
+    // (0.39.0) the function's own first; then any a check still holds (one made before rules were the function's)
     _rulesOf(label) {
       const seen = new Set();
-      return this._checksOf(label).flatMap((c) => c.expect.filter(isRule)).map(cleanRule).filter((x) => { const k = canon(x); if (!x || seen.has(k)) return false; seen.add(k); return true; });
+      return this._fnRules(label).concat(this._checkRules(label)).filter((x) => { const k = canon(x); if (!x || seen.has(k)) return false; seen.add(k); return true; });
+    },
+    // the function's own rules, kept with its checks as one record (lib/sandbox/rules.js)
+    _fnRules(label) {
+      const r = this._checksAll(label).find((c) => c.id === FN_RULES_ID);
+      return r && Array.isArray(r.expect) ? r.expect.map(cleanRule).filter(Boolean) : [];
+    },
+    _fnRulesDraft(label) { return fnRulesRecord(JSON.parse(JSON.stringify(this._fnRules(label)))); },
+    _setFnRules(label, rules) {
+      const rest = this._checksOf(label);
+      this._setChecks(label, rules.length ? rest.concat([fnRulesRecord(rules, Date.now())]) : rest, true);
+    },
+    // the rules its saved checks hold themselves
+    _checkRules(label) { return this._checksOf(label).flatMap((c) => c.expect.filter(isRule)).map(cleanRule).filter(Boolean); },
+    // a check as it is run: held to the function's rules as well as its own (how many times something happens is said of one
+    // scenario, so that kind is never the function's to add)
+    _checkHeld(label, c) {
+      const have = new Set(c.expect.map((x) => canon(x))), more = this._fnRules(label).filter((x) => x.k !== 'times' && !have.has(canon(x)));
+      return more.length ? Object.assign({}, c, { expect: c.expect.concat(more) }) : c;
     },
     // the rule, said. Each entity by its name, its id a tooltip away
     _ruleText(x) {
@@ -49,7 +68,8 @@ export const rulesPart = {
       return { mine, other: [...new Set(nodes)].filter((k) => (ent(k) || run(k)) && !mine.includes(k)).sort(by) };
     },
     _ruleStates(c, id, now) {
-      const list = ruleStates(id, [c.start[id] && c.start[id].state, ...c.steps.filter((s) => s.op === 'set' && s.id === id).map((s) => s.state)]);
+      const live = c.id === FN_RULES_ID && this._hass.states[id] ? this._hass.states[id].state : null;
+      const list = ruleStates(id, [c.start[id] && c.start[id].state, ...c.steps.filter((s) => s.op === 'set' && s.id === id).map((s) => s.state), live]);
       return now && !list.includes(now) ? list.concat([now]) : list;
     },
     // a new rule of a kind for a check, or null when the check has too little to make one of. was: the rule it takes the place
@@ -69,12 +89,13 @@ export const rulesPart = {
       });
       return x;
     },
-    _ruleHtml(c, x, i, only) {
+    // fn: the function's own (how many times is a check's to say, so it isn't offered)
+    _ruleHtml(c, x, i, only, fn) {
       const { mine, other: rest } = this._ruleEnts(c, x.k === 'times'), opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
       const pick = (f, label, opts) => `<select data-ckr="${i}" data-f="${f}" aria-label="${esc(label)}">${opts}</select>`;
       const ents = (f, on) => {
         const list = (ks) => ks.map((k) => opt(k, this._checkName(k), k === on)).join(''), gone = mine.concat(rest).includes(on) ? '' : opt(on, this._checkName(on), true);
-        return pick(f, f === 'id' ? T('chk_rule_what') : T('chk_rule_while'), `${gone}<optgroup label="${esc(T('chk_rule_in'))}">${list(mine)}</optgroup>${rest.length ? `<optgroup label="${esc(T('chk_rule_out'))}">${list(rest)}</optgroup>` : ''}`);
+        return pick(f, f === 'id' ? T('chk_rule_what') : T('chk_rule_while'), !mine.length ? gone + list(rest) : `${gone}<optgroup label="${esc(T('chk_rule_in'))}">${list(mine)}</optgroup>${rest.length ? `<optgroup label="${esc(T('chk_rule_out'))}">${list(rest)}</optgroup>` : ''}`);
       };
       const sts = (f, id, on) => pick(f, `${T('chk_e_state')}: ${this._checkName(id)}`, this._ruleStates(c, id, on).map((s) => opt(s, this._fmtState(id, s).toLowerCase(), s === on)).join(''));
       const num = (f, v, label) => `<input type="number" min="0" step="1" inputmode="numeric" data-ckr="${i}" data-f="${f}" value="${esc(v)}" aria-label="${esc(label)}">`;
@@ -85,7 +106,7 @@ export const rulesPart = {
       const what = x.k === 'times' ? ruleCounts(x.id) : '';
       const says = { apart: () => T('chk_rule_edit', { id, is, other, otherIs, n }), atmost: () => T('chk_rule_edit_atmost', { id, is, n }), within: () => T('chk_rule_edit_within', { id, is, other, otherIs, n }), hold: () => T('chk_rule_edit_hold', { id, other, otherIs }),
         times: () => (what === 'run' ? T('chk_rule_edit_run', { id, how, n }) : what === 'sent' ? T('chk_rule_edit_sent', { id, how, n }) : T('chk_rule_edit_times', { id, is, how, n })) }[x.k]();
-      return `<li class="ckeo ckrl" data-key="r${i}" data-rule="${i}"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><div class="ckrb">${pick('k', T('chk_rule_kind'), NAMES.map(([k, l]) => opt(k, l(), k === x.k)).join(''))}<span class="cket">${says}</span></div>`
+      return `<li class="ckeo ckrl" data-key="r${i}" data-rule="${i}"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><div class="ckrb">${pick('k', T('chk_rule_kind'), NAMES.filter(([k]) => !fn || k !== 'times' || x.k === 'times').map(([k, l]) => opt(k, l(), k === x.k)).join(''))}<span class="cket">${says}</span></div>`
         + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_rule_drop'))}"${only ? ' disabled' : ''}><ha-icon icon="mdi:close"></ha-icon></button></li>`;
     },
     // what its controls say, into the rule. el: the dialog

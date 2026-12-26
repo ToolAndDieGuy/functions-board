@@ -11888,7 +11888,7 @@
  {
   "name": "replace: Undo puts the checks back as they were before it, whatever came since (0.37.1, a second review: B4)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksOf(x.label) || [], x.after, x.before).value || []); });",
+  "find": "            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksAll(x.label) || [], x.after, x.before).value || []); });",
   "replace": "            doneChecks.forEach((x) => { this._setChecks(x.label, x.before); });",
   "suite": "board-replace",
   "expect": "its Undo takes back only what it did",

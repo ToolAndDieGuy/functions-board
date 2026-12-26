@@ -125,7 +125,7 @@ export const inspectorPart = {
         const r = res.get(c.id), how = !r ? 'none' : r.unsure ? 'unsure' : r.ok ? 'ok' : 'bad';
         const WORD = { none: T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, ICON = { none: 'mdi:circle-outline', unsure: 'mdi:help-circle-outline', ok: 'mdi:check-circle', bad: 'mdi:close-circle' };
         const i = how === 'bad' && r.res ? r.res.findIndex((x) => !x.ok) : -1;
-        const why = how === 'unsure' ? esc(r.unsure) : i >= 0 ? this._expText(c.expect[i], r.res[i].got, r.res[i]) : '';
+        const why = how === 'unsure' ? esc(r.unsure) : i >= 0 ? this._expText((r.exp || c.expect)[i], r.res[i].got, r.res[i]) : '';
         this._chkMore.set(c.id, [
           { act: 'chk-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { id: c.id } },
           { act: 'chk-rule', icon: 'mdi:ruler', text: T('chk_rule_add'), data: { id: c.id } },
@@ -150,8 +150,12 @@ export const inspectorPart = {
         + (o.sandbox ? '' : btn({ kind: 'text', act: 'lens', icon: 'mdi:flask-outline', text: T('insp_checks_rec'), data: { v: 'sandbox' }, title: T('insp_checks_rec_t') }))
         + btn({ kind: 'text', act: 'chk-import', icon: 'mdi:import', text: T('chk_import_b'), title: T('chk_import_t') }) + '</div></div>';
       // (rc21) stored checks this board can't read at all (a newer board's, say): kept as they are, and said
+      // (0.39.0) the function's rules: said once, above the checks they are held on
+      const fr = this._fnRules(label), inChecks = o.sandbox ? 0 : this._checkRules(label).filter((x) => x.k !== 'times').length;
+      const rulesSec = o.sandbox ? '' : `<section class="fnrules" data-key="fnrules"><div class="fchead"><p class="fclead"><b>${T('chk_rules_h')}</b> ${T('rules_tab_lead')}</p><div class="fcbtns">${fr.length ? btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:pencil-outline', text: T('rules_edit') }) : ''}${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add') })}</div></div>`
+        + (fr.length ? `<ul class="fnrl">${fr.map((x) => `<li class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}</span></li>`).join('')}</ul>` : `<p class="muted pad">${T('rules_tab_none')}</p>`) + (inChecks ? `<p class="muted pad">${P('rules_in_checks', inChecks)}</p>` : '') + '</section>';
       const kept = this._sync.hidden(label), more = kept ? `<p class="muted pad ckkept">${P('chk_kept_unread', kept)}</p>` : '';
-      return head + (list.length ? list.map(one).join('') : `<p class="muted pad">${o.sandbox ? T('sbx_checks_none') : T('insp_checks_none')}</p>`) + more;
+      return rulesSec + head + (list.length ? list.map(one).join('') : `<p class="muted pad">${o.sandbox ? T('sbx_checks_none') : T('insp_checks_none')}</p>`) + more;
     },
     _chkMoreMenu(el) {
       const items = (this._chkMore && this._chkMore.get(el.dataset.id)) || [];

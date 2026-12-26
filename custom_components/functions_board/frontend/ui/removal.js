@@ -314,7 +314,7 @@ export const removalPart = {
       const label = d.label, lab = this._labelMap.get(label), name = lab ? lab.name : label;
       const layout = this._data.layouts[label] ? JSON.parse(JSON.stringify(this._data.layouts[label])) : null;
       const pos = this._data.functions.indexOf(label);
-      const savedChecks = this._checksOf(label).map((c) => JSON.parse(JSON.stringify(c)));
+      const savedChecks = this._checksAll(label).map((c) => JSON.parse(JSON.stringify(c)));
       const rec = this._rec(), cur = () => rec.idOf(label);
       // (the step this makes, however it ends: Undo's own words are put on it)
       let items = [], kept = null;
@@ -361,7 +361,7 @@ export const removalPart = {
       const put = () => {
         const id = cur();
         if (layout && !this._data.layouts[id]) { const L = cleanLayout(layout); if (L.categories) L.categories = Object.fromEntries(Object.entries(L.categories).map(([sc, c]) => [sc, rec.idOf(c)])); this._data.layouts[id] = L; }
-        if (savedChecks.length && !this._checksOf(id).length) this._setChecks(id, savedChecks);
+        if (savedChecks.length && !this._checksAll(id).length) this._setChecks(id, savedChecks);
         if (!this._data.functions.includes(id)) this._data.functions.splice(Math.max(0, pos), 0, id);
         this._data.ui.current = id;
         this._save();

@@ -199,7 +199,8 @@ export const PARTS = {
   },
   rules: {
     owns: [],
-    offers: ['_ruleBroke', '_ruleHtml', '_ruleNew', '_rulePicked', '_ruleRead', '_ruleSays', '_ruleText', '_rulesOf'],
+    offers: ['_checkHeld', '_checkRules', '_fnRules', '_fnRulesDraft', '_ruleBroke', '_ruleHtml', '_ruleNew', '_rulePicked', '_ruleRead',
+      '_ruleSays', '_ruleText', '_rulesOf', '_setFnRules'],
   },
   health: {
     owns: ['_hh', '_hhSum', '_hhSumBusy', '_hhTrueKept', '_hhTrueBusy'],
@@ -246,7 +247,7 @@ export const PARTS = {
 
 // core: the board's shared state and its kernel (the store, the model, the canvas, the page). What the parts use of it
 export const CORE = {
-  offers: ['_api', '_boxName', '_categories', '_checksOf', '_clickAway', '_client', '_closeDrawer', '_closeMenu',
+  offers: ['_api', '_boxName', '_categories', '_checksAll', '_checksOf', '_clickAway', '_client', '_closeDrawer', '_closeMenu',
     '_closeModal', '_configChanged', '_doAct', '_ensureSelector', '_expText', '_fitLitbar', '_fmtState', '_fnIconHtml',
     '_frameKeys', '_goTo', '_haRunning', '_identOf', '_keep', '_known', '_layout', '_lensDraw', '_lensOf', '_listen',
     '_liveLayout', '_liveOf', '_loadRegistries', '_menu', '_menuAt', '_mode', '_nameClash', '_nameOf', '_open',
@@ -305,7 +306,7 @@ export const USES = {
     core: ['_boxName', '_checksOf', '_expText', '_fmtState', '_put'],
     drawing: ['_applyFocus'],
     problems: ['_checksWith'],
-    rules: ['_ruleBroke', '_ruleText', '_rulesOf'],
+    rules: ['_checkHeld', '_fnRules', '_ruleBroke', '_ruleText', '_rulesOf'],
     sandbox: ['_openSandbox', '_renderSbx', '_sbxDo', '_sbxHistOf', '_sbxOn', '_sbxPastEnd', '_sbxPastOf',
       '_sbxPastSays', '_sbxRec'],
     tune: ['_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneNow'],
@@ -484,6 +485,7 @@ export const USES = {
     model: ['_fetchConfig'],
     outline: ['_olFit', '_olOn'],
     problems: ['_checkResOf', '_chkStepText', '_openProblems', '_probTitle', '_runChecks'],
+    rules: ['_checkRules', '_fnRules'],
     sandbox: ['_sbxOn'],
     tools: ['_openImpact'],
     tune: ['_canTune', '_openFnTune', '_openTune', '_tuneHolds', '_tunePins', '_tuneSentence', '_tuneUnsaved'],
@@ -617,6 +619,7 @@ export const USES = {
     versions: ['_engWhy', '_verName'],
   },
   problems: {
+    compare: ['_cmpDraw'],
     conflict: ['_cflActs', '_cflMeant', '_cflMeantText', '_cflTag'],
     core: ['_boxName', '_checksOf', '_closeDrawer', '_closeModal', '_expText', '_fitLitbar', '_fmtState',
       '_haRunning', '_keep', '_known', '_layout', '_liveLayout', '_menu', '_nameOf', '_put', '_rec', '_save',
@@ -632,15 +635,16 @@ export const USES = {
     onoff: ['_isOn', '_pauseOf'],
     outline: ['_olApply'],
     parked: ['_parkedPrime', '_parkedProbHtml'],
-    rules: ['_ruleHtml', '_ruleNew', '_rulePicked', '_ruleRead', '_rulesOf'],
+    rules: ['_checkHeld', '_checkRules', '_fnRules', '_fnRulesDraft', '_ruleHtml', '_ruleNew', '_rulePicked',
+      '_ruleRead', '_setFnRules'],
     sandbox: ['_devIdsIn', '_devOfEnt', '_devTrigs', '_entOfReg', '_openSandbox', '_renderSbx', '_sbxDo', '_sbxOn',
       '_sbxRec', '_sbxTpl', '_sceneCfg', '_zwDevIds', '_zwFor'],
     undo: ['_placeUndo'],
     view: ['_applyView', '_centerOn', '_fit'],
   },
   removal: {
-    core: ['_api', '_checksOf', '_keep', '_known', '_loadRegistries', '_nameOf', '_open', '_pageSync', '_rec',
-      '_save', '_setChecks', '_toast', '_undoLast', '_ws'],
+    core: ['_api', '_checksAll', '_checksOf', '_keep', '_known', '_loadRegistries', '_nameOf', '_open', '_pageSync',
+      '_rec', '_save', '_setChecks', '_toast', '_undoLast', '_ws'],
     drawing: ['_clearWorld', '_renderHeader', '_select', '_setEmpty'],
     functions: ['_deleteItems', '_takeOff'],
     list: ['_fnName', '_renderList'],
@@ -650,7 +654,7 @@ export const USES = {
     undo: ['_history'],
   },
   replace: {
-    core: ['_api', '_checksOf', '_closeMenu', '_closeModal', '_ensureSelector', '_keep', '_known', '_liveLayout',
+    core: ['_api', '_checksAll', '_closeMenu', '_closeModal', '_ensureSelector', '_keep', '_known', '_liveLayout',
       '_loadRegistries', '_nameOf', '_open', '_put', '_rec', '_save', '_setChecks', '_snapFresh', '_snapFreshNote',
       '_toast', '_undoThis', '_ws'],
     functions: ['_label'],
@@ -662,7 +666,7 @@ export const USES = {
   },
   rules: {
     compare: ['_cmpFor', '_cmpWhen'],
-    core: ['_checksOf', '_fmtState'],
+    core: ['_checksAll', '_checksOf', '_fmtState', '_setChecks'],
     problems: ['_checkName'],
   },
   sandbox: {

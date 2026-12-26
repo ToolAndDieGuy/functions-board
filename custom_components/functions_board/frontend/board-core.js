@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, fmtDiffDur, helpBtn, HomeSnapshots, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer } from './lib/index.js';
+import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, FN_RULES_ID, fmtDiffDur, helpBtn, HomeSnapshots, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer } from './lib/index.js';
 
 let REG = null;
 // how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
@@ -495,7 +495,9 @@ export class FunctionsBoard extends HTMLElement {
       L.nodes = L.nodes || {}; L.frames = L.frames || []; L.notes = L.notes || [];
       return L;
     }
-    _checksOf(label) {
+    // (all kept with its checks: the record of its own rules too, FN_RULES_ID in ui/rules.js, never a check)
+    _checksOf(label) { return this._checksAll(label).filter((c) => c.id !== FN_RULES_ID); }
+    _checksAll(label) {
       if (!label || (this._ver && this._ver.label === label)) return [];
       if (this._sync.sepChecks) {
         this._data.checks = this._data.checks || {};
@@ -508,16 +510,14 @@ export class FunctionsBoard extends HTMLElement {
       }
       return this._layout(label).checks || [];
     }
-    _setChecks(label, list) {
+    _setChecks(label, list, all) { // all: the list is everything (its rules' record too); else the rules stay as they are
       if (!label) return;
+      if (!all && !(list || []).some((c) => c.id === FN_RULES_ID)) list = (list || []).concat(this._checksAll(label).filter((c) => c.id === FN_RULES_ID));
       if (this._sync.sepChecks) {
         this._data.checks = this._data.checks || {};
-        if (list && list.length) this._data.checks[label] = list;
-        else delete this._data.checks[label];
+        if (list && list.length) this._data.checks[label] = list; else delete this._data.checks[label];
         if (this._data.layouts && this._data.layouts[label] && 'checks' in this._data.layouts[label]) delete this._data.layouts[label].checks;
-      } else {
-        this._layout(label).checks = list;
-      }
+      } else this._layout(label).checks = list;
     }
     _known(x) {
       if (this._hass.states[x] || this._entMap.has(x)) return x;

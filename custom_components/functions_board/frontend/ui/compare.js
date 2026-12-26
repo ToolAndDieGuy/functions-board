@@ -55,7 +55,7 @@ export const comparePart = {
     _cmpHist() { return ((this._hass.config && this._hass.config.components) || []).includes('history'); },
     _cmpSet(o) { const c = this._cmp; if (!c) return; Object.assign(c, o, { sel: null, whole: false }); this._cmpChanged(); },
     // what an answer is about: another draft, check, config or scenario is another question
-    _cmpSig() { const c = this._cmp, n = this._tuneNow(); return n ? canon([n.dirty.map((t) => [t.key, t.draft, t.base]), c.src, c.src === 'history' ? c.days : 0, this._checksOf(c.label), this._cfgGen || 0]) : ''; },
+    _cmpSig() { const c = this._cmp, n = this._tuneNow(); return n ? canon([n.dirty.map((t) => [t.key, t.draft, t.base]), c.src, c.src === 'history' ? c.days : 0, this._checksOf(c.label), this._fnRules(c.label), this._cfgGen || 0]) : ''; },
     // something was changed: the answer on the page is for what was, so it goes at once; the new one comes a moment after the
     // last change
     _cmpChanged() {
@@ -95,7 +95,7 @@ export const comparePart = {
     },
     // the function's saved checks, on both
     async _cmpChecks(c, mine, edit, attrs, items0) {
-      const list = this._checksOf(c.label), out = [];
+      const list = this._checksOf(c.label).map((x) => this._checkHeld(c.label, x)), out = [];
       if (!list.length) return null;
       c.n = list.length;
       const run = await this._checksWith(c.label, list, null, edit(items0)), gen = String(this._cfgGen || 0);
@@ -231,7 +231,7 @@ export const comparePart = {
       const rows = ones.flatMap((x) => x.rows), nOf = (o) => rows.filter((r) => r.outcome === o).length;
       const tail = diff ? T('cmp_s_diff') : T('cmp_s_nodiff'), text = { broken: T('cmp_s_broken'), cant: T('cmp_s_cant'), already: T('cmp_s_already'), fixed: T('cmp_s_fixed'), same: `${T('cmp_s_same')} ${tail}` };
       const counts = rows.length > 1 ? `<p class="cmpcounts">${CMP_ORDER.filter(nOf).map((o) => tag(`${OUT[o][0]()}: ${nOf(o)}`, OUT[o][1])).join('')}</p>` : '';
-      const none = h && !rows.length ? `<p class="cmpvs">${T('cmp_no_rules')}</p>` : '';
+      const none = h && !rows.length ? `<p class="cmpvs">${T('cmp_no_rules')}</p><p class="cmpvs">${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>` : '';
       // (what it is about, said: the first of the worst, when it is, and in which check)
       const wOne = ones.find((x) => x.outcome === worst), wRow = wOne && (wOne.rows.find((r) => r.outcome === worst && r.told && r.told[1] === false) || wOne.rows.find((r) => r.outcome === worst)), wAt = wRow && (worst === 'fixed' ? wRow.saved : wRow.edited);
       // (can't be told, and nothing by name to say: why, as the sandbox says it)
@@ -242,8 +242,8 @@ export const comparePart = {
       const at = (x) => (x.outcome ? CMP_ORDER.indexOf(x.outcome) : 9);
       const cards = ones.slice().sort((a, b) => at(a) - at(b)).map((x) => {
         const rules = x.rows.length ? `<div class="cmprows">${x.rows.map((r) => this._cmpRowHtml(x, r)).join('')}</div>` : '', on = x === one;
-        if (x.history) return rules ? `<section class="fbsec cmpone" data-key="${esc(x.id)}"><h4>${T('cmp_h_rules')}</h4>${rules}</section>` : '';
-        return `<section class="fbsec cmpone${on && ones.length > 1 ? ' on' : ''}" data-key="${esc(x.id)}" data-check="${esc(x.id)}"><div class="cmponeh"><h4>${esc(x.name)}</h4>${ones.length > 1 ? btn({ kind: 'text', act: 'cmp-sel', icon: 'mdi:chart-gantt', data: { id: x.id }, text: on ? T('cmp_shown') : T('cmp_look'), disabled: on, label: on ? T('cmp_shown_a', { name: x.name }) : T('cmp_look_a', { name: x.name }) }) : ''}${btn({ kind: 'text', act: 'chk-rule', icon: 'mdi:plus', data: { id: x.id }, text: T('chk_rule_add'), label: T('cmp_rule_a', { name: x.name }) })}</div>${rules}</section>`;
+        if (x.history) return rules ? `<section class="fbsec cmpone" data-key="${esc(x.id)}"><div class="cmponeh"><h4>${T('cmp_h_rules')}</h4>${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', text: T('rules_edit') })}</div>${rules}</section>` : '';
+        return `<section class="fbsec cmpone${on && ones.length > 1 ? ' on' : ''}" data-key="${esc(x.id)}" data-check="${esc(x.id)}"><div class="cmponeh"><h4>${esc(x.name)}</h4>${ones.length > 1 ? btn({ kind: 'text', act: 'cmp-sel', icon: 'mdi:chart-gantt', data: { id: x.id }, text: on ? T('cmp_shown') : T('cmp_look'), disabled: on, label: on ? T('cmp_shown_a', { name: x.name }) : T('cmp_look_a', { name: x.name }) }) : ''}${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add'), title: T('rules_add_t') })}</div>${rules}</section>`;
       }).join('');
       const unk = this._cmpUnknown(ones), what = this._cmpWhat(c, one, ones.length > 1);
       return head + (worst === 'cant' ? unk + what : what + unk) + cards;

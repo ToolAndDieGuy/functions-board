@@ -47,11 +47,15 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   check('0.39.0 ... your change is at the top, with what it was and is', first.chg.join() === 'At: 05:30 → 05:00', first.chg);
 
   // a rule added from here: the answer is held to it at once
-  await fbq(page, '.drawer .cmpone[data-check="trip"] [data-act="chk-rule"]').click();
+  await fbq(page, '.drawer .cmpone[data-check="trip"] [data-act="rules-edit"]').click();
   const line = fbq(page, '.modal .ckrl').last();
+  await line.locator('select[data-f="k"]').selectOption('apart');
+  await line.locator('select[data-f="id"]').selectOption(LIGHT);
+  await line.locator('select[data-f="is"]').selectOption('on');
   await line.locator('select[data-f="other"]').selectOption(AWAY);
+  await line.locator('select[data-f="otherIs"]').selectOption('on');
   const sel = await line.locator('select').evaluateAll((l) => l.map((x) => x.value)), secs = await line.locator('input').inputValue();
-  check('0.39.0 a rule starts with two things of the check, on, five seconds allowed, and offers only what has a state', sel.join() === ['apart', LIGHT, 'on', AWAY, 'on', '1'].join() && secs === '5', { sel, secs });
+  check('0.39.0 a rule added from a comparison is the function\'s: two things, five seconds allowed, and only what has a state offered', sel.join() === ['apart', LIGHT, 'on', AWAY, 'on', '1'].join() && secs === '5', { sel, secs });
   await fbq(page, '.modal [data-act="chk-edit-go"]').click();
   await until(async () => /Newly broken/.test((await say(page, '.cmpv')).join()) || null, 8000).catch(() => null); await over(page);
   const broke = { v: (await say(page, '.cmpv'))[0], one: (await say(page, '.cmpone[data-check="trip"]'))[0], order: await say(page, '.cmpone h4') };
@@ -73,9 +77,9 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   await fbq(page, '.drawer [data-act="tune-save"]').click();
   await until(() => (fake.autos.fbfb_dawn.triggers[0].at === '05:21:00') || null, 8000).catch(() => null);
   await until(() => el(page, (b) => !b._$.drawer.querySelector('.cmp') || null), 5000).catch(() => null);
-  const saved = await el(page, (b, l) => ({ cmp: !!b._$.drawer.querySelector('.cmp'), edit: !!b._$.drawer.querySelector('.tune .tlines'), rule: b._checksOf(l).find((c) => c.id === 'trip').expect.filter((x) => x.k === 'apart') }), lid);
+  const saved = await el(page, (b, l) => ({ cmp: !!b._$.drawer.querySelector('.cmp'), edit: !!b._$.drawer.querySelector('.tune .tlines'), rule: b._fnRules(l), own: b._checksOf(l).find((c) => c.id === 'trip').expect.filter((x) => x.k === 'apart').length }), lid);
   check('0.39.0 Save is there too: what is saved is the change, and Edit is back', fake.autos.fbfb_dawn.triggers[0].at === '05:21:00' && !saved.cmp && saved.edit, saved);
-  check('0.39.0 ... and the rule is kept with its check, by entity', JSON.stringify(saved.rule) === JSON.stringify([RULE]), saved.rule);
+  check('0.39.0 ... and the rule is kept as the function\'s, by entity, in no check', JSON.stringify(saved.rule) === JSON.stringify([RULE]) && saved.own === 0, saved);
 });
 
 test('0.39.0 Compare: the first difference in the sandbox and back where you were; Escape; a change elsewhere', async ({ browser, fake }) => {

@@ -25,6 +25,10 @@ export const RULE_KINDS = {
   times: { parts: ['id', 'is', 'how', 'n'], n: 1 },
   hold: { parts: ['id', 'other', 'otherIs'] },
 };
+// (0.39.0) a function's own rules are kept with its saved checks, as one record of this id: they go where the checks go
+// (one store, one sync, one undo, a rename in Replace). It is never listed or run as a check
+export const FN_RULES_ID = 'fn-rules';
+export const fnRulesRecord = (rules, at) => ({ id: FN_RULES_ID, name: 'Rules', at: at || 0, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: rules });
 export const isRule = (x) => !!(x && Object.prototype.hasOwnProperty.call(RULE_KINDS, x.k));
 // what a `times` rule counts, by what it is about
 export const ruleCounts = (id) => (/^(automation|script)\./.test(id) ? 'run' : /^notify\./.test(id) ? 'sent' : 'state');
