@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { analyze, findProblems, findQuietAutomations, splitDismissed, probKey, markProblems, cleanLayout } = require('./lib/board-lib');
+const { analyze, findProblems, splitDismissed, probKey, markProblems, cleanLayout } = require('./lib/board-lib');
 
 const { check } = require('./lib/check');
 
@@ -129,48 +129,9 @@ check('events, MQTT topics and unknown names inside templates aren\'t judged', f
   check('0.13.2 markProblems marks missing targetless service box and its arrow', nodes.get('svc:notify.old_phone').prob === 'error' && nodes.get('automation.a').prob === 'error' && edges[0].prob === true && edges[1].prob === false, { nodes: [...nodes], edges });
 }
 {
-  // 0.16.0: quiet / never-fired automations (kept separate from broken-wiring errors)
+  // (0.39.0) which automations are quiet is the integration's to say, with everything else that is not as usual:
+  // tests/backend/test_early.py
   const now = Date.parse('2026-11-27T12:00:00Z');
-  const qStates = {
-    'automation.never_fired': { state: 'on', attributes: { last_triggered: null } },
-    'automation.old_60d': { state: 'on', attributes: { last_triggered: '2026-09-20T12:00:00Z' } },
-    'automation.old_400d': { state: 'on', attributes: { last_triggered: '2025-10-01T12:00:00Z' } },
-    'automation.recent': { state: 'on', attributes: { last_triggered: '2026-11-26T12:00:00Z' } },
-    'automation.disabled_off': { state: 'off', attributes: { last_triggered: null } },
-    'automation.broken_unav': { state: 'unavailable', attributes: { last_triggered: null } },
-  };
-  const qCtx = { state: (id) => qStates[id], ent: () => null };
-  const qMem = Object.keys(qStates);
-  const r30 = findQuietAutomations(qMem, qCtx, { days: 30, now });
-  check('0.16.0 30d threshold returns never, 400d, and 60d (skips recent, off, unavailable)',
-    JSON.stringify(r30.shown.map((x) => x.id)) === JSON.stringify(['automation.never_fired', 'automation.old_400d', 'automation.old_60d']),
-    r30.shown);
-  const r90 = findQuietAutomations(qMem, qCtx, { days: 90, now });
-  check('0.16.0 90d threshold excludes 60d',
-    JSON.stringify(r90.shown.map((x) => x.id)) === JSON.stringify(['automation.never_fired', 'automation.old_400d']),
-    r90.shown);
-  const rNever = findQuietAutomations(qMem, qCtx, { days: 0, now });
-  check('0.16.0 Never threshold returns only never-fired automations',
-    JSON.stringify(rNever.shown.map((x) => x.id)) === JSON.stringify(['automation.never_fired']),
-    rNever.shown);
-  const rDis = findQuietAutomations(qMem, qCtx, { days: 30, now, dismissed: [{ k: 'q|automation.old_60d', at: now }] });
-  check('0.16.0 dismissed quiet automation moves to hidden',
-    rDis.shown.length === 2 && rDis.hidden.length === 1 && rDis.hidden[0].id === 'automation.old_60d',
-    rDis);
-  const rIgn = findQuietAutomations(qMem, qCtx, { days: 30, now, dismissed: [{ k: 'q|automation.old_60d', at: now }, { k: 'q|automation.old_400d', at: now, ever: true }] });
-  check('0.18.3 quiet automations separate plain dismissed (hidden) from ignored for good (ignored)',
-    rIgn.shown.length === 1 && rIgn.hidden.length === 1 && rIgn.hidden[0].id === 'automation.old_60d' && rIgn.ignored.length === 1 && rIgn.ignored[0].id === 'automation.old_400d',
-    rIgn);
-  // 0.16.2: one that has never run counts only once it has been there the whole window (30 days for "only never run")
-  const made = (d) => ({ created_at: (now - d * 86400000) / 1000 });
-  const nStates = { 'automation.new_2d': { state: 'on', attributes: { last_triggered: null } }, 'automation.made_45d': { state: 'on', attributes: { last_triggered: null } }, 'automation.made_100d': { state: 'on', attributes: { last_triggered: null } } };
-  const nReg = { 'automation.new_2d': made(2), 'automation.made_45d': made(45), 'automation.made_100d': made(100) };
-  const nCtx = { state: (id) => nStates[id], ent: (id) => nReg[id] };
-  const ids = (r) => r.shown.map((x) => x.id).sort().join();
-  check('0.16.2 a never-run automation is quiet only once it has been there the whole window: none made 2 days ago, 45 days ago only for 30',
-    ids(findQuietAutomations(Object.keys(nStates), nCtx, { days: 30, now })) === 'automation.made_100d,automation.made_45d'
-    && ids(findQuietAutomations(Object.keys(nStates), nCtx, { days: 90, now })) === 'automation.made_100d'
-    && ids(findQuietAutomations(Object.keys(nStates), nCtx, { days: 0, now })) === 'automation.made_100d,automation.made_45d');
 
   // 0.20.0: deleted 32-hex entity UUIDs are reported as e_missing, and unhtml decodes escaped entities without double-escaping
   const goneUuid = 'deadbeefdeadbeefdeadbeefdeadbeef';

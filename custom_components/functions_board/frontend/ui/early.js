@@ -1,4 +1,4 @@
-import { btn, condText, earlyIn, earlyKey, earlyMeant, errText, esc, fmtDiffDur, fold, P, row, slowRun, T } from '../lib/index.js';
+import { btn, condText, earlyIn, earlyKey, earlyMeant, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, T } from '../lib/index.js';
 
 const KEEP_MS = 600000;
 
@@ -22,12 +22,16 @@ export const earlyPart = {
         },
       };
     },
-    // logic: [{ id, cfg }]: the automations it is about (the integration judges every one; a condition is said from the config)
-    async _earlyRead(logic) {
-      const cfgOf = new Map(logic.filter((x) => x.id.startsWith('automation.') && this._hass.states[x.id]).map((x) => [x.id, x.cfg])), now = Date.now();
+    // ids: the automations it is about (the integration judges every one). cfgOf(id): its config, asked only for one a condition
+    // stops, to say which condition
+    async _earlyRead(ids, cfgOf) {
+      const mine = new Set(ids.filter((id) => id.startsWith('automation.') && this._hass.states[id])), now = Date.now();
       const got = this._storeMode === 'shared' ? await this._ws({ type: 'functions_board/early' }, { optional: 'without it nothing is said to be not as usual', fallback: null }) : null;
-      const e = earlyIn(got, now);
-      const found = e.found.filter((f) => cfgOf.has(f.id)).map((f) => ({ f, cond: f.kind === 'blocked' && cfgOf.get(f.id) ? this._earlyCond(cfgOf.get(f.id), f.step) : '' }));
+      const e = earlyIn(got, now), found = [];
+      for (const f of e.found.filter((x) => mine.has(x.id))) {
+        const cfg = f.kind === 'blocked' ? await this._ha.quiet(Promise.resolve(cfgOf(f.id)), 'without its config, which condition it is isn\'t said', null) : null;
+        found.push({ f, cond: cfg ? this._earlyCond(cfg, f.step) : '' });
+      }
       return (this._early = { at: now, found, failed: e.failed, runs: e.runs });
     },
     // the condition that stopped it, in words ("condition/1" is its second)
@@ -39,8 +43,16 @@ export const earlyPart = {
     _earlySlow(id, t, secs) { return this._early && this._early.runs ? slowRun(this._early.runs.get(id), t, secs) : null; },
     // every automation's runs as the integration keeps them (Map id → [{ t, secs, how }]), once read
     _earlyRuns() { return (this._early && this._early.runs) || null; },
-    _earlyIs(x) { return earlyMeant(x.f, this._sync.aside); },
-    _earlyList(label, meant) { return ((this._early && this._early.found) || []).filter((x) => !!this._earlyIs(x) === !!meant && (!label || this._fnsOfKey(x.f.id).includes(label))); },
+    // said to be intended: on every board (aside), or, for a quiet one, dismissed in a function's layout before there was that
+    _earlyIs(x) { return earlyMeant(x.f, this._sync.aside) || (x.f.kind === 'quiet' && this._earlyOld(x.f.id).length ? { old: true } : null); },
+    _earlyOld(id) { return this._fnsOfKey(id).filter((l) => ((this._data.layouts[l] || {}).dismissed || []).some((d) => d && d.k === 'q|' + id)); },
+    // a quiet one counts once it has been as long as this person asks (30 days unless they chose longer; 0: only never run)
+    _earlyShown(x) {
+      if (x.f.kind !== 'quiet') return true;
+      const days = this._quietDays();
+      return days ? Date.now() - (x.f.since != null ? x.f.since : x.f.made) >= days * 864e5 : x.f.since == null;
+    },
+    _earlyList(label, meant) { return ((this._early && this._early.found) || []).filter((x) => this._earlyShown(x) && !!this._earlyIs(x) === !!meant && (!label || this._fnsOfKey(x.f.id).includes(label))); },
     // read for a function's Problems, in the background
     _earlyPrime() {
       if (this._earlyBusy || (this._early && Date.now() - this._early.at < KEEP_MS)) return;
@@ -48,10 +60,9 @@ export const earlyPart = {
       const job = async () => {
         try {
           const ids = this._logicIds().filter((id) => id.startsWith('automation.'));
-          const cfgs = await Promise.all(ids.map((id) => this._ha.quiet(this._liveConfig(id), 'without its config, which condition it is isn\'t said', null)));
           if (this._storeMode === 'shared' && !this._sync.aside) await this._sync.asideRead();
           const was = this._early ? this._early.found.length : 0;
-          await this._earlyRead(ids.map((id, i) => ({ id, cfg: cfgs[i] })));
+          await this._earlyRead(ids, (id) => this._liveConfig(id));
           if (was || this._early.found.length) { this._renderList(); this._renderHeader(); if (this._page) this._pageRefresh(); }
         } finally { this._earlyBusy = false; }
         this._dbgSlow();
@@ -60,7 +71,9 @@ export const earlyPart = {
       this._ha.quiet(job(), 'whatever is not read leaves the part out of Problems', null);
     },
     async _earlySay(x, on) {
-      const name = this._nameOf(x.f.id);
+      const name = this._nameOf(x.f.id), old = !on ? this._earlyOld(x.f.id) : [];
+      // (one dismissed in a layout, before this was the home's: taken back there)
+      if (old.length) { old.forEach((l) => { const L = this._data.layouts[l]; L.dismissed = L.dismissed.filter((d) => !(d && d.k === 'q|' + x.f.id)); }); this._save(); this._asideHeard(); this._toast(T('cfl_back_done', { name })); return; }
       try { await this._sync.asidePut(earlyKey(x.f), on ? { level: 'meant', sig: x.f.sig } : null); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
       this._asideHeard();
       this._toast(on ? T('cfl_meant_done', { name }) : T('cfl_back_done', { name }), [{ text: T('undo'), fn: () => { this._ha.quiet(this._earlySay(x, !on), 'it says so if it can\'t', null); } }]);
@@ -74,23 +87,28 @@ export const earlyPart = {
     _earlyText(x) {
       const f = x.f, name = `<b title="${esc(f.id)}">${esc(this._nameOf(f.id))}</b>`, cond = x.cond ? `<i>${esc(x.cond)}</i>` : '';
       const main = f.kind === 'blocked' ? (cond ? (f.since ? T('early_blocked', { name, t: this._earlyWhen(f.since), cond }) : T('early_blocked_never', { name, cond })) : f.since ? T('early_blocked_some', { name, t: this._earlyWhen(f.since) }) : T('early_blocked_some_never', { name }))
+        : f.kind === 'quiet' ? (f.since != null ? T('early_quiet', { name, t: this._earlyWhen(f.since) }) : T('early_quiet_never', { name, t: this._earlyWhen(f.made) }))
         : f.kind === 'stopped' ? T('early_stopped', { name, t: this._earlyWhen(f.since), every: esc(this._earlyFor(f.every)) })
           : f.going ? T('early_going', { name, d: esc(this._earlyFor(f.secs * 1000)), usual: esc(this._earlyFor(f.usual * 1000)) }) : T('early_slower', { name, t: this._earlyWhen(f.t), d: esc(this._earlyFor(f.secs * 1000)), usual: esc(this._earlyFor(f.usual * 1000)) });
       return main + (f.edited ? ` <span class="warn">${T('early_edited', { t: this._earlyWhen(f.edited) })}</span>` : '');
     },
     _earlyRow(x, where, meant) {
       const id = x.f.id, k = earlyKey(x.f), name = this._nameOf(id), can = this._storeMode === 'shared';
-      return row({ key: 'early-' + k, cls: 'hhrow earlyr', lead: `<ha-icon icon="${{ blocked: 'mdi:gate-alert', stopped: 'mdi:sleep', slower: 'mdi:timer-alert-outline' }[x.f.kind]}"></ha-icon>`, title: this._earlyText(x), sub: where ? esc(this._hhWhere(id)) : '',
-        actions: [x.f.kind === 'stopped' ? btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { key: id }, label: T('prob_edit', { name }) }) : btn({ kind: 'text', act: 'hh-traces', icon: 'mdi:timeline-clock-outline', text: T('hh_traces'), data: { key: id } }),
+      return row({ key: 'early-' + k, cls: 'hhrow earlyr', lead: `<ha-icon icon="${{ blocked: 'mdi:gate-alert', stopped: 'mdi:sleep', slower: 'mdi:timer-alert-outline', quiet: 'mdi:sleep' }[x.f.kind]}"></ha-icon>`, title: this._earlyText(x), sub: where ? esc(this._hhWhere(id)) : '',
+        actions: [x.f.kind === 'quiet' && !meant ? btn({ kind: 'text', act: 'pquiet-off', icon: 'mdi:pause-circle-outline', text: T('pq_off_btn'), data: { key: id }, label: T('pq_off_a', { name }) }) : x.f.kind === 'stopped' || x.f.kind === 'quiet' ? btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { key: id }, label: T('prob_edit', { name }) }) : btn({ kind: 'text', act: 'hh-traces', icon: 'mdi:timeline-clock-outline', text: T('hh_traces'), data: { key: id } }),
           ...(!can ? [] : meant ? [btn({ kind: 'text', act: 'early-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k }, label: T('cfl_back_a', { what: name }) })] : [btn({ kind: 'text', act: 'early-meant', icon: 'mdi:check-decagram-outline', text: T('cfl_meant'), data: { k }, title: T('early_meant_t'), label: T('cfl_meant_a', { what: name }) })])] });
     },
     // Home health's part of Runs, and a function's Problems (label)
     _earlyHtml(label) {
-      const list = this._earlyList(label), meant = label ? [] : this._earlyList(null, true);
-      if (!list.length && !meant.length) return '';
-      const rows = list.map((x) => this._earlyRow(x, !label)).join('');
-      if (label) return `<div class="pquiet pearly"><div class="pqhead"><b><ha-icon icon="mdi:pulse"></ha-icon>${T('early_title')}</b></div>${rows}</div>`;
-      return `<div class="pearly" data-key="early"><h5>${T('early_title')}</h5>${rows}${meant.length ? fold({ key: 'early-meant', title: P('cfl_meant_n', meant.length), body: meant.map((x) => this._earlyRow(x, true, true)).join('') }) : ''}</div>`;
+      const list = this._earlyList(label), meant = this._earlyList(label, true);
+      // (how long counts as quiet is this person's to say, wherever a quiet one could be listed)
+      const quiet = ((this._early && this._early.found) || []).some((x) => x.f.kind === 'quiet' && (!label || this._fnsOfKey(x.f.id).includes(label)));
+      const days = quiet ? `<div class="earlyq"><span class="muted">${T('early_quiet_after')}</span>${seg({ act: 'pquiet-days', value: String(this._quietDays()), label: T('early_quiet_after'), options: QUIET_DAYS.map((d) => [String(d), esc(d ? (d === 365 ? T('pq_d365') : P('early_days', d)) : T('pq_never_opt'))]), cls: 'pqtabs' })}</div>` : '';
+      if (!list.length && !meant.length && !quiet) return '';
+      const rows = list.map((x) => this._earlyRow(x, !label)).join('') || (quiet ? `<p class="muted pad">${T('early_none_now')}</p>` : '');
+      const kept = meant.length ? fold({ key: 'early-meant', title: P('cfl_meant_n', meant.length), body: meant.map((x) => this._earlyRow(x, !label, true)).join('') }) : '';
+      if (label) return `<div class="pquiet pearly"><div class="pqhead"><b><ha-icon icon="mdi:pulse"></ha-icon>${T('early_title')}</b></div>${rows}${days}${kept}</div>`;
+      return `<div class="pearly" data-key="early"><h5>${T('early_title')}</h5>${rows}${days}${kept}</div>`;
     },
     // since when an automation's runs have been failing, when that is since it was changed ('' when it isn't)
     _earlyFailed(id) { const x = this._early && this._early.failed.get(id); return x ? T('early_failed', { t: this._earlyWhen(x.edited) }) : ''; },

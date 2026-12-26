@@ -105,8 +105,8 @@ export const PARTS = {
     owns: ['_probs', '_checkRes', '_probScanning', '_chkEdit', '_probMore'],
     offers: ['_applyCheckProblems', '_causeText', '_checkCompact', '_checkName', '_checkResOf', '_checkStart',
       '_checksSoon', '_checksWith', '_chkStepText', '_clearCheckRes', '_conflictText', '_noteProblems',
-      '_openProblems', '_probBadge', '_probChip', '_probCount', '_probCtx', '_probDismiss', '_probSig',
-      '_probText', '_probTitle', '_renderChecks', '_runChecks', '_scanProblems', '_splitProbs', '_svcWord'],
+      '_openProblems', '_probBadge', '_probChip', '_probCount', '_probCtx', '_probDismiss', '_probSig', '_probText',
+      '_probTitle', '_quietDays', '_renderChecks', '_runChecks', '_scanProblems', '_splitProbs', '_svcWord'],
   },
   tools: {
     owns: ['_pendingTest', '_tw', '_monSubs', '_monData', '_monCount', '_monKind', '_testLog', '_msgs', '_impactTok'],
@@ -398,13 +398,13 @@ export const USES = {
   },
   early: {
     conflict: ['_asideHeard'],
-    core: ['_nameOf', '_pageRefresh', '_toast', '_ws'],
+    core: ['_nameOf', '_pageRefresh', '_save', '_toast', '_ws'],
     debug: ['_dbgSlow'],
     drawing: ['_renderHeader'],
     health: ['_hhWhere'],
     list: ['_renderList'],
     model: ['_liveConfig', '_logicIds'],
-    problems: ['_openProblems'],
+    problems: ['_openProblems', '_quietDays'],
     removal: ['_fnsOfKey'],
   },
   explain: {

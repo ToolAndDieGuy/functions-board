@@ -302,7 +302,7 @@ async def test_diagnostics_say_how_many_never_which(hass: HomeAssistant, hass_ws
         out = (await ws.receive_json())["result"]
         tw = out["template_watch"]
         assert tw["sensors"] == 2 and tw["automations"] == 2 and tw["dismissed"] == 1 and set(tw) == {"since", "sensors", "automations", "dismissed"}
-        assert out["set_aside"] == {"sensor": 1, "trigger": 0, "conflict": 0, "blocked": 0, "stopped": 0, "slower": 0}
+        assert out["set_aside"] == {"sensor": 1, "trigger": 0, "conflict": 0, "blocked": 0, "stopped": 0, "slower": 0, "quiet": 0}
         assert "canary-sig-5521" not in json.dumps(out) and "door_open" not in json.dumps(tw)
 
 

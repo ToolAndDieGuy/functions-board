@@ -35,6 +35,8 @@ KINDS: dict[str, tuple[int, tuple[str, ...]]] = {
     "blocked": (1, ("meant",)),
     "stopped": (1, ("meant",)),
     "slower": (1, ("meant",)),
+    # one with no rhythm that hasn't run in a long time (0.39.0: the list that was Quiet automations)
+    "quiet": (1, ("meant",)),
 }
 LEVELS = ("week", "month", "meant")
 _KEY = re.compile(rf"^([a-z]+)((?:\|{ENT})+)\Z")

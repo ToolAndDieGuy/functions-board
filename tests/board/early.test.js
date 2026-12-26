@@ -49,7 +49,7 @@ test('0.39.0 Not as usual: a condition nothing gets past, one that stopped after
   await fbq(page, '.drawer .earlyr', {}).filter({ hasText: 'Gone quiet' }).locator('[data-act="early-meant"]').click();
   await toastSaid(page, /marked as intended/);
   const kept = (fake.aside || {})['stopped|automation.fb_gone'];
-  check('0.39.0 said to be meant: kept for the home, and gone from the list', !!kept && kept.level === 'meant' && !!kept.sig && (await el(page, (b) => b._$.drawer.querySelectorAll('.pearly .earlyr').length)) === 2, fake.aside);
+  check('0.39.0 said to be meant: kept for the home, and gone from the list', !!kept && kept.level === 'meant' && !!kept.sig && (await el(page, (b) => b._$.drawer.querySelectorAll('.pearly > .earlyr').length)) === 2, fake.aside);
   // it runs and stops again: another quiet, listed again
   Object.assign(gone, { since: now - 4.4 * D, sig: String(Math.round(now - 4.4 * D)) }); fake.early.found[1] = gone;
   await el(page, (b) => { b._early = null; b._openProblems(); });

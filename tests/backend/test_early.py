@@ -56,8 +56,8 @@ def test_nothing_gets_through() -> None:
     assert one is not None and [one["kind"], one["step"], one["since"]] == ["blocked", "condition/0", NOW - 30 * D]
     # not when it got through within the week, or one of them did, or nothing has set it off lately
     assert kind(last=NOW - 5 * D, traces=shut(5)) is None
-    assert kind(last=NOW - 30 * D, traces=[*shut(4), {"start": NOW - 9 * H, "exec": "finished"}]) is None
-    assert kind(last=NOW - 30 * D, traces=shut(5, back=8 * D)) is None
+    assert kind(last=NOW - 20 * D, traces=[*shut(4), {"start": NOW - 9 * H, "exec": "finished"}]) is None
+    assert kind(last=NOW - 20 * D, traces=shut(5, back=8 * D)) is None
     # never through at all: from when it was made
     never = at(last=None, traces=shut(3))
     assert never is not None and never["made"] == NOW - 60 * D and kind(last=None, made=NOW - 2 * D, traces=shut(3)) is None
@@ -104,3 +104,17 @@ def test_runs_told_by_several_and_what_a_word_is_about() -> None:
     # "that's intended" is about this quiet (another is another question); the others, about the configuration
     one = at(runs=daily(8, 4 * D))
     assert one is not None and early.sig_of(one, "c1") == str(round(NOW - 4 * D)) and early.sig_of({"kind": "blocked"}, "c1") == "c1"
+
+
+def test_quiet_with_no_rhythm_to_go_by() -> None:
+    # not in a month, with too few runs to know a rhythm: since when
+    one = at(last=NOW - 40 * D, runs=[[NOW - 40 * D, 1]])
+    assert one is not None and [one["kind"], one["since"], one["made"]] == ["quiet", NOW - 40 * D, None] and early.sig_of(one, "c") == str(round(NOW - 40 * D))
+    # never, since it was made that long ago; one made lately isn't counted
+    never = at(last=None)
+    assert never is not None and [never["kind"], never["since"], never["made"]] == ["quiet", None, NOW - 60 * D] and early.sig_of(never, "c") == "never"
+    assert kind(last=None, made=NOW - 10 * D) is None and kind(last=None, made=None) is None
+    # three weeks is no month; turned off, or running now, says nothing
+    assert kind(last=NOW - 21 * D) is None and kind(last=NOW - 40 * D, on=False) is None and kind(last=NOW - 40 * D, going=True) is None
+    # one with a rhythm is held to that, and said as stopped, never as both
+    assert kind(runs=daily(8, 40 * D)) == "stopped"

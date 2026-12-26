@@ -499,7 +499,7 @@ class TemplateWatch:
                 found.append({**one, "cfg": rec.get("cfg") or "", "sig": early.sig_of(one, rec.get("cfg"))})
             if (bad := early.failed_since(item)) is not None:
                 failed[eid] = bad
-        rank = {"blocked": 0, "stopped": 1, "slower": 2}
+        rank = {"blocked": 0, "stopped": 1, "slower": 2, "quiet": 3}
         found.sort(key=lambda f: (rank[f["kind"]], f["id"]))
         out = {"now": now, "since": self.data["since"], "found": found, "failed": failed, "runs": runs_of}
         self._early = (now, out)
@@ -507,7 +507,7 @@ class TemplateWatch:
 
     def unusual(self, autos: list[str]) -> list[dict[str, Any]]:
         """Those of these automations that are not as usual, and that nobody has said are intended (setaside.py)."""
-        mine, aside = set(autos), self.aside.of("blocked", "stopped", "slower")
+        mine, aside = set(autos), self.aside.of("blocked", "stopped", "slower", "quiet")
         return [f for f in self.early()["found"]
                 if f["id"] in mine and not ((a := aside.get(f"{f['kind']}|{f['id']}")) and a.get("level") == "meant" and a.get("sig") == f["sig"])]
 

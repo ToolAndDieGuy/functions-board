@@ -3,7 +3,9 @@
 - blocked: something keeps setting it off, and the same condition has stopped it every time for a week or more;
 - stopped: it ran in a rhythm of its own, and has been quiet for far longer than it ever was in between; or for clearly
   longer, when it was changed in that quiet (`edited` says when);
-- slower: its last run took much longer than its own runs do. One that always takes long is as usual.
+- slower: its last run took much longer than its own runs do. One that always takes long is as usual;
+- quiet: it has no rhythm to hold it to (too few runs to know one), and it hasn't run in a month, or ever since it was
+  made a month or more ago. Often one nobody needs any more.
 
 Each is worth a look, never an error. A stretch when it was turned off, or when nobody was listening, isn't its doing:
 nothing is said over one.
@@ -29,6 +31,8 @@ SPAN_MIN = 3 * DAY
 SLOW_RUNS = 8
 SLOW_TIMES = 3
 SLOW_MIN = 30
+# quiet, with no rhythm of its own to go by: so long without a run (the board may ask for longer)
+QUIET_AFTER = 30 * DAY
 # what a trace says of a run that never was one: a condition stopped it, or one was going already
 NO_RUN = ("failed_conditions", "failed_single", "failed_max_runs")
 
@@ -97,6 +101,11 @@ def early_of(x: dict[str, Any], now: float) -> dict[str, Any] | None:  # noqa: C
         if secs > SLOW_TIMES * max(usual, 1) and secs > 1.5 * max(before) and secs - usual >= SLOW_MIN and last_run is not None:
             return {"kind": "slower", "id": x["id"], "t": last_run[0], "secs": round(secs), "usual": round(usual, 1), "most": max(before),
                     "n": len(before), "going": going, "edited": _after(edited, runs[max(0, len(runs) - 4)][0], now)}
+    # ---- quiet, with no rhythm to hold it to: not in a month, or never since it was made that long ago
+    ran = last or None
+    since = ran if ran is not None else x.get("made")
+    if not x.get("going") and since is not None and now - since >= QUIET_AFTER:
+        return {"kind": "quiet", "id": x["id"], "since": ran, "made": None if ran is not None else since, "edited": _after(edited, since, now)}
     return None
 
 
@@ -117,4 +126,6 @@ def failed_since(x: dict[str, Any]) -> dict[str, Any] | None:
 
 def sig_of(found: dict[str, Any], cfg: str | None) -> str:
     """What a word about it ("that's intended") is about: another quiet is another question; so is another configuration."""
+    if found["kind"] == "quiet":
+        return str(round(found["since"])) if found.get("since") is not None else "never"
     return str(round(found["since"])) if found["kind"] == "stopped" else cfg or ""

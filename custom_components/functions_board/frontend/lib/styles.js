@@ -1399,6 +1399,7 @@ span.offchip{cursor:default}
 button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-color)}
 .offchip ha-icon{--mdc-icon-size:16px}
 .pqchip ha-icon{--mdc-icon-size:14px}
+.earlyq{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);font-size:var(--fb-t-sm)}
 .pquiet{margin-top:var(--fb-s4);padding-top:var(--fb-s3);border-top:1px solid var(--divider-color)}
 .pqhead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s2);flex-wrap:wrap;padding:0 var(--fb-s3) var(--fb-s2)}
 .pqhead b{font-size:var(--fb-t-md);display:inline-flex;align-items:center;gap:var(--fb-s2)}

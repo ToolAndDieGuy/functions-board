@@ -2420,14 +2420,6 @@
   "expect": "card-loader \\(lazy\\)"
  },
  {
-  "name": "quiet: disabled/off automations are reported as quiet instead of skipped",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "    if (st.state !== 'on') continue; // disabled/off/unavailable automations are already surfaced in Problems",
-  "replace": "    if (false && st.state !== 'on') continue;",
-  "suite": "problems",
-  "expect": "skips recent, off, unavailable"
- },
- {
   "name": "ver_diff: delay change sentence is skipped",
   "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
   "find": "  if (a.delay != null && b.delay != null && canon(a.delay) !== canon(b.delay)) {",
@@ -2512,11 +2504,11 @@
  },
  {
   "name": "problems: a never-run automation made yesterday is quiet",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "      if (now - made >= (days > 0 ? days : 30) * 86400000) item =",
-  "replace": "      if (true) item =",
-  "suite": "problems",
-  "expect": "a never-run automation is quiet only once"
+  "file": "custom_components/functions_board/early.py",
+  "find": "    if not x.get(\"going\") and since is not None and now - since >= QUIET_AFTER:",
+  "replace": "    if not x.get(\"going\") and since is not None:",
+  "suite": "backend",
+  "expect": "test_quiet_with_no_rhythm_to_go_by"
  },
  {
   "name": "isolation: template helpers a test made stay",
@@ -18805,8 +18797,8 @@
  {
   "name": "backend: events the recorder leaves out aren't said",
   "file": "custom_components/functions_board/pastevents.py",
-  "find": "\"left_out\": sorted(t for t in {*types, STARTED[0]} if t in left_out)",
-  "replace": "\"left_out\": []",
+  "find": "    return {**out, \"left_out\": sorted(t for t in {*types, STARTED[0]} if t in left_out)}",
+  "replace": "    return {**out, \"left_out\": []}",
   "suite": "backend",
   "expect": "test_what_the_recorder_leaves_out_is_said"
  },
@@ -19019,14 +19011,6 @@
   "expect": "they count on the tab, in the header"
  },
  {
-  "name": "early: one that stopped is listed again as a quiet automation",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "n.domain === 'automation' && !said.has(n.key)).map((n) => n.key);",
-  "replace": "n.domain === 'automation').map((n) => n.key);",
-  "suite": "board-early",
-  "expect": "listed again as a quiet automation"
- },
- {
   "name": "compare: Edit's foot says nothing of what came of the change",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
   "find": "      if (tried) this._cmpPreAsk();\n",
@@ -19042,5 +19026,37 @@
   "replace": "  const mine = arrows,",
   "suite": "fnmap",
   "expect": "a function picked on a big map"
+ },
+ {
+  "name": "heard: the recorder is asked again for what the integration heard itself",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "[t for t in msg[\"event_types\"] if t not in whole], msg[\"automations\"], start, end, msg[\"limit\"])",
+  "replace": "msg[\"event_types\"], msg[\"automations\"], start, end, msg[\"limit\"])",
+  "suite": "backend",
+  "expect": "test_what_was_heard_needs_no_recorder_and_tables_that_cant_be_read_are_said"
+ },
+ {
+  "name": "heard: the recorder's tables in another shape stop the answer",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "    except Exception as err:  # noqa: BLE001 (whatever another version's tables make of it: said, never raised)",
+  "replace": "    except KeyError as err:  # noqa: BLE001",
+  "suite": "backend",
+  "expect": "test_what_was_heard_needs_no_recorder_and_tables_that_cant_be_read_are_said"
+ },
+ {
+  "name": "heard: an event an automation fired itself isn't known as its own",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "        if (who := self._runs.get(event.context.id)) is not None:\n            one[\"by\"] = who\n        self._add(one)",
+  "replace": "        self._add(one)",
+  "suite": "backend",
+  "expect": "test_what_was_heard_needs_no_recorder_and_tables_that_cant_be_read_are_said"
+ },
+ {
+  "name": "early: one with a rhythm is called quiet instead of stopped",
+  "file": "custom_components/functions_board/early.py",
+  "find": "            return {\"kind\": \"stopped\", \"id\": x[\"id\"], \"since\": last,",
+  "replace": "            return {\"kind\": \"quiet\", \"id\": x[\"id\"], \"since\": last,",
+  "suite": "backend",
+  "expect": "test_quiet_with_no_rhythm_to_go_by"
  }
 ]

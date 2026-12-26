@@ -233,18 +233,25 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
   const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
   await fake.age(autoKey, 120);
   await fake.setState(autoKey, 'on', { last_triggered: null });
-  await el(page, (b) => b._open(b._data.ui.current, true));
-  await fbq(page, '.pqchip').waitFor({ timeout: 8000 });
-  const qChip = await fbq(page, '.pqchip').innerText();
+  // (0.39.0) which are quiet is the integration's to say, with what else is not as usual (early.py); one list on the board
+  fake.early = { found: [{ kind: 'quiet', id: autoKey, since: null, made: Date.now() / 1000 - 120 * 86400, edited: null, sig: 'never' }] };
+  await el(page, (b) => { b._early = null; return b._open(b._data.ui.current, true); });
+  await fbq(page, '.pechip').waitFor({ timeout: 8000 });
+  const qChip = await fbq(page, '.pechip').innerText();
   const hasRedBadge = await fbq(page, '.pchip.p-error').count();
-  await fbq(page, '.pqchip').click();
-  await fbq(page, '.drawer .pquiet .pqrow').first().waitFor({ timeout: 5000 });
-  const qRows30 = await fbq(page, '.drawer .pquiet .pqrow').count();
-  await fbq(page, '.drawer .pquiet [data-act="pquiet-days"][data-v="0"]').click();
-  const qRowsNever = await fbq(page, '.drawer .pquiet .pqrow').count();
-  check('0.16.0 Quiet automations chip & drawer section work and stay separate from red error badge',
-    /quiet/i.test(qChip) && hasRedBadge === 0 && qRows30 >= 1 && qRowsNever >= 1,
-    { qChip, hasRedBadge, qRows30, qRowsNever });
+  await fbq(page, '.pechip').click();
+  await fbq(page, '.drawer .pearly .earlyr').first().waitFor({ timeout: 5000 });
+  const qRows30 = await fbq(page, '.drawer .pearly .earlyr').count(), said = await fbq(page, '.drawer .pearly .earlyr').first().innerText();
+  await fbq(page, '.drawer .pearly [data-act="pquiet-days"][data-v="365"]').click();
+  const qRowsYear = await fbq(page, '.drawer .pearly .earlyr').count(), none = await fbq(page, '.drawer .pearly').innerText();
+  await fbq(page, '.drawer .pearly [data-act="pquiet-days"][data-v="0"]').click();
+  const qRowsNever = await fbq(page, '.drawer .pearly .earlyr').count();
+  check('0.16.0 A quiet automation is in the header\'s chip and the one Not as usual list, apart from the red error badge',
+    /unusual/i.test(qChip) && hasRedBadge === 0 && qRows30 === 1 && /has never run, since it was made on/.test(said) && qRowsNever === 1,
+    { qChip, hasRedBadge, qRows30, said, qRowsNever });
+  check('0.39.0 ... how long counts as quiet is the person\'s to say: a year, and one made 120 days ago isn\'t listed, with the choice still there',
+    qRowsYear === 0 && /Nothing, counted this way/.test(none), { qRowsYear, none });
+  await fbq(page, '.drawer .pearly [data-act="pquiet-days"][data-v="30"]').click();
   await el(page, (b) => b._closeDrawer());
 
   // 2. Impact / "Where is this used?" Inspector from box nodebar
@@ -294,10 +301,11 @@ test('0.16.1 Turn off on a quiet automation can be undone: it turns it back on',
   const key = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
   await fake.age(key, 120);
   await fake.setState(key, 'on', { last_triggered: null });
-  await el(page, (b) => b._open(b._data.ui.current, true));
-  await fbq(page, '.pqchip').waitFor({ timeout: 8000 });
-  await fbq(page, '.pqchip').click();
-  await fbq(page, `.drawer .pquiet [data-act="pquiet-off"][data-key="${key}"]`).click();
+  fake.early = { found: [{ kind: 'quiet', id: key, since: null, made: Date.now() / 1000 - 120 * 86400, edited: null, sig: 'never' }] };
+  await el(page, (b) => { b._early = null; return b._open(b._data.ui.current, true); });
+  await fbq(page, '.pechip').waitFor({ timeout: 8000 });
+  await fbq(page, '.pechip').click();
+  await fbq(page, `.drawer .pearly [data-act="pquiet-off"][data-key="${key}"]`).click();
   await until(() => fake.calls.some((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_off') || null, 5000);
   const top = await stepNamed(page, /^Turn off /);
   check('0.22.2 a quiet automation\'s Turn off is an undo step (checked first, in the toolbar\'s Undo too)', /^Turn off /.test(top || ''), top);
@@ -309,27 +317,35 @@ test('0.16.1 Turn off on a quiet automation can be undone: it turns it back on',
   await ctx.close();
 });
 
-test('0.18.3 quiet automation dismissals show under Dismissed, restore cleanly, and do not expire on reopen', async ({ browser, fake }) => {
+test('0.39.0 a quiet automation said to be intended: kept for the home, listed under what is intended, and taken back there', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const key = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
   await fake.age(key, 120);
   await fake.setState(key, 'on', { last_triggered: null });
-  await el(page, (b, l) => b._open(l, true), garage);
-  await fbq(page, '.pqchip').waitFor({ timeout: 8000 });
-  await fbq(page, '.pqchip').click();
-  await fbq(page, `.drawer .pquiet [data-act="pdis"][data-k="q|${key}"]`).click();
-  // Reopen the function and confirm board-core _buildModel did not stamp `gone` onto q| dismissal
-  await el(page, (b, l) => b._open(l, true), garage);
-  const disEntry = await el(page, (b, [l, k]) => (b._data.layouts[l].dismissed || []).find((d) => d.k === 'q|' + k), [garage, key]);
-  check('0.18.3 quiet dismissal is not stamped gone on reopen', !!disEntry && !disEntry.gone, disEntry);
-  // Dismissed chip shows it and opens it under Dismissed with Bring back
-  await fbq(page, '.pdchip').waitFor({ timeout: 5000 });
-  await fbq(page, '.pdchip').click();
-  await fbq(page, `.drawer .pquiet [data-act="pdis-back"][data-k="q|${key}"]`).waitFor({ timeout: 5000 });
-  await fbq(page, `.drawer .pquiet [data-act="pdis-back"][data-k="q|${key}"]`).click();
-  await fbq(page, '.pqchip').waitFor({ timeout: 5000 });
-  check('0.18.3 quiet dismissal restored via Dismissed view', await fbq(page, '.pqchip').isVisible());
+  fake.early = { found: [{ kind: 'quiet', id: key, since: null, made: Date.now() / 1000 - 120 * 86400, edited: null, sig: 'never' }] };
+  await el(page, (b, l) => { b._early = null; return b._open(l, true); }, garage);
+  await fbq(page, '.pechip').waitFor({ timeout: 8000 });
+  await fbq(page, '.pechip').click();
+  await fbq(page, '.drawer .pearly .earlyr [data-act="early-meant"]').click();
+  await until(() => ((fake.aside || {})['quiet|' + key] ? true : null), 5000).catch(() => null);
+  const kept = (fake.aside || {})['quiet|' + key];
+  await until(() => el(page, (b) => (b._$.drawer.querySelector('.pearly .fbfold, .pearly details') ? true : null)), 5000).catch(() => null);
+  const after = await el(page, (b) => ({ rows: b._$.drawer.querySelectorAll('.pearly > .earlyr').length, chip: !!b.shadowRoot.querySelector('.pechip'), fold: (b._$.drawer.querySelector('.pearly').textContent.match(/1 marked as intended/) || [])[0] || '' }));
+  check('0.39.0 quiet, said to be intended: one word for it, kept for the home by what it was said of', !!kept && kept.level === 'meant' && kept.sig === 'never', fake.aside);
+  check('0.39.0 ... it leaves the list and the header, and is under what is marked as intended', after.rows === 0 && !after.chip && !!after.fold, after);
+  await el(page, (b) => { const d = b._$.drawer.querySelector('.pearly details'); if (d) d.open = true; });
+  await fbq(page, '.drawer .pearly [data-act="early-back"]').click();
+  await fbq(page, '.pechip').waitFor({ timeout: 5000 });
+  check('0.39.0 ... Not intended lists it again', !(fake.aside || {})['quiet|' + key] && await fbq(page, '.pechip').isVisible());
+  // one dismissed in the function's layout before this was the home's (0.18.3) still counts as intended, and is taken back there
+  await el(page, (b, [l, k]) => { const L = b._data.layouts[l]; L.dismissed = (L.dismissed || []).concat([{ k: 'q|' + k, at: Date.now(), ever: true }]); b._renderHeader(); b._openProblems(); }, [garage, key]);
+  const old = await el(page, (b) => ({ rows: b._$.drawer.querySelectorAll('.pearly > .earlyr').length, chip: !!b.shadowRoot.querySelector('.pechip') }));
+  await el(page, (b) => { const d = b._$.drawer.querySelector('.pearly details'); if (d) d.open = true; });
+  await fbq(page, '.drawer .pearly [data-act="early-back"]').click();
+  await fbq(page, '.pechip').waitFor({ timeout: 5000 });
+  const gone = await el(page, (b, [l, k]) => !(b._data.layouts[l].dismissed || []).some((d) => d.k === 'q|' + k), [garage, key]);
+  check('0.39.0 one dismissed in a layout by an earlier version is still intended, and taking that back takes it out of the layout', old.rows === 0 && !old.chip && gone, { old, gone });
   check('0.18.3 quiet dismissals: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
