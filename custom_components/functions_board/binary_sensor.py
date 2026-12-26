@@ -1,4 +1,4 @@
-"""Each function's Problem, Changed since saved and Running (0.38.0, step 3; entities.py)."""
+"""Each function's Problem, Not as usual, Changed since saved and Running (0.38.0, step 3; entities.py)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ MAX_LISTED = 20
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddConfigEntryEntitiesCallback) -> None:
     """The functions' binary sensors."""
-    setup_platform(hass, add, lambda hub, label: [ProblemSensor(hub, label), ChangedSensor(hub, label), RunningSensor(hub, label)])
+    setup_platform(hass, add, lambda hub, label: [ProblemSensor(hub, label), UnusualSensor(hub, label), ChangedSensor(hub, label), RunningSensor(hub, label)])
 
 
 class ProblemSensor(FunctionEntity, BinarySensorEntity):
@@ -37,6 +37,26 @@ class ProblemSensor(FunctionEntity, BinarySensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         rows = self.view.problems if self.view else []
         return {"missing": [{"in": who, "kind": kind, "what": what} for who, kind, what in rows[:MAX_LISTED]], "count": len(rows)}
+
+
+class UnusualSensor(FunctionEntity, BinarySensorEntity):
+    """(0.39.0) On: an automation of the function stopped running in its own rhythm, is stopped by the same condition every
+    time, or takes far longer than it does (early.py). Not an error: worth a look. One said to be intended isn't counted."""
+
+    DOMAIN_OF = "binary_sensor"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, hub: Hub, label: str) -> None:
+        super().__init__(hub, label, "unusual")
+
+    @property
+    def is_on(self) -> bool | None:
+        return bool(self.view.unusual) if self.view else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        rows = self.view.unusual if self.view else []
+        return {"automations": [{"entity_id": f["id"], "what": f["kind"]} for f in rows[:MAX_LISTED]], "count": len(rows)}
 
 
 class ChangedSensor(FunctionEntity, BinarySensorEntity):

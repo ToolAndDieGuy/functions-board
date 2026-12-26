@@ -46,6 +46,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.event import async_track_time_interval
 
+from . import early
 from .setaside import SetAside
 from .soon import Soon
 from .storage import Kept
@@ -67,7 +68,11 @@ SAVE_AFTER = 30.0
 # ... and a run by itself, which can wait longer: an automation that runs all day doesn't write the disk all day
 SAVE_RUNS = 900.0
 # the runs kept of each automation
-RUNS = 30
+RUNS = 100
+# how a run ended, as Home Assistant's trace says it (finished, error, aborted…): kept short
+HOW = re.compile(r"^[a-z_]{1,24}\Z")
+# what is not as usual, worked out at most this often
+EARLY_KEEP = 60.0
 # a look at which sensors and automations there are, this long after something changed
 SCAN_AFTER = 10.0
 # (rc20) ... and this long after the first change at the latest
@@ -121,9 +126,11 @@ def _clean(raw: Any, now: float) -> dict[str, Any]:
                         one["offs"] = offs
                     if (off_at := num(rec.get("off_at"))) is not None:
                         one["off_at"] = off_at
-                    runs = [[t, secs if isinstance(secs, int | float) and not isinstance(secs, bool) and secs >= -1 else None]
+                    # (0.39.0) each with how it ended, once known: [t, secs] or [t, secs, how]
+                    runs = [[t, secs if isinstance(secs, int | float) and not isinstance(secs, bool) and secs >= -1 else None,
+                             *([r[2]] if len(r) == 3 and isinstance(r[2], str) and HOW.match(r[2]) else [])]
                             for r in (rec.get("runs") if isinstance(rec.get("runs"), list) else [])[-RUNS:]
-                            if isinstance(r, list | tuple) and len(r) == 2 and (t := num(r[0])) is not None for secs in (r[1],)]
+                            if isinstance(r, list | tuple) and len(r) in (2, 3) and (t := num(r[0])) is not None for secs in (r[1],)]
                     if runs:
                         one["runs"] = runs
                     if isinstance(rec.get("cfg"), str) and PRINT.match(rec["cfg"]):
@@ -151,6 +158,9 @@ class TemplateWatch:
         self._loaded = False
         # (0.37.0rc3) whether Home Assistant has started: no look at what there is before that
         self._started = False
+        self._early: tuple[float, dict[str, Any]] | None = None
+        # (0.39.0) told each hour, and when a run ends: what is not as usual may be another answer now (the hub's entities)
+        self.on_look: Any = None
 
     async def async_load(self) -> None:
         """Read what's kept (once)."""
@@ -202,6 +212,8 @@ class TemplateWatch:
         gaps[:] = [g for g in gaps if g[1] > now - GAPS_FOR][-MAX_GAPS:]
         self.data["beat"] = now
         self._save()
+        if gap and self.on_look is not None:
+            self.on_look()
 
     @callback
     def stop(self) -> None:
@@ -373,10 +385,16 @@ class TemplateWatch:
             if old.attributes.get("current") and new.attributes.get("current") == 0 and going:
                 if old.attributes["current"] == 1 and len(going) == 1:
                     going[0][1] = round(now - going[0][0], 1)
+                    # (0.39.0) and how it ended, as its trace says
+                    if (how := self._how(eid, going[0][0])) is not None:
+                        going[0][2:] = [how]
                 else:
                     for r in going:
                         r[1] = -1
                 self._save(SAVE_RUNS)
+                self._early = None
+                if self.on_look is not None:
+                    self.on_look()
             return
         kept = self.data["sensors"]
         if eid not in kept:
@@ -399,6 +417,7 @@ class TemplateWatch:
         if eid in kept:
             kept[eid]["runs"] = [*kept[eid].get("runs", []), [round(now, 1), None]][-RUNS:]
             self._save(SAVE_RUNS)
+            self._early = None
         if not isinstance(source, str) or not source.endswith(VIA_TEMPLATE):
             return
         if eid not in kept:
@@ -415,11 +434,75 @@ class TemplateWatch:
         autos = {k: {x: y for x, y in rec.items() if x not in ("runs", "cfg", "edited")} for k, rec in self.data["autos"].items()}
         return {"now": time.time(), **self.data, "autos": autos, "dismissed": self.aside.of("sensor", "trigger")}
 
-    def rhythm(self) -> dict[str, Any]:
-        """(0.39.0) Each automation's last runs, and when it was last changed, with the stretches nobody was listening."""
-        parts = ("first", "runs", "cfg", "edited", "offs", "off_at")
-        return {"now": time.time(), "since": self.data["since"], "gaps": self.data["gaps"],
-                "autos": {k: {x: rec[x] for x in parts if x in rec} for k, rec in self.data["autos"].items()}}
+    # ---- (0.39.0) the runs of each automation, and what is not as usual about them (early.py)
+
+    def _traces(self, entity_id: str) -> list[dict[str, Any]]:
+        """What Home Assistant keeps of an automation's last runs, newest first: when, how it ended, where, and any error."""
+        from homeassistant.components.trace.const import DATA_TRACE  # noqa: PLC0415
+
+        entry = er.async_get(self.hass).async_get(entity_id)
+        bucket = (self.hass.data.get(DATA_TRACE) or {}).get(f"automation.{entry.unique_id}") if entry is not None else None
+        out = []
+        for trace in list(getattr(bucket, "runs", {}).values()):
+            if getattr(trace, "not_triggered", False):
+                continue
+            short = trace.as_short_dict()
+            start, finish = short["timestamp"].get("start"), short["timestamp"].get("finish")
+            if not hasattr(start, "timestamp"):
+                continue
+            out.append({"start": start.timestamp(), "end": finish.timestamp() if hasattr(finish, "timestamp") else None,
+                        "exec": short.get("script_execution"), "step": short.get("last_step"), "error": short.get("error")})
+        return sorted(out, key=lambda t: -t["start"])
+
+    def _how(self, entity_id: str, began: float) -> str | None:
+        """How the run that began then ended, when its trace is there to say."""
+        one = next((t for t in self._traces(entity_id) if abs(t["start"] - began) < 2), None)
+        how = one and one.get("exec")
+        return how if isinstance(how, str) and HOW.match(how) else None
+
+    def early(self) -> dict[str, Any]:
+        """What is not as usual, for every automation: { now, since, found: [finding, with `sig` (what a word about it is
+        about) and `cfg`], failed: { id: { edited } }, runs: { id: [[t, secs, how?]] } }. Kept a minute."""
+        now = time.time()
+        if self._early is not None and now - self._early[0] < EARLY_KEEP:
+            return self._early[1]
+        hass, reg, gaps = self.hass, er.async_get(self.hass), self.data["gaps"]
+        found: list[dict[str, Any]] = []
+        failed: dict[str, Any] = {}
+        runs_of: dict[str, Any] = {}
+        for eid, rec in self.data["autos"].items():
+            state = hass.states.get(eid)
+            if state is None:
+                continue
+            traces = self._traces(eid)
+            ran = [[t["start"], t["end"] - t["start"] if t["end"] is not None else None] for t in traces if t["exec"] not in early.NO_RUN]
+            runs = early.merge_runs([r[:2] for r in rec.get("runs", [])], ran)
+            last, entry = state.attributes.get("last_triggered"), reg.async_get(eid)
+            made = getattr(entry, "created_at", None)
+            item = {
+                "id": eid, "on": state.state == "on", "runs": runs, "going": (state.attributes.get("current") or 0) > 0,
+                "last": last.timestamp() if hasattr(last, "timestamp") else None,
+                # (an entity made before Home Assistant kept when says 1970: not known)
+                "made": made.timestamp() if hasattr(made, "timestamp") and made.timestamp() > 86400 else None, "edited": rec.get("edited"),
+                "blind": [*gaps, *rec.get("offs", []), *([[rec["off_at"], now]] if rec.get("off_at") else [])], "traces": traces,
+            }
+            how = {round(r[0]): r[2] for r in rec.get("runs", []) if len(r) == 3}
+            runs_of[eid] = [[t, secs, *([how[round(t)]] if round(t) in how else [])] for t, secs in runs]
+            if (one := early.early_of(item, now)) is not None:
+                found.append({**one, "cfg": rec.get("cfg") or "", "sig": early.sig_of(one, rec.get("cfg"))})
+            if (bad := early.failed_since(item)) is not None:
+                failed[eid] = bad
+        rank = {"blocked": 0, "stopped": 1, "slower": 2}
+        found.sort(key=lambda f: (rank[f["kind"]], f["id"]))
+        out = {"now": now, "since": self.data["since"], "found": found, "failed": failed, "runs": runs_of}
+        self._early = (now, out)
+        return out
+
+    def unusual(self, autos: list[str]) -> list[dict[str, Any]]:
+        """Those of these automations that are not as usual, and that nobody has said are intended (setaside.py)."""
+        mine, aside = set(autos), self.aside.of("blocked", "stopped", "slower")
+        return [f for f in self.early()["found"]
+                if f["id"] in mine and not ((a := aside.get(f"{f['kind']}|{f['id']}")) and a.get("level") == "meant" and a.get("sig") == f["sig"])]
 
     def marks(self, sigs: dict[str, str]) -> dict[str, Any]:
         """(0.37.2, N32) The template marks the board sees now ({ "sensor|<id>": sig, "trigger|<id>": sig }). One

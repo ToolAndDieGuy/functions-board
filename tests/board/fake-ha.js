@@ -550,8 +550,9 @@ class FakeHA {
         const p = this.past || {}, left = (m.event_types || []).concat('automation_triggered').filter((x) => (p.left_out || []).includes(x)), within = (x) => x.t >= m.start && x.t <= m.end;
         return clone({ events: (p.events || []).filter((e) => within(e) && (m.event_types || []).includes(e.type) && !left.includes(e.type)), starts: (p.starts || []).filter((s) => within(s) && (m.automations || []).includes(s.id)), cut: !!p.cut, left_out: left, heard: { items: ((p.heard || {}).items || []).filter(within), since: (p.heard || {}).since || {} } });
       }
-      // (0.39.0) each automation's own rhythm (tplwatch.py): a test sets fake.rhythm ({ gaps, autos: { id: { runs, edited, offs } } })
-      case 'functions_board/rhythm': this._admin(); return clone(Object.assign({ now: Date.now() / 1000, since: Date.now() / 1000, gaps: [], autos: {} }, this.rhythm || {}));
+      // (0.39.0) what is not as usual, as the integration judges it (early.py): a test sets fake.early ({ found, failed, runs },
+      // times in seconds)
+      case 'functions_board/early': this._admin(); return clone(Object.assign({ now: Date.now() / 1000, since: Date.now() / 1000, found: [], failed: {}, runs: {} }, this.early || {}));
       // (0.39.0) what was changed about a function and what its checks said (fnlog.py): a test sets fake.fnlog ({ label: [rows] },
       // times in seconds) and fake.logChanges ({ row id: { entity: [before, after] } })
       case 'functions_board/log': this._admin(); return clone({ now: Date.now() / 1000, days: this.logDays == null ? 90 : this.logDays, rows: (this.fnlog || {})[m.label] || [] });

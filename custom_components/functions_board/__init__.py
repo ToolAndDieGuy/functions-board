@@ -419,6 +419,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # (0.38.0, step 3) each function as a device with its entities, and the board's own
     board.hub = hub = Hub(hass, lambda: board, entry)
     await hub.async_start()
+    # (0.39.0) what is not as usual is an entity of each function: looked at again each hour and when a run ends
+    if board.tplwatch:
+        board.tplwatch.on_look = hub.soon
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # (a page left open while it was turned off: it may change things again)
     board.notify(hass, {"what": "set_up", "on": True, "client": ""})
@@ -475,6 +478,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             return False
         board.hub.stop()
         board.hub = None
+        if board.tplwatch:
+            board.tplwatch.on_look = None
     frontend.async_remove_panel(hass, PANEL_URL, warn_if_unknown=False)
     _apply_card(hass, board, False)
     if board.missing:

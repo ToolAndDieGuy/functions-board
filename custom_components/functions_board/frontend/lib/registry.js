@@ -173,13 +173,13 @@ export const PARTS = {
   },
   tune: {
     owns: ['_tune'],
-    offers: ['_canTune', '_openFnTune', '_openTune', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneHolds',
+    offers: ['_canTune', '_openFnTune', '_openTune', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot', '_tuneHolds',
       '_tuneNow', '_tunePins', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh', '_tuneSentence', '_tuneUnsaved'],
   },
   compare: {
     owns: ['_cmp', '_cmpPre'],
     offers: ['_cmpBack', '_cmpChanged', '_cmpClose', '_cmpDraw', '_cmpEnd', '_cmpFor', '_cmpLeft', '_cmpOn',
-      '_cmpStrip', '_cmpWhen'],
+      '_cmpPreAsk', '_cmpPreHtml', '_cmpStrip', '_cmpWhen'],
   },
   conflict: {
     owns: ['_cfl', '_cflAll', '_cflGot', '_cflAsked'],
@@ -191,7 +191,7 @@ export const PARTS = {
   },
   early: {
     owns: ['_early', '_earlyBusy'],
-    offers: ['_earlyFailed', '_earlyHtml', '_earlyList', '_earlyPrime', '_earlyRead', '_earlySlow'],
+    offers: ['_earlyFailed', '_earlyHtml', '_earlyList', '_earlyPrime', '_earlyRead', '_earlyRuns', '_earlySlow'],
   },
   map: {
     owns: ['_fm'],
@@ -417,6 +417,7 @@ export const USES = {
     core: ['_boxName', '_checksOf', '_closeMenu', '_keep', '_menu', '_rec', '_toast', '_undoLast', '_ws'],
     debug: ['_dbgReload', '_renderDbg'],
     drawing: ['_applyWhy'],
+    early: ['_earlyRuns'],
     versions: ['_verDiffHtml'],
   },
   frames: {

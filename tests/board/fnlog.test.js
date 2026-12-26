@@ -24,7 +24,7 @@ test('0.39.0 History has the edits and the checks among the runs, says what an e
   fake.logChanges = { e2: { [K]: [piece('05:30:00'), piece('05:00:00')] } };
   const tr = (h, exec) => ({ domain: 'automation', item_id: id, run_id: 'r' + h, state: 'stopped', script_execution: exec, last_step: 'action/0', timestamp: { start: iso(now - h * H), finish: iso(now - h * H + (h === 0.1 ? 300 : 4)) }, ...(exec === 'error' ? { error: 'boom' } : {}) });
   fake.traces = [tr(3, 'finished'), tr(2, 'error'), tr(0.1, 'finished')];
-  fake.rhythm = { autos: { [K]: { runs: Array.from({ length: 10 }, (_, i) => [now - (12 - i) * 24 * H, 4]) } } };
+  fake.early = { runs: { [K]: Array.from({ length: 10 }, (_, i) => [now - (12 - i) * 24 * H, 4, 'finished']).concat([[now - 3 * H, 4, 'finished'], [now - 2 * H, 4, 'error'], [now - 0.1 * H, 300, 'finished']]) } };
   await el(page, (b) => { b._early = null; return b._openDebug(); });
   const rows = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.dtl .dbrow:not(.note)')].map((x) => [x.className.match(/k-(\w+)/)[1], x.querySelector('.dm').textContent.replace(/\s+/g, ' ')]));
   await until(async () => ((await rows()).filter(([k]) => k === 'edit').length === 3 ? true : null), 10000).catch(() => null);
@@ -41,7 +41,7 @@ test('0.39.0 History has the edits and the checks among the runs, says what an e
   await until(() => el(page, (b) => (b._$.drawer.querySelector('.fldet .vdiff-box') ? true : null)), 8000).catch(() => null);
   const det = await el(page, (b) => { const x = b._$.drawer.querySelector('.fldet'); return x && x.textContent.replace(/\s+/g, ' '); });
   check('0.39.0 an edit picked opens under it: the difference, in words', /now: at 05:00:00 \(it was: at 05:30:00\)/.test(det || ''), det);
-  check('0.39.0 ... and what followed it: runs, how many failed, and the checks after it', /Since then: 3 runs in this list\. 1 ended in an error\. A check fails: Check 2/.test(det || ''), det);
+  check('0.39.0 ... and what followed it: runs, how many failed, and the checks after it', /Since then: 3 runs\. 1 ended in an error\. A check fails: Check 2/.test(det || ''), det);
   await el(page, (b) => { b._dbgFlt = 'edit'; b._dbgPick('log:e1'); });
   await until(() => el(page, (b) => (/isn't kept/.test((b._$.drawer.querySelector('.fldet') || {}).textContent || '') ? true : null)), 5000).catch(() => null);
   const old = await el(page, (b) => b._$.drawer.querySelector('.fldet').textContent.replace(/\s+/g, ' '));

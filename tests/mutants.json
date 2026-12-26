@@ -18706,35 +18706,35 @@
  },
  {
   "name": "early: one turned off is called quiet",
-  "file": "custom_components/functions_board/frontend/lib/early.js",
-  "find": "  if (!x.on) return null;\n",
+  "file": "custom_components/functions_board/early.py",
+  "find": "    if not x.get(\"on\"):\n        return None\n",
   "replace": "",
-  "suite": "early",
-  "expect": "turned off, or nobody listening in that time"
+  "suite": "backend",
+  "expect": "test_gone_quiet"
  },
  {
   "name": "early: a day and a half is quiet for a daily one",
-  "file": "custom_components/functions_board/frontend/lib/early.js",
-  "find": "quiet > Math.max(3 * long, 2 * DAY)",
-  "replace": "quiet > long",
-  "suite": "early",
-  "expect": "a daily automation quiet for four days is seen"
+  "file": "custom_components/functions_board/early.py",
+  "find": "else quiet > max(3 * long, 2 * DAY)",
+  "replace": "else quiet > long",
+  "suite": "backend",
+  "expect": "test_gone_quiet"
  },
  {
   "name": "early: time nobody listened counts as silence",
-  "file": "custom_components/functions_board/frontend/lib/early.js",
-  "find": "    if (!meets(x.blind, last, now) &&",
-  "replace": "    if (",
-  "suite": "early",
-  "expect": "turned off, or nobody listening in that time"
+  "file": "custom_components/functions_board/early.py",
+  "find": "        if not blind and (",
+  "replace": "        if (",
+  "suite": "backend",
+  "expect": "test_gone_quiet"
  },
  {
   "name": "early: a long run is slow though it is always long",
-  "file": "custom_components/functions_board/frontend/lib/early.js",
-  "find": "secs > SLOW_TIMES * Math.max(usual, 1) && secs > 1.5 * Math.max(...before) && secs - usual >= SLOW_MIN) return",
-  "replace": "secs >= SLOW_MIN) return",
-  "suite": "early",
-  "expect": "one that always takes long isn"
+  "file": "custom_components/functions_board/early.py",
+  "find": "if secs > SLOW_TIMES * max(usual, 1) and secs > 1.5 * max(before) and secs - usual >= SLOW_MIN and last_run is not None:",
+  "replace": "if secs >= SLOW_MIN and last_run is not None:",
+  "suite": "backend",
+  "expect": "test_slower_than_itself"
  },
  {
   "name": "early: a run far longer than usual isn't said in History",
@@ -18966,5 +18966,81 @@
   "suite": "board-palette",
   "expect": "compact rows: less space in the lists",
   "only": "0.39.0 The column keeps"
+ },
+ {
+  "name": "early: said to be intended, it still turns the function's entity on",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": " and a.get(\"level\") == \"meant\" and a.get(\"sig\") == f[\"sig\"])]",
+  "replace": " and False)]",
+  "suite": "backend",
+  "expect": "test_what_is_not_as_usual_is_judged_here"
+ },
+ {
+  "name": "early: another quiet is taken for the one said to be intended",
+  "file": "custom_components/functions_board/early.py",
+  "find": "    return str(round(found[\"since\"])) if found[\"kind\"] == \"stopped\" else cfg or \"\"",
+  "replace": "    return cfg or \"\"",
+  "suite": "backend",
+  "expect": "test_what_is_not_as_usual_is_judged_here"
+ },
+ {
+  "name": "rules: a function's rules are lost when a check is saved",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (!all && !(list || []).some((c) => c.id === FN_RULES_ID)) list = (list || []).concat(this._checksAll(label).filter((c) => c.id === FN_RULES_ID));\n",
+  "replace": "",
+  "suite": "board-rules",
+  "expect": "fn rules: a saving of checks leaves them be",
+  "only": "Rules are the function"
+ },
+ {
+  "name": "rules: a check isn't held to the function's rules",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "      return more.length ? Object.assign({}, c, { expect: c.expect.concat(more) }) : c;",
+  "replace": "      return c;",
+  "suite": "board-rules",
+  "expect": "fn rules: a saving of checks leaves them be",
+  "only": "Rules are the function"
+ },
+ {
+  "name": "rules: the function's rules are listed as one of its checks",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    _checksOf(label) { return this._checksAll(label).filter((c) => c.id !== FN_RULES_ID); }",
+  "replace": "    _checksOf(label) { return this._checksAll(label); }",
+  "suite": "board-rules",
+  "expect": "fn rules: kept as the function",
+  "only": "Rules are the function"
+ },
+ {
+  "name": "early: what is not as usual isn't counted with the function's problems",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      return p || l ? { e: p ? p.e : 0, w: (p ? p.w : 0) + l } : null;",
+  "replace": "      return p || null;",
+  "suite": "board-early",
+  "expect": "they count on the tab, in the header"
+ },
+ {
+  "name": "early: one that stopped is listed again as a quiet automation",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "n.domain === 'automation' && !said.has(n.key)).map((n) => n.key);",
+  "replace": "n.domain === 'automation').map((n) => n.key);",
+  "suite": "board-early",
+  "expect": "listed again as a quiet automation"
+ },
+ {
+  "name": "compare: Edit's foot says nothing of what came of the change",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (tried) this._cmpPreAsk();\n",
+  "replace": "",
+  "suite": "board-compare",
+  "expect": "Edit says by itself what came of the change",
+  "only": "what breaks"
+ },
+ {
+  "name": "map: one function picked shows the whole map",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "  const mine = arrows.filter((e) => e.from === one || e.to === one),",
+  "replace": "  const mine = arrows,",
+  "suite": "fnmap",
+  "expect": "a function picked on a big map"
  }
 ]

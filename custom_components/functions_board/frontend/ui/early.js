@@ -1,15 +1,16 @@
-import { btn, condText, earlyKey, earlyMeant, earlyOf, earlyRuns, earlySig, errText, esc, failedSince, fmtDiffDur, fold, P, row, slowRun, T, tplSig, canon } from '../lib/index.js';
+import { btn, condText, earlyIn, earlyKey, earlyMeant, errText, esc, fmtDiffDur, fold, P, row, slowRun, T } from '../lib/index.js';
 
-const DAYS = 10, KEEP_MS = 600000;
+const KEEP_MS = 600000;
 
 export const earlyPart = {
     /* ======================================================================================================
        part: early: trouble seen early (0.39.0): automations that nothing gets through any more, that stopped running in the rhythm
        they had, or whose last run took far longer than their own do (lib/early.js says when). Shown in Home health's Runs and in
-       the Problems of the function each is in. It goes by the traces Home Assistant keeps, what the recorder has of when each
-       ran, and what the integration has kept by listening (tplwatch.py: functions_board/rhythm). It reads only; a person can say
-       one is meant to be like that (lib/boardsync.js: aside). Owns _early, _earlyBusy (PARTS):
-         _early { at, found: [{ f, cfg: its configuration's mark, cond: the condition in words }], failed: Map(id → { edited }), runs: Map(id → its runs) }
+       the Problems of the function each is in. What is not as usual is judged by the integration (early.py, from the runs it
+       keeps and Home Assistant's traces: functions_board/early), so a function's entity says it with no board open; this part
+       reads that answer, says it, and counts it with the function's problems. It reads only; a person can say one is intended
+       (lib/boardsync.js: aside). Owns _early, _earlyBusy (PARTS):
+         _early { at, found: [{ f: the finding (sig: what a word about it is about), cond: the condition in words }], failed: Map(id → { edited }), runs: Map(id → its runs) }
        ====================================================================================================== */
     plug() {
       const of = (el) => ((this._early && this._early.found) || []).find((x) => earlyKey(x.f) === el.dataset.k);
@@ -21,33 +22,13 @@ export const earlyPart = {
         },
       };
     },
-    // logic: [{ id, cfg }]; traces: trace/list's, or null when it couldn't be read; light: the recorder isn't asked (Home's
-    // own look)
-    async _earlyRead(logic, traces, light) {
-      const autos = logic.filter((x) => x.id.startsWith('automation.') && this._hass.states[x.id]), now = Date.now(), from = now - DAYS * 864e5;
-      const shared = this._storeMode === 'shared', ids = autos.map((x) => x.id);
-      const none = { optional: 'without it, what is said goes by what else there is', fallback: null };
-      const [kept, rec] = await Promise.all([shared ? this._ws({ type: 'functions_board/rhythm' }, none) : null,
-        shared && !light ? this._ws({ type: 'functions_board/past_events', start: from / 1000, end: now / 1000, event_types: [], automations: ids.slice(0, 500) }, none) : null]);
-      const skew = kept && kept.now ? now - kept.now * 1000 : 0, ms = (t) => t * 1000 + skew, by = (list) => { const m = new Map(); (list || []).forEach(([id, r]) => { if (!m.has(id)) m.set(id, []); m.get(id).push(r); }); return m; };
-      const starts = by(((rec && rec.starts) || []).map((s) => [s.id, { t: s.t * 1000, secs: null }]));
-      const itemOf = new Map(ids.map((id) => [String((this._hass.states[id].attributes || {}).id), id])), tr = by((traces || []).filter((t) => t && t.timestamp && itemOf.has(String(t.item_id))).map((t) => [itemOf.get(String(t.item_id)), t]));
-      const gaps = ((kept && kept.gaps) || []).map(([a, b]) => [ms(a), ms(b)]), found = [], failed = new Map(), runsOf = new Map();
-      autos.forEach(({ id, cfg }) => {
-        const st = this._hass.states[id], a = st.attributes || {}, k = (kept && kept.autos && kept.autos[id]) || {}, ent = this._entMap.get(id), made = ent && ent.created_at ? ent.created_at * 1000 : null;
-        const list = (tr.get(id) || []).map((t) => ({ start: Date.parse(t.timestamp.start), end: Date.parse(t.timestamp.finish), exec: t.script_execution, step: t.last_step, error: t.error })).sort((x, y) => y.start - x.start);
-        // (a trace has when a run ended; one a condition stopped is no run)
-        const runs = earlyRuns((k.runs || []).map(([t, s]) => ({ t: ms(t), secs: s })), starts.get(id) || [], list.filter((t) => !['failed_conditions', 'failed_single', 'failed_max_runs'].includes(t.exec)).map((t) => ({ t: t.start, secs: Number.isFinite(t.end) ? (t.end - t.start) / 1000 : null })));
-        runsOf.set(id, runs);
-        const x = { id, on: st.state === 'on', runs, going: +a.current > 0, last: a.last_triggered ? Date.parse(a.last_triggered) : null, made, edited: k.edited ? ms(k.edited) : null,
-          blind: gaps.concat((k.offs || []).map(([p, q]) => [ms(p), ms(q)])), traces: list };
-        const f = earlyOf(x, now), bad = failedSince(x);
-        if (bad) failed.set(id, bad);
-        if (f) found.push({ f, cfg: cfg ? tplSig(canon(cfg)) : '', cond: f.kind === 'blocked' && cfg ? this._earlyCond(cfg, f.step) : '' });
-      });
-      const rank = { blocked: 0, stopped: 1, slower: 2 };
-      found.sort((x, y) => rank[x.f.kind] - rank[y.f.kind] || (x.f.id < y.f.id ? -1 : 1));
-      return (this._early = { at: now, found, failed, runs: runsOf });
+    // logic: [{ id, cfg }]: the automations it is about (the integration judges every one; a condition is said from the config)
+    async _earlyRead(logic) {
+      const cfgOf = new Map(logic.filter((x) => x.id.startsWith('automation.') && this._hass.states[x.id]).map((x) => [x.id, x.cfg])), now = Date.now();
+      const got = this._storeMode === 'shared' ? await this._ws({ type: 'functions_board/early' }, { optional: 'without it nothing is said to be not as usual', fallback: null }) : null;
+      const e = earlyIn(got, now);
+      const found = e.found.filter((f) => cfgOf.has(f.id)).map((f) => ({ f, cond: f.kind === 'blocked' && cfgOf.get(f.id) ? this._earlyCond(cfgOf.get(f.id), f.step) : '' }));
+      return (this._early = { at: now, found, failed: e.failed, runs: e.runs });
     },
     // the condition that stopped it, in words ("condition/1" is its second)
     _earlyCond(cfg, step) {
@@ -56,21 +37,21 @@ export const earlyPart = {
     },
     // one run of History's, against that automation's own: { usual } or null
     _earlySlow(id, t, secs) { return this._early && this._early.runs ? slowRun(this._early.runs.get(id), t, secs) : null; },
-    _earlyIs(x) { return earlyMeant(x.f, x.cfg, this._sync.aside); },
+    // every automation's runs as the integration keeps them (Map id → [{ t, secs, how }]), once read
+    _earlyRuns() { return (this._early && this._early.runs) || null; },
+    _earlyIs(x) { return earlyMeant(x.f, this._sync.aside); },
     _earlyList(label, meant) { return ((this._early && this._early.found) || []).filter((x) => !!this._earlyIs(x) === !!meant && (!label || this._fnsOfKey(x.f.id).includes(label))); },
     // read for a function's Problems, in the background
-    // light: for the counts, as soon as a function is open (the recorder isn't asked; Problems asks it when opened)
-    _earlyPrime(light) {
-      if (this._earlyBusy || (this._early && Date.now() - this._early.at < KEEP_MS && (light || !this._early.light))) return;
+    _earlyPrime() {
+      if (this._earlyBusy || (this._early && Date.now() - this._early.at < KEEP_MS)) return;
       this._earlyBusy = true;
       const job = async () => {
         try {
           const ids = this._logicIds().filter((id) => id.startsWith('automation.'));
-          const [cfgs, traces] = await Promise.all([Promise.all(ids.map((id) => this._ha.quiet(this._liveConfig(id), 'an automation whose config can\'t be read isn\'t judged by it', null))),
-            this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'without the traces, only its rhythm is gone by', fallback: null })]);
+          const cfgs = await Promise.all(ids.map((id) => this._ha.quiet(this._liveConfig(id), 'without its config, which condition it is isn\'t said', null)));
           if (this._storeMode === 'shared' && !this._sync.aside) await this._sync.asideRead();
           const was = this._early ? this._early.found.length : 0;
-          (await this._earlyRead(ids.map((id, i) => ({ id, cfg: cfgs[i] })), traces, light)).light = !!light;
+          await this._earlyRead(ids.map((id, i) => ({ id, cfg: cfgs[i] })));
           if (was || this._early.found.length) { this._renderList(); this._renderHeader(); if (this._page) this._pageRefresh(); }
         } finally { this._earlyBusy = false; }
         this._dbgSlow();
@@ -80,7 +61,7 @@ export const earlyPart = {
     },
     async _earlySay(x, on) {
       const name = this._nameOf(x.f.id);
-      try { await this._sync.asidePut(earlyKey(x.f), on ? { level: 'meant', sig: earlySig(x.f, x.cfg) } : null); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
+      try { await this._sync.asidePut(earlyKey(x.f), on ? { level: 'meant', sig: x.f.sig } : null); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
       this._asideHeard();
       this._toast(on ? T('cfl_meant_done', { name }) : T('cfl_back_done', { name }), [{ text: T('undo'), fn: () => { this._ha.quiet(this._earlySay(x, !on), 'it says so if it can\'t', null); } }]);
     },

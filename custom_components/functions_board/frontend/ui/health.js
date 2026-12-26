@@ -131,7 +131,7 @@ export const healthPart = {
       const traces = await this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'traces that can\'t be read are said, not taken as no errors', fallback: null });
       if (!live()) return;
       const byItem = new Map(Object.keys(states).filter((k) => k.startsWith('automation.') && states[k].attributes && states[k].attributes.id).map((k) => [String(states[k].attributes.id), k]));
-      const early = await this._earlyRead(runs0, Array.isArray(traces) ? traces : null, !!o.light);
+      const early = await this._earlyRead(runs0);
       if (!live()) return;
       const runs = findRunIssues(Array.isArray(traces) ? traces : [], (i) => byItem.get(String(i)) || null);
       // (0.34.0) what can't work as written, what reads something that's gone, blueprints nothing uses

@@ -164,6 +164,8 @@ class View:
     holding: bool = False
     unavailable: int = 0
     problems: list[tuple[str, str, str]] = field(default_factory=list)
+    # (0.39.0) its automations that are not as usual (early.py), less those said to be intended
+    unusual: list[dict[str, Any]] = field(default_factory=list)
     parked: list[str] = field(default_factory=list)
     last_run: datetime | None = None
     last_run_of: str | None = None
@@ -399,6 +401,8 @@ class Hub:
         v.status = status_of(now, v.ref_on, v.holding)
         missing = getattr(self._board(), "missing", None)
         v.problems = list((missing.found if missing is not None else {}).get(label) or [])
+        watch = getattr(self._board(), "tplwatch", None)
+        v.unusual = watch.unusual(autos) if watch is not None else []
         versions = self._board().versions
         park = versions.fn_of(label).get("park") if versions is not None else None
         v.parked = sorted(e.entity_id for e in er.async_entries_for_label(reg, park)) if park else []

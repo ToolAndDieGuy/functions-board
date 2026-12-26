@@ -1,4 +1,4 @@
-import { applyChanges, btn, diffConfigs, diffSnapshots, errText, esc, followed, isChange, logCanBack, logEntries, logSides, P, T } from '../lib/index.js';
+import { applyChanges, btn, diffConfigs, diffSnapshots, errText, esc, followed, followedKept, isChange, logCanBack, logEntries, logSides, P, T } from '../lib/index.js';
 
 const KEEP = [30, 90, 365, 0];
 
@@ -84,7 +84,11 @@ export const fnlogPart = {
           html = this._verDiffHtml(Object.assign({}, d, { layoutChanged: false, checksChanged: false })) + (big.length ? `<p class="muted">${esc(T('fl_big', { list: big.join(', ') }))}</p>` : '')
             + can.map((k) => btn({ act: 'fl-back', icon: 'mdi:undo-variant', text: can.length > 1 ? T('fl_back_n', { name: this._boxName(k) }) : T('fl_back'), data: { id, key: k }, title: T('fl_back_t'), ...(can.length > 1 ? {} : { label: T('fl_back_a', { name: this._boxName(k) }) }) })).join(' ');
         }
-        const f = followed(entries, e), says = [f.runs ? P('fl_then_runs', f.runs) : T('fl_then_none'), f.failed ? P('fl_then_failed', f.failed) : '', f.stopped ? P('fl_then_stopped', f.stopped) : '', f.check ? this._flWords(f.check).main + '.' : ''].filter(Boolean).join(' ');
+        // (by the runs the integration keeps, which reach back past Home Assistant's five traces; else by this list)
+        const f = followed(entries, e), autos = this._model ? [...this._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key) : [];
+        const k = followedKept(this._earlyRuns(), autos, e.t, f.until);
+        const ran = k ? (k.runs ? (k.more ? P('fl_then_kept_more', k.runs) : P('fl_then_kept', k.runs)) : T('fl_then_kept_none')) : f.runs ? P('fl_then_runs', f.runs) : T('fl_then_none');
+        const says = [ran, (k ? k.failed : f.failed) ? P('fl_then_failed', k ? k.failed : f.failed) : '', f.stopped ? P('fl_then_stopped', f.stopped) : '', f.check ? this._flWords(f.check).main + '.' : ''].filter(Boolean).join(' ');
         html += `<p class="flthen"><b>${f.until ? T('fl_then_until') : T('fl_then')}</b> ${esc(says)}</p>`;
       } else html = '';
       if (e.kind === 'edit' && /^version_|^switch_/.test(r.kind)) html += btn({ kind: 'text', act: 'lens', icon: 'mdi:history', text: T('fl_versions'), data: { v: 'versions' } });

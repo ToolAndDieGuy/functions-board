@@ -20,3 +20,13 @@ const [was, is] = L.logSides(items);
 check('the two sides, for the difference in words', Object.keys(was.items).join() === 'automation.x,script.gone,automation.y,input_number.h' && Object.keys(is.items).join() === 'automation.x,automation.new,automation.y,input_number.h');
 const tl = (e) => L.tlFromDebug ? L.tlFromDebug([e])[0] : null, e = es[1], bad = { ...e, row: { ...e.row, failed: [{ id: 'c' }] } };
 check('in the timeline a failing check is an error, a passing one fine', !tl(e) || (tl(e).tone === 'ok' && tl(bad).tone === 'err'), [tl(e), tl(bad)]);
+
+// ---- what followed a change, by the runs the integration keeps (0.39.0)
+{
+  const r = (t, how) => ({ t, secs: 1, how: how || 'finished' }), runsOf = new Map([['automation.a', [r(10), r(20), r(30, 'error'), r(40)]], ['automation.b', [r(25)]]]);
+  const f = L.followedKept(runsOf, ['automation.a', 'automation.b', 'automation.c'], 15, null);
+  check('what followed an edit is counted from the runs kept, every automation of the function, with how many failed', f.runs === 4 && f.failed === 1 && f.more === false, f);
+  check('... only until the next change, and nothing kept of any of them is no answer', L.followedKept(runsOf, ['automation.a'], 15, 35).runs === 2 && L.followedKept(runsOf, ['automation.c'], 15, null) === null && L.followedKept(null, ['automation.a'], 15, null) === null);
+  const busy = new Map([['automation.a', Array.from({ length: L.LEDGER_RUNS }, (_, i) => r(100 + i))]]);
+  check('... one that has run more often since than is kept: at least that many, said so', L.followedKept(busy, ['automation.a'], 50, null).more === true && L.followedKept(busy, ['automation.a'], 150, null).more === false);
+}

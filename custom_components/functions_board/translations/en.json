@@ -93,6 +93,9 @@
       "problem": {
         "name": "Missing references"
       },
+      "unusual": {
+        "name": "Not as usual"
+      },
       "changed": {
         "name": "Changed since saved"
       },

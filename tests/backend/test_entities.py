@@ -29,7 +29,7 @@ from fb_home import auto_cfg, edit_auto, make_home, waiting
 ENTITIES = {
     "select.porch_version", "switch.porch_pause", "button.porch_go_back", "sensor.porch_status", "sensor.porch_last_run",
     "sensor.porch_parked", "sensor.porch_automations_on", "binary_sensor.porch_problem", "binary_sensor.porch_changed",
-    "binary_sensor.porch_running", "event.porch_changes",
+    "binary_sensor.porch_running", "binary_sensor.porch_unusual", "event.porch_changes",
 }
 BOARD = {"sensor.functions_board_functions_with_a_problem", "sensor.functions_board_parked", "sensor.functions_board_last_snapshot", "button.functions_board_take_a_snapshot"}
 
@@ -400,6 +400,25 @@ async def test_problem_parked_and_the_boards_counts(hass: HomeAssistant, tmp_pat
     assert _st(hass, "sensor.porch_parked").state == "1" and _st(hass, "sensor.porch_parked").attributes["parked"] == ["script.chime"]
     assert _st(hass, "sensor.functions_board_functions_with_a_problem").attributes["functions"] == ["Porch"]
     assert _st(hass, "sensor.functions_board_parked").state == "1"
+
+
+async def test_not_as_usual_is_an_entity_of_the_function(hass: HomeAssistant, tmp_path: Path) -> None:
+    """0.39.0: an automation that stopped running in its own rhythm turns the function's Not as usual on, with which and
+    what; said to be intended, it is off again. (When one is found is test_early.py.)"""
+    import time  # noqa: PLC0415
+
+    home = await _home(hass, tmp_path)
+    watch, eid, now, day = home.board.tplwatch, "automation.porch_on", time.time(), 86400.0
+    await _look(home)
+    assert _st(hass, "binary_sensor.porch_unusual").state == "off" and _st(hass, "binary_sensor.porch_unusual").attributes["count"] == 0
+    watch.data["autos"].setdefault(eid, {"first": now - 40 * day, "fired": None})["runs"] = [[now - 4 * day - (7 - i) * day, 2.0] for i in range(8)]
+    watch._early = None
+    await _look(home)
+    st = _st(hass, "binary_sensor.porch_unusual")
+    assert st.state == "on" and st.attributes["automations"] == [{"entity_id": eid, "what": "stopped"}] and st.attributes["device_class"] == "problem"
+    assert watch.aside.put(f"stopped|{eid}", "meant", watch.early()["found"][0]["sig"]) is None
+    await _look(home)
+    assert _st(hass, "binary_sensor.porch_unusual").state == "off"
 
 
 async def test_last_run_and_running(hass: HomeAssistant, tmp_path: Path) -> None:

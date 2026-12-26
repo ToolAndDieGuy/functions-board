@@ -16,8 +16,11 @@ test('0.39.0 Not as usual: a condition nothing gets past, one that stopped after
   const bad = await make('automation.fb_bad', 'Fails now', {}, H);
   const tr = (item, h, exec, step) => ({ domain: 'automation', item_id: item, run_id: item + h, state: 'stopped', script_execution: exec, last_step: step || 'action/0', timestamp: { start: iso(now - h * H), finish: iso(now - h * H + 1) }, ...(exec === 'error' ? { error: 'boom' } : {}) });
   fake.traces = [1, 2, 3, 4].map((h) => tr(shut, h, 'failed_conditions', 'condition/0')).concat([tr(bad, 1, 'error'), tr(bad, 3, 'error'), tr(bad, 30, 'finished')]);
-  const every = (n, last, secs) => Array.from({ length: n }, (_, i) => [now - last - (n - 1 - i) * D, secs]);
-  fake.rhythm = { since: now - 40 * D, autos: { 'automation.fb_gone': { runs: every(8, 5 * D, 1), edited: now - 4.5 * D }, 'automation.fb_slow': { runs: every(10, D, 4).concat([[now - H, 300]]) }, 'automation.fb_bad': { edited: now - 5 * H } } };
+  // what the integration says is not as usual (early.py judges it: tests/backend/test_early.py), as it answers the board
+  const gone = { kind: 'stopped', id: 'automation.fb_gone', since: now - 5 * D, every: D, long: D, edited: now - 4.5 * D, sig: String(Math.round(now - 5 * D)) };
+  fake.early = { since: now - 40 * D, failed: { 'automation.fb_bad': { edited: now - 5 * H } }, runs: {}, found: [
+    { kind: 'blocked', id: 'automation.fb_shut', since: now - 30 * D, made: null, step: 'condition/0', at: now - H, edited: null, sig: 'c1' }, gone,
+    { kind: 'slower', id: 'automation.fb_slow', t: now - H, secs: 300, usual: 4, most: 4, n: 10, going: false, edited: null, sig: 'c3' }] };
   await until(() => el(page, (b) => (['automation.fb_shut', 'automation.fb_bad'].every((k) => b._hass.states[k] && b._hass.states[k].attributes.last_triggered) ? true : null)), 5000);
   await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
   await el(page, (b) => b._hhOpen('runs'));
@@ -48,7 +51,7 @@ test('0.39.0 Not as usual: a condition nothing gets past, one that stopped after
   const kept = (fake.aside || {})['stopped|automation.fb_gone'];
   check('0.39.0 said to be meant: kept for the home, and gone from the list', !!kept && kept.level === 'meant' && !!kept.sig && (await el(page, (b) => b._$.drawer.querySelectorAll('.pearly .earlyr').length)) === 2, fake.aside);
   // it runs and stops again: another quiet, listed again
-  fake.rhythm.autos['automation.fb_gone'].runs.push([now - 4.4 * D, 1]);
+  Object.assign(gone, { since: now - 4.4 * D, sig: String(Math.round(now - 4.4 * D)) }); fake.early.found[1] = gone;
   await el(page, (b) => { b._early = null; b._openProblems(); });
   await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.pearly .earlyr').length === 3 ? true : null)), 8000).catch(() => null);
   check('0.39.0 ... until it has run and stopped again', (await el(page, (b) => b._$.drawer.querySelectorAll('.pearly .earlyr').length)) === 3);

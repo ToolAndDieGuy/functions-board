@@ -22,3 +22,15 @@ export function followed(entries, e) {
 export const logSides = (items) => [0, 1].map((i) => ({ items: Object.fromEntries(Object.entries(items || {}).filter(([, ab]) => ab && ab[i]).map(([k, ab]) => [k, ab[i]])) }));
 // which of them can be put back as they were: changed, not added or taken out, and kept by Home Assistant's editors
 export const logCanBack = (items) => Object.entries(items || {}).filter(([k, ab]) => /^(automation|script)\./.test(k) && ab && ab[0] && ab[1] && ab[0].cfg && ab[1].cfg && ab[1].id != null && !ab[1].yaml).map(([k]) => k);
+
+// (0.39.0) what followed a change, by the runs the integration keeps (tplwatch.py: each automation's last LEDGER_RUNS, with
+// how each ended), which reach further back than Home Assistant's five traces. runsOf: Map(id → [{ t, how }]) or null; ids:
+// the function's automations; from, until (null: now). → { runs, failed, more: some automation has run more often since than is
+// kept, so it is at least that many } or null when nothing is kept of any of them
+export const LEDGER_RUNS = 100;
+export function followedKept(runsOf, ids, from, until) {
+  const lists = (ids || []).map((id) => runsOf && runsOf.get(id)).filter((l) => l && l.length);
+  if (!lists.length) return null;
+  const mine = (l) => l.filter((r) => r.t > from && (until == null || r.t < until)), all = lists.flatMap(mine);
+  return { runs: all.length, failed: all.filter((r) => r.how === 'error').length, more: lists.some((l) => l.length >= LEDGER_RUNS && l[0].t > from) };
+}

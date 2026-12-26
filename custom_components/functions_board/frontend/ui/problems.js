@@ -602,7 +602,7 @@ export const problemsPart = {
           if (!(await this._clock.sleep(0))) return;
         }
         // (0.39.0) and what is not as usual, for the same counts (the configs are read by now)
-        this._earlyPrime(true);
+        this._earlyPrime();
       } catch (e) { /* the counts stay as they were */ } finally { this._probScanning = false; }
     },
     _probBadge(c) {

@@ -425,12 +425,12 @@ async def test_a_dismissal_goes_with_its_entity(hass: HomeAssistant) -> None:
 
 
 async def test_an_automations_own_rhythm(hass: HomeAssistant, freezer) -> None:
-    """0.39.0: when each automation ran and how long it took, kept to the last thirty; when it was last changed."""
+    """0.39.0: when each automation ran and how long it took, kept to the last hundred; when it was last changed."""
     from custom_components.functions_board.tplwatch import RUNS, _clean  # noqa: PLC0415
 
     await _home(hass)
     w, eid = _watch(hass), "automation.on_the_door"
-    rec = lambda: w.rhythm()["autos"][eid]  # noqa: E731
+    rec = lambda: w.data["autos"][eid]  # noqa: E731
     assert "runs" not in rec() and len(rec()["cfg"]) == 16 and "edited" not in rec()
     hass.states.async_set("input_boolean.door", "on")
     await hass.async_block_till_done()
@@ -465,3 +465,30 @@ async def test_an_automations_own_rhythm(hass: HomeAssistant, freezer) -> None:
     # read back as stored; what's damaged is left out
     back = _clean({"autos": {eid: {**w.data["autos"][eid], "runs": [[5, 1.5], ["x", 1], [6, "y"], [7]]}, "automation.b": {"first": 5, "cfg": "zz", "edited": "x"}}}, time.time())["autos"]
     assert back[eid]["runs"] == [[5.0, 1.5], [6.0, None]] and back[eid]["cfg"] == rec()["cfg"] and set(back["automation.b"]) == {"first", "fired"}
+
+
+async def test_what_is_not_as_usual_is_judged_here(hass: HomeAssistant) -> None:
+    """0.39.0: the integration says what is not as usual (early.py), whether or not a board is open; a word that it is intended
+    takes it off what a function's entity counts, until it runs and stops again."""
+    await _home(hass)
+    w, eid, now, day = _watch(hass), "automation.on_the_door", time.time(), 86400.0
+    assert w.early()["found"] == [] and w.unusual([eid]) == []
+    # it ran each day for eight days, and not for four
+    w.data["autos"][eid]["runs"] = [[now - 4 * day - (7 - i) * day, 2.0, "finished"] for i in range(8)]
+    w._early = None
+    got = w.early()
+    assert [(f["kind"], f["id"]) for f in got["found"]] == [("stopped", eid)] and got["found"][0]["sig"] == str(round(now - 4 * day))
+    assert got["runs"][eid][-1] == [now - 4 * day, 2.0, "finished"] and w.unusual([eid])[0]["kind"] == "stopped" and w.unusual(["automation.other"]) == []
+    # kept a minute: asked again at once, it is the same answer
+    assert w.early() is got
+    # said to be intended: not counted, though still found
+    assert w.aside.put(f"stopped|{eid}", "meant", got["found"][0]["sig"]) is None
+    assert w.unusual([eid]) == [] and len(w.early()["found"]) == 1
+    # another quiet is another question
+    w.data["autos"][eid]["runs"] = [[t - day / 2, s, h] for t, s, h in w.data["autos"][eid]["runs"]]
+    w._early = None
+    assert w.unusual([eid])[0]["sig"] != got["found"][0]["sig"]
+    # a stretch nobody listened in says nothing
+    w.data["gaps"] = [[now - 3 * day, now - 2 * day]]
+    w._early = None
+    assert w.early()["found"] == []
