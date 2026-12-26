@@ -30,6 +30,19 @@ jobs:
     name: Marketplace (HACS) checks
     runs-on: ubuntu-latest
     steps:
+      # (for now: the check said hacs.json is invalid on two commits that didn't change it. It says that whenever its own
+      # download of the file returns nothing, and logs no reason, so the same download is made here and what came back is shown)
+      - name: What the check's download of hacs.json gets here
+        if: always()
+        env:
+          RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref }}/hacs.json
+        run: |
+          echo "$RAW"
+          for i in 1 2 3; do
+            curl -sS -o body.txt -D headers.txt -w 'status %{http_code}, %{size_download} bytes, %{time_total} s\n' "$RAW" || true
+            grep -i -E '^(HTTP|content-type|retry-after|x-ratelimit|x-github-request-id|x-served-by|x-cache|via|date)' headers.txt || true
+            head -c 300 body.txt || true; echo
+          done
       - uses: hacs/action@main
         with:
           # no ignores: the default list requires a clean pass. The brand check finds the icon inside the
