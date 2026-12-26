@@ -122,3 +122,10 @@ Earlier ones are with the thing they are about.
   one loop of turns, the clock's (`advance`) too. An event's own handing out starts nothing any more, so `evOut` is an
   MQTT message's only. A mutant of the backend must name a test that is there (a static rule), and one `mutants.js` runs
   at a time (`tests/.results/mutants/running`).
+- **What Home Assistant says is saved isn't running yet** (0.39.0b2, a check that failed one run in twelve): its config view
+  answers once the file is written and the reload is asked for, and the automation runs as it was for a few milliseconds more.
+  `Reader.config_now` reads what runs, so a look in that moment reads the function as it was. The Hub's mark that a function
+  was switched (`_switched`) was used up by the first look after the switch, whatever that look saw; a look in that moment used
+  it up, and the next called what the switch did an edit. The mark is now the time of the switch: it is done with once a look
+  has seen the fingerprint move, or after `SWITCH_SETTLES`. **A mark that says "the next change is mine" is let go by seeing
+  that change, or by time: never by the next look at whatever there is.**

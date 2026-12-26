@@ -75,6 +75,10 @@ SIGNAL_BOARD = "functions_board_board"
 QUICK_SECONDS = 1.0
 SLOW_SECONDS = 15.0
 SOON_SECONDS = 2.0
+# (0.39.0) for this long after a switch, the function's fingerprint moving is the switch's doing, whichever look sees it. Home
+# Assistant loads a saved automation a moment after it says it is saved, so a look right after a switch can still read it as it
+# ran before: the look after that one sees it move, and it is no edit
+SWITCH_SETTLES = 10.0
 STATUSES = ["all_on", "paused", "as_saved", "partly_on", "all_off", "some_unavailable", "no_automations"]
 # what Home Assistant calls an asker with no person (an automation, a script it started, Home Assistant itself)
 NOBODY = "Home Assistant"
@@ -217,9 +221,9 @@ class Hub:
         self._slow_due = 0.0
         self._slow_running = False
         self._slow_again = False
-        # each function's fingerprint at the last slow look, and the functions switched since (not an edit)
+        # each function's fingerprint at the last slow look, and when each function was switched since (not an edit)
         self._prints: dict[str, str] = {}
-        self._switched: set[str] = set()
+        self._switched: dict[str, float] = {}
         # (0.38.0) when each function last changed (an edit, or a version made active), for Home's order by it: kept
         # with the fingerprint it had then, so what changed while Home Assistant was off counts too. {label: {print, at}}
         self._store = Kept(hass, "changed")
@@ -316,7 +320,7 @@ class Hub:
         if what == "changed":  # its own word (_note_changed): nothing to look at again
             return
         if what == "switch" and isinstance(label, str):
-            self._switched.add(label)
+            self._switched[label] = self.hass.loop.time()
             if (ctx := self.switch.own_context(label)) is not None:
                 self._ctx_for[label] = ctx
         self.soon()
@@ -495,11 +499,17 @@ class Hub:
         print_ = st["prints"]["2"]
         self._note_changed(label, print_)
         was = self._prints.get(label)
-        edited = was is not None and was != print_ and label not in self._switched
+        moved, since = was is not None and was != print_, self._switched.get(label)
+        mine = since is not None and self.hass.loop.time() - since < SWITCH_SETTLES
+        edited = moved and not mine
         if edited:
             changes.said(self.hass, label, changes.EDITED, version=(st["source"] or {}).get("name"))
         self._prints[label] = print_
-        self._switched.discard(label)
+        # (0.39.0) a switch is done with once its change was seen, or its time is up. Let go at the first look whatever
+        # that saw (before), a look that still read the function as it ran before the switch used the switch up, and the
+        # next look called what the switch did an edit
+        if moved or not mine:
+            self._switched.pop(label, None)
         # (0.39.0) and kept, with what was changed
         if (log := self._board().log) is not None:
             await log.look(label, st["now"].get("items") or {}, edited)

@@ -69,6 +69,62 @@ async def test_a_version_made_active_and_a_pause_are_in_it(hass: HomeAssistant, 
     assert (await _ask(ws, "log_change", label=label, row=made["id"]))["items"]["automation.porch_on"][0]["cfg"]["description"] == "edited"
 
 
+async def test_a_look_that_still_reads_it_as_it_ran_before_the_switch_makes_no_edit_of_the_switch(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    """Home Assistant loads a saved automation a moment after it says it is saved. A look in that moment reads the function as
+    it ran before; the look after it sees it as the switch made it, and that is the switch's doing, not an edit."""
+    home = await _home(hass, tmp_path)
+    ws, label, hub = await hass_ws_client(hass), home.label, home.board.hub
+    await _look(home)
+    v = await home.board.switch.save(label, "Good")
+    await edit_auto(home, "a1", description="edited")
+    await _look(home)
+    from homeassistant.helpers.dispatcher import async_dispatcher_connect  # noqa: PLC0415
+
+    from custom_components.functions_board import changes  # noqa: PLC0415
+
+    stale, heard = await home.board.switch.state(label), []
+    async_dispatcher_connect(hass, changes.SIGNAL_CHANGE, lambda d: heard.append(d["kind"]))
+    await hub.make_active(label, v["id"], None)
+    # the look right after: Home Assistant still runs it as it was
+    real = home.board.switch.state
+    home.board.switch.state = lambda *_a, **_k: _as(stale)
+    await _look(home)
+    home.board.switch.state = real
+    await _look(home)
+    await _look(home)
+    rows = (await _ask(ws, "log", label=label))["rows"]
+    kinds = [r["kind"] for r in rows if r["kind"] != "version_saved"]
+    assert kinds == ["edited", "version_made_active"], kinds
+    assert next(r for r in rows if r["kind"] == "version_made_active")["items"] == ["automation.porch_on"]
+    assert changes.EDITED not in heard and changes.MADE_ACTIVE in heard, heard
+    # the switch is done with once its change was seen: an edit after it is an edit
+    await edit_auto(home, "a1", description="again")
+    await _look(home)
+    assert [r["kind"] for r in (await _ask(ws, "log", label=label))["rows"] if r["kind"] != "version_saved"] == ["edited", "version_made_active", "edited"]
+
+
+async def _as(value: Any) -> Any:
+    return value
+
+
+async def test_a_switch_that_changed_nothing_is_done_with_when_its_time_is_up(hass: HomeAssistant, tmp_path: Path, hass_ws_client, freezer) -> None:
+    from custom_components.functions_board.entities import SWITCH_SETTLES  # noqa: PLC0415
+
+    home = await _home(hass, tmp_path)
+    ws, label, hub = await hass_ws_client(hass), home.label, home.board.hub
+    await _look(home)
+    v = await home.board.switch.save(label, "Good")
+    await hub.make_active(label, v["id"], None)
+    await _look(home)
+    assert label in hub._switched  # (nothing moved: it may still be on its way)
+    hub._switched[label] -= SWITCH_SETTLES + 1
+    await _look(home)
+    assert label not in hub._switched
+    await edit_auto(home, "a1", description="edited")
+    await _look(home)
+    assert [r["kind"] for r in (await _ask(ws, "log", label=label))["rows"] if r["kind"] not in ("version_saved", "version_made_active")] == ["edited"]
+
+
 async def test_checks_are_kept_when_they_say_something_new(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
     home = await _home(hass, tmp_path)
     ws, label = await hass_ws_client(hass), home.label

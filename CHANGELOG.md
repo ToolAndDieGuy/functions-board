@@ -81,6 +81,9 @@
 
 ### Fixed
 
+- **Making a version active is no longer sometimes called an edit.** Home Assistant loads a saved automation a moment after
+  it says it is saved. A look at the function in that moment still read it as it ran before, and the next look took what the
+  switch had done for an edit: a false "edited" in the function's **Changes** event and its log.
 - **An arrow that passes several columns no longer curls back on itself.** Two of its turns could be put in the wrong order.
 - **A saved check no longer passes on something that isn't there.** A check whose automation asks about something that neither
   the check nor your home has now says it can't tell, and what is missing. It could pass.

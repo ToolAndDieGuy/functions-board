@@ -14681,8 +14681,8 @@
  {
   "name": "entities: an edit said for a switch's own writes (0.38.0)",
   "file": "custom_components/functions_board/entities.py",
-  "find": "        edited = was is not None and was != print_ and label not in self._switched\n",
-  "replace": "        edited = was is not None and was != print_\n",
+  "find": "        edited = moved and not mine\n",
+  "replace": "        edited = moved\n",
   "suite": "backend",
   "expect": "test_the_version_select_makes_a_version_active"
  },
@@ -20279,5 +20279,29 @@
   "replace": "            out[\"stops\"] = {}\n",
   "suite": "e2e-contract",
   "expect": "stops by a condition are seen within the minute"
+ },
+ {
+  "name": "entities: a switch is used up by the first look, whatever it saw (0.39.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if moved or not mine:\n            self._switched.pop(label, None)\n",
+  "replace": "        self._switched.pop(label, None)\n",
+  "suite": "backend",
+  "expect": "test_a_look_that_still_reads_it_as_it_ran_before_the_switch_makes_no_edit_of_the_switch"
+ },
+ {
+  "name": "entities: a switch that changed nothing swallows edits for ever (0.39.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        mine = since is not None and self.hass.loop.time() - since < SWITCH_SETTLES\n",
+  "replace": "        mine = since is not None\n",
+  "suite": "backend",
+  "expect": "test_a_switch_that_changed_nothing_is_done_with_when_its_time_is_up"
+ },
+ {
+  "name": "entities: a switch is never done with once its change was seen (0.39.0)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if moved or not mine:\n",
+  "replace": "        if not mine:\n",
+  "suite": "backend",
+  "expect": "test_a_look_that_still_reads_it_as_it_ran_before_the_switch_makes_no_edit_of_the_switch"
  }
 ]
