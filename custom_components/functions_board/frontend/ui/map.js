@@ -1,6 +1,6 @@
-import { arrowGeo, arrowLook, backMarks, btn, countMark, cssColor, DEFS, esc, feltBy, focusSet, functionMap, keyLine, layered, mapArrows, mapEnts, markersOf, orthoSides, P, page, portMarks, PROTO, routeApply, routePack, routeRun, row, section, shapeCurved, shapeRoutes, sides, splitDots, T } from '../lib/index.js';
+import { arrowGeo, arrowLook, backMarks, btn, countMark, cssColor, DEFS, esc, feltBy, focusSet, functionMap, keyLine, layered, mapArrows, mapEnts, mapNear, markersOf, orthoSides, P, page, portMarks, PROTO, routeApply, routePack, routeRun, row, section, seg, shapeCurved, shapeRoutes, sides, splitDots, T } from '../lib/index.js';
 
-const W = 184, H = 58, PAD = 24;
+const W = 184, H = 58, PAD = 24, BIG = 12, FIT_MIN = 0.5;
 
 export const mapPart = {
     /* ======================================================================================================
@@ -21,6 +21,9 @@ export const mapPart = {
           'fm-fn': (el) => { this._fmPick('fn', el.dataset.id); },
           'fm-link': (el) => { this._fmPick('link', el.dataset.id); },
           'fm-all': () => { this._fmPick(null); },
+          // (0.39.0) the picture nearer or further, or as much as fits; and one function with only what it touches
+          'fm-zoom': (el) => { const f = this._fm; if (!f) return; f.zoom = el.dataset.v === 'fit' ? null : Math.max(0.3, Math.min(1.6, (f.zNow || 1) * (el.dataset.v === 'in' ? 1.25 : 0.8))); this._fmDraw(); },
+          'fm-near': (el) => { const f = this._fm; if (!f) return; f.near = el.dataset.v === 'near'; f.zoom = null; this._fmDraw(); },
           'fm-again': () => { this._fm = null; this._fmPage(); },
           'fm-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
           'fm-into': (el) => { this._open(el.dataset.id); },
@@ -85,13 +88,17 @@ export const mapPart = {
       return { fns, arrows: new Set(E.filter((e) => ls.has(e.link)).map((e) => e.id)), far: new Set(felt.all.filter((x) => x.steps > 1).map((x) => x.label)) };
     },
     _fmPicture(f) {
-      const m = f.m, wired = m.nodes.filter((n) => !n.lone).map((n) => n.label), lone = m.nodes.filter((n) => n.lone).map((n) => n.label);
-      if (!wired.length) return `<p class="muted fmnone">${T('fm_none')}</p>`;
+      const m = f.m, every = m.nodes.filter((n) => !n.lone).map((n) => n.label), lone = m.nodes.filter((n) => n.lone).map((n) => n.label);
+      if (!every.length) return `<p class="muted fmnone">${T('fm_none')}</p>`;
+      // (0.39.0) a big home: one function picked is shown with only what it touches (the whole is a button away): a dozen
+      // boxes can be read, fifty lines between twenty can't
+      const big = every.length > BIG, one = f.sel && f.sel.kind === 'fn' && every.includes(f.sel.id) ? f.sel.id : null, near = !!one && (f.near == null ? big : f.near);
+      const { arrows: E, fns: wired } = mapNear(mapArrows(m), every, near ? one : null);
       // left to right or top to bottom, whichever shows larger in the room there is; drawn smaller to fit, down to where the
       // names can still be read. Past that it scrolls
       const pg = this._$.page, small = !!this._compact, room = [(pg.clientWidth || 1000) * (small ? 1 : 0.6) - 60, (pg.clientHeight || 800) * (small ? 0.5 : 0.7)];
       this._drawnIn();
-      const E = mapArrows(m), ortho = PROTO().ortho, key = [small, ortho].join();
+      const ortho = PROTO().ortho, key = [small, ortho, near ? one : ''].join();
       // laid out as a board is, and the arrows' room (a run back goes outside the boxes) with it
       const lay = (down) => {
         const at = layered(wired, E, () => ({ w: W, h: H }), () => '', down), one = new Map(wired.map((k) => { const q = at.get(k); return [k, down ? { x: q.y, y: q.x, w: H, h: W } : { x: q.x, y: q.y, w: W, h: H }]; }));
@@ -105,7 +112,7 @@ export const mapPart = {
         return Object.assign(v, { down, at, geo, r, key, z: Math.min(1, room[0] / v.w, room[1] / v.h) });
       };
       if (!f.pos || f.pos.key !== key) { const a = lay(false), b = lay(true); f.pos = b.z > a.z + 0.02 ? b : a; }
-      const { down, at: pos, geo, r, x0, y0, w, h } = f.pos, z = Math.max(0.8, f.pos.z), hot = this._fmHot(f, E), picked = f.sel && f.sel.kind === 'link' ? f.sel.id : null;
+      const { down, at: pos, geo, r, x0, y0, w, h } = f.pos, z = f.zNow = f.zoom || Math.max(FIT_MIN, f.pos.z), hot = this._fmHot(f, E), picked = f.sel && f.sel.kind === 'link' ? f.sel.id : null;
       const lit = hot && hot.arrows, litOf = (e) => (lit ? lit.has(e.id) : null), tp = (x, y) => (down ? [y, x] : [x, y]), counts = [];
       const lines = geo.map((g, i) => {
         const e = g.e, hi = !!lit && lit.has(e.id), look = arrowLook(e, { hi, focus: !!lit, sel: e.link === picked, many: e.n > 1, ids: 'fbm-' });
@@ -115,7 +122,9 @@ export const mapPart = {
         + geo.map(({ e, gm }) => `<path class="hit" data-act="fm-link" data-id="${esc(e.link)}" d="${gm.d}"><title>${esc(this._fmArrowName(e))}</title></path>`).join('');
       const box = (k) => { const l = this._labelMap.get(k) || {}, n = m.nodes.find((x) => x.label === k), c = hot ? (hot.fns.has(k) ? (hot.far && hot.far.has(k) ? ' far' : ' hot') : ' dim') : ''; return `<button class="fmn${c}" data-key="n-${esc(k)}" data-act="fm-fn" data-id="${esc(k)}" aria-pressed="${!!(f.sel && f.sel.kind === 'fn' && f.sel.id === k)}" style="left:${pos.get(k).x}px;top:${pos.get(k).y}px;width:${W}px;height:${H}px"><ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}" aria-hidden="true"></ha-icon><span class="fmt"><b>${esc(this._fnName(k))}</b><small>${esc(T('fm_box', { out: n.out, into: n.into }))}</small></span>${portMarks(W, H, down)}</button>`; };
       const roles = new Set(E.map((e) => e.role)), keys = [['trigger', T('fm_key_starts')], ['call', T('fm_key_runs')], ['condition', T('fm_key_asks')]].filter(([x]) => roles.has(x));
-      return `<div class="fmscroll${down ? ' vert' : ''}" tabindex="0" role="group" aria-label="${esc(T('fm_pic_a', { n: wired.length, links: m.links.length }))}"><div class="fmfit" style="width:${Math.ceil(w * z)}px;height:${Math.ceil(h * z)}px"><div class="fmin" style="width:${w}px;height:${h}px;transform:scale(${z.toFixed(3)})"><div class="fmat" style="left:${-x0}px;top:${-y0}px">`
+      const zb = (v, icon, label) => btn({ kind: 'icon', act: 'fm-zoom', icon, label, data: { v } });
+      const bar = `<div class="fmbar" data-key="bar">${one && every.length > 3 ? seg({ act: 'fm-near', value: near ? 'near' : 'all', label: T('fm_scope_a'), options: [['near', T('fm_near')], ['all', T('fm_whole')]] }) : big ? `<span class="muted">${T('fm_big_hint')}</span>` : '<span></span>'}<span class="fmzoom">${zb('out', 'mdi:minus', T('zoom_out'))}${btn({ kind: 'text', act: 'fm-zoom', text: Math.round(z * 100) + '%', data: { v: 'fit' }, title: T('fm_fit_t'), label: T('fm_fit_t') })}${zb('in', 'mdi:plus', T('zoom_in'))}</span></div>`;
+      return bar + `<div class="fmscroll${down ? ' vert' : ''}" tabindex="0" role="group" aria-label="${esc(T('fm_pic_a', { n: wired.length, links: m.links.length }))}"><div class="fmfit" style="width:${Math.ceil(w * z)}px;height:${Math.ceil(h * z)}px"><div class="fmin" style="width:${w}px;height:${h}px;transform:scale(${z.toFixed(3)})"><div class="fmat" style="left:${-x0}px;top:${-y0}px">`
         + `<svg class="edges" aria-hidden="true">${markersOf(DEFS, 'fbm-')}${down ? `<g transform="matrix(0 1 1 0 0 0)">${lines}</g>` : lines}${counts.join('')}</svg>${wired.map(box).join('')}</div></div></div></div>`
         + `<div class="lg fmkey">${keys.map(([x, t]) => `${keyLine('role-' + x)}<span>${t}</span>`).join('')}${E.some((e) => e.n > 1) ? `<b class="fmcount" aria-hidden="true">3</b><span>${T('fm_key_many')}</span>` : ''}</div>`
         + (lone.length ? `<p class="muted fmlone">${P('fm_lone', lone.length, { list: esc(lone.map((k) => this._fnName(k)).join(', ')) })}</p>` : '');

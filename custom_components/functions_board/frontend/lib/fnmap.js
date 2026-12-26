@@ -121,3 +121,10 @@ export const mapEnts = (m) => [...new Set(m.links.flatMap((l) => l.why.flatMap((
 // on or off, what is only asked about), with how many things make it → [{ id, link, from, to, role, n }]
 const ROLE = { starts: 'trigger', runs: 'call', asks: 'condition' };
 export const mapArrows = (m) => m.links.flatMap((l) => Object.entries(ROLE).map(([how, role]) => ({ id: l.id + '|' + role, link: l.id, from: l.from, to: l.to, role, n: l.why.filter((y) => y.read.some((r) => r.how === how)).length })).filter((e) => e.n));
+
+// (0.39.0) one function with only what it touches: its arrows, and the functions at their other ends (null: all of it)
+export function mapNear(arrows, fns, one) {
+  if (!one || !fns.includes(one)) return { arrows, fns };
+  const mine = arrows.filter((e) => e.from === one || e.to === one), keep = new Set([one].concat(mine.flatMap((e) => [e.from, e.to])));
+  return { arrows: mine, fns: fns.filter((k) => keep.has(k)) };
+}

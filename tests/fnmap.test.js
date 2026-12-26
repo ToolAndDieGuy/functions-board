@@ -61,3 +61,11 @@ check('the picker offers what makes connections', L.mapEnts(m).join() === 'input
   const curls = geo.flatMap((g, i) => (g.b.x > g.a.x && r.routes[i].some((p, j, all) => j && p[0] < all[j - 1][0] - 1) ? [[g.e.id, r.routes[i]]] : []));
   check('an arrow past two rows never turns back on itself (on a board either)', curls.length === 0, curls);
 }
+
+// ---- one function with only what it touches (0.39.0): what a big home's map shows when one is picked
+{
+  const e = (f, t) => ({ id: `${f}>${t}`, from: f, to: t, role: 'trigger' }), K = ['A', 'B', 'C', 'D', 'E'], E = [e('A', 'B'), e('B', 'C'), e('C', 'D'), e('E', 'B'), e('A', 'D')];
+  const n = L.mapNear(E, K, 'B');
+  check('a function picked on a big map: its own arrows, and only the functions at their other ends', n.arrows.map((x) => x.id).join() === 'A>B,B>C,E>B' && n.fns.join() === 'A,B,C,E', n);
+  check('... none picked, or one that isn\'t on the picture: all of it', L.mapNear(E, K, null).fns.length === 5 && L.mapNear(E, K, 'Z').arrows.length === 5);
+}

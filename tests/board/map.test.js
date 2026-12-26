@@ -26,6 +26,13 @@ test('0.39.0 Map: an arrow where one function goes by what another does, and exa
   check('0.39.0 ... drawn as a board draws a trigger: its color, its dot and end', all.cls.join() === 'e role-trigger|url(#fbm-dottrig)' && all.pc && await el(page, (b) => !!b._$.page.querySelector('#fbm-trig')), all.cls);
   const li = (await text(page, '.fmside .fmlk li'))[0];
   check('0.39.0 ... said in words beside it: what, who sets it, and what it starts', /^Away ?Set by Leaving\. It starts Heat down\.$/.test(li), li);
+  // nearer, further, and back to what fits
+  const pct = () => el(page, (b) => b._$.page.querySelector('.fmzoom [data-v="fit"]').textContent.trim());
+  const z0 = await pct();
+  await fbq(page, '.page .fmzoom [data-v="in"]').click(); const z1 = await pct();
+  await fbq(page, '.page .fmzoom [data-v="out"]').click(); await fbq(page, '.page .fmzoom [data-v="out"]').click(); const z2 = await pct();
+  await fbq(page, '.page .fmzoom [data-v="fit"]').click();
+  check('0.39.0 the picture can be brought nearer or further, and back to what fits', z0 === '100%' && z1 === '125%' && z2 === '80%' && await pct() === '100%', [z0, z1, z2]);
   await fbq(page, '.page .fmn').filter({ hasText: 'Morning' }).first().click();
   const fn = { head: await text(page, '.fmside h3'), into: await text(page, '.fmside [data-key="into"]'), out: await text(page, '.fmside [data-key="out"]'), path: await el(page, () => location.pathname), dim: await el(page, (b) => b._$.page.querySelectorAll('.edges path.e.hi').length) };
   check('0.39.0 a function picked: what it goes by, what it does for others, at an address of its own', fn.head[0] === 'Morning' && /Garage → Morning/.test(fn.into[0]) && /No other function/.test(fn.out[0]) && fn.path.endsWith('/-/map/' + morning) && fn.dim === 1, fn);
