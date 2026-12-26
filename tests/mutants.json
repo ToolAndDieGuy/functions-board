@@ -19650,10 +19650,10 @@
   "expect": "a shake reads the past week from Home Assistant"
  },
  {
-  "name": "explore, real HA: a closed door can't be closed",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
-  "find": "const SBX_PAIR = { cover: ['open', 'closed'],",
-  "replace": "const SBX_PAIR = { cover: ['closed'],",
+  "name": "explore, real HA: getting past its conditions counts as only started",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "const lvl = look.ran.has(t.id) ? 2 :",
+  "replace": "const lvl = look.ran.has(t.id) ? 1 :",
   "suite": "e2e-sandbox",
   "expect": "Explore on a real Home Assistant: every piece of the garage has a way to run"
  },
