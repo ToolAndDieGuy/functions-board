@@ -1142,7 +1142,7 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .ckr .ckrule{display:flex;align-items:flex-start;gap:var(--fb-s1);margin-top:var(--fb-s1);color:var(--primary-text-color)}
 .ckr .ckrule ha-icon{--mdc-icon-size:16px;flex:none;color:var(--secondary-text-color)}
 .cknewer{display:flex;gap:var(--fb-s2);align-items:flex-start;margin-top:var(--fb-s3);padding:var(--fb-s3);border-radius:var(--fb-r2);background:color-mix(in srgb,var(--fb-amber) 14%,transparent)}.cknewer p{margin:0 0 var(--fb-s2)}.cknewer ha-icon{flex:none;color:var(--fb-amber-ink)}.cknewb{display:flex;flex-wrap:wrap;gap:var(--fb-s2)}
-.ckbad{display:block;flex-basis:100%;font-size:var(--fb-t-sm);color:var(--fb-red-ink)}.ckbad:empty{display:none}.cked input[aria-invalid="true"]{outline:2px solid var(--fb-red);outline-offset:1px}
+.ckbad{display:block;flex-basis:100%;font-size:var(--fb-t-sm);color:var(--fb-red-ink)}.ckbad:empty{display:none}.cked li.ckwrong{flex-wrap:wrap}.cked li.ckwrong>.ckbad{order:9}.cked input[aria-invalid="true"]{outline:2px solid var(--fb-red);outline-offset:1px}
 .ckrule .ckrest{display:block;font-size:var(--fb-t-sm);color:var(--secondary-text-color)}.ckrule .ckrest.idle{color:var(--fb-amber-ink)}
 .ckr.ck-ok .fbrl{color:var(--success-color,#43a047)}
 .ckr.ck-bad .fbrl,.ckr.ck-bad .ckhow{color:var(--fb-red-ink)}

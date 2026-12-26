@@ -2273,8 +2273,8 @@
  {
   "name": "sandbox: _chkStepText uses clockShort on advance durations again",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "if (s.op === 'advance') return T('chk_s_advance', { dur: esc(fmtDurLong(s.ms)) });",
-  "replace": "if (s.op === 'advance') return T('chk_s_advance', { dur: esc(new Date(s.ms).toLocaleTimeString('en-US')) });",
+  "find": "` : fmtDurLong(s.ms)) });",
+  "replace": "` : new Date(s.ms).toLocaleTimeString('en-US')) });",
   "suite": "board-shell",
   "only": "0.13.2",
   "expect": "durations render as M:SS"
@@ -8278,7 +8278,7 @@
   "replace": "      if (!items.length) this._menu(el, items);\n    },\n",
   "suite": "board-panel",
   "only": "0.37.0 The function's panel",
-  "expect": "0.37.0 a check's menu has Edit, Add a rule, Share and Delete"
+  "expect": "0.37.0 a check's menu has Edit, Add a rule, Explore from here, Share and Delete"
  },
  {
   "name": "fn panel: how a check did is an icon only (0.37.0)",
@@ -20835,5 +20835,14 @@
   "suite": "board-rules",
   "expect": "0.39.0 ... and what it tries starts from the check's own steps, not from the home as it is now",
   "only": "Explore from a saved"
+ },
+ {
+  "name": "numbers, board: a wait of half a second is called a second",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "esc(s.ms % 1000 ? `${s.ms / 1000} ${T('chk_e_s')}` : fmtDurLong(s.ms))",
+  "replace": "esc(fmtDurLong(s.ms))",
+  "suite": "board-rules",
+  "expect": "and said as it is in the step's words",
+  "only": "A number in a check"
  }
 ]

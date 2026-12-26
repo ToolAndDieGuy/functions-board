@@ -406,7 +406,7 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   check('0.37.0 a check that fails is counted on the Problems tab', /problems\(1\)/.test(t2b.tabs), t2b);
   await fbq(page, '.drawer .fchk [data-act="chk-more"][data-id="fpbad"]').click();
   const menu = await el(page, (b) => [...b._$.board.querySelectorAll('.menu [data-act]')].map((x) => x.dataset.act).join());
-  check('0.37.0 a check\'s menu has Edit, Add a rule, Share and Delete', menu === 'chk-edit,chk-rule,chk-export,chk-del', menu);
+  check('0.37.0 a check\'s menu has Edit, Add a rule, Explore from here, Share and Delete', menu === 'chk-edit,chk-rule,chk-explore-from,chk-export,chk-del', menu);
   await fbq(page, '.menu [data-act="chk-del"]').click();
   const c2 = (await until(async () => { const r = await rows(); return r.length === 1 ? r : null; }, 5000)) || (await rows());
   const t3 = (await until(async () => { const v = await at(); return /checks\*\(1\)$/.test(v.tabs) && !/problems\(/.test(v.tabs) ? v : null; }, 8000)) || (await at());

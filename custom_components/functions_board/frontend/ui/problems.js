@@ -113,7 +113,8 @@ export const problemsPart = {
       if (s.op === 'event') return T('chk_s_event', { type: esc(s.type) });
       if (s.op === 'mqtt') return T('chk_s_mqtt', { topic: esc(s.topic), payload: esc(shorten(s.payload, 40)) });
       if (s.op === 'run') return T('chk_s_run', { name: nm(s.id) });
-      if (s.op === 'advance') return T('chk_s_advance', { dur: esc(fmtDurLong(s.ms)) });
+      // (a part of a second is said as it is: as a clock time, half a second read "+0:01")
+      if (s.op === 'advance') return T('chk_s_advance', { dur: esc(s.ms % 1000 ? `${s.ms / 1000} ${T('chk_e_s')}` : fmtDurLong(s.ms)) });
       return T('chk_s_next');
     },
     // what the run in the sandbox suggests checking: states that changed, and how each automation and script ended
@@ -308,6 +309,8 @@ export const problemsPart = {
         const b = d.bad.get(d.c.steps[+inp.dataset.ckst]), say = inp.parentNode.querySelector('.ckbad'), text = b ? this._numBadText(b.ms.why, 'wait') : '';
         mark(inp, !!b);
         if (say && say.textContent !== text) say.textContent = text;
+        // (its reason goes under the step, on a line of its own: beside the field it squeezed the row on a phone)
+        inp.parentNode.classList.toggle('ckwrong', !!b);
       });
     },
     _checkEditDraw() {
@@ -320,7 +323,7 @@ export const problemsPart = {
         : s.op === 'advance' ? `<input data-ckst="${i}" type="number" min="0" step="any" inputmode="decimal" aria-label="${esc(T('chk_e_seconds'))}" value="${esc(d.bad.has(s) ? d.bad.get(s).ms.raw : (s.ms || 0) / 1000)}"${d.bad.has(s) ? ' aria-invalid="true"' : ''}><span class="muted">${T('chk_e_s')}</span><span class="ckbad" role="alert">${d.bad.has(s) ? esc(this._numBadText(d.bad.get(s).ms.why, 'wait')) : ''}</span>`
           : s.op === 'event' ? `<input data-ckst="${i}" aria-label="${esc(T('sbx_event_type'))}" value="${esc(s.type || '')}">` : '');
       const off = (x) => (x ? ' disabled' : '');
-      const steps = c.steps.map((s, i) => `<li class="ckeo" data-key="st${i}"><span class="cket">${this._chkStepText(s)}</span>${stepField(i, s)}`
+      const steps = c.steps.map((s, i) => `<li class="ckeo${d.bad.has(s) ? ' ckwrong' : ''}" data-key="st${i}"><span class="cket">${this._chkStepText(s)}</span>${stepField(i, s)}`
         + `<button class="ib" data-act="chk-st-up" data-i="${i}" title="${esc(T('chk_e_up'))}"${off(i === 0)}><ha-icon icon="mdi:arrow-up"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-down" data-i="${i}" title="${esc(T('chk_e_down'))}"${off(i === c.steps.length - 1)}><ha-icon icon="mdi:arrow-down"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-del" data-i="${i}" title="${esc(T('chk_e_drop_step'))}"${off(c.steps.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`).join('');
@@ -395,7 +398,7 @@ export const problemsPart = {
       }
       // (0.39.0b3) saved elsewhere since it was opened: not saved over, and what is written here is kept
       const newer = this._checkEditNewer(d);
-      if (newer) { d.newer = newer; this._checkEditDraw(); const b = m.querySelector('[data-act="chk-edit-theirs"]'); if (b) b.focus(); return; }
+      if (newer) { d.newer = newer; this._checkEditDraw(); const b = m.querySelector('[data-act="chk-edit-theirs"]'), n = m.querySelector('.cknewer'); if (b) b.focus(); if (n) n.scrollIntoView({ block: 'nearest' }); return; }
       if (d.fn) {
         const label = this._data.ui.current, rules = d.c.expect.map(cleanRule).filter(Boolean), seen = new Set();
         this._setFnRules(label, rules.filter((x) => { const k = canon(x); if (seen.has(k)) return false; seen.add(k); return true; }));

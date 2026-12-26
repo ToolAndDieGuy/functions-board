@@ -153,4 +153,4 @@ class Driver {
 // what load.js waits for: a piece of the open function drawn, Edit open, the list of what a scan of the home found
 const LOOKS = { piece: '.nodes .node', edit: '.drawer input[type="time"]', scanned: '[data-act="mgr-rescan"]:not([disabled])' };
 
-module.exports = { LOOKS, WORDS, LABELS, NEW_READS, ruleAsStored, Driver };
+module.exports = { LOOKS, WORDS, FINER, LABELS, NEW_READS, ruleAsStored, Driver };

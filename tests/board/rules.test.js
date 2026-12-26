@@ -208,7 +208,9 @@ test('0.39.0 A number in a check\'s editor that can\'t be taken is said where it
   const type = async (sel, v) => { const f = fbq(page, `.modal ${sel}`); await f.fill(v); await f.dispatchEvent('change'); };
   await fbq(page, '.drawer .ckr [data-act="chk-more"]').first().click(); await fbq(page, '.menu [data-act="chk-edit"]').click(); await fbq(page, '.modal [data-act="chk-edit-go"]').waitFor();
   const f0 = await form();
+  const waitSaid = await el(page, (b) => [...b._$.modal.querySelectorAll('.cksteps .cket')].map((x) => x.textContent.trim())[1]);
   check('0.39.0 a wait of half a second is shown as it is (0.5), not rounded to 1 s and saved as that', f0.wait === '0.5' && f0.secs === '10' && f0.unit === '60' && f0.n === '1' && !f0.bad.length, f0);
+  check('0.39.0 ... and said as it is in the step\'s words', waitSaid === 'Clock +0.5 s', waitSaid);
   const twins = await el(page, (b) => [...b._$.modal.querySelectorAll('.ckrl [data-f="id"] option')].map((o) => o.textContent).filter((t) => /Bed Light/.test(t)));
   check('0.39.0 two things of one name are told apart in a rule\'s list by their entity ids', twins.includes(`Bed Light (${LAMP})`) && twins.includes('Bed Light (light.fb_twin)') && !twins.includes('Bed Light'), twins);
 
