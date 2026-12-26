@@ -87,6 +87,12 @@
       },
       "last_snapshot": {
         "name": "Last snapshot"
+      },
+      "runs_today": {
+        "name": "Runs today"
+      },
+      "failed_today": {
+        "name": "Failed runs today"
       }
     },
     "binary_sensor": {

@@ -35,7 +35,12 @@ templates to look at, what reads something that's gone, helpers and blueprints n
 ## Functions
 
 A card for each function: its name and icon, what's in it, when it last ran, how its saved checks did in the last
-**Check every function**, and at most one tag:
+**Check every function**, and at most one tag. Between them are **the past two weeks as small bars**, a bar a day for how
+often its automations ran, the part that failed marked in red, with an arrow when it ran clearly more or less in the second
+week than in the first. Point at the bars for the numbers; a screen reader reads them. The bars appear once the integration
+has kept a day of its own (it starts keeping them when 0.39.0 is installed).
+
+The tags:
 
 - **N problems** (red): something it uses is broken or gone. See [Problems](problems.md). While Home Assistant is
   still starting, nothing is counted (integrations being set up have no entities or actions yet); the count comes as

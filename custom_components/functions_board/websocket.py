@@ -83,6 +83,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_aside,
         ws_past_events,
         ws_early,
+        ws_activity,
         ws_log,
         ws_log_change,
         ws_log_checks,
@@ -1011,6 +1012,15 @@ def ws_early(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     """What is not as usual about each automation, and the runs it is judged by (tplwatch.py, early.py)."""
     watch = _board(hass).tplwatch
     connection.send_result(msg["id"], watch.early() if watch else {"now": time.time(), "since": time.time(), "found": [], "failed": {}, "runs": {}})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/activity", vol.Optional("ids"): vol.All([cv.entity_id], vol.Length(max=2000))})
+@websocket_api.require_admin
+@callback
+def ws_activity(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Each automation's days: how often it ran, failed and was stopped by a condition, and for how long it ran (days.py)."""
+    watch = _board(hass).tplwatch
+    connection.send_result(msg["id"], watch.activity(msg.get("ids")) if watch else {"now": time.time(), "today": "", "since": time.time(), "days": {}})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/aside"})

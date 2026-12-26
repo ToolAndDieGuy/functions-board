@@ -290,7 +290,9 @@ export const homePart = {
       const last = (c) => (v.sort === 'changed' ? (c.changed ? T('home_changed', { t: ago(new Date(c.changed).toISOString()) }) : '') : v.sort === 'prob' && c.probs && c.probs.w ? P('home_worth', c.probs.w)
         : !c.checks ? T('home_no_checks') : c.checkRan && !c.checkBad ? P('home_checks_ok', c.checks) : P('home_checks', c.checks));
       const card = (c) => html`<button class="hcard" data-fn="${c.label}"><span class="hch"><ha-icon icon="${c.icon}" style="color:${raw(cssColor(c.color))}"></ha-icon><span class="hcn">${c.name}</span>${raw(this._homeTagHtml(c))}</span>`
-        + html`<span class="hcw">${[(v.sort === 'area' ? c.areas.slice(1) : c.areas).join(', '), c.what || T('home_empty_fn')].filter(Boolean).join(' · ')}</span><span class="hcf"><span>${c.ran == null ? T('home_never') : T('home_ran', { t: ago(new Date(c.ran).toISOString()) })}</span><span>${last(c)}</span></span></button>`;
+        + html`<span class="hcw">${[(v.sort === 'area' ? c.areas.slice(1) : c.areas).join(', '), c.what || T('home_empty_fn')].filter(Boolean).join(' · ')}</span><span class="hcf"><span>${c.ran == null ? T('home_never') : T('home_ran', { t: ago(new Date(c.ran).toISOString()) })}</span>${raw(this._actSpark(c.label))}<span>${last(c)}</span></span></button>`;
+      // (0.39.0) what each function did in the past two weeks, read once the page shows
+      this._actPrime(() => { if (this._page && this._page.page === 'home') this._pageRefresh(); });
       // a look at the whole home for the card above, a moment after Home shows (once; kept ten minutes)
       if (!this._hhSummary()) this._clock.once('hh-prime', 3000, () => { if (this._page && this._page.page === 'home') this._hhPrime(); });
       // what no function has yet, a moment after that (and again when what it was made from has changed)

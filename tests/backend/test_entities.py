@@ -29,7 +29,7 @@ from fb_home import auto_cfg, edit_auto, make_home, waiting
 ENTITIES = {
     "select.porch_version", "switch.porch_pause", "button.porch_go_back", "sensor.porch_status", "sensor.porch_last_run",
     "sensor.porch_parked", "sensor.porch_automations_on", "binary_sensor.porch_problem", "binary_sensor.porch_changed",
-    "binary_sensor.porch_running", "binary_sensor.porch_unusual", "event.porch_changes",
+    "binary_sensor.porch_running", "binary_sensor.porch_unusual", "event.porch_changes", "sensor.porch_runs_today", "sensor.porch_failed_today",
 }
 BOARD = {"sensor.functions_board_functions_with_a_problem", "sensor.functions_board_parked", "sensor.functions_board_last_snapshot", "button.functions_board_take_a_snapshot"}
 
@@ -419,6 +419,25 @@ async def test_not_as_usual_is_an_entity_of_the_function(hass: HomeAssistant, tm
     assert watch.aside.put(f"stopped|{eid}", "meant", watch.early()["found"][0]["sig"]) is None
     await _look(home)
     assert _st(hass, "binary_sensor.porch_unusual").state == "off"
+
+
+async def test_what_it_did_today_is_two_sensors_of_the_function(hass: HomeAssistant, tmp_path: Path) -> None:
+    """0.39.0: how often a function's automations ran today, and how many of those runs failed: counts that start again each
+    day, which is what Home Assistant's long-term statistics take a total from."""
+    from custom_components.functions_board import days  # noqa: PLC0415
+
+    home = await _home(hass, tmp_path)
+    watch, eid = home.board.tplwatch, "automation.porch_on"
+    await _look(home)
+    assert _st(hass, "sensor.porch_runs_today").state == "0" and _st(hass, "sensor.porch_failed_today").state == "0"
+    assert _st(hass, "sensor.porch_runs_today").attributes["state_class"] == "total_increasing" and _st(hass, "sensor.porch_failed_today").attributes["state_class"] == "total_increasing"
+    rec = watch.data["autos"].setdefault(eid, {"first": 1.0, "fired": None})
+    days.add(rec.setdefault("days", {}), watch._day(__import__("time").time()), ran=4, failed=1, secs=12.5, stopped=3)
+    days.add(rec["days"], "2020-01-01", ran=50, failed=9)
+    await _look(home)
+    st = _st(hass, "sensor.porch_runs_today")
+    assert st.state == "4" and st.attributes["failed"] == 1 and st.attributes["stopped_by_a_condition_at_least"] == 3 and st.attributes["seconds_running"] == 12.5
+    assert _st(hass, "sensor.porch_failed_today").state == "1"
 
 
 async def test_last_run_and_running(hass: HomeAssistant, tmp_path: Path) -> None:

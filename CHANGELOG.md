@@ -24,6 +24,11 @@
 - **Keep what Explore finds.** Each scenario can be kept as a saved check, or all of them at once: a function with no checks
   gets a set that every later change is tried on. It also offers rules the function seems to keep, to add one by one or all
   at once. The Checks tab offers this when it is empty.
+- **How often each function runs.** The integration keeps a row a day for each automation: how often it ran, how many runs
+  failed, how long they took, and how often a condition stopped it. Each function's card on Home shows the past two weeks as
+  small bars, and Home health's Runs says it for the whole home. Each function also has two new sensors, **Runs today** and
+  **Failed runs today**, which Home Assistant keeps long-term statistics for: chart them, or let an automation of yours watch
+  for a failed run.
 - **Shake it.** Explore can take everything a function reads that changed in the past week and play the states each was in, in
   every combination (or, when there are too many, every pair and more at random), in more than one order and with different
   waits. It says how they ended, what the order decided, and what made no difference.

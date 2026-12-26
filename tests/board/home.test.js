@@ -424,3 +424,29 @@ test('0.38.0 a function\'s areas: given in Edit, sorted by on Home, and nothing 
 });
 
 test.afterAll(() => done());
+
+// 0.39.0: what each function's automations did in the past two weeks, from the rows the integration keeps a day (days.py)
+test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars and in words, and Home health says it for the whole home', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const today = new Date().toISOString().slice(0, 10), day = (n) => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10);
+  // the garage ran more this week than last, with one run failed and a condition stopping it; the furnace filter ran once
+  fake.activity = { today, days: {
+    'automation.garage_start_open_timer': Object.fromEntries([[day(0), [6, 1, 12, 0, 0]], [day(1), [5, 0, 9, 0, 0]], [day(2), [4, 0, 8, 0, 0]], [day(9), [1, 0, 2, 0, 0]], [day(12), [1, 0, 2, 0, 0]], [day(40), [9, 0, 2, 0, 0]]]),
+    'automation.garage_left_open': { [day(1)]: [1, 0, 3, 4, 1] },
+    'automation.furnace_filter_due_alert': { [day(3)]: [1, 0, 1, 0, 0], [day(30)]: [1, 0, 1, 0, 0] },
+  } };
+  await page.goto('http://fake.ha/functions');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  const sp = await until(() => el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"] .actsp`); return c ? { words: c.getAttribute('aria-label'), bars: c.querySelectorAll('rect.ab').length, failed: c.querySelectorAll('rect.af').length, none: c.querySelectorAll('rect.a0').length, up: !!c.querySelector('.at-up') } : null; }, garage), 15000).catch(() => null);
+  check('0.39.0 a card says how often its function ran in two weeks, how many runs failed, and that a condition stopped it', !!sp && sp.words === 'Ran 18 times in the past 14 days. 1 run failed. A condition stopped it 4 times, likely more.', sp);
+  check('0.39.0 ... as a bar a day: a day with runs is a bar, the failed part marked in it, a day with none a baseline; and more lately is said', !!sp && sp.bars === 5 && sp.failed === 1 && sp.none === 9 && sp.up === true, sp);
+  const others = await el(page, (b) => [...b._$.page.querySelectorAll('.hcard')].map((c) => [c.querySelector('.hcn').textContent, c.querySelector('.actsp') ? c.querySelector('.actsp').getAttribute('aria-label') : null]));
+  check('0.39.0 ... one that ran once says so; one nothing was kept of shows no bars at all', others.some(([n, w]) => /furnace/i.test(n) && w === 'Ran once in the past 14 days.') && others.some(([n, w]) => /morning/i.test(n) && w === null), others);
+  // the whole home, in Home health's Runs
+  await el(page, (b) => b._hhOpen('runs'));
+  const hh = await until(() => el(page, (b) => { const x = b._$.page.querySelector('.hhdlg .hhact'); return x ? x.textContent.replace(/\s+/g, ' ').trim() : null; }), 20000).catch(() => null);
+  check('0.39.0 Home health\'s Runs says it for every automation together, and in which functions runs failed', hh === 'Ran 19 times in the past 14 days. 1 run failed. A condition stopped it 4 times, likely more. Failed in: Garage (1).', hh);
+  check('0.39.0 Home\'s trend: no errors', page.logs.length === 0, page.logs);
+  done();
+});

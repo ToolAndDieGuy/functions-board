@@ -1,4 +1,4 @@
-import { btn, condText, earlyIn, earlyKey, earlyMeant, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, T } from '../lib/index.js';
+import { activityBars, activityOf, activityTrend, btn, condText, earlyIn, earlyKey, earlyMeant, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, T } from '../lib/index.js';
 
 const KEEP_MS = 600000;
 
@@ -15,7 +15,7 @@ export const earlyPart = {
     plug() {
       const of = (el) => ((this._early && this._early.found) || []).find((x) => earlyKey(x.f) === el.dataset.k);
       return {
-        state: () => { this._early = null; this._earlyBusy = false; },
+        state: () => { this._early = null; this._earlyBusy = false; this._act = null; this._actBusy = false; },
         actions: {
           'early-meant': (el) => { const x = of(el); if (x) this._ha.quiet(this._earlySay(x, true), 'it says so if it can\'t', null); },
           'early-back': (el) => { const x = of(el); if (x) this._ha.quiet(this._earlySay(x, false), 'it says so if it can\'t', null); },
@@ -109,6 +109,39 @@ export const earlyPart = {
       const kept = meant.length ? fold({ key: 'early-meant', title: P('cfl_meant_n', meant.length), body: meant.map((x) => this._earlyRow(x, !label, true)).join('') }) : '';
       if (label) return `<div class="pquiet pearly"><div class="pqhead"><b><ha-icon icon="mdi:pulse"></ha-icon>${T('early_title')}</b></div>${rows}${days}${kept}</div>`;
       return `<div class="pearly" data-key="early"><h5>${T('early_title')}</h5>${rows}${days}${kept}</div>`;
+    },
+    /* ---------- (0.39.0) what automations did, day by day (the integration keeps a row a day for each: days.py) */
+    // read in the background for whoever shows it; then: what to draw again
+    _actPrime(then) {
+      if (this._storeMode !== 'shared' || this._actBusy || (this._act && Date.now() - this._act.at < KEEP_MS)) return;
+      this._actBusy = true;
+      const job = async () => {
+        try {
+          const got = await this._ws({ type: 'functions_board/activity' }, { optional: 'without it no trend is drawn', fallback: null });
+          this._act = { at: Date.now(), days: got && got.days ? got.days : null, today: got ? got.today : '' };
+          if (this._act.days && then) then();
+        } finally { this._actBusy = false; }
+      };
+      this._ha.quiet(job(), 'whatever is not read leaves the trend out', null);
+    },
+    // a function's automations over the n days ending today (null: not read, or the integration is older)
+    _actOf(label, n = 14) {
+      if (!this._act || !this._act.days) return null;
+      const ids = label ? this._ents.filter((e) => (e.labels || []).includes(label) && e.entity_id.startsWith('automation.')).map((e) => e.entity_id) : Object.keys(this._act.days);
+      return activityOf(this._act.days, ids, this._act.today, n);
+    },
+    // the days as small bars, with what they say in words for whoever can't see them. Nothing when nothing was kept yet
+    _actWords(a) {
+      const days = a.rows.length, head = a.ran ? P('act_ran', a.ran, { d: days }) : T('act_none', { d: days });
+      return [head, a.failed ? P('act_failed', a.failed) : '', a.stopped ? (a.more ? P('act_stopped_more', a.stopped) : P('act_stopped', a.stopped)) : ''].filter(Boolean).join(' ');
+    },
+    _actSpark(label, n = 14, w = 84, h = 18) {
+      const a = this._actOf(label, n);
+      if (!a || !a.since) return '';
+      const bars = activityBars(a.rows, w, h), trend = activityTrend(a);
+      return `<span class="actsp" role="img" aria-label="${esc(this._actWords(a))}" title="${esc(this._actWords(a))}"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">`
+        + bars.map((b) => (b.h ? `<rect class="ab" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"></rect>${b.failed ? `<rect class="af" x="${b.x}" y="${h - b.failed}" width="${b.w}" height="${b.failed}"></rect>` : ''}` : `<rect class="a0" x="${b.x}" y="${h - 1}" width="${b.w}" height="1"></rect>`)).join('')
+        + `</svg>${trend && trend !== 'same' ? `<ha-icon class="at-${trend}" icon="${trend === 'up' ? 'mdi:trending-up' : 'mdi:trending-down'}" aria-hidden="true"></ha-icon>` : ''}</span>`;
     },
     // since when an automation's runs have been failing, when that is since it was changed ('' when it isn't)
     _earlyFailed(id) { const x = this._early && this._early.failed.get(id); return x ? T('early_failed', { t: this._earlyWhen(x.edited) }) : ''; },

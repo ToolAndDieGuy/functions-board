@@ -552,6 +552,8 @@ class FakeHA {
       }
       // (0.39.0) what is not as usual, as the integration judges it (early.py): a test sets fake.early ({ found, failed, runs },
       // times in seconds)
+      // (0.39.0) each automation's days (days.py): a test sets fake.activity ({ today, days: { id: { date: [ran, failed, secs, stopped, more] } } })
+      case 'functions_board/activity': this._admin(); return clone(Object.assign({ now: Date.now() / 1000, today: new Date().toISOString().slice(0, 10), since: Date.now() / 1000, days: {} }, this.activity || {}));
       case 'functions_board/early': this._admin(); return clone(Object.assign({ now: Date.now() / 1000, since: Date.now() / 1000, found: [], failed: {}, runs: {} }, this.early || {}));
       // (0.39.0) what was changed about a function and what its checks said (fnlog.py): a test sets fake.fnlog ({ label: [rows] },
       // times in seconds) and fake.logChanges ({ row id: { entity: [before, after] } })

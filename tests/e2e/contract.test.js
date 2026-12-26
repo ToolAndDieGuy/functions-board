@@ -233,6 +233,9 @@ test('the fake answers like the real Home Assistant', async () => {
     let runs = [];
     for (let i = 0; i < 180 && !(runs.length && runs[runs.length - 1].length === 3); i++) { await new Promise((r) => setTimeout(r, 500)); runs = ((await ha.ws({ type: 'functions_board/early' })).runs || {})[CA] || []; }
     check('contract: a run on Home Assistant is among what the integration keeps, with how long it took and how it ended', runs.length >= 1 && runs[runs.length - 1][1] != null && runs[runs.length - 1][2] === 'finished', runs);
+    // (0.39.0) and in its day's row: how often it ran today, in the home's own date
+    const [af, ar] = await both({ type: 'functions_board/activity' }), row = ((ar.days || {})[CA] || {})[ar.today] || [];
+    check('contract: functions_board/activity answers in the same parts, and that run is in its day\'s row', Object.keys(af).sort().join() === Object.keys(ar).sort().join() && /^\d{4}-\d{2}-\d{2}$/.test(ar.today) && row.length === 5 && row[0] >= 1 && row[1] === 0, { fake: af, real: ar });
   }
   check('contract: an automation saved and read back: the same config', JSON.stringify(rf) === JSON.stringify(rr), { fake: rf, real: rr });
   const ef = [...fake.states.keys()].find((k) => fake.states.get(k).attributes.id === 'fbcontract1'), er = (await ha.rest('GET', 'states')).find((s) => s.attributes.id === 'fbcontract1');

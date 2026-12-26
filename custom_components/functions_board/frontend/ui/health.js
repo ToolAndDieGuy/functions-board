@@ -635,10 +635,19 @@ export const healthPart = {
       return section({ key: 'cfg', title: this._hhHead(T('hh_cfg_title'), n), body: `<p class="vnote">${T('hh_cfg_note')}</p>` + (n ? rows.join('') : this._hhNone(T('hh_cfg_none'))) });
     },
     // ---- runs
+    // (0.39.0) what the whole home's automations did in the past two weeks (the integration's days: days.py), and the
+    // functions in which runs failed
+    _hhActHtml() {
+      this._actPrime(() => { if (this._page && this._page.page === 'health') this._hhDraw(); });
+      const a = this._actOf(null);
+      if (!a || !a.since) return '';
+      const bad = this._data.functions.map((l) => ({ l, a: this._actOf(l) })).filter((x) => x.a && x.a.failed).sort((x, y) => y.a.failed - x.a.failed).slice(0, 3);
+      return `<div class="hhact" data-key="act">${this._actSpark(null, 14, 168, 24)}<span class="hhactw">${esc(this._actWords(a))}${bad.length ? ` <span class="muted">${esc(T('act_failed_in', { list: bad.map((x) => `${this._fnName(x.l)} (${x.a.failed})`).join(', ') }))}</span>` : ''}</span></div>`;
+    },
     _hhRunsSec() {
       const list = this._hh.res.runs, nm = (k) => esc(this._nameOf(k));
       const early = this._earlyHtml(), nE = this._earlyList().length;
-      const body = `<p class="vnote">${T('hh_runs_note')}</p>${early}` + (list.length ? list.map((x) => {
+      const body = `<p class="vnote">${T('hh_runs_note')}</p>${this._hhActHtml()}${early}` + (list.length ? list.map((x) => {
         const text = x.kind === 'error' ? T('hh_runs_error', { name: nm(x.id), msg: esc(x.msg || T('hh_runs_no_msg')) })
           : x.kind === 'skipped' ? T('hh_runs_skipped', { name: nm(x.id), n: x.n, of: x.of }) : T('hh_runs_busy', { name: nm(x.id), n: x.n, secs: x.secs });
         return row({

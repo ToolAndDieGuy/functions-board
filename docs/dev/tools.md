@@ -109,6 +109,14 @@ them.
 - **How functions depend on each other** (0.39.0, `lib/fnmap.js`, `ui/map.js`, the page `/-/map`): `functionMap` on the same reading of
   the home as Home health (`_usesRead`): what an automation changes, what follows that by itself (a helper's sources, a group), and
   what goes by it. `feltBy` walks it automation by automation. The picture is `layered`, both ways round, whichever shows larger.
+- **What automations did, day by day** (0.39.0): `days.py` (pure) is a row a day for each automation, `[ran, failed, secs,
+  stopped, more]`, fed by the one listener in `tplwatch.py`: a run as it begins and ends, and the stops by a condition from the
+  traces whenever those are read (at a run, in `early()`, and each hour for every automation). Nothing tells of a stop when it
+  happens and Home Assistant keeps five traces, so `stopped` is "at least", and `more` says when every trace was one.
+  `today(autos)` is what a function's **Runs today** and **Failed runs today** show (`sensor.py`: `total_increasing`, so Home
+  Assistant's statistics do the history); `activity()` answers `functions_board/activity`. In the page `lib/activity.js` adds
+  rows up (`activityOf`, `activityTrend`, `activityBars`) and part `early` reads and draws them (`_actPrime`, `_actOf`,
+  `_actSpark`). **A new number about runs is a column of that row**, not a new record.
 - **Trouble seen early** (0.39.0): judged in the integration (`early.py`, pure: `early_of`, `failed_since`, `merge_runs`), so it is
   known with no board open. `tplwatch.py` is the ledger it goes by: each automation's last 100 runs (when, how long, and how each
   ended, read from its trace when the run ends), the configuration's fingerprint and when it was last another; `early()` adds

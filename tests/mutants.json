@@ -16192,8 +16192,8 @@
  {
   "name": "rc13 a sleep is no gap (0.38.0rc13)",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "    def _beat_on(self, *_: Any) -> None:\n        self._beat(gap=True)",
-  "replace": "    def _beat_on(self, *_: Any) -> None:\n        self._beat()",
+  "find": "            self._count_stops(eid, rec)\n        self._beat(gap=True)",
+  "replace": "            self._count_stops(eid, rec)\n        self._beat()",
   "suite": "backend",
   "expect": "test_a_computer_asleep_listened_to_nothing"
  },
@@ -19664,5 +19664,209 @@
   "replace": "if (false) { a = A.sc; b = B.sc; ids = ids.filter((x) => x !== id); }",
   "suite": "explore",
   "expect": "the same things set ending two ways is one finding, cut to what decides it"
+ },
+ {
+  "name": "days: a day's runs aren't added up",
+  "file": "custom_components/functions_board/days.py",
+  "find": "    row[0] += ran\n",
+  "replace": "    row[0] = ran\n",
+  "suite": "backend",
+  "expect": "test_a_day_adds_up_and_old_days_fall_away"
+ },
+ {
+  "name": "days: old days are kept for ever",
+  "file": "custom_components/functions_board/days.py",
+  "find": "    if len(days) > KEEP_DAYS:\n        for old in sorted(days)[:-KEEP_DAYS]:\n            del days[old]\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_day_adds_up_and_old_days_fall_away"
+ },
+ {
+  "name": "days: a function is its first automation",
+  "file": "custom_components/functions_board/days.py",
+  "find": "            out[\"ran\"] += row[0]\n",
+  "replace": "            out[\"ran\"] = out[\"ran\"] or row[0]\n",
+  "suite": "backend",
+  "expect": "test_several_automations_are_one_function"
+ },
+ {
+  "name": "days: a stop counted before is counted again",
+  "file": "custom_components/functions_board/days.py",
+  "find": "and (seen is None or t[\"start\"] > seen)]",
+  "replace": "]",
+  "suite": "backend",
+  "expect": "test_which_stops_are_new"
+ },
+ {
+  "name": "days: a run that went through counts as stopped",
+  "file": "custom_components/functions_board/days.py",
+  "find": "if t.get(\"exec\") == \"failed_conditions\" and",
+  "replace": "if t.get(\"exec\") and",
+  "suite": "backend",
+  "expect": "test_which_stops_are_new"
+ },
+ {
+  "name": "days: a damaged row is read back",
+  "file": "custom_components/functions_board/days.py",
+  "find": "isinstance(row, list | tuple) and len(row) == 5):",
+  "replace": "isinstance(row, list | tuple)):",
+  "suite": "backend",
+  "expect": "test_read_back_as_stored"
+ },
+ {
+  "name": "days: a run that began isn't put in its day",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "            days_of.add(kept[eid].setdefault(\"days\", {}), self._day(now), ran=1)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_each_automations_days"
+ },
+ {
+  "name": "days: a run that failed isn't counted as failed",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "secs=going[0][1], failed=1 if how == \"error\" else 0)",
+  "replace": "secs=going[0][1], failed=0)",
+  "suite": "backend",
+  "expect": "test_each_automations_days"
+ },
+ {
+  "name": "days: the hourly look doesn't count stops",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        for eid, rec in self.data[\"autos\"].items():\n            self._count_stops(eid, rec)\n        self._beat(gap=True)",
+  "replace": "        self._beat(gap=True)",
+  "suite": "backend",
+  "expect": "test_each_automations_days"
+ },
+ {
+  "name": "days: today is every day there is",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        return days_of.total([(kept.get(a) or {}).get(\"days\", {}).get(day) for a in autos])",
+  "replace": "        return days_of.total([row for a in autos for row in (kept.get(a) or {}).get(\"days\", {}).values()])",
+  "suite": "backend",
+  "expect": "test_what_it_did_today_is_two_sensors_of_the_function"
+ },
+ {
+  "name": "days: Failed runs today is the runs",
+  "file": "custom_components/functions_board/sensor.py",
+  "find": "        return int(self.view.today.get(\"failed\", 0)) if self.view else None",
+  "replace": "        return int(self.view.today.get(\"ran\", 0)) if self.view else None",
+  "suite": "backend",
+  "expect": "test_what_it_did_today_is_two_sensors_of_the_function"
+ },
+ {
+  "name": "activity: days before the ones shown are added in",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": "    if (!row) return;\n",
+  "replace": "    if (!row) { rows[0].ran += r[0]; return; }\n",
+  "suite": "activity",
+  "expect": "several automations are added up day by day"
+ },
+ {
+  "name": "activity: a damaged row is added up",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": "    if (!ROW(r)) return;\n",
+  "replace": "",
+  "suite": "activity",
+  "expect": "a row that is damaged is left out"
+ },
+ {
+  "name": "activity: since is the first day shown",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": "    if (since == null || day < since) since = day;\n",
+  "replace": "    if (at.has(day) && (since == null || day < since)) since = day;\n",
+  "suite": "activity",
+  "expect": "since when anything was kept"
+ },
+ {
+  "name": "activity: the days are counted back from the wrong end",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": "new Date(t - (n - 1 - i) * 864e5)",
+  "replace": "new Date(t - i * 864e5)",
+  "suite": "activity",
+  "expect": "the days end with today"
+ },
+ {
+  "name": "activity: a trend is said of a handful of runs",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": "  if (was + now < 8 || !a.since || a.since > a.rows[0].day) return null;",
+  "replace": "  if (!a.since || a.since > a.rows[0].day) return null;",
+  "suite": "activity",
+  "expect": "too few runs, or kept for less than the days shown, is no trend"
+ },
+ {
+  "name": "activity: fewer is called more",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": "return now > was * 1.5 ? 'up' : now < was / 1.5 ? 'down' : 'same';",
+  "replace": "return now > was * 1.5 ? 'down' : now < was / 1.5 ? 'up' : 'same';",
+  "suite": "activity",
+  "expect": "more in the later half is up"
+ },
+ {
+  "name": "activity: a day with one run shows no bar",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": "const bh = r.ran ? Math.max(1, Math.round((r.ran / top) * h)) : 0,",
+  "replace": "const bh = r.ran > 1 ? Math.max(1, Math.round((r.ran / top) * h)) : 0,",
+  "suite": "activity",
+  "expect": "a day with one run still shows"
+ },
+ {
+  "name": "activity: the failed part is drawn taller than its bar",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": "failed: Math.min(fh, bh) };",
+  "replace": "failed: fh * 3 };",
+  "suite": "activity",
+  "expect": "the part that failed is drawn within its bar"
+ },
+ {
+  "name": "activity: a card's bars are the whole home's",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "const ids = label ? this._ents.filter((e) => (e.labels || []).includes(label) && e.entity_id.startsWith('automation.')).map((e) => e.entity_id) : Object.keys(this._act.days);",
+  "replace": "const ids = Object.keys(this._act.days);",
+  "suite": "board-home",
+  "expect": "a card says how often its function ran in two weeks",
+  "only": "0.39.0 Home: a function"
+ },
+ {
+  "name": "activity: the failed part of a bar isn't marked",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "${b.failed ? `<rect class=\"af\"",
+  "replace": "${false ? `<rect class=\"af\"",
+  "suite": "board-home",
+  "expect": "as a bar a day",
+  "only": "0.39.0 Home: a function"
+ },
+ {
+  "name": "activity: a function nothing was kept of shows empty bars",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "      if (!a || !a.since) return '';\n      const bars =",
+  "replace": "      if (!a) return '';\n      const bars =",
+  "suite": "board-home",
+  "expect": "one nothing was kept of shows no bars at all",
+  "only": "0.39.0 Home: a function"
+ },
+ {
+  "name": "activity: Home health doesn't say where runs failed",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "filter((x) => x.a && x.a.failed).sort(",
+  "replace": "filter((x) => false).sort(",
+  "suite": "board-home",
+  "expect": "Home health's Runs says it for every automation together",
+  "only": "0.39.0 Home: a function"
+ },
+ {
+  "name": "days, real HA: a run isn't put in its day",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "            days_of.add(kept[eid].setdefault(\"days\", {}), self._day(now), ran=1)\n",
+  "replace": "",
+  "suite": "e2e-contract",
+  "expect": "that run is in its day"
+ },
+ {
+  "name": "days, real HA: Runs today goes by another name",
+  "file": "custom_components/functions_board/sensor.py",
+  "find": "super().__init__(hub, label, \"runs_today\")",
+  "replace": "super().__init__(hub, label, \"runs_now\")",
+  "suite": "e2e-entities",
+  "expect": "each function has Runs today and Failed runs today"
  }
 ]

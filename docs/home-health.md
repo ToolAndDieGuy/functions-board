@@ -229,6 +229,10 @@ Assistant's own search has it.
 
 ## Runs
 
+At the top: **the past two weeks for every automation together**, as bars and in words (how often they ran, how many runs
+failed, how often a condition stopped one), and the functions in which runs failed. The integration keeps these numbers a day
+at a time; see [the function's entities](home-assistant.md) to chart them in Home Assistant.
+
 **Not as usual** compares each automation with its own past, never with a fixed number:
 
 - **It hasn't got past a condition.** Something still sets it off, and the same condition has stopped it every time for a week or

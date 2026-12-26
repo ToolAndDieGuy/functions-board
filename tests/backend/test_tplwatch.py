@@ -480,6 +480,60 @@ async def test_an_automations_own_rhythm(hass: HomeAssistant, freezer) -> None:
     assert back[eid]["runs"] == [[5.0, 1.5], [6.0, None]] and back[eid]["cfg"] == rec()["cfg"] and set(back["automation.b"]) == {"first", "fired"}
 
 
+async def test_each_automations_days(hass: HomeAssistant, freezer) -> None:
+    """0.39.0: a row a day for each automation: how often it ran, how long that took, how many runs failed, and how often a
+    condition stopped it (from the traces kept, so at least that many). Today is what its function's entities show."""
+    from custom_components.functions_board.tplwatch import _clean  # noqa: PLC0415
+
+    await _home(hass)
+    w, eid = _watch(hass), "automation.on_the_door"
+    rec, day = (lambda: w.data["autos"][eid]), w._day(time.time())  # noqa: E731
+    assert "days" not in rec() and w.today([eid]) == {"ran": 0, "failed": 0, "secs": 0.0, "stopped": 0, "more": False}
+    st = hass.states.get(eid)
+    # a run that takes a while, and ends in an error as its trace says
+    hass.bus.async_fire("automation_triggered", {"entity_id": eid, "name": "x", "source": "x"})
+    hass.states.async_set(eid, "on", {**st.attributes, "current": 1})
+    await hass.async_block_till_done()
+    assert rec()["days"] == {day: [1, 0, 0.0, 0, 0]}
+    freezer.tick(30)
+    w._how = lambda _e, _t: "error"
+    hass.states.async_set(eid, "on", {**st.attributes, "current": 0})
+    await hass.async_block_till_done()
+    assert rec()["days"] == {day: [1, 1, 30.0, 0, 0]}
+    # one that went well
+    w._how = lambda _e, _t: "finished"
+    hass.bus.async_fire("automation_triggered", {"entity_id": eid, "name": "x", "source": "x"})
+    hass.states.async_set(eid, "on", {**st.attributes, "current": 1})
+    await hass.async_block_till_done()
+    freezer.tick(2)
+    hass.states.async_set(eid, "on", {**st.attributes, "current": 0})
+    await hass.async_block_till_done()
+    assert rec()["days"] == {day: [2, 1, 32.0, 0, 0]}
+    # stops by a condition: nothing tells of them, so they are counted from the traces when those are looked at, each once
+    now = time.time()
+    w._traces = lambda _e: [{"start": now - 5, "end": now - 5, "exec": "failed_conditions", "step": "condition/0", "error": None}, {"start": now - 9, "end": now - 9, "exec": "failed_conditions", "step": "condition/0", "error": None}, {"start": now - 20, "end": now - 18, "exec": "finished", "step": "action/0", "error": None}]
+    w._count_stops(eid, rec())
+    w._count_stops(eid, rec())
+    assert rec()["days"][day] == [2, 1, 32.0, 2, 0] and rec()["stop_seen"] == now - 5
+    assert w.today([eid, "automation.none"]) == {"ran": 2, "failed": 1, "secs": 32.0, "stopped": 2, "more": False}
+    # the hourly look counts them too, for every automation
+    w._traces = lambda _e: [{"start": now - 1, "end": now - 1, "exec": "failed_conditions", "step": "condition/0", "error": None}]
+    w._beat_on()
+    assert rec()["days"][day][3] == 3
+    # what the board asks for: every automation's days, or these automations', with the home's own date
+    got = w.activity()
+    assert got["today"] == day and got["days"][eid] == rec()["days"] and w.activity(["automation.none"])["days"] == {} and w.activity([eid])["days"] == {eid: rec()["days"]}
+    # another day is another row, and today starts from nothing
+    freezer.tick(86400)
+    assert w.today([eid])["ran"] == 0
+    hass.bus.async_fire("automation_triggered", {"entity_id": eid, "name": "x", "source": "x"})
+    await hass.async_block_till_done()
+    assert len(rec()["days"]) == 2 and w.today([eid])["ran"] == 1
+    # read back as stored; what's damaged is left out
+    back = _clean({"autos": {eid: {**rec(), "days": {**rec()["days"], "bad": [1, 0, 0, 0, 0]}, "stop_seen": "x"}}}, time.time())["autos"][eid]
+    assert back["days"] == rec()["days"] and "stop_seen" not in back
+
+
 async def test_what_is_not_as_usual_is_judged_here(hass: HomeAssistant) -> None:
     """0.39.0: the integration says what is not as usual (early.py), whether or not a board is open; a word that it is intended
     takes it off what a function's entity counts, until it runs and stops again."""

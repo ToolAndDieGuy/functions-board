@@ -44,9 +44,10 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT
 from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
+from homeassistant.util import dt as dt_util
 
-from . import early
+from . import days as days_of, early
 from .setaside import SetAside
 from .traces import runs_of
 from .soon import Soon
@@ -138,6 +139,11 @@ def _clean(raw: Any, now: float) -> dict[str, Any]:
                         one["cfg"] = rec["cfg"]
                     if (edited := num(rec.get("edited"))) is not None:
                         one["edited"] = edited
+                    # (0.39.0) its days (days.py), and up to when its stops by a condition were counted
+                    if kept_days := days_of.clean(rec.get("days")):
+                        one["days"] = kept_days
+                    if (stop_seen := num(rec.get("stop_seen"))) is not None:
+                        one["stop_seen"] = stop_seen
                 out[part][eid] = one
     return out
 
@@ -188,6 +194,8 @@ class TemplateWatch:
         # (rc13, an audit: M12) at each beat too: a computer that slept for hours listened to nothing meanwhile
         self._unsubs.append(async_track_time_interval(hass, self._beat_on, timedelta(seconds=BEAT)))
         self._unsubs.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._beat))
+        # (0.39.0) a new day: "today" starts from nothing, for whoever shows it
+        self._unsubs.append(async_track_time_change(hass, self._new_day, hour=0, minute=0, second=5))
         if hass.state is CoreState.running:
             self._started = True
             self._soon()
@@ -203,7 +211,15 @@ class TemplateWatch:
 
     @callback
     def _beat_on(self, *_: Any) -> None:
+        # (0.39.0) and the stops by a condition since the last look, of every automation: nothing tells of one when it happens
+        for eid, rec in self.data["autos"].items():
+            self._count_stops(eid, rec)
         self._beat(gap=True)
+
+    @callback
+    def _new_day(self, *_: Any) -> None:
+        if self.on_look is not None:
+            self.on_look()
 
     @callback
     def _beat(self, *_: Any, gap: bool = False) -> None:
@@ -391,6 +407,8 @@ class TemplateWatch:
                     # (0.39.0) and how it ended, as its trace says
                     if (how := self._how(eid, going[0][0])) is not None:
                         going[0][2:] = [how]
+                    # ... on the day it began: how long it took, and whether it failed
+                    days_of.add(rec.setdefault("days", {}), self._day(going[0][0]), secs=going[0][1], failed=1 if how == "error" else 0)
                 else:
                     for r in going:
                         r[1] = -1
@@ -421,6 +439,8 @@ class TemplateWatch:
         # (0.39.0) when it ran
         if eid in kept:
             kept[eid]["runs"] = [*kept[eid].get("runs", []), [round(now, 1), None]][-RUNS:]
+            days_of.add(kept[eid].setdefault("days", {}), self._day(now), ran=1)
+            self._count_stops(eid, kept[eid])
             self._save(SAVE_RUNS)
             self._early = None
         if not isinstance(source, str) or not source.endswith(VIA_TEMPLATE):
@@ -438,6 +458,34 @@ class TemplateWatch:
         """What's kept, with the time here now (the board's clock may differ)."""
         autos = {k: {x: y for x, y in rec.items() if x not in ("runs", "cfg", "edited")} for k, rec in self.data["autos"].items()}
         return {"now": time.time(), **self.data, "autos": autos, "dismissed": self.aside.of("sensor", "trigger")}
+
+    # ---- (0.39.0) each automation's days (days.py): what a trend is drawn from, and what today came to
+
+    @staticmethod
+    def _day(t: float) -> str:
+        """The home's own date a time belongs to."""
+        return dt_util.as_local(dt_util.utc_from_timestamp(t)).date().isoformat()
+
+    def _count_stops(self, entity_id: str, rec: dict[str, Any], traces: list[dict[str, Any]] | None = None) -> None:
+        """The times a condition stopped it that its traces show and that weren't counted yet, each on its own day."""
+        stops, more = days_of.new_stops(self._traces(entity_id) if traces is None else traces, rec.get("stop_seen", self.data["since"]))
+        if not stops:
+            return
+        for i, t in enumerate(stops):
+            days_of.add(rec.setdefault("days", {}), self._day(t), stopped=1, more=more and i == 0)
+        rec["stop_seen"] = max(stops)
+        self._save(SAVE_RUNS)
+
+    def today(self, autos: list[str]) -> dict[str, Any]:
+        """What these automations did today, together: { ran, failed, secs, stopped, more }."""
+        day, kept = self._day(time.time()), self.data["autos"]
+        return days_of.total([(kept.get(a) or {}).get("days", {}).get(day) for a in autos])
+
+    def activity(self, ids: list[str] | None = None) -> dict[str, Any]:
+        """Every automation's days (or these automations'): { now, today, since, days: { id: { date: row } } }."""
+        kept = self.data["autos"]
+        return {"now": time.time(), "today": self._day(time.time()), "since": self.data["since"],
+                "days": {eid: rec["days"] for eid, rec in kept.items() if rec.get("days") and (ids is None or eid in ids)}}
 
     # ---- (0.39.0) the runs of each automation, and what is not as usual about them (early.py)
 
@@ -475,6 +523,7 @@ class TemplateWatch:
             if state is None:
                 continue
             traces = self._traces(eid)
+            self._count_stops(eid, rec, traces)
             ran = [[t["start"], t["end"] - t["start"] if t["end"] is not None else None] for t in traces if t["exec"] not in early.NO_RUN]
             runs = early.merge_runs([r[:2] for r in rec.get("runs", [])], ran)
             last, entry = state.attributes.get("last_triggered"), reg.async_get(eid)
@@ -492,6 +541,9 @@ class TemplateWatch:
             for r in rec.get("runs", []):
                 if len(r) == 2 and r[1] is not None and (how := next((h for at, h in said if abs(at - r[0]) < 2), None)) is not None:
                     r.append(how)
+                    # (its day didn't know it had failed: the trace wasn't finished when the run's end was heard)
+                    if how == "error":
+                        days_of.add(rec.setdefault("days", {}), self._day(r[0]), failed=1)
                     self._save(SAVE_RUNS)
             known = [(r[0], r[2]) for r in rec.get("runs", []) if len(r) == 3] + said
             runs_of[eid] = [[t, secs, *([h] if (h := next((h for at, h in known if abs(at - t) < 2), None)) is not None else [])] for t, secs in runs]
