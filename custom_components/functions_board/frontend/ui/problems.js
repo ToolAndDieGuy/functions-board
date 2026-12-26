@@ -569,7 +569,11 @@ export const problemsPart = {
       return [...m.nodes.keys()].filter((k) => !k.includes(':')).map((k) => { const st = states[k]; return !st ? k + '=-' : st.state === 'unavailable' ? k + '=u' : k.startsWith('automation.') && st.state === 'off' ? k + '=o' : ''; }).filter(Boolean).join('|');
     },
     // the list's count for a function: { e, w } (errors, warnings), once counted
-    _probCount(label) { return this._probs.get(label) || null; },
+    // (0.39.0) what is not as usual counts with what is worth a look, wherever a function's problems are counted
+    _probCount(label) {
+      const p = this._probs.get(label), l = this._earlyList(label).length;
+      return p || l ? { e: p ? p.e : 0, w: (p ? p.w : 0) + l } : null;
+    },
     _noteProblems(label, problems) {
       const e = problems.filter((p) => p.sev === 'error').length, w = problems.length - e, was = this._probs.get(label);
       this._probs.set(label, { e, w });
@@ -597,6 +601,8 @@ export const problemsPart = {
           // (a turn for the page between functions; a board taken off the page stops counting)
           if (!(await this._clock.sleep(0))) return;
         }
+        // (0.39.0) and what is not as usual, for the same counts (the configs are read by now)
+        this._earlyPrime(true);
       } catch (e) { /* the counts stay as they were */ } finally { this._probScanning = false; }
     },
     _probBadge(c) {
@@ -611,7 +617,9 @@ export const problemsPart = {
     _quietOf(label) {
       const m = this._model && this._model.label === label ? this._model : null;
       if (!m || !this._hass) return { shown: [], hidden: [] };
-      const members = [...m.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key);
+      // (0.39.0) one that has a rhythm of its own is held to that (Not as usual), and said once: here are the rest, by the days
+      const said = new Set(this._earlyList(label).concat(this._earlyList(label, true)).filter((x) => x.f.kind !== 'slower').map((x) => x.f.id));
+      const members = [...m.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && !said.has(n.key)).map((n) => n.key);
       const L = this._layout(label);
       return findQuietAutomations(members, this._probCtx(label), { days: this._quietDays(), dismissed: (L && L.dismissed) || [] });
     },
@@ -643,9 +651,10 @@ export const problemsPart = {
       const label = this._data && this._data.ui.current;
       const m = this._model && this._model.label === label ? this._model : null, ps = (m && m.problems) || [], ds = (m && m.dismissed) || [];
       const e = ps.filter((p) => p.sev === 'error').length;
-      const q = m && !this._ver ? this._quietOf(label) : { shown: [], hidden: [] };
+      const q = m && !this._ver ? this._quietOf(label) : { shown: [], hidden: [] }, en = m && !this._ver ? this._earlyList(label).length : 0;
       const qn = q.shown.length, dn = ds.length + q.hidden.length;
       return (ps.length ? `<button class="pchip p-${e ? 'error' : 'warn'}" data-act="problems" title="${T('prob_chip_t')}"><ha-icon icon="${e ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>${P('prob_n', ps.length)}</button>` : '')
+        + (en ? `<button class="pqchip pechip" data-act="problems" title="${T('early_chip_t')}"><ha-icon icon="mdi:pulse"></ha-icon>${P('early_chip', en)}</button>` : '')
         + (qn ? `<button class="pqchip" data-act="problems" title="${T('pq_chip_t')}"><ha-icon icon="mdi:sleep"></ha-icon>${P('pq_chip', qn)}</button>` : '')
         + (dn ? `<button class="pdchip" data-act="pdis-list" title="${T('prob_dismissed_t')}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${P('prob_dismissed_n', dn)}</button>` : '');
     },
@@ -772,7 +781,7 @@ export const problemsPart = {
       // (0.38.0) its parked pieces: what its active version doesn't have (the integration's list, read in the background)
       const parkSec = !dismissed && !this._ver ? this._parkedProbHtml(label) : '';
       if (!dismissed && !this._ver) this._parkedPrime();
-      const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
+      const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${earlySec || qList.length ? T('prob_none_but') : T('prob_none')}</div>`;
       const home = !dismissed && !this._ver ? `<div class="pother"><button class="lnk" data-act="hh-open"><ha-icon icon="mdi:heart-pulse"></ha-icon>${T('prob_home_health')}</button></div>` : '';
       // (0.37.0) Problems is a tab of the function's own panel, under the function's name
       this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : esc(this._fnName(label))}</span>${helpBtn('problems', T('prob_chip_h'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`

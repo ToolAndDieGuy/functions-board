@@ -643,7 +643,7 @@ export const healthPart = {
           : x.kind === 'skipped' ? T('hh_runs_skipped', { name: nm(x.id), n: x.n, of: x.of }) : T('hh_runs_busy', { name: nm(x.id), n: x.n, secs: x.secs });
         return row({
           key: 'run-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'error' ? 'mdi:alert-circle' : x.kind === 'busy' ? 'mdi:speedometer' : 'mdi:skip-next-circle-outline'}"></ha-icon>`,
-          title: text + (x.kind === 'error' && this._earlyFailed(x.id) ? ` <span class="warn">${this._earlyFailed(x.id)}</span>` : ''), sub: esc(this._hhWhere(x.id)),
+          title: (x.kind === 'error' && this._earlyFailed(x.id) ? text.replace(/([^.!?])$/, '$1.') : text) + (x.kind === 'error' && this._earlyFailed(x.id) ? ` <span class="warn">${this._earlyFailed(x.id)}</span>` : ''), sub: esc(this._hhWhere(x.id)),
           actions: [btn({ kind: 'text', act: 'hh-traces', icon: 'mdi:timeline-clock-outline', text: T('hh_traces'), data: { key: x.id } })],
         });
       }).join('') : this._hh.res.runsMissed ? `<p class="hhbad" role="status">${esc(T('hh_runs_missed'))}</p>` : nE ? '' : this._hhNone(T('hh_runs_none')));

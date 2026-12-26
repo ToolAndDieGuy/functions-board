@@ -69,7 +69,7 @@ export const inspectorPart = {
     _inspFnBarInner(tab) {
       const label = this._data.ui.current, list = this._inspFnTabs();
       if (!label || !this._model || !list.includes(tab)) return '';
-      const np = (this._model.problems || []).length, nc = this._ver ? 0 : this._checksOf(label).length;
+      const np = (this._model.problems || []).length + (this._ver ? 0 : this._earlyList(label).length), nc = this._ver ? 0 : this._checksOf(label).length;
       const W = { tune: [T('tune_btn')], problems: [T('prob_chip_h'), np || null], checks: [T('insp_checks'), nc || null] };
       return `<div class="itabs" data-tid="itabs">${tabs({ act: 'insp-tab', value: tab, label: T('insp_tabs_a', { name: this._fnName(label) }), items: list.map((t) => [t].concat(W[t])) })}</div>`;
     },

@@ -37,8 +37,14 @@ test('0.39.0 Not as usual: a condition nothing gets past, one that stopped after
   await el(page, (b) => { b._pageToBoard(); b._openProblems(); });
   await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.pearly .earlyr').length === 3 ? true : null)), 8000).catch(() => null);
   check('0.39.0 the same three are in the problems of the function they are in', (await el(page, (b) => b._$.drawer.querySelectorAll('.pearly .earlyr').length)) === 3);
+  // counted wherever the function's problems are, said once, and never under "Nothing wrong found"
+  const seen = await el(page, (b, l) => ({ tab: (b._$.drawer.querySelector('.itabs [aria-selected="true"]') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), chip: (b._$.title.parentNode.querySelector('.pechip') || b.shadowRoot.querySelector('.pechip') || { textContent: '' }).textContent.trim(), w: (b._probCount(l) || {}).w,
+    quiet: [...b._$.drawer.querySelectorAll('.pqrow')].map((x) => x.textContent.replace(/\s+/g, ' ')), none: (b._$.drawer.querySelector('.probs > .muted.pad') || { textContent: '' }).textContent }), garage);
+  check('0.39.0 they count on the tab, in the header and on the function\'s row', /3/.test(seen.tab) && seen.chip === '3 not as usual' && seen.w >= 3, seen);
+  check('0.39.0 ... one that stopped in its own rhythm isn\'t listed again as a quiet automation', !seen.quiet.some((x) => /Shut out|Gone quiet/.test(x)), seen.quiet);
+  check('0.39.0 ... and nothing says "Nothing wrong found" above them', /Nothing is broken\. What follows is worth a look\./.test(seen.none), seen.none);
   await fbq(page, '.drawer .earlyr', {}).filter({ hasText: 'Gone quiet' }).locator('[data-act="early-meant"]').click();
-  await toastSaid(page, /said to be meant/);
+  await toastSaid(page, /marked as intended/);
   const kept = (fake.aside || {})['stopped|automation.fb_gone'];
   check('0.39.0 said to be meant: kept for the home, and gone from the list', !!kept && kept.level === 'meant' && !!kept.sig && (await el(page, (b) => b._$.drawer.querySelectorAll('.pearly .earlyr').length)) === 2, fake.aside);
   // it runs and stops again: another quiet, listed again

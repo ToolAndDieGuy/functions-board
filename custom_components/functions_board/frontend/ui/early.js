@@ -59,8 +59,9 @@ export const earlyPart = {
     _earlyIs(x) { return earlyMeant(x.f, x.cfg, this._sync.aside); },
     _earlyList(label, meant) { return ((this._early && this._early.found) || []).filter((x) => !!this._earlyIs(x) === !!meant && (!label || this._fnsOfKey(x.f.id).includes(label))); },
     // read for a function's Problems, in the background
-    _earlyPrime() {
-      if (this._earlyBusy || (this._early && Date.now() - this._early.at < KEEP_MS)) return;
+    // light: for the counts, as soon as a function is open (the recorder isn't asked; Problems asks it when opened)
+    _earlyPrime(light) {
+      if (this._earlyBusy || (this._early && Date.now() - this._early.at < KEEP_MS && (light || !this._early.light))) return;
       this._earlyBusy = true;
       const job = async () => {
         try {
@@ -68,7 +69,9 @@ export const earlyPart = {
           const [cfgs, traces] = await Promise.all([Promise.all(ids.map((id) => this._ha.quiet(this._liveConfig(id), 'an automation whose config can\'t be read isn\'t judged by it', null))),
             this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'without the traces, only its rhythm is gone by', fallback: null })]);
           if (this._storeMode === 'shared' && !this._sync.aside) await this._sync.asideRead();
-          await this._earlyRead(ids.map((id, i) => ({ id, cfg: cfgs[i] })), traces);
+          const was = this._early ? this._early.found.length : 0;
+          (await this._earlyRead(ids.map((id, i) => ({ id, cfg: cfgs[i] })), traces, light)).light = !!light;
+          if (was || this._early.found.length) { this._renderList(); this._renderHeader(); if (this._page) this._pageRefresh(); }
         } finally { this._earlyBusy = false; }
         this._dbgSlow();
         if (this._dw.state && this._dw.state.mode === 'problems' && !this._page) this._openProblems(!!this._dw.state.dismissed);
@@ -82,7 +85,10 @@ export const earlyPart = {
       this._toast(on ? T('cfl_meant_done', { name }) : T('cfl_back_done', { name }), [{ text: T('undo'), fn: () => { this._ha.quiet(this._earlySay(x, !on), 'it says so if it can\'t', null); } }]);
     },
     /* ---------- in words */
-    _earlyWhen(t) { return esc(new Date(t).toLocaleString(this._hass.language || undefined, { dateStyle: 'medium', timeStyle: 'short' })); },
+    _earlyWhen(t) {
+      const lang = this._hass.language || undefined, days = Math.round((Date.now() - t) / 864e5);
+      return days < 2 ? esc(new Date(t).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })) : esc(T('early_day_ago', { day: new Date(t).toLocaleDateString(lang, { month: 'short', day: 'numeric' }), ago: P('early_days', days) }));
+    },
     _earlyFor(ms) { const h = Math.round(ms / 36e5); return h >= 48 ? P('early_days', Math.round(h / 24)) : fmtDiffDur(ms >= 36e5 ? Math.round(ms / 6e4) * 60 : Math.max(1, Math.round(ms / 1000))); },
     _earlyText(x) {
       const f = x.f, name = `<b title="${esc(f.id)}">${esc(this._nameOf(f.id))}</b>`, cond = x.cond ? `<i>${esc(x.cond)}</i>` : '';

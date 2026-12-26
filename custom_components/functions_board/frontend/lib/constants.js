@@ -206,7 +206,7 @@ export let TEST_WARN;
 export let DBG_FILTERS;
 onLang(() => {
   TEST_WARN = T('tests_change_your_home_assistant');
-  DBG_FILTERS = { all: [T('all'), null], state: [T('changes'), ['state', 'log']], run: [T('runs'), ['run']], edit: [T('hist_edits'), ['edit', 'check']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
+  DBG_FILTERS = { all: [T('all'), null], state: [T('hist_states'), ['state', 'log']], run: [T('runs'), ['run']], edit: [T('hist_edits'), ['edit', 'check']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
 });
 export const NO_MONITOR = new Set(['state_changed', 'call_service', 'state_reported', 'service_registered', 'component_loaded']);
 export const DBG_BACK = 15 * 60000;  // the debugger starts with the last 15 minutes

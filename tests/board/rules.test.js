@@ -137,14 +137,14 @@ test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, an
   // meant, with a reason
   await fbq(page, '.modal input[name="cflnote"]').fill('the night one wins <b>');
   await fbq(page, '.modal .fbsec[data-key="meant"] [data-act="cfl-meant"]').click();
-  await toastSaid(page, /said to be meant/);
+  await toastSaid(page, /marked as intended/);
   const key = `conflict|${LAMP}|${EV}|${NI}`, kept = (fake.aside || {})[key];
   check('0.39.0 said to be meant: kept for the home, with why', !!kept && kept.level === 'meant' && kept.note === 'the night one wins <b>' && !!kept.sig, fake.aside);
   await until(() => el(page, (b) => (b._$.modal.querySelector('[data-act="cfl-back"]') ? true : null)), 5000).catch(() => null);
   const dlg = (await saw(page, 'modal', '.fbsec[data-key="meant"]'))[0];
   await fbq(page, '.modal .dft [data-act="modal-cancel"]').click();
   const p1 = await el(page, (b, r) => ({ rows: b._$.drawer.querySelectorAll(r.replace('.drawer ', '')).length, hid: b._model.dismissed.filter((p) => p.conf).length, n: (b._probCount(b._data.ui.current) || {}).w }), row);
-  check('0.39.0 ... it leaves the list and the counts, and the dialog says since when and why', p1.rows === 0 && p1.hid === 1 && p1.n === 0 && /Meant, since .+: the night one wins <b>/.test(dlg), { p1, dlg });
+  check('0.39.0 ... it leaves the list and the counts, and the dialog says since when and why', p1.rows === 0 && p1.hid === 1 && p1.n === 0 && /Intended, since .+: the night one wins <b>/.test(dlg), { p1, dlg });
   await el(page, (b) => b._openProblems(true));
   const dis = (await saw(page, 'drawer', '.prow'))[0] || '';
   check('0.39.0 ... it is among what was dismissed, with why, and can be taken back there', /the night one wins/.test(dis) && await fbq(page, `${row} [data-act="cfl-back"]`).count() === 1, dis);
