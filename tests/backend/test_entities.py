@@ -474,7 +474,7 @@ async def test_the_two_options_that_are_gone_are_let_go_of(hass: HomeAssistant, 
     assert home.board.hub is not None and dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     # the form asks for neither
     form = await hass.config_entries.options.async_init(entry.entry_id)
-    assert sorted(str(k) for k in form["data_schema"].schema) == ["card", "on_delete"]
+    assert sorted(str(k) for k in form["data_schema"].schema) == ["card", "hear", "on_delete"]
     # what needed Full manager is done
     v = await home.switch.save(home.label, "First")
     await edit_auto(home, "a1", mode="queued")
