@@ -1626,8 +1626,8 @@
  {
   "name": "checks: an edit is saved as another check",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      this._setChecks(label, this._checksOf(label).map((x) => (x.id === d.id ? c : x)));",
-  "replace": "      this._setChecks(label, this._checksOf(label).concat([c]));",
+  "find": "this._setChecks(label, list.some((x) => x.id === d.id) ? list.map((x) => (x.id === d.id ? c : x)) : list.concat([c]));",
+  "replace": "this._setChecks(label, list.concat([c]));",
   "suite": "board-sandbox",
   "expect": "editing keeps the check",
   "only": "0.11.2 saved checks: edit one"
@@ -20608,5 +20608,77 @@
   "suite": "board-rules",
   "expect": "one right after the other in the logbook, from starts they don't share",
   "only": "A conflict looked into"
+ },
+ {
+  "name": "dialog: a check saved elsewhere since it was opened is saved over",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "return d.label !== this._data.ui.current || now == null ? 'gone' : canon(now) !== d.was ? 'changed' : null;",
+  "replace": "return d.label !== this._data.ui.current || now == null ? 'gone' : null;",
+  "suite": "board-rules",
+  "expect": "0.39.0 saved elsewhere since it was opened: Save doesn't save over it, says so, and what was written is still there",
+  "only": "0.39.0 A check or the rules changed elsewhere"
+ },
+ {
+  "name": "dialog: Show what is there now keeps the dialog as it was",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      d.c = d.fn ? this._fnRulesDraft(d.label) : JSON.parse(JSON.stringify(now));\n",
+  "replace": "",
+  "suite": "board-rules",
+  "expect": "0.39.0 ... Show what is there now: the dialog is of their save, and saves on that",
+  "only": "0.39.0 A check or the rules changed elsewhere"
+ },
+ {
+  "name": "dialog: what is shown as theirs is still held to what it was first opened on",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      d.c = d.fn ? this._fnRulesDraft(d.label) : JSON.parse(JSON.stringify(now));\n      this._checkEditOn(d);",
+  "replace": "      d.c = d.fn ? this._fnRulesDraft(d.label) : JSON.parse(JSON.stringify(now));\n      d.newer = null;",
+  "suite": "board-rules",
+  "expect": "0.39.0 ... saved then, it keeps what they added and what was written after",
+  "only": "0.39.0 A check or the rules changed elsewhere"
+ },
+ {
+  "name": "dialog: Save mine over it asks again",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (!d) return; d.over = true; d.newer = null; this._checkEditGo(); },",
+  "replace": "if (!d) return; d.newer = null; this._checkEditGo(); },",
+  "suite": "board-rules",
+  "expect": "0.39.0 Save mine over it does that, knowingly; the other check stays",
+  "only": "0.39.0 A check or the rules changed elsewhere"
+ },
+ {
+  "name": "dialog: another check changed elsewhere counts as this one changed",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": ".find((x) => x.id === d.id) || null; },",
+  "replace": ".map((x) => (x.id === d.id ? Object.assign({}, x, { n: this._checksOf(label).map((y) => y.name).join() }) : null)).find(Boolean) || null; },",
+  "suite": "board-rules",
+  "expect": "0.39.0 another check changed elsewhere is no reason to ask: both saves are kept",
+  "only": "0.39.0 A check or the rules changed elsewhere"
+ },
+ {
+  "name": "dialog: a check deleted elsewhere is called changed",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "now == null ? 'gone' : canon(now) !== d.was",
+  "replace": "now == null ? 'changed' : canon(now) !== d.was",
+  "suite": "board-rules",
+  "expect": "0.39.0 deleted elsewhere while it was open: said, with the way to keep what was written as a new check",
+  "only": "0.39.0 A check or the rules changed elsewhere"
+ },
+ {
+  "name": "dialog: a check deleted elsewhere is saved under its old id",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (!list.some((x) => x.id === d.id)) Object.assign(c, { id: uid() });\n",
+  "replace": "",
+  "suite": "board-rules",
+  "expect": "0.39.0 ... saved as a new check beside what is there, under an id of its own",
+  "only": "0.39.0 A check or the rules changed elsewhere"
+ },
+ {
+  "name": "dialog: the function's rules changed elsewhere are saved over",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "return d.fn ? this._fnRules(label) : this._checksOf(label)",
+  "replace": "return d.fn ? [] : this._checksOf(label)",
+  "suite": "board-rules",
+  "expect": "0.39.0 the function's rules changed elsewhere while their dialog is open: not saved over either",
+  "only": "0.39.0 A check or the rules changed elsewhere"
  }
 ]

@@ -20,6 +20,8 @@ export const problemsPart = {
           'chk-del': (el) => { this._checkDel(el.dataset.id); },
           'chk-edit': (el) => { this._checkEditDlg(el.dataset.id); },
           'chk-edit-go': () => { this._checkEditGo(); },
+          'chk-edit-mine': () => { this._checkEditMine(); },
+          'chk-edit-theirs': () => { this._checkEditTheirs(); },
           'chk-rule': (el) => { this._checkEditDlg(el.dataset.id, true); },
           'chk-r-add': () => { this._checkRuleAdd(); },
           'rules-edit': (el) => { this._rulesDlg(el.dataset.add === '1'); },
@@ -204,7 +206,7 @@ export const problemsPart = {
     _checkEditDlg(id, rule) {
       const c = this._checksOf(this._data.ui.current).find((x) => x.id === id);
       if (!c || this._ver) return;
-      this._chkEdit = { id, c: JSON.parse(JSON.stringify(c)) };
+      this._chkEdit = this._checkEditOn({ id, c: JSON.parse(JSON.stringify(c)) });
       if (rule) { this._checkRuleAdd(); return; }
       this._checkEditDraw();
       const n = this._$.modal.querySelector('input[name="ckname"]'); if (n) n.focus();
@@ -213,9 +215,32 @@ export const problemsPart = {
     _rulesDlg(add, x) {
       const label = this._data.ui.current;
       if (!label || this._ver) return;
-      this._chkEdit = { id: FN_RULES_ID, fn: true, c: this._fnRulesDraft(label) };
+      this._chkEdit = this._checkEditOn({ id: FN_RULES_ID, fn: true, c: this._fnRulesDraft(label) });
       if (x && cleanRule(x)) { this._chkEdit.c.expect.push(cleanRule(x)); this._checkEditDraw(); return; }
       if (add || !this._chkEdit.c.expect.length) { this._checkRuleAdd(); return; }
+      this._checkEditDraw();
+    },
+    // ---- (0.39.0b3) a dialog that edits a kept record saves over what it opened on, never over what someone saved since.
+    // What is kept of it now: the check (null: deleted meanwhile), or the function's rules
+    _checkEditNow(d) { const label = this._data.ui.current; return d.fn ? this._fnRules(label) : this._checksOf(label).find((x) => x.id === d.id) || null; },
+    // ... noted as the dialog opens: the function it is of, and what it was opened on
+    _checkEditOn(d) { return Object.assign(d, { label: this._data.ui.current, was: canon(this._checkEditNow(d)), newer: null, over: false }); },
+    // ... and asked as it saves: 'changed' or 'gone' when it isn't what it was opened on, null when it is (or when the
+    // person said to save over it)
+    _checkEditNewer(d) {
+      if (d.over) return null;
+      const now = this._checkEditNow(d);
+      return d.label !== this._data.ui.current || now == null ? 'gone' : canon(now) !== d.was ? 'changed' : null;
+    },
+    // mine: saved over what is there now (a check deleted meanwhile: as a new one). Asked for by name, once
+    _checkEditMine() { const d = this._chkEdit; if (!d) return; d.over = true; d.newer = null; this._checkEditGo(); },
+    // theirs: the dialog shows what is kept now, and what was written here is let go (deleted meanwhile: there is nothing to show)
+    _checkEditTheirs() {
+      const d = this._chkEdit, now = d && this._checkEditNow(d);
+      if (!d) return;
+      if (now == null || d.label !== this._data.ui.current) { this._chkEdit = null; this._closeModal(); return; }
+      d.c = d.fn ? this._fnRulesDraft(d.label) : JSON.parse(JSON.stringify(now));
+      this._checkEditOn(d);
       this._checkEditDraw();
     },
     // whatever shows what the rules come to is drawn again: an open comparison runs again by itself
@@ -264,6 +289,10 @@ export const problemsPart = {
     },
     _checkEditDraw() {
       const d = this._chkEdit, m = this._$.modal, c = d.c;
+      // (0.39.0b3) it was saved elsewhere since this was opened (another tab, another person): said, with what can be done.
+      // What is written here stays as it is until one of the two is picked
+      const newer = !d.newer ? '' : `<div class="cknewer" role="alert"><ha-icon icon="mdi:account-alert-outline" aria-hidden="true"></ha-icon><div><p>${d.newer === 'gone' ? T('chk_newer_gone') : d.fn ? T('chk_newer_rules') : T('chk_newer')}</p><div class="cknewb">`
+        + `${btn({ act: 'chk-edit-mine', icon: 'mdi:content-save-alert-outline', text: d.newer === 'gone' ? T('chk_newer_new') : T('chk_newer_mine') })}${btn({ kind: 'text', act: 'chk-edit-theirs', icon: 'mdi:reload', text: d.newer === 'gone' ? T('chk_newer_drop') : T('chk_newer_theirs') })}</div></div></div>`;
       const stepField = (i, s) => (s.op === 'set' && !(s.attrs && s.state == null) ? `<input data-ckst="${i}" aria-label="${esc(T('chk_e_value', { name: this._checkName(s.id) }))}" value="${esc(s.state == null ? '' : s.state)}">`
         : s.op === 'advance' ? `<input data-ckst="${i}" type="number" min="0" step="1" aria-label="${esc(T('chk_e_seconds'))}" value="${Math.round((s.ms || 0) / 1000)}"><span class="muted">${T('chk_e_s')}</span>`
           : s.op === 'event' ? `<input data-ckst="${i}" aria-label="${esc(T('sbx_event_type'))}" value="${esc(s.type || '')}">` : '');
@@ -278,7 +307,7 @@ export const problemsPart = {
         m.hidden = false;
         m.innerHTML = dialog({ help: 'testing#rules',
           cls: 'ckdlg ckfn', icon: 'mdi:ruler', title: T('rules_h', { fnName: esc(this._fnName(this._data.ui.current)) }), lead: T('rules_lead'), wide: true,
-          body: `${rules ? `<ul class="cksteps cked">${rules}</ul>` : `<p class="muted">${T('rules_none')}</p>`}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}${held ? `<p class="muted">${P('rules_in_checks', held)}</p>` : ''}<div class="dval" role="status"></div>`,
+          body: `${rules ? `<ul class="cksteps cked">${rules}</ul>` : `<p class="muted">${T('rules_none')}</p>`}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}${held ? `<p class="muted">${P('rules_in_checks', held)}</p>` : ''}${newer}<div class="dval" role="status"></div>`,
           foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save') } }),
         });
         return;
@@ -298,7 +327,7 @@ export const problemsPart = {
           + `<div class="ckadd"><select name="ckxk" aria-label="${esc(T('chk_e_kind'))}">${opt('state', T('chk_e_k_state'))}${opt('ran', T('chk_e_k_ran'))}${opt('stopped', T('chk_e_k_stopped'))}${opt('notran', T('chk_e_k_notran'))}</select>`
           + `<select name="ckxid" aria-label="${esc(T('chk_e_what'))}">${ids.map((k) => opt(k, this._checkName(k))).join('')}</select><input name="ckxs" aria-label="${esc(T('chk_e_state'))}" placeholder="${esc(T('chk_e_state'))}"><button class="chip" data-act="chk-x-add">${T('chk_e_add')}</button></div>${later ? `<p class="muted">${P('chk_later', later)}</p>` : ''}`
           + fold({ key: 'ckrules', cls: 'ckrfold', open: !!rules, title: T('chk_rules_own'), body: `<p class="muted">${T('chk_rules_lead')}</p>${rules ? `<ul class="cksteps cked">${rules}</ul>` : ''}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}` })
-          + '<div class="dval" role="status"></div>',
+          + `${newer}<div class="dval" role="status"></div>`,
         foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save') } }),
       });
     },
@@ -334,6 +363,9 @@ export const problemsPart = {
       if (!d) return;
       this._checkEditRead();
       if (d.c.expect.some((x) => isRule(x) && x.id === x.other)) { m.querySelector('.dval').textContent = T('chk_rule_same'); return; }
+      // (0.39.0b3) saved elsewhere since it was opened: not saved over, and what is written here is kept
+      const newer = this._checkEditNewer(d);
+      if (newer) { d.newer = newer; this._checkEditDraw(); const b = m.querySelector('[data-act="chk-edit-theirs"]'); if (b) b.focus(); return; }
       if (d.fn) {
         const label = this._data.ui.current, rules = d.c.expect.map(cleanRule).filter(Boolean), seen = new Set();
         this._setFnRules(label, rules.filter((x) => { const k = canon(x); if (seen.has(k)) return false; seen.add(k); return true; }));
@@ -351,8 +383,10 @@ export const problemsPart = {
       if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
       // (what a newer board expects of it isn't cut: it goes back as it is with the check. It couldn't be saved at all)
       if (c.cut && !(c.cut.join() === 'unknown' && this._sync.later(this._data.ui.current, d.id))) { m.querySelector('.dval').textContent = T('chk_too_big', { what: c.cut.join(', ') }); return; }
-      const label = this._data.ui.current;
-      this._setChecks(label, this._checksOf(label).map((x) => (x.id === d.id ? c : x)));
+      const label = this._data.ui.current, list = this._checksOf(label);
+      // (one deleted meanwhile, saved all the same: a new check, with what was written here)
+      if (!list.some((x) => x.id === d.id)) Object.assign(c, { id: uid() });
+      this._setChecks(label, list.some((x) => x.id === d.id) ? list.map((x) => (x.id === d.id ? c : x)) : list.concat([c]));
       const r = this._checkRes.get(label); if (r) r.res.delete(d.id);
       this._chkEdit = null;
       this._save();

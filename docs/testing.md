@@ -97,6 +97,11 @@ each once; moving them again adds nothing.
 A saved check that isn't a check any more (damaged, or written by hand) is set aside, and the others of its function
 stay; it never stops the integration starting.
 
+**Open in two places.** If a check (or the function's rules) is changed somewhere else while you have its editor open, in
+another tab or by someone else, **Save** doesn't save over that. It says so and keeps what you wrote: **Show what is there
+now** puts their version in the editor, **Save mine over it** saves yours all the same. A check deleted meanwhile can be
+saved as a new one. A change to another check of the function is no reason to ask: both are kept.
+
 ### Rules
 
 What a check expects is looked at when it ends. A rule holds all the way through: two things never together, something not on for

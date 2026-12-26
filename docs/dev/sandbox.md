@@ -143,3 +143,14 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   period where none of the times being changed lies around it; `cmpSun` gives the sun its next rising and setting, which the
   recorder leaves out. What a run turns out to read besides is asked for, and it is run again.
 - **What isn't there** (`absent`): a condition or a rule that reads what neither the check nor the home has makes the check unsure.
+
+**A dialog that edits a kept record saves over what it opened on** (0.39.0b3, from an outside audit: with a check open in
+two tabs, the second Save dropped the rule the first had added and said "saved"). The board's own data merges by row
+(`BoardSync`), so two editors on *different* checks never lose anything; the loss was inside one row, where the dialog
+held a copy from when it opened and wrote the whole of it back. The rule: `_checkEditOn(d)` notes `d.was`, the canon of
+the record as opened (the check by id, or `_fnRules(label)`); `_checkEditGo` asks `_checkEditNewer(d)` before it writes,
+and on `'changed'` or `'gone'` writes nothing, keeps the draft and draws the notice (`.cknewer`) with the two ways out,
+`chk-edit-theirs` (`_checkEditTheirs`: the dialog on what is kept now, noted again as opened) and `chk-edit-mine`
+(`_checkEditMine`: `d.over`, once; a check that is gone is saved under a new id). A new dialog that holds a copy of
+something `BoardSync` keeps does the same; the ones that write to Home Assistant (arrows, recipes, the wizard) already
+refuse on `stale`.

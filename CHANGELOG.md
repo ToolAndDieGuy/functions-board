@@ -17,6 +17,9 @@
   only one right after the other is listed apart, as **Close together**.
 - **Two automations that share more than one start** are one conflict that names every one, and "That's intended" is asked
   again when they come to share another.
+- **A check's editor no longer saves over what someone else saved meanwhile.** With a check (or a function's rules) open
+  in two places, the second Save quietly dropped what the first had added to it, and said "saved". It now stops, says it was
+  changed somewhere else, keeps what you wrote, and offers **Show what is there now** or **Save mine over it**.
 - **Every missed deadline is counted.** A rule asked several times in one check says how many of them it missed, not only
   the first.
 

@@ -108,6 +108,92 @@ test('0.39.0 Rules: a rule that didn\'t come up is said so, and a check of nothi
   done();
 });
 
+// 0.39.0b3 another editor (a second tab, another person) saves while a dialog is open here: the dialog saves over what it
+// opened on, never over what was saved since. What was written stays, and both ways out are offered
+test('0.39.0 A check or the rules changed elsewhere while their dialog is open: not saved over, the draft kept', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake);
+  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+  await until(() => el(page, (b, l) => (b._checksOf(l).length === 1 && !b._sync.flying.size ? true : null), lid), 8000);
+  await page.waitForTimeout(800);
+  const mine = await el(page, (b, l) => b._checksOf(l)[0], lid);
+  const other = async (checks) => { const got = await fake.ws({ type: 'functions_board/checks', label: lid }); await fake.ws({ type: 'functions_board/set_checks', label: lid, checks, client: 'another', rev: got.rev }); };
+  const stored = async () => ((await fake.ws({ type: 'functions_board/checks', label: lid })).checks || []).map((c) => [c.id, c.name, c.expect.length]);
+  const openEdit = async () => { await fbq(page, '.drawer .ckr [data-act="chk-more"]').first().click(); await fbq(page, '.menu [data-act="chk-edit"]').click(); await fbq(page, '.modal [data-act="chk-edit-go"]').waitFor(); };
+  const newer = () => el(page, (b) => { const n = b._$.modal.querySelector('.cknewer'); return n ? { text: n.querySelector('p').textContent, btns: [...n.querySelectorAll('button')].map((x) => x.textContent.trim()), name: b._$.modal.querySelector('input[name="ckname"]').value, open: !b._$.modal.hidden } : null; });
+  const theirs = Object.assign({}, mine, { expect: mine.expect.concat([{ k: 'atmost', id: LAMP, is: 'on', secs: 77 }]) }), second = Object.assign({}, mine, { id: 'second', name: 'Second, by the other editor' });
+
+  // the same check changed by the other editor, with one more beside it
+  await openEdit();
+  await fbq(page, '.modal input[name="ckname"]').fill('Mine, renamed');
+  await other([theirs, second]);
+  await until(() => el(page, (b, l) => (b._checksOf(l).length === 2 ? true : null), lid), 8000);
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  const n1 = await until(newer, 5000).catch(() => null), s1 = await stored();
+  check('0.39.0 saved elsewhere since it was opened: Save doesn\'t save over it, says so, and what was written is still there', !!n1 && /changed somewhere else while you had it open/.test(n1.text) && n1.btns.join() === 'Save mine over it,Show what is there now' && n1.name === 'Mine, renamed' && n1.open, n1);
+  check('0.39.0 ... the other editor\'s save is what is kept, their own check beside it too', JSON.stringify(s1) === JSON.stringify([['hall', mine.name, 2], ['second', 'Second, by the other editor', 1]]), s1);
+  await fbq(page, '.modal [data-act="chk-edit-theirs"]').click();
+  const t1 = await el(page, (b) => ({ name: b._$.modal.querySelector('input[name="ckname"]').value, rules: b._$.modal.querySelectorAll('.ckrl').length, newer: !!b._$.modal.querySelector('.cknewer') }));
+  check('0.39.0 ... Show what is there now: the dialog is of their save, and saves on that', t1.name === mine.name && t1.rules === 1 && !t1.newer, t1);
+  await fbq(page, '.modal input[name="ckname"]').fill('Mine, on theirs');
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  await until(async () => ((await stored())[0] || [])[1] === 'Mine, on theirs' || null, 8000).catch(() => null);
+  const s2 = await stored();
+  check('0.39.0 ... saved then, it keeps what they added and what was written after', JSON.stringify(s2) === JSON.stringify([['hall', 'Mine, on theirs', 2], ['second', 'Second, by the other editor', 1]]), s2);
+
+  // changed again elsewhere, and this time: mine over it, asked for by name
+  await page.waitForTimeout(600);
+  await openEdit();
+  await fbq(page, '.modal input[name="ckname"]').fill('Mine, over it');
+  await other([Object.assign({}, theirs, { name: 'Theirs again' }), second]);
+  await until(() => el(page, (b, l) => (b._checksOf(l)[0].name === 'Theirs again' ? true : null), lid), 8000);
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  await until(newer, 5000).catch(() => null);
+  await fbq(page, '.modal [data-act="chk-edit-mine"]').click();
+  await until(async () => ((await stored())[0] || [])[1] === 'Mine, over it' || null, 8000).catch(() => null);
+  const s3 = await stored();
+  check('0.39.0 Save mine over it does that, knowingly; the other check stays', s3[0][1] === 'Mine, over it' && s3[1][0] === 'second' && s3.length === 2, s3);
+
+  // a change to another check only: nothing to ask
+  await page.waitForTimeout(600);
+  await openEdit();
+  await fbq(page, '.modal input[name="ckname"]').fill('Mine, undisturbed');
+  const cur = await el(page, (b, l) => b._checksOf(l), lid);
+  await other([cur[0], Object.assign({}, second, { name: 'Second, renamed elsewhere' })]);
+  await until(() => el(page, (b, l) => (b._checksOf(l)[1].name === 'Second, renamed elsewhere' ? true : null), lid), 8000);
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  await until(async () => ((await stored())[0] || [])[1] === 'Mine, undisturbed' || null, 8000).catch(() => null);
+  const s4 = await stored();
+  check('0.39.0 another check changed elsewhere is no reason to ask: both saves are kept', JSON.stringify(s4.map((x) => x[1])) === JSON.stringify(['Mine, undisturbed', 'Second, renamed elsewhere']), s4);
+
+  // deleted elsewhere while open: said, and saved as a new one if asked
+  await page.waitForTimeout(600);
+  await openEdit();
+  await fbq(page, '.modal input[name="ckname"]').fill('Mine, after it was deleted');
+  const cur2 = await el(page, (b, l) => b._checksOf(l), lid);
+  await other([cur2[1]]);
+  await until(() => el(page, (b, l) => (b._checksOf(l).length === 1 ? true : null), lid), 8000);
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  const n5 = await until(newer, 5000).catch(() => null);
+  check('0.39.0 deleted elsewhere while it was open: said, with the way to keep what was written as a new check', !!n5 && /was deleted somewhere else/.test(n5.text) && n5.btns.join() === 'Save it as a new check,Let it go', n5);
+  await fbq(page, '.modal [data-act="chk-edit-mine"]').click();
+  await until(async () => (await stored()).length === 2 || null, 8000).catch(() => null);
+  const s5 = await stored();
+  check('0.39.0 ... saved as a new check beside what is there, under an id of its own', s5.length === 2 && s5[0][0] === 'second' && s5[1][1] === 'Mine, after it was deleted' && s5[1][0] !== 'hall', s5);
+
+  // the function's own rules, the same way
+  await page.waitForTimeout(600);
+  await fbq(page, '.drawer .fnrules [data-act="rules-edit"][data-add="1"]').click();
+  await fbq(page, '.modal .ckrl').waitFor();
+  const cur3 = await el(page, (b, l) => b._checksAll(l), lid);
+  await other(cur3.filter((c) => c.id !== 'fn-rules').concat([{ id: 'fn-rules', name: 'Rules', at: 0, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: [{ k: 'atmost', id: LAMP, is: 'on', secs: 99 }] }]));
+  await until(() => el(page, (b, l) => (b._fnRules(l).length === 1 ? true : null), lid), 8000);
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  const n6 = await until(() => el(page, (b) => { const n = b._$.modal.querySelector('.cknewer'); return n ? n.querySelector('p').textContent : null; }), 5000).catch(() => null);
+  const r6 = await el(page, (b, l) => b._fnRules(l), lid);
+  check('0.39.0 the function\'s rules changed elsewhere while their dialog is open: not saved over either', /These rules were changed somewhere else/.test(n6 || '') && JSON.stringify(r6) === JSON.stringify([{ k: 'atmost', id: LAMP, is: 'on', secs: 99 }]), { n6, r6 });
+  done();
+});
+
 test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, and it can be kept as a check', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake, {}, { one: true });
   const rule = (x) => ({ id: 'r' + x.k, name: x.k, at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [x] });
