@@ -21,7 +21,12 @@ export function followed(entries, e) {
 // a change's pieces ({ entity: [before, after] }) as two readings of the function, for the difference in words
 export const logSides = (items) => [0, 1].map((i) => ({ items: Object.fromEntries(Object.entries(items || {}).filter(([, ab]) => ab && ab[i]).map(([k, ab]) => [k, ab[i]])) }));
 // which of them can be put back as they were: changed, not added or taken out, and kept by Home Assistant's editors
-export const logCanBack = (items) => Object.entries(items || {}).filter(([k, ab]) => /^(automation|script)\./.test(k) && ab && ab[0] && ab[1] && ab[0].cfg && ab[1].cfg && ab[1].id != null && !ab[1].yaml).map(([k]) => k);
+// (0.39.0: a helper made in Home Assistant's own pages too)
+const LOG_HELPERS = /^(input_boolean|input_number|input_text|input_select|input_datetime|input_button|counter|timer|schedule)\./, LOG_LOGIC = /^(automation|script)\./;
+export const logIsHelper = (k) => LOG_HELPERS.test(k);
+export const logCanBack = (items) => Object.entries(items || {}).filter(([k, ab]) => (LOG_LOGIC.test(k) || LOG_HELPERS.test(k)) && ab && ab[0] && ab[1] && ab[0].cfg && ab[1].cfg && ab[1].id != null && !ab[1].yaml).map(([k]) => k);
+// (0.39.0) which of them were deleted by it and can be made again as they were: the integration does that, from the copy here
+export const logCanRemake = (items) => Object.entries(items || {}).filter(([k, ab]) => (LOG_LOGIC.test(k) || LOG_HELPERS.test(k)) && ab && ab[0] && !ab[1] && ab[0].cfg && ab[0].id != null && !ab[0].yaml).map(([k]) => k);
 
 // (0.39.0) what followed a change, by the runs the integration keeps (tplwatch.py: each automation's last LEDGER_RUNS, with
 // how each ended), which reach further back than Home Assistant's five traces. runsOf: Map(id → [{ t, how }]) or null; ids:

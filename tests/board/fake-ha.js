@@ -557,6 +557,8 @@ class FakeHA {
       // times in seconds) and fake.logChanges ({ row id: { entity: [before, after] } })
       case 'functions_board/log': this._admin(); return clone({ now: Date.now() / 1000, days: this.logDays == null ? 90 : this.logDays, rows: (this.fnlog || {})[m.label] || [] });
       case 'functions_board/log_change': this._admin(); return clone({ items: (this.logChanges || {})[m.row] || null });
+      // (0.39.0) a deleted piece made again from the log (deletes.py: remake_logged): a test sees what was asked (fake.remade)
+      case 'functions_board/log_remake': this._admin(); (this.remade = this.remade || []).push({ label: m.label, row: m.row, entity_id: m.entity_id }); return { ok: true, entity_id: m.entity_id, was: m.entity_id, rows: [], notes: [] };
       case 'functions_board/log_keep': this._admin(); this.logDays = m.days; if (!m.days) this.fnlog = {}; return { days: m.days };
       case 'functions_board/log_checks': {
         this._admin();

@@ -414,7 +414,7 @@ export const USES = {
     wizard: ['_twCx', '_twCxRun', '_twFromHelper', '_twOpen', '_twRead'],
   },
   fnlog: {
-    core: ['_boxName', '_checksOf', '_closeMenu', '_keep', '_menu', '_rec', '_toast', '_undoLast', '_ws'],
+    core: ['_boxName', '_checksOf', '_client', '_closeMenu', '_keep', '_menu', '_rec', '_toast', '_undoLast', '_ws'],
     debug: ['_dbgReload', '_renderDbg'],
     drawing: ['_applyWhy'],
     early: ['_earlyRuns'],

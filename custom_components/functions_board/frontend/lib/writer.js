@@ -17,7 +17,7 @@ const WS_WRITE = /^(config\/(area|category|device|entity|floor|label)_registry\/
 const OWN = /^(functions_board\/|frontend\/set_user_data$)/;
 // (0.38.0) the integration's engine changes Home Assistant when the board asks it to: those of its commands are
 // writes like any other
-export const ENGINE_WRITES = new Set(['functions_board/fn_onoff', 'functions_board/fn_onoff_back', 'functions_board/version_apply', 'functions_board/parked_back', 'functions_board/parked_delete', 'functions_board/kept_restore', 'functions_board/snapshot_apply', 'functions_board/item_delete']);
+export const ENGINE_WRITES = new Set(['functions_board/fn_onoff', 'functions_board/fn_onoff_back', 'functions_board/version_apply', 'functions_board/parked_back', 'functions_board/parked_delete', 'functions_board/kept_restore', 'functions_board/snapshot_apply', 'functions_board/item_delete', 'functions_board/log_remake']);
 const FLOW = /^config\/config_entries\/(options\/)?flow(\/[^/]+)?$/;
 
 // Is this call a change to Home Assistant? { ws: msg } | { api: [method, path, body] } | { svc: [domain, service] }.

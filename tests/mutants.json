@@ -18764,7 +18764,7 @@
  {
   "name": "history: put back over a newer change",
   "file": "custom_components/functions_board/frontend/ui/fnlog.js",
-  "find": "if (!now || diffConfigs(bare(ab[1].cfg), bare(now), dom, {}).length)",
+  "find": "if (!now || (helper ? canon(bare(ab[1].cfg)) !== canon(bare(now)) : diffConfigs(bare(ab[1].cfg), bare(now), dom, {}).length))",
   "replace": "if (!now)",
   "suite": "board-fnlog",
   "expect": "changed again since: refused",
@@ -19058,5 +19058,22 @@
   "replace": "            return {\"kind\": \"quiet\", \"id\": x[\"id\"], \"since\": last,",
   "suite": "backend",
   "expect": "test_quiet_with_no_rhythm_to_go_by"
+ },
+ {
+  "name": "history: a piece that is there again is offered to be made again",
+  "file": "custom_components/functions_board/frontend/ui/fnlog.js",
+  "find": "const gone = logCanRemake(c.items).filter((k) => !this._hass.states[k] && !this._entMap.has(k)),",
+  "replace": "const gone = logCanRemake(c.items),",
+  "suite": "board-fnlog",
+  "expect": "a deleted piece can be made again",
+  "only": "0.39.0 History has the edits"
+ },
+ {
+  "name": "backend: a piece that is there is made again over itself",
+  "file": "custom_components/functions_board/deletes.py",
+  "find": "        if self.reader.ent(entity_id) is not None or self.hass.states.get(entity_id) is not None:\n            raise Refused(\"taken\", \"Something is there under its entity id\")\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_piece_deleted_outside_the_board_is_made_again_from_the_log"
  }
 ]

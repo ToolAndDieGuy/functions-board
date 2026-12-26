@@ -47,6 +47,17 @@ test('0.39.0 History has the edits and the checks among the runs, says what an e
   const old = await el(page, (b) => b._$.drawer.querySelector('.fldet').textContent.replace(/\s+/g, ' '));
   check('0.39.0 ... one whose pieces weren\'t kept says so, and what followed stops at the next change', /What it was before isn't kept/.test(old) && /Until the next change:/.test(old) && /All 2 checks pass/.test(old), old);
 
+  // (0.39.0) a piece a change deleted can be made again; a helper's settings can be put back
+  fake.logChanges.e9 = { 'script.fb_gone_chime': [{ dom: 'script', id: 'fb_gone_chime', name: 'Chime', cfg: { alias: 'Chime', sequence: [] } }, null], [K]: [piece('05:30:00'), null] };
+  fake.fnlog[lid].push({ id: 'e9', at: now - 600, kind: 'edited', items: ['script.fb_gone_chime', K] });
+  await el(page, (b) => b._dbgReload()); await until(() => el(page, (b) => (b._dbg && b._dbg.entries.some((e) => e.id === 'log:e9') ? true : null)), 8000).catch(() => null); await el(page, (b) => { b._dbgFlt = 'edit'; b._dbgPick('log:e9'); });
+  await fbq(page, '.drawer .fldet [data-act="fl-remake"]').first().waitFor({ timeout: 8000 }).catch(() => null);
+  const mk = await el(page, (b) => [...b._$.drawer.querySelectorAll('.fldet [data-act="fl-remake"]')].map((x) => x.textContent.trim()));
+  check('0.39.0 a deleted piece can be made again from the log; one that is there again isn\'t offered', mk.join() === 'Make Chime again', mk);
+  await fbq(page, '.drawer .fldet [data-act="fl-remake"]').click();
+  const made = await toastSaid(page, /Chime is made again, as it was/);
+  check('0.39.0 ... asked of the integration, by which change and which piece', !!made && JSON.stringify(fake.remade) === JSON.stringify([{ label: lid, row: 'e9', entity_id: 'script.fb_gone_chime' }]), [made, fake.remade]);
+
   // put back, as an undo step
   await el(page, (b) => b._dbgPick('log:e2'));
   await fbq(page, '.drawer .fldet [data-act="fl-back"]').click();

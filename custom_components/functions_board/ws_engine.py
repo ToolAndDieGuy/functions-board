@@ -246,6 +246,15 @@ async def ws_parked_delete(hass: HomeAssistant, connection: Any, msg: dict[str, 
     return out
 
 
+@engine_command(
+    {vol.Required("type"): "functions_board/log_remake", vol.Required("label"): LABEL, vol.Required("row"): vol.All(str, vol.Length(max=32)), vol.Required("entity_id"): ENTITY, vol.Optional("client"): CLIENT},
+    changes=True,
+)
+async def ws_log_remake(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """(0.39.0) A piece deleted outside the board, made again from what the function's change log kept of it."""
+    return await board.switch.remake_logged(msg["label"], msg["row"], msg["entity_id"], by=_by(connection))
+
+
 @engine_command({vol.Required("type"): "functions_board/kept", vol.Optional("label"): LABEL})
 async def ws_kept(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """What the engine deleted and kept: the list, and how much room is left."""
@@ -351,6 +360,7 @@ COMMANDS = (
     ws_kept_restore,
     ws_yaml_copy,
     ws_item_delete,
+    ws_log_remake,
     ws_snapshot_plan,
     ws_snapshot_apply,
     ws_snapshot_check,

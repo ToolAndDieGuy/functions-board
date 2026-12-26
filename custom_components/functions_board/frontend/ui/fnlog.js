@@ -1,4 +1,4 @@
-import { applyChanges, btn, diffConfigs, diffSnapshots, errText, esc, followed, followedKept, isChange, logCanBack, logEntries, logSides, P, T } from '../lib/index.js';
+import { applyChanges, btn, canon, diffConfigs, diffSnapshots, errText, esc, followed, followedKept, isChange, logCanBack, logCanRemake, logEntries, logIsHelper, logSides, P, T } from '../lib/index.js';
 
 const KEEP = [30, 90, 365, 0];
 
@@ -13,6 +13,7 @@ export const fnlogPart = {
       return {
         state: () => { this._fl = null; },
         actions: {
+          'fl-remake': (el) => { this._ha.quiet(this._flRemake(el.dataset.id, el.dataset.key), 'it says so if it can\'t', null); },
           'fl-back': (el) => { this._ha.quiet(this._flBack(el.dataset.id, el.dataset.key), 'it says so if it can\'t', null); },
           'fl-keep': (el) => { this._menu(el, KEEP.map((d) => ({ act: 'fl-days', icon: this._fl && this._fl.days === d ? 'mdi:radiobox-marked' : 'mdi:radiobox-blank', text: this._flDays(d), data: { d: String(d) } })), T('fl_keep_t')); },
           'fl-days': (el) => { this._closeMenu(); this._ha.quiet(this._flSetDays(+el.dataset.d), 'it says so if it can\'t', null); },
@@ -81,8 +82,11 @@ export const fnlogPart = {
         else if (!c.items) html = `<p class="muted">${T('fl_not_kept')}</p>`;
         else {
           const big = Object.entries(c.items).filter(([, ab]) => !ab).map(([k]) => this._boxName(k)), d = diffSnapshots(...logSides(c.items), { name: (k) => this._boxName(k) }), can = logCanBack(c.items);
+          // (0.39.0) a piece it deleted, still gone: made again as it was, by the integration
+          const gone = logCanRemake(c.items).filter((k) => !this._hass.states[k] && !this._entMap.has(k)), was = (k) => (c.items[k][0].name || c.items[k][0].cfg.alias || c.items[k][0].cfg.name || k);
           html = this._verDiffHtml(Object.assign({}, d, { layoutChanged: false, checksChanged: false })) + (big.length ? `<p class="muted">${esc(T('fl_big', { list: big.join(', ') }))}</p>` : '')
-            + can.map((k) => btn({ act: 'fl-back', icon: 'mdi:undo-variant', text: can.length > 1 ? T('fl_back_n', { name: this._boxName(k) }) : T('fl_back'), data: { id, key: k }, title: T('fl_back_t'), ...(can.length > 1 ? {} : { label: T('fl_back_a', { name: this._boxName(k) }) }) })).join(' ');
+            + can.map((k) => btn({ act: 'fl-back', icon: 'mdi:undo-variant', text: can.length > 1 ? T('fl_back_n', { name: this._boxName(k) }) : T('fl_back'), data: { id, key: k }, title: T('fl_back_t'), ...(can.length > 1 ? {} : { label: T('fl_back_a', { name: this._boxName(k) }) }) })).join(' ')
+            + gone.map((k) => btn({ act: 'fl-remake', icon: 'mdi:restore', text: T('fl_remake', { name: was(k) }), data: { id, key: k }, title: T('fl_remake_t') })).join(' ');
         }
         // (by the runs the integration keeps, which reach back past Home Assistant's five traces; else by this list)
         const f = followed(entries, e), autos = this._model ? [...this._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key) : [];
@@ -104,16 +108,27 @@ export const fnlogPart = {
       };
       this._ha.quiet(job(), 'the row says what couldn\'t be read', null);
     },
+    // (0.39.0) a piece the change deleted, made again as the log has it: the integration's to do (deletes.py: from a kept copy,
+    // as anything deleted is made again), so it is checked as that is and comes back in its function
+    async _flRemake(id, key) {
+      const f = this._fl, c = f && f.by.get(id), ab = c && c.items && c.items[key];
+      if (!ab || !ab[0] || ab[1]) return;
+      const name = ab[0].name || ab[0].cfg.alias || ab[0].cfg.name || key;
+      let r;
+      try { r = await this._w.engine('functions_board/log_remake', { label: f.label, row: id, entity_id: key, client: this._client() }); } catch (e) { this._toast(T('fl_remake_cant', { name, e: errText(e) })); return; }
+      this._store.changed('cfg:');
+      this._toast(r && r.ok ? T('fl_remake_done', { name }) : T('fl_remake_part', { name }));
+    },
     // one piece as it was before a change: only over what the change left it as; an undo step like any other
     async _flBack(id, key) {
       const f = this._fl, c = f && f.by.get(id), ab = c && c.items && c.items[key], name = this._boxName(key);
       if (!ab || !ab[0] || !ab[1]) return;
-      const rec = this._rec(), dom = key.split('.')[0], w = { dom, id: String(ab[1].id), name };
+      const rec = this._rec(), dom = key.split('.')[0], helper = logIsHelper(key), w = helper ? { helper: dom, id: String(ab[1].id), name } : { dom, id: String(ab[1].id), name };
       let now;
       try { now = await rec.read(w); } catch (e) { this._toast(errText(e)); return; }
       const bare = (x) => { const o = Object.assign({}, x); delete o.id; return o; };
-      if (!now || diffConfigs(bare(ab[1].cfg), bare(now), dom, {}).length) { this._toast(T('fl_moved', { name })); return; }
-      const to = Object.assign({}, ab[0].cfg, now.id != null ? { id: now.id } : {});
+      if (!now || (helper ? canon(bare(ab[1].cfg)) !== canon(bare(now)) : diffConfigs(bare(ab[1].cfg), bare(now), dom, {}).length)) { this._toast(T('fl_moved', { name })); return; }
+      const to = helper ? bare(ab[0].cfg) : Object.assign({}, ab[0].cfg, now.id != null ? { id: now.id } : {});
       let r;
       try { r = await applyChanges(rec, [Object.assign(w, { on: now, to })]); } catch (e) { this._toast(errText(e)); return; }
       const why = this._applyWhy(r);

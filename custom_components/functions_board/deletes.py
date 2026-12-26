@@ -137,6 +137,32 @@ class Deletes:
         self._notify({"what": "kept", "label": label})
         return {"kept": kid, "name": self.reader.name_of(entity_id), "id": cid}
 
+    # ---------- (0.39.0) what was deleted outside the board, made again from what the change log kept of it
+
+    async def remake_logged(self, label: str, row: str, entity_id: str, *, by: str = "") -> dict[str, Any]:
+        """A piece of a function that was deleted (in Home Assistant's own editor, say), as the function's change log has it
+        from before (fnlog.py): made again the way anything deleted is, from a kept copy (restore_kept), so it gets every
+        check that has. The copy is made of the log's piece and its function's label; it stays when it can't be made again."""
+        log = getattr(self._board(), "log", None)
+        change = (await log.change(label, row)) if log is not None else None
+        pair = (change or {}).get(entity_id)
+        before = pair[0] if isinstance(pair, list) and len(pair) == 2 and pair[1] is None else None
+        if not isinstance(before, dict) or before.get("cfg") is None or before.get("id") is None or before.get("yaml"):
+            raise Refused("not_found", "Nothing is kept of it to make it again from")
+        if self.reader.ent(entity_id) is not None or self.hass.states.get(entity_id) is not None:
+            raise Refused("taken", "Something is there under its entity id")
+        dom, hid = domain_of(entity_id), str(before["id"])
+        if dom in CONFIG_DOMAINS:
+            rec = self.reader.record(dom, f"{dom}:{entity_id}", {"dom": dom, "entity_id": entity_id, "id": hid, "cfg": before["cfg"]}, cause="log", by=by, label=label, name=before.get("name"))
+        elif dom in HELPER_COLLECTIONS:
+            rec = self.reader.record("helper", f"helper:{dom}:{hid}", {"dom": dom, "id": hid, "cfg": before["cfg"], "entity_id": entity_id}, cause="log", by=by, label=label, name=before.get("name"))
+        else:
+            raise Refused("manual", "It can't be made again here")
+        # (who it was, and that it was this function's: it comes back in it)
+        rec.update(entity_id=entity_id, entity={"platform": dom, "unique_id": hid, "name": None, "icon": None, "area_id": None, "labels": [label], "categories": {}})
+        kid = await self.kept.add(rec)
+        return await self.restore_kept(kid, by=by)
+
     # ---------- what was deleted, made again from its kept copy
 
     async def restore_kept(self, kid: str, *, by: str = "", context: Context | None = None, ids: dict[str, str] | None = None) -> dict[str, Any]:

@@ -130,3 +130,34 @@ def test_what_counts_as_changed() -> None:
     a = {"dom": "automation", "cfg": {"x": 1}, "on": True, "value": "1"}
     assert differ({"a": a}, {"a": {**a, "on": False, "value": "2"}}) == {}
     assert differ({"a": a}, {"a": {**a, "cfg": {"x": 2}}, "b": a}) == {"a": [a, {**a, "cfg": {"x": 2}}], "b": [None, a]}
+
+
+async def test_a_piece_deleted_outside_the_board_is_made_again_from_the_log(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    """0.39.0: the log has a deleted piece as it was; the engine makes it again the way it makes anything deleted, from a kept
+    copy, and it is in its function again."""
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+    home = await _home(hass, tmp_path)
+    ws, label, eid = await hass_ws_client(hass), home.label, "automation.porch_on"
+    await _look(home)
+    was = await home.gw.config_stored("automation", "a1")
+    # deleted as Home Assistant's own editor would
+    status, _ = await home.gw._view_call("automation", "DELETE", "a1")
+    await hass.async_block_till_done()
+    assert status == 200 and er.async_get(hass).async_get(eid) is None
+    await _look(home)
+    row = (await _ask(ws, "log", label=label))["rows"][-1]
+    before, after = (await _ask(ws, "log_change", label=label, row=row["id"]))["items"][eid]
+    assert row["items"] == [eid] and after is None and before["cfg"]["alias"] == was["alias"]
+    # one that is there can't be "made again"; nor one the log doesn't have
+    await ws.send_json_auto_id({"type": "functions_board/log_remake", "label": label, "row": row["id"], "entity_id": "automation.porch_off"})
+    while (msg := await ws.receive_json())["type"] == "event":
+        pass
+    assert not msg["success"]
+    out = await _ask(ws, "log_remake", label=label, row=row["id"], entity_id=eid)
+    await hass.async_block_till_done()
+    entry = er.async_get(hass).async_get(out["entity_id"])
+    assert out["ok"] and out["entity_id"] == eid and entry is not None and label in entry.labels
+    assert (await home.gw.config_stored("automation", "a1"))["alias"] == was["alias"]
+    # the copy it was made from is let go once it is back
+    assert home.board.kept.list() == []

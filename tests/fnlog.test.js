@@ -15,7 +15,8 @@ check('what followed an edit: the runs until the next change, how they ended, an
 check('... a pause isn\'t a change of what it does; the last change is followed until now, one still going not counted', !L.isChange(es[2]) && L.isChange(es[3]) && L.followed(all, es[3]).runs === 1 && L.followed(all, es[3]).until === null && L.followed(all, es[3]).check === null);
 const p = (id, more) => Object.assign({ id, cfg: { alias: id } }, more);
 const items = { 'automation.x': [p('1'), p('1')], 'automation.new': [null, p('2')], 'script.gone': [p('g'), null], 'automation.y': [p('3'), p('3', { yaml: true })], 'input_number.h': [p('h'), p('h')], 'script.big': null };
-check('put back: only what an editor of Home Assistant\'s keeps, there before and after', L.logCanBack(items).join() === 'automation.x', L.logCanBack(items));
+check('put back: what an editor of Home Assistant\'s keeps, there before and after: an automation, a script, a helper made in its pages', L.logCanBack(Object.assign({ 'sensor.t': [p('s'), p('s')] }, items)).join() === 'automation.x,input_number.h', L.logCanBack(items));
+check('made again: what the change deleted, when it was kept whole and wasn\'t YAML\'s', L.logCanRemake(Object.assign({ 'script.yaml': [p('y', { yaml: true }), null] }, items)).join() === 'script.gone' && L.logIsHelper('input_number.h') && !L.logIsHelper('automation.x'), L.logCanRemake(items));
 const [was, is] = L.logSides(items);
 check('the two sides, for the difference in words', Object.keys(was.items).join() === 'automation.x,script.gone,automation.y,input_number.h' && Object.keys(is.items).join() === 'automation.x,automation.new,automation.y,input_number.h');
 const tl = (e) => L.tlFromDebug ? L.tlFromDebug([e])[0] : null, e = es[1], bad = { ...e, row: { ...e.row, failed: [{ id: 'c' }] } };
