@@ -104,9 +104,9 @@ export const sandboxPartExplore = {
           const pl = shakePlans(vars.vars, c.combos, now, rnd, sbxWaitsIn(g.opts.items.map((i) => i.cfg)), max);
           x.n = pl.plans.length;
           const before = x.ex.tried;
-          await sbxShakeRun(mk, x.ex, pl.plans, { tz: g.opts.tz, prefix: x.prefix, budget: SHAKE_MS * 1.5, stopped: () => g.exStop || this._sbx !== g, breathe: () => this._clock.sleep(0),
+          const played = await sbxShakeRun(mk, x.ex, pl.plans, { tz: g.opts.tz, prefix: x.prefix, ids: vars.vars.map((v) => v.id), budget: SHAKE_MS * 1.5, stopped: () => g.exStop || this._sbx !== g, breathe: () => this._clock.sleep(0),
             onProgress: () => { x.i = x.ex.tried - before; if (this._sbx === g && g.tab === 'ex') this._sbxExPane(); } });
-          x.shake = { vars: vars.vars, left: vars.left, total: c.total, combos: c.combos.length, whole: c.whole, pairs: c.pairs, orders: pl.orders, played: x.ex.tried - before, of: pl.plans.length, round: ((x.shake && x.shake.round) || 0) + 1 };
+          x.shake = { vars: vars.vars, left: vars.left, total: c.total, combos: c.combos.length, whole: c.whole, pairs: c.pairs, orders: pl.orders, played, of: pl.plans.length, round: ((x.shake && x.shake.round) || 0) + 1 };
         }
       } catch (e) { this._toast(T('sbx_ex_failed', { e: errText(e) })); x.running = null; this._renderSbx(); return; }
       if (this._sbx !== g) return;
@@ -173,10 +173,17 @@ export const sandboxPartExplore = {
     },
 
     // ---- the pane
-    _sbxExStepsHtml(steps) { return `<span class="sbxfs">${steps.filter((s, j, all) => s.op !== 'advance' || j < all.length - 1).map((s) => this._chkStepText(s)).join(' → ')}</span>`; },
+    // hide: entities whose setting is left out of the line (what made no difference, in a shake)
+    _sbxExStepsHtml(steps, hide) {
+      const h = new Set(hide || []), list = steps.filter((s) => !(s.op === 'set' && h.has(s.id)));
+      // (the clock run on after the last thing done isn't part of what was done; nor is a wait before the first, or two in a row)
+      while (list.length && list[list.length - 1].op === 'advance') list.pop();
+      const shown = list.filter((s, j, all) => s.op !== 'advance' || (j && all[j - 1].op !== 'advance'));
+      return `<span class="sbxfs">${shown.map((s) => this._chkStepText(s)).join(' → ') || T('sbx_sh_nothing_set')}</span>`;
+    },
     _sbxExOutText(out) {
       const nm = (k) => esc(this._boxName(k)), ran = out.ran.filter((k) => /^(automation|script)\./.test(k));
-      const left = out.states.map((s) => `${nm(s.id)} ${esc(String(this._fmtState(s.id, s.state)).toLowerCase())}`).join(', ');
+      const left = out.states.map((s) => `${nm(s.id)} ${esc(String(this._fmtState(s.id, s.state)).toLowerCase()) || T('sbx_ex_empty')}`).join(', ');
       return [ran.length ? T('sbx_ex_runs', { names: ran.map(nm).join(', ') }) : '', left ? T('sbx_ex_leaves', { what: left }) : ''].filter(Boolean).join(' ');
     },
     _sbxExPane() {
@@ -225,8 +232,8 @@ export const sandboxPartExplore = {
       const lookHtml = look.length ? `<h4 class="sbexh">${esc(P('sbx_ex_flags', look.length))}</h4>${look.join('')}` : `<p class="muted sbxclean">${T('sbx_ex_clean')}</p>`;
       const heldHtml = held.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
       // scenarios to keep
-      const left = r.scenarios.filter((s) => !x.kept.has(s.key)).length;
-      const scs = r.scenarios.length ? `<div class="sbxsec" data-key="scs"><div class="sbxsh"><h4 class="sbexh">${esc(P('sbx_ex_sc_h', r.scenarios.length))}</h4>${can && left ? btn({ act: 'sbx-ex-keep', icon: 'mdi:clipboard-check-multiple-outline', text: P('sbx_ex_keep_all', left), data: { k: 'all' } }) : ''}</div><p class="muted">${T('sbx_ex_sc_lead')}</p>`
+      const toKeep = r.scenarios.filter((s) => !x.kept.has(s.key)).length;
+      const scs = r.scenarios.length ? `<div class="sbxsec" data-key="scs"><div class="sbxsh"><h4 class="sbexh">${esc(P('sbx_ex_sc_h', r.scenarios.length))}</h4>${can && toKeep ? btn({ act: 'sbx-ex-keep', icon: 'mdi:clipboard-check-multiple-outline', text: P('sbx_ex_keep_all', toKeep), data: { k: 'all' } }) : ''}</div><p class="muted">${T('sbx_ex_sc_lead')}</p>`
         + r.scenarios.map((s) => row({ key: 's-' + s.key, cls: 'sbxsc', lead: '<ha-icon icon="mdi:script-text-play-outline"></ha-icon>', title: this._sbxExStepsHtml(s.steps) + keptTag(s.key), sub: this._sbxExOutText(s.out), actions: acts(show(s.key), keep(s.key)) })).join('') + '</div>' : '';
       // each piece, with the least it takes
       const ways = r.pieces.filter((p) => p.level === 2 && p.key);
@@ -239,13 +246,13 @@ export const sandboxPartExplore = {
       // the shake
       const sh = x.shake, names = (vs) => vs.map((v) => nm(v.id)).join(', ');
       const shake = !sh ? '' : sh.none ? `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p class="muted">${sh.read ? T('sbx_sh_none') : T('sbx_sh_nohist')}</p></div>`
-        : `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p>${sh.whole ? P('sbx_sh_all', sh.total, { vars: names(sh.vars) }) : T('sbx_sh_part', { n: sh.combos, total: isFinite(sh.total) ? sh.total.toLocaleString(this._hass.language || undefined) : T('sbx_sh_many'), vars: names(sh.vars) }) + ' ' + (sh.pairs ? T('sbx_sh_pairs') : T('sbx_sh_nopairs'))}${sh.orders > 1 ? ' ' + P('sbx_sh_orders', sh.orders) : ''}${sh.played < sh.of ? ' ' + T('sbx_sh_short', { n: sh.played, of: sh.of }) : ''}${sh.left.length ? ' ' + P('sbx_sh_left', sh.left.length, { list: sh.left.map(nm).join(', ') }) : ''}</p>`
-          + `<p class="muted">${esc(P('sbx_sh_out_h', r.outcomes.length))}</p>` + r.outcomes.slice(0, 8).map((o, i) => row({ key: 'o-' + i, cls: 'sbxout', lead: `<span class="fbn">${o.n}</span>`, title: this._sbxExOutText(o.out) || T('sbx_sh_out_nothing'), sub: this._sbxExStepsHtml(r.all.get(o.key).steps), actions: acts(show(o.key)) })).join('')
+        : `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p>${sh.whole ? P('sbx_sh_all', sh.total, { vars: names(sh.vars) }) : T('sbx_sh_part', { n: sh.combos, total: isFinite(sh.total) ? sh.total.toLocaleString(this._hass.language || undefined) : T('sbx_sh_many'), vars: names(sh.vars) }) + ' ' + (sh.pairs ? T('sbx_sh_pairs') : T('sbx_sh_nopairs'))}${sh.orders > 1 ? ' ' + P('sbx_sh_orders', sh.orders) : ''}${sh.played < sh.of ? ' ' + T('sbx_sh_short', { n: sh.played, of: sh.of }) : ''}${sh.left.length ? ' ' + P('sbx_sh_left', sh.left.length, { list: sh.left.map(nm).join(', ') }) : ''}</p>${r.inert.length ? `<p class="sbxinert">${T('sbx_sh_inert', { list: r.inert.map(nm).join(', ') })}</p>` : ''}`
+          + `<p class="muted">${esc(P('sbx_sh_out_h', r.outcomes.length))}</p>` + r.outcomes.slice(0, 8).map((o, i) => row({ key: 'o-' + i, cls: 'sbxout', lead: `<span class="fbn">${o.n}</span>`, title: this._sbxExOutText(o.out) || T('sbx_sh_out_nothing'), sub: this._sbxExStepsHtml(r.all.get(o.key).steps, r.inert), actions: acts(show(o.key)) })).join('')
           + (r.outcomes.length > 8 ? `<p class="muted">${esc(P('sbx_sh_out_more', r.outcomes.length - 8))}</p>` : '')
           // the same things set, ending two ways: the order, or the time between, decides
-          + (r.orders.length ? `<h4 class="sbexh">${esc(P('sbx_sh_order_h', r.orders.length))}</h4>` + r.orders.slice(0, 5).map(([a, b], i) => row({ key: 'ord-' + i, cls: 'sbxf k-fight sbxord', lead: '<ha-icon icon="mdi:swap-vertical-bold"></ha-icon>',
-            title: `${this._sbxExStepsHtml(r.all.get(a.key).steps)}<span class="sbxvs">${esc(this._sbxExOutText(a.out) || T('sbx_sh_out_nothing'))}</span>`,
-            sub: `<span class="sbxbut">${T('sbx_sh_but')}</span> ${this._sbxExStepsHtml(r.all.get(b.key).steps)}<span class="sbxvs">${esc(this._sbxExOutText(b.out) || T('sbx_sh_out_nothing'))}</span>`,
+          + (r.orders.length ? `<h4 class="sbexh">${esc(P('sbx_sh_order_h', r.orders.length))}</h4>${r.ordersIn ? `<p class="muted">${esc(P('sbx_sh_order_in', r.ordersIn))}</p>` : ''}` + r.orders.slice(0, 5).map(([a, b], i) => row({ key: 'ord-' + i, cls: 'sbxf k-fight sbxord', lead: '<ha-icon icon="mdi:swap-vertical-bold"></ha-icon>',
+            title: `${this._sbxExStepsHtml(r.all.get(a.key).steps, r.inert)}<span class="sbxvs">${esc(this._sbxExOutText(a.out) || T('sbx_sh_out_nothing'))}</span>`,
+            sub: `<span class="sbxbut">${T('sbx_sh_but')}</span> ${this._sbxExStepsHtml(r.all.get(b.key).steps, r.inert)}<span class="sbxvs">${esc(this._sbxExOutText(b.out) || T('sbx_sh_out_nothing'))}</span>`,
             actions: acts(btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_sh_show_a'), data: { k: a.key } }), btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_sh_show_b'), data: { k: b.key } })) })).join('') : `<p class="muted">${T('sbx_sh_order_none')}</p>`)
           + '</div>';
       // what it couldn't tell

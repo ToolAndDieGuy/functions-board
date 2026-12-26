@@ -152,7 +152,7 @@ test('0.39.0 Shake it: every combination of what the function reads that changed
   check('0.39.0 few enough, every combination is played, in more than one order, and it says so', sh.total === 8 && sh.whole && sh.orders >= 2 && /^ShakenEvery one of the 8 combinations of Hall motion, Garage Door, Guest mode, as each was seen in the past week\. Each in \d orders\./.test(text), [sh, text]);
   check('0.39.0 how they ended is gathered: every scenario is in one of the ways', sh.sum === sh.played && sh.ways >= 3 && new RegExp(`They ended ${sh.ways} ways, the most common first:`).test(text), [sh.sum, sh.played, sh.ways]);
   const ord = await rowOf(page, /But:/);
-  check('0.39.0 the same things set ending two ways is said, with both: guest mode before motion welcomes, after it doesn\'t', /For \d+ combinations?, the order or the time between decided how it ended/.test(text) && !!ord && /Guest welcome/.test(ord.text) && ord.acts.join() === 'sbx-ex-show:Show one,sbx-ex-show:Show the other', ord);
+  check('0.39.0 the same things set ending two ways is said, with both: guest mode before motion welcomes, after it doesn\'t', /The order, or the time between, decided how \d+ combinations? ended/.test(text) && !!ord && /Guest welcome/.test(ord.text) && ord.acts.join() === 'sbx-ex-show:Show one,sbx-ex-show:Show the other', ord);
   await press(page, /But:/, 'sbx-ex-show');
   await until(() => el(page, (b) => (b._sbx.tab === 'tl' && !b._sbx.busy && b._sbx.rec.steps.length >= 2) || null), 15000);
   check('0.39.0 ... and either can be played', (await D(page, (b) => b._sbx.rec.steps.filter((s) => s.op === 'set').length)) >= 2);

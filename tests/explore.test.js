@@ -106,6 +106,17 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   const rs = L.reachResult(exs);
   check('shake: every scenario is played and gathered by how it ended; what it reaches counts like any other', n === plans.plans.length && rs.outcomes.reduce((a, o) => a + o.n, 0) === n && rs.outcomes.length >= 3 && ['light_on', 'guest'].every((k) => rs.pieces.find((p) => p.id === 'automation.' + k).level === 2), [n, rs.outcomes.map((o) => o.n), rs.pieces.map((p) => p.level)]);
 
+  // what made no difference, and what the order decided
+  const idle = auto('idle', { triggers: [{ trigger: 'state', entity_id: TEMP }], conditions: [{ condition: 'numeric_state', entity_id: TEMP, above: 10, below: 5 }], actions: [call('fan.turn_on', FAN)] });
+  const items3 = [lightOn, guest, idle], p3 = mkOf(items3)();
+  await p3.start();
+  const v3 = L.shakeVars({ [MOTION]: ['off', 'on'].map((s) => ({ s })), [GUEST]: ['off', 'on'].map((s) => ({ s })), [TEMP]: ['20', '22', '20'].map((s) => ({ s })) }, p3.inputs()).vars;
+  const c3 = L.shakeCombos(v3, 100, L.sbxRandom(5)), pl3 = L.shakePlans(v3, c3.combos, now, L.sbxRandom(5), [], 100), ex3 = L.reachNew(items3.map((x) => x.id));
+  await L.sbxShakeRun(mkOf(items3), ex3, pl3.plans, { tz: TZ, ids: v3.map((v) => v.id) });
+  const r3 = L.reachResult(ex3), ord = r3.orders.map((pair) => pair.map((x) => did(r3.all.get(x.key).steps.filter((s) => s.id !== TEMP))));
+  check('shake: what made no difference is found by playing scenarios again without it', v3.map((v) => v.id).sort().join() === [MOTION, GUEST, TEMP].sort().join() && r3.inert.join() === TEMP, [v3, r3.inert]);
+  check('shake: the same things set ending two ways is one finding, the smallest: guest mode before motion or after', ord.length === 1 && ord[0].slice().sort().join(' | ') === [`${GUEST}=on,${MOTION}=on`, `${MOTION}=on,${GUEST}=on`].sort().join(' | ') && r3.orders[0][0].out.ran.join() !== r3.orders[0][1].out.ran.join() && r3.ordersIn >= 0, [ord, r3.ordersIn]);
+
   // ---- rules it seems to keep
   const sug = L.suggestRules(ex.runs, withOn(items), []);
   const has = (x) => sug.some((s) => Object.entries(x).every(([k, v]) => s.x[k] === v));
