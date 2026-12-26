@@ -103,7 +103,7 @@ export const PARTS = {
   },
   problems: {
     owns: ['_probs', '_checkRes', '_probScanning', '_chkEdit', '_probMore'],
-    offers: ['_applyCheckProblems', '_causeText', '_checkCompact', '_checkName', '_checkResOf', '_checkStart',
+    offers: ['_applyCheckProblems', '_causesText', '_checkCompact', '_checkName', '_checkResOf', '_checkStart',
       '_checksSoon', '_checksWith', '_chkStepText', '_clearCheckRes', '_conflictText', '_noteProblems',
       '_openProblems', '_probBadge', '_probChip', '_probCount', '_probCtx', '_probDismiss', '_probSig', '_probText',
       '_probTitle', '_quietDays', '_renderChecks', '_rulesChanged', '_runChecks', '_scanProblems', '_splitProbs',
@@ -320,7 +320,7 @@ export const USES = {
       '_ws'],
     health: ['_hhDraw', '_hhTrueTheirs'],
     model: ['_fetchConfig'],
-    problems: ['_applyCheckProblems', '_causeText', '_checksWith', '_chkStepText', '_conflictText', '_svcWord'],
+    problems: ['_applyCheckProblems', '_causesText', '_checksWith', '_chkStepText', '_conflictText', '_svcWord'],
     sandbox: ['_openSandbox', '_sbxDo', '_sbxOn', '_sbxRec'],
   },
   core: {
@@ -816,7 +816,7 @@ export const LIBS = {
   'change': ['constants'],
   'clean': ['builders', 'constants', 'i18n', 'sandbox/checks', 'tpl/blocks', 'tpl/helper', 'tune'],
   'clock': [],
-  'conflict': ['cause', 'sandbox/compare', 'sandbox/seek', 'tpltrue'],
+  'conflict': ['cause', 'sandbox/compare', 'sandbox/seek', 'sandbox/values', 'tpltrue'],
   'connectors': ['constants'],
   'constants': ['i18n'],
   'drag': [],

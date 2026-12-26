@@ -99,8 +99,13 @@ them.
   weekly), nor an entity with no history, recorded without attributes (`MATCH_ALL`) or in one state all along.
 - **A conflict looked into** (0.39.0, `ui/conflict.js`, part `conflict`; `lib/conflict.js` is the pure part): `_cflLook` asks both at
   once: `_cflTry` runs the two alone (with the scripts they call) through `sbxSeek`, `_cflPast` reads the logbook for the entity
-  and `conflictSeen` finds the two undoing each other within `CONF_NEAR`. What came of it is kept by the conflict, what it is about
-  (`conflictSig`) and the configs' generation. Problems and Home health draw its buttons with `_cflActs(c)`.
+  and of the two automations, and `conflictPast` finds the two undoing each other within `CONF_NEAR`. **A conflict is the two
+  doing it from what they share** (0.39.0b3): in the sandbox each command's run is traced to the trigger that set it off
+  (`cmpBy` → `from`, `trig`) and that trigger held against the shared causes (`firedBy`); in the logbook what set each
+  automation off is its own row's `source`, or the change's `context_source` (`saidBy`). Anything else within a minute is
+  `conflictNear` / `near`: shown as "Close together", never a level. A pair's every shared start is in `causes`
+  (`findConflicts`), all of them in `conflictSig`, so a word said of a pair is asked again when they come to share another.
+  What came of it is kept by the conflict, what it is about (`conflictSig`) and the configs' generation. Problems and Home health draw its buttons with `_cflActs(c)`.
 - **What is set aside across the home** (0.39.0, `setaside.py`, `BoardSync.aside`): the one list of findings a person said are as
   they should be, by key (`<kind>|<entity>|…`), with a level, the mark (`sig`) of what it was said of, and a note. Templates not true
   in a while and conflicts that are meant are in it; a new kind is a line in its `KINDS`. It follows a renamed entity and lets go

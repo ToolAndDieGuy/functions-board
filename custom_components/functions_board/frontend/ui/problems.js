@@ -675,8 +675,10 @@ export const problemsPart = {
     _conflictText(c) {
       const nm = (k) => esc(this._nameOf(k)), what = esc(this._probWhat(c.entity));
       const does = (x) => (c.how === 'values' ? T('conf_sets', { v: esc(this._fmtState(c.entity, x.value)) }) : esc(this._svcWord(x.svc)));
-      return T('prob_x_conflict', { what, a: nm(c.a.who), b: nm(c.b.who), da: does(c.a), db: does(c.b), cause: esc(this._causeText(c.cause, c.to)) });
+      return T('prob_x_conflict', { what, a: nm(c.a.who), b: nm(c.b.who), da: does(c.a), db: does(c.b), cause: esc(this._causesText(c)) });
     },
+    // everything two automations both start from, said together (0.39.0b3: a pair can share more than one start)
+    _causesText(c) { return (c.causes && c.causes.length ? c.causes : [{ key: c.cause, to: c.to }]).map((x) => this._causeText(x.key, x.to)).join(T('conf_and_when')); },
     // what two automations both start from: "Motion changes to Detected", "the door_bell event", "07:00"
     _causeText(key, to) {
       if (key.startsWith('time@')) return T('conf_at', { t: key.slice(5) });

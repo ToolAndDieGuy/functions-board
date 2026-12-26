@@ -1,4 +1,4 @@
-import { analyze, btn, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictRecorded, conflictSeen, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxDoStep, sbxSeek, sbxSeekOf, section, T, tag, unhtml } from '../lib/index.js';
+import { analyze, btn, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictNear, conflictPast, conflictRecorded, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxDoStep, sbxSeek, sbxSeekOf, section, T, tag, unhtml } from '../lib/index.js';
 
 const DAYS = 10;
 
@@ -86,9 +86,13 @@ export const conflictPart = {
       const states = Object.assign({}, o.states);
       r.off.forEach((k) => { states[k] = Object.assign({}, states[k], { state: 'on' }); });
       const now = Date.now(), mk = () => new Sandbox(Object.assign({}, o, { states, now, onLog: null, onPause: null, ask: () => Promise.resolve(false) }));
-      const got = await sbxSeek(mk, conflictGoal(c), Object.assign({ max: 400, budget: 5000, breathe: () => this._clock.sleep(0) }, sbxSeekOf(cfgs, o.tz)));
+      // (0.39.0b3) the conflict is the two doing it from what they share. Told close together from starts they don't share is
+      // kept apart, as the lead it is: the first such run met on the way
+      let near = null;
+      const nearOf = conflictNear(c), onRun = (x) => { if (!near && !x.hit) { const n = nearOf(x.eng); if (n) near = { hit: n, steps: x.steps.slice() }; } };
+      const got = await sbxSeek(mk, conflictGoal(c), Object.assign({ max: 400, budget: 5000, breathe: () => this._clock.sleep(0), onRun }, sbxSeekOf(cfgs, o.tz)));
       r.tried = got.tried;
-      if (got.found) { r.hit = got.found.hit; r.steps = got.found.steps; r.extra = items; }
+      if (got.found) { r.hit = got.found.hit; r.steps = got.found.steps; r.extra = items; } else if (near) r.near = near;
     },
     // (0.39.0) made to happen by Explore, in the whole function: what its own look goes by too, when that one found nothing
     async _cflFound(c, found, tried) {
@@ -100,9 +104,11 @@ export const conflictPart = {
     },
     async _cflPast(c, r) {
       if (!conflictRecorded(c)) { r.nohist = true; return; }
-      const to = Date.now(), rows = await this._ws({ type: 'logbook/get_events', start_time: new Date(to - DAYS * 864e5).toISOString(), end_time: new Date(to).toISOString(), entity_ids: [c.entity] });
-      r.rows = (rows || []).length;
-      r.seen = conflictSeen(c, rows);
+      // (its own rows, and the two automations': those say when each was set off and by what)
+      const to = Date.now(), rows = await this._ws({ type: 'logbook/get_events', start_time: new Date(to - DAYS * 864e5).toISOString(), end_time: new Date(to).toISOString(), entity_ids: [c.entity, c.a.who, c.b.who] });
+      r.rows = (rows || []).filter((x) => x && x.entity_id === c.entity).length;
+      const past = conflictPast(c, rows, this._hass.config && this._hass.config.time_zone);
+      r.seen = past.seen; r.nearSeen = past.near;
     },
 
     /* ---------- the dialog */
@@ -122,23 +128,28 @@ export const conflictPart = {
       const icon = (i, cls = '') => `<ha-icon icon="${i}" class="${cls}" aria-hidden="true"></ha-icon>`, wait = icon('mdi:progress-clock', 'muted');
       const pair = (x, y) => { const v = [nm(x.who), does(of(x.who)), nm(y.who), does(of(y.who))]; return y.t - x.t >= 1000 ? T('cfl_pair', { a: v[0], da: v[1], b: v[2], db: v[3], gap: gap(y.t - x.t) }) : T('cfl_pair_0', { a: v[0], da: v[1], b: v[2], db: v[3] }); };
       const trying = r.tried == null && !r.cant, looking = !r.seen && !r.unread && !r.nohist;
+      const stepsOf = (steps) => steps.filter((s, i, all) => s.op !== 'advance' || i < all.length - 1).map((s) => this._chkStepText(s)).join(' → ');
       const sand = trying ? { lead: wait, title: T('cfl_s_run') }
         : r.cant ? { lead: icon('mdi:help-circle-outline'), title: T('cfl_s_cant'), sub: esc(r.cant) }
-          : r.hit ? { lead: icon('mdi:flask'), title: T('cfl_s_hit'), sub: `<span class="cflsteps">${r.steps.filter((s, i, all) => s.op !== 'advance' || i < all.length - 1).map((s) => this._chkStepText(s)).join(' → ')}</span><span>${pair(r.hit.first, r.hit.then)} ${r.hit.left != null ? T('cfl_left', { name: nm(c.entity), state: esc(this._fmtState(c.entity, r.hit.left).toLowerCase()) }) : ''}</span>`, actions: this._cflWhere() ? [btn({ act: 'cfl-show', icon: 'mdi:flask-outline', text: T('cfl_show') })] : [] }
-            : { lead: icon('mdi:flask-empty-outline'), title: T('cfl_s_none'), sub: P('cfl_s_none_n', r.tried) };
+          : r.hit ? { lead: icon('mdi:flask'), title: T('cfl_s_hit'), sub: `<span class="cflsteps">${stepsOf(r.steps)}</span><span>${pair(r.hit.first, r.hit.then)} ${r.hit.left != null ? T('cfl_left', { name: nm(c.entity), state: esc(this._fmtState(c.entity, r.hit.left).toLowerCase()) }) : ''} ${r.hit.same === false ? T('cfl_two_occ') : ''}</span>`, actions: this._cflWhere() ? [btn({ act: 'cfl-show', icon: 'mdi:flask-outline', text: T('cfl_show') })] : [] }
+            // (not from what they share, but told close together on the way: said as that, with what it took)
+            : r.near ? { lead: icon('mdi:flask-empty-outline'), title: T('cfl_s_none'), sub: `<span>${P('cfl_s_none_n', r.tried)}</span><span class="cflnear"><b>${T('cfl_near')}</b> ${T('cfl_s_near')}</span><span class="cflsteps">${stepsOf(r.near.steps)}</span><span>${pair(r.near.hit.first, r.near.hit.then)}</span>` }
+              : { lead: icon('mdi:flask-empty-outline'), title: T('cfl_s_none'), sub: P('cfl_s_none_n', r.tried) };
       if (sand.sub && !trying && r.off && r.off.length) sand.sub += ` <span>${T('cfl_s_off', { name: r.off.map(nm).join(', ') })}</span>`;
-      const last = r.seen && r.seen[0], state = (x) => T('cfl_to', { name: nm(x.who), state: esc(this._fmtState(c.entity, x.state)) });
+      const last = r.seen && r.seen[0], lastNear = r.nearSeen && r.nearSeen[0], state = (x) => T('cfl_to', { name: nm(x.who), state: esc(this._fmtState(c.entity, x.state)) });
       const past = looking ? { lead: wait, title: T('cfl_h_run') }
         : r.unread ? { lead: icon('mdi:help-circle-outline'), title: T('cfl_h_unread'), sub: esc(r.unread) }
           : r.nohist ? { lead: icon('mdi:help-circle-outline'), title: T('cfl_h_cant'), sub: T('cfl_h_cant_t') }
             : last ? { lead: icon('mdi:history'), title: P('cfl_h_seen', r.seen.length, { d: r.days }), sub: T('cfl_h_last', { t: when(last.t), a: state(last.first), b: state(last.then), gap: gap(Math.max(1000, last.gap)) }) }
-              : { lead: icon('mdi:history'), title: T('cfl_h_none', { d: r.days }), sub: r.rows ? P('cfl_h_none_n', r.rows, { name: nm(c.entity) }) : T('cfl_h_none_0', { name: nm(c.entity) }) };
+              : { lead: icon('mdi:history'), title: T('cfl_h_none', { d: r.days }), sub: (r.rows ? P('cfl_h_none_n', r.rows, { name: nm(c.entity) }) : T('cfl_h_none_0', { name: nm(c.entity) }))
+                // (one right after the other, from starts they don't share or that the logbook doesn't tell: said as that)
+                + (lastNear ? ` <span class="cflnear"><b>${T('cfl_near')}</b> ${P('cfl_h_near', r.nearSeen.length, { d: r.days })} ${T('cfl_h_last', { t: when(lastNear.t), a: state(lastNear.first), b: state(lastNear.then), gap: gap(Math.max(1000, lastNear.gap)) })}</span>` : '') };
       const level = conflictLevel(r), done = !trying && !looking;
-      const say = `<p class="cflsay" role="status">${done || level !== 'maybe' ? this._cflLevel(r) + ' ' + (level === 'seen' ? T('cfl_v_seen') : level === 'sandbox' ? T('cfl_v_sandbox') : T('cfl_v_maybe')) : T('cfl_v_run')}</p>`;
+      const say = `<p class="cflsay" role="status">${done || level !== 'maybe' ? this._cflLevel(r) + ' ' + (level === 'seen' ? T('cfl_v_seen') : level === 'sandbox' ? T('cfl_v_sandbox') : r.near || lastNear ? T('cfl_v_near') : T('cfl_v_maybe')) : T('cfl_v_run')}</p>`;
       const auto = (x) => row({ key: 'au-' + x.who, title: `<b title="${esc(x.who)}">${nm(x.who)}</b>`, sub: does(x), actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { key: x.who }, label: T('prob_edit', { name: this._boxName(x.who) }) })] });
       this._put(m, dialog({ help: 'home-health#conflicts', cls: 'cfldlg', icon: 'mdi:call-split', title: T('cfl_title', { name: nm(c.entity) }), wide: true,
         body: say
-          + section({ key: 'why', title: T('cfl_h_why'), body: row({ key: 'sh', lead: icon('mdi:source-branch'), title: T('cfl_shared'), sub: T('cfl_shared_t', { cause: esc(this._causeText(c.cause, c.to)) }) }) + row(Object.assign({ key: 'sa' }, sand)) + row(Object.assign({ key: 'hi' }, past)) })
+          + section({ key: 'why', title: T('cfl_h_why'), body: row({ key: 'sh', lead: icon('mdi:source-branch'), title: T('cfl_shared'), sub: T('cfl_shared_t', { cause: esc(this._causesText(c)) }) }) + row(Object.assign({ key: 'sa' }, sand)) + row(Object.assign({ key: 'hi' }, past)) })
           + section({ key: 'two', title: T('cfl_h_two', { name: nm(c.entity) }), body: auto(c.a) + auto(c.b) })
           + (this._storeMode !== 'shared' ? '' : section({ key: 'meant', title: T('cfl_h_meant'), body: meant ? `<p>${icon('mdi:check-decagram')} ${esc(this._cflMeantText(meant))}</p>${btn({ act: 'cfl-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k } })}`
             : `<p class="muted">${T('cfl_meant_lead')}</p>${field({ label: T('cfl_note'), control: '<input name="cflnote" maxlength="200" autocomplete="off">' })}${btn({ act: 'cfl-meant', icon: 'mdi:check-decagram-outline', text: T('cfl_meant_btn'), data: { k } })}` })),

@@ -70,11 +70,21 @@ Within one function, the same conflict is one of its [problems](problems.md#what
 Starting from the same thing doesn't mean both ever act: a condition may keep them apart. **Look into it** says how sure it is:
 
 - **It has happened**: in the last 10 days, one of the two changed it and the other changed it to something else within a
-  minute. It says how often, and when the last time was. This is read from Home Assistant's logbook, which can only show it when
-  the state itself changes (a thermostat's target temperature is kept beside its state, so that can't be seen).
-- **It can happen**: the [sandbox](sandbox.md) made it happen, from your home as it is now. It says what that takes, who does it
-  first, how much later the other does, and how it is left. **Show it** plays it on the board.
+  minute, **each set off by what they share**. It says how often, and when the last time was. This is read from Home
+  Assistant's logbook: the thing's own entries, and the two automations' (those say when each was set off, and by what). The
+  logbook can only show it when the state itself changes (a thermostat's target temperature is kept beside its state, so that
+  can't be seen).
+- **It can happen**: the [sandbox](sandbox.md) made it happen, from your home as it is now, with what they share setting off
+  both. It says what that takes, who does it first, how much later the other does, and how it is left. **Show it** plays it on
+  the board.
 - **Possible**: neither. That isn't proof it can't happen.
+
+**Close together** is said apart, and is never "it has happened" or "it can happen": one of the two told it and the other told
+it the other way within a minute, but from starts they don't share (one when the motion begins, the other at ten), or the
+logbook doesn't say what set one of them off. That is often just the order of things; it is there as a lead.
+
+Two automations that share more than one start (both at 22:00, and both when the door opens) are one conflict that names every
+one of them.
 
 Looking changes nothing.
 

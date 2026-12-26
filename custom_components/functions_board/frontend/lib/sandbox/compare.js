@@ -26,15 +26,23 @@ export function cmpEffects(log) {
   });
   return out;
 }
-// who did it: the automation or script whose action it was, and the automation that set that going (by itself: the same)
+// who did it: the automation or script whose action it was, and the automation that set that going (by itself: the same).
+// from (0.39.0b3): what set that automation off, as one occurrence: the change or event its trigger answered ('e' + its
+// place in the log), or the moment for a trigger nothing in the log caused (a time: 't' + when). null: not known
 export function cmpBy(log, lid) {
   const at = new Map(log.map((e) => [e.id, e]));
-  let e = at.get(lid), by = null, root = null;
+  let e = at.get(lid), by = null, root = null, from = null;
   for (let i = 0; e && i < 200; i++) {
     if (/^(automation|script)\./.test(e.key || '') && e.kind !== 'state') { if (!by) by = e.key; if (e.key.startsWith('automation.')) { root = e.key; break; } }
     e = at.get(e.cause);
   }
-  return { by, root: root || by };
+  let trig = null;
+  for (let i = 0; root && e && i < 200; i++) {
+    if (e.kind === 'trigger' && e.key === root) { from = e.cause != null ? 'e' + e.cause : 't' + e.t; trig = e.id; break; }
+    e = at.get(e.cause);
+  }
+  // (trig: the place in the log of that trigger's firing)
+  return { by, root: root || by, from, trig };
 }
 // the moments two runs differ, first to last, and of what: [{ t, key, saved: [effect], edited: [effect] }]. All an entity
 // does in one moment is compared together, in order: one that comes on and goes off at once is a difference too

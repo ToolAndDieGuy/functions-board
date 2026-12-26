@@ -86,8 +86,9 @@ export const inputsOnly = (cfg) => !!(cfg && cfg.use_blueprint) && !['triggers',
 const overlap = (a, b) => a.key === b.key && (!a.to || !b.to || [...a.to].some((x) => b.to.has(x))) && !neverBoth(a.trig, b.trig);
 
 // logic: [{ id, refs, cfg }] (automations; scripts have no triggers of their own and are left out); reached(ref) → the
-// entities an action reaches past its own name. → [{ entity, a, b, cause, to, how: 'opposite' | 'values' }], each pair
-// of automations once per entity, a and b as { who, svc, value }
+// entities an action reaches past its own name. → [{ entity, a, b, cause, to, causes, how: 'opposite' | 'values' }], each pair
+// of automations once per entity, a and b as { who, svc, value }. causes (0.39.0b3): everything the two both start from
+// ([{ key, to }]); cause and to are the first of them
 export function findConflicts(logic, reached) {
   const autos = (logic || []).filter((x) => x.id.startsWith('automation.'));
   const causes = new Map(autos.map((x) => [x.id, causesOf(x.refs, x.cfg)]));
@@ -111,11 +112,13 @@ export function findConflicts(logic, reached) {
       if (!opposite && !values) return;
       const pk = a.who + '|' + b.who;
       if (seen.has(pk)) return;
-      let shared = null;
-      (causes.get(a.who) || []).some((ca) => (causes.get(b.who) || []).some((cb) => (overlap(ca, cb) ? (shared = { key: ca.key, to: ca.to && cb.to ? [...ca.to].filter((s) => cb.to.has(s)) : [...(ca.to || cb.to || [])] }) : false)));
-      if (!shared) return;
+      // (every one: a word said of the pair is said of what they share now, and another shared start later is another question)
+      const all = [];
+      (causes.get(a.who) || []).forEach((ca) => (causes.get(b.who) || []).forEach((cb) => { if (overlap(ca, cb) && !all.some((x) => x.key === ca.key)) all.push({ key: ca.key, to: ca.to && cb.to ? [...ca.to].filter((s) => cb.to.has(s)) : [...(ca.to || cb.to || [])] }); }));
+      if (!all.length) return;
+      const shared = all[0];
       seen.add(pk);
-      out.push({ entity, a: { who: a.who, svc: a.svc, value: a.value }, b: { who: b.who, svc: b.svc, value: b.value }, cause: shared.key, to: shared.to, how: opposite ? 'opposite' : 'values' });
+      out.push({ entity, a: { who: a.who, svc: a.svc, value: a.value }, b: { who: b.who, svc: b.svc, value: b.value }, cause: shared.key, to: shared.to, causes: all, how: opposite ? 'opposite' : 'values' });
     }));
   });
   return out.sort((x, y) => (x.entity < y.entity ? -1 : x.entity > y.entity ? 1 : 0));

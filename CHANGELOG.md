@@ -11,6 +11,12 @@
 - **"Must run exactly once" no longer fails while the run is still going.** A run that had begun and wasn't over when the
   check ended wasn't counted, so "exactly once" failed and "not even once" passed. It is counted now, and the check says that
   it wasn't over, or that it ended in an error.
+- **A conflict is no longer pinned on things the two automations don't share.** "It can happen" and "It has happened" were
+  said whenever the two told a thing opposite ways within a minute: a light turned on when motion began and off when it ended
+  counted. Now each of the two must have been set off by what they share (the logbook is asked what set each one off). What is
+  only one right after the other is listed apart, as **Close together**.
+- **Two automations that share more than one start** are one conflict that names every one, and "That's intended" is asked
+  again when they come to share another.
 - **Every missed deadline is counted.** A rule asked several times in one check says how many of them it missed, not only
   the first.
 

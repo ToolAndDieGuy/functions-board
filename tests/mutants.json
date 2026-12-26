@@ -4641,8 +4641,8 @@
  {
   "name": "health: on and off from different causes called a conflict (0.25.0)",
   "file": "custom_components/functions_board/frontend/lib/health.js",
-  "find": "      if (!shared) return;",
-  "replace": "      if (!shared) shared = { key: '', to: [] };",
+  "find": "      if (!all.length) return;",
+  "replace": "      if (!all.length) all.push({ key: '', to: [] });",
   "suite": "health",
   "expect": "usual pattern"
  },
@@ -20494,5 +20494,119 @@
   "suite": "board-compare",
   "expect": "in the other check the rule didn't come up",
   "only": "what breaks, changed again"
+ },
+ {
+  "name": "conflict: close together from starts they don't share is the conflict",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "const ours = (x, y) => (x.from != null && x.from === y.from) || (x.shared && y.shared);",
+  "replace": "const ours = () => true;",
+  "suite": "rules",
+  "expect": "on when the motion begins and off when it ends is the order of things"
+ },
+ {
+  "name": "conflict: only one occurrence for both is a conflict",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "const ours = (x, y) => (x.from != null && x.from === y.from) || (x.shared && y.shared);",
+  "replace": "const ours = (x, y) => (x.from != null && x.from === y.from);",
+  "suite": "rules",
+  "expect": "started again in between, the two do meet"
+ },
+ {
+  "name": "conflict: what they don't share is never said apart",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "export const conflictNear = (c) => (eng) => pairIn(c, eng, false);",
+  "replace": "export const conflictNear = () => () => null;",
+  "suite": "rules",
+  "expect": "it is two telling it close together, said apart"
+ },
+ {
+  "name": "conflict: any time is the time they share",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "return tr.platform === 'time' && hms(e.t, tz) === key.slice(5);",
+  "replace": "return tr.platform === 'time';",
+  "suite": "rules",
+  "expect": "a time of one's own isn't the time they share"
+ },
+ {
+  "name": "conflict: whether one occurrence set both off isn't said",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "left: end ? end.s : null, same: first.from != null && first.from === then.from };",
+  "replace": "left: end ? end.s : null, same: true };",
+  "suite": "rules",
+  "expect": "two occurrences of what they share"
+ },
+ {
+  "name": "conflict, logbook: one after the other is seen whatever set them off",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "(one || (shared(sx) && shared(sy)) ? seen : near).push(",
+  "replace": "(true ? seen : near).push(",
+  "suite": "rules",
+  "expect": "one set off by what they share and the other by something else"
+ },
+ {
+  "name": "conflict, logbook: the automations' own rows aren't read",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "(starts.get(x.who) || []).filter((s) => s.t <= x.t + 500).pop() || (x.source",
+  "replace": "null || (x.source",
+  "suite": "rules",
+  "expect": "the automations' own rows say when and by what each was set off"
+ },
+ {
+  "name": "conflict, logbook: a longer entity id is taken for the shared one",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "return new RegExp('(^|[^a-z0-9_.])' + key.toLowerCase().replace(/[.]/g, '\\\\.') + '($|[^a-z0-9_.])').test(src);",
+  "replace": "return src.includes(key.toLowerCase());",
+  "suite": "rules",
+  "expect": "a source that only begins like what they share"
+ },
+ {
+  "name": "conflict, logbook: any time is the shared time",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "&& (at == null || !tz || Math.abs(secsOf(hms(at, tz)) - secsOf(key.slice(5))) <= CONF_SAME / 1000);",
+  "replace": ";",
+  "suite": "rules",
+  "expect": "a shared time is told by the home's clock"
+ },
+ {
+  "name": "conflict, logbook: any event is the shared event",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "return src.includes('event') && src.includes(key.slice(6).toLowerCase());",
+  "replace": "return src.includes('event');",
+  "suite": "rules",
+  "expect": "an event they share is told by its name"
+ },
+ {
+  "name": "conflict: only the first shared start is kept",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "if (overlap(ca, cb) && !all.some((x) => x.key === ca.key)) all.push(",
+  "replace": "if (overlap(ca, cb) && !all.length) all.push(",
+  "suite": "rules",
+  "expect": "two that share two starts are one conflict that names both"
+ },
+ {
+  "name": "conflict: a word said of one shared start covers another",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "const causeSig = (c) => (c.causes && c.causes.length > 1 ?",
+  "replace": "const causeSig = (c) => (false ?",
+  "suite": "rules",
+  "expect": "it is asked again once they share another too"
+ },
+ {
+  "name": "conflict, board: the logbook is asked for the thing alone",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "entity_ids: [c.entity, c.a.who, c.b.who] });",
+  "replace": "entity_ids: [c.entity] });",
+  "suite": "board-rules",
+  "expect": "the logbook is asked for the two automations' own rows too",
+  "only": "A conflict looked into"
+ },
+ {
+  "name": "conflict, board: close together in the logbook isn't said",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "      r.seen = past.seen; r.nearSeen = past.near;",
+  "replace": "      r.seen = past.seen; r.nearSeen = [];",
+  "suite": "board-rules",
+  "expect": "one right after the other in the logbook, from starts they don't share",
+  "only": "A conflict looked into"
  }
 ]

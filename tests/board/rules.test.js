@@ -133,7 +133,7 @@ test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, a
 
 test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, and every board going by it', async ({ browser, fake }) => {
   const { ctx, page, lid } = await ready(browser, fake);
-  const now = Math.floor(Date.now() / 1000), by = (k) => ({ context_event_type: 'automation_triggered', context_entity_id: k, context_name: 'x' });
+  const now = Math.floor(Date.now() / 1000), by = (k, source = 'state of ' + MOTION) => ({ context_event_type: 'automation_triggered', context_entity_id: k, context_name: 'x', context_source: source });
   await el(page, (b) => b._openProblems());
   const row = '.drawer .prow[data-key^="p-x_conflict"]';
   await fbq(page, row).waitFor();
@@ -156,6 +156,14 @@ test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, an
   check('0.39.0 ... Show it plays it on the board: the lamp on, then off', !!told && told.join() === 'on,off', told);
   await el(page, (b) => { b._closeDrawer(); b._openProblems(); });
 
+  // (0.39.0b3) one right after the other in the logbook, set off by something they don't share: said as that, never as "it has happened"
+  fake.logbook = [[0, 'on', EV], [2, 'off', NI]].map(([t, state, who]) => Object.assign({ when: now - 86400 + t, entity_id: LAMP, state, name: 'Bed Light' }, by(who, who === EV ? 'state of ' + MOTION : 'state of binary_sensor.other')));
+  await el(page, (b) => { b._cflGot.clear(); });
+  await fbq(page, `${row} [data-act="cfl-open"]`).click(); await over();
+  const nr = { say: (await saw(page, 'modal', '.cflsay'))[0], hist: (await saw(page, 'modal', '.fbsec[data-key="why"] .fbrow'))[2], asked: fake.calls.filter((c) => c.type === 'logbook/get_events').pop() };
+  check('0.39.0 one right after the other in the logbook, from starts they don\'t share: it hasn\'t happened, and that is said beside it as close together', /^It can happen/.test(nr.say) && /hasn't happened here in the last 10 days/.test(nr.hist) && /Close together: one right after the other once in the last 10 days, from starts they don't share/.test(nr.hist) && /Evening light set it to on, and 2 s later Night light off set it to off/i.test(nr.hist), nr);
+  check('0.39.0 ... the logbook is asked for the two automations\' own rows too: they say when and by what each was set off', !!nr.asked && JSON.stringify((nr.asked.msg.entity_ids || []).slice().sort()) === JSON.stringify([LAMP, EV, NI].sort()), nr.asked && nr.asked.msg.entity_ids);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   // seen in the logbook: surer than the sandbox. (Its answer is kept until a config changes)
   fake.logbook = [[0, 'on', EV], [2, 'off', NI], [5000, 'on', EV], [5003, 'off', NI]].map(([t, state, who]) => Object.assign({ when: now - 86400 + t, entity_id: LAMP, state, name: 'Bed Light' }, by(who)));
   await el(page, (b) => { b._cflGot.clear(); });

@@ -122,7 +122,7 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
   const lit = Object.assign({}, home, { [HEAT]: S('on') });
   check('conflict: one of them changing nothing is a conflict all the same: it was told to', !!(await seek(lit, two([]), L.conflictGoal(cf), { max: 30 })).found);
 
-  const by = (who) => ({ context_event_type: 'automation_triggered', context_entity_id: who }), rowOf = (t, state, who) => Object.assign({ when: t, entity_id: HEAT, state }, who ? by(who) : {});
+  const by = (who) => ({ context_event_type: 'automation_triggered', context_entity_id: who, context_source: 'state of ' + MOTION }), rowOf = (t, state, who) => Object.assign({ when: t, entity_id: HEAT, state }, who ? by(who) : {});
   const past = [rowOf(100, 'on', 'automation.evening'), rowOf(102.5, 'off', 'automation.night'), rowOf(200, 'on', 'automation.evening'), rowOf(300, 'off', 'automation.night'), rowOf(400, 'on', 'automation.evening'), rowOf(401, 'off'), rowOf(500, 'off', 'automation.night'), rowOf(501, 'on', 'automation.evening'), rowOf(502, 'off', 'automation.other')];
   const seen = L.conflictSeen(cf, past);
   check('conflict: seen in the logbook where each of the two undid the other within a minute, newest first; a person or another in between isn\'t it', seen.length === 2 && seen[0].t === 500000 && seen[0].first.who === 'automation.night' && seen[1].t === 100000 && seen[1].gap === 2500 && seen[1].then.state === 'off', seen);
@@ -170,5 +170,58 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     const e1 = await chk(dry2, bad, [set(WATER, 'on'), wait(1000)], [one]);
     check('times: a run that ended in an error ran, and that it did is told with the count', e1.ok && e1.res[0].count === 1 && e1.res[0].errors === 1, e1.res);
     check('times: the runs still going of a sandbox, each with when it began', JSON.stringify(L.sbxGoing(p1.eng)) === JSON.stringify([{ key: 'automation.slow', t: T0 }]) && L.sbxGoing(f1.eng).length === 0 && L.sbxGoing(null).length === 0, L.sbxGoing(p1.eng));
+  }
+  // ---- (0.39.0b3) a conflict is the two pulling it two ways from what they share; close together from starts they don't share is no more than that
+  {
+    const DOOR = 'binary_sensor.door', lit = { [HEAT]: S('off'), [MOTION]: S('off'), [DOOR]: S('off') };
+    // both start at ten, where a condition keeps them apart; one also starts when the motion begins, the other when it ends
+    const A = auto('a', { triggers: [{ trigger: 'time', at: '22:00:00' }, on(MOTION, 'on')], conditions: [{ condition: 'state', entity_id: DOOR, state: 'off' }], actions: [light('turn_on')] });
+    const B = auto('b', { triggers: [{ id: 't', trigger: 'time', at: '22:00:00' }, Object.assign({ id: 'm' }, on(MOTION, 'off'))], conditions: [{ condition: 'or', conditions: [{ condition: 'trigger', id: 'm' }, { condition: 'state', entity_id: DOOR, state: 'on' }] }], actions: [light('turn_off')] });
+    const refs = (x) => L.analyze(x.cfg, false, () => true).refs, found = L.findConflicts([A, B].map((x) => ({ id: x.id, cfg: x.cfg, refs: refs(x) })), () => []), c2 = found[0];
+    const eng = new L.Sandbox(opts(Object.assign(autoOn([A, B]), lit), [A, B]));
+    await eng.start(); await eng.userSet(MOTION, 'on'); await eng.advance(10000); await eng.userSet(MOTION, 'off'); await eng.advance(1000);
+    const near = L.conflictNear(c2)(eng);
+    check('conflict: on when the motion begins and off when it ends is the order of things: not the conflict, though the two do share ten o\'clock', found.length === 1 && c2.cause === 'time@22:00:00' && L.conflictGoal(c2)(eng) === null, [found, eng.log.filter((e) => e.kind === 'call').map((e) => e.svc)]);
+    check('conflict: ... it is two telling it close together, said apart: who, how much later, and not from one occurrence', !!near && near.first.who === 'automation.a' && near.then.who === 'automation.b' && near.until - near.t === 10000 && near.same === false, near);
+    const none = await seek(lit, [A, B], L.conflictGoal(c2), { max: 300 });
+    check('conflict: ... and looked for, nothing makes the two do it from what they share: the condition keeps them apart there', none.found === null && none.tried > 5, none.tried);
+    const both = auto('b', { triggers: [{ trigger: 'time', at: '22:00:00' }], actions: [light('turn_off')] }), c3 = L.findConflicts([A, both].map((x) => ({ id: x.id, cfg: x.cfg, refs: refs(x) })), () => [])[0];
+    const ten = await seek(lit, [A, both], L.conflictGoal(c3), { max: 300 });
+    check('conflict: with nothing keeping them apart at ten, that is found, and it is one occurrence that set both off', !!ten.found && ten.found.hit.same === true, ten.found && ten.found.hit);
+    // another time of one's own isn't the time they share: on at half a minute to, off on the minute (kept apart there by the door)
+    const A2 = auto('a', { triggers: [{ trigger: 'time', at: '07:01:00' }, { trigger: 'time', at: '07:00:30' }], conditions: [{ condition: 'state', entity_id: DOOR, state: 'off' }], actions: [light('turn_on')] });
+    const B2 = auto('b', { triggers: [{ trigger: 'time', at: '07:01:00' }], conditions: [{ condition: 'state', entity_id: DOOR, state: 'on' }], actions: [light('turn_off')] });
+    const c4 = L.findConflicts([A2, B2].map((x) => ({ id: x.id, cfg: x.cfg, refs: refs(x) })), () => [])[0], e2 = new L.Sandbox(opts(Object.assign(autoOn([A2, B2]), lit), [A2, B2]));
+    await e2.start(); await e2.advance(40000); await e2.userSet(DOOR, 'on'); await e2.advance(30000);
+    check('conflict: a time of one\'s own isn\'t the time they share', !!c4 && c4.cause === 'time@07:01:00' && e2.log.filter((e) => e.kind === 'call').length === 2 && L.conflictGoal(c4)(e2) === null && !!L.conflictNear(c4)(e2), e2.log.filter((e) => e.kind === 'call').map((e) => [e.t - T0, e.svc]));
+    // the first check's "started again in between": two occurrences of what they share, each setting both off
+    check('conflict: two occurrences of what they share (a second motion while the first one\'s turning off is still to come) is the conflict, though not one occurrence', !!twice.found && twice.found.hit.same === false);
+    // the logbook
+    const src = (who, source) => ({ context_event_type: 'automation_triggered', context_entity_id: who, context_source: source }), st2 = (t, state, who, source) => Object.assign({ when: t, entity_id: HEAT, state }, src(who, source));
+    const began = (t, who, source) => ({ when: t, entity_id: who, name: who, message: 'triggered by ' + source, source });
+    const ev = 'automation.evening', ni = 'automation.night', mot = 'state of ' + MOTION;
+    const p1 = L.conflictPast(cf, [st2(100, 'on', ev, mot), st2(110, 'off', ni, 'state of binary_sensor.other')]);
+    check('conflict, logbook: one set off by what they share and the other by something else, ten seconds apart: close together, not seen', p1.seen.length === 0 && p1.near.length === 1 && p1.near[0].gap === 10000 && L.conflictLevel({ seen: p1.seen }) === 'maybe', p1);
+    const p2 = L.conflictPast(cf, [Object.assign({ when: 100, entity_id: HEAT, state: 'on' }, { context_event_type: 'automation_triggered', context_entity_id: ev }), Object.assign({ when: 101, entity_id: HEAT, state: 'off' }, { context_event_type: 'automation_triggered', context_entity_id: ni })]);
+    check('conflict, logbook: where it doesn\'t say what set them off, nothing is said of that: close together only', p2.seen.length === 0 && p2.near.length === 1, p2);
+    const p3 = L.conflictPast(cf, [began(99, ev, mot), began(99.4, ni, mot), Object.assign({ when: 100, entity_id: HEAT, state: 'on' }, { context_event_type: 'automation_triggered', context_entity_id: ev }), Object.assign({ when: 103, entity_id: HEAT, state: 'off' }, { context_event_type: 'automation_triggered', context_entity_id: ni })]);
+    check('conflict, logbook: the automations\' own rows say when and by what each was set off: together, by the same thing, it is seen, as one occurrence', p3.seen.length === 1 && p3.seen[0].same === true && p3.near.length === 0, p3);
+    const p4 = L.conflictPast(cf, [began(40, ni, mot), began(99, ev, mot), st2(100, 'on', ev, mot), st2(103, 'off', ni, mot)]);
+    check('conflict, logbook: each set off by what they share, a minute apart: seen, as two occurrences of it', p4.seen.length === 1 && p4.seen[0].same === false, p4);
+    const sim = Object.assign({}, cf, { cause: 'sensor.temp', to: [] });
+    check('conflict, logbook: a source that only begins like what they share isn\'t it', L.conflictPast(sim, [st2(100, 'on', ev, 'state of sensor.temp_outside'), st2(101, 'off', ni, 'state of sensor.temp_outside')]).seen.length === 0 && L.conflictPast(sim, [st2(100, 'on', ev, 'numeric state of sensor.temp'), st2(101, 'off', ni, 'state of sensor.temp')]).seen.length === 1);
+    const tc = Object.assign({}, cf, { cause: 'time@22:00:00', to: [] }), at10 = Date.parse('2026-01-13T03:00:00Z') / 1000;
+    const tp = (t0) => L.conflictPast(tc, [began(t0, ev, 'time'), began(t0 + 0.2, ni, 'time'), st2(t0 + 1, 'on', ev, 'time'), st2(t0 + 2, 'off', ni, 'time')], TZ);
+    const tq = L.conflictPast(tc, [began(at10 - 3600, ev, 'time'), began(at10, ni, 'time'), st2(at10 - 3600 + 1, 'on', ev, 'time'), st2(at10 - 3600 + 30, 'off', 'automation.other', 'time'), st2(at10 + 1, 'on', ev, 'time'), st2(at10 + 2, 'off', ni, 'time')], TZ);
+    check('conflict, logbook: a shared time is told by the home\'s clock: both at ten is seen; one set off at nine isn\'t that', tp(at10).seen.length === 1 && tq.seen.length === 0 && tq.near.length === 1, [tp(at10), tq]);
+    check('conflict, logbook: an event they share is told by its name', L.conflictPast(Object.assign({}, cf, { cause: 'event:door_bell', to: [] }), [st2(100, 'on', ev, "event 'door_bell'"), st2(101, 'off', ni, "event 'door_bell'")]).seen.length === 1 && L.conflictPast(Object.assign({}, cf, { cause: 'event:door_bell', to: [] }), [st2(100, 'on', ev, "event 'other'"), st2(101, 'off', ni, "event 'door_bell'")]).seen.length === 0);
+    // every shared start of a pair, and a word said of the pair
+    const P1 = auto('p', { triggers: [{ trigger: 'time', at: '22:00:00' }, on(DOOR, 'on')], actions: [light('turn_on')] }), Q1 = auto('q', { triggers: [{ trigger: 'time', at: '22:00:00' }, on(DOOR, 'on')], actions: [light('turn_off')] });
+    const f2 = L.findConflicts([P1, Q1].map((x) => ({ id: x.id, cfg: x.cfg, refs: refs(x) })), () => []);
+    check('conflict: two that share two starts are one conflict that names both', f2.length === 1 && f2[0].causes.map((x) => x.key).sort().join() === `${DOOR},time@22:00:00` && f2[0].causes.some((x) => x.key === f2[0].cause), f2);
+    const P2 = auto('p', Object.assign({}, P1.cfg, { triggers: [on(DOOR, 'on')] })), Q2 = auto('q', Object.assign({}, Q1.cfg, { triggers: [on(DOOR, 'on')] })), f1 = L.findConflicts([P2, Q2].map((x) => ({ id: x.id, cfg: x.cfg, refs: refs(x) })), () => []);
+    const said = { [L.conflictKey(f1[0])]: { level: 'meant', sig: L.conflictSig(f1[0]) } };
+    check('conflict: said to be intended while they shared one start, it is asked again once they share another too', !!L.conflictMeant(f1[0], said) && L.conflictKey(f1[0]) === L.conflictKey(f2[0]) && !L.conflictMeant(f2[0], said), [L.conflictSig(f1[0]), L.conflictSig(f2[0])]);
+    check('conflict: ... and a word said before a pair\'s starts were all kept is still that word (one start: as it was written then)', L.conflictSig(f1[0]) === L.conflictSig(Object.assign({}, f1[0], { causes: undefined })));
   }
 })();

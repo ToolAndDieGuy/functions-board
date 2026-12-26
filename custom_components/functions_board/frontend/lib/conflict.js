@@ -5,51 +5,107 @@ import { originOf } from './cause.js';
 import { cmpBy } from './sandbox/compare.js';
 import { seekLanes } from './sandbox/seek.js';
 import { tplSig } from './tpltrue.js';
+import { tzParts } from './sandbox/values.js';
 
 // two commands this close together (ms) pull it two ways; further apart, the later one is just the next thing to happen
 export const CONF_NEAR = 60000;
 export const conflictKey = (c) => ['conflict', c.entity, c.a.who, c.b.who].join('|');
-// what a word about it is about: what each does to it, and the cause they share. Another of either is another question
-export const conflictSig = (c) => tplSig(JSON.stringify([c.cause, (c.to || []).slice().sort(), c.a.svc, c.a.value == null ? null : c.a.value, c.b.svc, c.b.value == null ? null : c.b.value]));
+// what a word about it is about: what each does to it, and what they both start from: every such thing (0.39.0b3: a pair
+// can share more than one, and a word said of one isn't said of another that comes later). Another of either is another question
+const causeSig = (c) => (c.causes && c.causes.length > 1 ? [c.causes.map((x) => [x.key, (x.to || []).slice().sort()]).sort((p, q) => (p[0] < q[0] ? -1 : 1))] : [c.cause, (c.to || []).slice().sort()]);
+export const conflictSig = (c) => tplSig(JSON.stringify([...causeSig(c), c.a.svc, c.a.value == null ? null : c.a.value, c.b.svc, c.b.value == null ? null : c.b.value]));
 // aside: { key: { level, sig, at, note } } → what was said of this conflict as it is now, or null
 export const conflictMeant = (c, aside) => { const r = (aside || {})[conflictKey(c)]; return r && r.level === 'meant' && r.sig === conflictSig(c) ? r : null; };
 
-// in a run of the sandbox: both told it, within CONF_NEAR of each other → { t, until, first, then: { who, t }, left: what it was
-// left as, was: what it was before } or null
+// ---- what set a run off, against what the two share (0.39.0b3)
+// A conflict is the two pulling it two ways **from what they share**: each of the two commands comes of a run that one of
+// their shared causes set off (the same change, or one occurrence of it each: the light turned on at a second motion while the
+// first motion's turning off is still to come is the two fighting over it), or the very same occurrence set both off. Two that
+// tell it close together from starts they don't share (one at the motion, the other at ten) are the ordinary order of things,
+// or at most a lead: said apart, as "close together", and never as "it happens".
+const causesIn = (c) => (c.causes && c.causes.length ? c.causes : [{ key: c.cause, to: c.to || [] }]);
+const hms = (ms, tz) => { const q = tzParts(ms, tz); return [q.h, q.mi, q.s].map((x) => String(x).padStart(2, '0')).join(':'); };
+// a trigger as the sandbox logged it firing, against one shared cause
+const firedBy = (e, k, tz) => {
+  const tr = (e.vars && e.vars.trigger) || {}, key = String(k.key || '');
+  if (key.startsWith('time@')) return tr.platform === 'time' && hms(e.t, tz) === key.slice(5);
+  if (key.startsWith('event:')) return tr.platform === 'event' && !!tr.event && tr.event.event_type === key.slice(6);
+  return e.ent === key && (!(k.to || []).length || e.to == null || k.to.map(String).includes(String(e.to)));
+};
+
+// in a run of the sandbox: each time one of the two told it → [{ who, t, lid, from, shared }], in order. from: the one
+// occurrence its run came of (cmpBy); shared: one of the shared causes set that run off
 const VALUE = ['value', 'temperature', 'option', 'position', 'percentage', 'hvac_mode', 'preset_mode'];
-export const conflictGoal = (c) => (eng) => {
-  const told = [];
+function toldIn(c, eng) {
+  const told = [], at = new Map(eng.log.map((e) => [e.id, e])), tz = eng.tz || (eng.o && eng.o.tz) || 'UTC';
   eng.log.forEach((e) => {
     if (e.kind !== 'call' || !(e.ents || []).includes(c.entity)) return;
     const svc = String(e.svc || '').split('.')[1], d = e.data || {}, of = (x) => svc === x.svc && (x.value == null || VALUE.some((k) => d[k] != null && String(d[k]) === String(x.value)));
     if (!of(c.a) && !of(c.b)) return;
-    const { root } = cmpBy(eng.log, e.id);
-    if ((root === c.a.who && of(c.a)) || (root === c.b.who && of(c.b))) told.push({ who: root, t: e.t, lid: e.id });
+    const { root, from, trig } = cmpBy(eng.log, e.id), tg = trig != null ? at.get(trig) : null;
+    if ((root === c.a.who && of(c.a)) || (root === c.b.who && of(c.b))) told.push({ who: root, t: e.t, lid: e.id, from, shared: !!tg && causesIn(c).some((k) => firedBy(tg, k, tz)) });
   });
+  return told;
+}
+// → { t, until, first, then: { who, t }, left: what it was left as, was: what it was before, same: one occurrence set both off }
+const hitOf = (c, eng, told, i, first) => {
+  const then = told[i], lane = seekLanes(eng)(c.entity), at = (lid) => lane.filter((s) => s.lid == null || s.lid < lid).pop().s;
+  const next = told[i + 1], end = lane.filter((s) => s.t <= then.t && (s.lid == null || !next || s.lid < next.lid)).pop();
+  return { t: first.t, until: then.t, first, then, was: at(first.lid), left: end ? end.s : null, same: first.from != null && first.from === then.from };
+};
+const ours = (x, y) => (x.from != null && x.from === y.from) || (x.shared && y.shared);
+const pairIn = (c, eng, want) => {
+  const told = toldIn(c, eng);
   for (let i = 1; i < told.length; i++) {
-    const then = told[i], first = told.slice(0, i).reverse().find((x) => x.who !== then.who);
-    if (!first || then.t - first.t > CONF_NEAR) continue;
-    const lane = seekLanes(eng)(c.entity), at = (lid) => lane.filter((s) => s.lid == null || s.lid < lid).pop().s;
-    const next = told[i + 1], end = lane.filter((s) => s.t <= then.t && (s.lid == null || !next || s.lid < next.lid)).pop();
-    return { t: first.t, until: then.t, first, then, was: at(first.lid), left: end ? end.s : null };
+    const then = told[i], first = told.slice(0, i).reverse().find((x) => x.who !== then.who && then.t - x.t <= CONF_NEAR && ours(x, then) === want);
+    if (first) return hitOf(c, eng, told, i, first);
   }
   return null;
 };
+// both told it within CONF_NEAR of each other, from what they share: the conflict
+export const conflictGoal = (c) => (eng) => pairIn(c, eng, true);
+// ... from starts they don't share: close together, and no more than that
+export const conflictNear = (c) => (eng) => pairIn(c, eng, false);
 
 // whether the logbook could show it: it keeps states, and a value kept only as an attribute (a thermostat's target) isn't one
 const STATE_VALUE = new Set(['set_value', 'select_option', 'set_hvac_mode']);
 export const conflictRecorded = (c) => c.how === 'opposite' || STATE_VALUE.has(c.a.svc);
-// in the logbook's rows of the entity: each time one of the two changed it and the other changed it to something else within
-// CONF_NEAR → [{ t, first: { who, state }, then: { who, state }, gap }], newest first
-export function conflictSeen(c, rows) {
-  const by = (r) => { const o = originOf(r); return o.kind === 'run' && (o.key === c.a.who || o.key === c.b.who) ? o.key : null; };
-  const list = (rows || []).filter((r) => r && r.state != null && (r.entity_id == null || r.entity_id === c.entity)).map((r) => ({ t: Math.round(+r.when * 1000), who: by(r), state: String(r.state) })).sort((x, y) => x.t - y.t);
-  const out = [];
+// how close together (ms) two automations must have been set off to have been set off by one occurrence
+export const CONF_SAME = 2000;
+// what Home Assistant's logbook says set an automation off ("state of binary_sensor.motion", "time", "event 'door_bell'"),
+// against one shared cause. at: when it was set off (ms), tz: the home's time zone (a time is told by the clock)
+const saidBy = (source, k, at, tz) => {
+  const src = String(source || '').toLowerCase(), key = String(k.key || '');
+  if (!src) return false;
+  if (key.startsWith('time@')) return /^time\b/.test(src) && !/pattern/.test(src) && (at == null || !tz || Math.abs(secsOf(hms(at, tz)) - secsOf(key.slice(5))) <= CONF_SAME / 1000);
+  if (key.startsWith('event:')) return src.includes('event') && src.includes(key.slice(6).toLowerCase());
+  return new RegExp('(^|[^a-z0-9_.])' + key.toLowerCase().replace(/[.]/g, '\\.') + '($|[^a-z0-9_.])').test(src);
+};
+const secsOf = (t) => { const [h, m, s] = t.split(':').map(Number); return h * 3600 + m * 60 + s; };
+// in the logbook's rows of the entity and of the two automations: each time one of the two changed it and the other changed
+// it to something else within CONF_NEAR → { seen, near }, each [{ t, first: { who, state }, then: { who, state }, gap }],
+// newest first. seen (0.39.0b3): from what they share: the logbook says a shared cause set each of the two off (the
+// automation's own row, or what the change's row says of it), or both were set off within CONF_SAME by the same thing.
+// near: the rest, which is one after the other and proves nothing shared; where the logbook doesn't say what set one off,
+// nothing can be said of it
+export function conflictPast(c, rows, tz) {
+  const by = (r) => { const o = originOf(r); return o.kind === 'run' && (o.key === c.a.who || o.key === c.b.who) ? { who: o.key, source: o.source || '' } : null; };
+  const all = (rows || []).filter(Boolean), ms = (r) => Math.round(+r.when * 1000);
+  // when each automation was set off, and by what, oldest first
+  const starts = new Map([c.a.who, c.b.who].map((w) => [w, all.filter((r) => r.entity_id === w && r.state == null && r.source != null).map((r) => ({ t: ms(r), source: String(r.source) })).sort((x, y) => x.t - y.t)]));
+  const startOf = (x) => (starts.get(x.who) || []).filter((s) => s.t <= x.t + 500).pop() || (x.source ? { t: null, source: x.source } : null);
+  const list = all.filter((r) => r.state != null && (r.entity_id == null || r.entity_id === c.entity)).map((r) => { const o = by(r); return { t: ms(r), who: o && o.who, source: o && o.source, state: String(r.state) }; }).sort((x, y) => x.t - y.t);
+  const shared = (s) => !!s && causesIn(c).some((k) => saidBy(s.source, k, s.t, tz));
+  const seen = [], near = [];
   for (let i = 1; i < list.length; i++) {
     const y = list[i], x = list[i - 1];
-    if (y.who && x.who && x.who !== y.who && x.state !== y.state && y.t - x.t <= CONF_NEAR) { out.push({ t: x.t, first: { who: x.who, state: x.state }, then: { who: y.who, state: y.state }, gap: y.t - x.t }); i++; }
+    if (!(y.who && x.who && x.who !== y.who && x.state !== y.state && y.t - x.t <= CONF_NEAR)) continue;
+    const sx = startOf(x), sy = startOf(y), one = !!sx && !!sy && sx.t != null && sy.t != null && Math.abs(sx.t - sy.t) <= CONF_SAME && sx.source === sy.source;
+    (one || (shared(sx) && shared(sy)) ? seen : near).push({ t: x.t, first: { who: x.who, state: x.state }, then: { who: y.who, state: y.state }, gap: y.t - x.t, same: one });
+    i++;
   }
-  return out.reverse();
+  return { seen: seen.reverse(), near: near.reverse() };
 }
+export const conflictSeen = (c, rows, tz) => conflictPast(c, rows, tz).seen;
 // how sure it is: seen here, made to happen in the sandbox, or only possible
 export const conflictLevel = (r) => (r && r.seen && r.seen.length ? 'seen' : r && r.hit ? 'sandbox' : 'maybe');
