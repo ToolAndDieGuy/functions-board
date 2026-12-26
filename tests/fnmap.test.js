@@ -69,3 +69,15 @@ check('the picker offers what makes connections', L.mapEnts(m).join() === 'input
   check('a function picked on a big map: its own arrows, and only the functions at their other ends', n.arrows.map((x) => x.id).join() === 'A>B,B>C,E>B' && n.fns.join() === 'A,B,C,E', n);
   check('... none picked, or one that isn\'t on the picture: all of it', L.mapNear(E, K, null).fns.length === 5 && L.mapNear(E, K, 'Z').arrows.length === 5);
 }
+
+// ---- what several set and several go by is one node (0.39.0)
+{
+  const y = (ent, how) => ({ ent, read: [{ id: 'automation.r', how }] }), l = (f, t, ...why) => ({ id: `${f}>${t}`, from: f, to: t, why });
+  // two functions set Away, three go by it (one of them only asks); A also starts D by something else
+  const m = { links: [l('A', 'C', y('away', 'starts')), l('A', 'D', y('away', 'starts'), y('door', 'starts')), l('A', 'E', y('away', 'asks')), l('B', 'C', y('away', 'starts')), l('B', 'D', y('away', 'starts')), l('B', 'E', y('away', 'asks'))] };
+  const h = L.mapHubbed(m), ids = h.arrows.map((e) => e.id);
+  check('something two set and three go by is one node: an arrow from each setter, one to each reader, as it reads it', JSON.stringify(h.hubs) === '[{"ent":"away","set":["A","B"],"read":["C","D","E"]}]' && ['A>ent:away|action', 'B>ent:away|action', 'ent:away>C|trigger', 'ent:away>D|trigger', 'ent:away>E|condition'].every((x) => ids.includes(x)), ids);
+  check('... fewer arrows than one from each to each, and what else joins two functions keeps its own', h.arrows.length === 6 && L.mapArrows(m).length === 6 + 0 && ids.includes('A>D|trigger') && h.arrows.find((e) => e.id === 'A>D|trigger').n === 1 && !ids.includes('A>C|trigger'), ids);
+  const one = { links: [l('A', 'C', y('away', 'starts')), l('A', 'D', y('away', 'starts')), l('A', 'E', y('away', 'starts'))] };
+  check('... one setter, or too few to save an arrow: drawn as it was', L.mapHubbed(one).hubs.length === 0 && L.mapHubbed(one).arrows.length === 3 && L.mapHubbed({ links: m.links.slice(0, 1).concat(m.links.slice(3, 4)) }).hubs.length === 0);
+}

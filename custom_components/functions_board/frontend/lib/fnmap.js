@@ -128,3 +128,25 @@ export function mapNear(arrows, fns, one) {
   const mine = arrows.filter((e) => e.from === one || e.to === one), keep = new Set([one].concat(mine.flatMap((e) => [e.from, e.to])));
   return { arrows: mine, fns: fns.filter((k) => keep.has(k)) };
 }
+
+// (0.39.0) something two or more functions set and others go by is drawn once, as a node of its own: an arrow from each that
+// sets it, and one to each that goes by it, where that is fewer arrows than one from every setter to every reader.
+// → { arrows (mapArrows' with those taken out and the hubs' put in: { hub: entity, link: null }), hubs: [{ ent, set: [fn], read: [fn] }] }
+export const HUB = 'ent:';
+export function mapHubbed(m) {
+  const by = new Map();
+  m.links.forEach((l) => l.why.forEach((y) => {
+    const h = by.get(y.ent) || { ent: y.ent, set: new Set(), read: new Map() };
+    h.set.add(l.from);
+    h.read.set(l.to, (h.read.get(l.to) || false) || y.read.some((r) => r.how !== 'asks'));
+    by.set(y.ent, h);
+  }));
+  const hubs = [...by.values()].filter((h) => h.set.size >= 2 && h.set.size * h.read.size > h.set.size + h.read.size).sort((a, b) => (a.ent < b.ent ? -1 : 1)), is = new Set(hubs.map((h) => h.ent));
+  const arrows = m.links.flatMap((l) => Object.entries(ROLE).map(([how, role]) => ({ id: l.id + '|' + role, link: l.id, from: l.from, to: l.to, role, n: l.why.filter((y) => !is.has(y.ent) && y.read.some((r) => r.how === how)).length })).filter((e) => e.n));
+  hubs.forEach((h) => {
+    const k = HUB + h.ent;
+    [...h.set].sort().forEach((f) => arrows.push({ id: `${f}>${k}|action`, link: null, hub: h.ent, from: f, to: k, role: 'action', n: 1 }));
+    [...h.read].sort((a, b) => (a[0] < b[0] ? -1 : 1)).forEach(([t, starts]) => arrows.push({ id: `${k}>${t}|${starts ? 'trigger' : 'condition'}`, link: null, hub: h.ent, from: k, to: t, role: starts ? 'trigger' : 'condition', n: 1 }));
+  });
+  return { arrows, hubs: hubs.map((h) => ({ ent: h.ent, set: [...h.set].sort(), read: [...h.read.keys()].sort() })) };
+}
