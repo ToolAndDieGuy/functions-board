@@ -4,22 +4,8 @@ import { ENTITY_RE, EXACT_RE, SBX_PRESS, TPL_RE, shorten, toList } from '../cons
 import { T } from '../i18n.js';
 import { SBX_DEV_IDENT, SBX_DEV_SKIP, SBX_PLATS, sbxDevCond, sbxDevZwave, sbxPressHits, sbxPressKey, sbxSay, sbxSentence, sbxZwId, sbxZwInt, sbxZwLabel, sbxZwMatch, sbxZwState } from './devices.js';
 import { sbxStep } from './effects.js';
-import { FIXED_STATES } from '../states.js';
+import { sbxPairOf, sbxTplNums, sbxTplStates } from './values.js';
 import { sbxMqDef, sbxMqKey, sbxMqttSend } from './feeds.js';
-
-// (0.39.0) what an entity is when it isn't the state a config names: for the kinds with two states that matter. The sun and
-// timers move by the clock, and an automation or script is turned on or off, not set
-const SBX_PAIR = { cover: ['open', 'closed'], valve: ['open', 'closed'], lock: ['locked', 'unlocked'], person: ['home', 'not_home'], device_tracker: ['home', 'not_home'] };
-export const sbxPairOf = (id) => { const d = String(id).split('.')[0], f = FIXED_STATES[d]; return SBX_PAIR[d] || (f && f.length === 2 && !/^(sun|automation|script)$/.test(d) ? f.slice().reverse() : null); };
-// the numbers a template compares with (a default given to float() or int() isn't one), and the states it asks an entity for
-export const sbxTplNums = (tpl) => [...new Set((String(tpl || '').replace(/\b(?:float|int|round)\(\s*-?\d+(?:\.\d+)?\s*\)/g, '').match(/(?<![\w.'"\[])-?\d+(?:\.\d+)?(?![\w'"\]])/g) || []))].slice(0, 6);
-export const sbxTplStates = (tpl) => {
-  const out = [], t = String(tpl || '');
-  for (const m of t.matchAll(/is_state\(\s*['"]([a-z0-9_]+\.[a-z0-9_]+)['"]\s*,\s*['"]([^'"]{1,60})['"]\s*\)/g)) out.push([m[1], m[2]]);
-  for (const m of t.matchAll(/states\(\s*['"]([a-z0-9_]+\.[a-z0-9_]+)['"]\s*\)\s*[=!]=\s*['"]([^'"]{1,60})['"]/g)) out.push([m[1], m[2]]);
-  for (const m of t.matchAll(/states\.([a-z0-9_]+\.[a-z0-9_]+)\.state\s*[=!]=\s*['"]([^'"]{1,60})['"]/g)) out.push([m[1], m[2]]);
-  return out;
-};
 
 export const engineYou = {
   // ---- what the person does

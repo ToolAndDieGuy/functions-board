@@ -19067,5 +19067,594 @@
   "replace": "filter((h) => h.read.size >= 3)",
   "suite": "fnmap",
   "expect": "one setter, or too few to save an arrow"
+ },
+ {
+  "name": "explore: something named in one state only can't be put in its other",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "if (pair && x.vals.length < 2) pair.forEach(",
+  "replace": "if (false) pair.forEach(",
+  "suite": "explore",
+  "expect": "can be put in its other one too"
+ },
+ {
+  "name": "explore: what is named both ways gets its states again",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "if (pair && x.vals.length < 2) pair.forEach(",
+  "replace": "if (pair) [...pair, 'x'].forEach(",
+  "suite": "explore",
+  "expect": "what is named both ways is left as it is"
+ },
+ {
+  "name": "explore: a template's numbers aren't tried",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "about.forEach(([id, attr]) => { if (numeric(id, attr)) nums.forEach(",
+  "replace": "about.forEach(([id, attr]) => { if (false) nums.forEach(",
+  "suite": "explore",
+  "expect": "a number a template compares with is worth being on either side of"
+ },
+ {
+  "name": "explore: a default given to float() is taken for what is compared with",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
+  "find": ".replace(/\\b(?:float|int|round)\\(\\s*-?\\d+(?:\\.\\d+)?\\s*\\)/g, '')",
+  "replace": "",
+  "suite": "explore",
+  "expect": "a default given to float\\(\\) is not such a number"
+ },
+ {
+  "name": "explore: is_state() isn't read for the state it asks for",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
+  "find": "for (const m of t.matchAll(/is_state\\(",
+  "replace": "for (const m of ''.matchAll(/is_state\\(",
+  "suite": "explore",
+  "expect": "the states a template asks an entity for"
+ },
+ {
+  "name": "explore: what something was lately is offered for anything at all",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "if (ents.has(id + '|')) toList(vals)",
+  "replace": "if (true) toList(vals)",
+  "suite": "explore",
+  "expect": "what an entity was lately is offered for what the function reads"
+ },
+ {
+  "name": "explore: getting past its conditions counts as only started",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "const lvl = look.ran.has(t.id) ? 2 :",
+  "replace": "const lvl = look.ran.has(t.id) ? 1 :",
+  "suite": "explore",
+  "expect": "every piece of a sound function is started"
+ },
+ {
+  "name": "explore: a cover has no other state to come from",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
+  "find": "const SBX_PAIR = { cover: ['open', 'closed'],",
+  "replace": "const SBX_PAIR = { cover: ['closed'],",
+  "suite": "explore",
+  "expect": "one already in the state its trigger names is come to from the other state"
+ },
+ {
+  "name": "explore: a scenario is cut a minute after the last thing done, not after what the function did",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": ": sc.stop) + AFTER);",
+  "replace": ": sc.lastT) + AFTER);",
+  "suite": "explore",
+  "expect": "one that waits"
+ },
+ {
+  "name": "explore: the first way found is kept though a shorter one comes",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "(lvl && lvl === t.level && sc.cost < t.sc.cost)",
+  "replace": "(false)",
+  "suite": "explore",
+  "expect": "one that needs two things gets both, and no more"
+ },
+ {
+  "name": "explore: more done is taken for better",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "acts, cost: acts * 1e9 +",
+  "replace": "acts, cost: -acts * 1e9 +",
+  "suite": "explore",
+  "expect": "one thing alone is enough where it is"
+ },
+ {
+  "name": "explore: a scenario doesn't say what it runs",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "if (what) s.covers.push(what);",
+  "replace": "",
+  "suite": "explore",
+  "expect": "a scenario is listed once, with every piece it runs"
+ },
+ {
+  "name": "explore: a check of a scenario doesn't expect what ran",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "  ...out.ran.map((id) => ({ k: 'ran', id })),\n",
+  "replace": "",
+  "suite": "explore",
+  "expect": "what a scenario came to is what a check of it expects"
+ },
+ {
+  "name": "explore: which condition said no isn't kept",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "m.f = m.f || c.f;",
+  "replace": "",
+  "suite": "explore",
+  "expect": "it is said which condition was never true"
+ },
+ {
+  "name": "explore: at a threshold only, not past it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "if (b != null) { add(id, attr, sbxStep(b, false),",
+  "replace": "if (b != null) { add(id, attr, b,",
+  "suite": "explore",
+  "expect": "a trigger on any change is tried with the numbers its conditions name"
+ },
+ {
+  "name": "explore: looking again does each thing by itself again",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "if (!ex.singles || !ex.singles.all) {",
+  "replace": "if (true) {",
+  "suite": "explore",
+  "expect": "looking again with nothing left to find does nothing over"
+ },
+ {
+  "name": "explore: aimed at one piece, it goes on looking for the others",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "(!o.only || t.id === o.only)",
+  "replace": "(true)",
+  "suite": "explore",
+  "expect": "aimed at one piece, that one is found and the search is over"
+ },
+ {
+  "name": "explore: what was done already isn't where a scenario starts from",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "for (const p of (bare ? plan : prefix.concat(plan))) {",
+  "replace": "for (const p of plan) {",
+  "suite": "explore",
+  "expect": "started from what was done already"
+ },
+ {
+  "name": "explore: a rule broken with more than it takes is kept as found",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "if (g.found && g.found.acts <= acts) return;",
+  "replace": "if (g.found) return;",
+  "suite": "explore",
+  "expect": "a rule is looked for in every scenario, and what breaks it is cut to what it takes"
+ },
+ {
+  "name": "explore: another day of the week is never waited for",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "if (/\"weekday\"/.test(text)) of.waits",
+  "replace": "if (false) of.waits",
+  "suite": "explore",
+  "expect": "a condition on the day of the week is come to by waiting for the day"
+ },
+ {
+  "name": "explore: days are waited for whatever the configs ask",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "if (/\"weekday\"/.test(text)) of.waits",
+  "replace": "if (true) of.waits",
+  "suite": "explore",
+  "expect": "other days are waited for only when a config asks for one"
+ },
+ {
+  "name": "shake: the least changed first",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": "out.sort((a, b) => b.changes - a.changes ||",
+  "replace": "out.sort((a, b) => a.changes - b.changes ||",
+  "suite": "explore",
+  "expect": "what the function reads and was seen to change is a variable"
+ },
+ {
+  "name": "shake: few combinations aren't all tried",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": "  if (total <= max) {",
+  "replace": "  if (false) {",
+  "suite": "explore",
+  "expect": "few enough, every combination is tried"
+ },
+ {
+  "name": "shake: combinations are drawn without looking for the pairs still missing",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": "      c[i] = pick(best);",
+  "replace": "      c[i] = 0;",
+  "suite": "explore",
+  "expect": "every two states of every two variables still meet"
+ },
+ {
+  "name": "shake: the pairs are said to be all there whatever",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": "  const pairs = !need.size;",
+  "replace": "  const pairs = true;",
+  "suite": "explore",
+  "expect": "it says the pairs aren't all there"
+ },
+ {
+  "name": "shake: what is already so is set again",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": ".filter((s) => String(now(s.id)) !== String(s.state));",
+  "replace": ";",
+  "suite": "explore",
+  "expect": "a combination is come to by setting only what differs"
+ },
+ {
+  "name": "shake: each combination in one order only",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": "  for (let round = 0; round < 4; round++) {",
+  "replace": "  for (let round = 0; round < 1; round++) {",
+  "suite": "explore",
+  "expect": "each combination is played in more than one order"
+ },
+ {
+  "name": "shake: how a scenario ended isn't counted",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "    m.n++; if (sc.cost < m.sc.cost) m.sc = sc;",
+  "replace": "    if (sc.cost < m.sc.cost) m.sc = sc;",
+  "suite": "explore",
+  "expect": "every scenario is played and gathered by how it ended"
+ },
+ {
+  "name": "shake: nothing is ever found to make no difference",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "if (got.length === pick.length && got.every((g, j) => g === sigs[pick[j].i])) inert.push(id);",
+  "replace": "if (false) inert.push(id);",
+  "suite": "explore",
+  "expect": "what made no difference is found by playing scenarios again without it"
+ },
+ {
+  "name": "shake: a bigger combination with a smaller one in it is a finding of its own",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "ord.forEach((o) => { if (!least.some((k) => k.sets.every((s) => o.sets.includes(s)))) least.push(o); });",
+  "replace": "ord.forEach((o) => { least.push(o); });",
+  "suite": "explore",
+  "expect": "the same things set ending two ways is one finding, the smallest"
+ },
+ {
+  "name": "suggest: a rule's time is not what was seen",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "nice(Math.max(c.max, 10));",
+  "replace": "nice(Math.max(c.max, 100));",
+  "suite": "explore",
+  "expect": "the light comes on with motion"
+ },
+ {
+  "name": "suggest: one scenario is enough to offer a rule",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "    if (c.runs.size < (o.least || 2)) return;",
+  "replace": "    if (c.runs.size < 1) return;",
+  "suite": "explore",
+  "expect": "each is shown by at least two scenarios and broken by none"
+ },
+ {
+  "name": "suggest: a rule the function has is offered again",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "if (x && !have.some((h) => sameRule(h, x)) && holds(x)) out.push({ x, n: c.runs.size, of: runs.length });",
+  "replace": "if (x && holds(x)) out.push({ x, n: c.runs.size, of: runs.length });",
+  "suite": "explore",
+  "expect": "a rule the function has already is not offered again"
+ },
+ {
+  "name": "suggest: a rule a scenario breaks is offered",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "if (x && !have.some((h) => sameRule(h, x)) && holds(x)) out.push({ x, n: c.runs.size, of: runs.length });",
+  "replace": "if (x && !have.some((h) => sameRule(h, x))) out.push({ x, n: c.runs.size, of: runs.length });",
+  "suite": "explore",
+  "expect": "nothing is offered that a scenario breaks"
+ },
+ {
+  "name": "explore: a scenario ends with its last step, the clock not run on",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "const end = Math.max(eng.t0 + DAY, eng.now + 36e5), from = eng.now;",
+  "replace": "const end = eng.now, from = eng.now;",
+  "suite": "sandbox",
+  "expect": "the 23:00 trigger is reached by the day passing, with nothing done"
+ },
+ {
+  "name": "explore: a scenario runs on for days",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "const end = Math.max(eng.t0 + DAY, eng.now + 36e5), from = eng.now;",
+  "replace": "const end = Math.max(eng.t0 + 4 * DAY, eng.now + 36e5), from = eng.now;",
+  "suite": "sandbox",
+  "expect": "tries each stop within a day of the start"
+ },
+ {
+  "name": "explore: a call it can't model isn't said",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "      if (e.unknown) unknown.push({ svc: e.svc, by: e.key });\n",
+  "replace": "",
+  "suite": "sandbox",
+  "expect": "a call it can't model is said"
+ },
+ {
+  "name": "explore: one that ran is only started (the sandbox's suite)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "const lvl = look.ran.has(t.id) ? 2 :",
+  "replace": "const lvl = false ? 2 :",
+  "suite": "sandbox",
+  "expect": "nothing claims \"never started\" for one that a value starts"
+ },
+ {
+  "name": "explore: the Checks tab's button opens the sandbox and doesn't begin",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "      if (!g.ex) await this._sbxExplore();\n",
+  "replace": "",
+  "suite": "board-explore",
+  "expect": "the Checks tab offers Explore, which opens the sandbox on it and begins",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: every piece is said to have a way",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "P('sbx_ex_head', r.pieces.length, { a: started })",
+  "replace": "P('sbx_ex_head', r.pieces.length, { a: r.pieces.length })",
+  "suite": "board-explore",
+  "expect": "every piece that can run has a way found",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: a scenario's steps are said backwards",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "${shown.map((s) => this._chkStepText(s)).join(' → ') ||",
+  "replace": "${shown.map((s) => this._chkStepText(s)).reverse().join(' → ') ||",
+  "suite": "board-explore",
+  "expect": "a scenario is said in names and in order",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: which condition stopped it isn't said",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "const sub = p.level ? (never.length ? T('sbx_ex_blocked_c',",
+  "replace": "const sub = p.level ? (false ? T('sbx_ex_blocked_c',",
+  "suite": "board-explore",
+  "expect": "only what it found no way to is worth a look",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: one stopped by its conditions can't be shown",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "acts(p.key ? show(p.key) : null, meantBtn(p.id)) });",
+  "replace": "acts(meantBtn(p.id)) });",
+  "suite": "board-explore",
+  "expect": "it can be shown, and said to be intended",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: a scenario kept is a check of its first step",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "items: x.items, steps: s.steps, answers: [], expect });",
+  "replace": "items: x.items, steps: s.steps.slice(0, 1), answers: [], expect });",
+  "suite": "board-explore",
+  "expect": "a scenario kept is a saved check of it",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: what was kept can be kept again",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "      list.forEach((y) => x.kept.add(y.s.key));\n",
+  "replace": "",
+  "suite": "board-explore",
+  "expect": "it says Kept, and can't be kept twice",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: Keep all keeps what was kept already too",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "(key === 'all' ? x.res.scenarios.filter((s) => !x.kept.has(s.key)) :",
+  "replace": "(key === 'all' ? x.res.scenarios :",
+  "suite": "board-explore",
+  "expect": "all at once: every scenario not kept yet becomes a check",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: pieces only started are listed with a way to run",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "const ways = r.pieces.filter((p) => p.level === 2 && p.key);",
+  "replace": "const ways = r.pieces.filter((p) => p.level >= 1 && p.key);",
+  "suite": "board-explore",
+  "expect": "what it takes to run each piece is listed by piece",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: an offered rule doesn't say how many scenarios show it",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "sub: esc(P('sbx_ex_rule_n', s.n, { of: s.of })),",
+  "replace": "sub: '',",
+  "suite": "board-explore",
+  "expect": "rules it seems to keep are read from what it did",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: a rule added doesn't say so",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "      list.forEach((s) => x.added.add(canon(s.x)));\n",
+  "replace": "",
+  "suite": "board-explore",
+  "expect": "one added is a rule of the function, and says Added",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: Add all adds one",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "const list = (i === 'all' ? x.sug : [x.sug[+i]].filter(Boolean))",
+  "replace": "const list = (i === 'all' ? x.sug.slice(0, 1) : [x.sug[+i]].filter(Boolean))",
+  "suite": "board-explore",
+  "expect": "and all the others at once",
+  "only": "finds a way to run each piece"
+ },
+ {
+  "name": "explore: no shake beside Explore before anything was looked for",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "text: T('sbx_ex_go') })}${btn({ act: 'sbx-shake', icon: 'mdi:vibrate', text: T('sbx_sh_go'), title: T('sbx_sh_about') })}${one}</div>`;",
+  "replace": "text: T('sbx_ex_go') })}${one}</div>`;",
+  "suite": "board-explore",
+  "expect": "says what it will do before it does it, and offers the shake beside it",
+  "only": "a scenario shown"
+ },
+ {
+  "name": "explore: Only this one looks for everything",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "this._sbxExNew(g, { from: g.exFrom, only: o.only });\n      g.ex = x; g.exStop = false;\n      x.running = 'find';",
+  "replace": "this._sbxExNew(g, { from: g.exFrom });\n      g.ex = x; g.exStop = false;\n      x.running = 'find';",
+  "suite": "board-explore",
+  "expect": "a box picked on the board can be looked for by itself",
+  "only": "a scenario shown"
+ },
+ {
+  "name": "explore: it doesn't ask where to start from",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "const from = mine && !(x && x.running) ? `",
+  "replace": "const from = false ? `",
+  "suite": "board-explore",
+  "expect": "it asks where to start from",
+  "only": "a scenario shown"
+ },
+ {
+  "name": "explore: Show plays a scenario after what was done here",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "      await this._sbxRewind(0);\n      await this._sbxDo(async (e) => { for (const st of s.steps)",
+  "replace": "      await this._sbxDo(async (e) => { for (const st of s.steps)",
+  "suite": "board-explore",
+  "expect": "Show plays the scenario in the sandbox, from the start it was found from",
+  "only": "a scenario shown"
+ },
+ {
+  "name": "explore: what was done here is lost to Show without a word",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "const mine = g.rec.steps.length && !g.exShown ? {",
+  "replace": "const mine = false ? {",
+  "suite": "board-explore",
+  "expect": "what was done here before is set aside, and said",
+  "only": "a scenario shown"
+ },
+ {
+  "name": "explore: what was set aside for Show can't be brought back",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "g.pre = mine.answers.slice(); for (const st of mine.steps) {",
+  "replace": "g.pre = mine.answers.slice(); for (const st of []) {",
+  "suite": "board-explore",
+  "expect": "and can be brought back",
+  "only": "a scenario shown"
+ },
+ {
+  "name": "explore: what was said to be intended is still worth a look",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "        (meant ? aside : look).push(line);",
+  "replace": "        look.push(line);",
+  "suite": "board-explore",
+  "expect": "said to be intended, it is no longer worth a look",
+  "only": "a scenario shown"
+ },
+ {
+  "name": "explore: intended can't be taken back",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "asidePut(asideKey(id), on ? { level: 'meant', sig: this._sbxExSig(id) } : null);",
+  "replace": "asidePut(asideKey(id), { level: 'meant', sig: this._sbxExSig(id) });",
+  "suite": "board-explore",
+  "expect": "and that can be taken back",
+  "only": "a scenario shown"
+ },
+ {
+  "name": "explore: what was found is gone when the sandbox closes",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "      if (!g.ex) { const f = this._sbxExBack(g); if (f) g.ex = f; }\n",
+  "replace": "",
+  "suite": "board-explore",
+  "expect": "the sandbox closed and opened again, what was found is still there",
+  "only": "a scenario shown"
+ },
+ {
+  "name": "explore: what was found outlives a change of config",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": " && f.gen === (this._cfgGen || 0) ? f : null;",
+  "replace": " ? f : null;",
+  "suite": "board-explore",
+  "expect": "but not once a config has changed",
+  "only": "a scenario shown"
+ },
+ {
+  "name": "shake: nothing changed is said as history that couldn't be read",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "x.shake = { none: true, read: vars.read };",
+  "replace": "x.shake = { none: true, read: false };",
+  "suite": "board-explore",
+  "expect": "nothing it reads changed in the week",
+  "only": "Shake it"
+ },
+ {
+  "name": "shake: a state that isn't one (unavailable) is shaken through",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": ".map((r) => (r == null ? null : String(r.s != null ? r.s : r.state))).filter(known);",
+  "replace": ".map((r) => (r == null ? null : String(r.s != null ? r.s : r.state))).filter(Boolean);",
+  "suite": "board-explore",
+  "expect": "only what the function reads and that changed is shaken",
+  "only": "Shake it"
+ },
+ {
+  "name": "shake: how many orders isn't said",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "${sh.orders > 1 ? ' ' + P('sbx_sh_orders', sh.orders) : ''}",
+  "replace": "",
+  "suite": "board-explore",
+  "expect": "few enough, every combination is played, in more than one order, and it says so",
+  "only": "Shake it"
+ },
+ {
+  "name": "shake: the scenario played to time it is counted as one of the shake's",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "{ tz: g.opts.tz, prefix: x.prefix, plain: true });",
+  "replace": "{ tz: g.opts.tz, prefix: x.prefix });",
+  "suite": "board-explore",
+  "expect": "how they ended is gathered: every scenario is in one of the ways",
+  "only": "Shake it"
+ },
+ {
+  "name": "shake: what the order decided isn't said",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "          + (r.orders.length ? `<h4 class=\"sbexh\">",
+  "replace": "          + (false ? `<h4 class=\"sbexh\">",
+  "suite": "board-explore",
+  "expect": "the same things set ending two ways is said, with both",
+  "only": "Shake it"
+ },
+ {
+  "name": "shake: a scenario of the shake can't be played",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "return x && x.res ? x.res.all.get(key) ||",
+  "replace": "return x && x.res ? null ||",
+  "suite": "board-explore",
+  "expect": "and either can be played",
+  "only": "Shake it"
+ },
+ {
+  "name": "shake: nothing is a piece to find a way to run",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)),",
+  "replace": "ex: reachNew(o.only ? [o.only] : [], this._sbxExGoals(g)),",
+  "suite": "board-explore",
+  "expect": "what a shake reaches counts for the pieces like any other scenario",
+  "only": "Shake it"
+ },
+ {
+  "name": "Python: one with no way to start can't be set aside (0.39.0)",
+  "file": "custom_components/functions_board/setaside.py",
+  "find": "    \"nostart\": (1, (\"meant\",)),\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_dismissals_are_kept_shared_and_validated"
+ },
+ {
+  "name": "explore, real HA: the week's history isn't read",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "try { g.exHist = await this._sbxHistOf(g.opts.items).read(g.opts.now - WEEK, g.opts.now); } catch (e) { g.exHist = null; }",
+  "replace": "g.exHist = null;",
+  "suite": "e2e-sandbox",
+  "expect": "a shake reads the past week from Home Assistant"
+ },
+ {
+  "name": "explore, real HA: a closed door can't be closed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
+  "find": "const SBX_PAIR = { cover: ['open', 'closed'],",
+  "replace": "const SBX_PAIR = { cover: ['closed'],",
+  "suite": "e2e-sandbox",
+  "expect": "Explore on a real Home Assistant: every piece of the garage has a way to run"
  }
 ]

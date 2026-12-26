@@ -66,14 +66,15 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   const tried = ex.tried;
   await L.sbxReach(mkOf(items), ex, { budget: 3000, tz: TZ });
   check('reach: looking again with nothing left to find does nothing over', ex.tried - tried <= 1, [tried, ex.tried]);
-  const one = L.reachNew([guest.id]);
-  await L.sbxReach(mkOf(items), one, { budget: 8000, tz: TZ, only: guest.id });
-  check('reach: aimed at one piece, that one is found', L.reachResult(one).pieces[0].level === 2);
-  // from what was already done
+  // (with one that can't run beside it: looking for everything would go on to the end of its tries)
+  const one = L.reachNew([guest.id, never.id]);
+  await L.sbxReach(mkOf(items.concat([never])), one, { budget: 8000, tz: TZ, only: guest.id });
+  check('reach: aimed at one piece, that one is found and the search is over', L.reachResult(one).pieces[0].level === 2 && one.tried < 300, one.tried);
+  // from what was already done (with no time for more than each thing by itself: only what was done first gets it there)
   const from = L.reachNew([guest.id]);
-  await L.sbxReach(mkOf(items), from, { budget: 8000, tz: TZ, prefix: [{ op: 'set', id: GUEST, state: 'on' }, { op: 'advance', ms: 60000 }] });
-  const fs = L.reachResult(from).all.get(L.reachResult(from).pieces[0].key).steps;
-  check('reach: started from what was done already, the scenario has that in it', did(fs) === `${GUEST}=on,${MOTION}=on`, fs);
+  await L.sbxReach(mkOf(items), from, { budget: 1, tz: TZ, prefix: [{ op: 'set', id: GUEST, state: 'on' }, { op: 'advance', ms: 60000 }] });
+  const fp = L.reachResult(from).pieces[0], fs = fp.key ? L.reachResult(from).all.get(fp.key).steps : [];
+  check('reach: started from what was done already, each thing by itself is done after it, and the scenario has it in it', fp.level === 2 && did(fs) === `${GUEST}=on,${MOTION}=on`, [fp.level, fs]);
   // goals looked for in the same scenarios: a rule, with what it is about
   const rule = L.cleanRule({ k: 'apart', id: FAN, is: 'on', other: DOOR, otherIs: 'open', secs: 5 });
   const exr = L.reachNew(items.map((x) => x.id), [{ key: 'r0', kind: 'rule', x: rule, goal: L.seekRule(rule), sets: L.seekSets(rule, home) }]);

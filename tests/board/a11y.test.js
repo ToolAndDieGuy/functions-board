@@ -272,6 +272,12 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.drawer [data-act="sbx-set"]').click();
     await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000); await page.waitForTimeout(800);
     await audit(page, 'sandbox', found);
+    // (0.39.0) what Explore found: its findings, the scenarios to keep, the rules it offers
+    await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
+    await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
+    await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.res) || null), 90000);
+    await audit(page, 'sandbox: what Explore found', found);
+    await fbq(page, '.drawer .sbtabs [data-tab="tl"]').click();
     // axe sees only what's on screen at that moment; this looks at every box: no words faded with opacity
     const faded = await el(page, (b) => {
       const out = [], root = b.shadowRoot.querySelector('.nodes'), w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

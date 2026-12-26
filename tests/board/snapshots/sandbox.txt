@@ -1,4 +1,4 @@
-style {168783 chars, #90a4d39d}
+style {169351 chars, #7914bb77}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -444,7 +444,7 @@ Related, not in this function. Select it to add it."
                   span.sbf
                     select.sbsel.sbval-sel aria-label="state" data-f="sbval" ·value="on"
                       option value="on" | on · a condition in Garage: left open
-                      option value="off" | off (now)
+                      option value="off" | off (now) · its other state
                       option value="unavailable" | unavailable
                       option value="unknown" | unknown
                       option value="other" | Other…
@@ -619,6 +619,10 @@ Related, not in this function. Select it to add it."
                   ha-icon icon="mdi:import"
                   span | Import
             p.muted.pad | No saved checks yet.
+            p.fcfind.pad
+              button.fbb.fbb-secondary data-act="chk-explore" title="Opens the sandbox and looks for a way to run each automation and script here. Keep what it finds as checks." type="button"
+                ha-icon icon="mdi:compass-outline"
+                span | Find scenarios with Explore
       button.shgrip.side aria-expanded="false" aria-label="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" data-act="sheet-size" title="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" type="button"
         i
       div.page hidden

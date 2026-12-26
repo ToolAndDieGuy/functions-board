@@ -1,6 +1,7 @@
 // The sandbox: the engine's limits, its clock (times of day in Home Assistant's time zone, durations), and values as Home
 // Assistant (Python) reads, compares, rounds and prints them.
 import { ENTITY_RE, EXACT_RE, canon } from '../constants.js';
+import { FIXED_STATES } from '../states.js';
 
 // the loop's next turn: everything ready now goes as far as it goes first, as with a timer of 0, with no least wait
 let chan = null;
@@ -174,4 +175,17 @@ export const sbxReads = (c) => {
   };
   walk(c, '');
   return [...out].slice(0, 8);
+};
+// (0.39.0) what an entity is when it isn't the state a config names: for the kinds with two states that matter. The sun and
+// timers move by the clock, and an automation or script is turned on or off, not set
+const SBX_PAIR = { cover: ['open', 'closed'], valve: ['open', 'closed'], lock: ['locked', 'unlocked'], person: ['home', 'not_home'], device_tracker: ['home', 'not_home'] };
+export const sbxPairOf = (id) => { const d = String(id).split('.')[0], f = FIXED_STATES[d]; return SBX_PAIR[d] || (f && f.length === 2 && !/^(sun|automation|script)$/.test(d) ? f.slice().reverse() : null); };
+// the numbers a template compares with (a default given to float() or int() isn't one), and the states it asks an entity for
+export const sbxTplNums = (tpl) => [...new Set((String(tpl || '').replace(/\b(?:float|int|round)\(\s*-?\d+(?:\.\d+)?\s*\)/g, '').match(/(?<![\w.'"\[])-?\d+(?:\.\d+)?(?![\w'"\]])/g) || []))].slice(0, 6);
+export const sbxTplStates = (tpl) => {
+  const out = [], t = String(tpl || '');
+  for (const m of t.matchAll(/is_state\(\s*['"]([a-z0-9_]+\.[a-z0-9_]+)['"]\s*,\s*['"]([^'"]{1,60})['"]\s*\)/g)) out.push([m[1], m[2]]);
+  for (const m of t.matchAll(/states\(\s*['"]([a-z0-9_]+\.[a-z0-9_]+)['"]\s*\)\s*[=!]=\s*['"]([^'"]{1,60})['"]/g)) out.push([m[1], m[2]]);
+  for (const m of t.matchAll(/states\.([a-z0-9_]+\.[a-z0-9_]+)\.state\s*[=!]=\s*['"]([^'"]{1,60})['"]/g)) out.push([m[1], m[2]]);
+  return out;
 };

@@ -213,6 +213,13 @@ T_('hostile names: the tour', async ({ browser }) => {
     await fbq(page, '.drawer [data-act="sbx-set"]').click();
     await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000); await page.waitForTimeout(600);
   });
+  // (0.39.0) what Explore found is all names: of pieces, of what a scenario sets, of what it leaves changed
+  await step(page, 'sandbox explore', async () => {
+    await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
+    await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
+    await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.res) || null), 90000);
+  });
+  await step(page, 'back to the timeline', async () => { await fbq(page, '.drawer .sbtabs [data-tab="tl"]').click(); });
   await step(page, 'save a check', async () => { await fbq(page, '.drawer .sbrec [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor(); });
   await closeAll(page);
   await step(page, 'home health', async () => { await el(page, (b) => b._hhOpen && b._hhOpen()); await page.waitForTimeout(2500); });

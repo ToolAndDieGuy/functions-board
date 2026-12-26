@@ -874,7 +874,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const ex = lib.reachNew(Object.keys(items));
     await lib.sbxReach(mk, ex, { budget: 8000, tz: TZ });
     const res = lib.reachResult(ex), piece = (id) => res.pieces.find((p) => p.id === id);
-    check('0.11.2 ... the 23:00 trigger is reached by the day passing', ex.runs[0].log.length >= 0 && piece('automation.door').level === 2);
+    check('0.11.2 ... the 23:00 trigger is reached by the day passing, with nothing done', piece('automation.door').level === 2 && res.all.get(piece('automation.door').key).steps.every((x) => x.op === 'advance'), res.all.get(piece('automation.door').key).steps);
     check('0.11.2 ... a call it can\'t model is said, with the scenario that made it', res.unknown.some((x) => x.svc === 'vacuum.weird_thing' && res.all.has(x.key)), res.unknown);
     check('0.11.2 ... nothing claims "never started" for one that a value starts; one with no actions and a condition is past its condition once that is met', piece('automation.never').level >= 1 && piece('automation.unknown').level === 2, res.pieces);
   }
