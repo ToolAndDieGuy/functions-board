@@ -16,10 +16,12 @@
         "title": "Functions Board",
         "data": {
           "card": "Make the Functions card available on dashboards",
+          "hear": "Keep a record of the MQTT messages, webhooks and spoken sentences that start automations",
           "on_delete": "When this integration is deleted"
         },
         "data_description": {
           "card": "Loads the board on dashboard pages so you can add a custom:functions-board card without adding a resource by hand.",
+          "hear": "Home Assistant keeps none of these, so without it Compare and the sandbox can't play them back. What they said is kept in this Home Assistant for up to 8 days, for administrators only. Turning it off deletes what was kept.",
           "on_delete": "Keep: adding the integration again picks up where you left off. Delete: its functions, layouts, checks, versions, snapshots and kept copies are gone for good. Your automations, scripts, helpers, scenes and labels stay either way."
         }
       }

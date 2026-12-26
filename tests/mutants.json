@@ -12571,8 +12571,8 @@
  {
   "name": "backend: deleting its data leaves a store this run never opened (0.37.1b4)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\", \"setaside\", \"log\", \"kept\"]",
-  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\", \"setaside\", \"log\", \"kept\"]",
+  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\", \"setaside\", \"log\", \"heard\", \"kept\"]",
+  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\", \"setaside\", \"log\", \"heard\", \"kept\"]",
   "suite": "backend",
   "expect": "test_deleted_with_what_an_earlier_version_kept"
  },
@@ -18492,5 +18492,479 @@
   "suite": "board-compare",
   "expect": "what is known all the same is said",
   "only": "0.39.0 Compare on recorded history"
+ },
+ {
+  "name": "rules: exactly the time allowed breaks it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "s.to - s.from > x.secs * 1000 ||",
+  "replace": "s.to - s.from >= x.secs * 1000 ||",
+  "suite": "rules",
+  "expect": "at most: exactly its time is allowed"
+ },
+ {
+  "name": "rules: a stretch still going at the end isn't counted",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "  if (s0 != null) sure.push({ from: s0, to: end });\n",
+  "replace": "",
+  "suite": "rules",
+  "expect": "at most: still on at the end counts"
+ },
+ {
+  "name": "rules: what wasn't known passes",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "    const maybe = may.filter(over);",
+  "replace": "    const maybe = [];",
+  "suite": "rules",
+  "expect": "at most: unavailable for longer than that"
+ },
+ {
+  "name": "rules: right on time is late",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "s.s === x.is && s.t <= till)) return;",
+  "replace": "s.s === x.is && s.t < till)) return;",
+  "suite": "rules",
+  "expect": "within: on time, right on it"
+ },
+ {
+  "name": "rules: a run that ended before the time was up is broken",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "      else if (end < till) unsure.push({ id: x.id, from: e.t, until: null, short: true });\n",
+  "replace": "",
+  "suite": "rules",
+  "expect": "within: the run over before the time is up"
+ },
+ {
+  "name": "rules: a run its conditions stopped is counted",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "&& !['stopped', 'cancelled'].includes(e.outcome));",
+  "replace": ");",
+  "suite": "rules",
+  "expect": "times: a run its conditions stopped"
+ },
+ {
+  "name": "rules: too few is no matter",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "    if (n < least && !may.length) return",
+  "replace": "    if (false) return",
+  "suite": "rules",
+  "expect": "times: one too many is broken at that one"
+ },
+ {
+  "name": "rules: what you set breaks 'left alone'",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "|| e.by === 'you' ||",
+  "replace": "||",
+  "suite": "rules",
+  "expect": "hold: changed while it is so is broken"
+ },
+ {
+  "name": "rules: another kind's parts are kept with it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "  for (const p of RULE_KINDS[x.k].parts) {",
+  "replace": "  for (const p of ['id', 'is', 'other', 'otherIs', 'secs'].filter((q) => x[q] != null || RULE_KINDS[x.k].parts.includes(q))) {",
+  "suite": "rules",
+  "expect": "rules: each kind is kept with its own parts"
+ },
+ {
+  "name": "seek: what it found isn't cut down",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "  for (let go = true; go;) {",
+  "replace": "  for (let go = false; go;) {",
+  "suite": "rules",
+  "expect": "seek: a way to break a rule no single thing breaks"
+ },
+ {
+  "name": "seek: another search each time",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "rnd = sbxRandom(o.seed || 1)",
+  "replace": "rnd = Math.random",
+  "suite": "rules",
+  "expect": "seek: the same search finds the same thing"
+ },
+ {
+  "name": "seek: a rule's other half isn't tried",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "  (o.sets || []).forEach(",
+  "replace": "  [].forEach(",
+  "suite": "rules",
+  "expect": "half is tried though no config reads it"
+ },
+ {
+  "name": "seek: a time of day isn't come to",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "...(o.times || []).map((t) => [{ wait: t, clock: true }]),",
+  "replace": "",
+  "suite": "rules",
+  "expect": "seek: a time of day is come to by itself"
+ },
+ {
+  "name": "conflict: whoever did it is taken for one of the two",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "(root === c.a.who && of(c.a)) || (root === c.b.who && of(c.b))",
+  "replace": "true",
+  "suite": "rules",
+  "expect": "conflict: "
+ },
+ {
+  "name": "conflict: an hour apart is still pulling it two ways",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "export const CONF_NEAR = 60000;",
+  "replace": "export const CONF_NEAR = 6000000;",
+  "suite": "rules",
+  "expect": "conflict: more than a minute apart"
+ },
+ {
+  "name": "conflict: a value beside the state is looked for in the logbook",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "c.how === 'opposite' || STATE_VALUE.has(c.a.svc)",
+  "replace": "true",
+  "suite": "rules",
+  "expect": "conflict: a value kept beside the state"
+ },
+ {
+  "name": "conflict: meant stays meant whatever it becomes",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "r.level === 'meant' && r.sig === conflictSig(c) ? r",
+  "replace": "r.level === 'meant' ? r",
+  "suite": "rules",
+  "expect": "conflict: meant holds for these two"
+ },
+ {
+  "name": "map: a function depends on itself through one in both",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "if (f === to || from.includes(to) || of(h.id).includes(f)) return;",
+  "replace": "if (f === to) return;",
+  "suite": "fnmap",
+  "expect": "an automation in two functions makes no connection"
+ },
+ {
+  "name": "map: a step turned off makes a connection",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "      if (x.off || /^(svc",
+  "replace": "      if (/^(svc",
+  "suite": "fnmap",
+  "expect": "a step that is turned off makes none"
+ },
+ {
+  "name": "map: a group's members aren't reached",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "[e, ...(members.get(e) || [])].forEach(",
+  "replace": "[e].forEach(",
+  "suite": "fnmap",
+  "expect": "through a group: its member"
+ },
+ {
+  "name": "map: one arrow for all the ways in",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "export const mapArrows = (m) => m.links.flatMap((l) => Object.entries(ROLE).map(",
+  "replace": "export const mapArrows = (m) => m.links.flatMap((l) => Object.entries(ROLE).slice(0, 1).map(",
+  "suite": "fnmap",
+  "expect": "one arrow for each way in"
+ },
+ {
+  "name": "router: two turns of one arrow share a lane channel and curl",
+  "file": "custom_components/functions_board/frontend/lib/geometry.js",
+  "find": "      if (!a && items.some((x, xi) =>",
+  "replace": "      if (false && items.some((x, xi) =>",
+  "suite": "fnmap",
+  "expect": "an arrow past two rows never turns back on itself"
+ },
+ {
+  "name": "map: what is picked doesn't fade the rest",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "look = arrowLook(e, { hi, focus: !!lit,",
+  "replace": "look = arrowLook(e, { hi, focus: false,",
+  "suite": "board-map",
+  "expect": "a function picked lights its chain",
+  "only": "0.39.0 Map: the arrows keep"
+ },
+ {
+  "name": "map: the Arrows menu's reach is passed over",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "focusSet(E, s.id, hl.mode || 'chain', hl.depth || 0)",
+  "replace": "focusSet(E, s.id, 'chain', 0)",
+  "suite": "board-map",
+  "expect": "as far, and which way, as the Arrows menu says",
+  "only": "0.39.0 Map: the arrows keep"
+ },
+ {
+  "name": "map: no count on an arrow for several",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "        if (e.n > 1 && r) counts.push(",
+  "replace": "        if (false) counts.push(",
+  "suite": "board-map",
+  "expect": "one for many is thicker, with its count",
+  "only": "0.39.0 Map: the arrows keep"
+ },
+ {
+  "name": "versions: the map can't be opened from a version",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "|go-home|fm-.+|import|",
+  "replace": "|go-home|import|",
+  "suite": "board-versions",
+  "expect": "every page in the left column open from it"
+ },
+ {
+  "name": "early: one turned off is called quiet",
+  "file": "custom_components/functions_board/frontend/lib/early.js",
+  "find": "  if (!x.on) return null;\n",
+  "replace": "",
+  "suite": "early",
+  "expect": "turned off, or nobody listening in that time"
+ },
+ {
+  "name": "early: a day and a half is quiet for a daily one",
+  "file": "custom_components/functions_board/frontend/lib/early.js",
+  "find": "quiet > Math.max(3 * long, 2 * DAY)",
+  "replace": "quiet > long",
+  "suite": "early",
+  "expect": "a daily automation quiet for four days is seen"
+ },
+ {
+  "name": "early: time nobody listened counts as silence",
+  "file": "custom_components/functions_board/frontend/lib/early.js",
+  "find": "    if (!meets(x.blind, last, now) &&",
+  "replace": "    if (",
+  "suite": "early",
+  "expect": "turned off, or nobody listening in that time"
+ },
+ {
+  "name": "early: a long run is slow though it is always long",
+  "file": "custom_components/functions_board/frontend/lib/early.js",
+  "find": "secs > SLOW_TIMES * Math.max(usual, 1) && secs > 1.5 * Math.max(...before) && secs - usual >= SLOW_MIN) return",
+  "replace": "secs >= SLOW_MIN) return",
+  "suite": "early",
+  "expect": "one that always takes long isn"
+ },
+ {
+  "name": "early: a run far longer than usual isn't said in History",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "        if (!!slow !== !!e.slow) { e.slow = slow; any = true; }",
+  "replace": "",
+  "suite": "board-fnlog",
+  "expect": "a run far longer than that automation",
+  "only": "0.39.0 History has the edits"
+ },
+ {
+  "name": "history: what followed runs on past the next change",
+  "file": "custom_components/functions_board/frontend/lib/fnlog.js",
+  "find": "until = next ? next.t : null,",
+  "replace": "until = null,",
+  "suite": "fnlog",
+  "expect": "what followed an edit: the runs until the next change"
+ },
+ {
+  "name": "history: a pause counts as a change",
+  "file": "custom_components/functions_board/frontend/lib/fnlog.js",
+  "find": "new Set(['edited', 'version_made_active'])",
+  "replace": "new Set(['edited', 'version_made_active', 'paused'])",
+  "suite": "fnlog",
+  "expect": "a pause isn"
+ },
+ {
+  "name": "history: one from hand-written YAML can be put back",
+  "file": "custom_components/functions_board/frontend/lib/fnlog.js",
+  "find": " && ab[1].id != null && !ab[1].yaml)",
+  "replace": " && ab[1].id != null)",
+  "suite": "fnlog",
+  "expect": "put back: only what an editor"
+ },
+ {
+  "name": "history: put back over a newer change",
+  "file": "custom_components/functions_board/frontend/ui/fnlog.js",
+  "find": "if (!now || diffConfigs(bare(ab[1].cfg), bare(now), dom, {}).length)",
+  "replace": "if (!now)",
+  "suite": "board-fnlog",
+  "expect": "changed again since: refused",
+  "only": "0.39.0 History has the edits"
+ },
+ {
+  "name": "backend: a check's answer is kept each time it runs",
+  "file": "custom_components/functions_board/fnlog.py",
+  "find": "        if last is not None and said(rows[last]) == said(new) and not any(",
+  "replace": "        if False and not any(",
+  "suite": "backend",
+  "expect": "test_checks_are_kept_when_they_say_something_new"
+ },
+ {
+  "name": "backend: an edit made while Home Assistant was off is said as of now",
+  "file": "custom_components/functions_board/fnlog.py",
+  "find": "items=list(diff), code=\"away\")",
+  "replace": "items=list(diff))",
+  "suite": "backend",
+  "expect": "test_kept_across_a_restart_for_as_long_as_asked"
+ },
+ {
+  "name": "backend: what fired an event isn't said",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "                one[\"by\"] = by[ctx]\n",
+  "replace": "                pass\n",
+  "suite": "backend",
+  "expect": "test_what_was_fired_and_by_whom"
+ },
+ {
+  "name": "backend: events the recorder leaves out aren't said",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "\"left_out\": sorted(t for t in {*types, STARTED[0]} if t in left_out)",
+  "replace": "\"left_out\": []",
+  "suite": "backend",
+  "expect": "test_what_the_recorder_leaves_out_is_said"
+ },
+ {
+  "name": "backend: heard: what the broker had kept is taken for a message",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "        if msg.retain or not isinstance(payload, str)",
+  "replace": "        if not isinstance(payload, str)",
+  "suite": "backend",
+  "expect": "test_messages_on_the_topics_automations_name"
+ },
+ {
+  "name": "backend: heard: an automation's own message is somebody's",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "                one[\"by\"] = who\n",
+  "replace": "                pass\n",
+  "suite": "backend",
+  "expect": "test_an_automations_own_message_is_known"
+ },
+ {
+  "name": "backend: heard: one webhook is two when it starts two",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "                x[\"who\"].append(eid)\n                return\n",
+  "replace": "                pass\n",
+  "suite": "backend",
+  "expect": "test_a_webhook_once_for_all_it_starts_and_when_conditions_stop_it"
+ },
+ {
+  "name": "backend: heard: an automation turned off is still listened for",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "            if state is None or state.state != \"on\":\n                continue\n            for trig",
+  "replace": "            if state is None:\n                continue\n            for trig",
+  "suite": "backend",
+  "expect": "test_listening_answers_nothing"
+ },
+ {
+  "name": "backend: heard: more runs than there are traces is no gap",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "            self.since[f\"trace|{eid}\"] = first\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_run_by_hand_is_no_webhook_and_a_gap_is_said"
+ },
+ {
+  "name": "backend: heard: turned off, what was kept stays",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "            self.items, self.since, self._bytes = [], {}, 0\n            await self.store.save_now({\"items\": [], \"since\": {}})",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_limits_and_the_option"
+ },
+ {
+  "name": "backend: heard: the integration sends on MQTT",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "# at most this many, this many on one topic",
+  "replace": "# async_publish\n# at most this many, this many on one topic",
+  "suite": "backend",
+  "expect": "test_python_imports_nothing_that_reaches_the_network"
+ },
+ {
+  "name": "heard: the start is played beside what set it off",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "    if (heard.items.some((h) => !h.big &&",
+  "replace": "    if (false && heard.items.some((h) => !h.big &&",
+  "suite": "compare",
+  "expect": "heard: messages are played themselves, once"
+ },
+ {
+  "name": "heard: listening from part way is said to be all of it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "return k && at[k] != null && at[k] <= past.from &&",
+  "replace": "return k && at[k] != null &&",
+  "suite": "compare",
+  "expect": "heard: listening began part way"
+ },
+ {
+  "name": "heard: another topic is taken for the one listened to",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": " && was.includes(y.plat + about(y));",
+  "replace": ";",
+  "suite": "compare",
+  "expect": "heard: listening began part way"
+ },
+ {
+  "name": "heard: one of their own messages is played again",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "    if (h.by && mine.has(h.by)) return;\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "heard: a start nothing heard explains"
+ },
+ {
+  "name": "heard: a message only a step waits for isn't asked about",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "    if (everyTrigger(cfg).some((t) => platOf(t) === 'mqtt')) ask.add(id);\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "heard: a message only a step waits for"
+ },
+ {
+  "name": "find: a thing comes before a function that fits as well",
+  "file": "custom_components/functions_board/frontend/lib/palette.js",
+  "find": "RANK[a.r.kind] - RANK[b.r.kind] ||",
+  "replace": "RANK[b.r.kind] - RANK[a.r.kind] ||",
+  "suite": "palette",
+  "expect": "a name that begins so comes first"
+ },
+ {
+  "name": "find: any one word is enough",
+  "file": "custom_components/functions_board/frontend/lib/palette.js",
+  "find": "!terms.every((t) => hay.includes(t))",
+  "replace": "!terms.some((t) => hay.includes(t))",
+  "suite": "palette",
+  "expect": "every word has to be there"
+ },
+ {
+  "name": "find: / does nothing",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "      if (e.key === '/' && !e.ctrlKey",
+  "replace": "      if (false && !e.ctrlKey",
+  "suite": "board-palette",
+  "expect": "/ opens it, ready to type",
+  "only": "0.39.0 The / key"
+ },
+ {
+  "name": "panel: the edge dragged isn't kept",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      if (px == null) delete to[k]; else to[k] = Math.round(px);\n",
+  "replace": "      delete to[k];\n",
+  "suite": "board-palette",
+  "expect": "dragged, the panel is as wide",
+  "only": "0.39.0 The panel's edge"
+ },
+ {
+  "name": "panel: a click on the edge does nothing",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      const w = !side ? '' : S.full ? '100%' :",
+  "replace": "      const w = !side ? '' :",
+  "suite": "board-palette",
+  "expect": "clicked: the whole width",
+  "only": "0.39.0 The panel's edge"
+ },
+ {
+  "name": "column: a tool's page showing loses its button",
+  "file": "custom_components/functions_board/frontend/ui/list.js",
+  "find": ".filter((x) => more || on(x[4]))",
+  "replace": ".filter(() => more)",
+  "suite": "board-palette",
+  "expect": "folded on one of them, that one keeps its button",
+  "only": "0.39.0 The column keeps"
+ },
+ {
+  "name": "compact rows: the boxes change too",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .palft{display:none}\n.board.tight :is(.list,.drawer,.page,.outline,.modal){",
+  "replace": ".board.compact .palft{display:none}\n.board.tight .node{height:20px!important}.board.tight :is(.list,.drawer,.page,.outline,.modal){",
+  "suite": "board-palette",
+  "expect": "compact rows: less space in the lists",
+  "only": "0.39.0 The column keeps"
  }
 ]

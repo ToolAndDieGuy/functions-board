@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import socket
 
 import pytest
@@ -434,6 +435,9 @@ BANNED_MODULES = (
     "homeassistant.helpers.aiohttp_client", "homeassistant.helpers.httpx_client", "homeassistant.components.cloud",
     "homeassistant.components.network", "homeassistant.components.webhook", "homeassistant.components.mqtt",
 )
+# (0.39.0, the maintainer's word: keep a record of the MQTT messages that start automations) the one exception: listening, through Home
+# Assistant's own MQTT, in the one file that does it. Never sending
+LISTENS = ("heard.py: homeassistant.components.mqtt", "heard.py: homeassistant.components.mqtt.async_subscribe")
 BANNED_CALLS = ("open_connection", "create_connection", "start_server", "async_get_clientsession", "get_async_client", "async_create_clientsession")
 
 
@@ -459,8 +463,9 @@ def test_python_imports_nothing_that_reaches_the_network() -> None:
     """A5: no HTTP client, socket, mail, DNS or cloud module, and none of Home Assistant's web sessions."""
     mods, calls = _imports_and_calls()
     assert len(mods) > 20  # the walk found the imports
-    bad = [m for m in mods if any(m.split(": ", 1)[1] == b or m.split(": ", 1)[1].startswith(b + ".") for b in BANNED_MODULES)]
+    bad = [m for m in mods if m not in LISTENS and any(m.split(": ", 1)[1] == b or m.split(": ", 1)[1].startswith(b + ".") for b in BANNED_MODULES)]
     assert bad == [] and calls == [], (bad, calls)
+    assert not re.search(r"async_publish|\bpublish\(", (INTEGRATION / "heard.py").read_text(encoding="utf-8"))
 
 
 def test_manifest_keeps_it_local() -> None:

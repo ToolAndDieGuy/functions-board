@@ -203,6 +203,17 @@ test('the fake answers like the real Home Assistant', async () => {
   let [pf, pr] = await both(ask);
   for (let i = 0; i < 20 && !pr.events.length; i++) { await new Promise((r) => setTimeout(r, 500)); pr = await ha.ws(ask); }
   check('contract: a recorded event is handed over whole, by both, in the same parts', Object.keys(pf).sort().join() === Object.keys(pr).sort().join() && pr.events.length === 1 && JSON.stringify(Object.assign({}, pr.events[0], { t: 0 })) === JSON.stringify(Object.assign({}, pf.events[0], { t: 0 })) && Math.abs(pr.events[0].t - t0) < 10, { fake: pf, real: pr });
+  // (0.39.0) what isn't recorded anywhere, heard by the integration itself: on the test home's own broker, and a webhook
+  const hid = 'automation.contract_hears';
+  await ha.rest('POST', 'config/automation/config/fbhears1', { alias: 'Contract hears', triggers: [{ trigger: 'mqtt', topic: 'contract/+/press', payload: 'single' }, { trigger: 'webhook', webhook_id: 'contract-hook', local_only: true }], conditions: [{ condition: 'template', value_template: '{{ false }}' }], actions: [] });
+  const hask = { type: 'functions_board/past_events', start: t0, end: t0 + 600, event_types: [], automations: [hid] };
+  let hd = { heard: { items: [], since: {} } };
+  for (let i = 0; i < 60 && !(hd.heard.since[hid] && hd.heard.since[hid].mqtt); i++) { await new Promise((r) => setTimeout(r, 500)); hd = await ha.ws(hask); }
+  await ha.ws({ type: 'call_service', domain: 'mqtt', service: 'publish', service_data: { topic: 'contract/desk/press', payload: 'double' } });
+  await fetch(`${process.env.FB_HA_URL || 'http://127.0.0.1:8123'}/api/webhook/contract-hook`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"n":1}' });
+  for (let i = 0; i < 20 && hd.heard.items.length < 2; i++) { await new Promise((r) => setTimeout(r, 500)); hd = await ha.ws(hask); }
+  check('contract: a message on a real broker that starts nothing, and a webhook its conditions stopped, are heard, with what they said', JSON.stringify(hd.heard.items.map(({ t, ...x }) => x)) === JSON.stringify([{ k: 'mqtt', topic: 'contract/desk/press', payload: 'double' }, { k: 'webhook', id: 'contract-hook', data: { n: 1 }, query: {} }]) && hd.heard.since[hid].trace > 0, hd.heard);
+  await ha.rest('DELETE', 'config/automation/config/fbhears1');
   // (0.39.0) what was changed about a function: its list, a change's pieces, what its checks said, how long it is kept
   const logs = [{ type: 'functions_board/log', label: 'contract_fn' }, { type: 'functions_board/log_change', label: 'contract_fn', row: 'none' }, { type: 'functions_board/log_keep', days: 90 }];
   for (const m of logs) { const [a, b] = await both(m); check('contract: ' + m.type + ' answers in the same parts', Object.keys(a).sort().join() === Object.keys(b).sort().join(), { fake: a, real: b }); }

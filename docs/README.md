@@ -26,6 +26,7 @@ have installed.
   editors, drawing arrows, recipes, the notification builder, Pause, and deleting.
 - [Compare a change before you save it](compare.md): what a change you haven't saved would break, fix or do differently, on
   your saved checks and on recorded history; and the rules a check can hold a run to.
+- [Map](map.md): how your functions depend on each other, and what would feel a change to an entity.
 - [Edit](edit.md): change a delay or a threshold in place, or open any step in Home Assistant's own editor where
   it is; add, move and delete steps; pin what you change most to the function's own panel; try it in the sandbox,
   and save only what you changed.
@@ -33,11 +34,11 @@ have installed.
 
 ## Finding out what happened, and what's wrong
 
-- [Debugging](debugging.md): History (every run and change, live), why an automation did or didn't run, why something is on,
+- [Debugging](debugging.md): History (every run, change and edit, with what followed), why an automation did or didn't run, why something is on,
   traces, Watch triggers, live checks and monitor boxes.
 - [Problems and quiet automations](problems.md): what's missing or can't work in a function, dismissing and
   ignoring, automations that never run, and the Repairs Home Assistant shows.
-- [Home health](home-health.md): what's worth a look across the whole home, and checking every function at once.
+- [Home health](home-health.md): what's worth a look across the whole home, conflicts looked into, automations not as usual, and checking every function at once.
 - [Where used, and before you delete](where-used.md): everything that uses an item, and what a delete reaches.
 - [Replace an entity or a device](replace.md): when a device dies or an entity is renamed.
 - [Labels](labels.md): every label and what has it, labels alike by name, labels nothing has, and merging.
@@ -46,6 +47,7 @@ have installed.
 
 - [The sandbox](sandbox.md): run a function on a copy of your home, with its own clock, step by step on the board.
 - [Testing](testing.md): saved checks, tests and test buttons, and checking every function after an update.
+- [Rules](rules.md): what a saved check holds a whole run to, and looking for a way to break one.
 - [Versions](versions.md): save a function as it is, compare, try and go back.
 - [Snapshots and Undo](snapshots.md): what the board keeps before it changes anything, and how to put it back.
 

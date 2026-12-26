@@ -476,10 +476,11 @@ export const sandboxPart = joinPart('sandbox', {
     // (0.39.0) what isn't a state, as the recorder has it (the integration reads it: pastevents.py), or null when nobody could
     // ask. hears: sbxHears
     async _sbxPastOf(hears, from, to) {
-      if (!hears.types.length && !hears.blind.size) return { events: [], starts: [], cut: false, left_out: [] };
+      if (!hears.types.length && !hears.ask.length) return { events: [], starts: [], cut: false, left_out: [] };
       if (this._storeMode !== 'shared') return null;
-      return this._ws({ type: 'functions_board/past_events', start: from / 1000, end: to / 1000, event_types: hears.types.slice(0, 100), automations: [...hears.blind.keys()].slice(0, 500) },
+      const r = await this._ws({ type: 'functions_board/past_events', start: from / 1000, end: to / 1000, event_types: hears.types.slice(0, 100), automations: hears.ask.slice(0, 500) },
         { optional: 'without them the replay has states only, and says so', fallback: null });
+      return r && Object.assign({}, r, { from: from / 1000 });
     },
     // where what could be read of them stops, when there was more
     _sbxPastEnd(past) { return past && past.cut && past.events.length ? Math.round(past.events[past.events.length - 1].t * 1000) : null; },

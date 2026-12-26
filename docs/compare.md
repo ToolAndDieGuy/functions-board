@@ -46,10 +46,11 @@ It says so instead of guessing, and it names what is missing:
 ## What it doesn't do
 
 - It replays what was recorded. Button presses, tags and other events are part of that, unless your recorder settings leave them
-  out: Home Assistant keeps them, though its own history doesn't show them. Some things never become an event: a button read
-  over MQTT, a webhook, a sentence said to Assist. For those, Home Assistant keeps when the automation started, and that start is
-  played. What a message carried isn't kept, and neither are the times the automation's conditions stopped it, so where your
-  change could turn on those it says it can't tell.
+  out: Home Assistant keeps them, though its own history doesn't show them. A button read over
+  MQTT, a webhook and a sentence said to Assist never become an event, so the integration keeps a record of those itself, with
+  what each one said ([how](sandbox.md#what-the-integration-listens-for)). It begins when you install this version. For the days
+  before that there is only when the automation started: that start is played, and where your change could turn on what a message
+  carried, or on the times its conditions stopped it, it says it can't tell.
 - On history, how other automations would have answered a different result isn't worked out: what they did is played as it was.
 - A change to a helper made of settings pages (a template or a group helper) isn't part of it.
 - History stops at 2,000 changes, and it says where.

@@ -45,6 +45,7 @@ from .storage import Kept, remove_all
 from .putback import PutBack
 from .switching import Switch
 from .fnlog import FunctionLog
+from .heard import Heard
 from .setaside import SetAside
 from .tplwatch import TemplateWatch
 from .versions import Versions
@@ -52,6 +53,7 @@ from .const import (
     BOARD_FILE,
     CARD_LOADER_FILE,
     CONF_CARD,
+    CONF_HEAR,
     CONF_ON_DELETE,
     GONE_OPTIONS,
     DOMAIN,
@@ -116,6 +118,7 @@ class BoardData:
     aside: SetAside | None = None
     # (0.39.0) what was changed about each function, and what its checks said (fnlog.py)
     log: FunctionLog | None = None
+    heard: Heard | None = None
     # (0.37.1b4) the integration was deleted (and not added again since): the commands that change its data refuse
     removed: bool = False
     # (rc14, the maintainer's choice) the integration was turned off (unloaded, not deleted): nobody listens, so nothing
@@ -287,6 +290,8 @@ async def _load(hass: HomeAssistant, board: BoardData) -> None:
     await aside.async_load()
     board.tplwatch = watch = TemplateWatch(hass, aside)
     await watch.async_load()
+    board.heard = heard = Heard(hass)
+    await heard.async_load()
     board.snapshots = None
     board.kept = kept_items = KeptItems(hass)
     await kept_items.async_load()
@@ -404,6 +409,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.log.stop()
         board.log.start()
         await board.log.drop_gone()
+    if board.heard:
+        await board.heard.async_switch(entry.options.get(CONF_HEAR, True))
     # (0.38.0) a function renamed has its parking label follow
     if board.switch:
         board.switch.start()
@@ -445,7 +452,10 @@ def _apply_card(hass: HomeAssistant, board: BoardData, on: bool) -> None:
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Apply new options in place (no reload, so open boards keep their state)."""
-    _apply_card(hass, hass.data[DATA_KEY], bool(entry.options.get(CONF_CARD)))
+    board = hass.data[DATA_KEY]
+    _apply_card(hass, board, bool(entry.options.get(CONF_CARD)))
+    if board.heard and board.heard.on != entry.options.get(CONF_HEAR, True):
+        await board.heard.async_switch(entry.options.get(CONF_HEAR, True))
 
 
 def _clear_old_repairs(hass: HomeAssistant) -> None:
@@ -476,6 +486,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.aside.stop()
     if board.log:
         board.log.stop()
+    if board.heard:
+        board.heard.stop()
     if board.switch:
         board.switch.stop()
     if board.pause:
@@ -494,7 +506,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     board.removed = True
     if entry.options.get(CONF_ON_DELETE, ON_DELETE_KEEP) != ON_DELETE_DELETE or hass.config_entries.async_entries(DOMAIN):
         return
-    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch", "setaside", "log", "kept"]
+    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch", "setaside", "log", "heard", "kept"]
     names += board.versions.store_names() if board.versions else ["versions"]
     names.append("pause")
     gone = await remove_all(hass, names)

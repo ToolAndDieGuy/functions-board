@@ -102,6 +102,14 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   the automation whose run fired each (`by`, by context), and when automations with a trigger that is never an event were
   started. `sbxPast` makes events and starts of them and says what isn't known; `sbxHistory` puts them among the changes;
   `sbxOwn` drops one the sandbox did by itself (a timer of its own finishing, a start that came about).
+- **What nobody records** (0.39.0, `heard.py`, `Heard`, store `heard`, option `hear`): messages on MQTT, webhooks, sentences. The
+  rule: never listen in a way that answers. MQTT is subscribed to on the topics the automations that are on name (a wait's too), so
+  every message is there, matching or not; retained ones aren't messages. Webhooks, sentences and a device's MQTT trigger are read
+  from Home Assistant's trace of the run (also one its conditions stopped), at `automation_triggered` and every 30 s: registering
+  them would keep a webhook alive while its automation is off, and take a sentence from Assist. `since` says, for each topic and
+  automation, from when all of it is there (moved on by a limit, or by more runs than Home Assistant keeps traces of); `sbxPast` says
+  *can't tell* for anything that began before it. `past_events` hands them out as `heard`. A start that something heard explains is
+  dropped, since playing the message starts it.
 - **An edit compared** (after 0.38.2, `lib/sandbox/compare.js`): `cmpRun` is `runCheck` on one version, `cmpPut` puts two side by
   side: outcomes (`cmpOutcome`; the whole is the worst, `cmpWorst`), what differs (`cmpEffects`, `cmpDiffs`: all an entity does
   in one moment, in order) and by whom (`cmpBy`). **History** is a scenario too: `cmpOwnOut` plays it through the saved version

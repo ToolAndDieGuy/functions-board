@@ -22,6 +22,7 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_CARD,
+    CONF_HEAR,
     CONF_ON_DELETE,
     DOMAIN,
     ON_DELETE_DELETE,
@@ -68,6 +69,9 @@ class FunctionsBoardOptionsFlow(OptionsFlow):
             {
                 vol.Required(
                     CONF_CARD, default=options.get(CONF_CARD, False)
+                ): BooleanSelector(),
+                vol.Required(
+                    CONF_HEAR, default=options.get(CONF_HEAR, True)
                 ): BooleanSelector(),
                 vol.Required(
                     CONF_ON_DELETE, default=options.get(CONF_ON_DELETE, ON_DELETE_KEEP)

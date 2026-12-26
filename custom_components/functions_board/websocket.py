@@ -933,6 +933,9 @@ async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveCo
     except NoRecorder:
         connection.send_error(msg["id"], "no_recorder", "The recorder isn't set up")
         return
+    # (0.39.0) and what the recorder never has: messages on MQTT, webhooks, sentences (heard.py)
+    heard = _board(hass).heard
+    out["heard"] = heard.between(msg["start"], msg["end"], msg["automations"]) if heard else {"items": [], "since": {}}
     connection.send_result(msg["id"], out)
 
 

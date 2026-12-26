@@ -22,7 +22,7 @@ export function sbxDoStep(eng, s) {
     case 'press': return eng.userPress(s.key);
     case 'zwave': return eng.userZwave(s.dev, s.id, s.value);
     case 'ha': return eng.userHA(s.event);
-    case 'webhook': return eng.userWebhook(s.id, s.data, s.method);
+    case 'webhook': return eng.userWebhook(s.id, s.data, s.method, s.query);
     case 'tag': return eng.userTag(s.tag, s.device);
     case 'calendar': return eng.userCalendar(s.id, s.event, s.summary);
     case 'say': return eng.userSay(s.text);
@@ -61,7 +61,7 @@ export function cleanCheck(c) {
     if (x.op === 'press') return { op: 'press', key: sem(x.key, 1000) };
     if (x.op === 'zwave') return { op: 'zwave', dev: sem(x.dev, 64), id: sem(x.id, 255), value: x.value == null || typeof x.value === 'boolean' || typeof x.value === 'number' ? (x.value == null ? null : x.value) : sem(x.value, 255) };
     if (x.op === 'ha') return { op: 'ha', event: x.event === 'shutdown' ? 'shutdown' : 'start' };
-    if (x.op === 'webhook') return { op: 'webhook', id: sem(x.id, 255), method: str(x.method || 'POST', 10).toUpperCase(), data: plain(x.data) };
+    if (x.op === 'webhook') return Object.assign({ op: 'webhook', id: sem(x.id, 255), method: str(x.method || 'POST', 10).toUpperCase(), data: plain(x.data) }, x.query && Object.keys(x.query).length ? { query: plain(x.query) } : {});
     if (x.op === 'tag') return Object.assign({ op: 'tag', tag: sem(x.tag, 255) }, typeof x.device === 'string' && x.device ? { device: sem(x.device, 64) } : {});
     if (x.op === 'calendar') return (id(x.id) || unknown()) && { op: 'calendar', id: x.id, event: x.event === 'end' ? 'end' : 'start', summary: sem(x.summary, 255) };
     if (x.op === 'say') return { op: 'say', text: sem(x.text, 500) };

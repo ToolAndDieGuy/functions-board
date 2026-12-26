@@ -88,11 +88,11 @@ export const engineYou = {
       (t) => this._plat(t) === 'homeassistant' && (t.event || 'start') === event, () => ({ event }));
   },
   // a webhook called: its JSON body (or form data) and query
-  userWebhook(id, body, method) {
+  userWebhook(id, body, method, query) {
     const json = body && typeof body === 'object' ? body : {};
     return this._userTrig({ kind: 'did', key: 'webhook:' + id, text: T('sbx_webhook_called', { id }), data: json },
       (t) => this._plat(t) === 'webhook' && String(t.webhook_id) === String(id) && (!t.allowed_methods || toList(t.allowed_methods).map((x) => String(x).toUpperCase()).includes(String(method || 'POST').toUpperCase())),
-      () => ({ webhook_id: id, json, data: json, query: {} }));
+      () => ({ webhook_id: id, json, data: json, query: query || {} }));
   },
   // an NFC tag scanned (and Home Assistant's tag_scanned event, which other triggers may wait for)
   async userTag(tag, device) {

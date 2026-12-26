@@ -168,9 +168,9 @@ A replay is an approximation, and says so: it replays the changes Home Assistant
 they are now (not as they were then), and some attributes may be missing. It uses only what the recorder
 shows:
 
-- Button presses, tags and other events are replayed as they were recorded. What never becomes an event (a button read over MQTT,
-  a webhook, a sentence said to Assist) is played as the automation's start, at the time Home Assistant recorded for it. What
-  it can't know of those, it lists.
+- Button presses, tags and other events are replayed as they were recorded. A button read over MQTT, a webhook and a sentence
+  said to Assist are replayed as the integration heard them (below). From before it listened, the automation's start is played, at
+  the time Home Assistant recorded for it. What it can't know of those, it lists.
 - Something the recorder has from the start is the state it starts in. Something recorded only from later on starts
   **unknown**, and its first recorded state is replayed as a change at its time, even within the first second. A run
   is told by its own time, so one in the first second is a run of the period. The result lists these ("Recorded only
@@ -187,6 +187,23 @@ what the function reads and changes. A replay can be saved as a check like anyth
 
 **From a run in History**: a run picked in [History](debugging.md) has **Try again in sandbox** on its bar. It opens
 the sandbox as your home was a minute before that run and replays what really changed in the quarter of an hour after.
+
+### What the integration listens for
+
+Home Assistant keeps no record of three things that can start an automation: a message on MQTT (many buttons), a webhook, and a
+sentence said to Assist. The integration keeps one, so that they can be replayed with what they said:
+
+- **MQTT**: every message on the topics your automations name, whether or not it started anything, while the automation is on.
+  Trying another payload on recorded days works because of that.
+- **Webhooks, sentences and a device's MQTT button**: from Home Assistant's own trace of each run, also of a run the automation's
+  conditions stopped. An automation set up in YAML without an `id` has no traces, so these aren't kept for it.
+
+It never changes how Home Assistant answers: an automation that is off stays unreachable. It keeps 8 days, at most 4,000 messages and
+800 on one topic, the oldest going first, in your Home Assistant; a message over 4,000 characters is kept only as having been. When it
+can't have heard everything in the period you replay, the result says so.
+
+To turn it off, go to **Settings → Devices & services → Functions Board → Configure**. That also deletes what was kept. See
+[Privacy](what-it-changes.md#privacy).
 
 ## Time
 

@@ -18,8 +18,9 @@
   use, and shows the fewest steps that break a rule. Play it on the board, or keep it as a check.
 - **Button presses and tags are in history now.** Compare on recent days and the sandbox's **Replay** used to know only states, so
   an automation started by a button press, a tag or a notification's answer stayed still. Home Assistant does keep those events;
-  the integration now reads them. A button over MQTT, a webhook or a spoken sentence is never kept, but the start it caused is,
-  so that start is played. What can't be known is said.
+  the integration now reads them. Buttons over MQTT, webhooks and
+  spoken sentences aren't kept anywhere, so the integration now keeps its own record of them, from when you install this version,
+  for 8 days and only in your Home Assistant. An option of the integration turns that off. What can't be known is said.
 - **Trouble seen early.** Home health and each function's problems now point out automations that aren't as usual for them: one a
   condition has stopped every time for a week, one that used to run daily and has gone quiet, one whose last run took far longer
   than its own runs do, and one that has failed ever since you changed it. See [Runs](docs/home-health.md#runs).
