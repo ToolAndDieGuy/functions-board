@@ -196,7 +196,7 @@ T_('hostile names: the tour', async ({ browser }) => {
     await el(page, (b) => { const t = b._tune.cur.items[0]; t.draft = Object.assign({}, t.draft, { triggers: [], actions: [] }); b._tuneDraw(); b._cmpOpen(); });
     await until(() => el(page, (b) => { const c = b._$.drawer.querySelector('.cmp'); return (c && c.dataset.phase === 'done') || null; }), 15000);
   });
-  await step(page, 'a rule of a check', async () => { await fbq(page, '.drawer [data-act="chk-rule"]').first().click(); await fbq(page, '.modal .ckrl').first().waitFor(); });
+  await step(page, 'a rule of a check', async () => { await fbq(page, '.drawer [data-act="rules-edit"][data-add="1"]').first().click(); await fbq(page, '.modal .ckrl').first().waitFor(); });
   await closeAll(page);
   await el(page, (b) => { b._setChecks(b._data.ui.current, []); b._tune.drafts.clear(); });
   await step(page, 'fn tune', async () => { await fbq(page, '[data-act="fn-tune"]').first().click(); await page.waitForTimeout(600); });

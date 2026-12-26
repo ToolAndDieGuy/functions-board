@@ -21,6 +21,7 @@ export const mapPart = {
           'fm-fn': (el) => { this._fmPick('fn', el.dataset.id); },
           'fm-link': (el) => { this._fmPick('link', el.dataset.id); },
           'fm-all': () => { this._fmPick(null); },
+          'fm-pic': () => { const p = this._$.page.querySelector('.fmpic'); if (p) { p.scrollIntoView({ block: 'start' }); const s = p.querySelector('.fmscroll'); if (s) s.focus({ preventScroll: true }); } },
           // (0.39.0) the picture nearer or further, or as much as fits; and one function with only what it touches
           'fm-zoom': (el) => { const f = this._fm; if (!f) return; f.zoom = el.dataset.v === 'fit' ? null : Math.max(0.3, Math.min(1.6, (f.zNow || 1) * (el.dataset.v === 'in' ? 1.25 : 0.8))); this._fmDraw(); },
           'fm-near': (el) => { const f = this._fm; if (!f) return; f.near = el.dataset.v === 'near'; f.zoom = null; this._fmDraw(); },
@@ -73,7 +74,7 @@ export const mapPart = {
       else {
         const ents = mapEnts(m), sel = f.sel, on = sel && sel.kind === 'ent' ? sel.id : '', names = ents.map((k) => [k, this._boxName(k)]).sort((a, b) => a[1].localeCompare(b[1]));
         const pick = ents.length ? `<label class="fmpick"><span>${T('fm_pick')}</span><select class="fment"><option value="">${T('fm_pick_none')}</option>${names.map(([k, n]) => `<option value="${esc(k)}"${k === on ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : '';
-        body = `${f.missed ? `<p class="hhbad" role="status">${esc(T('fm_missed', { what: f.missed }))}</p>` : ''}${pick}<div class="fmcols"><div class="fmpic" data-key="pic">${this._fmPicture(f)}</div><div class="fmside" data-key="side">${this._fmSide(f)}</div></div>`;
+        body = `${f.missed ? `<p class="hhbad" role="status">${esc(T('fm_missed', { what: f.missed }))}</p>` : ''}${pick}${this._compact && m.links.length > 4 ? btn({ kind: 'text', act: 'fm-pic', icon: 'mdi:arrow-down', text: T('fm_to_pic') }) : ''}<div class="fmcols"><div class="fmpic" data-key="pic">${this._fmPicture(f)}</div><div class="fmside" data-key="side">${this._fmSide(f)}</div></div>`;
       }
       this._put(this._$.page, page({ help: 'map', cls: 'fmap', lead: T('fm_lead'), body }));
     },

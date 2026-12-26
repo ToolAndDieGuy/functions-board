@@ -1126,7 +1126,7 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .drawer>.dft,.lfoot{background:var(--card-background-color)}
 .fbpage .dft{position:sticky}
 .fchk{flex:1;min-height:0;overflow:auto;padding:var(--fb-s3) var(--fb-s4);display:flex;flex-direction:column;gap:var(--fb-s2)}
-.fchead{display:flex;flex-direction:column;gap:var(--fb-s2);padding-bottom:var(--fb-s2)}
+.fchead,.frhead{display:flex;flex-direction:column;gap:var(--fb-s2);padding-bottom:var(--fb-s2)}
 .fcbtns{display:flex;flex-wrap:wrap;gap:var(--fb-s2)}
 .fclead{margin:0;font-size:var(--fb-t-md);color:var(--secondary-text-color)}
 .ckr .cksteps1{display:block}

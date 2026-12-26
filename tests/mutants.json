@@ -18435,8 +18435,8 @@
  {
   "name": "compare: Edit's foot runs out of the panel",
   "file": "custom_components/functions_board/frontend/lib/styles.js",
-  "find": ".drawer .tfoot .tfrow{display:flex;flex-wrap:wrap;",
-  "replace": ".drawer .tfoot .tfrow{display:flex;",
+  "find": ".drawer .tfoot .tpre{display:flex;flex-wrap:wrap;align-items:center;",
+  "replace": ".drawer .tfoot .tpre{display:flex;align-items:center;width:200%;",
   "suite": "board-compare",
   "expect": "every button of the foot is inside the panel",
   "only": "0.39.0 Compare: what breaks"
