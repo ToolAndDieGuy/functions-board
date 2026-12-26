@@ -45,6 +45,21 @@ With more than a dozen connected functions the whole map is many lines, so picki
 touches**: that function, its arrows, and the functions at their other ends. **The whole map** is beside it. On a phone the
 connections in words come first, and the picture after them.
 
+## A setting several functions go by
+
+A helper you set yourself (a number, a date or time, a switch, a choice, a text) that automations of **two or more
+functions** go by, and that no automation sets, is a **shared setting**: one value that tunes several functions at once.
+It is on the map as a node of its own with a dotted edge, "A setting · 3 go by it", with an arrow to each function that
+goes by it. A function that nothing else joins to the others is on the picture for that reason alone.
+
+Pick it and its value is there to change, with the helper's own limits and unit: **Change … here**. A number or a
+date and time is set right away, for every function that goes by it, as one step you can undo. A switch, a choice or a
+text says what it is now; those are changed in Home Assistant or from a dashboard. Under it are the functions that feel the
+change, and each automation that names it.
+
+To turn a fixed value into such a setting, use [Make this a setting](edit.md#make-this-a-setting) in Edit on each value
+that should follow it.
+
 ## What feels a change
 
 **What feels a change to** takes an entity and shows every function that would notice if it changed, failed or was removed: those
@@ -54,4 +69,4 @@ that go by it, those that go by what those do, and so on, each with the way ther
 
 Your automations and scripts as they are now, and what your helpers read. A value worked out by a template while an automation runs
 can't be known, so a connection made only that way isn't shown. If something couldn't be read, the page says what. It changes
-nothing.
+nothing, with one exception you ask for: the value of a shared setting, set where you change it.

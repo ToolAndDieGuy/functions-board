@@ -44,7 +44,9 @@ function wires(o) {
 // → { nodes: [{ label, n: how many automations and scripts, out, into, lone }], links: [{ id, from, to, starts: whether it sets it
 //     going (else it is only asked about), why: [{ ent, as: what the other reads when it isn't ent itself, via, set: [ids],
 //     read: [{ id, how: starts | asks | runs }] }] }], both: [{ a, b, ents: [{ ent, a: [ids], b: [ids] }] }] } (both: two that
-//     command one entity, neither going by it)
+//     command one entity, neither going by it), settings: [{ ent, read: [{ label, starts }] }] (a helper a person sets
+//     that automations of two or more functions go by and nothing in the home's automations and scripts sets) }
+const SETTING = /^(input_number|input_datetime|input_boolean|input_select|input_text)\./;
 export function functionMap(o) {
   const W = wires(o), fns = new Set(o.functions || []), of = (id) => (o.fnsOf(id) || []).filter((l) => fns.has(l));
   const readers = new Map();
@@ -92,7 +94,14 @@ export function functionMap(o) {
   const count = new Map();
   (o.logic || []).forEach((x) => of(x.id).forEach((l) => count.set(l, (count.get(l) || 0) + 1)));
   const nodes = (o.functions || []).map((label) => { const a = out.filter((l) => l.from === label).length, b = out.filter((l) => l.to === label).length; return { label, n: count.get(label) || 0, out: a, into: b, lone: !a && !b }; });
-  return { nodes, links: out, both: [...both.values()].map((x) => Object.assign(x, { ents: x.ents.sort((p, q) => (p.ent < q.ent ? -1 : 1)) })).sort((x, y) => (x.a + x.b < y.a + y.b ? -1 : 1)) };
+  const written = new Set();
+  W.does.forEach((w) => w.forEach((x, ent) => written.add(ent)));
+  const settings = [...readers].filter(([e]) => SETTING.test(e) && !written.has(e)).map(([ent, rs]) => {
+    const by = new Map();
+    rs.forEach((r) => of(r.id).forEach((l) => by.set(l, by.get(l) || r.how === 'starts')));
+    return { ent, read: [...by].map(([label, starts]) => ({ label, starts })).sort((a, b) => (a.label < b.label ? -1 : 1)) };
+  }).filter((s) => s.read.length > 1).sort((a, b) => (a.ent < b.ent ? -1 : 1));
+  return { nodes, settings, links: out, both: [...both.values()].map((x) => Object.assign(x, { ents: x.ents.sort((p, q) => (p.ent < q.ent ? -1 : 1)) })).sort((x, y) => (x.a + x.b < y.a + y.b ? -1 : 1)) };
 }
 
 // what feels it when an entity changes, fails or goes: the automations that go by it, what those change, those that go by that,
@@ -116,7 +125,7 @@ export function feltBy(ent, o) {
   return { all: [...at.values()], direct: direct.sort((a, b) => (a.id < b.id ? -1 : 1)) };
 }
 // every entity that makes a connection, for the picker
-export const mapEnts = (m) => [...new Set(m.links.flatMap((l) => l.why.flatMap((y) => [y.ent, ...(y.as ? [y.as] : [])])).concat(m.both.flatMap((b) => b.ents.map((e) => e.ent))))].filter((e) => EID.test(e)).sort();
+export const mapEnts = (m) => [...new Set(m.links.flatMap((l) => l.why.flatMap((y) => [y.ent, ...(y.as ? [y.as] : [])])).concat(m.both.flatMap((b) => b.ents.map((e) => e.ent)), (m.settings || []).map((s) => s.ent)))].filter((e) => EID.test(e)).sort();
 // the arrows of the picture, as a function's board has them: one for each way in (what starts something there, what runs or turns it
 // on or off, what is only asked about), with how many things make it → [{ id, link, from, to, role, n }]
 const ROLE = { starts: 'trigger', runs: 'call', asks: 'condition' };
@@ -131,7 +140,9 @@ export function mapNear(arrows, fns, one) {
 
 // (0.39.0) something two or more functions set and others go by is drawn once, as a node of its own: an arrow from each that
 // sets it, and one to each that goes by it, where that is fewer arrows than one from every setter to every reader.
-// → { arrows (mapArrows' with those taken out and the hubs' put in: { hub: entity, link: null }), hubs: [{ ent, set: [fn], read: [fn] }] }
+// A shared setting (functionMap's settings) is a node of its own too: nothing sets it but a person, an arrow goes to each
+// function that goes by it, and it is where that one value is changed for all of them.
+// → { arrows (mapArrows' with those taken out and the hubs' put in: { hub: entity, link: null }), hubs: [{ ent, set: [fn], read: [fn], setting }] }
 export const HUB = 'ent:';
 export function mapHubbed(m) {
   const by = new Map();
@@ -148,5 +159,11 @@ export function mapHubbed(m) {
     [...h.set].sort().forEach((f) => arrows.push({ id: `${f}>${k}|action`, link: null, hub: h.ent, from: f, to: k, role: 'action', n: 1 }));
     [...h.read].sort((a, b) => (a[0] < b[0] ? -1 : 1)).forEach(([t, starts]) => arrows.push({ id: `${k}>${t}|${starts ? 'trigger' : 'condition'}`, link: null, hub: h.ent, from: k, to: t, role: starts ? 'trigger' : 'condition', n: 1 }));
   });
-  return { arrows, hubs: hubs.map((h) => ({ ent: h.ent, set: [...h.set].sort(), read: [...h.read.keys()].sort() })) };
+  const out = hubs.map((h) => ({ ent: h.ent, set: [...h.set].sort(), read: [...h.read.keys()].sort(), setting: false }));
+  (m.settings || []).filter((s) => !is.has(s.ent)).forEach((s) => {
+    const k = HUB + s.ent;
+    s.read.forEach((r) => arrows.push({ id: `${k}>${r.label}|${r.starts ? 'trigger' : 'condition'}`, link: null, hub: s.ent, from: k, to: r.label, role: r.starts ? 'trigger' : 'condition', n: 1 }));
+    out.push({ ent: s.ent, set: [], read: s.read.map((r) => r.label), setting: true });
+  });
+  return { arrows, hubs: out };
 }

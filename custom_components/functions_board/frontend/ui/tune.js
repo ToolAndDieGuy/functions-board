@@ -611,12 +611,7 @@ export const tunePart = joinPart('tune', {
       const can = t.ro !== 'version' && !!st && !['unavailable', 'unknown'].includes(st.state);
       const dis = can ? '' : ' disabled';
       const data = `data-eid="${esc(set.eid)}" data-k="${esc(t.key)}" data-p="${esc(pathKey(f.path))}"${o.link ? ` data-link="${esc(o.link)}"` : ''}`;
-      let ctl;
-      if (set.dom === 'input_datetime') { const dt = dtInput(st); ctl = `<input type="${dt.type}"${dt.type === 'date' ? '' : ' step="1"'} class="tlive" ${data} data-dt="${dt.type}" value="${esc(dt.value)}" aria-label="${word}"${dis}>`; }
-      else {
-        const lim = ['min', 'max', 'step'].map((k) => (a[k] != null ? ` ${k}="${esc(a[k])}"` : '')).join('');
-        ctl = `<input type="number" class="tlive tnum" ${data}${lim} value="${esc(st && Number.isFinite(+st.state) ? +st.state : '')}" aria-label="${word}"${dis}>${a.unit_of_measurement ? `<span class="tu">${esc(a.unit_of_measurement)}</span>` : ''}`;
-      }
+      const ctl = this._tuneLiveCtl(set.eid, word, data, dis);
       const why = !st ? T('set_missing') : t.ro === 'version' ? '' : !can ? T('set_unavail') : '';
       return `<span class="tk tset" data-fp="${esc(t.key + '|' + pathKey(f.path))}">${ctl}${tag(T('set_live'), 'blue')}<span class="tctx">${esc(T('set_reads', { name: a.friendly_name || set.eid }))}${why ? ' · ' + why : ''}</span></span>`;
     },
@@ -830,7 +825,7 @@ export const tunePart = joinPart('tune', {
       return true;
     },
     _tuneChange(el) {
-      if (el.classList && el.classList.contains('tlive') && el.closest('.tune')) { this._tuneLive(el); return true; }
+      if (el.classList && el.classList.contains('tlive') && el.closest('.tune, .fmlive')) { this._tuneLive(el); return true; }
       if (el.closest && el.closest('.tmkf') && el.dataset && el.dataset.f) { this._tuneMkInput(el); return true; }
       if (el.classList && el.classList.contains('tpname') && el.closest('.tcfg')) { this._tunePinName(el); return true; }
       if (el.classList && el.closest && el.closest('.tfcfg')) {

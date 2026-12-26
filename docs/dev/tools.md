@@ -109,6 +109,11 @@ them.
 - **How functions depend on each other** (0.39.0, `lib/fnmap.js`, `ui/map.js`, the page `/-/map`): `functionMap` on the same reading of
   the home as Home health (`_usesRead`): what an automation changes, what follows that by itself (a helper's sources, a group), and
   what goes by it. `feltBy` walks it automation by automation. The picture is `layered`, both ways round, whichever shows larger.
+  A **shared setting** (`functionMap().settings`: an `input_*` helper that automations of two or more functions read and no
+  automation or script writes) is a hub with no setters (`mapHubbed`, `setting: true`), and a function it alone joins is
+  wired for it. Picked, `_fmLive` shows its value as Edit's own live control (`_tuneLiveCtl`, the one markup for a helper's
+  value; `_tuneChange` takes a `.tlive` inside `.fmlive` to `_tuneLive`, so the write and its undo step are Edit's too).
+  The map writes nothing else, and adjusting a value anywhere else goes the same way: that control, never a second writer.
 - **What automations did, day by day** (0.39.0): `days.py` (pure) is a row a day for each automation, `[ran, failed, secs,
   stopped, more]`, fed by the one listener in `tplwatch.py`: a run as it begins and ends, and the stops by a condition from the
   traces whenever those are read (at a run, in `early()`, and each hour for every automation). Nothing tells of a stop when it

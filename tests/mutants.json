@@ -20027,5 +20027,116 @@
   "suite": "board-edit",
   "expect": "it stands under the step's own words across the line",
   "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "map setting: one function alone going by it is a shared setting",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "  }).filter((s) => s.read.length > 1).sort(",
+  "replace": "  }).filter((s) => s.read.length > 0).sort(",
+  "suite": "fnmap",
+  "expect": "one function alone going by it, something an automation sets"
+ },
+ {
+  "name": "map setting: what an automation sets is a setting",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "filter(([e]) => SETTING.test(e) && !written.has(e))",
+  "replace": "filter(([e]) => SETTING.test(e))",
+  "suite": "fnmap",
+  "expect": "one function alone going by it, something an automation sets"
+ },
+ {
+  "name": "map setting: any entity is a setting",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "filter(([e]) => SETTING.test(e) && !written.has(e))",
+  "replace": "filter(([e]) => !written.has(e))",
+  "suite": "fnmap",
+  "expect": "one function alone going by it, something an automation sets"
+ },
+ {
+  "name": "map setting: how a function reads it is lost",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "by.set(l, by.get(l) || r.how === 'starts')",
+  "replace": "by.set(l, false)",
+  "suite": "fnmap",
+  "expect": "a shared setting: a helper two or more functions go by"
+ },
+ {
+  "name": "map setting: it isn't a node",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "    out.push({ ent: s.ent, set: [], read: s.read.map((r) => r.label), setting: true });\n",
+  "replace": "",
+  "suite": "fnmap",
+  "expect": "on the map it is a node of its own"
+ },
+ {
+  "name": "map setting: its name isn't asked for",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": ", (m.settings || []).map((s) => s.ent)))]",
+  "replace": "))]",
+  "suite": "fnmap",
+  "expect": "its name is among those the map needs"
+ },
+ {
+  "name": "map setting: a function it alone joins is still called on its own",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "lone = m.nodes.filter((n) => !on(n)).map((n) => n.label);",
+  "replace": "lone = m.nodes.filter((n) => n.lone).map((n) => n.label);",
+  "suite": "board-map",
+  "expect": "a function it alone joins to the others is on the picture",
+  "only": "a setting several"
+ },
+ {
+  "name": "map setting: it is said to be set by functions",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "h.setting ? T('fm_setting', { n: h.read.length }) : T('fm_hub',",
+  "replace": "false ? T('fm_setting', { n: h.read.length }) : T('fm_hub',",
+  "suite": "board-map",
+  "expect": "a helper a person sets that several functions go by is a node of its own",
+  "only": "a setting several"
+ },
+ {
+  "name": "map setting: its arrows aren't lit when it is picked",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "E.filter((e) => ls.has(e.link) || e.hub === s.id)",
+  "replace": "E.filter((e) => ls.has(e.link))",
+  "suite": "board-map",
+  "expect": "its arrows are lit, and the functions that feel it",
+  "only": "a setting several"
+ },
+ {
+  "name": "map setting: its value can't be changed there",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "return back + this._fmLive(m, s.id) + section({ key: 'felt',",
+  "replace": "return back + section({ key: 'felt',",
+  "suite": "board-map",
+  "expect": "picked, its value is there to change",
+  "only": "a setting several"
+ },
+ {
+  "name": "map setting: a change typed on the map goes nowhere",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "el.closest('.tune, .fmlive')) { this._tuneLive(el); return true; }",
+  "replace": "el.closest('.tune')) { this._tuneLive(el); return true; }",
+  "suite": "board-map",
+  "expect": "changed there: set at once through Home Assistant",
+  "only": "a setting several"
+ },
+ {
+  "name": "map setting: what an automation sets can be changed there",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "const s = (m.settings || []).find((x) => x.ent === ent), st = this._hass.states[ent];",
+  "replace": "const s = (m.settings || []).find((x) => x.ent === ent) || { read: [] }, st = this._hass.states[ent];",
+  "suite": "board-map",
+  "expect": "something an automation sets is no setting",
+  "only": "a setting several"
+ },
+ {
+  "name": "map setting: a choice is given a number's control",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "live = /^(input_number|input_datetime)\\./.test(ent);",
+  "replace": "live = true;",
+  "suite": "board-map",
+  "expect": "a shared setting that isn't a number or a time",
+  "only": "a setting several"
  }
 ]

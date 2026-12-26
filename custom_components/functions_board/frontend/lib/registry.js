@@ -175,7 +175,7 @@ export const PARTS = {
   tune: {
     owns: ['_tune'],
     offers: ['_canTune', '_openFnTune', '_openTune', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot', '_tuneHolds',
-      '_tuneNow', '_tunePins', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh', '_tuneSentence', '_tuneUnsaved'],
+      '_tuneLiveCtl', '_tuneNow', '_tunePins', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh', '_tuneSentence', '_tuneUnsaved'],
   },
   compare: {
     owns: ['_cmp', '_cmpPre'],
@@ -564,12 +564,13 @@ export const USES = {
     pages: ['_pageToBoard', '_showPage'],
   },
   map: {
-    core: ['_boxName', '_open', '_put'],
+    core: ['_boxName', '_fmtState', '_open', '_put'],
     drawing: ['_drawnIn'],
     list: ['_findGo', '_fnName'],
     model: ['_reached'],
     pages: ['_showPage'],
     removal: ['_lookedMissed', '_usesRead'],
+    tune: ['_tuneLiveCtl'],
   },
   model: {
     core: ['_known', '_ws'],

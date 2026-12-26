@@ -88,3 +88,42 @@ test('0.39.0 Map: the arrows keep a board\'s rules: one for each way in, square 
   check('0.39.0 curved arrows chosen: the map\'s are too', Object.values((await look()).e).every((x) => /C/.test(x[1])));
   done();
 });
+
+// 0.39.0 a shared setting: a helper a person sets that several functions go by is a node of its own, and its one value is
+// changed there for all of them, through the control Edit has for a setting (one undo step)
+test('0.39.0 Map: a setting several functions go by is a node of its own, and its value is changed there', async ({ browser, fake }) => {
+  const { page, garage, morning } = await ready(browser, fake);
+  const furnace = await el(page, (b) => b._data.functions.find((l) => /furnace/i.test(b._fnName(l))));
+  const COMFORT = 'input_number.fb_comfort', MODE = 'input_select.fb_mode', cond = (e) => ({ condition: 'numeric_state', entity_id: e, above: 10 });
+  await fake.setState(COMFORT, '21', { friendly_name: 'Comfort temperature', min: 5, max: 30, step: 0.5, unit_of_measurement: '°C', editable: true });
+  await fake.setState(MODE, 'Home', { friendly_name: 'House mode', options: ['Home', 'Away'], editable: true });
+  const auto = (alias, more) => Object.assign({ alias, triggers: [{ trigger: 'time', at: '07:00:00' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }] }, more);
+  await addPiece(page, fake, 'automation.fb_set_a', auto('Warm the garage', { conditions: [cond(COMFORT), { condition: 'state', entity_id: MODE, state: 'Home' }] }), [garage]);
+  await addPiece(page, fake, 'automation.fb_set_b', auto('Warm the morning', { triggers: [{ trigger: 'numeric_state', entity_id: COMFORT, above: 22 }], conditions: [{ condition: 'state', entity_id: MODE, state: 'Home' }] }), [morning]);
+  await addPiece(page, fake, 'automation.fb_set_c', auto('Filter when warm', { conditions: [cond(COMFORT)] }), [furnace]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await open(page);
+  const pic = await el(page, (b) => ({ sets: [...b._$.page.querySelectorAll('.fmn.fmset')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), fns: [...b._$.page.querySelectorAll('.fmn:not(.fmhub) b')].map((x) => x.textContent).sort(), links: [...b._$.page.querySelectorAll('.edges .hit title')].map((x) => x.textContent).sort(), lone: (b._$.page.querySelector('.fmlone') || {}).textContent || '' }));
+  check('0.39.0 a helper a person sets that several functions go by is a node of its own, saying how many', pic.sets.length === 2 && pic.sets.some((x) => /^Comfort temperature ?A setting · 3 go by it$/.test(x)) && pic.sets.some((x) => /^House mode ?A setting · 2 go by it$/.test(x)), pic.sets);
+  check('0.39.0 ... with an arrow to each function that goes by it, as it reads it; none goes into it', ['Comfort temperature → Garage: is only asked about there', 'Comfort temperature → Morning: starts something there', 'Comfort temperature → Furnace filter: is only asked about there'].every((x) => pic.links.includes(x)) && !pic.links.some((x) => /→ (Comfort temperature|House mode):/.test(x)), pic.links);
+  check('0.39.0 ... a function it alone joins to the others is on the picture, no longer "on its own"', pic.fns.some((x) => /Furnace/.test(x)) && !/Furnace/.test(pic.lone), { fns: pic.fns, lone: pic.lone });
+
+  await fbq(page, '.page .fmn.fmset').filter({ hasText: 'Comfort temperature' }).first().click();
+  const live = await until(() => el(page, (b) => { const s = b._$.page.querySelector('.fmside [data-key="live"]'), i = s && s.querySelector('input.tlive'); return s ? { title: s.querySelector('h4, h3, .fbsech, summary') ? s.textContent.replace(/\s+/g, ' ').trim() : s.textContent.replace(/\s+/g, ' ').trim(), value: i && i.value, min: i && i.min, max: i && i.max, step: i && i.step, eid: i && i.dataset.eid, unit: (s.querySelector('.tu') || {}).textContent, lit: b._$.page.querySelectorAll('.edges path.e.hi').length, felt: b._$.page.querySelectorAll('.fmside [data-key="felt"] .fbrow').length } : null; }), 5000).catch(() => null);
+  check('0.39.0 picked, its value is there to change: the number with its limits and unit, and how many go by it', !!live && /Change Comfort temperature here/.test(live.title) && /3 functions go by/.test(live.title) && live.value === '21' && live.min === '5' && live.max === '30' && live.step === '0.5' && live.eid === COMFORT && live.unit === '°C', live);
+  check('0.39.0 ... its arrows are lit, and the functions that feel it are listed under it', !!live && live.lit === 3 && live.felt === 3, live);
+  const mark = fake.calls.length, undo0 = await el(page, (b) => b._undoStack.length);
+  await el(page, (b) => { const i = b._$.page.querySelector('.fmside [data-key="live"] input.tlive'); i.value = '22.5'; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); });
+  const set = await until(() => el(page, (b, [e, n]) => (b._hass.states[e].state === '22.5' && b._undoStack.length === n + 1 ? { step: b._undoStack[b._undoStack.length - 1].text, toast: (b.shadowRoot.querySelector('.toast') || {}).textContent || '' } : null), [COMFORT, undo0]), 5000).catch(() => null);
+  const calls = fake.calls.slice(mark).filter((c) => c.kind === 'svc' || (c.kind === 'ws' && c.type === 'call_service')).map((c) => { const m = c.kind === 'svc' ? c : c.msg; return `${m.domain}.${m.service}:${JSON.stringify([m.data || m.service_data || {}, m.target || {}])}`; });
+  check('0.39.0 changed there: set at once through Home Assistant\'s own action, as one undo step, said with Undo', !!set && /Set Comfort temperature to 22\.5/.test(set.step) && /Comfort temperature is now 22\.5/.test(set.toast) && calls.length === 1 && /^input_number\.set_value:/.test(calls[0]) && /22\.5/.test(calls[0]), { set, calls });
+  await el(page, (b) => b._undo());
+  check('0.39.0 ... and Undo puts it back', await until(() => el(page, (b, e) => (b._hass.states[e].state === '21' || b._hass.states[e].state === '21.0' ? true : null), COMFORT), 5000).catch(() => false));
+
+  await el(page, (b, e) => b._fmPick('ent', e), MODE);
+  const other = await until(() => el(page, (b) => { const s = b._$.page.querySelector('.fmside [data-key="live"]'); return s && /House mode/.test(s.textContent) ? { text: s.textContent.replace(/\s+/g, ' ').trim(), inputs: s.querySelectorAll('input, select').length } : null; }), 5000).catch(() => null);
+  check('0.39.0 a shared setting that isn\'t a number or a time says what it is and where it is changed, with no control', !!other && /It is Home now\. It is changed in Home Assistant/.test(other.text) && other.inputs === 0, other);
+  await el(page, (b, e) => b._fmPick('ent', e), AWAY);
+  check('0.39.0 something an automation sets is no setting: nothing to change there', await el(page, (b) => !b._$.page.querySelector('.fmside [data-key="live"]') && !!b._$.page.querySelector('.fmside [data-key="felt"]')));
+  done();
+});

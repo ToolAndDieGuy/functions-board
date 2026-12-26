@@ -76,8 +76,24 @@ check('the picker offers what makes connections', L.mapEnts(m).join() === 'input
   // two functions set Away, three go by it (one of them only asks); A also starts D by something else
   const m = { links: [l('A', 'C', y('away', 'starts')), l('A', 'D', y('away', 'starts'), y('door', 'starts')), l('A', 'E', y('away', 'asks')), l('B', 'C', y('away', 'starts')), l('B', 'D', y('away', 'starts')), l('B', 'E', y('away', 'asks'))] };
   const h = L.mapHubbed(m), ids = h.arrows.map((e) => e.id);
-  check('something two set and three go by is one node: an arrow from each setter, one to each reader, as it reads it', JSON.stringify(h.hubs) === '[{"ent":"away","set":["A","B"],"read":["C","D","E"]}]' && ['A>ent:away|action', 'B>ent:away|action', 'ent:away>C|trigger', 'ent:away>D|trigger', 'ent:away>E|condition'].every((x) => ids.includes(x)), ids);
+  check('something two set and three go by is one node: an arrow from each setter, one to each reader, as it reads it', JSON.stringify(h.hubs) === '[{"ent":"away","set":["A","B"],"read":["C","D","E"],"setting":false}]' && ['A>ent:away|action', 'B>ent:away|action', 'ent:away>C|trigger', 'ent:away>D|trigger', 'ent:away>E|condition'].every((x) => ids.includes(x)), ids);
   check('... fewer arrows than one from each to each, and what else joins two functions keeps its own', h.arrows.length === 6 && L.mapArrows(m).length === 6 + 0 && ids.includes('A>D|trigger') && h.arrows.find((e) => e.id === 'A>D|trigger').n === 1 && !ids.includes('A>C|trigger'), ids);
   const one = { links: [l('A', 'C', y('away', 'starts')), l('A', 'D', y('away', 'starts')), l('A', 'E', y('away', 'starts'))] };
   check('... one setter, or too few to save an arrow: drawn as it was', L.mapHubbed(one).hubs.length === 0 && L.mapHubbed(one).arrows.length === 3 && L.mapHubbed({ links: m.links.slice(0, 1).concat(m.links.slice(3, 4)) }).hubs.length === 0);
+}
+
+// ---- a shared setting (0.39.0): a helper a person sets, that two or more functions go by and nothing sets
+{
+  const st = map([
+    { id: 'automation.heat', refs: [r('trigger', 'input_number.comfort'), r('condition', 'input_number.only_heat'), r('condition', 'input_boolean.away'), r('action', 'climate.x')] },
+    { id: 'automation.lights', refs: [r('condition', 'input_number.comfort'), r('condition', 'sensor.outside'), r('action', 'light.hall')] },
+    { id: 'automation.siren', refs: [r('condition', 'input_number.comfort'), r('condition', 'sensor.outside'), r('condition', 'input_boolean.away'), r('action', 'siren.x')] },
+    { id: 'automation.leave', refs: [r('action', 'input_boolean.away')] },
+    { id: 'automation.free', refs: [r('condition', 'input_number.only_heat')] },
+  ]);
+  check('a shared setting: a helper two or more functions go by, each as it reads it (set going by it, or only asked)', JSON.stringify(st.settings) === JSON.stringify([{ ent: 'input_number.comfort', read: [{ label: 'alarm', starts: false }, { label: 'heating', starts: true }, { label: 'lights', starts: false }] }]), st.settings);
+  check('... one function alone going by it, something an automation sets, or what isn\'t a helper a person sets is none', !st.settings.some((x) => /only_heat|away|outside/.test(x.ent)), st.settings);
+  const h = L.mapHubbed(st), k = 'ent:input_number.comfort', mine = h.arrows.filter((e) => e.hub === 'input_number.comfort');
+  check('... on the map it is a node of its own with an arrow to each function that goes by it, and none into it', h.hubs.some((x) => x.ent === 'input_number.comfort' && x.setting === true && x.set.length === 0 && x.read.join() === 'alarm,heating,lights') && mine.map((e) => e.id).join() === [`${k}>alarm|condition`, `${k}>heating|trigger`, `${k}>lights|condition`].join() && mine.every((e) => e.from === k), mine);
+  check('... and its name is among those the map needs', L.mapEnts(st).includes('input_number.comfort'));
 }
