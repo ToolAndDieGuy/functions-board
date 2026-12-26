@@ -312,8 +312,8 @@
  {
   "name": "rules: a board test file left out of run.sh's board suites",
   "file": "tests/run.sh",
-  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit fnlog functions health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
-  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare early edit fnlog functions health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit explore fnlog functions health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare early edit explore fnlog functions health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
   "suite": "static",
   "expect": "every test file in tests/board is a board suite"
  },
@@ -1339,14 +1339,6 @@
   "expect": "the door trigger fired"
  },
  {
-  "name": "explorer: no fights",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/explore.js",
-  "find": "if (a.id === b.id && a.by && b.by && a.by !== b.by && a.to !== b.to &&",
-  "replace": "if (false &&",
-  "suite": "sandbox",
-  "expect": "fight over the light"
- },
- {
   "name": "explorer: a day passing not tried",
   "file": "custom_components/functions_board/frontend/lib/sandbox/explore.js",
   "find": "  const out = [{ step: { op: 'advance', ms: 864e5 }, what: T('sbx_x_day') }];",
@@ -1369,14 +1361,6 @@
   "replace": "    return false &&",
   "suite": "sandbox",
   "expect": "a template that reads sun.sun"
- },
- {
-  "name": "explorer: a day past what's due next",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/explore.js",
-  "find": "&& e.nextAt() <= end; k++) await e.toNext();",
-  "replace": "&& e.nextAt() - e.now <= 864e5; k++) await e.toNext();",
-  "suite": "sandbox",
-  "expect": "though the sun is always due"
  },
  {
   "name": "sandbox: no sentence of what came of it",

@@ -89,7 +89,7 @@ test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, a
   const f = (await saw(page, 'drawer', '.sbxf.k-rule'))[0] || '', held = (await saw(page, 'drawer', '.sbxheld'))[0];
   check('0.39.0 a way to break a rule no one thing breaks is found, and said: the rule, when, and what it takes', /A way to break a rule\. Bed Light must not be on while Away is on/.test(f) && /broken from/.test(f) && /Set Away to on/.test(f) && /Set Hall motion to on/.test(f), f);
   check('0.39.0 ... the rule it found no way to break is counted, with how many it tried, and not called safe', /No way found to break the other rule, in \d+ scenarios\. That isn't proof/.test(held), held);
-  await fbq(page, '.drawer .sbxf.k-rule [data-act="sbx-ex-steps"]').click();
+  await fbq(page, '.drawer .sbxf.k-rule [data-act="sbx-ex-show"]').click();
   await until(() => el(page, (b, k) => (b._sbx.eng.get(k[0]).state === 'on' && b._sbx.eng.get(k[1]).state === 'on') || null, [LAMP, AWAY]), 8000).catch(() => null);
   const now = await el(page, (b, k) => [b._sbx.tab, ...k.map((x) => b._sbx.eng.get(x).state)], [LAMP, AWAY]);
   check('0.39.0 ... Show plays it in the sandbox', now.join() === 'tl,on,on', now);

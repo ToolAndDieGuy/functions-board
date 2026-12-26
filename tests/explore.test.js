@@ -1,0 +1,116 @@
+// Explore (0.39.0): what the sandbox can do to a function (lib/sandbox/engine_you.js inputs()), the search for a way to start
+// each piece (lib/sandbox/reach.js, on the one search of seek.js), a shake over what was seen to change (lib/sandbox/shake.js),
+// and what is offered to keep (lib/sandbox/suggest.js). The cases are the ones an audit found Explore wrong about: something
+// already in the state its trigger names, something that needs two things, a template, a trigger on any change.
+const L = require('./lib/board-lib');
+const { check } = require('./lib/check');
+
+const S = (state, attributes) => ({ state, attributes: attributes || {}, last_changed: '2026-01-12T00:00:00Z', last_updated: '2026-01-12T00:00:00Z' });
+// (a Monday, at noon in New York)
+const TZ = 'America/New_York', T0 = Date.parse('2026-01-12T17:00:00Z');
+const MOTION = 'binary_sensor.motion', LAMP = 'light.hall', GUEST = 'input_boolean.guest', TEMP = 'sensor.temp', FAN = 'fan.hall', POWER = 'sensor.power', DOOR = 'cover.door';
+const auto = (id, cfg) => ({ id: 'automation.' + id, cfg });
+const on = (id, to, more) => Object.assign({ trigger: 'state', entity_id: id, to }, more);
+const call = (svc, id) => ({ action: svc, target: { entity_id: id } });
+const tpl = async () => ({ ok: false, err: 'none here' });
+const opts = (states, items, more) => Object.assign({ states, items, now: T0, tz: TZ, tpl, resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'condition', ask: () => Promise.resolve(false) }, more);
+const home = { [MOTION]: S('off'), [LAMP]: S('off'), [GUEST]: S('off'), [TEMP]: S('20'), [FAN]: S('off'), [POWER]: S('3'), [DOOR]: S('closed'), 'sun.sun': S('above_horizon') };
+const withOn = (items, states = home) => Object.assign(Object.fromEntries(items.map((x) => [x.id, S('on')])), states);
+const mkOf = (items, states, more) => () => new L.Sandbox(opts(withOn(items, states), items, more));
+const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.id}=${s.state}`).join(',');
+
+(async () => {
+  const lightOn = auto('light_on', { triggers: [on(MOTION, 'on')], actions: [call('light.turn_on', LAMP)] });
+  const lightOff = auto('light_off', { triggers: [on(MOTION, 'off', { for: '00:05:00' })], actions: [call('light.turn_off', LAMP)] });
+  const guest = auto('guest', { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'state', entity_id: GUEST, state: 'on' }], actions: [call('fan.turn_on', FAN)] });
+  const closed = auto('closed', { triggers: [on(DOOR, 'closed')], actions: [call('fan.turn_off', FAN)] });
+  const washer = auto('washer', { triggers: [{ trigger: 'state', entity_id: POWER }], conditions: [{ condition: 'numeric_state', entity_id: POWER, below: 5 }], actions: [call('light.turn_on', LAMP)] });
+  const never = auto('never', { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'state', entity_id: GUEST, state: ['on', 'off'] }, { condition: 'numeric_state', entity_id: TEMP, above: 10, below: 5 }], actions: [call('fan.turn_on', FAN)] });
+  const items = [lightOn, lightOff, guest, closed];
+
+  // ---- what there is to do
+  const probe = mkOf(items.concat([washer]))();
+  await probe.start();
+  const ins = probe.inputs(), vals = (id) => ((ins.ents.find((x) => x.id === id && !x.attr) || {}).vals || []).map((v) => v.v);
+  check('inputs: something a config only ever names in one state can be put in its other one too', vals(GUEST).join() === 'on,off' && vals(DOOR).join() === 'closed,open', [vals(GUEST), vals(DOOR)]);
+  check('inputs: ... and what is named both ways is left as it is', vals(MOTION).join() === 'on,off', vals(MOTION));
+  const tp = mkOf([auto('warm', { triggers: [{ trigger: 'template', value_template: "{{ states('sensor.temp')|float(0) > 25 }}" }], actions: [] }), auto('wash', { triggers: [{ trigger: 'state', entity_id: POWER }], conditions: [{ condition: 'template', value_template: '{{ trigger.to_state.state|float(0) < 5 and trigger.from_state.state|float(0) > 50 }}' }], actions: [] })])();
+  await tp.start();
+  const tv = (id) => ((tp.inputs().ents.find((x) => x.id === id) || {}).vals || []).map((v) => v.v);
+  check('inputs: a number a template compares with is worth being on either side of, for what the template reads', tv(TEMP).join() === '26,24', tv(TEMP));
+  check('inputs: ... and for what starts an automation on any change; a default given to float() is not such a number', tv(POWER).join() === '6,4,51,49', tv(POWER));
+  check('inputs: the states a template asks an entity for', JSON.stringify(L.sbxTplStates("{{ is_state('light.hall', 'on') and states('input_select.mode') == 'away' and states.cover.door.state != 'open' }}")) === JSON.stringify([['light.hall', 'on'], ['input_select.mode', 'away'], ['cover.door', 'open']]));
+  const seen = mkOf([auto('any', { triggers: [{ trigger: 'state', entity_id: 'input_select.mode' }], actions: [] })], Object.assign({ 'input_select.mode': S('home') }, home), { seen: { 'input_select.mode': ['away', 'night'], [LAMP]: ['on'] } })();
+  await seen.start();
+  check('inputs: what an entity was lately is offered for what the function reads, and for nothing else', seen.inputs().ents.map((x) => x.id + ':' + x.vals.map((v) => v.v)).join(';') === 'input_select.mode:away,night', seen.inputs().ents);
+
+  // ---- a way to start each piece
+  const ex = L.reachNew(items.map((x) => x.id));
+  await L.sbxReach(mkOf(items), ex, { budget: 20000, tz: TZ });
+  const res = L.reachResult(ex), piece = (id) => res.pieces.find((p) => p.id === 'automation.' + id), stepsOf = (id) => res.all.get(piece(id).key).steps;
+  check('reach: every piece of a sound function is started, none said to be unreachable', res.pieces.every((p) => p.level === 2), res.pieces);
+  check('reach: one already in the state its trigger names is come to from the other state', did(stepsOf('closed')) === `${DOOR}=open,${DOOR}=closed`, stepsOf('closed'));
+  check('reach: one that waits (off for five minutes) is come to with the wait, and the scenario runs on until it has done its work', did(stepsOf('light_off')) === `${MOTION}=on,${MOTION}=off` && stepsOf('light_off').filter((s) => s.op === 'advance').reduce((a, s) => a + s.ms, 0) >= 300000, stepsOf('light_off'));
+  check('reach: one that needs two things gets both, and no more', did(stepsOf('guest')) === `${GUEST}=on,${MOTION}=on`, stepsOf('guest'));
+  check('reach: one thing alone is enough where it is', did(stepsOf('light_on')) === `${MOTION}=on`, stepsOf('light_on'));
+  check('reach: a scenario is listed once, with every piece it runs', res.scenarios.length <= 4 && res.scenarios.every((s) => s.covers.length >= 1) && res.scenarios.some((s) => s.covers.includes('automation.light_on')), res.scenarios.map((s) => s.covers));
+  const sc = res.all.get(piece('guest').key);
+  check('reach: what a scenario came to is what a check of it expects', JSON.stringify(L.outcomeExpect(sc.out)) === JSON.stringify([{ k: 'state', id: FAN, state: 'on' }, { k: 'state', id: LAMP, state: 'on' }, { k: 'ran', id: 'automation.guest' }, { k: 'ran', id: 'automation.light_on' }]), L.outcomeExpect(sc.out));
+  // one that can't run, and one that can only be started
+  const ex2 = L.reachNew([never.id, washer.id]);
+  await L.sbxReach(mkOf([never, washer, lightOn]), ex2, { budget: 6000, tz: TZ });
+  const r2 = L.reachResult(ex2), p2 = (id) => r2.pieces.find((p) => p.id === id);
+  check('reach: one whose condition can never be true is started and stopped, and it is said which condition was never true', p2(never.id).level === 1 && p2(never.id).never.join() === '1' && r2.tried > 5, p2(never.id));
+  check('reach: a trigger on any change is tried with the numbers its conditions name', p2(washer.id).level === 2 && /sensor\.power=4/.test(did(r2.all.get(p2(washer.id).key).steps)), r2.all.get(p2(washer.id).key || '') && r2.all.get(p2(washer.id).key).steps);
+  // looking again goes on from what is known; one piece alone
+  const tried = ex.tried;
+  await L.sbxReach(mkOf(items), ex, { budget: 3000, tz: TZ });
+  check('reach: looking again with nothing left to find does nothing over', ex.tried - tried <= 1, [tried, ex.tried]);
+  const one = L.reachNew([guest.id]);
+  await L.sbxReach(mkOf(items), one, { budget: 8000, tz: TZ, only: guest.id });
+  check('reach: aimed at one piece, that one is found', L.reachResult(one).pieces[0].level === 2);
+  // from what was already done
+  const from = L.reachNew([guest.id]);
+  await L.sbxReach(mkOf(items), from, { budget: 8000, tz: TZ, prefix: [{ op: 'set', id: GUEST, state: 'on' }, { op: 'advance', ms: 60000 }] });
+  const fs = L.reachResult(from).all.get(L.reachResult(from).pieces[0].key).steps;
+  check('reach: started from what was done already, the scenario has that in it', did(fs) === `${GUEST}=on,${MOTION}=on`, fs);
+  // goals looked for in the same scenarios: a rule, with what it is about
+  const rule = L.cleanRule({ k: 'apart', id: FAN, is: 'on', other: DOOR, otherIs: 'open', secs: 5 });
+  const exr = L.reachNew(items.map((x) => x.id), [{ key: 'r0', kind: 'rule', x: rule, goal: L.seekRule(rule), sets: L.seekSets(rule, home) }]);
+  await L.sbxReach(mkOf(items), exr, { budget: 20000, tz: TZ });
+  const g = L.reachResult(exr).goals[0];
+  check('reach: a rule is looked for in every scenario, and what breaks it is cut to what it takes', !!g.found && did(g.found.steps).split(',').sort().join() === [`${DOOR}=open`, `${GUEST}=on`, `${MOTION}=on`].sort().join(), g.found && g.found.steps);
+  // a day of the week, and the sun
+  const weekend = auto('weekend', { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'time', weekday: ['sat'] }], actions: [call('light.turn_on', LAMP)] });
+  const exw = L.reachNew([weekend.id]);
+  await L.sbxReach(mkOf([weekend]), exw, { budget: 20000, tz: TZ });
+  check('reach: a condition on the day of the week is come to by waiting for the day', L.reachResult(exw).pieces[0].level === 2, L.reachResult(exw).pieces[0]);
+  check('reach: other days are waited for only when a config asks for one', L.reachSeekOf([weekend.cfg], TZ, home).waits.includes(3 * 864e5) && !L.reachSeekOf([lightOn.cfg], TZ, home).waits.some((w) => w >= 864e5));
+
+  // ---- a shake
+  const hist = { [MOTION]: ['off', 'on', 'off', 'on'].map((s) => ({ s })), [GUEST]: ['off', 'on'].map((s) => ({ s })), [DOOR]: ['closed', 'open', 'closed', 'unavailable'].map((s) => ({ s })), [LAMP]: ['off', 'on'].map((s) => ({ s })), [TEMP]: ['20'].map((s) => ({ s })) };
+  const sv = L.shakeVars(hist, ins);
+  check('shake: what the function reads and was seen to change is a variable, with the states it was in; the most changed first', sv.vars.map((v) => v.id + ':' + v.vals.join('/')).join(' ') === `${MOTION}:off/on ${DOOR}:closed/open ${GUEST}:off/on`, sv.vars);
+  const rnd = L.sbxRandom(7), all = L.shakeCombos(sv.vars, 100, rnd);
+  check('shake: few enough, every combination is tried', all.total === 8 && all.whole && all.combos.length === 8 && new Set(all.combos.map(String)).size === 8, all);
+  const big = Array.from({ length: 8 }, (_, i) => ({ id: 'input_select.v' + i, vals: ['a', 'b', 'c'] })), part = L.shakeCombos(big, 40, L.sbxRandom(3));
+  const pairsMet = () => { for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (!part.combos.some((c) => c[i] === a && c[j] === b)) return false; return true; };
+  check('shake: too many, every two states of every two variables still meet, and it says it is not all of them', part.total === 6561 && !part.whole && part.pairs && part.combos.length === 40 && pairsMet(), [part.total, part.combos.length, part.pairs]);
+  const few = L.shakeCombos(big, 5, L.sbxRandom(3));
+  check('shake: with room for too few it says the pairs aren\'t all there', !few.pairs && few.combos.length === 5);
+  const now = (id) => home[id].state, plans = L.shakePlans(sv.vars, all.combos, now, L.sbxRandom(7), [300000], 100), again = L.shakePlans(sv.vars, all.combos, now, L.sbxRandom(7), [300000], 100);
+  check('shake: a combination is come to by setting only what differs; the same seed gives the same shake', plans.plans.every((p) => p.filter((s) => s.op === 'set').every((s) => String(home[s.id].state) !== s.state)) && JSON.stringify(plans) === JSON.stringify(again) && plans.orders >= 1, plans.orders);
+  check('shake: with room, each combination is played in more than one order', plans.plans.length > 7 && plans.orders >= 2, [plans.plans.length, plans.orders]);
+  const exs = L.reachNew(items.map((x) => x.id));
+  const n = await L.sbxShakeRun(mkOf(items), exs, plans.plans, { tz: TZ });
+  const rs = L.reachResult(exs);
+  check('shake: every scenario is played and gathered by how it ended; what it reaches counts like any other', n === plans.plans.length && rs.outcomes.reduce((a, o) => a + o.n, 0) === n && rs.outcomes.length >= 3 && ['light_on', 'guest'].every((k) => rs.pieces.find((p) => p.id === 'automation.' + k).level === 2), [n, rs.outcomes.map((o) => o.n), rs.pieces.map((p) => p.level)]);
+
+  // ---- rules it seems to keep
+  const sug = L.suggestRules(ex.runs, withOn(items), []);
+  const has = (x) => sug.some((s) => Object.entries(x).every(([k, v]) => s.x[k] === v));
+  check('suggest: what answers what, read from the scenarios: the light comes on with motion', has({ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }), sug.map((s) => s.x));
+  check('suggest: each is shown by at least two scenarios and broken by none', sug.every((s) => s.n >= 2 && s.of === ex.runs.length) && sug.length <= 8, sug);
+  check('suggest: a rule the function has already is not offered again', !L.suggestRules(ex.runs, withOn(items), [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 30 }]).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
+  check('suggest: nothing is offered that a scenario breaks', !L.suggestRules(ex.runs.concat([{ t0: 0, end: 100000, log: [{ id: 1, t: 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] }]), withOn(items), []).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
+})();

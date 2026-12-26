@@ -4,7 +4,22 @@ import { ENTITY_RE, EXACT_RE, SBX_PRESS, TPL_RE, shorten, toList } from '../cons
 import { T } from '../i18n.js';
 import { SBX_DEV_IDENT, SBX_DEV_SKIP, SBX_PLATS, sbxDevCond, sbxDevZwave, sbxPressHits, sbxPressKey, sbxSay, sbxSentence, sbxZwId, sbxZwInt, sbxZwLabel, sbxZwMatch, sbxZwState } from './devices.js';
 import { sbxStep } from './effects.js';
+import { FIXED_STATES } from '../states.js';
 import { sbxMqDef, sbxMqKey, sbxMqttSend } from './feeds.js';
+
+// (0.39.0) what an entity is when it isn't the state a config names: for the kinds with two states that matter. The sun and
+// timers move by the clock, and an automation or script is turned on or off, not set
+const SBX_PAIR = { cover: ['open', 'closed'], valve: ['open', 'closed'], lock: ['locked', 'unlocked'], person: ['home', 'not_home'], device_tracker: ['home', 'not_home'] };
+export const sbxPairOf = (id) => { const d = String(id).split('.')[0], f = FIXED_STATES[d]; return SBX_PAIR[d] || (f && f.length === 2 && !/^(sun|automation|script)$/.test(d) ? f.slice().reverse() : null); };
+// the numbers a template compares with (a default given to float() or int() isn't one), and the states it asks an entity for
+export const sbxTplNums = (tpl) => [...new Set((String(tpl || '').replace(/\b(?:float|int|round)\(\s*-?\d+(?:\.\d+)?\s*\)/g, '').match(/(?<![\w.'"\[])-?\d+(?:\.\d+)?(?![\w'"\]])/g) || []))].slice(0, 6);
+export const sbxTplStates = (tpl) => {
+  const out = [], t = String(tpl || '');
+  for (const m of t.matchAll(/is_state\(\s*['"]([a-z0-9_]+\.[a-z0-9_]+)['"]\s*,\s*['"]([^'"]{1,60})['"]\s*\)/g)) out.push([m[1], m[2]]);
+  for (const m of t.matchAll(/states\(\s*['"]([a-z0-9_]+\.[a-z0-9_]+)['"]\s*\)\s*[=!]=\s*['"]([^'"]{1,60})['"]/g)) out.push([m[1], m[2]]);
+  for (const m of t.matchAll(/states\.([a-z0-9_]+\.[a-z0-9_]+)\.state\s*[=!]=\s*['"]([^'"]{1,60})['"]/g)) out.push([m[1], m[2]]);
+  return out;
+};
 
 export const engineYou = {
   // ---- what the person does
@@ -310,10 +325,12 @@ export const engineYou = {
     const reads = (tpl) => { for (const m of String(tpl || '').matchAll(ENTITY_RE)) slot(m[0], null); };
     const zones = (id, z, name) => { toList(z).forEach((x) => { const zn = this._zoneName(x); if (zn) add(id, null, zn, T('sbx_v_zone', { zone: this._name(String(x)), name })); }); add(id, null, 'not_home', T('sbx_v_away', { name })); };
     this.items.forEach((it) => {
-      const name = this._name(it.id), trig = T('sbx_v_trig', { name }), cond = T('sbx_v_cond', { name });
+      const name = this._name(it.id), trig = T('sbx_v_trig', { name }), cond = T('sbx_v_cond', { name }), tpls = [], any = [];
       this._walk(it, (t, inWait) => {
         if (t.enabled === false) return;
         const p = this._plat(t), spec = this._espec(p);
+        if (p === 'template') tpls.push(t.value_template);
+        if (p === 'state' && t.to == null && t.from == null) toList(t.entity_id).forEach((id) => any.push([id, t.attribute]));
         if (p === 'state') toList(t.entity_id).forEach((id) => { toList(t.to).forEach((v) => add(id, t.attribute, v, trig)); toList(t.from).forEach((v) => add(id, t.attribute, v, T('sbx_v_from', { name }))); slot(id, t.attribute); });
         else if (p === 'numeric_state') toList(t.entity_id).forEach((id) => thr(id, t.attribute, t.above, t.below, name));
         else if (p === 'zone') toList(t.entity_id).forEach((id) => zones(id, t.zone, name));
@@ -369,11 +386,26 @@ export const engineYou = {
         if (type === 'state') toList(c.entity_id).forEach((id) => toList(c.state).forEach((v) => add(id, c.attribute, v, cond)));
         else if (type === 'numeric_state') toList(c.entity_id).forEach((id) => thr(id, c.attribute, c.above, c.below, name));
         else if (type === 'zone') toList(c.entity_id).forEach((id) => zones(id, c.zone, name));
-        else if (type === 'template') reads(c.value_template);
-        else if (typeof c === 'string') reads(c);
+        else if (type === 'template') { reads(c.value_template); tpls.push(c.value_template); }
+        else if (typeof c === 'string') { reads(c); tpls.push(c); }
         else if (type === 'time') [c.after, c.before].forEach((x) => { if (EXACT_RE.test(String(x || ''))) slot(String(x), null); });
       });
+      // (0.39.0) a template says what it compares with: a number is worth being on either side of, for what the template reads
+      // and for what starts this on any change; a state it asks for is worth being
+      const tw = T('sbx_v_tpl', { name }), numeric = (id, attr) => { const st = this.get(id), v = st && (attr ? (st.attributes || {})[attr] : st.state); return v != null && v !== '' && isFinite(Number(v)); };
+      const nums = [...new Set(tpls.flatMap(sbxTplNums))].slice(0, 6);
+      const about = [...any, ...tpls.flatMap((x) => [...String(x || '').matchAll(ENTITY_RE)].map((m) => [m[0], null]))];
+      about.forEach(([id, attr]) => { if (numeric(id, attr)) nums.forEach((n) => { add(id, attr, sbxStep(n, true), tw); add(id, attr, sbxStep(n, false), tw); }); });
+      tpls.flatMap(sbxTplStates).forEach(([id, v]) => add(id, null, v, tw));
     });
+    // (0.39.0) and what it is when it isn't that: something only ever named as on can be turned off too. Without it, nothing
+    // could be done to an entity that is already what the config names
+    ents.forEach((x) => {
+      const pair = !x.attr && sbxPairOf(x.id);
+      if (pair && x.vals.length < 2) pair.forEach((v) => add(x.id, null, v, T('sbx_v_other')));
+    });
+    // (0.39.0) and what it has been lately, for a search that is given that (o.seen: { entity: [states] })
+    Object.entries(this.o.seen || {}).forEach(([id, vals]) => { if (ents.has(id + '|')) toList(vals).slice(0, 8).forEach((v) => add(id, null, v, T('sbx_v_seen'))); });
     const nm = (id) => this._name(id);
     return {
       ents: [...ents.values()].sort((a, b) => nm(a.id).localeCompare(nm(b.id)) || String(a.attr || '').localeCompare(String(b.attr || ''))),

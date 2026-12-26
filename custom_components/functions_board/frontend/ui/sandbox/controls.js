@@ -527,8 +527,15 @@ export const sandboxPartControls = {
         case 'sbx-explore': this._sbxExplore(); break;
         case 'sbx-nact': { const id = q('.sbnact') && q('.sbnact').value; if (!id) return; const [type, key] = this._sbxNotifyEvent(); this._sbxStep({ op: 'event', type, data: { [key]: id } }); break; }
         case 'sbx-ex-stop': this._sbx.exStop = true; break;
-        case 'sbx-ex-show': this._sbxExShow(+el.dataset.i); break;
-        case 'sbx-ex-steps': this._sbxExSteps(+el.dataset.i); break;
+        case 'sbx-ex-show': this._ha.quiet(this._sbxExShow(el.dataset.k), 'the sandbox says what it couldn\'t do', null); break;
+        case 'sbx-ex-more': this._sbxExplore({ more: true }); break;
+        case 'sbx-shake': this._sbxShake(); break;
+        case 'sbx-ex-keep': this._sbxExKeep(el.dataset.k); break;
+        case 'sbx-ex-rule': this._sbxExRule(el.dataset.i); break;
+        case 'sbx-ex-meant': this._ha.quiet(this._sbxExSay(el.dataset.k, true), 'it says so if it can\'t', null); break;
+        case 'sbx-ex-back': this._ha.quiet(this._sbxExSay(el.dataset.k, false), 'it says so if it can\'t', null); break;
+        case 'sbx-ex-from': this._sbx.exFrom = el.dataset.v; this._sbxExPane(); break;
+        case 'sbx-ex-one': this._sbxExplore({ only: el.dataset.k }); break;
         case 'sbx-cov-run': this._sbxCovRun(); break;
         case 'sbx-vars-close': this._sbx.selYou = false; this._renderSbx(); break;
         case 'sbx-advby': {

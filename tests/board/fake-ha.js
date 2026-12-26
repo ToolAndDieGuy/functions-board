@@ -572,7 +572,7 @@ class FakeHA {
       case 'functions_board/aside': this._admin(); return clone({ now: Date.now() / 1000, items: this.aside || {} });
       case 'functions_board/set_aside': {
         this._admin();
-        const p = String(m.key).split('|'), kind = { sensor: [2, ['week', 'month']], trigger: [2, ['week', 'month']], conflict: [4, ['meant']], blocked: [2, ['meant']], stopped: [2, ['meant']], slower: [2, ['meant']], quiet: [2, ['meant']] }[p[0]];
+        const p = String(m.key).split('|'), kind = { sensor: [2, ['week', 'month']], trigger: [2, ['week', 'month']], conflict: [4, ['meant']], blocked: [2, ['meant']], stopped: [2, ['meant']], slower: [2, ['meant']], quiet: [2, ['meant']], nostart: [2, ['meant']] }[p[0]];
         if (!kind || p.length !== kind[0] || !p.slice(1).every((x) => /^[a-z0-9_]+\.[a-z0-9_]+$/.test(x))) throw new HAError('bad_key', 'That can\'t be set aside');
         if (m.level && !kind[1].includes(m.level)) throw new HAError('bad_level', 'That can\'t be set aside');
         this.aside = this.aside || {};

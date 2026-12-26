@@ -867,15 +867,16 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const at = (id, path) => cov.find((x) => x.id === id && x.path === path) || {};
     check('0.11.2 coverage: the door trigger fired, the 23:00 one didn\'t', at('automation.door', 't/0').hit === true && at('automation.door', 't/1').hit === false, cov.filter((x) => x.id === 'automation.door'));
     check('0.11.2 ... the choose option taken, its condition seen true only, the default not taken', at('automation.door', 'a/0/choose/0').hit === true && at('automation.door', 'a/0/choose/0/if/0').t === true && at('automation.door', 'a/0/choose/0/if/0').f === false && at('automation.door', 'a/0/default').hit === false);
-    // the explorer: each thing on its own, from the same start
+    // the explorer (0.39.0: lib/sandbox/reach.js; tests/explore.test.js has its search): from the same start
     const mk = () => make(states, items);
-    const ex = await lib.sbxExplore(mk, {});
-    const fl = (k) => ex.flags.filter((x) => x.kind === k);
-    check('0.11.2 explorer: a day passing is tried, and each value Set offers', ex.runs[0].what === 'A day passes, nothing else done' && ex.runs.some((r) => r.step.op === 'set' && r.step.id === 'binary_sensor.door' && r.step.state === 'on'), ex.runs.map((r) => r.what));
-    check('0.11.2 ... the 23:00 trigger is reached by the day passing', ex.runs[0].started.includes('automation.door'), ex.runs[0]);
-    check('0.11.2 ... an automation that turns off what another turns on is a fight over the light', fl('fight').some((x) => x.id === 'light.l'), ex.flags);
-    check('0.11.2 ... one whose condition is never true is found, and so is a call it can\'t model', fl('cond_false').some((x) => x.id === 'automation.never') && fl('unknown').some((x) => x.svc === 'vacuum.weird_thing'), ex.flags);
-    check('0.11.2 ... nothing claims "never started" for one that a value starts', !fl('never').some((x) => x.id === 'automation.never'), fl('never'));
+    const tries = lib.sbxTries((await (async () => { const e = mk(); await e.start(); return e; })()).inputs());
+    check('0.11.2 explorer: a day passing is tried, and each value Set offers', tries[0].what === 'A day passes, nothing else done' && tries.some((r) => r.step.op === 'set' && r.step.id === 'binary_sensor.door' && r.step.state === 'on'), tries.map((r) => r.what));
+    const ex = lib.reachNew(Object.keys(items));
+    await lib.sbxReach(mk, ex, { budget: 8000, tz: TZ });
+    const res = lib.reachResult(ex), piece = (id) => res.pieces.find((p) => p.id === id);
+    check('0.11.2 ... the 23:00 trigger is reached by the day passing', ex.runs[0].log.length >= 0 && piece('automation.door').level === 2);
+    check('0.11.2 ... a call it can\'t model is said, with the scenario that made it', res.unknown.some((x) => x.svc === 'vacuum.weird_thing' && res.all.has(x.key)), res.unknown);
+    check('0.11.2 ... nothing claims "never started" for one that a value starts; one with no actions and a condition is past its condition once that is met', piece('automation.never').level >= 1 && piece('automation.unknown').level === 2, res.pieces);
   }
 
   // ---- 0.11.3 the sun moves only when something reads it, and the explorer stops a day from its start
@@ -887,12 +888,14 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.start();
     await sb.advance(2 * 86400000);
     check('0.11.3 nothing reads sun.sun: it isn\'t moved, logged or due', st(sb, 'sun.sun') === 'below_horizon' && !sb.log.some((x) => x.key === 'sun.sun') && !sb.pending().some((x) => x.key === 'sun.sun'), sb.pending());
-    let ex = await lib.sbxExplore(() => make(states, items, { now: at('21:00') }), {});
-    check('0.11.3 the explorer\'s tries have no sun changes when nothing reads it', ex.runs.every((r) => !r.changes.some((c) => c.id === 'sun.sun')), ex.runs.map((r) => r.changes));
+    let ex = lib.reachNew(Object.keys(items));
+    await lib.sbxReach(() => make(states, items, { now: at('21:00') }), ex, { budget: 4000, tz: TZ });
+    check('0.11.3 the explorer\'s tries have no sun changes when nothing reads it', ex.runs.length > 2 && ex.runs.every((r) => !r.log.some((c) => c.key === 'sun.sun')), ex.runs.map((r) => r.log));
     // something reads it (a template): it follows the clock again, and the explorer still stops a day from the start
     const reads = Object.assign({ 'automation.dark': { triggers: [{ trigger: 'template', value_template: "{{ is_state('sun.sun', 'above_horizon') }}" }], actions: [] } }, items);
-    ex = await lib.sbxExplore(() => make(states, reads, { now: at('21:00') }), {});
-    check('0.11.3 the explorer\'s tries each stop within a day of the start, though the sun is always due', ex.engs.every((e) => e.now <= at('21:00') + 86400000), ex.engs.map((e) => new Date(e.now).toISOString()));
+    ex = lib.reachNew(Object.keys(reads));
+    await lib.sbxReach(() => make(states, reads, { now: at('21:00') }), ex, { budget: 4000, tz: TZ });
+    check('0.11.3 the explorer\'s tries each stop within a day of the start (an hour past the last thing done at most), though the sun is always due', ex.runs.length > 2 && ex.runs.every((r) => r.end <= r.t0 + 86400000 + 3600000 * 2), ex.runs.map((r) => new Date(r.end).toISOString()));
     sb = make(states, reads, { now: at('21:00') });
     await sb.start();
     await sb.advance(12 * 3600000);

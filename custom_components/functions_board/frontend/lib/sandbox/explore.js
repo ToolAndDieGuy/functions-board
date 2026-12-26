@@ -1,7 +1,6 @@
-// The sandbox: what runs reached (coverage), everything a person could do here tried one by one (Explore), and the line a
+// The sandbox: what runs reached (coverage), everything a person could do here as steps (what Explore tries: reach.js), and the line a
 import { SBX_PRESS, toList } from '../constants.js';
 import { T } from '../i18n.js';
-import { sbxDoStep } from './checks.js';
 import { sbxPressAttrs } from './devices.js';
 
 // step is drawn along on the board.
@@ -44,11 +43,8 @@ export function sbxCoverage(engs, items, say) {
   });
   return out;
 }
-// ---- the explorer (0.11.2): from the same start, each thing you could do on its own (every value Set offers, every
-// press, webhook, tag, sentence, Home Assistant starting, and a day with nothing done), then the clock run on to
-// what that set going, up to a day. For each: what started, what was called, what changed. Then what looks wrong:
-// automations nothing started, conditions never true, two automations fighting over one entity, loops, calls
-// whose effect it doesn't know. mk() → a new engine, not started; o: { max, onProgress(i, n), stopped() }
+// ---- what could be done to a function, each thing as a step (0.11.2; 0.39.0: what Explore's search starts from, reach.js):
+// every value Set offers, every press, webhook, tag, sentence, Home Assistant starting, and a day with nothing done
 export function sbxTries(ins, iso) {
   const asVal = (x) => (/^-?\d+(\.\d+)?$/.test(x) ? parseFloat(x) : x === 'true' ? true : x === 'false' ? false : x);
   const out = [{ step: { op: 'advance', ms: 864e5 }, what: T('sbx_x_day') }];
@@ -65,57 +61,6 @@ export function sbxTries(ins, iso) {
   ins.cals.forEach((x) => x.events.forEach((ev) => out.push({ step: { op: 'calendar', id: x.id, event: ev, summary: T('sbx_cal_summary') }, what: `${x.id}: ${ev}` })));
   ins.says.filter((x) => !/\{/.test(x.v)).forEach((x) => out.push({ step: { op: 'say', text: x.v }, what: T('sbx_said', { s: x.v }) }));
   return out;
-}
-export async function sbxExplore(mk, o = {}) {
-  const first = mk();
-  await first.start();
-  const tries = sbxTries(first.inputs()).slice(0, o.max || 200), runs = [], engs = [];
-  for (let i = 0; i < tries.length; i++) {
-    if (o.stopped && o.stopped()) break;
-    const e = mk(), tr = tries[i];
-    await e.start();
-    const from = e.seq;
-    const step = tr.step.press ? { op: 'set', id: tr.step.id, state: e.iso(), attrs: tr.step.attrs } : tr.step;
-    // up to a day from the start, not a day past whatever is due next (something always is: a time trigger, the sun)
-    const end = e.now + 864e5;
-    await sbxDoStep(e, step);
-    for (let k = 0; k < 60 && !e.halted && isFinite(e.nextAt()) && e.nextAt() <= end; k++) await e.toNext();
-    await e.settle();
-    runs.push(sbxExploreRun(e, tr, step, from));
-    engs.push(e);
-    if (o.onProgress) o.onProgress(i + 1, tries.length);
-  }
-  return { runs, engs, flags: sbxFlags(runs, engs, first) };
-}
-// one try: what it started, called and changed, and two automations setting one entity different ways within a minute
-export function sbxExploreRun(e, tr, step, from) {
-  const log = e.log.filter((x) => x.id > from), byId = new Map(e.log.map((x) => [x.id, x]));
-  const setter = (x) => { let c = byId.get(x.cause); for (let k = 0; c && k < 50; k++) { if (c.kind === 'call') return c.key; c = byId.get(c.cause); } return null; };
-  const changes = log.filter((x) => x.kind === 'state' && x.by !== 'you').map((x) => ({ id: x.key, to: x.to, t: x.t, by: setter(x) }));
-  const fights = [];
-  changes.forEach((a, i) => changes.slice(i + 1).forEach((b) => {
-    if (a.id === b.id && a.by && b.by && a.by !== b.by && a.to !== b.to && Math.abs(b.t - a.t) <= 60000 && !fights.some((f) => f.id === a.id)) fights.push({ id: a.id, a: [a.by, a.to], b: [b.by, b.to] });
-  }));
-  return {
-    what: tr.what, step,
-    started: [...new Set(log.filter((x) => x.kind === 'trigger').map((x) => x.key))],
-    calls: log.filter((x) => x.kind === 'call').map((x) => ({ by: x.key, svc: x.svc, ents: x.ents, unknown: !!x.unknown })),
-    changes, fights, loop: !!e.halted,
-  };
-}
-export function sbxFlags(runs, engs, first) {
-  const flags = [], items = [...first.items.values()];
-  const started = new Set(runs.flatMap((r) => r.started)), called = new Set(runs.flatMap((r) => r.calls.flatMap((c) => c.ents)));
-  items.forEach((it) => { if (it.kind === 'automation' && first._on(it) && !started.has(it.id)) flags.push({ kind: 'never', id: it.id }); });
-  items.forEach((it) => { if (it.kind === 'script' && !started.has(it.id) && !called.has(it.id) && !runs.some((r) => r.calls.some((c) => c.svc === it.id))) flags.push({ kind: 'never', id: it.id }); });
-  const cov = sbxCoverage(engs, items.map((it) => ({ id: it.id, cfg: it.cfg })));
-  cov.filter((x) => x.kind === 'cond' && x.f && !x.t).forEach((x) => flags.push({ kind: 'cond_false', id: x.id, path: x.path, cond: x }));
-  runs.forEach((r, i) => r.fights.forEach((f) => flags.push(Object.assign({ kind: 'fight', run: i }, f))));
-  runs.forEach((r, i) => { if (r.loop) flags.push({ kind: 'loop', run: i }); });
-  const unk = new Map();
-  runs.forEach((r, i) => r.calls.forEach((c) => { if (c.unknown && !unk.has(c.svc)) unk.set(c.svc, { kind: 'unknown', svc: c.svc, by: c.by, run: i }); }));
-  unk.forEach((x) => flags.push(x));
-  return flags;
 }
 // a right-angled arrow between two boxes that aren't joined on the board (the flow view's temporary boxes), out of
 // and into the sides the board's own arrows use (left and right; top and bottom when it runs top to bottom).

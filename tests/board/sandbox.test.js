@@ -235,15 +235,14 @@ test('0.11.2 the sandbox: summaries, variables, undo and again, states, step-thr
   await settle();
   const ran = (await D((b) => b._sbx.eng.now)) - t0;
   check('0.11.2 the clock at 60×: a minute a second', ran >= 60000 && ran <= 180000 && (await D((b) => b._sbx.rec.steps.filter((x) => x.op === 'advance').length)) === 1, ran);
-  // the explorer
+  // the explorer (its own screen is tests/board/explore.test.js)
   await D((b) => b._sbxRewind(0)); await settle();
   await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
   await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
-  await until(() => D((b) => (b._sbx.ex && !b._sbx.ex.running) || null), 60000);
-  const ex = await D((b) => ({ runs: b._sbx.ex.runs.length, text: b._$.drawer.querySelector('.sbex').textContent, opened: b._sbx.ex.runs.find((r) => r.step.id === 'cover.garage_door' && r.step.state === 'open') }));
-  check('0.11.2 Explore: each thing tried from the start, opening the door among them, starting the timer', ex.runs > 3 && !!ex.opened && ex.opened.started.includes('automation.garage_start_open_timer'), ex);
-  const i = await D((b) => b._sbx.ex.runs.findIndex((r) => r.step.id === 'cover.garage_door' && r.step.state === 'open'));
-  await D((b, n) => b._$.drawer.querySelector(`.sbex [data-act="sbx-ex-show"][data-i="${n}"]`).click(), i);
+  await until(() => D((b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.res) || null), 90000);
+  const ex = await D((b) => { const r = b._sbx.ex.res, p = r.pieces.find((x) => x.id === 'automation.garage_start_open_timer'); return { tried: r.tried, level: p.level, steps: r.all.get(p.key).steps, key: p.key }; });
+  check('0.11.2 Explore: each thing tried from the start, opening the door among them, starting the timer', ex.tried > 3 && ex.level === 2 && ex.steps[0].id === 'cover.garage_door' && ex.steps[0].state === 'open', ex);
+  await D((b, k) => [...b._$.drawer.querySelectorAll('.sbex [data-act="sbx-ex-show"]')].find((x) => x.dataset.k === k).click(), ex.key);
   await until(() => D((b) => (b._sbx.tab === 'tl' && !b._sbx.busy && b._sbx.rec.steps.length >= 1) || null), 15000);
   check('0.11.2 ... Show plays one in the sandbox: the door open, and the clock run on as it went', await D((b) => b._sbx.rec.steps[0].id === 'cover.garage_door' && b._sbx.eng.log.some((e) => e.kind === 'trigger' && e.key === 'automation.garage_left_open')));
   // coverage: what you did here

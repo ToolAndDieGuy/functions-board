@@ -1,5 +1,6 @@
 import { humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
+import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
 import { sandboxPartPanes } from './sandbox/panes.js';
 
@@ -68,8 +69,17 @@ export const sandboxPart = joinPart('sandbox', {
           'sbx-history': () => { if (!this._sbxOn()) return; const s = this._$.drawer.querySelector('.sbhist'); this._ha.soft(this._sbxHistory(s ? s.value : 'night'), 'replaying from history', null); },
           'sbx-explore': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-stop': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-ex-steps': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-show': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-more': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-shake': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-keep': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-rule': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-meant': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-back': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-from': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-one': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          // (0.39.0) from the function's Checks, with none yet: Explore finds scenarios to keep
+          'chk-explore': () => { this._ha.quiet(this._sbxExOpen(), 'the sandbox says what it couldn\'t do', null); },
           'sbx-cov-run': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-vars-close': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-break': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
@@ -727,4 +737,4 @@ export const sandboxPart = joinPart('sandbox', {
       this._refreshStates();
       this._toast(steps.length ? P('sbx_rewound', steps.length) : T('sbx_rewound_0'));
     },
-}, sandboxPartControls, sandboxPartFlow, sandboxPartPanes);
+}, sandboxPartControls, sandboxPartExplore, sandboxPartFlow, sandboxPartPanes);

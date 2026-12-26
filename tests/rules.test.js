@@ -110,7 +110,13 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
   check('conflict: made to happen when both can: who did it first, how much later the other, and how it is left', !!h1.found && did(h1) === `${AWAY}=on,${MOTION}=on` && h1.found.hit.first.who === 'automation.evening' && h1.found.hit.then.t - h1.found.hit.first.t === 3000 && h1.found.hit.left === 'off' && h1.found.hit.was === 'off', h1.found && h1.found.hit);
   const apart = two(away); apart[0].cfg.conditions = [{ condition: 'state', entity_id: AWAY, state: 'off' }];
   check('conflict: kept apart by their conditions, it can\'t be made to happen', (await seek(home, apart, L.conflictGoal(cf), { max: 300 })).found === null);
-  check('conflict: more than a minute apart is just the next thing to happen', (await seek(home, two([], 90), L.conflictGoal(cf), { max: 60 })).found === null);
+  // (one start alone: with motion going off and on again the second start's turning on does come within a minute of the first's
+  // turning off, which is a conflict and is found)
+  const slow = two([], 90), once = new L.Sandbox(opts(Object.assign(autoOn(slow), home), slow));
+  await once.start(); await once.userSet(MOTION, 'on'); await once.advance(600000);
+  const twice = await seek(home, slow, L.conflictGoal(cf), { max: 200 });
+  check('conflict: more than a minute apart is just the next thing to happen', L.conflictGoal(cf)(once) === null && once.log.filter((e) => e.kind === 'call').length === 2, once.log.filter((e) => e.kind === 'call').map((e) => e.t));
+  check('conflict: ... but started again in between, the two do meet, and that is found', !!twice.found && did(twice).split(',').filter((x) => x === MOTION + '=on').length === 2, twice.found && twice.found.steps);
   const third = two(away).slice(0, 1).concat(auto('other', { triggers: [on(MOTION, 'on')], actions: [light('turn_off')] }), auto('night', { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'or', conditions: [] }], actions: [light('turn_off')] }));
   check('conflict: a third automation that undoes it isn\'t the other of the two', (await seek(home, third, L.conflictGoal(cf), { max: 60 })).found === null);
   const lit = Object.assign({}, home, { [HEAT]: S('on') });

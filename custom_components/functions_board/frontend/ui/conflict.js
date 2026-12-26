@@ -90,6 +90,14 @@ export const conflictPart = {
       r.tried = got.tried;
       if (got.found) { r.hit = got.found.hit; r.steps = got.found.steps; r.extra = items; }
     },
+    // (0.39.0) made to happen by Explore, in the whole function: what its own look goes by too, when that one found nothing
+    async _cflFound(c, found, tried) {
+      const r = await this._cflLook(c);
+      if (r.hit) return;
+      Object.assign(r, { hit: found.hit, steps: found.steps, extra: [], off: r.off || [], tried: (r.tried || 0) + (tried || 0) });
+      delete r.cant;
+      this._asideHeard();
+    },
     async _cflPast(c, r) {
       if (!conflictRecorded(c)) { r.nohist = true; return; }
       const to = Date.now(), rows = await this._ws({ type: 'logbook/get_events', start_time: new Date(to - DAYS * 864e5).toISOString(), end_time: new Date(to).toISOString(), entity_ids: [c.entity] });

@@ -631,9 +631,14 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .sbsd{display:flex;gap:var(--fb-s2);align-items:center;padding:0 var(--fb-s3) var(--fb-s1);font-size:var(--fb-t-sm)}.sbsd code{flex:1;color:var(--secondary-text-color)}
 .sbsa{width:100%;border-collapse:collapse;font-size:var(--fb-t-sm);margin:0 0 var(--fb-s2)}.sbsa th,.sbsa td{text-align:left;padding:2px var(--fb-s3);vertical-align:top;border-top:1px solid var(--divider-color)}.sbsa th{font-weight:var(--fb-w-strong);color:var(--secondary-text-color);width:38%}
 .sbsa tr.ch td{color:var(--fb-amber-ink)}
-.sbxf{display:flex;gap:var(--fb-s2);align-items:flex-start;padding:var(--fb-s2) 0;font-size:var(--fb-t-md);border-bottom:1px solid var(--divider-color)}.sbxf ha-icon{--mdc-icon-size:16px;flex:none;color:var(--secondary-text-color)}.sbxf span{flex:1}
-.sbxf.k-fight ha-icon,.sbxf.k-loop ha-icon,.sbxf.k-rule ha-icon{color:var(--fb-amber-ink)}
-.sbxf .sbxfs{display:block;margin-top:var(--fb-s1);color:var(--secondary-text-color)}
+.sbxf.k-fight .fbrl ha-icon,.sbxf.k-loop .fbrl ha-icon,.sbxf.k-rule .fbrl ha-icon{color:var(--fb-amber-ink)}
+.sbxfs{display:block;color:var(--secondary-text-color)}.fbrt .sbxfs{color:inherit}
+.sbxres .fbrow{flex-wrap:wrap}.sbxres .fbrm{min-width:12em;flex:1}
+.sbxgo,.sbxfrom,.sbxsh{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s2)}.sbxgo{margin:var(--fb-s2) 0 var(--fb-s3)}.sbxfrom{margin:var(--fb-s2) 0}
+.sbxsh{justify-content:space-between;margin-top:var(--fb-s4)}.sbxsh .sbexh{margin:0}.sbxsec>.muted{margin:var(--fb-s1) 0 var(--fb-s2);font-size:var(--fb-t-md)}
+.sbxsec>.sbexh{margin-top:var(--fb-s4)}.sbxhead{margin:0}.sbxclean{margin:var(--fb-s2) 0}.sbxres .fbfold{margin-top:var(--fb-s3)}
+.sbxout .fbrl .fbn{min-width:2em;text-align:center}
+.sbxvs{display:block}.sbxbut{font-weight:var(--fb-w-strong)}.sbxord .fbrs .sbxfs{display:inline}
 .fldet{padding:var(--fb-s2) var(--fb-s3) var(--fb-s3) var(--fb-s5);border-bottom:1px solid var(--divider-color);font-size:var(--fb-t-md)}
 .fldet .flthen{margin:var(--fb-s2) 0 0}
 .fldet .flck{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--fb-s2)}

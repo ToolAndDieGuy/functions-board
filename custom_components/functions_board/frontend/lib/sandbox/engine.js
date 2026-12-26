@@ -8,6 +8,7 @@ import { engineRuns } from './engine_runs.js';
 import { engineStates } from './engine_states.js';
 import { engineTriggers } from './engine_triggers.js';
 import { engineYou } from './engine_you.js';
+export { sbxPairOf, sbxTplNums, sbxTplStates } from './engine_you.js';
 import { SBX_FOLLOW, sbxDevMqtt, sbxFeeds } from './feeds.js';
 import { SBX_CANCEL, SBX_LIMIT, asBool, sbxTurn } from './values.js';
 

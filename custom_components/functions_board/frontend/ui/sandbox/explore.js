@@ -1,0 +1,261 @@
+// part: sandbox (ui/sandbox.js, which joins its files): Explore (0.39.0). It looks for a way to run each piece of the function,
+// a way to break each rule and a way to pull one thing two ways (lib/sandbox/reach.js, on the one search), shakes what the
+// function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
+// saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
+// kept goes where every check and rule goes.
+import { btn, canon, cleanCheck, condText, conflictGoal, conflictKey, errText, esc, fold, outcomeExpect, P, reachNew, reachResult, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, shakeCombos, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml } from '../../lib/index.js';
+
+const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000;
+const asideKey = (id) => 'nostart|' + id;
+
+export const sandboxPartExplore = {
+    // ---- what a search is given
+    // the engine of each scenario: a new one from the same start; nothing is asked (a question is answered no, and counted)
+    _sbxExMk(g, seen) { return () => new Sandbox(Object.assign({}, g.opts, { onLog: null, onPause: null, ask: () => Promise.resolve(false), seen: seen || null })); },
+    // the pieces to find a way to start: the function's own that are on (one turned off can't start, and is said)
+    _sbxExPieces(g) {
+      const mine = g.opts.items.filter((x) => !x.outside && x.cfg), off = (x) => x.id.startsWith('automation.') && (g.opts.states[x.id] || {}).state === 'off';
+      return { on: mine.filter((x) => !off(x)).map((x) => x.id), off: mine.filter(off).map((x) => x.id) };
+    },
+    // what else to look for in every scenario: a way to break each rule (not how many times: that is said of one scenario), and a
+    // way for each two automations that could pull one thing two ways to do it (unless it was said to be intended)
+    _sbxExGoals(g) {
+      if (this._ver) return [];
+      const rules = this._rulesOf(g.label).filter((x) => x.k !== 'times').map((x, i) => ({ key: 'rule' + i, kind: 'rule', x, goal: seekRule(x), sets: seekSets(x, g.opts.states) }));
+      const m = this._model, confs = m ? m.problems.concat(m.dismissed || []).filter((p) => p.conf && !this._cflMeant(p.conf)).map((p) => p.conf) : [];
+      return rules.concat(confs.map((c) => ({ key: conflictKey(c), kind: 'conflict', x: c, goal: conflictGoal(c) })));
+    },
+    // the past week of what the function reads, read once for a sandbox: null when it can't be
+    async _sbxExHist(g) {
+      if (g.exHist !== undefined) return g.exHist;
+      try { g.exHist = await this._sbxHistOf(g.opts.items).read(g.opts.now - WEEK, g.opts.now); } catch (e) { g.exHist = null; }
+      return g.exHist;
+    },
+    // what changed in it, as the states each thing was in
+    async _sbxExVars(g) {
+      const hist = await this._sbxExHist(g), probe = this._sbxExMk(g)();
+      await probe.start();
+      return Object.assign(shakeVars(hist || {}, probe.inputs()), { read: !!hist, ins: probe.inputs() });
+    },
+    _sbxExNew(g, o = {}) {
+      const p = this._sbxExPieces(g), here = o.from === 'here' && g.rec.steps.length ? g.rec.steps.slice() : null;
+      return { running: null, i: 0, ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)), res: null, off: p.off, only: o.only || null, prefix: here, at: g.rec.at, start: g.rec.start, items: g.rec.items.slice(), real: g.eng.real,
+        kept: new Set(), added: new Set(), sug: [], shake: null, label: g.label, ver: this._ver ? this._ver.id : '', gen: this._cfgGen || 0 };
+    },
+    _sbxExDone(g, x) {
+      x.running = null;
+      x.res = reachResult(x.ex);
+      x.sug = this._ver ? [] : suggestRules(x.ex.runs, x.real, this._rulesOf(g.label));
+      this._sbxFound = x;
+      // a conflict made to happen here is what its own look would have found: said wherever it is listed
+      x.res.goals.forEach((gl) => { if (gl.kind === 'conflict' && gl.found) this._ha.quiet(this._cflFound(gl.x, gl.found, gl.tried), 'the conflict still says what its own look found', null); });
+    },
+    // what was found before, for this function as it still is: a sandbox opened again has it
+    _sbxExBack(g) {
+      const f = this._sbxFound;
+      return f && !f.running && f.label === g.label && f.ver === (this._ver ? this._ver.id : '') && f.gen === (this._cfgGen || 0) ? f : null;
+    },
+
+    // ---- looking
+    // opened on Explore and begun, from somewhere else (the function's Checks, with none yet)
+    async _sbxExOpen() {
+      if (!this._sbxOn()) await this._openSandbox();
+      const g = this._sbx;
+      if (!g || !this._sbxOn()) return;
+      g.tab = 'ex';
+      this._renderSbx();
+      if (!g.ex) await this._sbxExplore();
+    },
+    async _sbxExplore(o = {}) {
+      const g = this._sbx;
+      if (!g || (g.ex && g.ex.running)) return;
+      const x = o.more && g.ex && g.ex.ex ? g.ex : this._sbxExNew(g, { from: g.exFrom, only: o.only });
+      g.ex = x; g.exStop = false;
+      x.running = 'find'; x.stopped = false;
+      this._renderSbx();
+      try {
+        const vars = await this._sbxExVars(g), seen = Object.fromEntries(vars.vars.map((v) => [v.id, v.vals]));
+        x.ins = vars.ins;
+        await sbxReach(this._sbxExMk(g, seen), x.ex, { budget: o.more ? MORE_MS : FIND_MS, tz: g.opts.tz, prefix: x.prefix, only: x.only, seed: 1 + x.ex.tried,
+          stopped: () => g.exStop || this._sbx !== g, breathe: () => this._clock.sleep(0), onProgress: () => { x.i = x.ex.tried; if (this._sbx === g && g.tab === 'ex') this._sbxExPane(); } });
+      } catch (e) { this._toast(T('sbx_ex_failed', { e: errText(e) })); g.ex = null; this._renderSbx(); return; }
+      if (this._sbx !== g) return;
+      x.stopped = g.exStop;
+      this._sbxExDone(g, x);
+      this._renderSbx();
+    },
+    // every combination of what changed lately, when there are few enough to play in the time; else every pair and more at random
+    async _sbxShake() {
+      const g = this._sbx;
+      if (!g || (g.ex && g.ex.running)) return;
+      const x = g.ex && g.ex.ex ? g.ex : this._sbxExNew(g, { from: g.exFrom });
+      g.ex = x; g.exStop = false;
+      x.running = 'shake'; x.stopped = false; x.i = 0; x.n = 0;
+      this._renderSbx();
+      try {
+        const vars = await this._sbxExVars(g), seen = Object.fromEntries(vars.vars.map((v) => [v.id, v.vals])), mk = this._sbxExMk(g, seen);
+        x.ins = vars.ins;
+        if (!vars.vars.length) x.shake = { none: true, read: vars.read };
+        else {
+          // how many fit: by how long a scenario of this function takes (one is played to see, when none was yet)
+          if (!x.ex.tried) await sbxShakeRun(mk, x.ex, [[]], { tz: g.opts.tz, prefix: x.prefix, plain: true });
+          const each = Math.max(5, x.ex.ms / Math.max(1, x.ex.tried)), max = Math.max(30, Math.min(3000, Math.floor(SHAKE_MS / each)));
+          const rnd = sbxRandom(7 + (x.shake && x.shake.round ? x.shake.round : 0)), c = shakeCombos(vars.vars, max, rnd), now = (id) => (g.opts.states[id] || {}).state;
+          const pl = shakePlans(vars.vars, c.combos, now, rnd, sbxWaitsIn(g.opts.items.map((i) => i.cfg)), max);
+          x.n = pl.plans.length;
+          const before = x.ex.tried;
+          await sbxShakeRun(mk, x.ex, pl.plans, { tz: g.opts.tz, prefix: x.prefix, budget: SHAKE_MS * 1.5, stopped: () => g.exStop || this._sbx !== g, breathe: () => this._clock.sleep(0),
+            onProgress: () => { x.i = x.ex.tried - before; if (this._sbx === g && g.tab === 'ex') this._sbxExPane(); } });
+          x.shake = { vars: vars.vars, left: vars.left, total: c.total, combos: c.combos.length, whole: c.whole, pairs: c.pairs, orders: pl.orders, played: x.ex.tried - before, of: pl.plans.length, round: ((x.shake && x.shake.round) || 0) + 1 };
+        }
+      } catch (e) { this._toast(T('sbx_ex_failed', { e: errText(e) })); x.running = null; this._renderSbx(); return; }
+      if (this._sbx !== g) return;
+      x.stopped = g.exStop;
+      this._sbxExDone(g, x);
+      this._renderSbx();
+    },
+
+    // ---- what was found, acted on
+    _sbxExSc(key) { const g = this._sbx, x = g && g.ex; return x && x.res ? x.res.all.get(key) || (x.res.goals.find((gl) => gl.key === key && gl.found) ? { key, steps: x.res.goals.find((gl) => gl.key === key).found.steps, goal: x.res.goals.find((gl) => gl.key === key) } : null) : null; },
+    // a scenario played in the sandbox, from the start it was found from. What the person had done here is set aside, and can
+    // be brought back
+    async _sbxExShow(key) {
+      const g = this._sbx, s = this._sbxExSc(key);
+      if (!g || !s || g.busy) return;
+      const mine = g.rec.steps.length && !g.exShown ? { steps: g.rec.steps.slice(), answers: g.rec.answers.slice() } : null;
+      await this._sbxRewind(0);
+      await this._sbxDo(async (e) => { for (const st of s.steps) { this._sbxRec(st); await sbxDoStep(e, st); } });
+      if (this._sbx !== g) return;
+      g.exShown = true;
+      g.tab = 'tl';
+      this._renderSbx();
+      if (mine) this._toast(P('sbx_ex_shown', mine.steps.length), [{ text: T('sbx_ex_mine'), fn: () => { this._ha.quiet((async () => { await this._sbxRewind(0); g.exShown = false; g.pre = mine.answers.slice(); for (const st of mine.steps) { if (this._sbx !== g) return; await this._sbxDo((e) => { this._sbxRec(st); return sbxDoStep(e, st); }); } })(), 'the sandbox says what it couldn\'t do', null); } }]);
+    },
+    // a scenario as a check: its steps from the start it was found from, expecting what came of it (one that breaks a rule: the rule)
+    _sbxExCheck(s) {
+      const x = this._sbx.ex, acts = s.steps.filter((st) => st.op !== 'advance'), name = unhtml((acts.length ? acts : s.steps).slice(0, 3).map((st) => this._chkStepText(st)).join(', ')).slice(0, 160) || T('chk_default');
+      const expect = s.goal ? (s.goal.kind === 'rule' ? [s.goal.x] : [{ k: 'state', id: s.goal.x.entity, state: String(s.goal.found.hit.left) }]) : outcomeExpect(s.out);
+      const c = cleanCheck({ id: uid(), name, at: x.at, start: Object.assign(this._checkStart(x.real, (s.reads || []).filter((k) => !x.items.includes(k))), x.start), items: x.items, steps: s.steps, answers: [], expect });
+      return c && !c.cut && c.expect.length ? c : null;
+    },
+    _sbxExKeep(key) {
+      const g = this._sbx, x = g && g.ex;
+      if (!x || !x.res || this._ver) return;
+      const list = (key === 'all' ? x.res.scenarios.filter((s) => !x.kept.has(s.key)) : [this._sbxExSc(key)].filter(Boolean)).map((s) => ({ s, c: this._sbxExCheck(s) })).filter((y) => y.c);
+      if (!list.length) { this._toast(T('chk_cant')); return; }
+      this._setChecks(g.label, this._checksOf(g.label).concat(list.map((y) => y.c)));
+      this._save();
+      list.forEach((y) => x.kept.add(y.s.key));
+      this._toast(P('sbx_ex_kept_n', list.length));
+      this._renderChecks();
+      this._runChecks(g.label, list.map((y) => y.c.id), true);
+      this._sbxExPane();
+    },
+    _sbxExRule(i) {
+      const g = this._sbx, x = g && g.ex;
+      if (!x || this._ver) return;
+      const list = (i === 'all' ? x.sug : [x.sug[+i]].filter(Boolean)).filter((s) => !x.added.has(canon(s.x)));
+      if (!list.length) return;
+      this._setFnRules(g.label, this._fnRules(g.label).concat(list.map((s) => s.x)));
+      this._save();
+      list.forEach((s) => x.added.add(canon(s.x)));
+      this._toast(P('sbx_ex_rule_n_added', list.length));
+      this._rulesChanged();
+    },
+    // that nothing starts it (or gets past its conditions) is as it should be: said once, for every board, until it is changed
+    _sbxExSig(id) { const c = (this._sbx.opts.items.find((i) => i.id === id) || {}).cfg || {}; return tplSig([canon([c.triggers || c.trigger || null, c.conditions || c.condition || null, c.sequence ? 1 : 0])]); },
+    _sbxExMeant(id) { const r = (this._sync.aside || {})[asideKey(id)]; return r && r.level === 'meant' && r.sig === this._sbxExSig(id) ? r : null; },
+    async _sbxExSay(id, on) {
+      const name = this._boxName(id);
+      try { await this._sync.asidePut(asideKey(id), on ? { level: 'meant', sig: this._sbxExSig(id) } : null); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
+      this._toast(on ? T('cfl_meant_done', { name }) : T('cfl_back_done', { name }), [{ text: T('undo'), fn: () => { this._ha.quiet(this._sbxExSay(id, !on), 'it says so if it can\'t', null); } }]);
+      if (this._sbx) this._sbxExPane();
+    },
+
+    // ---- the pane
+    _sbxExStepsHtml(steps) { return `<span class="sbxfs">${steps.filter((s, j, all) => s.op !== 'advance' || j < all.length - 1).map((s) => this._chkStepText(s)).join(' → ')}</span>`; },
+    _sbxExOutText(out) {
+      const nm = (k) => esc(this._boxName(k)), ran = out.ran.filter((k) => /^(automation|script)\./.test(k));
+      const left = out.states.map((s) => `${nm(s.id)} ${esc(String(this._fmtState(s.id, s.state)).toLowerCase())}`).join(', ');
+      return [ran.length ? T('sbx_ex_runs', { names: ran.map(nm).join(', ') }) : '', left ? T('sbx_ex_leaves', { what: left }) : ''].filter(Boolean).join(' ');
+    },
+    _sbxExPane() {
+      const g = this._sbx, box = this._$.drawer.querySelector('.sbex');
+      if (!g || !box) return;
+      if (!g.ex) { const f = this._sbxExBack(g); if (f) g.ex = f; }
+      if (this._storeMode === 'shared' && !this._sync.aside && !g.exAsked) { g.exAsked = true; this._ha.quiet(this._sync.asideRead().then(() => { if (this._sbx === g && g.tab === 'ex') this._sbxExPane(); }), 'until it is read, what is intended shows like any other', null); }
+      const x = g.ex, nm = (k) => esc(this._boxName(k)), can = !this._ver, mine = g.rec.steps.length && !g.exShown;
+      const from = mine && !(x && x.running) ? `<div class="sbxfrom"><span class="muted">${T('sbx_ex_from')}</span>${seg({ act: 'sbx-ex-from', value: g.exFrom === 'here' ? 'here' : 'now', label: T('sbx_ex_from'), options: [['now', T('sbx_ex_from_now')], ['here', esc(P('sbx_ex_from_here', g.rec.steps.length))]] })}</div>` : '';
+      // (a box picked on the board: only that one can be looked for, with all the time for it)
+      const sel = this._sel && this._sbxExPieces(g).on.includes(this._sel) ? this._sel : null;
+      const one = sel ? btn({ kind: 'text', act: 'sbx-ex-one', icon: 'mdi:target', text: T('sbx_ex_one', { name: nm(sel) }), data: { k: sel } }) : '';
+      const go = () => `<div class="sbxgo">${btn({ kind: 'primary', act: 'sbx-explore', icon: 'mdi:compass-outline', text: T('sbx_ex_go') })}${btn({ act: 'sbx-shake', icon: 'mdi:vibrate', text: T('sbx_sh_go'), title: T('sbx_sh_about') })}${one}</div>`;
+      if (!x) { this._put(box, `<div class="pad"><p class="muted">${T('sbx_ex_about')}</p><p class="muted">${T('sbx_sh_about')}</p>${from}${go()}</div>`); return; }
+      if (x.running) {
+        const a = [...x.ex.targets.values()].filter((t) => t.level === 2).length, n = x.ex.targets.size;
+        this._put(box, `<div class="pad"><p role="status">${esc(x.running === 'shake' ? T('sbx_sh_running', { i: x.i || 0, n: x.n || '…' }) : T('sbx_ex_running', { i: x.i || 0, a, n }))}</p><progress ${x.running === 'shake' && x.n ? `max="${x.n}" value="${x.i || 0}"` : ''} aria-label="${esc(T('sbx_ex_go'))}"></progress> ${btn({ act: 'sbx-ex-stop', text: T('sbx_ex_stop') })}</div>`);
+        return;
+      }
+      const r = x.res, show = (key) => btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_ex_show'), data: { k: key } });
+      const keep = (key) => (!can ? null : x.kept.has(key) ? null : btn({ kind: 'text', act: 'sbx-ex-keep', icon: 'mdi:clipboard-check-outline', text: T('sbx_ex_keep'), data: { k: key } }));
+      const keptTag = (key) => (x.kept.has(key) ? ' ' + tag(T('sbx_ex_kept'), 'green') : '');
+      const acts = (...b) => b.filter(Boolean).slice(0, 2);
+      const meantBtn = (id) => (this._storeMode !== 'shared' || !can ? null : btn({ kind: 'text', act: 'sbx-ex-meant', icon: 'mdi:check-decagram-outline', text: T('cfl_meant'), data: { k: id }, label: T('cfl_meant_a', { what: this._boxName(id) }) }));
+      const cfgOf = (id) => (g.opts.items.find((i) => i.id === id) || {}).cfg || {};
+      // worth a look
+      const look = [], aside = [];
+      r.goals.filter((gl) => gl.found).forEach((gl) => {
+        if (gl.kind === 'rule') look.push(row({ key: 'g-' + gl.key, cls: 'sbxf k-rule', lead: '<ha-icon icon="mdi:ruler"></ha-icon>', title: esc(T('sbx_ex_rule', { rule: this._ruleSays(gl.x), how: unhtml(this._ruleBroke(gl.x, gl.found.hit.r, { at: gl.found.at, end: gl.found.hit.until })) })) + keptTag(gl.key), sub: this._sbxExStepsHtml(gl.found.steps), actions: acts(show(gl.key), keep(gl.key)) }));
+        else look.push(row({ key: 'g-' + gl.key, cls: 'sbxf k-fight', lead: '<ha-icon icon="mdi:call-split"></ha-icon>', title: this._conflictText(gl.x), sub: this._sbxExStepsHtml(gl.found.steps), actions: acts(show(gl.key), this._cflActs(gl.x)[0]) }));
+      });
+      r.pieces.filter((p) => p.level < 2).forEach((p) => {
+        const meant = this._sbxExMeant(p.id), live = (this._hass.states[p.id] || {}).attributes || {}, ran = p.level === 0 && live.last_triggered ? Date.parse(live.last_triggered) : NaN;
+        const never = p.never.map((i) => toList(cfgOf(p.id).conditions != null ? cfgOf(p.id).conditions : cfgOf(p.id).condition)[i]).filter(Boolean).map((c) => esc(condText(c, (k) => this._boxName(k), (k, s) => this._fmtState(k, s))));
+        const title = p.level ? T('sbx_ex_blocked', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` }) : T('sbx_ex_nostart', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` });
+        const sub = p.level ? (never.length ? T('sbx_ex_blocked_c', { c: never.map((c) => `<i>${c}</i>`).join('; ') }) : T('sbx_ex_blocked_n')) + ' ' + esc(P('sbx_ex_in_n', r.tried))
+          : isFinite(ran) ? T('sbx_ex_nostart_ran', { t: esc(new Date(ran).toLocaleDateString(this._hass.language || undefined, { dateStyle: 'medium' })) }) : esc(P('sbx_ex_in_n', r.tried));
+        const line = row({ key: 'p-' + p.id, cls: 'sbxf k-never', lead: `<ha-icon icon="${p.level ? 'mdi:gate-alert' : 'mdi:sleep'}"></ha-icon>`, title, sub,
+          actions: meant ? acts(btn({ kind: 'text', act: 'sbx-ex-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k: p.id }, label: T('cfl_back_a', { what: this._boxName(p.id) }) })) : acts(p.key ? show(p.key) : null, meantBtn(p.id)) });
+        (meant ? aside : look).push(line);
+      });
+      r.loops.forEach((s, i) => look.push(row({ key: 'l-' + i, cls: 'sbxf k-loop', lead: '<ha-icon icon="mdi:alert-outline"></ha-icon>', title: esc(T('sbx_ex_loop_2')), sub: this._sbxExStepsHtml(s.steps), actions: acts(show(s.key)) })));
+      const started = r.pieces.filter((p) => p.level === 2).length, held = r.goals.filter((gl) => gl.kind === 'rule' && !gl.found), rules = r.goals.filter((gl) => gl.kind === 'rule').length;
+      const head = `<p class="sbxhead"><b>${esc(P('sbx_ex_head', r.pieces.length, { a: started }))}</b> ${esc(P('sbx_ex_tried', r.tried, { d: this._cmpFor(Math.max(1000, Math.round(r.ms / 1000) * 1000)) }))}${x.stopped ? ' ' + esc(T('sbx_ex_stopped')) : ''}${r.singles && !r.singles.all ? ' ' + esc(T('sbx_ex_cut')) : ''}</p>`;
+      const more = `<div class="sbxgo">${btn({ act: 'sbx-ex-more', icon: 'mdi:magnify-plus-outline', text: T('sbx_ex_more') })}${btn({ act: 'sbx-shake', icon: 'mdi:vibrate', text: T('sbx_sh_go'), title: T('sbx_sh_about') })}${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_again') })}${one}</div>`;
+      const lookHtml = look.length ? `<h4 class="sbexh">${esc(P('sbx_ex_flags', look.length))}</h4>${look.join('')}` : `<p class="muted sbxclean">${T('sbx_ex_clean')}</p>`;
+      const heldHtml = held.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
+      // scenarios to keep
+      const left = r.scenarios.filter((s) => !x.kept.has(s.key)).length;
+      const scs = r.scenarios.length ? `<div class="sbxsec" data-key="scs"><div class="sbxsh"><h4 class="sbexh">${esc(P('sbx_ex_sc_h', r.scenarios.length))}</h4>${can && left ? btn({ act: 'sbx-ex-keep', icon: 'mdi:clipboard-check-multiple-outline', text: P('sbx_ex_keep_all', left), data: { k: 'all' } }) : ''}</div><p class="muted">${T('sbx_ex_sc_lead')}</p>`
+        + r.scenarios.map((s) => row({ key: 's-' + s.key, cls: 'sbxsc', lead: '<ha-icon icon="mdi:script-text-play-outline"></ha-icon>', title: this._sbxExStepsHtml(s.steps) + keptTag(s.key), sub: this._sbxExOutText(s.out), actions: acts(show(s.key), keep(s.key)) })).join('') + '</div>' : '';
+      // each piece, with the least it takes
+      const ways = r.pieces.filter((p) => p.level === 2 && p.key);
+      const byPiece = ways.length ? fold({ key: 'ex-pieces', title: esc(P('sbx_ex_pieces_h', ways.length)), body: ways.map((p) => row({ key: 'w-' + p.id, title: `<b title="${esc(p.id)}">${nm(p.id)}</b>`, sub: this._sbxExStepsHtml(r.all.get(p.key).steps), actions: acts(show(p.key)) })).join('') }) : '';
+      // rules it seems to keep
+      const sugLeft = x.sug.filter((s) => !x.added.has(canon(s.x))).length;
+      const sug = x.sug.length && can ? `<div class="sbxsec" data-key="sug"><div class="sbxsh"><h4 class="sbexh">${esc(P('sbx_ex_rules_h', x.sug.length))}</h4>${sugLeft > 1 ? btn({ act: 'sbx-ex-rule', icon: 'mdi:ruler', text: P('sbx_ex_rule_all', sugLeft), data: { i: 'all' } }) : ''}</div><p class="muted">${T('sbx_ex_rules_lead')}</p>`
+        + x.sug.map((s, i) => row({ key: 'r-' + canon(s.x), cls: 'sbxrl', lead: '<ha-icon icon="mdi:ruler"></ha-icon>', title: esc(this._ruleSays(s.x)) + (x.added.has(canon(s.x)) ? ' ' + tag(T('sbx_ex_rule_added'), 'green') : ''), sub: esc(P('sbx_ex_rule_n', s.n, { of: s.of })),
+          actions: acts(x.added.has(canon(s.x)) ? null : btn({ kind: 'text', act: 'sbx-ex-rule', icon: 'mdi:plus', text: T('sbx_ex_rule_add'), data: { i: String(i) }, label: T('sbx_ex_rule_add_a', { rule: this._ruleSays(s.x) }) })) })).join('') + '</div>' : '';
+      // the shake
+      const sh = x.shake, names = (vs) => vs.map((v) => nm(v.id)).join(', ');
+      const shake = !sh ? '' : sh.none ? `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p class="muted">${sh.read ? T('sbx_sh_none') : T('sbx_sh_nohist')}</p></div>`
+        : `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p>${sh.whole ? P('sbx_sh_all', sh.total, { vars: names(sh.vars) }) : T('sbx_sh_part', { n: sh.combos, total: isFinite(sh.total) ? sh.total.toLocaleString(this._hass.language || undefined) : T('sbx_sh_many'), vars: names(sh.vars) }) + ' ' + (sh.pairs ? T('sbx_sh_pairs') : T('sbx_sh_nopairs'))}${sh.orders > 1 ? ' ' + P('sbx_sh_orders', sh.orders) : ''}${sh.played < sh.of ? ' ' + T('sbx_sh_short', { n: sh.played, of: sh.of }) : ''}${sh.left.length ? ' ' + P('sbx_sh_left', sh.left.length, { list: sh.left.map(nm).join(', ') }) : ''}</p>`
+          + `<p class="muted">${esc(P('sbx_sh_out_h', r.outcomes.length))}</p>` + r.outcomes.slice(0, 8).map((o, i) => row({ key: 'o-' + i, cls: 'sbxout', lead: `<span class="fbn">${o.n}</span>`, title: this._sbxExOutText(o.out) || T('sbx_sh_out_nothing'), sub: this._sbxExStepsHtml(r.all.get(o.key).steps), actions: acts(show(o.key)) })).join('')
+          + (r.outcomes.length > 8 ? `<p class="muted">${esc(P('sbx_sh_out_more', r.outcomes.length - 8))}</p>` : '')
+          // the same things set, ending two ways: the order, or the time between, decides
+          + (r.orders.length ? `<h4 class="sbexh">${esc(P('sbx_sh_order_h', r.orders.length))}</h4>` + r.orders.slice(0, 5).map(([a, b], i) => row({ key: 'ord-' + i, cls: 'sbxf k-fight sbxord', lead: '<ha-icon icon="mdi:swap-vertical-bold"></ha-icon>',
+            title: `${this._sbxExStepsHtml(r.all.get(a.key).steps)}<span class="sbxvs">${esc(this._sbxExOutText(a.out) || T('sbx_sh_out_nothing'))}</span>`,
+            sub: `<span class="sbxbut">${T('sbx_sh_but')}</span> ${this._sbxExStepsHtml(r.all.get(b.key).steps)}<span class="sbxvs">${esc(this._sbxExOutText(b.out) || T('sbx_sh_out_nothing'))}</span>`,
+            actions: acts(btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_sh_show_a'), data: { k: a.key } }), btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_sh_show_b'), data: { k: b.key } })) })).join('') : `<p class="muted">${T('sbx_sh_order_none')}</p>`)
+          + '</div>';
+      // what it couldn't tell
+      const ins = x.ins || { says: [], zwave: [] }, slots = ins.says.filter((s) => /\{/.test(s.v)).length, cant = [];
+      r.unknown.forEach((u) => cant.push(row({ key: 'u-' + u.svc, lead: '<ha-icon icon="mdi:help-circle-outline"></ha-icon>', title: esc(T('sbx_ex_unknown', { svc: u.svc, name: this._boxName(u.by) })), actions: acts(show(u.key)) })));
+      if (r.asked) cant.push(`<p>${esc(P('sbx_ex_asked', r.asked))}</p>`);
+      if (x.off.length) cant.push(`<p>${T('sbx_ex_off', { list: x.off.map(nm).join(', ') })}</p>`);
+      if (slots || ins.zwave.length) cant.push(`<p>${esc(T('sbx_ex_not_tried', { what: [slots ? P('sbx_ex_nt_say', slots) : '', ins.zwave.length ? P('sbx_ex_nt_zw', ins.zwave.length) : ''].filter(Boolean).join(', ') }))}</p>`);
+      const cantHtml = cant.length ? fold({ key: 'ex-cant', title: T('sbx_ex_cant_h'), body: cant.join('') }) : '';
+      const asideHtml = aside.length ? fold({ key: 'ex-meant', title: P('cfl_meant_n', aside.length), body: aside.join('') }) : '';
+      this._put(box, `<div class="pad sbxres">${head}${from}${more}${lookHtml}${heldHtml}${scs}${byPiece}${sug}${shake}${asideHtml}${cantHtml}</div>`);
+    },
+};

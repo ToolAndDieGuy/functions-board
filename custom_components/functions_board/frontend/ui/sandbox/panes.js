@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): the sandbox's tabs: the timeline, the states, Explore, coverage.
-import { btn, condText, errText, esc, fmtDur, fmtDurLong, P, runCheck, Sandbox, sbxCoverage, sbxDoStep, sbxExplore, sbxSeek, sbxSeekOf, seekRule, seekSets, shorten, T, toList, tzParts, unhtml, tlFromSandbox } from '../../lib/index.js';
+import { btn, condText, errText, esc, fmtDur, fmtDurLong, P, runCheck, Sandbox, sbxCoverage, sbxDoStep, shorten, T, toList, tzParts, unhtml, tlFromSandbox } from '../../lib/index.js';
 
 export const sandboxPartPanes = {
     _sbxText(e) {
@@ -148,81 +148,7 @@ export const sandboxPartPanes = {
       });
       this._put(box, `<div class="sbsf"><label>${T('sbx_st_show')} <select class="sbstf" aria-label="${T('sbx_st_show')}"><option value="all"${f === 'all' ? ' selected' : ''}>${T('sbx_st_all')}</option><option value="changed"${f === 'changed' ? ' selected' : ''}>${T('sbx_st_changed')}</option><option value="read"${f === 'read' ? ' selected' : ''}>${T('sbx_g_read')}</option></select></label><span class="muted">${esc(P('sbx_st_n', list.length))}</span></div>` + (rows.join('') || `<div class="muted pad">${T('sbx_st_none')}</div>`));
     },
-    // ---- the explorer (0.11.2): every thing you could do, each on its own from the start, and what looks wrong
-    _sbxExPane() {
-      const g = this._sbx, box = this._$.drawer.querySelector('.sbex');
-      if (!g || !box) return;
-      const x = g.ex, nm = (k) => this._boxName(k);
-      if (!x) { this._put(box, `<div class="pad"><p class="muted">${T('sbx_ex_about')}</p><button class="chip primary" data-act="sbx-explore"><ha-icon icon="mdi:compass-outline"></ha-icon>${T('sbx_ex_go')}</button></div>`); return; }
-      if (x.running) { this._put(box, `<div class="pad"><p>${esc(x.rule ? T('sbx_ex_seeking', { rule: x.rule, i: x.i || 0 }) : T('sbx_ex_running', { i: x.i || 0, n: x.n || '…' }))}</p><progress max="${x.n || 1}" value="${x.i || 0}" aria-label="${esc(T('sbx_ex_go'))}"></progress> <button class="chip" data-act="sbx-ex-stop">${T('sbx_ex_stop')}</button></div>`); return; }
-      const flagText = (f) => {
-        if (f.kind === 'never') return T('sbx_ex_never', { name: nm(f.id) });
-        if (f.kind === 'cond_false') return T('sbx_ex_cond', { name: nm(f.id), c: f.cond.text || '' });
-        if (f.kind === 'fight') return T('sbx_ex_fight', { name: nm(f.id), a: nm(f.a[0]), av: f.a[1], b: nm(f.b[0]), bv: f.b[1] });
-        if (f.kind === 'rule') return T('sbx_ex_rule', { rule: this._ruleSays(f.x), how: this._ruleBroke(f.x, f.hit.r, { at: x.at, end: f.hit.until }) });
-        if (f.kind === 'loop') return T('sbx_ex_loop', { what: x.runs[f.run].what });
-        return T('sbx_ex_unknown', { svc: f.svc, name: nm(f.by) });
-      };
-      const flags = x.flags.map((f, i) => `<div class="sbxf k-${f.kind}" data-key="f${i}"><ha-icon icon="${f.kind === 'rule' ? 'mdi:ruler' : f.kind === 'fight' || f.kind === 'loop' ? 'mdi:alert-outline' : 'mdi:information-outline'}"></ha-icon><span>${esc(flagText(f))}${f.steps ? `<span class="sbxfs">${f.steps.filter((s, j, all) => s.op !== 'advance' || j < all.length - 1).map((s) => this._chkStepText(s)).join(' → ')}</span>` : ''}</span>${f.steps ? `<button class="chip" data-act="sbx-ex-steps" data-i="${i}">${T('sbx_ex_show')}</button>` : f.run != null ? `<button class="chip" data-act="sbx-ex-show" data-i="${f.run}">${T('sbx_ex_show')}</button>` : ''}</div>`).join('');
-      const runs = x.runs.map((r, i) => `<tr data-key="r${i}"><td>${esc(r.what)}</td><td>${esc(r.started.map(nm).join(', ') || '—')}</td><td>${r.changes.length}</td><td><button class="chip" data-act="sbx-ex-show" data-i="${i}">${T('sbx_ex_show')}</button></td></tr>`).join('');
-      this._put(box, `<div class="pad"><p><b>${esc(P('sbx_ex_done', x.runs.length))}</b> ${x.stopped ? esc(T('sbx_ex_stopped')) : ''}</p>${flags ? `<h4 class="sbexh">${esc(P('sbx_ex_flags', x.flags.length))}</h4>` + flags : `<p class="muted">${T('sbx_ex_clean')}</p>`}${x.held ? `<p class="sbxheld">${x.held.n ? P('sbx_ex_held', x.held.n, { tried: x.held.tried }) : ''}</p>` : x.rules ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`}<details class="sbexr"><summary>${esc(P('sbx_ex_tries', x.runs.length))}</summary><table class="sbsa"><thead><tr><th>${T('sbx_ex_did')}</th><th>${T('sbx_ex_started')}</th><th>${T('sbx_ex_changed')}</th><th></th></tr></thead><tbody>${runs}</tbody></table></details><button class="chip" data-act="sbx-explore"><ha-icon icon="mdi:refresh"></ha-icon>${T('sbx_ex_again')}</button></div>`);
-    },
-    async _sbxExplore() {
-      const g = this._sbx;
-      if (!g || (g.ex && g.ex.running)) return;
-      g.ex = { running: true, i: 0, n: 0 };
-      g.exStop = false;
-      this._renderSbx();
-      // each try: a new engine from the same start; nothing is asked (a question is answered no, and said)
-      const mk = () => new Sandbox(Object.assign({}, g.opts, { onLog: null, onPause: null, ask: () => Promise.resolve(false) }));
-      let out;
-      try {
-        out = await sbxExplore(mk, { max: 200, stopped: () => g.exStop || this._sbx !== g, onProgress: (i, n) => { g.ex.i = i; g.ex.n = n; if (this._sbx === g && g.tab === 'ex') this._sbxExPane(); } });
-        await this._sbxSeekRules(g, mk, out);
-      } catch (e) { this._toast(T('sbx_ex_failed', { e: errText(e) })); g.ex = null; this._renderSbx(); return; }
-      if (this._sbx !== g) return;
-      g.ex = Object.assign(out, { running: false, stopped: g.exStop });
-      this._renderSbx();
-    },
-    // (0.39.0) and a way to break each of the function's rules (its saved checks hold them): several things done, one after
-    // another, with waits between them (lib/sandbox/seek.js). What it found is a flag like the others; one it found no way to
-    // break is counted, with how many scenarios it tried. (How many times something should happen is said of its own scenario:
-    // any other has another right number)
-    async _sbxSeekRules(g, mk, out) {
-      const rules = this._ver ? [] : this._rulesOf(g.label).filter((x) => x.k !== 'times'), stopped = () => g.exStop || this._sbx !== g, held = { n: 0, tried: 0 };
-      out.rules = rules.length; out.at = g.opts.now;
-      if (!rules.length) return;
-      const with1 = sbxSeekOf(g.opts.items.map((x) => x.cfg), g.opts.tz), found = [];
-      for (const x of rules) {
-        if (stopped()) return;
-        Object.assign(g.ex, { rule: this._ruleSays(x), i: 0, n: 400 });
-        const r = await sbxSeek(mk, seekRule(x), Object.assign({ max: 400, budget: Math.max(2000, 10000 / rules.length), sets: seekSets(x, g.opts.states), stopped, breathe: () => this._clock.sleep(0), onProgress: (i, n) => { g.ex.i = i; g.ex.n = n; if (this._sbx === g && g.tab === 'ex') this._sbxExPane(); } }, with1));
-        if (r.found) found.push({ kind: 'rule', x, hit: r.found.hit, steps: r.found.steps }); else { held.n++; held.tried = Math.max(held.tried, r.tried); }
-      }
-      out.flags = found.concat(out.flags);
-      if (held.n) out.held = held;
-    },
-    // what broke a rule, played: Save as a check then offers that rule
-    async _sbxExSteps(i) {
-      const g = this._sbx, f = g && g.ex && g.ex.flags && g.ex.flags[i];
-      if (!f || !f.steps) return;
-      await this._sbxRewind(0);
-      await this._sbxDo(async (e) => { for (const s of f.steps) { this._sbxRec(s); await sbxDoStep(e, s); } });
-      g.tab = 'tl';
-      this._renderSbx();
-    },
-    // one of the explorer's tries, shown in the sandbox: back to the start, the same step, the clock on as it went
-    async _sbxExShow(i) {
-      const g = this._sbx, r = g && g.ex && g.ex.runs[i], e = g && g.ex && g.ex.engs[i];
-      if (!r) return;
-      await this._sbxRewind(0);
-      // the same start, so the same step (a press keeps its time) and the clock run on as far as it went
-      const ms = e ? e.now - g.eng.now : 0;
-      await this._sbxStep(Object.assign({}, r.step));
-      if (ms > 0 && r.step.op !== 'advance') await this._sbxStep({ op: 'advance', ms });
-      g.tab = 'tl';
-      this._renderSbx();
-    },
+    // (Explore is ui/sandbox/explore.js)
     // ---- coverage (0.11.2): what the function's saved checks reach (and, ticked, what you've done here)
     async _sbxCovRun() {
       const g = this._sbx, label = this._data.ui.current;
