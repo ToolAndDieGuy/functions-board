@@ -54,3 +54,16 @@ const still = L.evidenceOf({ trigger: 'state', entity_id: 'binary_sensor.door', 
 check('evidence: one that is still so lasts until now', still.all === 1 && still.n === 1 && still.longest === 2 * H, still);
 const before = L.evidenceOf({ trigger: 'state', entity_id: 'binary_sensor.door', to: 'on', for: '00:30:00' }, 'trigger', [{ s: 'on', lu: at(-H) }, { s: 'off', lu: at(3 * H) }, { s: 'on', lu: at(4 * H) }, { s: 'off', lu: at(4 * H + M) }], T0, T1);
 check('evidence: the longest it was so counts what was already so when the days began, from their start', before.all === 1 && before.n === 0 && before.longest === 3 * H, before);
+
+// ---- how often each condition stopped its automation, from the integration's own record of stops (0.39.0)
+{
+  const S = (t, step) => [(T0 + t) / 1000, step];
+  const stops = [S(-H, 'condition/0'), S(H, 'condition/0'), S(2 * H, 'condition/1'), S(3 * H, 'condition/1/conditions/0'), S(4 * H, 'condition/0'), S(5 * H, null), S(6 * H, 'action/0'), 'x', [NaN, 'condition/0']];
+  const b = L.stopsBy(stops, T0, null);
+  check('stops: each top-level condition with how often it stopped its automation in the time looked at', b.all === 6 && b.by[0] === 2 && b.from === T0, b);
+  check('stops: ... a condition inside another counts for the one it is in', b.by[1] === 2, b);
+  check('stops: ... a stop at a step that isn\'t a condition, or at none that is known, is counted apart', b.other === 2 && Object.keys(b.by).join() === '0,1', b);
+  const e = L.stopsBy(stops, T0, (T0 + 2.5 * H) / 1000);
+  check('stops: nothing from before its configuration last changed counts: a step\'s place was another\'s then', e.from === T0 + 2.5 * H && e.all === 4 && e.by[0] === 1 && e.by[1] === 1, e);
+  check('stops: none kept is none', L.stopsBy(undefined, T0, null).all === 0 && L.stopsBy([], T0, 5).all === 0);
+}

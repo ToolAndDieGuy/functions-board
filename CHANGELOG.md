@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Which condition stops an automation, and how often.** Home Assistant keeps only an automation's last five traces, so the
+  integration now looks at them each minute and keeps its own record of every stop by a condition: when, and which condition
+  said no. In Edit, each condition under **Only if** says how often it stopped the automation in the past week. The count of
+  stops on Home, in Home health and on a function's **Runs today** sensor is now nearly always complete instead of a lower bound.
+
 ## 0.39.0b1 (2026-12-26)
 
 ### Added

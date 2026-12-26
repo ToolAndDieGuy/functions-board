@@ -1343,11 +1343,15 @@ test('0.39.0 Edit: what the past week shows under a step, said again as its valu
   await addPiece(page, fake, K, {
     alias: 'Hall: evidence', mode: 'single',
     triggers: [{ trigger: 'state', entity_id: DOOR, to: 'on', for: '00:05:00' }, { trigger: 'numeric_state', entity_id: TEMP, above: 20 }, { trigger: 'time', at: '07:00:00' }],
-    conditions: [{ condition: 'state', entity_id: COVER, state: 'closed' }],
+    conditions: [{ condition: 'state', entity_id: COVER, state: 'closed' }, { condition: 'template', value_template: '{{ now().hour > 6 }}' }],
     actions: [{ delay: { seconds: 30 } }, { action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }],
   }, [lid]);
   await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
   await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
+  // the integration's own record of its stops: three by the first condition and two by the second in the last three days,
+  // one five days ago, one longer ago than is looked at, and one of another automation
+  const ago = (d) => Date.now() / 1000 - d * 86400;
+  fake.activity = { stops: { [K]: [[ago(9), 'condition/0'], [ago(5), 'condition/0'], [ago(2.5), 'condition/0'], [ago(2), 'condition/1'], [ago(1.5), 'condition/0'], [ago(1), 'condition/1'], [ago(0.5), 'condition/0']], 'automation.other': [[ago(1), 'condition/0']] } };
   // the week: movement three times (2, 8 and 30 minutes); 18 → 22 → 19 → 25 → 20 degrees; the door closed three quarters of it
   const M = 60, H = 3600;
   fake.history = (from, to) => {
@@ -1376,7 +1380,9 @@ test('0.39.0 Edit: what the past week shows under a step, said again as its valu
   await open();
   await page.waitForTimeout(400);
   const none = await evs();
-  check('0.39.0 without Home Assistant\'s history nothing is asked for and no step says anything of the past', none.length === 6 && none.every((x) => x === null) && asked() === n0, { none, asked: asked() - n0 });
+  check('0.39.0 without Home Assistant\'s history none is asked for and no step is held against it', none.length === 7 && [0, 1, 2, 5, 6].every((i) => !none[i]) && asked() === n0, { none, asked: asked() - n0 });
+  // (what the integration recorded needs no history)
+  check('0.39.0 ... a condition still says how often it stopped the automation: that is the integration\'s own record, kept as it happens', /^Past 7 days: this condition stopped the automation 4 times\.$/.test(none[3] || '') && /^Past 7 days: this condition stopped the automation 2 times\.$/.test(none[4] || ''), none);
 
   fake.config.components = hadHistory.filter((x) => x !== 'history').concat('history');
   await fake.setState(TEMP, '21', { friendly_name: 'Hall temperature', unit_of_measurement: '°C', x: 1 });
@@ -1387,8 +1393,9 @@ test('0.39.0 Edit: what the past week shows under a step, said again as its valu
   check('0.39.0 under a trigger with a wait: how often it happened in the past week, how often it lasted the wait, and the longest',
     !!ev[0] && /^Past 7 days: this happened 3 times\. 2 times it lasted 5 min or longer \(the longest: 30 min\)\.$/.test(ev[0]), ev);
   check('0.39.0 ... under a threshold: how often it was crossed, and between what the number was', !!ev[1] && /^Past 7 days: this happened 2 times\. Hall temperature was between 18(\.0)?( ?°C)? and 25(\.0)?( ?°C)?\.$/.test(ev[1]), ev);
-  check('0.39.0 ... under a condition: how much of the time it was true', !!ev[3] && /^Past 7 days: this was true 75% of the time\.$/.test(ev[3]), ev);
-  check('0.39.0 ... a time, a wait among the actions and an action say nothing: the past can\'t speak to them', ev[2] === null && ev[4] === null && ev[5] === null, ev);
+  check('0.39.0 ... under a condition: how much of the time it was true, and how often it stopped the automation', !!ev[3] && /^Past 7 days: this was true 75% of the time\. This condition stopped the automation 4 times\.$/.test(ev[3]), ev);
+  check('0.39.0 ... a condition the history can\'t speak to (a template) says the stops alone', /^Past 7 days: this condition stopped the automation 2 times\.$/.test(ev[4] || ''), ev);
+  check('0.39.0 ... a time, a wait among the actions and an action say nothing: the past can\'t speak to them', ev[2] === null && ev[5] === null && ev[6] === null, ev);
   const shape = await el(page, (b) => { const l = b._$.drawer.querySelector('.tune .tline.hasev'), e = l.querySelector('.tev'), t = l.querySelector('.tlt'); return { last: l.lastElementChild.matches('.tpin'), under: e.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1, wide: e.getBoundingClientRect().width > l.getBoundingClientRect().width * 0.8, inTlt: !!t.querySelector('.tev'), icon: !!e.querySelector('ha-icon[aria-hidden="true"]') }; });
   check('0.39.0 ... it stands under the step\'s own words across the line, the pin still the last thing on the line', shape.last && shape.under && shape.wide && !shape.inTlt && shape.icon, shape);
   const once = asked();
@@ -1411,6 +1418,16 @@ test('0.39.0 Edit: what the past week shows under a step, said again as its valu
   check('0.39.0 ... above anything it was: it didn\'t happen', /^Past 7 days: this didn't happen\. Hall temperature was between/.test(e30[1] || ''), e30);
   const same = await el(page, (b, sel) => { const i = b._$.drawer.querySelector(sel); return { same: !!(i && i._fbSame), focus: b.shadowRoot.activeElement === i || (b._$.drawer.getRootNode().activeElement === i) }; }, inp(['triggers', 1, 'above']));
   check('0.39.0 ... the input typed into is the one still there, and nothing was read again', same.same && asked() === once, { same, asked: asked() - once });
+
+  // its configuration changed three days ago: the stops before that were at the steps of another configuration
+  fake.activity.edited = { [K]: ago(3) };
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  const ed = await until(async () => { const e = await evs(); return /past 3 days/i.test(e[3] || '') ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0 an automation changed three days ago: its conditions\' stops are counted from then, and say so', /this was true 75% of the time\. This condition stopped the automation 3 times in the past 3 days\.$/.test(ed[3] || '') && /^Past 3 days: this condition stopped the automation 2 times\.$/.test(ed[4] || ''), ed);
+  // switched off in what isn't saved yet, it is no longer the condition the count was of
+  await stepAct(page, ['conditions', 0], 'tune-on');
+  const off = await until(async () => { const e = await evs(); return e[3] != null && !/stopped/.test(e[3]) ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0 a condition changed in what isn\'t saved yet no longer says the count: it was of the condition as saved', /^Past 7 days: this was true 75% of the time\.$/.test(off[3] || '') && /stopped the automation 2 times/.test(off[4] || ''), off);
   await ctx.close();
 });
 

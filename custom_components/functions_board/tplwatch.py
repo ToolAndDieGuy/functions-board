@@ -82,6 +82,9 @@ SCAN_MOST = 60.0
 # (0.37.2, N15) the heartbeat: noted this often while listening; a silence longer than GAP_AFTER is a gap, nobody
 # listening. Gaps older than GAPS_FOR are let go, and at most MAX_GAPS are kept (the oldest go first)
 BEAT = 3600.0
+# (0.39.0) how often every automation's traces are looked at for stops by a condition. Home Assistant tells nobody of one and
+# keeps five traces an automation; the look only reads what it holds in memory
+STOPS_LOOK = 60.0
 GAP_AFTER = 2 * BEAT + 300
 GAPS_FOR = 40 * 86400.0
 MAX_GAPS = 200
@@ -144,6 +147,8 @@ def _clean(raw: Any, now: float) -> dict[str, Any]:
                         one["days"] = kept_days
                     if (stop_seen := num(rec.get("stop_seen"))) is not None:
                         one["stop_seen"] = stop_seen
+                    if kept_stops := days_of.clean_stops(rec.get("stops")):
+                        one["stops"] = kept_stops
                 out[part][eid] = one
     return out
 
@@ -194,6 +199,7 @@ class TemplateWatch:
         # (rc13, an audit: M12) at each beat too: a computer that slept for hours listened to nothing meanwhile
         self._unsubs.append(async_track_time_interval(hass, self._beat_on, timedelta(seconds=BEAT)))
         self._unsubs.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._beat))
+        self._unsubs.append(async_track_time_interval(hass, self._stops_on, timedelta(seconds=STOPS_LOOK)))
         # (0.39.0) a new day: "today" starts from nothing, for whoever shows it
         self._unsubs.append(async_track_time_change(hass, self._new_day, hour=0, minute=0, second=5))
         if hass.state is CoreState.running:
@@ -211,10 +217,13 @@ class TemplateWatch:
 
     @callback
     def _beat_on(self, *_: Any) -> None:
-        # (0.39.0) and the stops by a condition since the last look, of every automation: nothing tells of one when it happens
+        self._beat(gap=True)
+
+    @callback
+    def _stops_on(self, *_: Any) -> None:
+        # (0.39.0) the stops by a condition since the last look, of every automation: nothing tells of one when it happens
         for eid, rec in self.data["autos"].items():
             self._count_stops(eid, rec)
-        self._beat(gap=True)
 
     @callback
     def _new_day(self, *_: Any) -> None:
@@ -456,7 +465,7 @@ class TemplateWatch:
 
     def seen(self) -> dict[str, Any]:
         """What's kept, with the time here now (the board's clock may differ)."""
-        autos = {k: {x: y for x, y in rec.items() if x not in ("runs", "cfg", "edited")} for k, rec in self.data["autos"].items()}
+        autos = {k: {x: y for x, y in rec.items() if x not in ("runs", "cfg", "edited", "stops")} for k, rec in self.data["autos"].items()}
         return {"now": time.time(), **self.data, "autos": autos, "dismissed": self.aside.of("sensor", "trigger")}
 
     # ---- (0.39.0) each automation's days (days.py): what a trend is drawn from, and what today came to
@@ -471,9 +480,11 @@ class TemplateWatch:
         stops, more = days_of.new_stops(self._traces(entity_id) if traces is None else traces, rec.get("stop_seen", self.data["since"]))
         if not stops:
             return
-        for i, t in enumerate(stops):
+        for i, (t, _step) in enumerate(stops):
             days_of.add(rec.setdefault("days", {}), self._day(t), stopped=1, more=more and i == 0)
-        rec["stop_seen"] = max(stops)
+        # each one kept, with the step it stopped at: Home Assistant's own five traces are gone within the hour
+        days_of.keep_stops(rec.setdefault("stops", []), stops)
+        rec["stop_seen"] = max(t for t, _step in stops)
         self._save(SAVE_RUNS)
 
     def today(self, autos: list[str]) -> dict[str, Any]:
@@ -482,10 +493,16 @@ class TemplateWatch:
         return days_of.total([(kept.get(a) or {}).get("days", {}).get(day) for a in autos])
 
     def activity(self, ids: list[str] | None = None) -> dict[str, Any]:
-        """Every automation's days (or these automations'): { now, today, since, days: { id: { date: row } } }."""
+        """Every automation's days (or these automations'): { now, today, since, days: { id: { date: row } } }. Asked for some,
+        each one's stops by a condition too, one by one ({ id: [[when, step]] }), and when its configuration last changed
+        (a step's place is that of the configuration it ran with)."""
         kept = self.data["autos"]
-        return {"now": time.time(), "today": self._day(time.time()), "since": self.data["since"],
-                "days": {eid: rec["days"] for eid, rec in kept.items() if rec.get("days") and (ids is None or eid in ids)}}
+        out = {"now": time.time(), "today": self._day(time.time()), "since": self.data["since"],
+               "days": {eid: rec["days"] for eid, rec in kept.items() if rec.get("days") and (ids is None or eid in ids)}}
+        if ids is not None:
+            out["stops"] = {eid: kept[eid]["stops"] for eid in ids if eid in kept and kept[eid].get("stops")}
+            out["edited"] = {eid: kept[eid]["edited"] for eid in ids if eid in kept and kept[eid].get("edited")}
+        return out
 
     # ---- (0.39.0) the runs of each automation, and what is not as usual about them (early.py)
 

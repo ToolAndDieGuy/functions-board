@@ -93,6 +93,10 @@ shows for the step **as it is written now**:
   that long, and the longest it ever was: "this happened 3 times. 2 times it lasted 5 min or longer (the longest: 30 min)".
 - a number against a threshold: how often it was crossed, and between what the number was in those days.
 - a condition: how much of the time it was true.
+- a condition at the top of an automation's **Only if**, of any kind (a template too): **how often it stopped the automation**,
+  "This condition stopped the automation 4 times". That comes from the integration's own record of each stop, not from the
+  history. It counts from when the automation was last changed if that is within the week (and says so), and it is said of
+  the condition as it is saved: change or move it and the count goes until you save.
 
 Change the wait or the threshold and the line changes as you type, before anything is saved: make a wait longer than the
 thing ever lasts and it says so.

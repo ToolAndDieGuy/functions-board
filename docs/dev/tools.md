@@ -118,6 +118,10 @@ them.
   stopped, more]`, fed by the one listener in `tplwatch.py`: a run as it begins and ends, and the stops by a condition from the
   traces whenever those are read (at a run, in `early()`, and each hour for every automation). Nothing tells of a stop when it
   happens and Home Assistant keeps five traces, so `stopped` is "at least", and `more` says when every trace was one.
+  Each stop is also kept one by one (`rec["stops"]`, `[when, step]`, 300 an automation: `keep_stops`), looked for each minute
+  (`STOPS_LOOK`, `_stops_on`: an in-memory read) because the five traces hold runs and stops together and are soon gone;
+  `activity(ids)` hands them out for the automations asked for, with `edited`, and `stopsBy` (`lib/evidence.js`) counts them by
+  top-level condition for Edit. Only the step's path is kept of a trace: never its values.
   `today(autos)` is what a function's **Runs today** and **Failed runs today** show (`sensor.py`: `total_increasing`, so Home
   Assistant's statistics do the history); `activity()` answers `functions_board/activity`. In the page `lib/activity.js` adds
   rows up (`activityOf`, `activityTrend`, `activityBars`) and part `early` reads and draws them (`_actPrime`, `_actOf`,

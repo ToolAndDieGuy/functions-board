@@ -66,3 +66,20 @@ export function evidenceOf(node, sec, rows, from, to) {
     lo, hi,
   };
 }
+
+// How often each of an automation's conditions stopped it (0.39.0). stops: its stops as the integration keeps them, one by one
+// ([[when (s), the step it stopped at]], oldest first: days.py); from: the start of the time looked at (ms); edited: when its
+// configuration last changed (s): a step's place is that of the configuration it ran with, so nothing before that counts.
+// → { from: since when these count (ms), all, by: { the place of the top-level condition: how often }, other: stopped at a step
+//     that isn't one of them }. A condition inside another counts for the one it is in.
+export function stopsBy(stops, from, edited) {
+  const start = Math.max(from || 0, edited ? edited * 1000 : 0), by = {};
+  let all = 0, other = 0;
+  (Array.isArray(stops) ? stops : []).forEach((x) => {
+    if (!Array.isArray(x) || !(x[0] * 1000 >= start)) return;
+    all++;
+    const m = typeof x[1] === 'string' && /^condition\/(\d+)(\/|$)/.exec(x[1]);
+    if (m) by[+m[1]] = (by[+m[1]] || 0) + 1; else other++;
+  });
+  return { from: start, all, by, other };
+}

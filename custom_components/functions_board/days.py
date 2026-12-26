@@ -9,7 +9,9 @@ A row is `[ran, failed, secs, stopped, more]`:
   told apart, and none of them is counted as failed.
 - `secs`: how long the runs whose length is known took, together.
 - `stopped`: times a trigger fired and a condition said no. Home Assistant tells nobody of these: they are counted from the few
-  traces it keeps, whenever those are looked at, so this is *at least* that many.
+  traces it keeps (five an automation, runs and stops together), whenever those are looked at: each minute, and at each run.
+  One is missed only when more than that came between two looks, so this is *at least* that many, and nearly always all.
+  Each is also kept one by one (`stops`: when, and the step it stopped at), which is what says which condition stops it.
 - `more`: 1 when every trace kept was such a stop when they were counted, so that there were more is likely.
 
 Pure: nothing here reads a clock or Home Assistant; the day a time belongs to is given (the home's own date).
@@ -66,8 +68,34 @@ def total(rows: list[list[Any] | None]) -> dict[str, Any]:
     return out
 
 
-def new_stops(traces: list[dict[str, Any]], seen: float | None) -> tuple[list[float], bool]:
-    """Of the traces kept (newest first: { start, exec }), the stops by a condition not counted yet: when each was, and whether
-    there were likely more (every trace kept is one of them, so others were pushed out before anyone looked)."""
-    stops = [t["start"] for t in traces if t.get("exec") == "failed_conditions" and (seen is None or t["start"] > seen)]
+def new_stops(traces: list[dict[str, Any]], seen: float | None) -> tuple[list[tuple[float, str | None]], bool]:
+    """Of the traces kept (newest first: { start, exec, step }), the stops by a condition not counted yet: when each was and at
+    which step (the condition that said no), and whether there were likely more (every trace kept is one of them, so others
+    were pushed out before anyone looked)."""
+    stops = [(t["start"], step_of(t.get("step"))) for t in traces if t.get("exec") == "failed_conditions" and (seen is None or t["start"] > seen)]
     return stops, bool(stops) and len(stops) == len(traces) and len(traces) >= 5
+
+
+# ---- each stop, kept: Home Assistant keeps an automation's last five traces, runs and stops together, so the stops are copied
+# here as they are seen: when, and the step it stopped at. Nothing else of a trace is kept (no values, no names)
+KEEP_STOPS = 300
+STEP = re.compile(r"^[a-z0-9_]+(/[a-z0-9_]+){0,11}$")
+
+
+def step_of(raw: Any) -> str | None:
+    """A trace's last step as kept: its path ("condition/1", "condition/0/conditions/2"), or None when it isn't one."""
+    return raw if isinstance(raw, str) and len(raw) <= 120 and STEP.match(raw) else None
+
+
+def clean_stops(raw: Any) -> list[list[Any]]:
+    """What's stored made sound: [when, step] oldest first, the newest KEEP_STOPS."""
+    if not isinstance(raw, list):
+        return []
+    out = [[float(x[0]), step_of(x[1])] for x in raw if isinstance(x, list | tuple) and len(x) == 2 and isinstance(x[0], int | float) and not isinstance(x[0], bool) and 0 < x[0] < 10**11]
+    return sorted(out, key=lambda x: x[0])[-KEEP_STOPS:]
+
+
+def keep_stops(kept: list[list[Any]], new: list[tuple[float, str | None]]) -> None:
+    """New stops added to those kept, oldest first, the oldest let go past KEEP_STOPS."""
+    kept.extend([t, step] for t, step in sorted(new, key=lambda x: x[0]))
+    del kept[:-KEEP_STOPS]

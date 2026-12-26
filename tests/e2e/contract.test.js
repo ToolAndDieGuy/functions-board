@@ -236,6 +236,24 @@ test('the fake answers like the real Home Assistant', async () => {
     // (0.39.0) and in its day's row: how often it ran today, in the home's own date
     const [af, ar] = await both({ type: 'functions_board/activity' }), row = ((ar.days || {})[CA] || {})[ar.today] || [];
     check('contract: functions_board/activity answers in the same parts, and that run is in its day\'s row', Object.keys(af).sort().join() === Object.keys(ar).sort().join() && /^\d{4}-\d{2}-\d{2}$/.test(ar.today) && row.length === 5 && row[0] >= 1 && row[1] === 0, { fake: af, real: ar });
+    // (0.39.0) a stop by a condition: Home Assistant tells nobody of one, so the integration looks at the traces each minute
+    // and keeps each one itself, with the step it stopped at (here the second condition, the first being true)
+    {
+      const stop = { alias: 'Contract stopped', triggers: [{ trigger: 'event', event_type: 'contract_stop' }], conditions: [{ condition: 'template', value_template: '{{ true }}' }, { condition: 'template', value_template: '{{ false }}' }], actions: [] }, CS = 'automation.contract_stopped';
+      await ha.rest('POST', 'config/automation/config/fbcontract2', stop);
+      for (let i = 0; i < 60 && !(await ha.rest('GET', 'states')).some((x) => x.entity_id === CS); i++) await new Promise((r) => setTimeout(r, 500));
+      // (seen by the integration's look at what there is, a moment after it is made)
+      for (let i = 0; i < 40 && !(((await ha.ws({ type: 'functions_board/template_watch' })).autos || {})[CS]); i++) await new Promise((r) => setTimeout(r, 500));
+      for (let n = 0; n < 7; n++) await ha.ws({ type: 'fire_event', event_type: 'contract_stop' });
+      let got = {};
+      for (let i = 0; i < 150 && !((got.stops || {})[CS] || []).length; i++) { await new Promise((r) => setTimeout(r, 1000)); got = await ha.ws({ type: 'functions_board/activity', ids: [CS] }); }
+      const mine = (got.stops || {})[CS] || [], row = ((got.days || {})[CS] || {})[got.today] || [];
+      check('contract: stops by a condition are seen within the minute and kept one by one, each with the condition that said no', mine.length >= 5 && mine.every((x) => typeof x[0] === 'number' && x[1] === 'condition/1') && row[0] === 0 && row[3] === mine.length, { stops: mine, row });
+      check('contract: ... seven at once, of which Home Assistant kept five: that there were likely more is said', mine.length === 7 || row[4] === 1, { n: mine.length, row });
+      const [sf, sr] = await both({ type: 'functions_board/activity', ids: [CS] });
+      check('contract: functions_board/activity asked for some automations answers in the same parts', Object.keys(sf).sort().join() === Object.keys(sr).sort().join() && 'stops' in sr && 'edited' in sr, { fake: Object.keys(sf), real: Object.keys(sr) });
+      await ha.rest('DELETE', 'config/automation/config/fbcontract2');
+    }
   }
   check('contract: an automation saved and read back: the same config', JSON.stringify(rf) === JSON.stringify(rr), { fake: rf, real: rr });
   const ef = [...fake.states.keys()].find((k) => fake.states.get(k).attributes.id === 'fbcontract1'), er = (await ha.rest('GET', 'states')).find((s) => s.attributes.id === 'fbcontract1');

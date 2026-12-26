@@ -16192,8 +16192,8 @@
  {
   "name": "rc13 a sleep is no gap (0.38.0rc13)",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "            self._count_stops(eid, rec)\n        self._beat(gap=True)",
-  "replace": "            self._count_stops(eid, rec)\n        self._beat()",
+  "find": "    def _beat_on(self, *_: Any) -> None:\n        self._beat(gap=True)",
+  "replace": "    def _beat_on(self, *_: Any) -> None:\n        self._beat()",
   "suite": "backend",
   "expect": "test_a_computer_asleep_listened_to_nothing"
  },
@@ -19730,10 +19730,10 @@
   "expect": "test_each_automations_days"
  },
  {
-  "name": "days: the hourly look doesn't count stops",
+  "name": "days: the look each minute doesn't count stops",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "        for eid, rec in self.data[\"autos\"].items():\n            self._count_stops(eid, rec)\n        self._beat(gap=True)",
-  "replace": "        self._beat(gap=True)",
+  "find": "        for eid, rec in self.data[\"autos\"].items():\n            self._count_stops(eid, rec)\n",
+  "replace": "        return\n",
   "suite": "backend",
   "expect": "test_each_automations_days"
  },
@@ -19968,10 +19968,10 @@
  {
   "name": "evidence: asked for without Home Assistant's history",
   "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
-  "find": "const ents = c && ((this._hass.config && this._hass.config.components) || []).includes('history')\n",
-  "replace": "const ents = c\n",
+  "find": "const ents = ((this._hass.config && this._hass.config.components) || []).includes('history')\n",
+  "replace": "const ents = true\n",
   "suite": "board-edit",
-  "expect": "without Home Assistant's history nothing is asked",
+  "expect": "without Home Assistant's history none is asked for",
   "only": "0.39.0 Edit: what the past week"
  },
  {
@@ -20138,5 +20138,146 @@
   "suite": "board-map",
   "expect": "a shared setting that isn't a number or a time",
   "only": "a setting several"
+ },
+ {
+  "name": "stops: a stop isn't kept one by one",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        days_of.keep_stops(rec.setdefault(\"stops\", []), stops)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_each_automations_days"
+ },
+ {
+  "name": "stops: the step it stopped at is lost",
+  "file": "custom_components/functions_board/days.py",
+  "find": "stops = [(t[\"start\"], step_of(t.get(\"step\"))) for t in traces",
+  "replace": "stops = [(t[\"start\"], None) for t in traces",
+  "suite": "backend",
+  "expect": "test_which_stops_are_new"
+ },
+ {
+  "name": "stops: any text is kept as a step",
+  "file": "custom_components/functions_board/days.py",
+  "find": "return raw if isinstance(raw, str) and len(raw) <= 120 and STEP.match(raw) else None",
+  "replace": "return raw if isinstance(raw, str) else None",
+  "suite": "backend",
+  "expect": "test_which_stops_are_new"
+ },
+ {
+  "name": "stops: kept for ever",
+  "file": "custom_components/functions_board/days.py",
+  "find": "    del kept[:-KEEP_STOPS]\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_each_stop_is_kept_oldest_first_and_only_so_many"
+ },
+ {
+  "name": "stops: the whole home is sent every stop",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        if ids is not None:\n            out[\"stops\"]",
+  "replace": "        if True:\n            ids = list(kept) if ids is None else ids\n            out[\"stops\"]",
+  "suite": "backend",
+  "expect": "test_each_automations_days"
+ },
+ {
+  "name": "stops: not read back as stored",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "                    if kept_stops := days_of.clean_stops(rec.get(\"stops\")):\n                        one[\"stops\"] = kept_stops\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_each_automations_days"
+ },
+ {
+  "name": "stops: counted from before the time looked at",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "if (!Array.isArray(x) || !(x[0] * 1000 >= start)) return;",
+  "replace": "if (!Array.isArray(x) || !(x[0] > 0)) return;",
+  "suite": "evidence",
+  "expect": "each top-level condition with how often it stopped"
+ },
+ {
+  "name": "stops: a condition inside another is lost",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "/^condition\\/(\\d+)(\\/|$)/.exec(x[1])",
+  "replace": "/^condition\\/(\\d+)$/.exec(x[1])",
+  "suite": "evidence",
+  "expect": "a condition inside another counts for the one it is in"
+ },
+ {
+  "name": "stops: a step that isn't a condition is the first condition",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "if (m) by[+m[1]] = (by[+m[1]] || 0) + 1; else other++;",
+  "replace": "by[m ? +m[1] : 0] = (by[m ? +m[1] : 0] || 0) + 1;",
+  "suite": "evidence",
+  "expect": "a stop at a step that isn't a condition"
+ },
+ {
+  "name": "stops: a change of configuration is not minded",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "const start = Math.max(from || 0, edited ? edited * 1000 : 0), by = {};",
+  "replace": "const start = from || 0, by = {};",
+  "suite": "evidence",
+  "expect": "nothing from before its configuration last changed counts"
+ },
+ {
+  "name": "stops: the record isn't asked for",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "autos.length ? this._ws({ type: 'functions_board/activity', ids: autos },",
+  "replace": "false ? this._ws({ type: 'functions_board/activity', ids: autos },",
+  "suite": "board-edit",
+  "expect": "a condition still says how often it stopped the automation",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "stops: every condition is given the first one's count",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "n = s.by[i] || 0;",
+  "replace": "n = s.by[0] || 0;",
+  "suite": "board-edit",
+  "expect": "a condition still says how often it stopped the automation",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "stops: said of a condition changed in what isn't saved",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "if (i < 0 || canon(tuneGet(t.base, path)) !== canon(node)) return null;",
+  "replace": "if (i < 0) return null;",
+  "suite": "board-edit",
+  "expect": "a condition changed in what isn't saved yet no longer says the count",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "stops: a shorter time is said as the whole week",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "(row.days === st.days ? T('ev_stopped', { times }) :",
+  "replace": "(true ? T('ev_stopped', { times }) :",
+  "suite": "board-edit",
+  "expect": "an automation changed three days ago",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "stops: not said beside what the history shows",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "if (!st) return row ? row.words : '';",
+  "replace": "if (!st || row) return row ? row.words : '';",
+  "suite": "board-edit",
+  "expect": "under a condition: how much of the time it was true, and how often it stopped",
+  "only": "0.39.0 Edit: what the past week"
+ },
+ {
+  "name": "stops, real HA: nobody looks at the traces each minute",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        self._unsubs.append(async_track_time_interval(hass, self._stops_on, timedelta(seconds=STOPS_LOOK)))\n",
+  "replace": "",
+  "suite": "e2e-contract",
+  "expect": "stops by a condition are seen within the minute"
+ },
+ {
+  "name": "stops, real HA: asked for some, the stops aren't sent",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "            out[\"stops\"] = {eid: kept[eid][\"stops\"] for eid in ids if eid in kept and kept[eid].get(\"stops\")}\n",
+  "replace": "            out[\"stops\"] = {}\n",
+  "suite": "e2e-contract",
+  "expect": "stops by a condition are seen within the minute"
  }
 ]

@@ -483,7 +483,7 @@ async def test_an_automations_own_rhythm(hass: HomeAssistant, freezer) -> None:
 async def test_each_automations_days(hass: HomeAssistant, freezer) -> None:
     """0.39.0: a row a day for each automation: how often it ran, how long that took, how many runs failed, and how often a
     condition stopped it (from the traces kept, so at least that many). Today is what its function's entities show."""
-    from custom_components.functions_board.tplwatch import _clean  # noqa: PLC0415
+    from custom_components.functions_board.tplwatch import STOPS_LOOK, _clean  # noqa: PLC0415
 
     await _home(hass)
     w, eid = _watch(hass), "automation.on_the_door"
@@ -515,14 +515,20 @@ async def test_each_automations_days(hass: HomeAssistant, freezer) -> None:
     w._count_stops(eid, rec())
     w._count_stops(eid, rec())
     assert rec()["days"][day] == [2, 1, 32.0, 2, 0] and rec()["stop_seen"] == now - 5
+    # each is kept, oldest first, with the step it stopped at: Home Assistant's five traces are soon gone
+    assert rec()["stops"] == [[now - 9, "condition/0"], [now - 5, "condition/0"]]
     assert w.today([eid, "automation.none"]) == {"ran": 2, "failed": 1, "secs": 32.0, "stopped": 2, "more": False}
-    # the hourly look counts them too, for every automation
-    w._traces = lambda _e: [{"start": now - 1, "end": now - 1, "exec": "failed_conditions", "step": "condition/0", "error": None}]
-    w._beat_on()
-    assert rec()["days"][day][3] == 3
+    # the look each minute counts them too, for every automation
+    w._traces = lambda _e: [{"start": now - 1, "end": now - 1, "exec": "failed_conditions", "step": "condition/1/conditions/0", "error": None}]
+    w._stops_on()
+    assert rec()["days"][day][3] == 3 and rec()["stops"][-1] == [now - 1, "condition/1/conditions/0"]
+    assert STOPS_LOOK <= 60
     # what the board asks for: every automation's days, or these automations', with the home's own date
     got = w.activity()
     assert got["today"] == day and got["days"][eid] == rec()["days"] and w.activity(["automation.none"])["days"] == {} and w.activity([eid])["days"] == {eid: rec()["days"]}
+    # asked for an automation: its stops one by one too (not for the whole home: that is the days' job), and not in what is seen
+    assert "stops" not in got and w.activity([eid])["stops"] == {eid: rec()["stops"]} and w.activity(["automation.none"])["stops"] == {}
+    assert "stops" not in w.seen()["autos"][eid]
     # another day is another row, and today starts from nothing
     freezer.tick(86400)
     assert w.today([eid])["ran"] == 0
@@ -530,8 +536,8 @@ async def test_each_automations_days(hass: HomeAssistant, freezer) -> None:
     await hass.async_block_till_done()
     assert len(rec()["days"]) == 2 and w.today([eid])["ran"] == 1
     # read back as stored; what's damaged is left out
-    back = _clean({"autos": {eid: {**rec(), "days": {**rec()["days"], "bad": [1, 0, 0, 0, 0]}, "stop_seen": "x"}}}, time.time())["autos"][eid]
-    assert back["days"] == rec()["days"] and "stop_seen" not in back
+    back = _clean({"autos": {eid: {**rec(), "days": {**rec()["days"], "bad": [1, 0, 0, 0, 0]}, "stop_seen": "x", "stops": [*rec()["stops"], ["x", 1]]}}}, time.time())["autos"][eid]
+    assert back["days"] == rec()["days"] and "stop_seen" not in back and back["stops"] == rec()["stops"]
 
 
 async def test_what_is_not_as_usual_is_judged_here(hass: HomeAssistant) -> None:
