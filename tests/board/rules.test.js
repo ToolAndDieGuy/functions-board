@@ -194,6 +194,80 @@ test('0.39.0 A check or the rules changed elsewhere while their dialog is open: 
   done();
 });
 
+// 0.39.0b3 a number typed into a rule or a wait is taken as it is or said to be wrong, where it is typed: never rounded into
+// another rule (0.4 s was saved as 0 s), never swapped for the one before (nothing typed kept the old number, and said saved)
+test('0.39.0 A number in a check\'s editor that can\'t be taken is said where it is typed, and nothing is saved', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake);
+  await fake.setState('light.fb_twin', 'off', { friendly_name: 'Bed Light' });
+  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, 'light.fb_twin': { state: 'off', attributes: { friendly_name: 'Bed Light' } }, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 500 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }, { k: 'atmost', id: LAMP, is: 'on', secs: 600 }, { k: 'times', id: EV, how: 'eq', n: 1 }] });
+  await until(() => el(page, (b, l) => (b._checksOf(l).length === 1 && !b._sync.flying.size ? true : null), lid), 8000);
+  await page.waitForTimeout(800);
+  const stored = async () => { const c = ((await fake.ws({ type: 'functions_board/checks', label: lid })).checks || [])[0]; return c ? { name: c.name, wait: c.steps[1].ms, secs: c.expect[1].secs, n: c.expect[2].n } : null; };
+  const form = () => el(page, (b) => { const m = b._$.modal, q = (s) => m.querySelector(s), v = (s) => (q(s) ? q(s).value : null); return { open: !m.hidden && !!q('[data-act="chk-edit-go"]'), secs: v('[data-f="secs"]'), unit: v('[data-f="unit"]'), n: v('[data-f="n"]'), wait: v('input[data-ckst][type="number"]'),
+    bad: [...m.querySelectorAll('.ckbad')].map((x) => x.textContent).filter(Boolean), marked: [...m.querySelectorAll('input[aria-invalid="true"]')].map((x) => x.dataset.f || 'wait'), dval: q('.dval') ? q('.dval').textContent : '', focus: (b.shadowRoot.activeElement && (b.shadowRoot.activeElement.dataset.f || b.shadowRoot.activeElement.dataset.act)) || null }; });
+  const type = async (sel, v) => { const f = fbq(page, `.modal ${sel}`); await f.fill(v); await f.dispatchEvent('change'); };
+  await fbq(page, '.drawer .ckr [data-act="chk-more"]').first().click(); await fbq(page, '.menu [data-act="chk-edit"]').click(); await fbq(page, '.modal [data-act="chk-edit-go"]').waitFor();
+  const f0 = await form();
+  check('0.39.0 a wait of half a second is shown as it is (0.5), not rounded to 1 s and saved as that', f0.wait === '0.5' && f0.secs === '10' && f0.unit === '60' && f0.n === '1' && !f0.bad.length, f0);
+  const twins = await el(page, (b) => [...b._$.modal.querySelectorAll('.ckrl [data-f="id"] option')].map((o) => o.textContent).filter((t) => /Bed Light/.test(t)));
+  check('0.39.0 two things of one name are told apart in a rule\'s list by their entity ids', twins.includes(`Bed Light (${LAMP})`) && twins.includes('Bed Light (light.fb_twin)') && !twins.includes('Bed Light'), twins);
+
+  // less than a second, in seconds
+  await fbq(page, '.modal [data-f="unit"]').selectOption('1');
+  await type('[data-f="secs"]', '0.4');
+  const f1 = await form();
+  check('0.39.0 0.4 s in a rule: said under it as it is typed, the field marked, and it stays as typed', f1.secs === '0.4' && f1.marked.join() === 'secs' && f1.bad.length === 1 && /whole seconds/.test(f1.bad[0]), f1);
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  await page.waitForTimeout(600);
+  const f2 = await form(), s2 = await stored();
+  check('0.39.0 ... Save saves nothing, says so, and goes to the number', f2.open && /can’t be taken as it is typed/.test(f2.dval) && f2.focus === 'secs' && f2.secs === '0.4' && s2.secs === 600 && s2.name === 'Someone in the hall', { f2, s2 });
+  if (!f2.open) { done(); return; }
+  // the same number of minutes is whole seconds
+  await fbq(page, '.modal [data-f="unit"]').selectOption('60');
+  const f3 = await form();
+  check('0.39.0 ... 0.4 min is 24 s: nothing wrong with it', !f3.bad.length && !f3.marked.length && f3.secs === '0.4', f3);
+  // nothing typed, less than none, a part of a time, a part of a wait finer than it is kept
+  await type('[data-f="secs"]', '');
+  const f4 = await form();
+  await type('[data-f="secs"]', '-5');
+  const f5 = await form();
+  check('0.39.0 nothing typed and less than none are each said, not swapped for the number before', /A number is needed/.test(f4.bad[0] || '') && f4.marked.join() === 'secs' && /less than 0/.test(f5.bad[0] || '') && f5.secs === '-5', { f4, f5 });
+  await type('[data-f="secs"]', '0.4');
+  await type('[data-f="n"]', '1.5');
+  await type('input[data-ckst][type="number"]', '0.0004');
+  const f6 = await form();
+  check('0.39.0 a part of a time and a wait finer than a thousandth of a second, each said at its own field', f6.marked.join() === 'wait,n' && f6.bad.length === 2 && /thousandth/.test(f6.bad[0]) && /whole number of times/.test(f6.bad[1]), f6);
+  // another control changed meanwhile draws the dialog again: what was typed wrong is still there, and still said
+  await fbq(page, '.modal [data-act="chk-r-add"]').click();
+  await page.waitForTimeout(300);
+  const f7 = await form();
+  check('0.39.0 ... drawn again (a rule added), what was typed wrong is still there and still said', f7.n === '1.5' && f7.wait === '0.0004' && f7.marked.join() === 'wait,n' && f7.bad.length === 2, f7);
+  await fbq(page, '.modal .ckrl >> nth=-1 >> [data-act="chk-x-del"]').click();
+  await type('[data-f="n"]', '2');
+  await type('input[data-ckst][type="number"]', '0.25');
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  await until(async () => ((await stored()) || {}).n === 2 || null, 8000).catch(() => null);
+  const s8 = await stored();
+  check('0.39.0 put right, it is saved as typed: 0.4 min is 24 s, a wait of a quarter second is 250 ms', s8.secs === 24 && s8.n === 2 && s8.wait === 250, s8);
+  done();
+});
+
+// 0.39.0b3 from a saved check into Explore: the look starts from where the check's steps leave the home
+test('0.39.0 Explore from a saved check: its steps are played, and the look starts from there', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake);
+  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+  await until(() => el(page, (b, l) => (b._checksOf(l).length === 1 ? true : null), lid), 8000);
+  await fbq(page, '.drawer .ckr [data-act="chk-more"]').first().click();
+  const there = await fbq(page, '.menu [data-act="chk-explore-from"]').count(), item = there ? ((await fbq(page, '.menu [data-act="chk-explore-from"]').textContent()) || '').trim() : null;
+  if (there) await fbq(page, '.menu [data-act="chk-explore-from"]').click();
+  const got = await until(() => el(page, (b, lamp) => { const g = b._sbx; return g && g.tab === 'ex' && g.ex && !g.ex.running ? { on: b._sbxOn(), from: g.exFrom, prefix: (g.ex.prefix || []).map((s) => s.op), done: g.rec.steps.length, ran: g.eng.log.length, tried: g.ex.ex.tried } : null; }, LAMP), there ? 60000 : 1500).catch(() => null);
+  check('0.39.0 a check\'s menu has Explore from here: the sandbox opens on Explore with the check played', item === 'Explore from here' && !!got && got.on && got.done === 2 && got.ran > 0, { item, got });
+  check('0.39.0 ... and what it tries starts from the check\'s own steps, not from the home as it is now', !!got && got.from === 'here' && got.prefix.join() === 'set,advance' && got.tried > 0, got);
+  const seg = await el(page, (b) => { const x = b._$.drawer.querySelector('.sbxfrom [aria-pressed="true"], .sbxfrom [aria-checked="true"], .sbxfrom .on'); return x ? x.textContent.trim() : null; });
+  check('0.39.0 ... which the page says: Start from, the 2 things done here', /2 things done here/.test(seg || ''), seg);
+  done();
+});
+
 test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, and it can be kept as a check', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake, {}, { one: true });
   const rule = (x) => ({ id: 'r' + x.k, name: x.k, at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [x] });

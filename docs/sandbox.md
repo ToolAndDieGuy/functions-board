@@ -301,7 +301,8 @@ It then says, most important first:
   automations that are turned off, and what it didn't try (a sentence with a word to fill in, a Z-Wave value).
 
 **Keep looking** goes on from what is known, for longer. With something done in the sandbox first, it asks whether to start
-from the home as it is or from what you did. With a box picked on the board, **Only *name*** looks for that one alone. What
+from the home as it is or from what you did (a saved check's ⋯ menu has **Explore from here**, which plays the check
+first). With a box picked on the board, **Only *name*** looks for that one alone. What
 was found stays until a config changes, also after the sandbox is closed.
 
 ### Shake it

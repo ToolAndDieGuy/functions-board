@@ -224,4 +224,15 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     check('conflict: said to be intended while they shared one start, it is asked again once they share another too', !!L.conflictMeant(f1[0], said) && L.conflictKey(f1[0]) === L.conflictKey(f2[0]) && !L.conflictMeant(f2[0], said), [L.conflictSig(f1[0]), L.conflictSig(f2[0])]);
     check('conflict: ... and a word said before a pair\'s starts were all kept is still that word (one start: as it was written then)', L.conflictSig(f1[0]) === L.conflictSig(Object.assign({}, f1[0], { causes: undefined })));
   }
+  // ---- (0.39.0b3) a number as it is typed into a form: taken as it is, or said to be wrong; never made into another
+  {
+    const n = (raw, o) => L.typedNumber(raw, o), j = JSON.stringify;
+    check('typed number: whole seconds, minutes and hours come to seconds', j([n('10'), n('5', { unit: 60 }), n('2', { unit: 3600 }), n('0')]) === j([{ v: 10 }, { v: 300 }, { v: 7200 }, { v: 0 }]), [n('10'), n('5', { unit: 60 }), n('2', { unit: 3600 }), n('0')]);
+    check('typed number: less than a second isn\'t made into none, nor 1.5 into 2', n('0.4').bad === 'part' && n('1.5').bad === 'part', [n('0.4'), n('1.5')]);
+    check('typed number: half a minute is 30 s; a part of a minute that isn\'t whole seconds is said', n('0.5', { unit: 60 }).v === 30 && n('0.001', { unit: 60 }).bad === 'part' && n(' 1.50 ', { unit: 60 }).v === 90, [n('0.5', { unit: 60 }), n('0.001', { unit: 60 })]);
+    check('typed number: nothing typed, what is no number and less than none are each said, not swapped for the value before', n('').bad === 'empty' && n(null).bad === 'empty' && n('abc').bad === 'nan' && n('-1').bad === 'neg', [n(''), n(null), n('abc'), n('-1')]);
+    check('typed number: more than the most is said, not cut to the most', n('32', { unit: 86400, max: L.ruleMax('secs') }).bad === 'max' && n('31', { unit: 86400, max: L.ruleMax('secs') }).v === 31 * 86400 && n('10001', { max: L.ruleMax('n') }).bad === 'max' && n('10000', { max: L.ruleMax('n') }).v === 10000, [n('32', { unit: 86400, max: L.ruleMax('secs') }), n('10001', { max: L.ruleMax('n') })]);
+    check('typed number: a wait is told to the thousandth of a second, no finer', n('0.5', { unit: 1000 }).v === 500 && n('0.0004', { unit: 1000 }).bad === 'part' && n('367', { unit: 86400000, max: L.CHECK_WAIT_MAX }).bad === 'max', [n('0.5', { unit: 1000 }), n('0.0004', { unit: 1000 })]);
+    check('typed number: the most a form takes is the most a rule is kept with', L.cleanRule({ k: 'atmost', id: PUMP, is: 'on', secs: L.ruleMax('secs') + 5 }).secs === L.ruleMax('secs') && L.cleanRule({ k: 'times', id: 'automation.a', how: 'eq', n: L.ruleMax('n') + 5 }).n === L.ruleMax('n'));
+  }
 })();

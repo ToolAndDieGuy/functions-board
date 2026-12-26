@@ -20680,5 +20680,160 @@
   "suite": "board-rules",
   "expect": "0.39.0 the function's rules changed elsewhere while their dialog is open: not saved over either",
   "only": "0.39.0 A check or the rules changed elsewhere"
+ },
+ {
+  "name": "typed number: less than a second is rounded to none",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "  if (Math.abs(v - w) > 1e-6) return { bad: 'part' };\n",
+  "replace": "",
+  "suite": "rules",
+  "expect": "typed number: less than a second isn't made into none, nor 1.5 into 2"
+ },
+ {
+  "name": "typed number: the unit isn't counted in",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "const v = n * unit, w = Math.round(v);",
+  "replace": "const v = n, w = Math.round(v);",
+  "suite": "rules",
+  "expect": "typed number: whole seconds, minutes and hours come to seconds"
+ },
+ {
+  "name": "typed number: half a minute is refused",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "if (Math.abs(v - w) > 1e-6) return { bad: 'part' };",
+  "replace": "if (Math.abs(n - Math.round(n)) > 1e-6) return { bad: 'part' };",
+  "suite": "rules",
+  "expect": "typed number: half a minute is 30 s; a part of a minute that isn't whole seconds is said"
+ },
+ {
+  "name": "typed number: nothing typed is none",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "  if (!s) return { bad: 'empty' };\n",
+  "replace": "",
+  "suite": "rules",
+  "expect": "typed number: nothing typed, what is no number and less than none are each said, not swapped for the value before"
+ },
+ {
+  "name": "typed number: more than the most is cut to it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "return w > max ? { bad: 'max' } : { v: w };",
+  "replace": "return { v: Math.min(w, max) };",
+  "suite": "rules",
+  "expect": "typed number: more than the most is said, not cut to the most"
+ },
+ {
+  "name": "typed number: a wait is read in whole seconds",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "  if (n < 0) return { bad: 'neg' };\n",
+  "replace": "  if (n < 0) return { bad: 'neg' };\n  if (unit === 1000 && n % 1) return { bad: 'part' };\n",
+  "suite": "rules",
+  "expect": "typed number: a wait is told to the thousandth of a second, no finer"
+ },
+ {
+  "name": "typed number: a form takes more than a rule is kept with",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "export const ruleMax = (p) => (p === 'n' ? RULE_N_MAX : RULE_MAX);",
+  "replace": "export const ruleMax = (p) => (p === 'n' ? RULE_N_MAX * 2 : RULE_MAX * 2);",
+  "suite": "rules",
+  "expect": "typed number: the most a form takes is the most a rule is kept with"
+ },
+ {
+  "name": "numbers, board: a wait is shown in whole seconds",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "d.bad.get(s).ms.raw : (s.ms || 0) / 1000)}",
+  "replace": "d.bad.get(s).ms.raw : Math.round((s.ms || 0) / 1000))}",
+  "suite": "board-rules",
+  "expect": "0.39.0 a wait of half a second is shown as it is",
+  "only": "A number in a check"
+ },
+ {
+  "name": "numbers, board: two things of one name look the same in a rule's list",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "return count.get(n) > 1 ? `${n} (${k})` : n; };",
+  "replace": "return n; };",
+  "suite": "board-rules",
+  "expect": "0.39.0 two things of one name are told apart in a rule's list by their entity ids",
+  "only": "A number in a check"
+ },
+ {
+  "name": "numbers, board: a number that can't be taken isn't said when it is typed",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (f === 'secs' || f === 'n' || f === 'unit') { this._checkNumMarks(true); return; }",
+  "replace": "if (f === 'secs' || f === 'n' || f === 'unit') { this._checkEditRead(); return; }",
+  "suite": "board-rules",
+  "expect": "0.39.0 0.4 s in a rule: said under it as it is typed, the field marked, and it stays as typed",
+  "only": "A number in a check"
+ },
+ {
+  "name": "numbers, board: Save goes through with a number that can't be taken",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if ([...d.bad.keys()].some((k) => d.c.expect.includes(k) || d.c.steps.includes(k))) {",
+  "replace": "      if (d.bad.size > 99) {",
+  "suite": "board-rules",
+  "expect": "0.39.0 ... Save saves nothing, says so, and goes to the number",
+  "only": "A number in a check"
+ },
+ {
+  "name": "numbers, board: the unit picked isn't read with the number",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "take('secs', +f('unit') || 1); take('n', 1);",
+  "replace": "take('secs', 1); take('n', 1);",
+  "suite": "board-rules",
+  "expect": "0.39.0 ... 0.4 min is 24 s: nothing wrong with it",
+  "only": "A number in a check"
+ },
+ {
+  "name": "numbers, board: every wrong number is called a part of a second",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "      if (why === 'empty' || why === 'nan') return T('num_bad_empty');\n      if (why === 'neg') return T('num_bad_neg');\n",
+  "replace": "",
+  "suite": "board-rules",
+  "expect": "0.39.0 nothing typed and less than none are each said, not swapped for the number before",
+  "only": "A number in a check"
+ },
+ {
+  "name": "numbers, board: a wait typed wrong isn't marked",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (r.bad) d.bad.set(s, { ms: { raw: x.value, why: r.bad } }); else { d.bad.delete(s); s.ms = r.v; } }",
+  "replace": "if (!r.bad) { d.bad.delete(s); s.ms = r.v; } }",
+  "suite": "board-rules",
+  "expect": "0.39.0 a part of a time and a wait finer than a thousandth of a second, each said at its own field",
+  "only": "A number in a check"
+ },
+ {
+  "name": "numbers, board: drawn again, a rule shows the number it had before",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "this._ruleHtml(c, x, i, !d.fn && c.expect.length < 2, d.fn, d.bad.get(x))",
+  "replace": "this._ruleHtml(c, x, i, !d.fn && c.expect.length < 2, d.fn)",
+  "suite": "board-rules",
+  "expect": "what was typed wrong is still there and still said",
+  "only": "A number in a check"
+ },
+ {
+  "name": "numbers, board: a number put right is still held as wrong",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (b) d.bad.set(x, b); else d.bad.delete(x); });",
+  "replace": "if (b) d.bad.set(x, b); });",
+  "suite": "board-rules",
+  "expect": "0.39.0 put right, it is saved as typed: 0.4 min is 24 s, a wait of a quarter second is 250 ms",
+  "only": "A number in a check"
+ },
+ {
+  "name": "explore, board: a check's menu has no way into Explore",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "          { act: 'chk-explore-from', icon: 'mdi:compass-outline', text: T('chk_explore_from'), data: { id: c.id } },\n",
+  "replace": "",
+  "suite": "board-rules",
+  "expect": "0.39.0 a check's menu has Explore from here: the sandbox opens on Explore with the check played",
+  "only": "Explore from a saved"
+ },
+ {
+  "name": "explore, board: from a check, it starts from the home as it is now",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "Object.assign(this._sbx, { exFrom: 'here', ex: null });",
+  "replace": "Object.assign(this._sbx, { ex: null });",
+  "suite": "board-rules",
+  "expect": "0.39.0 ... and what it tries starts from the check's own steps, not from the home as it is now",
+  "only": "Explore from a saved"
  }
 ]

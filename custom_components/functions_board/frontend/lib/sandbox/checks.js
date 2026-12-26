@@ -10,6 +10,8 @@ import { cleanRule, isRule, ruleCounts, ruleEnts, runRule, RULE_KINDS, sbxGoing,
        items: the automations and scripts that took part (the function's own and the related ones on its board),
        steps: [{ op: set|event|mqtt|run|advance|next, … }], answers: [{ key, text, value }] given to its questions,
        expect: [{ k: state, id, state } | { k: ran|stopped|notran, id } | { k: apart, atmost, within, times, hold: a rule (rules.js) }] } ---------- */
+// the longest one wait of a check, in milliseconds
+export const CHECK_WAIT_MAX = 366 * 864e5;
 export const CHECK_OPS = new Set(['set', 'event', 'mqtt', 'run', 'advance', 'next', 'press', 'ha', 'webhook', 'tag', 'calendar', 'say', 'behave', 'zwave']);
 // one step of a check (or of what you do in the sandbox), done on an engine
 export function sbxDoStep(eng, s) {
@@ -71,7 +73,7 @@ export function cleanCheck(c) {
     // (0.36.5, D09) variables are a script's (its fields); an automation is run as Home Assistant runs one, with none,
     // so none are kept for it that its replay would leave out
     if (x.op === 'run') return (id(x.id) || unknown()) && Object.assign({ op: 'run', id: x.id, conds: !!x.conds, ti: Number.isInteger(x.ti) ? x.ti : null }, x.vars && typeof x.vars === 'object' && Object.keys(x.vars).length && !x.id.startsWith('automation.') ? { vars: plain(x.vars) } : {});
-    if (x.op === 'advance') return { op: 'advance', ms: Math.max(0, Math.min(366 * 864e5, Math.round(+x.ms || 0))) };
+    if (x.op === 'advance') return { op: 'advance', ms: Math.max(0, Math.min(CHECK_WAIT_MAX, Math.round(+x.ms || 0))) };
     return { op: 'next' };
   }).filter(Boolean);
   const answers = (Array.isArray(c.answers) ? c.answers : []).slice(0, 50).filter((a) => a && typeof a === 'object').map((a) => ({ key: sem(a.key, 300), text: sem(a.text, 500), value: typeof a.value === 'boolean' || typeof a.value === 'number' ? a.value : sem(a.value, 500) }));

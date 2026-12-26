@@ -16,6 +16,11 @@ On the function's **Checks** tab, **Rules** are listed above the checks: choose 
 rule is missed: in [Compare](compare.md) when there is none to hold a change to, and in the sandbox's Explore. The rule is a
 sentence with a control where each part of it is. The first control picks the kind. **Edit rules** changes or removes them.
 
+A time is whole seconds, minutes or hours (half a minute is fine: 0.5 min is 30 s), a count a whole number. A number that
+can't be taken as typed (nothing, less than 0, 0.4 s) is said under the rule as you type it, and nothing is saved until it is
+put right: it is never rounded into another rule, and never swapped for the number that was there before. Two things with the
+same name are listed with their entity ids.
+
 A rule about something a saved check never recorded can't be told on that check: it says so, and it is told on recorded
 history and on checks that have it.
 

@@ -154,3 +154,18 @@ and on `'changed'` or `'gone'` writes nothing, keeps the draft and draws the not
 (`_checkEditMine`: `d.over`, once; a check that is gone is saved under a new id). A new dialog that holds a copy of
 something `BoardSync` keeps does the same; the ones that write to Home Assistant (arrows, recipes, the wizard) already
 refuse on `stale`.
+
+**A number typed into a form is read in one place** (0.39.0b3, same audit: 0.4 s was kept as 0 s, an empty or negative
+number kept the one before, and the dialog said saved). `typedNumber(raw, { unit, max })` (`lib/sandbox/rules.js`) gives
+`{ v }` in whole units or `{ bad }` (`empty`, `nan`, `neg`, `part`, `max`); `ruleMax(p)` and `CHECK_WAIT_MAX` are the same
+limits `cleanRule` and `cleanCheck` keep a value to, so a form never takes what would be cut. `_ruleRead` hands back what is
+wrong instead of skipping it; the check dialog keeps it in `d.bad` (a Map by the rule or step object, so it follows a rule
+through deletes and redraws), draws the field as typed with `aria-invalid` and the reason in `.ckbad` (`_numBadText`), and
+`_checkEditGo` saves nothing while any is left. `_checkNumMarks` writes the marks in place, without drawing the dialog
+again: a `change` comes from the blur that a press on Save causes, and a dialog drawn again under the pointer loses that
+press. A check's wait is shown as `ms / 1000` (it was `Math.round`, which a later Save then wrote back).
+
+**From a check into Explore** (0.39.0b3): `_checkPlay(id, pause)` is the one way a check's steps are played in the sandbox
+(`_checkReplay` with a pause to watch, `_checkExplore` without, then `exFrom: 'here'` and `_sbxExOpen`). The look's
+`prefix` is the sandbox's recorded steps, as it is from the Explore tab's own "Start from".
+

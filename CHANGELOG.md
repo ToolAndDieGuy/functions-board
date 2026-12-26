@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- **Explore from a saved check.** A check's ⋯ menu has **Explore from here**: its steps are played in the sandbox, and Explore
+  starts from where they leave the home.
+
 ### Fixed
 
 - **A rule that was never put to the test no longer passes.** "When the motion comes on, the light must be on within 10 s"
@@ -20,6 +25,11 @@
 - **A check's editor no longer saves over what someone else saved meanwhile.** With a check (or a function's rules) open
   in two places, the second Save quietly dropped what the first had added to it, and said "saved". It now stops, says it was
   changed somewhere else, keeps what you wrote, and offers **Show what is there now** or **Save mine over it**.
+- **A number typed into a rule is taken as typed, or said to be wrong.** 0.4 s was saved as 0 s, which is another rule;
+  an empty or negative number silently kept the one before, and the editor said "saved". The rule now says what is wrong under
+  the number as you type it and saves nothing until it is right. A check's wait of less than a second was shown rounded (0.5 s
+  as 1) and saved as that the next time the check was edited: it is shown and kept as it is.
+- **Two things with the same name can be told apart in a rule's list**: each is listed with its entity id.
 - **Every missed deadline is counted.** A rule asked several times in one check says how many of them it missed, not only
   the first.
 

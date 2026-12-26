@@ -20,7 +20,7 @@ import { FIXED_STATES } from '../states.js';
 export const RULE_SECS = 5;
 // how many of a rule's occasions are told one by one
 const EACH_MAX = 20;
-const RULE_MAX = 31 * 86400;
+const RULE_MAX = 31 * 86400, RULE_N_MAX = 10000;
 const known = (s) => s != null && s !== 'unknown' && s !== 'unavailable';
 // each kind: the parts it has (other: a second entity and its state) and what a new one starts with
 export const RULE_KINDS = {
@@ -40,6 +40,23 @@ export const ruleCounts = (id) => (/^(automation|script)\./.test(id) ? 'run' : /
 // the entities whose states a rule goes by (a run or a message has none)
 export const ruleEnts = (x) => (isRule(x) ? [...(x.k === 'times' && ruleCounts(x.id) !== 'state' ? [] : [x.id]), ...(x.other ? [x.other] : [])] : []);
 
+// (0.39.0b3) a number as it is typed into a form, read in one place: → { v }, what it comes to in whole `unit`s (seconds
+// of a rule's time: unit 1, 60 or 3600; a count: 1; a wait's milliseconds: 1000), or { bad }, what is wrong with it:
+// 'empty', 'nan', 'neg', 'part' (it doesn't come to a whole one: 0.4 s isn't 0 s, which would be another rule) or 'max'.
+// Nothing wrong is rounded, cut to the most, or swapped for the value before: the form says it where it was typed
+export function typedNumber(raw, { unit = 1, max = Infinity } = {}) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return { bad: 'empty' };
+  const n = Number(s);
+  if (!Number.isFinite(n)) return { bad: 'nan' };
+  if (n < 0) return { bad: 'neg' };
+  const v = n * unit, w = Math.round(v);
+  if (Math.abs(v - w) > 1e-6) return { bad: 'part' };
+  return w > max ? { bad: 'max' } : { v: w };
+}
+// the most a rule's number may be (p: 'secs' or 'n'): what cleanRule holds it to
+export const ruleMax = (p) => (p === 'n' ? RULE_N_MAX : RULE_MAX);
+
 // a rule as it is kept, or null for what isn't one
 export function cleanRule(x) {
   if (!isRule(x)) return null;
@@ -55,7 +72,7 @@ export function cleanRule(x) {
       if (!v || v.length > 255) return null;
       out[p] = v;
     } else if (p === 'how') out.how = ['eq', 'most', 'least'].includes(x.how) ? x.how : 'eq';
-    else { const v = p === 'n' ? num(x.n, 1, 10000) : num(x.secs, RULE_KINDS[x.k].secs, RULE_MAX); if (v == null) return null; out[p] = v; }
+    else { const v = p === 'n' ? num(x.n, 1, RULE_N_MAX) : num(x.secs, RULE_KINDS[x.k].secs, RULE_MAX); if (v == null) return null; out[p] = v; }
   }
   return out;
 }

@@ -1,4 +1,4 @@
-import { EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, ruleCounts, ruleStates, unhtml } from '../lib/index.js';
+import { CHECK_WAIT_MAX, EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, ruleCounts, ruleMax, ruleStates, typedNumber, unhtml } from '../lib/index.js';
 
 // how long, as a number and its unit: the largest one it is whole in (0: seconds)
 const UNITS = [3600, 60, 1];
@@ -111,33 +111,52 @@ export const rulesPart = {
       return x;
     },
     // fn: the function's own (how many times is a check's to say, so it isn't offered)
-    _ruleHtml(c, x, i, only, fn) {
+    // bad: what is wrong with a number typed into it (_ruleRead), drawn as it was typed with the reason under the sentence
+    _ruleHtml(c, x, i, only, fn, bad) {
       const { mine, other: rest } = this._ruleEnts(c, x.k === 'times'), opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
+      // (0.39.0b3) two things of one name are told apart by their entity ids
+      const count = new Map(); mine.concat(rest).forEach((k) => { const n = this._checkName(k); count.set(n, (count.get(n) || 0) + 1); });
+      const named = (k) => { const n = this._checkName(k); return count.get(n) > 1 ? `${n} (${k})` : n; };
       const pick = (f, label, opts) => `<select data-ckr="${i}" data-f="${f}" aria-label="${esc(label)}">${opts}</select>`;
       const ents = (f, on) => {
-        const list = (ks) => ks.map((k) => opt(k, this._checkName(k), k === on)).join(''), gone = mine.concat(rest).includes(on) ? '' : opt(on, this._checkName(on), true);
+        const list = (ks) => ks.map((k) => opt(k, named(k), k === on)).join(''), gone = mine.concat(rest).includes(on) ? '' : opt(on, this._checkName(on), true);
         return pick(f, f === 'id' ? T('chk_rule_what') : T('chk_rule_while'), !mine.length ? gone + list(rest) : `${gone}<optgroup label="${esc(T('chk_rule_in'))}">${list(mine)}</optgroup>${rest.length ? `<optgroup label="${esc(T('chk_rule_out'))}">${list(rest)}</optgroup>` : ''}`);
       };
       const sts = (f, id, on) => pick(f, `${T('chk_e_state')}: ${this._checkName(id)}`, this._ruleStates(c, id, on).map((s) => opt(s, this._fmtState(id, s).toLowerCase(), s === on)).join(''));
-      const num = (f, v, label) => `<input type="number" min="0" step="1" inputmode="numeric" data-ckr="${i}" data-f="${f}" value="${esc(v)}" aria-label="${esc(label)}">`;
-      const id = ents('id', x.id), is = x.is == null ? '' : sts('is', x.id, x.is), other = x.other ? ents('other', x.other) : '', otherIs = x.other ? sts('otherIs', x.other, x.otherIs) : '', u = unitOf(x.secs);
+      const num = (f, v, label) => `<input type="number" min="0" step="any" inputmode="decimal" data-ckr="${i}" data-f="${f}" value="${esc(bad && bad[f] ? bad[f].raw : v)}" aria-label="${esc(label)}"${bad && bad[f] ? ' aria-invalid="true"' : ''}>`;
+      const id = ents('id', x.id), is = x.is == null ? '' : sts('is', x.id, x.is), other = x.other ? ents('other', x.other) : '', otherIs = x.other ? sts('otherIs', x.other, x.otherIs) : '', u = bad && bad.secs ? bad.secs.unit : unitOf(x.secs);
       let n = '', how = '';
       if (x.secs != null) n = `<span class="ckdur">${num('secs', x.secs / u, x.k === 'within' ? T('chk_rule_in_n') : T('chk_rule_secs'))}${pick('unit', T('chk_rule_unit'), [[1, T('tune_u_s')], [60, T('tune_u_min')], [3600, T('tune_u_h')]].map(([k, l]) => opt(String(k), l, k === u)).join(''))}</span>`;
       if (x.k === 'times') { how = pick('how', T('chk_rule_how'), HOW.map(([k, l]) => opt(k, l(), k === x.how)).join('')); n = num('n', x.n, T('chk_rule_n')); }
       const what = x.k === 'times' ? ruleCounts(x.id) : '';
       const says = { apart: () => T('chk_rule_edit', { id, is, other, otherIs, n }), atmost: () => T('chk_rule_edit_atmost', { id, is, n }), within: () => T('chk_rule_edit_within', { id, is, other, otherIs, n }), hold: () => T('chk_rule_edit_hold', { id, other, otherIs }),
         times: () => (what === 'run' ? T('chk_rule_edit_run', { id, how, n }) : what === 'sent' ? T('chk_rule_edit_sent', { id, how, n }) : T('chk_rule_edit_times', { id, is, how, n })) }[x.k]();
-      return `<li class="ckeo ckrl" data-key="r${i}" data-rule="${i}"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><div class="ckrb">${pick('k', T('chk_rule_kind'), NAMES.filter(([k]) => !fn || k !== 'times' || x.k === 'times').map(([k, l]) => opt(k, l(), k === x.k)).join(''))}<span class="cket">${says}</span></div>`
+      return `<li class="ckeo ckrl" data-key="r${i}" data-rule="${i}"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><div class="ckrb">${pick('k', T('chk_rule_kind'), NAMES.filter(([k]) => !fn || k !== 'times' || x.k === 'times').map(([k, l]) => opt(k, l(), k === x.k)).join(''))}<span class="cket">${says}</span><span class="ckbad" role="alert">${esc(this._ruleBadText(bad))}</span></div>`
         + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_rule_drop'))}"${only ? ' disabled' : ''}><ha-icon icon="mdi:close"></ha-icon></button></li>`;
     },
-    // what its controls say, into the rule. el: the dialog
+    // what its controls say, into the rule. el: the dialog. → null, or what is wrong with a number typed into it:
+    // { secs | n: { raw, why, unit } }. (0.39.0b3) Such a number isn't taken and isn't swapped for the one before either:
+    // the rule keeps its value, the form keeps what was typed and says why (0.4 s was saved as 0 s, another rule)
     _ruleRead(el, i, x) {
       const f = (n) => { const e = el.querySelector(`[data-ckr="${i}"][data-f="${n}"]`); return e ? e.value : null; };
       ['id', 'is', 'other', 'otherIs', 'how'].forEach((p) => { const v = f(p); if (v != null) x[p] = v; });
-      const num = (v) => (v != null && v !== '' && +v >= 0 ? +v : null), secs = num(f('secs')), n = num(f('n'));
-      if (secs != null) x.secs = Math.round(secs * (+f('unit') || 1));
-      if (n != null) x.n = Math.round(n);
+      const bad = {};
+      const take = (p, unit) => {
+        const raw = f(p), r = raw == null ? null : typedNumber(raw, { unit, max: ruleMax(p) });
+        if (r && r.bad) bad[p] = { raw, why: r.bad, unit }; else if (r) x[p] = r.v;
+      };
+      take('secs', +f('unit') || 1); take('n', 1);
+      return Object.keys(bad).length ? bad : null;
     },
+    // why a number as typed can't be taken, in words. kind: 'secs' (a rule's time), 'n' (how many times), 'wait' (a
+    // check's wait, in seconds to the thousandth)
+    _numBadText(why, kind) {
+      if (why === 'empty' || why === 'nan') return T('num_bad_empty');
+      if (why === 'neg') return T('num_bad_neg');
+      if (why === 'max') return kind === 'n' ? T('num_bad_max_n', { n: ruleMax('n').toLocaleString('en-US') }) : T('num_bad_max', { dur: fmtDiffDur(kind === 'wait' ? CHECK_WAIT_MAX / 1000 : ruleMax('secs')) });
+      return kind === 'n' ? T('num_bad_part_n') : kind === 'wait' ? T('num_bad_part_wait') : T('num_bad_part');
+    },
+    _ruleBadText(bad) { const p = bad && (bad.secs ? 'secs' : bad.n ? 'n' : null); return p ? this._numBadText(bad[p].why, p) : ''; },
     // one of its controls changed: what goes with it follows (another entity: its own states, the likeliest first; another
     // kind: that sentence). x: the rule as it was. → the rule, or null when nothing but that control changed
     _rulePicked(c, x, f, value) {

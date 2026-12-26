@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, fmtDurLong, fold, FN_RULES_ID, helpBtn, isRule, markProblems, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, fmtDurLong, fold, FN_RULES_ID, helpBtn, isRule, markProblems, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -9,7 +9,7 @@ export const problemsPart = {
     plug() {
       return {
         // a rule's entity picked: its own states to choose from
-        change: (t) => { if (!t.dataset || t.dataset.ckr == null) return false; this._checkRulePick(t); return true; },
+        change: (t) => { if (!t.dataset || (t.dataset.ckr == null && !(t.dataset.ckst != null && t.type === 'number'))) return false; if (t.dataset.ckr == null) this._checkNumMarks(true); else this._checkRulePick(t); return true; },
         state: () => { this._probs = new Map(); this._checkRes = new Map(); },
         // problems and saved checks
         actions: {
@@ -17,6 +17,7 @@ export const problemsPart = {
           'chk-save-go': () => { this._checkSaveGo(); },
           'chk-run': (el) => { this._runChecks(this._data.ui.current, el.dataset.id ? [el.dataset.id] : null, true); },
           'chk-replay': (el) => { this._checkReplay(el.dataset.id); },
+          'chk-explore-from': (el) => { this._ha.quiet(this._checkExplore(el.dataset.id), 'the sandbox says what it couldn\'t do', null); },
           'chk-del': (el) => { this._checkDel(el.dataset.id); },
           'chk-edit': (el) => { this._checkEditDlg(el.dataset.id); },
           'chk-edit-go': () => { this._checkEditGo(); },
@@ -224,7 +225,7 @@ export const problemsPart = {
     // What is kept of it now: the check (null: deleted meanwhile), or the function's rules
     _checkEditNow(d) { const label = this._data.ui.current; return d.fn ? this._fnRules(label) : this._checksOf(label).find((x) => x.id === d.id) || null; },
     // ... noted as the dialog opens: the function it is of, and what it was opened on
-    _checkEditOn(d) { return Object.assign(d, { label: this._data.ui.current, was: canon(this._checkEditNow(d)), newer: null, over: false }); },
+    _checkEditOn(d) { return Object.assign(d, { label: this._data.ui.current, was: canon(this._checkEditNow(d)), newer: null, over: false, bad: new Map() }); },
     // ... and asked as it saves: 'changed' or 'gone' when it isn't what it was opened on, null when it is (or when the
     // person said to save over it)
     _checkEditNewer(d) {
@@ -262,11 +263,15 @@ export const problemsPart = {
       const d = this._chkEdit, i = +t.dataset.ckr, f = t.dataset.f, was = d && d.c.expect[i];
       if (!isRule(was)) return;
       const old = Object.assign({}, was), ent = f === 'id' || f === 'other';
+      // (a number, or its unit: read, and what is wrong with it said beside it)
+      if (f === 'secs' || f === 'n' || f === 'unit') { this._checkNumMarks(true); return; }
       this._checkEditRead();
       if (ent) d.c.expect[i][f] = old[f];
       const x = this._rulePicked(d.c, d.c.expect[i], f, t.value);
       // (another kind that this check has too little for: said, and the rule stays as it was)
       if (!x) { if (f === 'k') { this._checkEditDraw(); this._$.modal.querySelector('.dval').textContent = T('chk_rule_two'); } return; }
+      // (the same sentence about another thing keeps a number typed wrong, to be fixed; another kind starts over)
+      if (d.bad.has(was)) { if (x.k === was.k) d.bad.set(x, d.bad.get(was)); d.bad.delete(was); }
       d.c.expect[i] = x;
       this._checkEditDraw();
       const el = this._$.modal.querySelector(`select[data-ckr="${i}"][data-f="${f}"]`);
@@ -281,11 +286,29 @@ export const problemsPart = {
         const s = d.c.steps[+x.dataset.ckst];
         if (!s) return;
         if (s.op === 'set' && !(s.attrs && s.state == null)) s.state = x.value;
-        else if (s.op === 'advance') { const v = parseFloat(x.value); if (isFinite(v) && v >= 0) s.ms = Math.round(v * 1000); }
+        else if (s.op === 'advance') { const r = typedNumber(x.value, { unit: 1000, max: CHECK_WAIT_MAX }); if (r.bad) d.bad.set(s, { ms: { raw: x.value, why: r.bad } }); else { d.bad.delete(s); s.ms = r.v; } }
         else if (s.op === 'event') s.type = x.value;
       });
-      d.c.expect.forEach((x, i) => { if (isRule(x)) this._ruleRead(m, i, x); });
+      d.c.expect.forEach((x, i) => { if (!isRule(x)) return; const b = this._ruleRead(m, i, x); if (b) d.bad.set(x, b); else d.bad.delete(x); });
       m.querySelectorAll('input[data-ckx]').forEach((x) => { const e = d.c.expect[+x.dataset.ckx]; if (e && e.k === 'state') e.state = x.value; });
+    },
+    // (0.39.0b3) what is wrong with the numbers typed, said beside each, in place: nothing is drawn again, so a press on
+    // Save that took the focus from the field still lands. read: the dialog is read first
+    _checkNumMarks(read) {
+      const d = this._chkEdit, m = this._$.modal;
+      if (!d) return;
+      if (read) this._checkEditRead();
+      const mark = (inp, on) => { if (on) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid'); };
+      m.querySelectorAll('li[data-rule]').forEach((li) => {
+        const i = +li.dataset.rule, b = d.bad.get(d.c.expect[i]), say = li.querySelector('.ckbad'), text = this._ruleBadText(b);
+        li.querySelectorAll('input[data-ckr]').forEach((inp) => mark(inp, !!(b && b[inp.dataset.f])));
+        if (say && say.textContent !== text) say.textContent = text;
+      });
+      m.querySelectorAll('input[data-ckst][type="number"]').forEach((inp) => {
+        const b = d.bad.get(d.c.steps[+inp.dataset.ckst]), say = inp.parentNode.querySelector('.ckbad'), text = b ? this._numBadText(b.ms.why, 'wait') : '';
+        mark(inp, !!b);
+        if (say && say.textContent !== text) say.textContent = text;
+      });
     },
     _checkEditDraw() {
       const d = this._chkEdit, m = this._$.modal, c = d.c;
@@ -294,14 +317,14 @@ export const problemsPart = {
       const newer = !d.newer ? '' : `<div class="cknewer" role="alert"><ha-icon icon="mdi:account-alert-outline" aria-hidden="true"></ha-icon><div><p>${d.newer === 'gone' ? T('chk_newer_gone') : d.fn ? T('chk_newer_rules') : T('chk_newer')}</p><div class="cknewb">`
         + `${btn({ act: 'chk-edit-mine', icon: 'mdi:content-save-alert-outline', text: d.newer === 'gone' ? T('chk_newer_new') : T('chk_newer_mine') })}${btn({ kind: 'text', act: 'chk-edit-theirs', icon: 'mdi:reload', text: d.newer === 'gone' ? T('chk_newer_drop') : T('chk_newer_theirs') })}</div></div></div>`;
       const stepField = (i, s) => (s.op === 'set' && !(s.attrs && s.state == null) ? `<input data-ckst="${i}" aria-label="${esc(T('chk_e_value', { name: this._checkName(s.id) }))}" value="${esc(s.state == null ? '' : s.state)}">`
-        : s.op === 'advance' ? `<input data-ckst="${i}" type="number" min="0" step="1" aria-label="${esc(T('chk_e_seconds'))}" value="${Math.round((s.ms || 0) / 1000)}"><span class="muted">${T('chk_e_s')}</span>`
+        : s.op === 'advance' ? `<input data-ckst="${i}" type="number" min="0" step="any" inputmode="decimal" aria-label="${esc(T('chk_e_seconds'))}" value="${esc(d.bad.has(s) ? d.bad.get(s).ms.raw : (s.ms || 0) / 1000)}"${d.bad.has(s) ? ' aria-invalid="true"' : ''}><span class="muted">${T('chk_e_s')}</span><span class="ckbad" role="alert">${d.bad.has(s) ? esc(this._numBadText(d.bad.get(s).ms.why, 'wait')) : ''}</span>`
           : s.op === 'event' ? `<input data-ckst="${i}" aria-label="${esc(T('sbx_event_type'))}" value="${esc(s.type || '')}">` : '');
       const off = (x) => (x ? ' disabled' : '');
       const steps = c.steps.map((s, i) => `<li class="ckeo" data-key="st${i}"><span class="cket">${this._chkStepText(s)}</span>${stepField(i, s)}`
         + `<button class="ib" data-act="chk-st-up" data-i="${i}" title="${esc(T('chk_e_up'))}"${off(i === 0)}><ha-icon icon="mdi:arrow-up"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-down" data-i="${i}" title="${esc(T('chk_e_down'))}"${off(i === c.steps.length - 1)}><ha-icon icon="mdi:arrow-down"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-del" data-i="${i}" title="${esc(T('chk_e_drop_step'))}"${off(c.steps.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`).join('');
-      const rules = c.expect.map((x, i) => (isRule(x) ? this._ruleHtml(c, x, i, !d.fn && c.expect.length < 2, d.fn) : '')).join(''), later = this._sync.later(this._data.ui.current, d.id);
+      const rules = c.expect.map((x, i) => (isRule(x) ? this._ruleHtml(c, x, i, !d.fn && c.expect.length < 2, d.fn, d.bad.get(x)) : '')).join(''), later = this._sync.later(this._data.ui.current, d.id);
       if (d.fn) {
         const held = this._checkRules(this._data.ui.current).filter((x) => x.k !== 'times').length;
         m.hidden = false;
@@ -363,6 +386,13 @@ export const problemsPart = {
       if (!d) return;
       this._checkEditRead();
       if (d.c.expect.some((x) => isRule(x) && x.id === x.other)) { m.querySelector('.dval').textContent = T('chk_rule_same'); return; }
+      // (0.39.0b3) a number that can't be taken as typed: nothing is saved until it is put right where it stands
+      if ([...d.bad.keys()].some((k) => d.c.expect.includes(k) || d.c.steps.includes(k))) {
+        this._checkNumMarks();
+        m.querySelector('.dval').textContent = T('num_bad_fix');
+        const first = m.querySelector('input[aria-invalid="true"]'); if (first) { first.focus(); first.scrollIntoView({ block: 'nearest' }); }
+        return;
+      }
       // (0.39.0b3) saved elsewhere since it was opened: not saved over, and what is written here is kept
       const newer = this._checkEditNewer(d);
       if (newer) { d.newer = newer; this._checkEditDraw(); const b = m.querySelector('[data-act="chk-edit-theirs"]'); if (b) b.focus(); return; }
@@ -534,19 +564,32 @@ export const problemsPart = {
       else this._inspFnRefresh();
     },
     // a check played in the sandbox, step by step on the board: its states, its clock, its steps, its answers
-    async _checkReplay(id) {
+    // a check's steps played in the sandbox, one after the other. pause: with a moment between them, to be watched.
+    // → the check, or null when the sandbox was left before the end
+    async _checkPlay(id, pause) {
       const label = this._data.ui.current, c = this._checksOf(label).find((x) => x.id === id);
-      if (!c || !this._model) return;
+      if (!c || !this._model) return null;
       if (this._sbxOn()) this._closeDrawer();
       await this._openSandbox({ check: c });
       for (const s of c.steps) {
-        if (!this._sbxOn()) return;
+        if (!this._sbxOn()) return null;
         const g = this._sbx;
         await this._sbxDo((e) => { this._sbxRec(s); return sbxDoStep(e, s); });
-        if (this._sbx !== g) return;
-        if (!(await this._clock.sleep(300))) return;
+        if (this._sbx !== g) return null;
+        if (pause && !(await this._clock.sleep(pause))) return null;
       }
-      this._toast(T('chk_replayed', { name: c.name }));
+      return this._sbxOn() ? c : null;
+    },
+    async _checkReplay(id) {
+      const c = await this._checkPlay(id, 300);
+      if (c) this._toast(T('chk_replayed', { name: c.name }));
+    },
+    // (0.39.0b3) from a check into Explore: its steps are played, and the look starts from where they leave the home
+    // ("Start from: the things done here"), so what is found is found from a scenario already known
+    async _checkExplore(id) {
+      if (!(await this._checkPlay(id, 0))) return;
+      Object.assign(this._sbx, { exFrom: 'here', ex: null });
+      await this._sbxExOpen();
     },
 
     /* ---------- problems (0.9.0) ---------- */
