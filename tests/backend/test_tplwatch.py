@@ -180,6 +180,19 @@ async def test_dismissals_are_kept_shared_and_validated(hass: HomeAssistant, has
     assert any(m.get("success") for m in msgs) and _watch(hass).seen()["dismissed"] == {}
 
     # what isn't a key of its own kind, or a level it has, is refused
+    # (0.39.0) one that Explore found no way to start: said to be intended, for one entity, and taken back
+    async def answer(msg):
+        await ws.send_json_auto_id(msg)
+        while True:
+            got = await ws.receive_json()
+            if got["type"] != "event":
+                return got
+
+    kept = (await answer({"type": "functions_board/set_aside", "key": "nostart|automation.when_hot", "level": "meant", "sig": "s1"}))["result"]["items"]
+    assert kept["nostart|automation.when_hot"]["level"] == "meant" and kept["nostart|automation.when_hot"]["sig"] == "s1"
+    assert (await answer({"type": "functions_board/set_aside", "key": "nostart|automation.when_hot|automation.other", "level": "meant"}))["success"] is False
+    assert (await answer({"type": "functions_board/set_aside", "key": "nostart|automation.when_hot", "level": "week"}))["success"] is False
+    assert "nostart|automation.when_hot" not in (await answer({"type": "functions_board/set_aside", "key": "nostart|automation.when_hot"}))["result"]["items"]
     await ws.send_json_auto_id({"type": "functions_board/set_aside", "key": "nonsense", "level": "week"})
     res = await ws.receive_json()
     assert not res["success"] and res["error"]["code"] == "bad_key"
@@ -302,7 +315,7 @@ async def test_diagnostics_say_how_many_never_which(hass: HomeAssistant, hass_ws
         out = (await ws.receive_json())["result"]
         tw = out["template_watch"]
         assert tw["sensors"] == 2 and tw["automations"] == 2 and tw["dismissed"] == 1 and set(tw) == {"since", "sensors", "automations", "dismissed"}
-        assert out["set_aside"] == {"sensor": 1, "trigger": 0, "conflict": 0, "blocked": 0, "stopped": 0, "slower": 0, "quiet": 0}
+        assert out["set_aside"] == {"sensor": 1, "trigger": 0, "conflict": 0, "blocked": 0, "stopped": 0, "slower": 0, "quiet": 0, "nostart": 0}
         assert "canary-sig-5521" not in json.dumps(out) and "door_open" not in json.dumps(tw)
 
 

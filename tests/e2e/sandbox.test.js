@@ -230,6 +230,20 @@ test('sandbox', async ({ browser }) => {
   const hr = await el(page, (b) => ({ n: b._sbx.hist.n, at: b._sbx.rec.at, cmp: b._sbx.hist.cmp.length, pane: (b._$.drawer.querySelector('.sbhp') || {}).innerText || '' }));
   check('0.11.2 a replay reads Home Assistant\'s own history, from six hours ago, and says how it compares', /Replayed \d+ real changes? from/.test(hr.pane) && hr.cmp > 0 && Date.now() - hr.at > 5.9 * 3600e3, hr);
   await page.screenshot({ path: path.join(STATE, 'shots', 'sandbox.png') });
+  // (0.39.0) Explore, on a real Home Assistant (its templates rendered there, its history read): a way to run every piece
+  // of the garage, none said to have no way; a shake reads a week of real history; and all of it only reads
+  await el(page, (b) => b._closeDrawer());
+  await el(page, (b) => b._openSandbox());
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy && !b._sbx.hist) || null), 20000);
+  await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
+  await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
+  await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.res) || null), 180000);
+  const exr = await el(page, (b) => { const r = b._sbx.ex.res; return { tried: r.tried, levels: r.pieces.map((p) => p.id + ':' + p.level), look: [...b._$.drawer.querySelectorAll('.sbex .sbxf')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), scenarios: r.scenarios.length }; });
+  check('0.39.0 Explore on a real Home Assistant: every piece of the garage has a way to run, and nothing is said to have none', exr.levels.length >= 4 && exr.levels.every((x) => /:2$/.test(x)) && exr.look.length === 0 && exr.scenarios >= 2, exr);
+  await fbq(page, '.drawer .sbex [data-act="sbx-shake"]').click();
+  await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.shake) || null), 180000);
+  const shk = await el(page, (b) => ({ sh: b._sbx.ex.shake, hist: b._sbx.exHist && Object.keys(b._sbx.exHist).length, text: (b._$.drawer.querySelector('.sbex [data-key="shake"]') || {}).innerText || '' }));
+  check('0.39.0 ... a shake reads the past week from Home Assistant\'s own history and says what it came to', shk.hist > 0 && (shk.sh.none ? /Nothing this function reads changed in the past week/.test(shk.text) : shk.sh.played > 0 && /combination/.test(shk.text)), shk);
   check('nothing was sent to Home Assistant that changes anything', changing().length === 0, changing());
   const real1 = await page.evaluate((ids) => Object.fromEntries(ids.map((i) => [i, document.querySelector('home-assistant').hass.states[i].state])), [DOOR, TIMER, AUTO]);
   check('your home\'s states are as they were', JSON.stringify(real0) === JSON.stringify(real1), [real0, real1]);
