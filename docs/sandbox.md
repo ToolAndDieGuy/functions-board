@@ -198,6 +198,11 @@ sentence said to Assist. The integration keeps one, so that they can be replayed
 - **Webhooks, sentences and a device's MQTT button**: from Home Assistant's own trace of each run, also of a run the automation's
   conditions stopped. An automation set up in YAML without an `id` has no traces, so these aren't kept for it.
 
+- **Events your automations name** (a remote's press sent as an event, a tag scanned, a notification's answer): kept from when
+  you install this version. Home Assistant's recorder keeps these too, and for a period from before the integration listened
+  the recorder is still asked; from then on it isn't needed, so a Home Assistant that keeps them differently one day changes
+  nothing here. If the recorder can't be read, what only it could tell is said as not known, never as nothing having happened.
+
 It never changes how Home Assistant answers: an automation that is off stays unreachable. It keeps 8 days, at most 4,000 messages and
 800 on one topic, the oldest going first, in your Home Assistant; a message over 4,000 characters is kept only as having been. When it
 can't have heard everything in the period you replay, the result says so.

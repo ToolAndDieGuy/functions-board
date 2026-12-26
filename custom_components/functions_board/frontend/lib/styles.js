@@ -221,7 +221,7 @@ kbd{padding:0 var(--fb-s1);border:1px solid var(--divider-color);border-radius:v
 .board.compact .fbpage .dft{flex-wrap:wrap;justify-content:flex-end}
 .board.compact .fbpage .dreason{order:-1;flex-basis:100%;text-align:left}
 .board.compact .fbpage .dftr{display:contents}
-.hhtabs{margin-top:var(--fb-s2)}
+.hhtabs{margin-top:var(--fb-s2)}.fbpage .hhtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.fbpage .hhtabs button{flex:none}
 .hhpick,.fbpage label.hhpick{display:none}
 .hhpick select{width:100%;height:var(--fb-h-form);padding:0 var(--fb-s3);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:var(--fb-t-lg)}
 .hhpanel>h4{display:none}

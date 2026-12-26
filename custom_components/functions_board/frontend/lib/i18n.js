@@ -1851,6 +1851,7 @@ export const STR = {
     chk_e_k_notran: 'doesn\'t run',
     chk_e_add: 'Add',
     chk_rules_h: 'Rules',
+    chk_rules_own: 'Rules of this check only',
     chk_rules_lead: 'What must hold all the way through this check, not only at the end. A rule for every check is the function\u2019s own: see Rules on its Checks tab.',
     rules_h: 'Rules: {fnName}',
     rules_lead: 'What must always hold in this function, such as \u201cthe light is never on longer than 30 minutes\u201d. Each rule is held on every saved check, on recorded history when you try a change, and in the sandbox\u2019s Explore.',

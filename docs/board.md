@@ -74,7 +74,7 @@ Above the board: the function's icon and name, then
 
 - **The problems chip** (red, "2 problems"): opens the [problems list](problems.md). When some are dismissed, a
   **Dismissed** chip shows how many.
-- **The quiet chip** ("4 quiet"): automations that haven't run in a while ([quiet automations](problems.md#quiet-automations)).
+- **The unusual chip** ("3 unusual"): automations that stopped running, that a condition keeps stopping, or that take far longer than they do ([quiet automations](problems.md#quiet-automations), [Runs](home-health.md#runs)).
 - **⋮**: the same menu as the list's (edit, show on the map, hide, delete).
 
 ## The toolbar

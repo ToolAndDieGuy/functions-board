@@ -74,8 +74,11 @@ Pick an edit and it opens under its row:
 - **What came of it**: how many runs this list has until the next change, how many ended in an error or were stopped by
   conditions, and what the first checks after it said. Home Assistant keeps only the last few runs of each automation, so for an
   older edit this is what is left of them.
-- **Put it back as it was**, for an automation or script whose configuration was changed: the configuration from before that
-  edit. It is one step for Undo. It's refused when it has been changed again since, so nothing newer is lost. Use a
+- **Make it again**, for an automation, script or helper that the change deleted and that is still gone: the integration makes
+  it again as it was, in this function, the way it makes anything deleted again (from a copy it keeps until all of it is
+  back). To take that back, delete it.
+- **Put it back as it was**, for an automation, a script, or a helper made in Home Assistant's own pages whose configuration
+  was changed: the configuration from before that edit. It is one step for Undo. It's refused when it has been changed again since, so nothing newer is lost. Use a
   [version](versions.md) for that, or to put the whole function back.
 
 Pick a check's entry to see which passed, which failed and why, and play one in the sandbox.

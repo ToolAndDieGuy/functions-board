@@ -23,6 +23,13 @@
   the integration now reads them. Buttons over MQTT, webhooks and
   spoken sentences aren't kept anywhere, so the integration now keeps its own record of them, from when you install this version,
   for 8 days and only in your Home Assistant. An option of the integration turns that off. What can't be known is said.
+- **One list for what is not as usual.** Quiet automations are no longer a list of their own: an automation that hasn't run in
+  a long time is listed with the ones a condition keeps stopping and the ones that slowed down, counted once in the header,
+  and set aside one way (**That's intended**). What you dismissed before still counts.
+- **Put back more from History.** A helper's settings can be put back as they were before an edit, and a piece that a change
+  deleted can be made again as it was, in its function.
+- **Map: a shared mode is one node.** Something several functions set and several go by is drawn once. The picture can be
+  dragged, zoomed and fitted, and on a big home a function picked shows only what it touches.
 - **Trouble seen early.** Home health and each function's problems now point out automations that aren't as usual for them: one a
   condition has stopped every time for a week, one that used to run daily and has gone quiet, one whose last run took far longer
   than its own runs do, and one that has failed ever since you changed it. The integration works it out itself, so each function

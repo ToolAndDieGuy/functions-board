@@ -35,7 +35,12 @@ with neither going by it, are listed under **Set by two functions**.
 
 ## A big home
 
-**−**, **+** and the percentage between them bring the picture nearer or further; the percentage puts it back to what fits.
+**−**, **+** and the percentage between them bring the picture nearer or further; the percentage puts it back to what fits. Drag the
+picture to move it; Ctrl and the wheel bring it nearer where the pointer is.
+
+Something two or more functions set and several go by (a mode like *Away* that more than one function turns on) is drawn
+once, as a node of its own with a dashed edge: an arrow from each function that sets it, and one to each that goes by it.
+Pick it to see every function that feels a change to it.
 With more than a dozen connected functions the whole map is many lines, so picking a function shows **This and what it
 touches**: that function, its arrows, and the functions at their other ends. **The whole map** is beside it. On a phone the
 connections in words come first, and the picture after them.

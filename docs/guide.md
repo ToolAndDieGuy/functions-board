@@ -113,7 +113,7 @@ purpose, in amber; dismiss or ignore for good. Home Assistant's Repairs carry wh
 
 ## Quiet automations
 
-Automations that are on but haven't run in 30 days (or 90, a year, or never). [Quiet automations](problems.md#quiet-automations)
+Automations that are on but haven't run in a long time, listed with everything else that is not as usual for an automation. [Quiet automations](problems.md#quiet-automations)
 
 ## Where it's used
 

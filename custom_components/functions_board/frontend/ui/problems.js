@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, fmtDurLong, FN_RULES_ID, helpBtn, isRule, markProblems, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, fmtDurLong, fold, FN_RULES_ID, helpBtn, isRule, markProblems, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -297,7 +297,7 @@ export const problemsPart = {
           + section({ title: T('chk_expect_h'), body: `<ul class="cksteps cked">${exps}</ul>` })
           + `<div class="ckadd"><select name="ckxk" aria-label="${esc(T('chk_e_kind'))}">${opt('state', T('chk_e_k_state'))}${opt('ran', T('chk_e_k_ran'))}${opt('stopped', T('chk_e_k_stopped'))}${opt('notran', T('chk_e_k_notran'))}</select>`
           + `<select name="ckxid" aria-label="${esc(T('chk_e_what'))}">${ids.map((k) => opt(k, this._checkName(k))).join('')}</select><input name="ckxs" aria-label="${esc(T('chk_e_state'))}" placeholder="${esc(T('chk_e_state'))}"><button class="chip" data-act="chk-x-add">${T('chk_e_add')}</button></div>${later ? `<p class="muted">${P('chk_later', later)}</p>` : ''}`
-          + section({ title: T('chk_rules_h'), body: `<p class="muted">${T('chk_rules_lead')}</p>${rules ? `<ul class="cksteps cked">${rules}</ul>` : ''}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}` })
+          + fold({ key: 'ckrules', cls: 'ckrfold', open: !!rules, title: T('chk_rules_own'), body: `<p class="muted">${T('chk_rules_lead')}</p>${rules ? `<ul class="cksteps cked">${rules}</ul>` : ''}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}` })
           + '<div class="dval" role="status"></div>',
         foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save') } }),
       });

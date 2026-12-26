@@ -246,7 +246,8 @@ traces Home Assistant keeps; the slow ones need a while before there is enough t
 **Not as usual** (a binary sensor, on while one of its automations is listed and nobody has said it is intended): an automation
 of your own can tell you when something stops. See [the entities](home-assistant.md). The same list, for its own automations,
 is in each function's [problems](problems.md), where it counts with the function's problems: on its tab, in the header and on
-its row. An automation listed here isn't listed again under Quiet automations.
+its row. An automation with no rhythm to go by that hasn't run in a month (or longer, as you choose) is in the same list: see
+[Quiet automations](problems.md#quiet-automations).
 
 From the last few runs Home Assistant keeps of each automation:
 

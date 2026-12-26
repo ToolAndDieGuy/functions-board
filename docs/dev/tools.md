@@ -118,6 +118,17 @@ them.
   reads the answer (`ui/early.js`, `lib/early.js`: `earlyIn`), says it, and counts it with the function's problems
   (`_probCount`); an automation listed here is left out of Quiet automations (`_quietOf`). A stretch off or unwatched is never
   held against it. The cases are `tests/backend/test_early.py`.
+  A fourth kind, `quiet`, is an automation with no rhythm to go by that hasn't run in `QUIET_AFTER` (30 days; the board filters
+  for longer, as the person chose): it replaced `findQuietAutomations` and the Quiet automations list, so there is one
+  detector, one list (`ui/early.js`) and one way to set aside (`setaside.py`, kind `quiet`; a `q|` dismissal in a layout from
+  before is still read as intended).
+- **One listener for runs** (0.39.0): `tplwatch.py` hears `automation_triggered` and tells whoever else goes by it
+  (`on_run`: `heard.py`); `traces.py` is the one way to the traces Home Assistant holds. `heard.py` also keeps the events
+  automations name (`event|<type>` in `since`), and `functions_board/past_events` asks the recorder's tables
+  (`pastevents.py`, Home Assistant's own schema) only for kinds not heard for the whole period; a read that fails is said
+  as `left_out`, with starts from the record of runs.
+- **Made again from the log** (0.39.0): `deletes.py` `remake_logged` makes a kept copy of the log's piece and hands it to
+  `restore_kept` (`functions_board/log_remake`, an engine change in `lib/writer.js` `ENGINE_WRITES`).
 - **Templates not true in a while** (0.37.0): `tplwatch.py` (`TemplateWatch`, `.storage/functions_board.tplwatch`
   through `Kept`): it only listens (a template binary sensor turning on, `automation_triggered` whose `source` ends "
   via template"; a look at which there are 10 s after a registry change or an automation reload; one removed from the
