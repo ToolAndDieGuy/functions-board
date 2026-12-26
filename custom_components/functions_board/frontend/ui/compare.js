@@ -49,7 +49,7 @@ export const comparePart = {
     _cmpClose() { this._cmpEnd(); this._tuneDraw(); this._cmpFocus('.tfoot [data-act="cmp-open"]'); },
     _cmpEnd() { if (this._cmp) this._cmp.seq++; this._cmp = null; },
     // Edit gave way to something else: its own sandbox (the comparison waits for its ←), or anything (it is over)
-    _cmpLeft(own) { const c = this._cmp; if (!c) return; if (own && c.away) return; this._cmpEnd(); },
+    _cmpLeft(own) { const c = this._cmp; if (!own) this._cmpPre = null; if (!c) return; if (own && c.away) return; this._cmpEnd(); },
     _cmpBack(key) { const c = this._cmp; if (!c) return; if (c.key === key && c.away) { c.away = false; c.refocus = true; } else this._cmpEnd(); },
     _cmpFocus(sel) { const el = this._$.drawer.querySelector(sel); if (el) el.focus(); },
     _cmpHist() { return ((this._hass.config && this._hass.config.components) || []).includes('history'); },
@@ -92,6 +92,41 @@ export const comparePart = {
         c.sel = top ? top.id : null;
       } catch (e) { if (!mine()) return; c.phase = 'err'; c.err = errText(e); }
       this._cmpDraw();
+    },
+    /* ---------- (0.39.0) said in Edit's foot by itself: nobody has to know to ask
+       _cmpPre { key, label, sig: what it is for, phase: run | done | none | err, n: the checks, worst, diff, base, baseSig } */
+    _cmpPreAsk() {
+      const n = this._tuneNow(), was = this._cmpPre;
+      if (!n || !n.dirty.length || n.stale) { this._cmpPre = null; return; }
+      const sig = canon([n.key, n.dirty.map((t) => [t.key, t.draft, t.base]), this._checksOf(n.label), this._fnRules(n.label), this._cfgGen || 0]);
+      if (was && was.sig === sig) return;
+      const p = this._cmpPre = { key: n.key, label: n.label, sig, phase: 'run', n: 0, i: 0, base: was ? was.base : new Map(), baseSig: was ? was.baseSig : '' };
+      if (!this._checksOf(n.label).length) { p.phase = 'none'; return; }
+      // (a moment after the last change: a value being typed isn't tried at every letter)
+      this._clock.after('cmp-pre', 500, () => { if (this._cmpPre === p) this._ha.soft(this._cmpPreWork(p), 'an edit tried on the saved checks, for Edit\'s foot', null); });
+    },
+    async _cmpPreWork(p) {
+      const mine = () => this._cmpPre === p;
+      try {
+        const n = this._tuneNow(), extras = n && n.key === p.key ? await this._tuneExtras(n.dirty) : null;
+        if (!extras || !mine()) return;
+        const of = new Map(extras.filter((x) => x.cfg).map((x) => [x.id, x.cfg])), attrs = Object.fromEntries(extras.filter((x) => x.attrs).map((x) => [x.id, x.attrs]));
+        const ones = await this._cmpChecks(p, mine, (items) => items.map((x) => (of.has(x.id) ? { id: x.id, cfg: of.get(x.id) } : x)), attrs, [...of.keys()].map((id) => ({ id })));
+        if (!mine()) return;
+        p.worst = cmpWorst((ones || []).map((x) => x.outcome).filter(Boolean)); p.diff = (ones || []).some((x) => x.first); p.phase = ones && p.worst ? 'done' : 'none';
+      } catch (e) { if (!mine()) return; p.phase = 'err'; }
+      if (!this._cmpOn()) this._tuneFoot();
+    },
+    // its line: what came of it in a word, and the way to all of it (always there once something is changed)
+    _cmpPreHtml() {
+      const p = this._cmpPre;
+      if (!p) return '';
+      const see = (text) => btn({ kind: 'text', act: 'cmp-open', icon: 'mdi:compare-horizontal', text, title: T('cmp_btn_t') });
+      const line = (cls, icon, words, b) => `<div class="tpre ${cls}" role="status" data-phase="${p.phase}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span class="tprew">${words}</span>${see(b)}</div>`;
+      if (p.phase === 'run') return line('', 'mdi:progress-clock', T('cmp_pre_run'), T('cmp_btn'));
+      if (p.phase === 'err') return line('', 'mdi:help-circle-outline', T('cmp_pre_err'), T('cmp_btn'));
+      if (p.phase === 'none') return line('', 'mdi:clipboard-off-outline', this._cmpHist() ? T('cmp_pre_none_hist') : T('cmp_pre_none'), this._cmpHist() ? T('cmp_pre_try_hist') : T('cmp_btn'));
+      return line('v-' + p.worst, OUT[p.worst][2], `${P('cmp_pre_on', p.n)} <b>${OUT[p.worst][0]()}</b>${p.worst === 'same' ? '. ' + (p.diff ? T('cmp_pre_diff') : T('cmp_pre_nodiff')) : '.'}`, T('cmp_pre_see'));
     },
     // the function's saved checks, on both
     async _cmpChecks(c, mine, edit, attrs, items0) {

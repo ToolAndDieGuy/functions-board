@@ -177,7 +177,7 @@ export const PARTS = {
       '_tuneNow', '_tunePins', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh', '_tuneSentence', '_tuneUnsaved'],
   },
   compare: {
-    owns: ['_cmp'],
+    owns: ['_cmp', '_cmpPre'],
     offers: ['_cmpBack', '_cmpChanged', '_cmpClose', '_cmpDraw', '_cmpEnd', '_cmpFor', '_cmpLeft', '_cmpOn',
       '_cmpStrip', '_cmpWhen'],
   },
@@ -309,7 +309,7 @@ export const USES = {
     rules: ['_checkHeld', '_fnRules', '_ruleBroke', '_ruleText', '_rulesOf'],
     sandbox: ['_openSandbox', '_renderSbx', '_sbxDo', '_sbxHistOf', '_sbxOn', '_sbxPastEnd', '_sbxPastOf',
       '_sbxPastSays', '_sbxRec'],
-    tune: ['_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneNow'],
+    tune: ['_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot', '_tuneNow'],
     view: ['_applyView'],
   },
   conflict: {
@@ -728,7 +728,7 @@ export const USES = {
     view: ['_center', '_showBox'],
   },
   tune: {
-    compare: ['_cmpBack', '_cmpChanged', '_cmpDraw', '_cmpEnd', '_cmpLeft', '_cmpOn'],
+    compare: ['_cmpBack', '_cmpChanged', '_cmpDraw', '_cmpEnd', '_cmpLeft', '_cmpOn', '_cmpPreAsk', '_cmpPreHtml'],
     core: ['_boxName', '_closeDrawer', '_closeMenu', '_configChanged', '_ensureSelector', '_fitLitbar', '_keep',
       '_layout', '_menu', '_put', '_rec', '_save', '_svcWords', '_toast', '_undoLast', '_ws'],
     drawing: ['_applyWhy'],
