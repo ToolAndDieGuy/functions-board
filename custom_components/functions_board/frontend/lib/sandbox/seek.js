@@ -73,7 +73,8 @@ export async function sbxSeek(mk, goal, o = {}) {
   };
   const plainly = (steps) => steps.map((s) => (s.op === 'advance' ? { wait: s.ms } : s));
   let best = null;
-  const singles = [[], ...(o.times || []).map((t) => [{ wait: t, clock: true }]), ...acts.map((a) => [a])];
+  // (nothing done at all runs a day by itself, so every time of day passes in it)
+  const singles = [[], ...acts.map((a) => [a])];
   let i = 0;
   for (; i < singles.length && !best && !over(); i++) { const r = await run(singles[i]); if (r.hit) best = r; }
   const all = i >= singles.length;

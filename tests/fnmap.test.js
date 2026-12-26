@@ -26,7 +26,7 @@ check('a function\'s numbers: its automations, what it feeds and what feeds it',
 const via = map([{ id: 'automation.leave', refs: [r('action', 'area:hall')] }, { id: 'automation.heat', refs: [r('trigger', 'light.stairs')] }]);
 check('through an area: the light in it', one(via, 'away>heating').why[0].ent === 'light.stairs');
 const grp = map([{ id: 'automation.leave', refs: [r('action', 'light.all')] }, { id: 'automation.heat', refs: [r('trigger', 'light.stairs')] }], { states: { 'light.all': { attributes: { entity_id: ['light.stairs'] } } } });
-check('through a group: its member, saying which group', one(grp, 'away>heating').why[0].ent === 'light.stairs' && one(grp, 'away>heating').why[0].via === 'light.all', grp.links);
+check('through a group: its member, saying which group', ((one(grp, 'away>heating') || { why: [{}] }).why[0].ent) === 'light.stairs' && one(grp, 'away>heating').why[0].via === 'light.all', grp.links);
 const tpl = map([{ id: 'automation.leave', refs: [r('action', 'input_boolean.away')] }, { id: 'automation.heat', refs: [r('trigger', 'binary_sensor.empty')] }], { sources: { 'binary_sensor.empty': { entities: ['input_boolean.away'] } } });
 check('through a sensor worked out from it: what is set, and what is read', one(tpl, 'away>heating').why[0].ent === 'input_boolean.away' && one(tpl, 'away>heating').why[0].as === 'binary_sensor.empty', tpl.links);
 const same = map([{ id: 'automation.lights', refs: [r('action', 'input_boolean.x')] }, { id: 'automation.night', refs: [r('trigger', 'input_boolean.x')] }]);

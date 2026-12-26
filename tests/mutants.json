@@ -18592,10 +18592,10 @@
  {
   "name": "seek: a time of day isn't come to",
   "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
-  "find": "...(o.times || []).map((t) => [{ wait: t, clock: true }]),",
-  "replace": "",
+  "find": ": o.times && o.times.length && o.midnight ?",
+  "replace": ": false ?",
   "suite": "rules",
-  "expect": "seek: a time of day is come to by itself"
+  "expect": "seek: something done at a time of day"
  },
  {
   "name": "conflict: whoever did it is taken for one of the two",
@@ -18603,7 +18603,7 @@
   "find": "(root === c.a.who && of(c.a)) || (root === c.b.who && of(c.b))",
   "replace": "true",
   "suite": "rules",
-  "expect": "conflict: "
+  "expect": "conflict: a third automation"
  },
  {
   "name": "conflict: an hour apart is still pulling it two ways",

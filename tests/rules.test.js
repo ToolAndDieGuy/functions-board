@@ -97,6 +97,9 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
   const clock = [auto('late', { triggers: [{ trigger: 'time', at: '22:00:00' }], conditions: [{ condition: 'state', entity_id: AWAY, state: 'on' }], actions: [light('turn_on')] })];
   const c1 = await seek(home, clock, L.seekRule(L.cleanRule({ k: 'atmost', id: HEAT, is: 'on', secs: 60 })));
   check('seek: a time of day is come to by itself', !!c1.found && did(c1) === `${AWAY}=on`, c1.found);
+  const short = [auto('late', { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'time', after: '22:00:00', before: '22:05:00' }], actions: [light('turn_on')] })];
+  const c2 = await seek(home, short, L.seekRule(L.cleanRule({ k: 'atmost', id: HEAT, is: 'on', secs: 60 })));
+  check('seek: something done at a time of day the configs name: a condition of five minutes is met', !!c2.found && did(c2) === `${MOTION}=on`, [c2.tried, c2.found && c2.found.steps]);
   check('seek: the waits and times written in configs', L.sbxWaitsIn([{ a: [{ delay: '00:00:30' }, { for: { minutes: 5 } }, { timeout: 7 }, { delay: '{{ x }}' }] }]).join() === '7000,30000,300000' && L.sbxTimesIn([{ at: '07:30', b: '23:59:30', c: '99:99' }]).join() === '27000000,86370000');
 
   // ---- a conflict looked into
@@ -108,6 +111,8 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
   const apart = two(away); apart[0].cfg.conditions = [{ condition: 'state', entity_id: AWAY, state: 'off' }];
   check('conflict: kept apart by their conditions, it can\'t be made to happen', (await seek(home, apart, L.conflictGoal(cf), { max: 300 })).found === null);
   check('conflict: more than a minute apart is just the next thing to happen', (await seek(home, two([], 90), L.conflictGoal(cf), { max: 60 })).found === null);
+  const third = two(away).slice(0, 1).concat(auto('other', { triggers: [on(MOTION, 'on')], actions: [light('turn_off')] }), auto('night', { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'or', conditions: [] }], actions: [light('turn_off')] }));
+  check('conflict: a third automation that undoes it isn\'t the other of the two', (await seek(home, third, L.conflictGoal(cf), { max: 60 })).found === null);
   const lit = Object.assign({}, home, { [HEAT]: S('on') });
   check('conflict: one of them changing nothing is a conflict all the same: it was told to', !!(await seek(lit, two([]), L.conflictGoal(cf), { max: 30 })).found);
 

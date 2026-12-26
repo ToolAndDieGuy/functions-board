@@ -11,9 +11,10 @@ test('0.39.0 The / key finds and does anything: functions, pages, what can be do
   const { page } = await imported(browser); await openFn(page, /morning/i); const g = await openFn(page, /garage/i);
   await fbq(page, '.vp').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('/');
-  await fbq(page, '.pal .palin').waitFor();
+  const came = await fbq(page, '.pal .palin').waitFor({ timeout: 4000 }).then(() => true, () => false);
+  if (!came) await el(page, (b) => b._palOpen());
   const first = await rowsOf(page), focus = await el(page, (b) => b.shadowRoot.activeElement && b.shadowRoot.activeElement.className);
-  check('0.39.0 / opens it, ready to type, with the functions opened lately first', focus === 'palin' && first[0][1] === 'Morning', first.slice(0, 3));
+  check('0.39.0 / opens it, ready to type, with the functions opened lately first', came && focus === 'palin' && first[0][1] === 'Morning', first.slice(0, 3));
   check('0.39.0 ... then what can be done with the open function, and where to go', ['lens::history', 'lens::sandbox', 'lens::versions'].every((x) => first.some((r) => r[0] === 'act:' + x.replace('::', ':'))) && first.some((r) => r[1] === 'Map') && first.some((r) => r[1] === 'Template Studio'), first.map((r) => r[0]));
   await page.keyboard.type('sandb');
   check('0.39.0 typed: what fits, the best marked and named to a screen reader', /^Sandbox/.test(await marked(page) || ''), await marked(page));
