@@ -161,3 +161,8 @@ async def test_a_piece_deleted_outside_the_board_is_made_again_from_the_log(hass
     assert (await home.gw.config_stored("automation", "a1"))["alias"] == was["alias"]
     # the copy it was made from is let go once it is back
     assert home.board.kept.list() == []
+    # asked again now that it is there: refused before anything is kept (no copy left lying about)
+    await ws.send_json_auto_id({"type": "functions_board/log_remake", "label": label, "row": row["id"], "entity_id": eid})
+    while (msg := await ws.receive_json())["type"] == "event":
+        pass
+    assert not msg["success"] and home.board.kept.list() == []
