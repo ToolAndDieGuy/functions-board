@@ -12,7 +12,9 @@ const items = (all) => Object.values(all).map((a) => ({ id: idOf(a), cfg: a }));
 const hm = (ms) => { const p = L.tzParts(ms, C.ZONE); return `${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}`; };
 const opts = (states) => ({ states, tz: C.ZONE, tpl: async () => ({ ok: false, err: 'none here' }), resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'condition' });
 const rule = (secs, more) => Object.assign({ k: 'apart', id: LIGHT, is: 'on', other: VACATION, otherIs: 'on', secs }, more);
-const WORD = { broken: 'newly broken', already: 'already broken', fixed: 'fixed', same: 'unchanged', cant: "can't tell" };
+// (idle, 0.39.0b3: a rule that didn't come up in either version is unchanged in the judge's words: nothing is broken in either.
+// That it showed nothing is the board's own, finer answer)
+const WORD = { broken: 'newly broken', already: 'already broken', fixed: 'fixed', same: 'unchanged', idle: 'unchanged', cant: "can't tell" };
 const checkOf = (s, expect) => L.cleanCheck({ id: s.id, name: s.name, at: C.startedAt, items: [ON, OFF], start: { [LIGHT]: S('off'), [VACATION]: S(s.day.vacation) }, steps: C.steps(s.day), answers: [], expect: expect || [{ k: 'state', id: LIGHT, state: 'off' }, rule(s.seconds)] });
 async function compare(s, { c = checkOf(s), home = HOME } = {}) {
   const more = Object.fromEntries(Object.values(s.more || {}).map((a) => [idOf(a), S('on')])), o = opts(Object.assign({}, home, more));
@@ -22,6 +24,14 @@ async function compare(s, { c = checkOf(s), home = HOME } = {}) {
 const by = (id) => C.SCENARIOS.find((s) => s.id === id);
 
 (async () => {
+  // ---- (0.39.0b3) a rule that didn't come up in either version is said as that: it isn't "still passes", and it isn't "can't tell"
+  {
+    const r1 = by('R1'), both = await compare(r1), only = await compare(r1, { c: checkOf(r1, [rule(r1.seconds)]) });
+    check('compare: vacation off all day: the rule about vacation didn\'t come up in either version, and is said as that', both.rows[1].outcome === 'idle' && both.rows[0].outcome === 'same' && both.outcome === 'same' && both.unsure === null, [both.rows.map((x) => x.outcome), both.outcome, both.unsure]);
+    check('compare: ... a check of that rule alone comes to "didn\'t come up", never to a pass and never to "can\'t tell"', only.outcome === 'idle' && only.unsure === null && only.saved.idle && !only.saved.ok && L.CMP_ORDER.indexOf('idle') > L.CMP_ORDER.indexOf('same') && L.cmpWorst(['idle', 'same']) === 'same' && L.cmpWorst(['idle', 'broken']) === 'broken', [only.outcome, only.unsure]);
+    const brk = C.SCENARIOS.find((x) => x.want.rule.outcome === 'newly broken');
+    check('compare: ... where it came up in one version and was broken there, it is that outcome as before', !!brk && (await compare(brk)).rows[1].outcome === 'broken');
+  }
   // ---- every case of the judge's, against Home Assistant's own record of it
   for (const s of C.SCENARIOS) {
     const r = await compare(s), [end, ap] = r.rows, w = s.want;

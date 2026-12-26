@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A rule that was never put to the test no longer passes.** "When the motion comes on, the light must be on within 10 s"
+  passed in a check with no motion in it. It now says *Didn't come up*, a check that expects nothing else couldn't be told
+  (and says what to add), a function's rule says in how many of its saved checks it came up, and Compare has **Didn't come
+  up** beside **Still passes**.
+- **"Must run exactly once" no longer fails while the run is still going.** A run that had begun and wasn't over when the
+  check ended wasn't counted, so "exactly once" failed and "not even once" passed. It is counted now, and the check says that
+  it wasn't over, or that it ended in an error.
+- **Every missed deadline is counted.** A rule asked several times in one check says how many of them it missed, not only
+  the first.
+
 ## 0.39.0b2 (2026-12-26)
 
 ### Added

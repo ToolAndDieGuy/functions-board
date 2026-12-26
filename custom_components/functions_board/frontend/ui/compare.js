@@ -4,6 +4,7 @@ import { btn, canon, fold, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRu
 const OUT = {
   broken: [() => T('cmp_o_broken'), 'red', 'mdi:close-circle'], cant: [() => T('cmp_o_cant'), 'amber', 'mdi:help-circle-outline'], already: [() => T('cmp_o_already'), 'neutral', 'mdi:alert-circle-outline'],
   fixed: [() => T('cmp_o_fixed'), 'green', 'mdi:check-circle'], same: [() => T('cmp_o_same'), 'green', 'mdi:check-circle'],
+  idle: [() => T('cmp_o_idle'), 'neutral', 'mdi:minus-circle-outline'],
 };
 const DAYS = [1, 3, 7];
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -126,7 +127,7 @@ export const comparePart = {
       if (p.phase === 'run') return line('', 'mdi:progress-clock', T('cmp_pre_run'), T('cmp_btn'));
       if (p.phase === 'err') return line('', 'mdi:help-circle-outline', T('cmp_pre_err'), T('cmp_btn'));
       if (p.phase === 'none') return line('', 'mdi:clipboard-off-outline', this._cmpHist() ? T('cmp_pre_none_hist') : T('cmp_pre_none'), this._cmpHist() ? T('cmp_pre_try_hist') : T('cmp_btn'));
-      return line('v-' + p.worst, OUT[p.worst][2], `${P('cmp_pre_on', p.n)} <b>${OUT[p.worst][0]()}</b>${p.worst === 'same' ? '. ' + (p.diff ? T('cmp_pre_diff') : T('cmp_pre_nodiff')) : '.'}`, T('cmp_pre_see'));
+      return line('v-' + p.worst, OUT[p.worst][2], `${P('cmp_pre_on', p.n)} <b>${OUT[p.worst][0]()}</b>${p.worst === 'same' || p.worst === 'idle' ? '. ' + (p.diff ? T('cmp_pre_diff') : T('cmp_pre_nodiff')) : '.'}`, T('cmp_pre_see'));
     },
     // the function's saved checks, on both
     async _cmpChecks(c, mine, edit, attrs, items0) {
@@ -230,7 +231,7 @@ export const comparePart = {
       const unk = one.unknown.slice(0, 3).map((u) => this._boxName(u.id)).join(', ');
       // (can't be told, though what one version did is known: that is said)
       const half = r.outcome === 'cant' && rule && r.told && r.told.some((x) => x === false) ? this._cmpTwo(...['saved', 'edited'].map((v, i) => (r.told[i] == null ? T('cmp_unknown') : at(r[v])))) : '';
-      const sub = r.outcome === 'cant' ? half + esc(unk ? T('cmp_cant_of', { what: unk }) : cap(one.unsure || T('cmp_cant_row'))) : r.outcome === 'same' ? '' : rule ? this._cmpTwo(at(r.saved), at(r.edited)) : this._cmpTwo(r.saved.ok ? T('cmp_holds') : got(r.saved), r.edited.ok ? T('cmp_holds') : got(r.edited));
+      const sub = r.outcome === 'cant' ? half + esc(unk ? T('cmp_cant_of', { what: unk }) : cap(one.unsure || T('cmp_cant_row'))) : r.outcome === 'same' || r.outcome === 'idle' ? '' : rule ? this._cmpTwo(at(r.saved), at(r.edited)) : this._cmpTwo(r.saved.ok ? T('cmp_holds') : got(r.saved), r.edited.ok ? T('cmp_holds') : got(r.edited));
       return row({ key: `${one.id}|${r.i}`, cls: `cmpr cmpr-${r.outcome}`, lead: `<ha-icon icon="${icon}" aria-hidden="true"></ha-icon>`, title: `${tag(word(), tone)} <span class="cmpx">${this._expText(x)}</span>`, sub });
     },
 
@@ -264,7 +265,7 @@ export const comparePart = {
       const ones = c.ones, one = ones.find((x) => x.id === c.sel) || ones[0], worst = cmpWorst(ones.map((x) => x.outcome).filter(Boolean)), h = one.history, diff = ones.some((x) => x.first);
       // the whole, never better than its worst part
       const rows = ones.flatMap((x) => x.rows), nOf = (o) => rows.filter((r) => r.outcome === o).length;
-      const tail = diff ? T('cmp_s_diff') : T('cmp_s_nodiff'), text = { broken: T('cmp_s_broken'), cant: T('cmp_s_cant'), already: T('cmp_s_already'), fixed: T('cmp_s_fixed'), same: `${T('cmp_s_same')} ${tail}` };
+      const tail = diff ? T('cmp_s_diff') : T('cmp_s_nodiff'), text = { broken: T('cmp_s_broken'), cant: T('cmp_s_cant'), already: T('cmp_s_already'), fixed: T('cmp_s_fixed'), same: `${T('cmp_s_same')} ${tail}`, idle: `${T('cmp_s_idle')} ${tail}` };
       const counts = rows.length > 1 ? `<p class="cmpcounts">${CMP_ORDER.filter(nOf).map((o) => tag(`${OUT[o][0]()}: ${nOf(o)}`, OUT[o][1])).join('')}</p>` : '';
       const none = h && !rows.length ? `<p class="cmpvs">${T('cmp_no_rules')}</p><p class="cmpvs">${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>` : '';
       // (what it is about, said: the first of the worst, when it is, and in which check)
@@ -272,11 +273,11 @@ export const comparePart = {
       // (can't be told, and nothing by name to say: why, as the sandbox says it)
       const sure = worst === 'cant' && wRow && isRule(wRow.x) && wRow.told && wRow.told[1] === false ? `<p class="cmpvs cmpabout">${T('cmp_cant_but')} ${this._cmpAbout(wOne, wRow, wRow.edited, ones.length > 1)}</p>` : '';
       const why = worst === 'cant' && !wOne.unknown.length && wOne.unsure ? `<p class="cmpvs">${esc(cap(wOne.unsure))}</p>` : '';
-      const about = !wRow || worst === 'same' || worst === 'cant' ? '' : `<p class="cmpvs cmpabout">${this._cmpAbout(wOne, wRow, wAt, ones.length > 1)}</p>`;
+      const about = !wRow || worst === 'same' || worst === 'idle' || worst === 'cant' ? '' : `<p class="cmpvs cmpabout">${this._cmpAbout(wOne, wRow, wAt, ones.length > 1)}</p>`;
       const head = worst ? say('v-' + worst, OUT[worst][2], `<b class="cmpw">${OUT[worst][0]()}.</b> ${text[worst]}`, sure + why + about + counts + none) : say('v-diff', diff ? 'mdi:swap-horizontal' : 'mdi:equal', diff ? T('cmp_hs_diff') : T('cmp_hs_same'), none);
       const at = (x) => (x.outcome ? CMP_ORDER.indexOf(x.outcome) : 9);
       // (0.39.0) with many checks, the ones nothing changed for are folded away: what is broken, fixed or can't be told stays in sight
-      const calm = ones.filter((x) => !x.history).length > 3 ? ones.filter((x) => x.outcome === 'same' && x !== one && !x.history && !x.first) : [], card = (x) => {
+      const calm = ones.filter((x) => !x.history).length > 3 ? ones.filter((x) => (x.outcome === 'same' || x.outcome === 'idle') && x !== one && !x.history && !x.first) : [], card = (x) => {
         const rules = x.rows.length ? `<div class="cmprows">${x.rows.map((r) => this._cmpRowHtml(x, r)).join('')}</div>` : '', on = x === one;
         if (x.history) return rules ? `<section class="fbsec cmpone" data-key="${esc(x.id)}"><div class="cmponeh"><h4>${T('cmp_h_rules')}</h4>${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', text: T('rules_edit') })}</div>${rules}</section>` : '';
         return `<section class="fbsec cmpone${on && ones.length > 1 ? ' on' : ''}" data-key="${esc(x.id)}" data-check="${esc(x.id)}"><div class="cmponeh"><h4>${esc(x.name)}</h4>${ones.length > 1 ? btn({ kind: 'text', act: 'cmp-sel', icon: 'mdi:chart-gantt', data: { id: x.id }, text: on ? T('cmp_shown') : T('cmp_look'), disabled: on, label: on ? T('cmp_shown_a', { name: x.name }) : T('cmp_look_a', { name: x.name }) }) : ''}${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add'), title: T('rules_add_t') })}</div>${rules}</section>`;

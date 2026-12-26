@@ -52,7 +52,9 @@ test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', a
   const kept = await el(page, (b, l) => b._checksOf(l)[0].expect.slice(1), lid);
   check('0.39.0 ... kept with the check, each as it was made', JSON.stringify(kept) === JSON.stringify([{ k: 'atmost', id: LAMP, is: 'on', secs: 1800 }, { k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }, { k: 'times', id: EV, how: 'eq', n: 1 }, { k: 'hold', id: LAMP, other: MOTION, otherIs: 'on' }]), kept);
   const row = (await saw(page, 'drawer', '.ckr'))[0], lines = await saw(page, 'drawer', '.ckrule');
-  check('0.39.0 ... each is said under its check, in words', lines.length === 4 && lines[0] === 'Bed Light must not stay on for longer than 30 min' && /^When Hall motion becomes .+, Bed Light must be on within 10 s$/.test(lines[1]) && lines[2] === 'Evening light must run exactly once' && /^Nothing here may change Bed Light while Hall motion is/.test(lines[3]), lines);
+  check('0.39.0 ... each is said under its check, in words', lines.length === 4 && lines[0] === 'Bed Light must not stay on for longer than 30 min' && /^When Hall motion becomes .+, Bed Light must be on within 10 s/.test(lines[1]) && /^Evening light must run exactly once/.test(lines[2]) && /^Nothing here may change Bed Light while Hall motion is/.test(lines[3]), lines);
+  // (0.39.0b3) ... and each that isn't broken says what its answer rests on: how often it came up, what was counted
+  check('0.39.0 ... one that held says how often it came up; a count says what was counted; a broken one says only how', lines[0] === 'Bed Light must not stay on for longer than 30 min' && / within 10 s Came up once, and held\.$/.test(lines[1]) && lines[2] === 'Evening light must run exactly once It happened once.', lines);
   check('0.39.0 ... and a run that breaks one says which, from when and for how long', /Bed Light must not stay on for longer than 30 min \(broken from \d\d:\d\d, for 2 h\)/.test(row), row);
   done();
 });
@@ -76,6 +78,33 @@ test('0.39.0 Rules are the function\'s own: made with no saved check, and held o
   await until(() => el(page, (b) => { const r = b._$.drawer.querySelector('.ckr'); return r && r.classList.contains('ck-bad') ? true : null; }), 10000);
   const row = (await saw(page, 'drawer', '.ckr'))[0], after = await el(page, (b, l) => ({ rules: b._fnRules(l).length, own: b._checksOf(l)[0].expect.length, of: b._rulesOf(l).length }), lid);
   check('0.39.0 fn rules: a saving of checks leaves them be, and a check that breaks one fails by it', after.rules === 1 && after.own === 1 && after.of === 1 && /Bed Light must not stay on for longer than 30 min \(broken from \d\d:\d\d, for 2 h\)/.test(row), { after, row });
+  done();
+});
+
+// 0.39.0b3 a verdict carries what it rests on: a rule that had nothing to say in a check didn't come up, which is no pass; a
+// function's rule says in how many of its saved checks it came up
+test('0.39.0 Rules: a rule that didn\'t come up is said so, and a check of nothing else is no pass', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake, undefined, { one: true });
+  const soon = { k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }, base = { at: T0, items: [EV], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, answers: [] };
+  const still = Object.assign({ id: 'still', name: 'Nobody in the hall', steps: [{ op: 'advance', ms: 11000 }], expect: [soon] }, base);
+  const moved = Object.assign({ id: 'moved', name: 'Someone in the hall', steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 11000 }], expect: [soon] }, base);
+  const ends = Object.assign({ id: 'ends', name: 'Nobody, and it stays dark', steps: [{ op: 'advance', ms: 11000 }], expect: [{ k: 'state', id: LAMP, state: 'off' }, soon] }, base);
+  await el(page, (b, [l, cs, fr]) => { b._setChecks(l, cs); b._setFnRules(l, [fr]); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [still, moved, ends], { k: 'apart', id: LAMP, is: 'on', other: AWAY, otherIs: 'on', secs: 5 }]);
+  await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.ckr.ck-ok, .ckr.ck-unsure, .ckr.ck-bad').length === 3 ? true : null)), 15000);
+  const rows = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, { how: [...r.classList].find((c) => /^ck-/.test(c)), says: r.querySelector('.ckhow').textContent.replace(/\s+/g, ' ').trim(), rest: [...r.querySelectorAll('.ckrest')].map((x) => [x.textContent.trim(), x.classList.contains('idle')]) }])));
+  const a = rows['Nobody in the hall'], b2 = rows['Someone in the hall'], c = rows['Nobody, and it stays dark'];
+  check('0.39.0 a check whose only rule had nothing to wait for is no pass: it couldn\'t be told, and it says why', !!a && a.how === 'ck-unsure' && /Couldn.t be told: nothing it expects came up/.test(a.says) && a.rest.length === 1 && /^Didn.t come up in this check/.test(a.rest[0][0]) && a.rest[0][1] === true, a);
+  check('0.39.0 ... the same rule with the motion it waits for came up once and held: a pass', !!b2 && b2.how === 'ck-ok' && b2.rest.length === 1 && b2.rest[0][0] === 'Came up once, and held.' && b2.rest[0][1] === false, b2);
+  check('0.39.0 ... a check that ends as it expects passes on that, its rule still said not to have come up', !!c && c.how === 'ck-ok' && c.rest.some(([t, idle]) => /^Didn.t come up/.test(t) && idle), c);
+  const cover = await el(page, (b) => [...b._$.drawer.querySelectorAll('.fnrl .ckrule')].map((x) => [x.textContent.replace(/\s+/g, ' ').trim(), !!x.querySelector('.ckrest.idle')]));
+  check('0.39.0 the function\'s own rule says in how many of the saved checks it came up: in none, nothing here tests it yet', cover.length === 1 && /must not be on while Away is on.*Didn.t come up in any of the 3 saved checks: nothing here tests it yet\.$/.test(cover[0][0]) && cover[0][1] === true, cover);
+  // one more check in which Away is on: it comes up in that one
+  const away = Object.assign({ id: 'away', name: 'Away for a while', steps: [{ op: 'set', id: AWAY, state: 'on' }, { op: 'advance', ms: 30000 }], expect: [{ k: 'state', id: LAMP, state: 'off' }] }, base);
+  await el(page, (b, [l, cs]) => { b._setChecks(l, cs); b._save(); return b._runChecks(l, null, true); }, [lid, [still, moved, ends, away]]);
+  const cover2 = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.fnrl .ckrule .ckrest'); return x && /of the 4/.test(x.textContent) ? [x.textContent.trim(), x.classList.contains('idle')] : null; }), 15000).catch(() => null);
+  check('0.39.0 ... with a check in which it does, it says in how many', !!cover2 && cover2[0] === 'Came up in 1 of the 4 saved checks.' && cover2[1] === false, cover2);
+  const sum = await el(page, (b, l) => { const r = b._checkResOf(l); return [...r].map(([id, x]) => [id, x.ok, !!x.unsure]); }, lid);
+  check('0.39.0 ... and what is counted as passing leaves out the one nothing came up in', JSON.stringify(sum.sort()) === JSON.stringify([['away', true, false], ['ends', true, false], ['moved', true, false], ['still', false, true]]), sum);
   done();
 });
 

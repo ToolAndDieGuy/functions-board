@@ -19,6 +19,7 @@ A function with no saved checks starts on history. Pick the other one at any tim
 | **Already broken** | It breaks either way, so your change isn't what breaks it |
 | **Fixed** | It breaks now, and wouldn't with your change |
 | **Still passes** | It holds either way |
+| **Didn't come up** | A rule that had nothing to say in what was tried, with either version: nothing is broken, and nothing was put to the test |
 | **Can't tell** | Something it depends on isn't known, and it says what |
 | **Not tested** | There is nothing to try it on. You can still save |
 

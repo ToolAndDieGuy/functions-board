@@ -7,8 +7,9 @@ import { sbxOwn } from './past.js';
 import { stateLane } from './rules.js';
 import { localAt } from './values.js';
 
-/* ---------- outcomes, worst first: 'broken' newly, 'cant' it can't be told, 'already' in both, 'fixed', 'same' passes in both */
-export const CMP_ORDER = ['broken', 'cant', 'already', 'fixed', 'same'];
+/* ---------- outcomes, worst first: 'broken' newly, 'cant' it can't be told, 'already' in both, 'fixed', 'same' passes in both,
+   'idle' (0.39.0b3) a rule that didn't come up in either: nothing is broken and nothing was shown, so it is no pass */
+export const CMP_ORDER = ['broken', 'cant', 'already', 'fixed', 'same', 'idle'];
 export const cmpOutcome = (saved, edited) => (saved == null || edited == null ? 'cant' : saved && edited ? 'same' : saved ? 'broken' : edited ? 'fixed' : 'already');
 export const cmpWorst = (outs) => CMP_ORDER.find((o) => outs.includes(o)) || null;
 
@@ -70,7 +71,8 @@ export async function cmpRun(c, o, side) {
 export function cmpPut(c, saved, edited) {
   // (what one version did can be known where the other's can't: each is kept, though the outcome of the two can't be told)
   const told = (r, i) => (r.blind || (r.res[i] && r.res[i].unsure && r.res[i].unsure.length) ? null : !!(r.res[i] && r.res[i].ok));
-  const rows = c.expect.map((x, i) => ({ x, i, outcome: cmpOutcome(told(saved, i), told(edited, i)), saved: saved.res[i], edited: edited.res[i], told: [told(saved, i), told(edited, i)] }));
+  const idle = (i) => !!(saved.res[i] && edited.res[i] && saved.res[i].idle && edited.res[i].idle) && told(saved, i) && told(edited, i);
+  const rows = c.expect.map((x, i) => ({ x, i, outcome: idle(i) ? 'idle' : cmpOutcome(told(saved, i), told(edited, i)), saved: saved.res[i], edited: edited.res[i], told: [told(saved, i), told(edited, i)] }));
   const diffs = cmpDiffs(saved.effects, edited.effects), first = diffs[0] || null;
   const at = c.at, end = Math.max(saved.end || at, edited.end || at);
   // what wasn't known, of either run: { id, from, until }
@@ -79,7 +81,9 @@ export function cmpPut(c, saved, edited) {
     r.gaps.forEach((g) => (g.ids || []).forEach((id) => { if (!unknown.has(id)) unknown.set(id, {}); }));
     r.res.forEach((x) => (x.unsure || []).forEach((u) => { if (!unknown.has(u.id)) unknown.set(u.id, { from: u.from, until: u.until }); }));
   });
-  return { id: c.id, name: c.name, at, end, rows, unsure: saved.unsure || edited.unsure || null, unknown: [...unknown].map(([id, u]) => Object.assign({ id, from: null, until: null }, u)),
+  // (a run where nothing came up says so in each row: that isn't something it couldn't tell)
+  const us = (r) => (r.idle ? null : r.unsure);
+  return { id: c.id, name: c.name, at, end, rows, unsure: us(saved) || us(edited) || null, unknown: [...unknown].map(([id, u]) => Object.assign({ id, from: null, until: null }, u)),
     diffs, first: first && Object.assign({}, first, cmpBy(first.edited.length ? edited.log : saved.log, (first.edited[0] || first.saved[0]).lid)),
     outcome: cmpWorst(rows.map((r) => r.outcome)), saved, edited, c };
 }

@@ -1,4 +1,4 @@
-import { btn, clock, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, row, section, T, tabs, tag, toList, unhtml } from '../lib/index.js';
+import { btn, canon, clock, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, row, section, T, tabs, tag, toList, unhtml } from '../lib/index.js';
 
 // how many triggers, checks or steps Overview says in words before "and N more"
 const OV_FEW = 4;
@@ -134,7 +134,9 @@ export const inspectorPart = {
           { act: 'chk-del', icon: 'mdi:delete-outline', text: T('delete_3'), data: { id: c.id } },
         ]);
         // (a rule it is held to, said: the outcomes are what a run came to, a rule is the person's own)
-        const rules = c.expect.filter(isRule).map((x) => `<span class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}</span></span>`).join('');
+        // (0.39.0b3) ... with what its answer rests on in the last run: it didn't come up, how often it did, what was counted
+        const rests = (x, i) => { const rr = r && r.res && canon((r.exp || c.expect)[i]) === canon(x) ? r.res[i] : null, w = rr ? this._ruleRests(x, rr) : ''; return w ? ` <span class="ckrest${rr.idle ? ' idle' : ''}">${esc(w)}</span>` : ''; };
+        const rules = c.expect.map((x, i) => (isRule(x) ? `<span class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}${rests(x, i)}</span></span>` : '')).join('');
         return row({
           key: 'ck-' + c.id, cls: `ckr ck-${how}`, lead: `<ha-icon icon="${ICON[how]}" aria-hidden="true"></ha-icon>`,
           title: `<span class="ckn">${esc(c.name)}</span>`,
@@ -153,7 +155,7 @@ export const inspectorPart = {
       // (0.39.0) the function's rules: said once, above the checks they are held on
       const fr = this._fnRules(label), inChecks = o.sandbox ? 0 : this._checkRules(label).filter((x) => x.k !== 'times').length;
       const rulesSec = o.sandbox ? '' : `<section class="fnrules" data-key="fnrules"><div class="frhead"><p class="fclead"><b>${T('chk_rules_h')}</b> ${T('rules_tab_lead')}</p><div class="fcbtns">${fr.length ? btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:pencil-outline', text: T('rules_edit') }) : ''}${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add') })}</div></div>`
-        + (fr.length ? `<ul class="fnrl">${fr.map((x) => `<li class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}</span></li>`).join('')}</ul>` : `<p class="muted pad">${T('rules_tab_none')}</p>`) + (inChecks ? `<p class="muted pad">${P('rules_in_checks', inChecks)}</p>` : '') + '</section>';
+        + (fr.length ? `<ul class="fnrl">${fr.map((x) => { const cv = x.k === 'times' ? null : this._ruleCover(label, x); return `<li class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}${cv ? ` <span class="ckrest${cv.came ? '' : ' idle'}">${esc(cv.came ? P('rr_cov', cv.came, { of: cv.of }) : P('rr_cov_none', cv.of))}</span>` : ''}</span></li>`; }).join('')}</ul>` : `<p class="muted pad">${T('rules_tab_none')}</p>`) + (inChecks ? `<p class="muted pad">${P('rules_in_checks', inChecks)}</p>` : '') + '</section>';
       const kept = this._sync.hidden(label), more = kept ? `<p class="muted pad ckkept">${P('chk_kept_unread', kept)}</p>` : '';
       return rulesSec + head + (list.length ? list.map(one).join('') : `<p class="muted pad">${o.sandbox ? T('sbx_checks_none') : T('insp_checks_none')}</p>${this._ver ? '' : `<p class="pad fcfind">${btn({ act: 'chk-explore', icon: 'mdi:compass-outline', text: T('chk_explore'), title: T('chk_explore_t') })}</p>`}`) + more;
     },

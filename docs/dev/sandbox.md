@@ -86,7 +86,11 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
 - **Rules** (after 0.38.2, `lib/sandbox/rules.js`): an expectation of a check held to the whole run, of a kind in
   `RULE_KINDS` (`apart`, `atmost`, `within`, `times`, `hold`, each with its parts). `runRule` reads lanes (`stateLane`: an entity's states over the log, in its order, so what
   happens in one moment counts) and gives when it was broken, or what isn't known that could have broken it (`unsure`: never a
-  pass). What a rule means is written once, at the top of that file; `tests/compare.test.js` holds it to Home Assistant's own
+  pass). **A verdict carries what it rests on** (0.39.0b3): `asked` is how often the rule had something to say, `idle` that it
+  had nothing (`rests()`), `each` every time In time was asked; `runCheck` is no pass when every expectation is idle
+  (`idle`, `chk_idle`), and Compare has an outcome of its own for it (`'idle'`, last in `CMP_ORDER`). How many times counts the
+  runs still going at the end too (`sbxGoing(eng)`, handed to `runRule` by every caller) and says `going` and `errors`.
+  Whoever reads a result reads `idle` before calling it held: `_ruleRests`, `_ruleCover` (`ui/rules.js`). What a rule means is written once, at the top of that file; `tests/compare.test.js` holds it to Home Assistant's own
   record of the same homes. **A new rule** is a new kind in `RULE_KINDS` and `KINDS` there, and in `ui/rules.js` (part `rules`, which
   keeps nothing) its sentence (`_ruleText`), how it is broken (`_ruleBroke`) and its line in the editor (`_ruleHtml`); everything
   else asks `isRule` and `ruleEnts`. A kind a board doesn't know survives an

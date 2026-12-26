@@ -134,4 +134,41 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
   const sv = (v) => ({ action: 'input_number.set_value', target: { entity_id: 'input_number.x' }, data: { value: v } }), num = { [MOTION]: S('off'), 'input_number.x': S('10', { min: 0, max: 100 }) };
   const hv = await seek(num, [auto('a', { triggers: [on(MOTION, 'on')], actions: [sv(20)] }), auto('b', { triggers: [on(MOTION, 'on')], actions: [sv(25)] })], L.conflictGoal(vals), { max: 30 });
   check('conflict: two values: by each one\'s own value', !!hv.found && parseFloat(hv.found.hit.left) === 25, hv.found && hv.found.hit);
+  // ---- (0.39.0b3) what an answer rests on: how often the rule came up; never is "didn't come up", and no pass
+  {
+    const none = run(soon, { [PUMP]: lane([0, 'off']), [WATER]: lane([0, 'off']) });
+    check('rests: a rule nothing asked anything of didn\'t come up: nothing broken, nothing shown', none.ok && none.idle === true && none.asked === 0 && none.at === null, none);
+    const two = run(soon, { [PUMP]: lane([0, 'off'], [12, 'on'], [14, 'off'], [43, 'on'], [55, 'off']), [WATER]: lane([0, 'off'], [10, 'on'], [15, 'off'], [20, 'on'], [50, 'off'], [60, 'on']) });
+    check('rests: asked three times: every one is told, in order, with when it was answered', two.asked === 3 && !two.idle && JSON.stringify(two.each) === JSON.stringify([{ at: 10000, ok: true, to: 12000 }, { at: 20000, ok: false, to: 43000 }, { at: 60000, ok: false, to: null }]) && two.n === 2 && two.at === 20000, two);
+    const held = run(soon, { [PUMP]: lane([0, 'on']), [WATER]: wa });
+    check('rests: answered already when it was asked counts as asked, and met at that moment', held.ok && held.asked === 1 && held.idle === false && held.each[0].to === 20000, held);
+    const m = { k: 'atmost', id: PUMP, is: 'on', secs: 10 }, ap = { k: 'apart', id: PUMP, is: 'on', other: WATER, otherIs: 'on', secs: 5 };
+    check('rests: not for too long comes up each time it is so', run(m, { [PUMP]: lane([0, 'off']) }).idle === true && run(m, { [PUMP]: lane([0, 'off'], [5, 'on'], [8, 'off'], [20, 'on'], [22, 'off']) }).asked === 2 && run(m, { [PUMP]: lane([0, 'off'], [5, 'on'], [8, 'off']) }).idle === false);
+    check('rests: never together comes up each time the other is so, whatever the first did', run(ap, { [PUMP]: lane([0, 'off'], [5, 'on'], [6, 'off']), [WATER]: lane([0, 'off']) }).idle === true && run(ap, { [PUMP]: lane([0, 'off']), [WATER]: lane([0, 'off'], [5, 'on'], [9, 'off']) }).asked === 1);
+    check('rests: left alone comes up while the other is so', run({ k: 'hold', id: HEAT, other: AWAY, otherIs: 'on' }, { [AWAY]: lane([0, 'off']) }).idle === true && run({ k: 'hold', id: HEAT, other: AWAY, otherIs: 'on' }, { [AWAY]: lane([0, 'off'], [10, 'on']) }).asked === 1);
+    const blind = run(m, { [PUMP]: lane([0, 'off'], [5, 'unavailable'], [40, 'off']) }), broke = run(m, { [PUMP]: lane([0, 'off'], [5, 'on'], [30, 'off']) });
+    check('rests: what is broken or can\'t be told is never "didn\'t come up"', blind.idle === false && !blind.ok && broke.idle === false);
+    check('rests: how many times has no such thing: none is a count like any other', run({ k: 'times', id: PUMP, is: 'on', how: 'most', n: 1 }, { [PUMP]: lane([0, 'off']) }).idle === undefined);
+    // in a check: nothing it expects came up is no pass, and says so; one thing that did is enough
+    const dry2 = { [PUMP]: S('off'), [WATER]: S('off') }, pump2 = [auto('pump', { triggers: [on(WATER, 'on')], actions: [{ action: 'switch.turn_on', target: { entity_id: PUMP } }] })];
+    const c0 = await chk(dry2, pump2, [wait(11000)], [soon]);
+    check('a check: with no high water at all, "the pump within 10 s of high water" is no pass: nothing it expects came up', !c0.ok && c0.idle === true && /nothing it expects came up/.test(c0.unsure || '') && c0.res[0].ok && c0.res[0].idle, [c0.ok, c0.unsure]);
+    const c1 = await chk(dry2, pump2, [wait(11000)], [{ k: 'state', id: PUMP, state: 'off' }, soon]);
+    check('a check: ... with an end it does expect, it passes on that, and the rule is still said not to have come up', c1.ok && !c1.idle && !c1.unsure && c1.res[1].idle === true, [c1.ok, c1.res]);
+    const c2 = await chk(dry2, pump2, [set(WATER, 'on'), wait(11000)], [soon]);
+    check('a check: ... and with high water, it came up once and held', c2.ok && !c2.idle && c2.res[0].asked === 1 && c2.res[0].each[0].ok, c2.res);
+    // runs: one that has begun counts though it isn't over; one that ended in an error is said
+    const slow = [auto('slow', { triggers: [on(WATER, 'on')], actions: [{ delay: 30 }, { action: 'switch.turn_on', target: { entity_id: PUMP } }] })];
+    const one = { k: 'times', id: 'automation.slow', how: 'eq', n: 1 }, zero = { k: 'times', id: 'automation.slow', how: 'eq', n: 0 };
+    const p1 = await chk(dry2, slow, [set(WATER, 'on'), wait(5000)], [one]), p0 = await chk(dry2, slow, [set(WATER, 'on'), wait(5000)], [zero]), f1 = await chk(dry2, slow, [set(WATER, 'on'), wait(31000)], [one]);
+    check('times: a run that has begun and isn\'t over when the check ends is one that ran: exactly once holds, not even once is broken', p1.ok && p1.res[0].count === 1 && p1.res[0].going === 1 && !p0.ok && p0.res[0].count === 1 && p0.res[0].at === T0, [p1.res, p0.res]);
+    check('times: ... over by the end, it is the same one, and none is still going', f1.ok && f1.res[0].count === 1 && f1.res[0].going === 0, f1.res);
+    const q = [auto('slow', { mode: 'queued', triggers: [on(WATER, 'on')], actions: [{ delay: 30 }] })];
+    const q2 = await chk(dry2, q, [set(WATER, 'on'), wait(1000), set(WATER, 'off'), wait(1000), set(WATER, 'on'), wait(3000)], [{ k: 'times', id: 'automation.slow', how: 'eq', n: 2 }]);
+    check('times: one waiting its turn behind another (queued) has been set off too', q2.ok && q2.res[0].count === 2 && q2.res[0].going === 2, q2.res);
+    const bad = [auto('slow', { triggers: [on(WATER, 'on')], actions: [{ stop: 'broken', error: true }] })];
+    const e1 = await chk(dry2, bad, [set(WATER, 'on'), wait(1000)], [one]);
+    check('times: a run that ended in an error ran, and that it did is told with the count', e1.ok && e1.res[0].count === 1 && e1.res[0].errors === 1, e1.res);
+    check('times: the runs still going of a sandbox, each with when it began', JSON.stringify(L.sbxGoing(p1.eng)) === JSON.stringify([{ key: 'automation.slow', t: T0 }]) && L.sbxGoing(f1.eng).length === 0 && L.sbxGoing(null).length === 0, L.sbxGoing(p1.eng));
+  }
 })();

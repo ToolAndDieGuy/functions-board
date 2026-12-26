@@ -62,6 +62,9 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   await until(async () => /Newly broken/.test((await say(page, '.cmpv')).join()) || null, 8000).catch(() => null); await over(page);
   const broke = { v: (await say(page, '.cmpv'))[0], one: (await say(page, '.cmpone[data-check="trip"]'))[0], order: await say(page, '.cmpone h4') };
   check('0.39.0 ... newly broken: what, from when, for how long and in which check, in the first lines', /Newly broken/.test(broke.v) && /Away/.test(broke.v) && /05:10/.test(broke.v) && /10 min/.test(broke.v) && /Short trip/.test(broke.v), broke.v);
+  // (0.39.0b3) in the check where nobody was away, the rule about being away didn't come up: said as that, not as a pass
+  const quiet = await say(page, '.cmpone[data-check="quiet"] .cmpr .fbtag');
+  check('0.39.0 ... in the other check the rule didn\'t come up, and is said as that beside what does still pass', quiet.join() === 'Still passes,Didn\u2019t come up', quiet);
   check('0.39.0 ... the check it is in comes first, with both versions\' answers', broke.order[0] === 'Short trip' && /As saved: holds/.test(broke.one) && /With your change: broken from 05:10/.test(broke.one), broke);
 
   // changed again where it is: the old answer is gone at once, and the new one is for the new time

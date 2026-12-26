@@ -52,10 +52,31 @@ export const rulesPart = {
     // how a run broke it, in plain words. r: what runRule gave; one: the scenario, for days (compare)
     _ruleBroke(x, r, one) {
       const t = this._cmpWhen(r.at, one), d = this._cmpFor(r.to - r.at);
-      if (x.k === 'within') return r.never ? T('rb_never', { t }) : T('rb_late', { t, d });
+      // (asked more than once: how many of those it missed, the first being the one said)
+      if (x.k === 'within') return (r.never ? T('rb_never', { t }) : T('rb_late', { t, d })) + (r.asked > 1 ? ' ' + P('rb_of', r.n, { of: r.asked }) : '');
       if (x.k === 'hold') return T('rb_changed', { state: this._fmtState(x.id, r.became), t });
-      if (x.k === 'times') return !r.count ? T('rb_none') : r.few ? P('rb_times', r.count) : P('rb_times_at', r.count, { t });
+      if (x.k === 'times') return (!r.count ? T('rb_none') : r.few ? P('rb_times', r.count) : P('rb_times_at', r.count, { t })) + this._ruleRuns(r, true);
       return T('cmp_from', { t, d });
+    },
+    // (0.39.0b3) what an answer that isn't a break rests on, in words: it didn't come up, how often it did, what was counted.
+    // '' where there is nothing to add (broken, or not known: those are said already)
+    _ruleRests(x, r) {
+      if (!r || r.at != null || (r.unsure && r.unsure.length)) return '';
+      if (x.k === 'times') return (r.count ? P('rr_times', r.count) : T('rr_times_0')) + this._ruleRuns(r);
+      return r.idle ? T('rr_idle') : r.asked ? P('rr_held', r.asked) : '';
+    },
+    // of the runs counted: those not over at the end, and those that ended in an error
+    _ruleRuns(r, inline) {
+      const bits = [r.going ? P('rr_going', r.going) : '', r.errors ? P('rr_errors', r.errors) : ''].filter(Boolean);
+      return bits.length ? (inline ? '; ' + bits.join('; ').toLowerCase().replace(/\./g, '') : ' ' + bits.join(' ')) : '';
+    },
+    // a function's rule over all its saved checks: in how many it came up. res: each check's result; null until every one has run
+    _ruleCover(label, x) {
+      const list = this._checksOf(label), res = this._checkResOf(label), k = canon(x);
+      if (!list.length || !list.every((c) => res.has(c.id))) return null;
+      let came = 0;
+      list.forEach((c) => { const r = res.get(c.id), i = (r.exp || c.expect).findIndex((y) => canon(y) === k), rr = i >= 0 && r.res ? r.res[i] : null; if (rr && !rr.idle) came++; });
+      return { came, of: list.length };
     },
 
     /* ---------- its line in the editor */

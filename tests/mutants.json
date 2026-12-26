@@ -18496,8 +18496,8 @@
  {
   "name": "rules: right on time is late",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "s.s === x.is && s.t <= till)) return;",
-  "replace": "s.s === x.is && s.t < till)) return;",
+  "find": "(after.find((s) => s.s === x.is && s.t <= till) || { t: null }).t;",
+  "replace": "(after.find((s) => s.s === x.is && s.t < till) || { t: null }).t;",
   "suite": "rules",
   "expect": "within: on time, right on it"
  },
@@ -20303,5 +20303,196 @@
   "replace": "        if not mine:\n",
   "suite": "backend",
   "expect": "test_a_look_that_still_reads_it_as_it_ran_before_the_switch_makes_no_edit_of_the_switch"
+ },
+ {
+  "name": "rests: nothing asked is held",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "const rests = (r, asked) => Object.assign(r, { asked, idle: r.ok && !asked });",
+  "replace": "const rests = (r, asked) => Object.assign(r, { asked, idle: false });",
+  "suite": "rules",
+  "expect": "a rule nothing asked anything of didn't come up"
+ },
+ {
+  "name": "rests: what can't be told is called didn't come up",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "const rests = (r, asked) => Object.assign(r, { asked, idle: r.ok && !asked });",
+  "replace": "const rests = (r, asked) => Object.assign(r, { asked, idle: !asked || !r.ok });",
+  "suite": "rules",
+  "expect": "what is broken or can't be told is never"
+ },
+ {
+  "name": "rests: only the first time asked is told",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "      if (met != null) { each.push({ at: e.t, ok: true, to: met }); return; }\n",
+  "replace": "      if (met != null) return;\n",
+  "suite": "rules",
+  "expect": "asked three times: every one is told"
+ },
+ {
+  "name": "rests: already so isn't counted as asked",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "      if (!i || e.s !== x.otherIs) return;\n      asked++;\n",
+  "replace": "      if (!i || e.s !== x.otherIs) return;\n      if (laneOf(x.id).length > 1) asked++;\n",
+  "suite": "rules",
+  "expect": "answered already when it was asked counts as asked"
+ },
+ {
+  "name": "rests: not for too long comes up always",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "stretches([laneOf(x.id)], [x.is], end).sure.length),",
+  "replace": "1 + stretches([laneOf(x.id)], [x.is], end).sure.length),",
+  "suite": "rules",
+  "expect": "not for too long comes up each time it is so"
+ },
+ {
+  "name": "rests: never together comes up when the first is so",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "stretches([laneOf(x.other)], [x.otherIs], end).sure.length),",
+  "replace": "stretches([laneOf(x.id)], [x.is], end).sure.length),",
+  "suite": "rules",
+  "expect": "never together comes up each time the other is so"
+ },
+ {
+  "name": "rests: left alone comes up always",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "    const asked = stretches([b], [x.otherIs], end).sure.length;\n",
+  "replace": "    const asked = 1;\n",
+  "suite": "rules",
+  "expect": "left alone comes up while the other is so"
+ },
+ {
+  "name": "rests: a check where nothing came up passes",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "  if (idle) unsure = T('chk_idle');\n",
+  "replace": "",
+  "suite": "rules",
+  "expect": "a check: with no high water at all"
+ },
+ {
+  "name": "rests: one rule that didn't come up spoils a check that ends as it should",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "res.length > 0 && res.every((r) => r.idle);",
+  "replace": "res.length > 0 && res.some((r) => r.idle);",
+  "suite": "rules",
+  "expect": "with an end it does expect, it passes on that"
+ },
+ {
+  "name": "times: a run still going isn't counted",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "const still = (going || []).filter((g) => g.key === x.id);",
+  "replace": "const still = [];",
+  "suite": "rules",
+  "expect": "a run that has begun and isn't over when the check ends is one that ran"
+ },
+ {
+  "name": "times: a check doesn't say which runs are still going",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "eng.now, eng.log, sbxGoing(eng)));",
+  "replace": "eng.now, eng.log, []));",
+  "suite": "rules",
+  "expect": "a run that has begun and isn't over when the check ends is one that ran"
+ },
+ {
+  "name": "times: one waiting its turn isn't counted",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "  if (eng && eng.queue) eng.queue.forEach((list, key) => (list || []).forEach(() => out.push({ key, t: eng.now })));\n",
+  "replace": "",
+  "suite": "rules",
+  "expect": "one waiting its turn behind another"
+ },
+ {
+  "name": "times: an error isn't told",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "errors: over.filter((e) => e.outcome === 'error').length });",
+  "replace": "errors: 0 });",
+  "suite": "rules",
+  "expect": "a run that ended in an error ran"
+ },
+ {
+  "name": "compare: didn't come up is still passes",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "outcome: idle(i) ? 'idle' : cmpOutcome(",
+  "replace": "outcome: false ? 'idle' : cmpOutcome(",
+  "suite": "compare",
+  "expect": "the rule about vacation didn't come up in either version"
+ },
+ {
+  "name": "compare: nothing came up is can't tell",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "const us = (r) => (r.idle ? null : r.unsure);",
+  "replace": "const us = (r) => r.unsure;",
+  "suite": "compare",
+  "expect": "a check of that rule alone comes to"
+ },
+ {
+  "name": "compare: didn't come up outranks a pass",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "['broken', 'cant', 'already', 'fixed', 'same', 'idle'];",
+  "replace": "['broken', 'cant', 'already', 'fixed', 'idle', 'same'];",
+  "suite": "compare",
+  "expect": "a check of that rule alone comes to"
+ },
+ {
+  "name": "rests, board: didn't come up isn't said under a check",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "      return r.idle ? T('rr_idle') : r.asked ? P('rr_held', r.asked) : '';",
+  "replace": "      return r.asked ? P('rr_held', r.asked) : '';",
+  "suite": "board-rules",
+  "expect": "a check whose only rule had nothing to wait for is no pass",
+  "only": "a rule that didn"
+ },
+ {
+  "name": "rests, board: how often it held isn't said",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "      return r.idle ? T('rr_idle') : r.asked ? P('rr_held', r.asked) : '';",
+  "replace": "      return r.idle ? T('rr_idle') : '';",
+  "suite": "board-rules",
+  "expect": "the same rule with the motion it waits for came up once and held",
+  "only": "a rule that didn"
+ },
+ {
+  "name": "rests, board: a rule's line doesn't say what it rests on",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "w = rr ? this._ruleRests(x, rr) : '';",
+  "replace": "w = '';",
+  "suite": "board-rules",
+  "expect": "a check that ends as it expects passes on that",
+  "only": "a rule that didn"
+ },
+ {
+  "name": "rests, board: a function's rule is said to come up everywhere",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "if (rr && !rr.idle) came++;",
+  "replace": "came++;",
+  "suite": "board-rules",
+  "expect": "the function's own rule says in how many of the saved checks it came up",
+  "only": "a rule that didn"
+ },
+ {
+  "name": "rests, board: a function's rule says nothing of where it came up",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const cv = x.k === 'times' ? null : this._ruleCover(label, x);",
+  "replace": "const cv = null;",
+  "suite": "board-rules",
+  "expect": "the function's own rule says in how many of the saved checks it came up",
+  "only": "a rule that didn"
+ },
+ {
+  "name": "rests, board: a count's line doesn't say what was counted",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "if (x.k === 'times') return (r.count ? P('rr_times', r.count) : T('rr_times_0')) + this._ruleRuns(r);",
+  "replace": "if (x.k === 'times') return '';",
+  "suite": "board-rules",
+  "expect": "one that held says how often it came up; a count says what was counted",
+  "only": "each kind in the check"
+ },
+ {
+  "name": "compare, board: didn't come up is drawn as a pass",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "idle: [() => T('cmp_o_idle'), 'neutral', 'mdi:minus-circle-outline'],",
+  "replace": "idle: [() => T('cmp_o_same'), 'green', 'mdi:check-circle'],",
+  "suite": "board-compare",
+  "expect": "in the other check the rule didn't come up",
+  "only": "what breaks, changed again"
  }
 ]

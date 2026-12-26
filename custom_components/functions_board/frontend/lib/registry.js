@@ -201,8 +201,8 @@ export const PARTS = {
   },
   rules: {
     owns: [],
-    offers: ['_checkHeld', '_checkRules', '_fnRules', '_fnRulesDraft', '_ruleBroke', '_ruleHtml', '_ruleNew', '_rulePicked', '_ruleRead',
-      '_ruleSays', '_ruleText', '_rulesOf', '_setFnRules'],
+    offers: ['_checkHeld', '_checkRules', '_fnRules', '_fnRulesDraft', '_ruleBroke', '_ruleCover', '_ruleHtml', '_ruleNew', '_rulePicked',
+      '_ruleRead', '_ruleRests', '_ruleSays', '_ruleText', '_rulesOf', '_setFnRules'],
   },
   health: {
     owns: ['_hh', '_hhSum', '_hhSumBusy', '_hhTrueKept', '_hhTrueBusy'],
@@ -492,7 +492,7 @@ export const USES = {
     model: ['_fetchConfig'],
     outline: ['_olFit', '_olOn'],
     problems: ['_checkResOf', '_chkStepText', '_openProblems', '_probTitle', '_runChecks'],
-    rules: ['_checkRules', '_fnRules'],
+    rules: ['_checkRules', '_fnRules', '_ruleCover', '_ruleRests'],
     sandbox: ['_sbxOn'],
     tools: ['_openImpact'],
     tune: ['_canTune', '_openFnTune', '_openTune', '_tuneHolds', '_tunePins', '_tuneSentence', '_tuneUnsaved'],
@@ -675,7 +675,7 @@ export const USES = {
   rules: {
     compare: ['_cmpFor', '_cmpWhen'],
     core: ['_checksAll', '_checksOf', '_fmtState', '_setChecks'],
-    problems: ['_checkName'],
+    problems: ['_checkName', '_checkResOf'],
   },
   sandbox: {
     compare: ['_cmpFor', '_cmpStrip'],

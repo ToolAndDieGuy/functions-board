@@ -2,7 +2,7 @@
 import { EXACT_RE, SAFE_ID, toList } from '../constants.js';
 import { P, T } from '../i18n.js';
 import { Sandbox } from './engine.js';
-import { cleanRule, isRule, ruleCounts, ruleEnts, runRule, RULE_KINDS, stateLane } from './rules.js';
+import { cleanRule, isRule, ruleCounts, ruleEnts, runRule, RULE_KINDS, sbxGoing, stateLane } from './rules.js';
 
 /* ---------- saved checks (0.9.0): a run in the sandbox kept with what should come of it, replayed on the
    function's current configs, so "did I just break it?" has an answer. A check is
@@ -124,8 +124,12 @@ export async function runCheck(c, o) {
   // (a rule something not known could have broken: no gap in what was followed, but no pass either)
   const may = !unsure && res.every((r) => r.ok || (r.unsure && r.unsure.length)) ? res.flatMap((r) => r.unsure || []) : [];
   if (may.length) unsure = may.every((x) => x.short) ? T('chk_rule_short') : T('chk_rule_unknown', { what: [...new Set(may.map((x) => (o.name ? o.name(x.id) : x.id)))].join(', ') });
+  // (0.39.0b3) nothing it expects came up: every one is a rule, and none of them had anything to say in this run. Nothing is
+  // broken and nothing was shown, so it is no pass (idle: said apart from what couldn't be told, for whoever tells the two apart)
+  const idle = !unsure && res.length > 0 && res.every((r) => r.idle);
+  if (idle) unsure = T('chk_idle');
   // (blind: the run itself couldn't be followed, so nothing that came of it is sure; a rule's unknown is that rule's alone)
-  return { ok: !unsure && res.every((r) => r.ok), unsure, blind: !!first.asked || gaps.length > 0, gaps, res, log: first.log, eng: first.eng, began: first.began, end: first.end };
+  return { ok: !unsure && res.every((r) => r.ok), unsure, idle, blind: !!first.asked || gaps.length > 0, gaps, res, log: first.log, eng: first.eng, began: first.began, end: first.end };
 }
 // one run of a check, from these states of the home (what it didn't capture). o.play(eng, step, go): how a step is done, for
 // one that looks at the run on its way (compare.js)
@@ -189,7 +193,7 @@ export async function playCheck(c, o, live) {
     if (isRule(x)) {
       ruleEnts(x).forEach((id) => { if (!captured.has(id) && eng.real[id] && live[id]) uncaptured.add(id); });
       if (x.k === 'times' && ruleCounts(x.id) === 'run') { if (!eng.items.has(x.id)) gap('missing', { id: x.id }); else if (eng.unfollowed && eng.unfollowed.has(x.id)) gap('trigger', { id: x.id }); }
-      return Object.assign({ got: null }, runRule(x, (id) => stateLane(eng.log, id, c.at, began(id)), eng.now, eng.log));
+      return Object.assign({ got: null }, runRule(x, (id) => stateLane(eng.log, id, c.at, began(id)), eng.now, eng.log, sbxGoing(eng)));
     }
     if (x.k === 'state') { const st = eng.get(x.id), got = st ? String(st.state) : null; return { ok: got === x.state, got }; }
     const r = runs(x.id), got = r.length ? r.join(', ') : 'none';

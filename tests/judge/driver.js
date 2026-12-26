@@ -30,7 +30,10 @@ const ruleAsStored = ({ light, whileOn, seconds }) => ({ k: 'apart', id: light, 
 // what the page says, read into the judge's form
 const { times, spans } = require('./say');
 const pad = (n) => String(n).padStart(2, '0');
-const OUTCOME = (t) => Object.keys(WORDS).find((k) => String(t).toLowerCase().startsWith(WORDS[k].toLowerCase())) || null;
+// (0.39.0b3) a rule that didn't come up in either version: unchanged in the judge's words (nothing is broken in either), said
+// by the board in a finer one of its own
+const FINER = { 'Didn\u2019t come up': 'unchanged' };
+const OUTCOME = (t) => Object.keys(WORDS).find((k) => String(t).toLowerCase().startsWith(WORDS[k].toLowerCase())) || (Object.entries(FINER).find(([w]) => String(t).toLowerCase().startsWith(w.toLowerCase())) || [null, null])[1];
 
 class Driver {
   constructor({ home, page, keys = false }) { this.home = home; this.page = page; this.board = new Board(home, page); this.keys = keys; }

@@ -47,6 +47,18 @@ its conditions stopped), or a message sent. It can be exactly, at most or at lea
 - Something unavailable or unknown might have been anything. Where that could have broken the rule, the check says it can't
   tell, and names it. It doesn't pass.
 - A run that ends before the time a rule allows is up can't be told either. Let the check run on for longer.
+- **A rule that had nothing to say didn't come up.** "When the motion comes on, the light must be on within 10 s" has nothing
+  to say in a check where there is no motion. That breaks nothing, and it shows nothing: under the check its line says
+  *Didn't come up in this check*, and a check that expects nothing else is **no pass**: it couldn't be told, and it says to add
+  the step that sets the rule off. A rule comes up each time the other thing becomes so (In time), each time it is so (Not for
+  too long), and each time the *while* holds (Never together, Left alone).
+- One that held says how often it came up: *Came up 2 times, and held each time*. One that was broken says how many of the
+  times it was due it missed.
+- A function's own rule says **in how many of its saved checks it came up**. *Didn't come up in any of the 4 saved checks*
+  means nothing here tests it yet.
+- **How many times** counts runs that began: a run that is still going when the check ends is one that ran (it is said that it
+  wasn't over), and so is one that ended in an error (said too). A run its conditions stopped, or that its mode didn't let
+  start, is none.
 
 ## Looking for a way to break one
 

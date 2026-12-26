@@ -4,7 +4,7 @@
 // proof: having found nothing says only that nothing was found in so many tries.
 import { sbxDoStep } from './checks.js';
 import { sbxTries } from './explore.js';
-import { runRule, stateLane } from './rules.js';
+import { runRule, sbxGoing, stateLane } from './rules.js';
 import { durMs, localAt } from './values.js';
 
 // the same numbers every time, so the same search finds the same thing
@@ -138,6 +138,6 @@ export const seekSets = (x, real) => {
 };
 // a goal: this rule broken → { t, until, r }
 export const seekRule = (x) => (eng) => {
-  const r = runRule(x, seekLanes(eng), eng.now, eng.log);
+  const r = runRule(x, seekLanes(eng), eng.now, eng.log, sbxGoing(eng));
   return r.ok || r.unsure.length ? null : { t: r.at, until: Math.min(r.to, r.at + ((x.secs || 0) + 1) * 1000), r };
 };
