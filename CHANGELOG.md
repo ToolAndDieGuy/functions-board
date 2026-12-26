@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.39.0b2 (2026-12-26)
 
 ### Added
 
@@ -8,10 +8,6 @@
   integration now looks at them each minute and keeps its own record of every stop by a condition: when, and which condition
   said no. In Edit, each condition under **Only if** says how often it stopped the automation in the past week. The count of
   stops on Home, in Home health and on a function's **Runs today** sensor is now nearly always complete instead of a lower bound.
-
-## 0.39.0b1 (2026-12-26)
-
-### Added
 
 - **Compare a change before you save it.** As soon as you change something in Edit, a line above **Save** says what came of
   trying it on the function's saved checks, and **See what changes** opens all of it: your unsaved change and what is saved
