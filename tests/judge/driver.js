@@ -74,6 +74,8 @@ class Driver {
   async result() {
     if (!(await this.board.$('.drawer .cmp').count())) return null;
     const seen = await this.board.$('.drawer .cmp').first().evaluate((d) => {
+      // (checks nothing changed for are folded away when there are many: read as a person who opens the fold reads them)
+      d.querySelectorAll('details').forEach((x) => { x.open = true; });
       const t = (e) => (e ? e.innerText.replace(/\s+/g, ' ').trim() : ''), q = (e, s) => e && e.querySelector(s), all = (s) => [...d.querySelectorAll(s)], tip = (e) => (e ? e.title : null);
       const f = q(d, '.cmpfirst');
       return { phase: d.dataset.phase, head: t(q(d, '.cmpv .cmpw')), v: t(q(d, '.cmpv')),
