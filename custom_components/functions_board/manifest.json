@@ -2,7 +2,9 @@
   "domain": "functions_board",
   "name": "Functions Board",
   "after_dependencies": [
-    "recorder"
+    "mqtt",
+    "recorder",
+    "trace"
   ],
   "categories": [
     "helpers"
