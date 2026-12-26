@@ -1,4 +1,4 @@
-style {167203 chars, #aef27cc7}
+style {168352 chars, #77cfbd9d}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -454,6 +454,15 @@ Related, not in this function. Select it to add it."
               button.on aria-selected="true" data-act="insp-tab" data-v="checks" role="tab" type="button" | Checks
                 span.fbn | 2
         div.fchk
+          section.fnrules data-key="fnrules"
+            div.fchead
+              p.fclead | What must always hold here. Tried on every check, on recorded history and in Explore.
+                b | Rules
+              div.fcbtns
+                button.fbb.fbb-text data-act="rules-edit" data-add="1" type="button"
+                  ha-icon icon="mdi:plus"
+                  span | Add a rule
+            p.muted.pad | No rules yet. A rule needs no saved check: add one, and a change you try is held to it.
           div.fchead
             p.fclead | What you did in the sandbox and what came of it, kept and replayed on this function whenever it changes. A check that fails joins Problems.
             div.fcbtns

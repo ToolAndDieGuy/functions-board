@@ -15,7 +15,7 @@ test('0.39.0 The / key finds and does anything: functions, pages, what can be do
   if (!came) await el(page, (b) => b._palOpen());
   const first = await rowsOf(page), focus = await el(page, (b) => b.shadowRoot.activeElement && b.shadowRoot.activeElement.className);
   check('0.39.0 / opens it, ready to type, with the functions opened lately first', came && focus === 'palin' && first[0][1] === 'Morning', first.slice(0, 3));
-  check('0.39.0 ... then what can be done with the open function, and where to go', ['lens::history', 'lens::sandbox', 'lens::versions'].every((x) => first.some((r) => r[0] === 'act:' + x.replace('::', ':'))) && first.some((r) => r[1] === 'Map') && first.some((r) => r[1] === 'Template Studio'), first.map((r) => r[0]));
+  check('0.39.0 ... then where to go; the open function\'s own buttons, in sight right above, aren\'t listed again unasked', !first.some((r) => /^act:lens/.test(r[0])) && first.some((r) => r[1] === 'Map') && first.some((r) => r[1] === 'Template Studio'), first.map((r) => r[0]));
   await page.keyboard.type('sandb');
   check('0.39.0 typed: what fits, the best marked and named to a screen reader', /^Sandbox/.test(await marked(page) || ''), await marked(page));
   await page.keyboard.press('Enter');

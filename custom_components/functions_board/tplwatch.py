@@ -486,8 +486,15 @@ class TemplateWatch:
                 "made": made.timestamp() if hasattr(made, "timestamp") and made.timestamp() > 86400 else None, "edited": rec.get("edited"),
                 "blind": [*gaps, *rec.get("offs", []), *([[rec["off_at"], now]] if rec.get("off_at") else [])], "traces": traces,
             }
-            how = {round(r[0]): r[2] for r in rec.get("runs", []) if len(r) == 3}
-            runs_of[eid] = [[t, secs, *([how[round(t)]] if round(t) in how else [])] for t, secs in runs]
+            # how each ended: as kept, or as its trace says now (a trace may be finished only after the run's end was heard:
+            # then it is kept from here on, for when the trace is gone)
+            said = [(t["start"], t["exec"]) for t in traces if isinstance(t["exec"], str) and HOW.match(t["exec"]) and t["exec"] not in early.NO_RUN]
+            for r in rec.get("runs", []):
+                if len(r) == 2 and r[1] is not None and (how := next((h for at, h in said if abs(at - r[0]) < 2), None)) is not None:
+                    r.append(how)
+                    self._save(SAVE_RUNS)
+            known = [(r[0], r[2]) for r in rec.get("runs", []) if len(r) == 3] + said
+            runs_of[eid] = [[t, secs, *([h] if (h := next((h for at, h in known if abs(at - t) < 2), None)) is not None else [])] for t, secs in runs]
             if (one := early.early_of(item, now)) is not None:
                 found.append({**one, "cfg": rec.get("cfg") or "", "sig": early.sig_of(one, rec.get("cfg"))})
             if (bad := early.failed_since(item)) is not None:

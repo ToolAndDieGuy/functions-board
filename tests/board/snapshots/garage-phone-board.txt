@@ -1,4 +1,4 @@
-style {167203 chars, #aef27cc7}
+style {168352 chars, #77cfbd9d}
 div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"

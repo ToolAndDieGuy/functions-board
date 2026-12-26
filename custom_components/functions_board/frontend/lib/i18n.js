@@ -369,7 +369,7 @@ export const STR = {
     pal_ph: 'Find or do anything…',
     pal_t: 'Find a function, anything in your home, a page, or something to do (press /)',
     pal_results: 'Results',
-    pal_keys: '↑ ↓ to choose · Enter to open · Esc to close',
+    pal_keys: 'Type a name or what you want to do · ↑ ↓ to choose · Enter to open · Esc to close',
     pal_n: '{n} found',
     pal_h_recent: 'Opened lately',
     pal_h_here: 'In {fn}',

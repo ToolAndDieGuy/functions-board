@@ -864,7 +864,7 @@ export const LIBS = {
     'sandbox/values'],
   'sandbox/explore': ['constants', 'i18n', 'sandbox/checks', 'sandbox/devices'],
   'sandbox/feeds': ['constants', 'i18n', 'sandbox/values'],
-  'sandbox/past': ['constants', 'sandbox/devices'],
+  'sandbox/past': ['constants', 'sandbox/devices', 'sandbox/feeds'],
   'sandbox/replay': ['sandbox/past'],
   'sandbox/rules': ['constants', 'states'],
   'sandbox/seek': ['sandbox/checks', 'sandbox/explore', 'sandbox/rules', 'sandbox/values'],

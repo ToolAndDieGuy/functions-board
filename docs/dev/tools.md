@@ -109,10 +109,15 @@ them.
 - **How functions depend on each other** (0.39.0, `lib/fnmap.js`, `ui/map.js`, the page `/-/map`): `functionMap` on the same reading of
   the home as Home health (`_usesRead`): what an automation changes, what follows that by itself (a helper's sources, a group), and
   what goes by it. `feltBy` walks it automation by automation. The picture is `layered`, both ways round, whichever shows larger.
-- **Trouble seen early** (0.39.0, `lib/early.js`, `ui/early.js`): `earlyOf` holds one automation to its own usual, from three tellings
-  of its runs (`earlyRuns`): the traces, the recorder's starts (`past_events`), and what `tplwatch.py` keeps by listening
-  (`functions_board/rhythm`: the last 30 runs with how long each took, the configuration's fingerprint and when it was last
-  another). A stretch off or unwatched is never held against it. What is meant is in the home's one list, per kind.
+- **Trouble seen early** (0.39.0): judged in the integration (`early.py`, pure: `early_of`, `failed_since`, `merge_runs`), so it is
+  known with no board open. `tplwatch.py` is the ledger it goes by: each automation's last 100 runs (when, how long, and how each
+  ended, read from its trace when the run ends), the configuration's fingerprint and when it was last another; `early()` adds
+  the traces Home Assistant holds and answers `functions_board/early` ({ found, failed, runs }, kept a minute). `unusual(autos)`
+  leaves out what was said to be intended (`sig`: the quiet it was said of, or the configuration), and is what each function's
+  **Not as usual** entity shows (`entities.py`: `View.unusual`; looked at again each hour and when a run ends). The board only
+  reads the answer (`ui/early.js`, `lib/early.js`: `earlyIn`), says it, and counts it with the function's problems
+  (`_probCount`); an automation listed here is left out of Quiet automations (`_quietOf`). A stretch off or unwatched is never
+  held against it. The cases are `tests/backend/test_early.py`.
 - **Templates not true in a while** (0.37.0): `tplwatch.py` (`TemplateWatch`, `.storage/functions_board.tplwatch`
   through `Kept`): it only listens (a template binary sensor turning on, `automation_triggered` whose `source` ends "
   via template"; a look at which there are 10 s after a registry change or an automation reload; one removed from the

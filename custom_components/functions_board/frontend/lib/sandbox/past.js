@@ -5,6 +5,7 @@
 // start is played.
 import { TPL_RE, canon, toList, trigList } from '../constants.js';
 import { sbxDevZwave } from './devices.js';
+import { sbxTopic } from './feeds.js';
 
 const platOf = (t) => String((t && (t.trigger || t.platform)) || '');
 // what the replay has by itself: a state changing, time passing, and what is an event
@@ -63,8 +64,7 @@ function heardStep(h, lists) {
 }
 // whether what was heard is what a trigger (one of an automation's blind ones) was started by
 const HEARD_NEAR = 3;
-const isHeard = (h, x) => (x.plat === 'mqtt' ? h.k === 'mqtt' && topicIs(String(x.t.topic), h.topic) : x.plat === 'webhook' ? h.k === 'webhook' : x.plat === 'conversation' ? h.k === 'say' : x.plat === 'device' && x.t.domain === 'mqtt' && h.k === 'mqtt');
-const topicIs = (f, t) => { const a = f.split('/'), b = t.split('/'); for (let i = 0; i < a.length; i++) { if (a[i] === '#') return true; if (i >= b.length || (a[i] !== '+' && a[i] !== b[i])) return false; } return a.length === b.length; };
+const isHeard = (h, x) => (x.plat === 'mqtt' ? h.k === 'mqtt' && sbxTopic(String(x.t.topic), h.topic) : x.plat === 'webhook' ? h.k === 'webhook' : x.plat === 'conversation' ? h.k === 'say' : x.plat === 'device' && x.t.domain === 'mqtt' && h.k === 'mqtt');
 
 // past: what the integration read ({ events, starts, cut, left_out, from, heard: { items, since } }; times in seconds), or null for nothing read. items: those
 // played; others: their edited versions, when two are compared → { events: [{ t, type, data } or { t, step }], starts: [{ t, id, ti }], unknown }

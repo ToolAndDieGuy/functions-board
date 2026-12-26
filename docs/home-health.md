@@ -238,11 +238,15 @@ Assistant's own search has it.
 - **It is slower than its own usual.** Its last run took at least three times as long as its runs do, and longer than any of
   them. One that always takes an hour is as usual. One still going far past its usual is listed while it goes.
 
-An automation that is turned off isn't judged, and neither is time when Home Assistant was down. **It's meant** takes one off the
-list on every board: a stopped one until it has run and stopped again, the others until you change them. An automation's own
-usual comes from what the recorder still has and from what the integration has noted since you updated it, so the slow ones need
-a while before there is enough to go by. The same list, for its own automations, is in each function's
-[problems](problems.md).
+An automation that is turned off isn't judged, and neither is time when Home Assistant was down. **That's intended** takes one
+off the list on every board: a stopped one until it has run and stopped again, the others until you change them.
+
+The integration works this out itself, whether or not a board is open, from the runs it has noted since you updated it and the
+traces Home Assistant keeps; the slow ones need a while before there is enough to go by. So each function also has an entity,
+**Not as usual** (a binary sensor, on while one of its automations is listed and nobody has said it is intended): an automation
+of your own can tell you when something stops. See [the entities](home-assistant.md). The same list, for its own automations,
+is in each function's [problems](problems.md), where it counts with the function's problems: on its tab, in the header and on
+its row. An automation listed here isn't listed again under Quiet automations.
 
 From the last few runs Home Assistant keeps of each automation:
 

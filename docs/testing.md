@@ -100,8 +100,9 @@ stay; it never stops the integration starting.
 ### Rules
 
 What a check expects is looked at when it ends. A rule holds all the way through: two things never together, something not on for
-too long, something done in time, how many times something happens, something left alone. Add one with **Add a rule** in a
-check's ⋯ menu. See [Rules](rules.md).
+too long, something done in time, something left alone. Rules are the function's own, listed above its checks on the **Checks**
+tab: **Add a rule** there, and every check is held to it. Only *how many times something happens* is a check's own to say
+(in its editor), since the right number is another in another scenario. See [Rules](rules.md).
 
 ## Writing good checks
 

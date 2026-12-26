@@ -1,4 +1,4 @@
-style {167203 chars, #aef27cc7}
+style {168352 chars, #77cfbd9d}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -424,7 +424,7 @@ Related, not in this function. Select it to add it."
             div.fbtabs aria-label="Show" role="tablist"
               button.on aria-selected="true" data-act="dbg-flt" data-v="all" role="tab" type="button" | All
                 span.fbn | 0
-              button aria-selected="false" data-act="dbg-flt" data-v="state" role="tab" type="button" | Changes
+              button aria-selected="false" data-act="dbg-flt" data-v="state" role="tab" type="button" | States
                 span.fbn | 0
               button aria-selected="false" data-act="dbg-flt" data-v="run" role="tab" type="button" | Runs
                 span.fbn | 0

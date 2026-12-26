@@ -4,16 +4,18 @@
 
 ### Added
 
-- **Compare a change before you save it.** **Compare**, beside **Save** in Edit, tries your unsaved change and what is saved
+- **Compare a change before you save it.** As soon as you change something in Edit, a line above **Save** says what came of
+  trying it on the function's saved checks, and **See what changes** opens all of it: your unsaved change and what is saved
   on the same days, and says what would come of it: what is newly broken, already broken, fixed, or still passes, and what
   can't be told and why. It shows the first thing that would happen differently, when, and which automation does it; for how
   long things are on, before and after; and each thing's day as bars, side by side. The days are the function's saved checks,
   or what Home Assistant recorded since yesterday or in the last 3 or 7 days. Change the value again right there and the
   answer follows. Nothing is written. See [Compare a change before you save it](docs/compare.md).
-- **Rules in saved checks.** A check can hold its run to a rule all the way through, not only to how it ends: two things never
-  together (*Den light must not be on while Vacation is on, for longer than 5 seconds*), something not on for too long, something
-  done in time after something else, how many times something happens, or something left alone while an override is on. Add one
-  from Compare or from a check's ⋯ menu. See [Rules](docs/rules.md).
+- **Rules.** A function can have rules that must always hold: two things never together (*Den light must not be on while
+  Vacation is on, for longer than 5 seconds*), something not on for too long, something done in time after something else, or
+  something left alone while an override is on. A rule needs no saved check: add one on the function's **Checks** tab, from
+  Compare or from Explore. It is held on every saved check, on recorded history when you try a change, and in Explore. A check
+  can also say how many times something should happen in its own scenario. See [Rules](docs/rules.md).
 - **Explore looks for a way to break your rules.** It tries several things one after another, with the waits your automations
   use, and shows the fewest steps that break a rule. Play it on the board, or keep it as a check.
 - **Button presses and tags are in history now.** Compare on recent days and the sandbox's **Replay** used to know only states, so
@@ -23,7 +25,9 @@
   for 8 days and only in your Home Assistant. An option of the integration turns that off. What can't be known is said.
 - **Trouble seen early.** Home health and each function's problems now point out automations that aren't as usual for them: one a
   condition has stopped every time for a week, one that used to run daily and has gone quiet, one whose last run took far longer
-  than its own runs do, and one that has failed ever since you changed it. See [Runs](docs/home-health.md#runs).
+  than its own runs do, and one that has failed ever since you changed it. The integration works it out itself, so each function
+  has a **Not as usual** entity an automation of yours can go by, and the count is on the function's row, its header and its
+  Problems tab. See [Runs](docs/home-health.md#runs).
 - **Find or do anything.** Press **/** anywhere on the board, or the field in the left column: functions, automations, scripts, helpers,
   devices, pages, and what you can do with the open function (History, Sandbox, run its checks, Pause and more), as you type. It
   replaces the column's search. See [Finding anything](docs/board.md#finding-anything).

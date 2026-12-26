@@ -222,6 +222,18 @@ test('the fake answers like the real Home Assistant', async () => {
   await fake.api('POST', 'config/automation/config/fbcontract1', cfg); await ha.rest('POST', 'config/automation/config/fbcontract1', cfg);
   await new Promise((r) => setTimeout(r, 1500));
   const rf = await fake.api('GET', 'config/automation/config/fbcontract1'), rr = await ha.rest('GET', 'config/automation/config/fbcontract1');
+  // (0.39.0) what is not as usual, judged by the integration: the same parts, and a real run among what it keeps, with how it
+  // ended as Home Assistant's trace says
+  {
+    const [ef, er] = await both({ type: 'functions_board/early' }), CA = 'automation.contract_automation';
+    check('contract: functions_board/early answers in the same parts', Object.keys(ef).sort().join() === Object.keys(er).sort().join() && Array.isArray(er.found) && typeof er.runs === 'object', { fake: ef, real: er });
+    let e = er;
+    for (let i = 0; i < 60 && !(e.runs && e.runs[CA]); i++) { await new Promise((r) => setTimeout(r, 500)); e = await ha.ws({ type: 'functions_board/early' }); }
+    await ha.ws({ type: 'fire_event', event_type: 'contract' });
+    let runs = [];
+    for (let i = 0; i < 180 && !(runs.length && runs[runs.length - 1].length === 3); i++) { await new Promise((r) => setTimeout(r, 500)); runs = ((await ha.ws({ type: 'functions_board/early' })).runs || {})[CA] || []; }
+    check('contract: a run on Home Assistant is among what the integration keeps, with how long it took and how it ended', runs.length >= 1 && runs[runs.length - 1][1] != null && runs[runs.length - 1][2] === 'finished', runs);
+  }
   check('contract: an automation saved and read back: the same config', JSON.stringify(rf) === JSON.stringify(rr), { fake: rf, real: rr });
   const ef = [...fake.states.keys()].find((k) => fake.states.get(k).attributes.id === 'fbcontract1'), er = (await ha.rest('GET', 'states')).find((s) => s.attributes.id === 'fbcontract1');
   check('contract: ... and the same entity for it', !!er && ef === er.entity_id, { fake: ef, real: er && er.entity_id });

@@ -2,7 +2,7 @@
 
 You change a value in **Edit**. Before you save it: will what you rely on still work, and if not, when does it first go wrong?
 
-**Compare**, beside **Save**, tries your change and what is saved on the same days, in the sandbox, and puts the two side by side. Nothing is written, and nothing in your home is changed. Your unsaved change stays as it is.
+As soon as you change something in Edit, a line above **Save** says what came of trying it on the function's saved checks (*Tried on 2 saved checks: Still passes. What happens is different.*), with **See what changes** beside it. That opens Compare, which tries your change and what is saved on the same days, in the sandbox, and puts the two side by side. With no saved checks, the line offers **Try it on recorded history**. Nothing is written, and nothing in your home is changed. Your unsaved change stays as it is.
 
 ## What it tries
 
@@ -31,7 +31,7 @@ Your change is at the top of the page with its control. Change it again there an
 ## Rules
 
 A check looks at how things end. A [rule](rules.md) looks at everything in between: *Den light must not be on while Vacation is
-on, for longer than 5 seconds.* Add one with **Add a rule** here, or in the function's **Checks**. Rules are tried on recorded
+on, for longer than 5 seconds.* Add one with **Add a rule** here, or in the function's **Checks**: a rule is the function's own, and needs no saved check. Rules are tried on recorded
 history too, except the ones that say how many times something happens: that is said of one scenario, not of whatever your days
 brought.
 

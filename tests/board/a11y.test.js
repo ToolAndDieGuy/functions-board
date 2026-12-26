@@ -219,7 +219,7 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'compare', found);
     const cmp = await el(page, (b) => [...b._$.drawer.querySelectorAll('.cmpr .fbtag, .cmpfirst .cmpft, .cb-bad')].map((x) => x.textContent || 'bar'));
     check('X1 ... the comparison audited has an answer of each kind on it', cmp.some((x) => /Newly broken/.test(x)) && cmp.some((x) => /Can.t tell/.test(x)) && cmp.some((x) => /First difference/.test(x)) && cmp.includes('bar'), cmp);
-    await fbq(page, '.drawer [data-act="chk-rule"]').first().click(); await fbq(page, '.modal .ckrl').first().waitFor();
+    await fbq(page, '.drawer [data-act="rules-edit"][data-add="1"]').first().click(); await fbq(page, '.modal .ckrl').first().waitFor();
     await audit(page, 'a rule of a check', found);
     await el(page, (b) => b._closeModal());
     await fbq(page, '.drawer [data-act="cmp-show"]').click(); await fbq(page, '.drawer .sbcmp .cmpt').waitFor({ timeout: 15000 });

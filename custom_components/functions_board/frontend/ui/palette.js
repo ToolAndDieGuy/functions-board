@@ -77,14 +77,15 @@ export const palettePart = {
         return fns.length ? fns.map(one) : [one(null)];
       });
     },
-    // ---- drawn
+    // ---- drawn. With nothing typed: where you were, and where to go. What can be done with the open function is a few letters
+    // away; listed unasked only on a phone, where its buttons aren't all in sight (on a wide screen they are right above)
     _palRows() {
       const P = this._pal, q = P.q.trim();
       if (P.add) return [{ h: '', rows: q ? palFind(q, this._palFns()) : this._palFns() }];
       if (q) return [{ h: '', rows: palFind(q, [...this._palFns(), ...this._palActs(), ...this._palPages(), ...this._palThings()]) }];
       const fns = new Map(this._palFns().map((f) => [f.id, f])), cur = !this._page && this._data.ui.current, acts = this._palActs(), here = acts.filter((r) => r.sub).map((r) => Object.assign({}, r, { sub: '' }));
       return [{ h: T('pal_h_recent'), rows: (this._data.ui.recent || []).filter((l) => l !== cur && fns.has(l)).slice(0, 5).map((l) => Object.assign({}, fns.get(l), { sub: '' })) },
-        { h: T('pal_h_here', { fn: esc(this._fnName(cur || '')) }), rows: here }, { h: T('pal_h_do'), rows: acts.filter((r) => !r.sub) }, { h: T('pal_h_pages'), rows: this._palPages() }].filter((g) => g.rows.length);
+        { h: T('pal_h_here', { fn: esc(this._fnName(cur || '')) }), rows: this._compact ? here : [] }, { h: T('pal_h_do'), rows: acts.filter((r) => !r.sub) }, { h: T('pal_h_pages'), rows: this._palPages() }].filter((g) => g.rows.length);
     },
     _palDraw(fresh) {
       const P = this._pal, m = this._$.modal, say = P.add ? T('pal_add_to', { name: P.add.name }) : T('pal_title');

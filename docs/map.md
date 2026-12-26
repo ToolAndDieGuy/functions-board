@@ -3,6 +3,7 @@
 How your functions depend on each other. Open **Map** in the left column (it is there once you have two functions).
 
 - [What an arrow means](#what-an-arrow-means)
+- [A big home](#a-big-home)
 - [What feels a change](#what-feels-a-change)
 - [What it reads](#what-it-reads)
 
@@ -31,6 +32,13 @@ function to see what it goes by and what it does for others. Each automation's n
 
 Two functions that only read the same sensor don't depend on each other, so there is no arrow. Two that both set the same thing,
 with neither going by it, are listed under **Set by two functions**.
+
+## A big home
+
+**−**, **+** and the percentage between them bring the picture nearer or further; the percentage puts it back to what fits.
+With more than a dozen connected functions the whole map is many lines, so picking a function shows **This and what it
+touches**: that function, its arrows, and the functions at their other ends. **The whole map** is beside it. On a phone the
+connections in words come first, and the picture after them.
 
 ## What feels a change
 

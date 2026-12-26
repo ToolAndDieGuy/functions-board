@@ -1,7 +1,9 @@
 # Rules
 
-A saved check looks at how things end. A **rule** says what must hold all the way through: *the garage must not stay open for
-longer than 30 minutes*. It is kept with a [saved check](testing.md#saved-checks), and the check fails when its run breaks it.
+A saved check looks at how things end. A **rule** says what must always hold: *the garage must not stay open for longer than
+30 minutes*. A rule belongs to the function. It needs no saved check, and it is held everywhere a change is tried: on every
+[saved check](testing.md#saved-checks) (a check fails when its run breaks a rule), on recorded history in
+[Compare](compare.md), and in the sandbox's Explore.
 
 - [Adding one](#adding-one)
 - [The five kinds](#the-five-kinds)
@@ -10,11 +12,15 @@ longer than 30 minutes*. It is kept with a [saved check](testing.md#saved-checks
 
 ## Adding one
 
-In the function's **Checks** (or in [Compare](compare.md)), open a check's ⋯ menu and choose **Add a rule**. The rule is a
-sentence with a control where each part of it is. The first control picks the kind.
+On the function's **Checks** tab, **Rules** are listed above the checks: choose **Add a rule**. The same button is where a
+rule is missed: in [Compare](compare.md) when there is none to hold a change to, and in the sandbox's Explore. The rule is a
+sentence with a control where each part of it is. The first control picks the kind. **Edit rules** changes or removes them.
 
-The lists offer what the check recorded first. Something listed under **Not in this check** can be picked too, but the check
-can't say what it was: record it again with that in it, or the rule can't be told.
+A rule about something a saved check never recorded can't be told on that check: it says so, and it is told on recorded
+history and on checks that have it.
+
+*How many times something happens* is said of one scenario, so it is a check's own: add it in that check's editor (⋯, then
+**Edit**, under Rules). A rule made in a check before rules were the function's stays there and is held everywhere too.
 
 ## The five kinds
 

@@ -22,6 +22,7 @@ Under **Settings → Devices & services → Functions Board** each function has 
 | **Go back** | button | | Makes active what the function was before its last switch. |
 | **Status** | sensor | All on, Paused, As saved, Partly on, All off, Some unavailable, or No automations. | |
 | **Missing references** | binary sensor | On when something its automations or scripts use is gone. (Its entity ID ends `_problem`.) | |
+| **Not as usual** | binary sensor | On while one of its automations stopped running in its own rhythm, is stopped by the same condition every time, or takes far longer than it does, and nobody has said that is intended. Its attributes say which. (Its entity ID ends `_unusual`.) See [Runs](home-health.md#runs). | |
 | **Changed since saved** | binary sensor | On when it differs from the version it was last made from. | |
 | **Last run** | sensor | When an automation or script of it last ran, and which. | |
 | **Parked** | sensor | How many of its pieces are parked, and which. Under Diagnostic. | |
