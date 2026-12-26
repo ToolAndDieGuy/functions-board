@@ -737,7 +737,7 @@ export const STR = {
     sbx_sh_out_h: { one: 'Every scenario ended the same way:', other: 'They ended {n} ways, the most common first:' },
     sbx_sh_out_nothing: 'Nothing changed.',
     sbx_sh_order_h: { one: 'The order, or the time between, decided how 1 combination ended', other: 'The order, or the time between, decided how {n} combinations ended' },
-    sbx_sh_order_in: { one: '1 bigger combination has one of these in it, and is left out.', other: '{n} bigger combinations have one of these in them, and are left out.' },
+    sbx_sh_order_in: { one: '1 more combination ended two ways. These are the smallest of them.', other: '{n} more combinations ended two ways. These are the smallest of them.' },
     sbx_sh_inert: 'Made no difference, in the scenarios played again without it: {list}. Left out of the lines below.',
     sbx_sh_nothing_set: 'A day with nothing done',
     sbx_sh_order_none: 'No combination ended differently for its order or the time between.',

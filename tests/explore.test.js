@@ -111,12 +111,17 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   const idle = auto('idle', { triggers: [{ trigger: 'state', entity_id: TEMP }], conditions: [{ condition: 'numeric_state', entity_id: TEMP, above: 10, below: 5 }], actions: [call('fan.turn_on', FAN)] });
   const items3 = [lightOn, guest, idle], p3 = mkOf(items3)();
   await p3.start();
-  const v3 = L.shakeVars({ [MOTION]: ['off', 'on'].map((s) => ({ s })), [GUEST]: ['off', 'on'].map((s) => ({ s })), [TEMP]: ['20', '22', '20'].map((s) => ({ s })) }, p3.inputs()).vars;
+  const v3 = L.shakeVars({ [MOTION]: ['off', 'on'].map((s) => ({ s })), [GUEST]: ['off', 'on'].map((s) => ({ s })), [TEMP]: ['21', '22', '21'].map((s) => ({ s })) }, p3.inputs()).vars;
   const c3 = L.shakeCombos(v3, 100, L.sbxRandom(5)), pl3 = L.shakePlans(v3, c3.combos, now, L.sbxRandom(5), [], 100), ex3 = L.reachNew(items3.map((x) => x.id));
   await L.sbxShakeRun(mkOf(items3), ex3, pl3.plans, { tz: TZ, ids: v3.map((v) => v.id) });
-  const r3 = L.reachResult(ex3), ord = r3.orders.map((pair) => pair.map((x) => did(r3.all.get(x.key).steps.filter((s) => s.id !== TEMP))));
+  const r3 = L.reachResult(ex3), ord = r3.orders.map((pair) => pair.map((x) => did(r3.all.get(x.key).steps)));
   check('shake: what made no difference is found by playing scenarios again without it', v3.map((v) => v.id).sort().join() === [MOTION, GUEST, TEMP].sort().join() && r3.inert.join() === TEMP, [v3, r3.inert]);
-  check('shake: the same things set ending two ways is one finding, the smallest: guest mode before motion or after', ord.length === 1 && ord[0].slice().sort().join(' | ') === [`${GUEST}=on,${MOTION}=on`, `${MOTION}=on,${GUEST}=on`].sort().join(' | ') && r3.orders[0][0].out.ran.join() !== r3.orders[0][1].out.ran.join() && r3.ordersIn >= 0, [ord, r3.ordersIn]);
+  check('shake: every combination here sets the temperature, which is one of two states it was in and neither is what it is now', pl3.plans.every((p) => p.some((s) => s.id === TEMP)));
+  check('shake: the same things set ending two ways is one finding, cut to what decides it: guest mode before motion or after', ord.length === 1 && ord[0].slice().sort().join(' | ') === [`${GUEST}=on,${MOTION}=on`, `${MOTION}=on,${GUEST}=on`].sort().join(' | ') && r3.orders[0][0].out.ran.join() !== r3.orders[0][1].out.ran.join() && r3.ordersIn >= 0, [ord, r3.ordersIn]);
+  // two combinations that differ only in what makes no difference: one finding
+  const st = (id, state) => ({ op: 'set', id, state }), ex4 = L.reachNew(items3.map((x) => x.id));
+  await L.sbxShakeRun(mkOf(items3), ex4, ['21', '22'].flatMap((t) => [[st(GUEST, 'on'), st(TEMP, t), st(MOTION, 'on')], [st(MOTION, 'on'), st(TEMP, t), st(GUEST, 'on')]]), { tz: TZ, ids: [GUEST, TEMP, MOTION] });
+  check('shake: two combinations that come to the same thing once cut down are one finding', ex4.orders.of === 2 && L.reachResult(ex4).orders.length === 1 && L.reachResult(ex4).ordersIn === 1, [ex4.orders.of, ex4.orders.list.map((f) => f.ids)]);
 
   // ---- rules it seems to keep
   const sug = L.suggestRules(ex.runs, withOn(items), []);

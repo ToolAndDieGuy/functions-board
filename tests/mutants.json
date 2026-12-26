@@ -19303,10 +19303,10 @@
  {
   "name": "shake: a bigger combination with a smaller one in it is a finding of its own",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "ord.forEach((o) => { if (!least.some((k) => k.sets.every((s) => o.sets.includes(s)))) least.push(o); });",
-  "replace": "ord.forEach((o) => { least.push(o); });",
+  "find": "if (!found.has(k) && ![...found.values()].some((f) => f.ids.every((x) => ids.includes(x)))) found.set(k, { ids, a, b });",
+  "replace": "found.set(k + found.size, { ids, a, b });",
   "suite": "explore",
-  "expect": "the same things set ending two ways is one finding, the smallest"
+  "expect": "two combinations that come to the same thing once cut down are one finding"
  },
  {
   "name": "suggest: a rule's time is not what was seen",
@@ -19656,5 +19656,13 @@
   "replace": "const SBX_PAIR = { cover: ['closed'],",
   "suite": "e2e-sandbox",
   "expect": "Explore on a real Home Assistant: every piece of the garage has a way to run"
+ },
+ {
+  "name": "shake: a pair that ended two ways isn't cut down to what decides it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "if (A && B && A.sig !== B.sig) { a = A.sc; b = B.sc; ids = ids.filter((x) => x !== id); }",
+  "replace": "if (false) { a = A.sc; b = B.sc; ids = ids.filter((x) => x !== id); }",
+  "suite": "explore",
+  "expect": "the same things set ending two ways is one finding, cut to what decides it"
  }
 ]

@@ -36,14 +36,14 @@ export function reachLook(eng) {
     states: [...states.keys()].filter((k) => EXACT_RE.test(k) && !/^(automation|script)\./.test(k)).sort().map((k) => ({ id: k, state: String((eng.get(k) || {}).state) })),
     ran: [...ran].sort(), stopped: [...halted].filter((k) => !ran.has(k)).sort(),
   };
-  return { started, ran, out, unknown, asked, loop: !!eng.halted, last, log };
+  return { started, ran, out, unknown, asked, loop: !!eng.halted, last, log, sc: null };
 }
 
 // what a search is about. targets: the automations and scripts to find a way to start; goals: [{ key, kind, goal(eng) → what
 // was found or null, sets: states to try besides, x: what it is }]
 export const reachNew = (targets, goals = []) => ({
   tried: 0, ms: 0, singles: null, targets: new Map(targets.map((id) => [id, { id, level: 0, sc: null, conds: new Map() }])),
-  goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })), loops: [], unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [],
+  goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })), loops: [], unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [], orders: null,
 });
 // how a scenario ended, as one mark: what the function left changed and which of its pieces ran
 const sigOf = (out) => canon([out.states.map((s) => [s.id, s.state]), out.ran]);
@@ -66,6 +66,7 @@ export function reachHarvest(ex, r, o = {}) {
     const hit = g.goal(eng);
     if (hit) g.found = { steps: seekTrim(r.steps, eng.t0, Math.min(eng.now, Math.max(hit.until || hit.t, hit.t) + AFTER)), hit, acts, at: eng.t0 };
   });
+  look.sc = sc;
   if (look.loop) { if (!ex.loops.length) ex.loops.push(sc); else if (sc.cost < ex.loops[0].cost) ex.loops[0] = sc; }
   look.unknown.forEach((u) => { if (!ex.unknown.has(u.svc)) ex.unknown.set(u.svc, { svc: u.svc, by: u.by, sc }); });
   if (look.asked) ex.asked++;
@@ -179,6 +180,24 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
       if (got.length === pick.length && got.every((g, j) => g === sigs[pick[j].i])) inert.push(id);
     }
     ex.inert = inert;
+    // the same things set, ending two ways: each such pair of scenarios is cut down, one thing at a time left out of both,
+    // for as long as the two still end differently. What is left is what the order, or the time between, decides
+    const until = Date.now() + (o.reduce || 20000), halt = () => Date.now() > until || (o.stopped && o.stopped());
+    const play = async (sc, id) => { let got = null; await sbxSeek(mk, () => null, Object.assign({}, of, { plans: [seekPlan(sc.steps.filter((s) => !(s.op === 'set' && s.id === id)))], bare: true, max: 1, budget: 10000, onRun: (r) => { const l = reachHarvest(ex, r, { cfgOf }); got = { sig: sigOf(l.out), sc: l.sc }; } })); return got; };
+    const cands = [...ex.byCombo].filter(([, m]) => m.size > 1).map(([ck, m]) => ({ ids: [...new Set(JSON.parse(ck).map((s) => s[0]))], two: [...m.values()].sort((a, b) => a.cost - b.cost).slice(0, 2) })).sort((a, b) => a.ids.length - b.ids.length);
+    const found = new Map();
+    for (const c of cands.slice(0, 12)) {
+      if (halt()) break;
+      let [a, b] = c.two, ids = c.ids.slice();
+      for (const id of c.ids) {
+        if (halt() || ids.length < 2) break;
+        const A = await play(a, id), B = A && await play(b, id);
+        if (A && B && A.sig !== B.sig) { a = A.sc; b = B.sc; ids = ids.filter((x) => x !== id); }
+      }
+      const k = ids.slice().sort().join('|');
+      if (!found.has(k) && ![...found.values()].some((f) => f.ids.every((x) => ids.includes(x)))) found.set(k, { ids, a, b });
+    }
+    ex.orders = { list: [...found.values()], of: cands.length };
   }
   ex.ms += Date.now() - began;
   return played;
@@ -203,7 +222,8 @@ export function reachResult(ex) {
     goals: ex.goals.map((g) => ({ key: g.key, kind: g.kind, x: g.x, found: g.found, tried: g.tried })),
     loops: ex.loops.map((sc) => add(sc, null)), unknown: [...ex.unknown.values()].map((u) => ({ svc: u.svc, by: u.by, key: add(u.sc, null).key })), asked: ex.asked,
     outcomes: [...ex.outcomes.values()].sort((a, b) => b.n - a.n).map((m) => ({ n: m.n, out: m.out, key: add(m.sc, null, true).key })),
-    orders: least.map(({ m }) => [...m.values()].sort((a, b) => a.cost - b.cost).slice(0, 2).map((sc) => ({ key: add(sc, null, true).key, out: sc.out }))), ordersIn: ord.length - least.length, inert: [...inert],
+    orders: ex.orders ? ex.orders.list.map((f) => [f.a, f.b].map((sc) => ({ key: add(sc, null, true).key, out: sc.out }))) : least.map(({ m }) => [...m.values()].sort((a, b) => a.cost - b.cost).slice(0, 2).map((sc) => ({ key: add(sc, null, true).key, out: sc.out }))),
+    ordersIn: ex.orders ? Math.max(0, ex.orders.of - ex.orders.list.length) : ord.length - least.length, inert: [...inert],
   };
 }
 // the things a search can do, by itself (what the screen says it will try)
