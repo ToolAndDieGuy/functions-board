@@ -7036,17 +7036,17 @@
  },
  {
   "name": "outline: a search finds any word typed, not every (0.37.0)",
-  "file": "custom_components/functions_board/frontend/lib/outline.js",
-  "find": "return words.every((w) => hay.includes(w)); });",
-  "replace": "return words.some((w) => hay.includes(w)); });",
+  "file": "custom_components/functions_board/frontend/lib/palette.js",
+  "find": "return words.every((w) => hay.includes(w)); };",
+  "replace": "return words.some((w) => hay.includes(w)); };",
   "suite": "outline",
   "expect": "a search finds every word typed"
  },
  {
   "name": "outline: a search doesn't look in the entity ID (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/outline.js",
-  "find": "(String(r.name) + ' ' + String(r.key) + ' ' + String(r.text || ''))",
-  "replace": "(String(r.name) + ' ' + String(r.text || ''))",
+  "find": "findHas(words, String(r.name) + ' ' + String(r.key) + ' ' + String(r.text || ''))",
+  "replace": "findHas(words, String(r.name) + ' ' + String(r.text || ''))",
   "suite": "outline",
   "expect": "a search finds every word typed"
  },
@@ -18907,14 +18907,6 @@
   "expect": "a name that begins so comes first"
  },
  {
-  "name": "find: any one word is enough",
-  "file": "custom_components/functions_board/frontend/lib/palette.js",
-  "find": "!terms.every((t) => hay.includes(t))",
-  "replace": "!terms.some((t) => hay.includes(t))",
-  "suite": "palette",
-  "expect": "every word has to be there"
- },
- {
   "name": "find: / does nothing",
   "file": "custom_components/functions_board/frontend/ui/view.js",
   "find": "      if (e.key === '/' && !e.ctrlKey",
@@ -19075,5 +19067,21 @@
   "replace": "",
   "suite": "backend",
   "expect": "test_a_piece_deleted_outside_the_board_is_made_again_from_the_log"
+ },
+ {
+  "name": "map: what two set and three go by is drawn from each to each",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "filter((h) => h.set.size >= 2 && h.set.size * h.read.size > h.set.size + h.read.size)",
+  "replace": "filter(() => false)",
+  "suite": "fnmap",
+  "expect": "something two set and three go by is one node"
+ },
+ {
+  "name": "map: one setter's helper is made a node of its own",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "filter((h) => h.set.size >= 2 && h.set.size * h.read.size > h.set.size + h.read.size)",
+  "replace": "filter((h) => h.read.size >= 3)",
+  "suite": "fnmap",
+  "expect": "one setter, or too few to save an arrow"
  }
 ]

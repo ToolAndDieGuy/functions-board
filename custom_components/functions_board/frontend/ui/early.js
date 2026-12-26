@@ -37,7 +37,7 @@ export const earlyPart = {
     // the condition that stopped it, in words ("condition/1" is its second)
     _earlyCond(cfg, step) {
       const m = /^condition\/(\d+)/.exec(step || ''), list = [].concat(cfg.conditions || cfg.condition || []);
-      return m && list[+m[1]] ? condText(list[+m[1]], (k) => this._nameOf(k)) : '';
+      return m && list[+m[1]] ? condText(list[+m[1]], (k) => this._nameOf(k), (k, s) => String(this._fmtState(k, s)).toLowerCase()) : '';
     },
     // one run of History's, against that automation's own: { usual } or null
     _earlySlow(id, t, secs) { return this._early && this._early.runs ? slowRun(this._early.runs.get(id), t, secs) : null; },

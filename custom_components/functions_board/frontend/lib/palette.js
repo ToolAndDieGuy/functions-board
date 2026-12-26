@@ -4,9 +4,13 @@
 const RANK = { fn: 0, act: 1, page: 2, thing: 3 };
 // how well a row fits: 0 its name begins so, 1 a word of it does, 2 it is somewhere in the name, 3 only in the rest of what is known
 // of it; -1 it doesn't fit. Every word typed has to be there
+// what is typed, as the words to look for; and whether a text has every one of them, in any order, case aside. The one rule for
+// every box that finds something by typing (this one, a function's list, the import's picker)
+export const findWords = (q) => String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+export const findHas = (words, text) => { const hay = String(text == null ? '' : text).toLowerCase(); return words.every((w) => hay.includes(w)); };
 export function palScore(q, row) {
-  const terms = String(q || '').toLowerCase().split(/\s+/).filter(Boolean), name = String(row.name || '').toLowerCase(), hay = name + ' ' + String(row.more || '').toLowerCase();
-  if (!terms.length || !terms.every((t) => hay.includes(t))) return -1;
+  const terms = findWords(q), name = String(row.name || '').toLowerCase(), hay = name + ' ' + String(row.more || '').toLowerCase();
+  if (!terms.length || !findHas(terms, hay)) return -1;
   if (name.startsWith(terms.join(' '))) return 0;
   if (terms.every((t) => name.split(/[\s_.:·-]+/).some((w) => w.startsWith(t)))) return 1;
   return terms.every((t) => name.includes(t)) ? 2 : 3;

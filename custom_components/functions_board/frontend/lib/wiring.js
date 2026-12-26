@@ -789,13 +789,14 @@ export function toLoose(v) {
   return Object.entries(v).map(([k, x]) => `${k}: ${typeof x === 'string' && (x === '' || /^[\s'"]|[\s]$|^(true|false|null|~|-?\d+(\.\d+)?)$/.test(x)) ? JSON.stringify(x) : x}`).join('\n');
 }
 // a condition in a few words, for "why didn't it run?"
-export function condText(c, nm) {
+// st(entity, state): a state as it is shown (else as it is written in the config)
+export function condText(c, nm, st) {
   const name = (x) => (nm ? nm(x) : x);
   if (c == null) return T('a_condition');
   if (typeof c === 'string') return T('template_2', { c: shorten(c, 60) });
   const ent = toList(c.entity_id).map(name).join(', ');
   switch (c.condition) {
-    case 'state': return T('is', { ent, state: toList(c.state).join(T('or')) });
+    case 'state': return T('is', { ent, state: toList(c.state).map((s) => (st ? st(toList(c.entity_id)[0], s) : s)).join(T('or')) });
     case 'numeric_state': return [ent, c.above != null ? T('above', { above: c.above }) : '', c.below != null ? T('below', { below: c.below }) : ''].filter(Boolean).join(' ');
     case 'template': return T('template', { value_template: shorten(c.value_template, 60) });
     case 'time': return T('time_2', { list: [c.after ? T('after', { after: c.after }) : '', c.before ? T('before', { before: c.before }) : '', c.weekday ? T('on_2', { weekday: toList(c.weekday).join(', ') }) : ''].filter(Boolean).join(' ') });

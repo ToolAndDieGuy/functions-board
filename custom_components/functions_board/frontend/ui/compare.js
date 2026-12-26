@@ -1,4 +1,4 @@
-import { btn, canon, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, T, tag, tzParts, unhtml } from '../lib/index.js';
+import { btn, canon, fold, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, T, tag, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -275,11 +275,13 @@ export const comparePart = {
       const about = !wRow || worst === 'same' || worst === 'cant' ? '' : `<p class="cmpvs cmpabout">${this._cmpAbout(wOne, wRow, wAt, ones.length > 1)}</p>`;
       const head = worst ? say('v-' + worst, OUT[worst][2], `<b class="cmpw">${OUT[worst][0]()}.</b> ${text[worst]}`, sure + why + about + counts + none) : say('v-diff', diff ? 'mdi:swap-horizontal' : 'mdi:equal', diff ? T('cmp_hs_diff') : T('cmp_hs_same'), none);
       const at = (x) => (x.outcome ? CMP_ORDER.indexOf(x.outcome) : 9);
-      const cards = ones.slice().sort((a, b) => at(a) - at(b)).map((x) => {
+      // (0.39.0) with many checks, the ones nothing changed for are folded away: what is broken, fixed or can't be told stays in sight
+      const calm = ones.filter((x) => !x.history).length > 3 ? ones.filter((x) => x.outcome === 'same' && x !== one && !x.history && !x.first) : [], card = (x) => {
         const rules = x.rows.length ? `<div class="cmprows">${x.rows.map((r) => this._cmpRowHtml(x, r)).join('')}</div>` : '', on = x === one;
         if (x.history) return rules ? `<section class="fbsec cmpone" data-key="${esc(x.id)}"><div class="cmponeh"><h4>${T('cmp_h_rules')}</h4>${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', text: T('rules_edit') })}</div>${rules}</section>` : '';
         return `<section class="fbsec cmpone${on && ones.length > 1 ? ' on' : ''}" data-key="${esc(x.id)}" data-check="${esc(x.id)}"><div class="cmponeh"><h4>${esc(x.name)}</h4>${ones.length > 1 ? btn({ kind: 'text', act: 'cmp-sel', icon: 'mdi:chart-gantt', data: { id: x.id }, text: on ? T('cmp_shown') : T('cmp_look'), disabled: on, label: on ? T('cmp_shown_a', { name: x.name }) : T('cmp_look_a', { name: x.name }) }) : ''}${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add'), title: T('rules_add_t') })}</div>${rules}</section>`;
-      }).join('');
+      };
+      const sorted = ones.slice().sort((a, b) => at(a) - at(b)), cards = sorted.filter((x) => !calm.includes(x)).map(card).join('') + (calm.length > 1 ? fold({ key: 'cmp-calm', title: P('cmp_more_same', calm.length), body: sorted.filter((x) => calm.includes(x)).map(card).join('') }) : calm.map(card).join(''));
       const unk = this._cmpUnknown(ones), what = this._cmpWhat(c, one, ones.length > 1);
       return head + (worst === 'cant' ? unk + what : what + unk) + cards;
     },

@@ -1,4 +1,4 @@
-import { P, T, TGT_RE, analyze, btn, cssColor, dialogFoot, errText, esc, fold, page, tabs } from '../lib/index.js';
+import { analyze, btn, cssColor, dialogFoot, errText, esc, findHas, findWords, fold, P, page, T, tabs, TGT_RE } from '../lib/index.js';
 
 export const managerPart = {
     /* ======================================================================================================
@@ -508,9 +508,9 @@ export const managerPart = {
       if (!box || !g) return;
       if (q != null) g.q = q;
       const target = g.target !== '__new' ? g.target : null;
-      const terms = String(g.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const terms = findWords(g.q);
       const all = this._pickIndex();
-      const match = terms.length ? all.filter((r) => terms.every((t) => r.hay.includes(t))) : all;
+      const match = terms.length ? all.filter((r) => findHas(terms, r.hay)) : all;
       const diagHidden = g.pdiag ? 0 : match.filter((r) => r.diag).length;
       const base = g.pdiag ? match : match.filter((r) => !r.diag);
       const counts = { all: base.length, automation: 0, script: 0, helpers: 0, devices: 0, entities: 0 };
@@ -524,7 +524,7 @@ export const managerPart = {
       const score = (r) => {
         if (!terms.length) return 0;
         const n = r.name.toLowerCase();
-        return terms.every((t) => n.includes(t)) ? (n.startsWith(terms[0]) ? 0 : 1) : 2;
+        return findHas(terms, n) ? (n.startsWith(terms[0]) ? 0 : 1) : 2;
       };
       rows = rows.map((r) => ({ r, s: score(r) })).sort((x, y) => x.s - y.s || RANK[x.r.type] - RANK[y.r.type] || x.r.name.localeCompare(y.r.name)).map((x) => x.r);
       const shown = rows.slice(0, g.pshow || 200);

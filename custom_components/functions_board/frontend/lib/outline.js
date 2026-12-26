@@ -4,6 +4,8 @@
 // the headings, in reading order: what the function reads, what does the work, what it both changes and reads
 // (a timer one automation starts and another waits for), what it changes, what none of its arrows touch, and what
 // is on the board beside it (related automations, Node-RED flows)
+import { findHas, findWords } from './palette.js';
+
 export const OUTLINE_GROUPS = ['in', 'logic', 'mid', 'out', 'loose', 'related'];
 const RELATED = new Set(['suggest', 'nodered']);
 const isLogic = (n) => n.domain === 'automation' || n.domain === 'script';
@@ -47,9 +49,9 @@ export function outlineSort(rows, by) {
 // what a search finds: every word typed is somewhere in the row's name, its entity ID or its kind's word (text), in
 // any order, case aside. Nothing typed finds everything.
 export function outlineFind(rows, q) {
-  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const words = findWords(q);
   if (!words.length) return (rows || []).slice();
-  return (rows || []).filter((r) => { const hay = (String(r.name) + ' ' + String(r.key) + ' ' + String(r.text || '')).toLowerCase(); return words.every((w) => hay.includes(w)); });
+  return (rows || []).filter((r) => findHas(words, String(r.name) + ' ' + String(r.key) + ' ' + String(r.text || '')));
 }
 
 // the rows under their headings, for 'role': [{ group, rows }] in the headings' order, none empty
