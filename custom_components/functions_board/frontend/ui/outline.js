@@ -89,7 +89,7 @@ export const outlinePart = {
       const all = this._olRows(), rows = outlineSort(outlineFind(all, S.q), S.sort);
       if (!rows.some((r) => r.key === S.rove)) S.rove = (rows.find((r) => r.key === this._sel) || rows[0] || {}).key || null;
       const names = { role: T('ol_sort_role'), name: T('ol_sort_name'), problems: T('ol_sort_problems'), recent: T('ol_sort_recent') };
-      const head = `<div class="olhead"><div class="olfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="olq" type="search" placeholder="${T('ol_find')}" aria-label="${T('ol_find')}" value="${esc(S.q)}"></div>`
+      const head = `<div class="olhead"><div class="olfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="olq" type="search" placeholder="${T('ol_find')}" aria-label="${T('ol_find_a')}" title="${T('ol_find_a')}" value="${esc(S.q)}"></div>`
         + `<label class="olsortl"><span class="srt">${T('ol_sort_a')}</span><select class="olsort" aria-label="${T('ol_sort_a')}">${OUTLINE_SORTS.map((k) => `<option value="${k}"${k === S.sort ? ' selected' : ''}>${names[k]}</option>`).join('')}</select></label>`
         + `<span class="oln muted" role="status">${esc(rows.length === all.length ? P('ol_n', all.length) : T('ol_n_of', { n: rows.length, total: all.length }))}</span>${helpBtn('board#the-list', T('ol_help'))}</div>`;
       const list = (rs) => `<ul class="ollist">${rs.map((r) => this._olRowHtml(r, S.rove)).join('')}</ul>`;
