@@ -928,13 +928,25 @@ def ws_set_aside(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 @websocket_api.async_response
 async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The events the recorder kept, of the kinds asked for (pastevents.py). It only reads."""
+    # (0.39.0) an event the integration heard itself for all of the period is its own to tell (heard.py); the recorder's
+    # tables are asked only for the rest, and for when automations started
+    board = _board(hass)
+    heard, start, end = board.heard, msg["start"], msg["end"]
+    own, whole = heard.events(msg["event_types"], start, end) if heard else ([], set())
     try:
-        out = await async_past_events(hass, msg["event_types"], msg["automations"], msg["start"], msg["end"], msg["limit"])
+        out = await async_past_events(hass, [t for t in msg["event_types"] if t not in whole], msg["automations"], start, end, msg["limit"])
     except NoRecorder:
-        connection.send_error(msg["id"], "no_recorder", "The recorder isn't set up")
-        return
-    # (0.39.0) and what the recorder never has: messages on MQTT, webhooks, sentences (heard.py)
-    heard = _board(hass).heard
+        if not whole:
+            connection.send_error(msg["id"], "no_recorder", "The recorder isn't set up")
+            return
+        out = {"events": [], "starts": [], "cut": False, "unread": True, "left_out": []}
+    out["events"] = sorted([*out["events"], *own], key=lambda e: e["t"])[: msg["limit"]]
+    if out.pop("unread", False):
+        # what only the recorder could have told isn't known for this period: said as left out, never as "nothing happened".
+        # When automations started is in the integration's own record of runs
+        out["left_out"] = sorted({*out["left_out"], *(t for t in msg["event_types"] if t not in whole)})
+        watch, asked = board.tplwatch, set(msg["automations"])
+        out["starts"] = sorted(({"t": r[0], "id": eid, "source": ""} for eid, runs in (watch.early()["runs"] if watch else {}).items() if eid in asked for r in runs if start <= r[0] <= end), key=lambda x: x["t"])
     out["heard"] = heard.between(msg["start"], msg["end"], msg["automations"]) if heard else {"items": [], "since": {}}
     connection.send_result(msg["id"], out)
 

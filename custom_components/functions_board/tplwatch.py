@@ -48,6 +48,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from . import early
 from .setaside import SetAside
+from .traces import runs_of
 from .soon import Soon
 from .storage import Kept
 
@@ -161,6 +162,8 @@ class TemplateWatch:
         self._early: tuple[float, dict[str, Any]] | None = None
         # (0.39.0) told each hour, and when a run ends: what is not as usual may be another answer now (the hub's entities)
         self.on_look: Any = None
+        # (0.39.0) whoever else goes by an automation's start is told here: one listener for it in the integration
+        self.on_run: list[Any] = []
 
     async def async_load(self) -> None:
         """Read what's kept (once)."""
@@ -412,6 +415,8 @@ class TemplateWatch:
         eid, source = event.data.get("entity_id"), event.data.get("source")
         if not isinstance(eid, str):
             return
+        for told in self.on_run:
+            told(event)
         kept, now = self.data["autos"], time.time()
         # (0.39.0) when it ran
         if eid in kept:
@@ -438,14 +443,9 @@ class TemplateWatch:
 
     def _traces(self, entity_id: str) -> list[dict[str, Any]]:
         """What Home Assistant keeps of an automation's last runs, newest first: when, how it ended, where, and any error."""
-        from homeassistant.components.trace.const import DATA_TRACE  # noqa: PLC0415
-
         entry = er.async_get(self.hass).async_get(entity_id)
-        bucket = (self.hass.data.get(DATA_TRACE) or {}).get(f"automation.{entry.unique_id}") if entry is not None else None
         out = []
-        for trace in list(getattr(bucket, "runs", {}).values()):
-            if getattr(trace, "not_triggered", False):
-                continue
+        for trace in runs_of(self.hass, entry.unique_id if entry is not None else None):
             short = trace.as_short_dict()
             start, finish = short["timestamp"].get("start"), short["timestamp"].get("finish")
             if not hasattr(start, "timestamp"):

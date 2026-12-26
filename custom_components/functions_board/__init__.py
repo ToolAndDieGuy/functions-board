@@ -292,6 +292,8 @@ async def _load(hass: HomeAssistant, board: BoardData) -> None:
     await watch.async_load()
     board.heard = heard = Heard(hass)
     await heard.async_load()
+    # (0.39.0) one listener for an automation's start (tplwatch.py); what else goes by it is told there
+    watch.on_run.append(heard.ran)
     board.snapshots = None
     board.kept = kept_items = KeptItems(hass)
     await kept_items.async_load()

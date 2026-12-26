@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from collections import OrderedDict
 from collections.abc import Iterator
@@ -34,6 +35,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .soon import Soon
 from .storage import Kept
+from .traces import runs_of
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,9 +56,19 @@ TRACES_EVERY = 30.0
 OWN_WITHIN = 10.0
 # two automations started by one webhook or sentence are one of it
 SAME_WITHIN = 2.0
-EVENT_AUTOMATION_TRIGGERED = "automation_triggered"
 EVENT_AUTOMATION_RELOADED = "automation_reloaded"
 FROM_TRACES = frozenset({"webhook", "conversation"})
+# (0.39.0) events an automation names are kept too, so a replay of the past needn't go by the recorder's own tables. Never
+# these: Home Assistant's own busy ones (states are history's; the rest say nothing a replay plays)
+NO_EVENTS = frozenset({
+    "state_changed", "state_reported", "call_service", "time_changed", "timer_out_of_sync", "automation_triggered", "script_started",
+    "homeassistant_start", "homeassistant_started", "homeassistant_stop", "homeassistant_final_write", "homeassistant_close",
+    "component_loaded", "service_registered", "service_removed", "core_config_updated", "entity_registry_updated",
+    "device_registry_updated", "area_registry_updated", "label_registry_updated", "logbook_entry", "recorder_5min_statistics_generated",
+    "recorder_hourly_statistics_generated", "panels_updated", "lovelace_updated", "user_added", "user_removed", "user_updated",
+})
+EVENT_TYPE = re.compile(r"^[A-Za-z0-9_.:-]{1,100}\Z")
+MAX_TYPES = 60
 
 
 def _triggers(config: Any) -> Iterator[tuple[dict[str, Any], bool]]:
@@ -119,6 +131,7 @@ class Heard:
         self._bytes = 0
         self._topics: dict[str, set[str]] = {}
         self._subs: dict[str, CALLBACK_TYPE] = {}
+        self._evsubs: dict[str, CALLBACK_TYPE] = {}
         self._traced: dict[str, str] = {}
         self._seen: OrderedDict[str, None] = OrderedDict()
         self._runs: OrderedDict[str, str] = OrderedDict()
@@ -132,7 +145,7 @@ class Heard:
         raw, now = await self.store.read(), time.time()
         self.items, self.since = [], {}
         if isinstance(raw, dict):
-            self.items = [x for x in raw.get("items") or [] if isinstance(x, dict) and isinstance(x.get("t"), int | float) and x.get("k") in ("mqtt", "webhook", "say") and x["t"] <= now + 86400]
+            self.items = [x for x in raw.get("items") or [] if isinstance(x, dict) and isinstance(x.get("t"), int | float) and x.get("k") in ("mqtt", "webhook", "say", "event") and x["t"] <= now + 86400]
             since = raw.get("since")
             self.since = {k: float(v) for k, v in (since if isinstance(since, dict) else {}).items() if isinstance(k, str) and isinstance(v, int | float) and 0 < v <= now + 86400}
         self._bytes = sum(self._size(x) for x in self.items)
@@ -153,7 +166,6 @@ class Heard:
         """Listen, once Home Assistant has started (before that, not every automation is there)."""
         listen = self.hass.bus.async_listen
         self._unsubs += [
-            listen(EVENT_AUTOMATION_TRIGGERED, self._on_run),
             listen(EVENT_AUTOMATION_RELOADED, self._look.ask),
             listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._look.ask, event_filter=self._automations),
             listen("state_changed", self._look.ask, event_filter=self._switched),
@@ -174,9 +186,9 @@ class Heard:
     @callback
     def stop(self) -> None:
         """Stop listening; what's kept stays."""
-        for unsub in [*self._unsubs, *self._subs.values(), *([self._start_unsub] if self._start_unsub else [])]:
+        for unsub in [*self._unsubs, *self._subs.values(), *self._evsubs.values(), *([self._start_unsub] if self._start_unsub else [])]:
             unsub()
-        self._unsubs, self._subs, self._start_unsub = [], {}, None
+        self._unsubs, self._subs, self._evsubs, self._start_unsub = [], {}, {}, None
         self._look.cancel()
 
     @staticmethod
@@ -206,6 +218,7 @@ class Heard:
         comp, now = self.hass.data.get(DATA_INSTANCES, {}).get("automation"), time.time()
         topics: dict[str, set[str]] = {}
         traced: dict[str, str] = {}
+        types: set[str] = set()
         for ent in list(comp.entities) if comp is not None else []:
             state = self.hass.states.get(ent.entity_id)
             if state is None or state.state != "on":
@@ -214,6 +227,9 @@ class Heard:
                 kind, topic = trig.get("trigger") or trig.get("platform"), trig.get("topic")
                 if kind == "mqtt" and isinstance(topic, str) and topic and "{" not in topic:
                     topics.setdefault(topic, set()).add(ent.entity_id)
+                elif kind in ("event", "tag"):
+                    named = ["tag_scanned"] if kind == "tag" else trig.get("event_type")
+                    types.update(t for t in (named if isinstance(named, list) else [named]) if isinstance(t, str) and EVENT_TYPE.match(t) and t not in NO_EVENTS)
                 elif own and (kind in FROM_TRACES or (kind == "device" and trig.get("domain") == "mqtt")) and ent.unique_id:
                     traced[ent.entity_id] = f"automation.{ent.unique_id}"
         if "mqtt" not in self.hass.config.components:
@@ -230,7 +246,14 @@ class Heard:
             if self._traced.get(eid) != key:
                 self._read_one(eid, key, keep=f"trace|{eid}" in self.since)
         self._traced = traced
-        want = {f"mqtt|{t}" for t in self._topics} | {f"trace|{e}" for e in traced}
+        # (0.39.0) the events they name, heard from now on
+        keep = set(sorted(types)[:MAX_TYPES])
+        for gone in [t for t in self._evsubs if t not in keep]:
+            self._evsubs.pop(gone)()
+        for kind in keep:
+            if kind not in self._evsubs:
+                self._evsubs[kind] = self.hass.bus.async_listen(kind, self._on_event)
+        want = {f"mqtt|{t}" for t in self._topics} | {f"trace|{e}" for e in traced} | {f"event|{t}" for t in keep}
         if set(self.since) != want:
             self.since = {k: self.since.get(k, now) for k in want}
             self._save()
@@ -271,9 +294,21 @@ class Heard:
         self._add(one)
 
     @callback
-    def _on_run(self, event: Event) -> None:
+    def _on_event(self, event: Event) -> None:
+        """An event an automation names: kept with what it carried, and the automation whose run fired it (their shared
+        context), as the recorder would have it."""
+        data = _plain(dict(event.data))
+        one: dict[str, Any] = {"t": event.time_fired.timestamp(), "k": "event", "type": event.event_type}
+        one.update({"big": True} if data is None else {"data": data})
+        if (who := self._runs.get(event.context.id)) is not None:
+            one["by"] = who
+        self._add(one)
+
+    @callback
+    def ran(self, event: Event) -> None:
+        """An automation started (told by the integration's one listener for that, tplwatch.py)."""
         eid = event.data.get("entity_id")
-        if not isinstance(eid, str):
+        if not isinstance(eid, str) or not self._unsubs:
             return
         self._runs[event.context.id] = eid
         while len(self._runs) > 500:
@@ -289,10 +324,7 @@ class Heard:
     @callback
     def _read_one(self, eid: str, key: str, keep: bool = True) -> None:
         """The runs of one automation not read yet: what each one's trigger brought."""
-        from homeassistant.components.trace.const import DATA_TRACE  # noqa: PLC0415
-
-        bucket = (self.hass.data.get(DATA_TRACE) or {}).get(key)
-        runs = [t for t in list(getattr(bucket, "runs", {}).values()) if not getattr(t, "not_triggered", False)]
+        runs = runs_of(self.hass, key.partition(".")[2])
         new = [t for t in runs if t.run_id not in self._seen]
         for trace in new:
             self._seen[trace.run_id] = None
@@ -357,6 +389,8 @@ class Heard:
         self._bytes += self._size(one)
         if one["k"] == "mqtt" and sum(x["k"] == "mqtt" and x["topic"] == one["topic"] for x in self.items) > MAX_TOPIC:
             self._drop(next(i for i, x in enumerate(self.items) if x["k"] == "mqtt" and x["topic"] == one["topic"]))
+        if one["k"] == "event" and sum(x["k"] == "event" and x["type"] == one["type"] for x in self.items) > MAX_TOPIC:
+            self._drop(next(i for i, x in enumerate(self.items) if x["k"] == "event" and x["type"] == one["type"]))
         self._trim(time.time())
         self._save()
 
@@ -367,7 +401,7 @@ class Heard:
         self._bytes -= self._size(one)
         for key in self.since:
             kind, _, name = key.partition("|")
-            if (one["k"] == "mqtt" and kind == "mqtt" and _matches(name, one["topic"])) or name in one.get("who", ()):
+            if (one["k"] == "mqtt" and kind == "mqtt" and _matches(name, one["topic"])) or (one["k"] == "event" and kind == "event" and name == one["type"]) or name in one.get("who", ()):
                 self.since[key] = max(self.since[key], one["t"] + 0.001)
 
     @callback
@@ -399,10 +433,25 @@ class Heard:
             if one:
                 since[eid] = one
         items = [{k: v for k, v in x.items() if k not in ("who", "at")} for x in self.items
-                 if start <= x["t"] <= end and (want & set(x["who"]) if "who" in x else any(_matches(t, x["topic"]) for t in mine))]
+                 if x["k"] != "event" and start <= x["t"] <= end and (want & set(x["who"]) if "who" in x else any(_matches(t, x["topic"]) for t in mine))]
         return {"items": items, "since": since}
+
+    def events(self, types: list[str], start: float, end: float) -> tuple[list[dict[str, Any]], set[str]]:
+        """(0.39.0) The events of these kinds heard in a period, as the recorder hands them over ({ t, type, data, by }), and
+        the kinds heard for all of it (listening began before it did): for those nothing else need be asked."""
+        if not self.on:
+            return [], set()
+        whole = {t for t in types if (at := self.since.get(f"event|{t}")) is not None and at <= start}
+        out = []
+        for x in self.items:
+            if x["k"] == "event" and x["type"] in whole and start <= x["t"] <= end:
+                one = {"t": x["t"], "type": x["type"], "data": x.get("data") or {}}
+                one.update({"big": True} if x.get("big") else {})
+                one.update({"by": x["by"]} if "by" in x else {})
+                out.append(one)
+        return out, whole
 
     def counts(self) -> dict[str, Any]:
         """For the diagnostics file: how many, never what."""
         kinds = [x["k"] for x in self.items]
-        return {"on": self.on, "topics": len(self._subs), "automations": len(self._traced), **{k: kinds.count(k) for k in ("mqtt", "webhook", "say")}}
+        return {"on": self.on, "topics": len(self._subs), "automations": len(self._traced), "events": len(self._evsubs), **{k: kinds.count(k) for k in ("mqtt", "webhook", "say", "event")}}

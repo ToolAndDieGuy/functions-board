@@ -90,3 +90,48 @@ async def test_without_a_recorder(hass: HomeAssistant, hass_ws_client) -> None:
     await _home(hass)
     res = await _ask(await hass_ws_client(hass), event_types=["remote_pressed"])
     assert not res["success"] and res["error"]["code"] == "no_recorder"
+
+
+async def test_what_was_heard_needs_no_recorder_and_tables_that_cant_be_read_are_said(recorder_mock, hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """0.39.0: an event an automation names is kept by the integration itself (heard.py); the recorder's own tables, which may be
+    another shape in another Home Assistant, are asked only for the rest. When they can't be read, what only they could tell is
+    said as left out, and when automations started comes from the integration's record of runs."""
+    from custom_components.functions_board import pastevents  # noqa: PLC0415
+
+    await _home(hass)
+    board = hass.data[DOMAIN]
+    board.tplwatch._scan()
+    assert {"event|remote_pressed", "event|never"} <= set(board.heard.since) and "event|lamp_told" not in board.heard.since
+    # (listening for longer than the period asked about)
+    board.heard.since["event|remote_pressed"] = time.time() - 120
+    asked: list[tuple[str, ...]] = []
+    real = pastevents._read
+    monkeypatch.setattr(pastevents, "_read", lambda hass_, types, *a: asked.append(types) or real(hass_, types, *a))
+    for data in ({"button": "a"}, {"long": "x" * 25000}):
+        hass.bus.async_fire("remote_pressed", data)
+        await hass.async_block_till_done()
+    await async_wait_recording_done(hass)
+    ws = await hass_ws_client(hass)
+    want = {"event_types": ["remote_pressed", "lamp_told"], "automations": ["automation.on_the_press"]}
+    res = (await _ask(ws, **want))["result"]
+    # the recorder wasn't asked for what was heard; both tellings are one list, in order, each as the recorder would hand it
+    assert asked == [("lamp_told",)]
+    assert [(e["type"], e.get("data"), e.get("by"), e.get("big")) for e in res["events"]] == [
+        ("remote_pressed", {"button": "a"}, None, None), ("lamp_told", {"to": "on"}, "automation.on_the_press", None), ("remote_pressed", {}, None, True)]
+    assert res["left_out"] == [] and "unread" not in res
+
+    def broken(*_a):
+        raise RuntimeError("no such column")
+
+    monkeypatch.setattr(pastevents, "_read", broken)
+    res = (await _ask(ws, **want))["result"]
+    assert [e["type"] for e in res["events"]] == ["remote_pressed", "remote_pressed"] and res["left_out"] == ["lamp_told"] and "unread" not in res
+    assert [(s["id"], s["source"]) for s in res["starts"]] == [("automation.on_the_press", "")] and abs(res["starts"][0]["t"] - time.time()) < 60
+    # an event the automation fired itself is known as its own when heard too
+    board.heard.since["event|never"] = time.time() - 120
+    board.heard._evsubs["lamp_told"] = hass.bus.async_listen("lamp_told", board.heard._on_event)
+    hass.bus.async_fire("remote_pressed", {"button": "a"})
+    await hass.async_block_till_done()
+    assert [(x["type"], x.get("by")) for x in board.heard.items if x["k"] == "event"][-2:] == [("remote_pressed", None), ("lamp_told", "automation.on_the_press")]
+    # what is asked of an automation's messages never has an event in it
+    assert board.heard.between(time.time() - 600, time.time() + 5, ["automation.on_the_press"])["items"] == []

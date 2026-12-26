@@ -15,9 +15,12 @@ It reads only: the kinds asked for, in the period asked for, at most `limit` of 
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+
+_LOGGER = logging.getLogger(__name__)
 
 MAX_EVENTS = 5000
 MAX_STARTS = 20000
@@ -93,7 +96,8 @@ def _read(hass: HomeAssistant, types: tuple[str, ...], automations: frozenset[st
 async def async_past_events(
     hass: HomeAssistant, types: list[str], automations: list[str], start: float, end: float, limit: int = MAX_EVENTS
 ) -> dict[str, Any]:
-    """What the recorder has: { events, starts, cut, left_out: the kinds asked for that its settings leave out }."""
+    """What the recorder has: { events, starts, cut, left_out: the kinds asked for that its settings leave out, unread: its
+    tables couldn't be read (they are Home Assistant's own, and may be another shape in another version) }."""
     if "recorder" not in hass.config.components:
         raise NoRecorder
     from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
@@ -101,6 +105,10 @@ async def async_past_events(
     instance = get_instance(hass)
     left_out = {str(t) for t in instance.exclude_event_types}
     want = tuple(sorted({t for t in types if t not in left_out and t not in STARTED}))
-    out = await instance.async_add_executor_job(_read, hass, want, frozenset(automations), start, end, min(limit, MAX_EVENTS))
+    try:
+        out = await instance.async_add_executor_job(_read, hass, want, frozenset(automations), start, end, min(limit, MAX_EVENTS))
+    except Exception as err:  # noqa: BLE001 (whatever another version's tables make of it: said, never raised)
+        _LOGGER.warning("The recorder's events couldn't be read: %s", err)
+        return {"events": [], "starts": [], "cut": False, "unread": True, "left_out": sorted(t for t in {*types, STARTED[0]} if t in left_out)}
     # (starts left out by its settings: what isn't recorded isn't "never started")
     return {**out, "left_out": sorted(t for t in {*types, STARTED[0]} if t in left_out)}
