@@ -52,8 +52,10 @@ its conditions stopped), or a message sent. It can be exactly, at most or at lea
 
 **Explore**, in the [sandbox](sandbox.md#timeline-states-explore-and-coverage), also looks for a way to break the function's
 rules. It does several things one after another, waits as long as your automations do in between, and lets a day pass. When it
-finds a way, it cuts it down to the fewest steps that still do it and shows them; **Show** plays it on the board, and **Save as
-a check** keeps it, with that rule ticked.
+finds a way, it cuts it down to the fewest steps that still do it and shows them; **Show** plays it on the board, and **Keep as
+a check** keeps it, expecting that rule.
+
+Explore also offers **rules the function seems to keep**, read from what it did in every scenario: add the ones you mean.
 
 It tries up to 400 scenarios for each rule. Finding none isn't proof there is none, and it says so.
 

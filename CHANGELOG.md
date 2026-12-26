@@ -16,8 +16,17 @@
   something left alone while an override is on. A rule needs no saved check: add one on the function's **Checks** tab, from
   Compare or from Explore. It is held on every saved check, on recorded history when you try a change, and in Explore. A check
   can also say how many times something should happen in its own scenario. See [Rules](docs/rules.md).
-- **Explore looks for a way to break your rules.** It tries several things one after another, with the waits your automations
-  use, and shows the fewest steps that break a rule. Play it on the board, or keep it as a check.
+- **Explore finds how each piece runs.** The sandbox's Explore used to do one thing at a time and call anything it hadn't
+  started "worth a look", which on a working function was mostly wrong. It now looks for a way to run each automation and
+  script: several things in a row, with the waits your automations use, from one state to another, on another day of the week.
+  It shows the fewest steps for each, and says "no way found" only after looking, with how many scenarios it tried. It looks
+  for a way to break each rule and to pull one thing two ways in the same scenarios.
+- **Keep what Explore finds.** Each scenario can be kept as a saved check, or all of them at once: a function with no checks
+  gets a set that every later change is tried on. It also offers rules the function seems to keep, to add one by one or all
+  at once. The Checks tab offers this when it is empty.
+- **Shake it.** Explore can take everything a function reads that changed in the past week and play the states each was in, in
+  every combination (or, when there are too many, every pair and more at random), in more than one order and with different
+  waits. It says how they ended, what the order decided, and what made no difference.
 - **Button presses and tags are in history now.** Compare on recent days and the sandbox's **Replay** used to know only states, so
   an automation started by a button press, a tag or a notification's answer stayed still. Home Assistant does keep those events;
   the integration now reads them. Buttons over MQTT, webhooks and

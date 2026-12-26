@@ -275,20 +275,51 @@ as it was before the step you're on) and **Clear**. Clicking a row in the drawer
 changed" when the state is the same). Each is editable in
 place (**Set…**), and **Put back** returns it to your home's value.
 
-**Explore** tries everything you could do here, each on its own from the same start: every value Set offers, every
-button, webhook, tag and sentence, Home Assistant starting, and a day with nothing done. It lets the clock run on up to a
-day after each, and says what looks wrong:
+**Explore** looks for a way to make each automation and script of the function run. It does each thing that could happen
+here by itself (every value Set offers, every button, webhook, tag and sentence, Home Assistant starting, and a day with
+nothing done), then several in a row with waits between them, and lets the clock run on up to a day after each. So it also
+finds what one thing alone can't reach: an automation whose trigger is already as it names it (the door is closed, and it
+starts on *closed*), one that needs two things (guest mode on, then motion), one that waits, one for another day of the week.
+What it finds is cut to the fewest steps.
 
-- automations nothing starts ("Nothing tried started *Garage: left open*");
-- conditions that are never true;
-- two automations fighting over one entity within a minute;
-- loops (something that set off more than the sandbox allows);
-- calls whose effect the sandbox doesn't know.
+It then says, most important first:
 
-When the function's saved checks have [rules](rules.md), it then looks for a way to break each one, with several things done one
-after another.
+- **What is worth a look**: a piece it found *no way to start* (or one that something starts and whose conditions stop it
+  every time, with the condition that was never true), a way to break one of the function's [rules](rules.md), a way to make
+  two automations [pull one thing two ways](home-health.md#conflicts), and a loop. Each has **Show**, which plays the scenario in
+  the sandbox. "No way found" is said with how many scenarios were tried: it is a search, not a proof. When the automation
+  did run for real lately, it says that instead. **That's intended** sets one aside, for every administrator, until that
+  automation is changed.
+- **Scenarios found**: the fewest ways that between them run every piece. **Keep as a check** saves one as a
+  [saved check](testing.md) expecting what came of it, and **Keep all** saves every one: a function with no checks has a set
+  to hold every later change to. The function's **Checks** tab offers this when it is empty (**Find scenarios with Explore**).
+- **What it takes to run each piece**, by piece.
+- **Rules it seems to keep**: what answered what in every scenario ("When Hall motion becomes on, Hall light must be on within
+  10 s"), offered only when at least two scenarios show it and none breaks it. **Add** makes one a rule of the function;
+  **Add all** adds every one. They are guesses at what you mean: add the ones you do.
+- **What it couldn't tell**: a call whose effect the sandbox doesn't know, a scenario that needed an answer it doesn't have,
+  automations that are turned off, and what it didn't try (a sentence with a word to fill in, a Z-Wave value).
 
-Each finding has **Show**, which replays the try that found it. **Stop** stops early.
+**Keep looking** goes on from what is known, for longer. With something done in the sandbox first, it asks whether to start
+from the home as it is or from what you did. With a box picked on the board, **Only *name*** looks for that one alone. What
+was found stays until a config changes, also after the sandbox is closed.
+
+### Shake it
+
+**Shake it** takes everything the function reads in a trigger or a condition that changed in the past week, with the
+states each was in, and plays the combinations: every one when there are few enough for the time, otherwise enough that every
+two states of every two of them meet, and more at random. Each combination is come to from the home as it is now, in more
+than one order and with different waits between, the same ones every time. It never sets what the function only changes. It says:
+
+- how many of how many combinations it played, and in how many orders;
+- the ways they ended, the most common first, each with a scenario to **Show**;
+- **what the order, or the time between, decided**: the same things set that ended two ways, as the smallest such set, with
+  both scenarios ("guest mode on, then motion: the welcome runs. Motion, then guest mode: it doesn't");
+- what made no difference: it was left out of a few scenarios, which ended the same.
+
+Whatever a shake reaches counts for the pieces and the rules like any other scenario.
+
+**Stop** stops either early.
 
 **Coverage** runs the function's saved checks (and, ticked, what you did here) and marks what they reach of each
 automation and script: every trigger, condition, action and branch, as **reached**, **never reached**, or for a

@@ -112,6 +112,8 @@ tab: **Add a rule** there, and every check is held to it. Only *how many times s
 - **Use the clock.** Advance past delays and timers rather than waiting in real time.
 - **Look at Coverage.** The sandbox's [Coverage tab](sandbox.md#timeline-states-explore-and-coverage) shows which
   triggers, conditions and branches your checks reach. A branch never reached is a branch nothing tests.
+- **Let Explore find them.** With no checks yet, **Find scenarios with Explore** on the Checks tab looks for a way to run each
+  piece and offers what it finds to [keep as checks](sandbox.md#timeline-states-explore-and-coverage), one by one or all at once.
 - **Replay from history.** A [replay](sandbox.md#run-and-replay) of last night, saved as a check, keeps real behavior as
   the expectation.
 

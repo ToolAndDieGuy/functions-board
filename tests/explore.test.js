@@ -47,7 +47,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   // ---- a way to start each piece
   const ex = L.reachNew(items.map((x) => x.id));
   await L.sbxReach(mkOf(items), ex, { budget: 20000, tz: TZ });
-  const res = L.reachResult(ex), piece = (id) => res.pieces.find((p) => p.id === 'automation.' + id), stepsOf = (id) => res.all.get(piece(id).key).steps;
+  const res = L.reachResult(ex), piece = (id) => res.pieces.find((p) => p.id === 'automation.' + id), stepsOf = (id) => (piece(id).key ? res.all.get(piece(id).key).steps : []);
   check('reach: every piece of a sound function is started, none said to be unreachable', res.pieces.every((p) => p.level === 2), res.pieces);
   check('reach: one already in the state its trigger names is come to from the other state', did(stepsOf('closed')) === `${DOOR}=open,${DOOR}=closed`, stepsOf('closed'));
   check('reach: one that waits (off for five minutes) is come to with the wait, and the scenario runs on until it has done its work', did(stepsOf('light_off')) === `${MOTION}=on,${MOTION}=off` && stepsOf('light_off').filter((s) => s.op === 'advance').reduce((a, s) => a + s.ms, 0) >= 300000, stepsOf('light_off'));
@@ -79,7 +79,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   const rule = L.cleanRule({ k: 'apart', id: FAN, is: 'on', other: DOOR, otherIs: 'open', secs: 5 });
   const exr = L.reachNew(items.map((x) => x.id), [{ key: 'r0', kind: 'rule', x: rule, goal: L.seekRule(rule), sets: L.seekSets(rule, home) }]);
   await L.sbxReach(mkOf(items), exr, { budget: 20000, tz: TZ });
-  const g = L.reachResult(exr).goals[0];
+  const g = L.reachResult(exr).goals[0] || {};
   check('reach: a rule is looked for in every scenario, and what breaks it is cut to what it takes', !!g.found && did(g.found.steps).split(',').sort().join() === [`${DOOR}=open`, `${GUEST}=on`, `${MOTION}=on`].sort().join(), g.found && g.found.steps);
   // a day of the week, and the sun
   const weekend = auto('weekend', { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'time', weekday: ['sat'] }], actions: [call('light.turn_on', LAMP)] });
@@ -123,6 +123,8 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   const has = (x) => sug.some((s) => Object.entries(x).every(([k, v]) => s.x[k] === v));
   check('suggest: what answers what, read from the scenarios: the light comes on with motion', has({ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }), sug.map((s) => s.x));
   check('suggest: each is shown by at least two scenarios and broken by none', sug.every((s) => s.n >= 2 && s.of === ex.runs.length) && sug.length <= 8, sug);
+  const once = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
+  check('suggest: one scenario alone doesn\'t make a rule; two that show it do', L.suggestRules([once(0)], home, []).length === 0 && L.suggestRules([once(0), once(500000)], home, []).some((x) => x.x.k === 'within' && x.x.id === LAMP && x.n === 2), L.suggestRules([once(0)], home, []));
   check('suggest: a rule the function has already is not offered again', !L.suggestRules(ex.runs, withOn(items), [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 30 }]).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
   check('suggest: nothing is offered that a scenario breaks', !L.suggestRules(ex.runs.concat([{ t0: 0, end: 100000, log: [{ id: 1, t: 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] }]), withOn(items), []).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
 })();

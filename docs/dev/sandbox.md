@@ -10,7 +10,7 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   `engine_triggers.js`, `engine_runs.js` (runs, templates, conditions) and `engine_actions.js`. Beside it: `values.js`
   (limits, times, values as Python has them), `feeds.js` (helpers that follow, MQTT), `effects.js` (what an action does),
   `devices.js` (per-entity, device and Z-Wave triggers; the generated `SBX_ETRIG`), `templates.js` (`sbxRewrite`,
-  `SBX_PRELUDE`), `checks.js`, `replay.js` (history), `explore.js` (Explore, coverage). One engine: the files are mixed
+  `SBX_PRELUDE`), `checks.js`, `replay.js` (history), `explore.js` (coverage, and the steps a search does), `reach.js`, `shake.js`, `suggest.js` (Explore). One engine: the files are mixed
   into one class, and a name in two of them is refused.
 - **Sandbox.** `class Sandbox` runs a function's automations and scripts on a copy of the states with its own clock.
   Templates go to Home Assistant's `render_template` with `sbxRewrite()` renaming the state functions to `as_function`
@@ -95,8 +95,30 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   itself, then several with waits between them (the waits and times of day written in the configs, `sbxSeekOf`; what is due next,
   a moment before or after), each on for a day, until `goal(eng)` finds something, and cuts it to the fewest steps. The numbers
   are the same every time (`sbxRandom`), so the same search finds the same thing. A rule is one goal (`seekRule`; Explore, after its
-  own tries: `_sbxSeekRules`), a conflict another (`conflictGoal`, `lib/conflict.js`). It stops at a number of tries and a time;
-  finding nothing proves nothing, and the words say so.
+  own tries), a conflict another (`conflictGoal`, `lib/conflict.js`). It stops at a number of tries and a time;
+  finding nothing proves nothing, and the words say so. A search with more than one thing to find gives a goal that is never
+  met and looks at every scenario itself (`onRun`; `only`, `prefix`, `plans`, `singles`, `random`, `bare`, `shrink`).
+- **Explore** (0.39.0, rebuilt: `lib/sandbox/reach.js`, `ui/sandbox/explore.js`) is that kind of search. There is no explorer of
+  its own any more (`sbxExplore`, `sbxFlags` and its "fight" detector are gone: a conflict is `conflictGoal`'s to judge).
+  `reachNew(targets, goals)` is what a search knows; `sbxReach(mk, ex, o)` adds to it in five rounds: each thing by itself
+  (always finished), each entity from one state to another (`flips`: the only way to do something to what is already as a
+  config names it), several things in a row for each piece not reached, done to what it reads, then each goal with what it is
+  about, then anything at all. `reachHarvest` takes every scenario in for every target and goal (`reachLook`: who started,
+  who got past its conditions, what was left changed), keeping for each the scenario that costs least (fewest things done, then
+  fewest steps, then least waiting). `reachResult` is what the screen shows. **A new thing for Explore to find is a goal**,
+  not a new round. Engines are not kept: a scenario is its steps, and Show plays them.
+- **What the sandbox can do to a function** is `inputs()` (`engine_you.js`), for Set and for every search. 0.39.0 widened it:
+  either side of a number a template compares with (`sbxTplNums`), a state a template asks for (`sbxTplStates`), the other
+  state of what has two (`sbxPairOf`), and, for a search that is given them (`o.seen`), the states an entity was in lately.
+- **A shake** (`lib/sandbox/shake.js`): `shakeVars` (what the function reads that changed in the history given, with its
+  states), `shakeCombos` (all, or every pair covered greedily and more at random), `shakePlans` (each combination as a
+  scenario in seeded orders and waits). `sbxShakeRun` plays them through the same harvest, gathers them by how they ended
+  (`outcomes`), keeps for each set of things set every way it ended (`byCombo`: more than one is the order's or the timing's
+  doing) and plays a few again without each variable to say which made no difference (`inert`).
+- **What Explore offers to keep** (`lib/sandbox/suggest.js`): `outcomeExpect` (a scenario as a check's expectations) and
+  `suggestRules` (within, at most, never together: read from the changes of state of the scenarios kept, offered when two
+  show one and none breaks it). A piece with no way found is set aside in the home's store as `nostart|<entity>`
+  (`setaside.py`), by a mark of its triggers and conditions.
 - **What isn't a state, in history** (0.39.0, `lib/sandbox/past.js`, `pastevents.py`): Home Assistant's history commands give
   states only. `functions_board/past_events` reads the recorder's events of the kinds a function listens for (`sbxHears`), with
   the automation whose run fired each (`by`, by context), and when automations with a trigger that is never an event were

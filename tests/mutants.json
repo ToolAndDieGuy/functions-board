@@ -19213,10 +19213,10 @@
   "expect": "started from what was done already"
  },
  {
-  "name": "explore: a rule broken with more than it takes is kept as found",
+  "name": "explore: what it was given to find is dropped",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "if (g.found && g.found.acts <= acts) return;",
-  "replace": "if (g.found) return;",
+  "find": "goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })),",
+  "replace": "goals: [],",
   "suite": "explore",
   "expect": "a rule is looked for in every scenario, and what breaks it is cut to what it takes"
  },
@@ -19322,7 +19322,7 @@
   "find": "    if (c.runs.size < (o.least || 2)) return;",
   "replace": "    if (c.runs.size < 1) return;",
   "suite": "explore",
-  "expect": "each is shown by at least two scenarios and broken by none"
+  "expect": "one scenario alone doesn't make a rule"
  },
  {
   "name": "suggest: a rule the function has is offered again",
@@ -19370,7 +19370,7 @@
   "find": "const lvl = look.ran.has(t.id) ? 2 :",
   "replace": "const lvl = false ? 2 :",
   "suite": "sandbox",
-  "expect": "nothing claims \"never started\" for one that a value starts"
+  "expect": "for one that a value starts"
  },
  {
   "name": "explore: the Checks tab's button opens the sandbox and doesn't begin",
