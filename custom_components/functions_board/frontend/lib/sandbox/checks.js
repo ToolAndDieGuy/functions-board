@@ -2,7 +2,7 @@
 import { EXACT_RE, SAFE_ID, toList } from '../constants.js';
 import { P, T } from '../i18n.js';
 import { Sandbox } from './engine.js';
-import { cleanRule, isRule, ruleCounts, ruleEnts, ruleLanes, runRule, RULE_KINDS, sbxGoing } from './rules.js';
+import { cleanRule, isRule, ruleCounts, ruleEnts, ruleLanes, ruleParts, runRule, RULE_KINDS, sbxGoing } from './rules.js';
 import { attrStr } from './values.js';
 
 /* ---------- saved checks (0.9.0): a run in the sandbox kept with what should come of it, replayed on the
@@ -36,6 +36,16 @@ export function sbxDoStep(eng, s) {
 // (0.39.0b3) attr: an attribute of it ends as a value ({ k: 'attr', id, attr, state }): what an automation that sets a fan
 // mode or a brightness comes to, where the state says nothing
 export const CHECK_EXP = new Set(['state', 'attr', 'ran', 'stopped', 'notran', ...Object.keys(RULE_KINDS)]);
+// (0.39.0b4) every part a step and an expectation of each kind holds as it is kept. A stored one with a part this board doesn't
+// know says something this board can't read (a newer board gave its kind another part, as 0.39.0b3 gave a rule its attribute): it
+// is not read as if that part weren't there. It is left out and the check marked, as for a kind it doesn't know, so the stored
+// one is kept as it is and never judged on half of what it says. (What this board makes itself is cleaned to these, not held to them)
+const STEP_PARTS = { set: ['id', 'state', 'attrs', 'whole'], press: ['key'], zwave: ['dev', 'id', 'value'], ha: ['event'], webhook: ['id', 'method', 'data', 'query'], tag: ['tag', 'device'],
+  calendar: ['id', 'event', 'summary'], say: ['text'], behave: ['id', 'how', 'ms'], event: ['type', 'data'], mqtt: ['topic', 'payload'], run: ['id', 'conds', 'ti', 'vars'], advance: ['ms'], next: [] };
+const EXP_PARTS = { state: ['id', 'state'], attr: ['id', 'attr', 'state'], ran: ['id'], stopped: ['id'], notran: ['id'] };
+const only = (x, tag, parts) => Object.keys(x).every((k) => k === tag || parts.includes(k));
+export const stepKnown = (x) => !!x && typeof x === 'object' && CHECK_OPS.has(x.op) && only(x, 'op', STEP_PARTS[x.op]);
+export const expKnown = (x) => !!x && typeof x === 'object' && CHECK_EXP.has(x.k) && only(x, 'k', isRule(x) ? ruleParts(x) : EXP_PARTS[x.k]);
 // what a check may hold, and no more (it's kept in the layout, shared and synced)
 // (0.36.4, D23) the limits a check is held to; one over them is cut, and the cut is kept (cut: what), so it's never
 // replayed as though it were whole
@@ -45,7 +55,8 @@ export function checkOver(c) {
   const n = (v) => (Array.isArray(v) ? v.length : 0);
   return Object.keys(CHECK_MAX).filter((k) => (k === 'start' ? Object.keys(c.start && typeof c.start === 'object' ? c.start : {}).length : n(c[k])) > CHECK_MAX[k]);
 }
-export function cleanCheck(c) {
+// o.stored: one that was stored, or comes from elsewhere (an import): held to the parts this board knows, as above
+export function cleanCheck(c, o = {}) {
   if (!c || typeof c !== 'object' || !SAFE_ID.test(String(c.id))) return null;
   const cut = new Set([...checkOver(c), ...(Array.isArray(c.cut) ? c.cut.filter((k) => k in CHECK_MAX || k === 'value' || k === 'unknown') : [])]);
   // (0.37.2, N13) a value the check acts on or expects (a state, a payload, a topic, an answer) that is too long is
@@ -61,7 +72,7 @@ export function cleanCheck(c) {
     if (EXACT_RE.test(k) && v && typeof v === 'object') start[k] = { state: sem(v.state, 255), attributes: plain(v.attributes) };
   });
   const steps = (Array.isArray(c.steps) ? c.steps : []).slice(0, 100).map((x) => {
-    if (!x || !CHECK_OPS.has(x.op)) return unknown();
+    if (!x || !CHECK_OPS.has(x.op) || (o.stored && !stepKnown(x))) return unknown();
     if (x.op === 'set') return (id(x.id) || unknown()) && Object.assign({ op: 'set', id: x.id, state: x.state == null ? null : sem(x.state, 255) }, x.attrs && typeof x.attrs === 'object' && (Object.keys(x.attrs).length || x.whole === true) ? { attrs: plain(x.attrs) } : {}, x.whole === true ? { whole: true } : {});
     if (x.op === 'press') return { op: 'press', key: sem(x.key, 1000) };
     if (x.op === 'zwave') return { op: 'zwave', dev: sem(x.dev, 64), id: sem(x.id, 255), value: x.value == null || typeof x.value === 'boolean' || typeof x.value === 'number' ? (x.value == null ? null : x.value) : sem(x.value, 255) };
@@ -80,7 +91,7 @@ export function cleanCheck(c) {
     return { op: 'next' };
   }).filter(Boolean);
   const answers = (Array.isArray(c.answers) ? c.answers : []).slice(0, 50).filter((a) => a && typeof a === 'object').map((a) => ({ key: sem(a.key, 300), text: sem(a.text, 500), value: typeof a.value === 'boolean' || typeof a.value === 'number' ? a.value : sem(a.value, 500) }));
-  const expect = (Array.isArray(c.expect) ? c.expect : []).slice(0, 100).filter((x) => (x && CHECK_EXP.has(x.k) && id(x.id) && (!isRule(x) || cleanRule(x)) && (x.k !== 'attr' || (typeof x.attr === 'string' && x.attr && x.attr.length <= 100))) || unknown() !== null).map((x) => (x.k === 'state' ? { k: 'state', id: x.id, state: sem(x.state, 255) } : x.k === 'attr' ? { k: 'attr', id: x.id, attr: x.attr, state: attrStr(sem(x.state, 255)) } : isRule(x) ? cleanRule(x) : { k: x.k, id: x.id }));
+  const expect = (Array.isArray(c.expect) ? c.expect : []).slice(0, 100).filter((x) => (x && CHECK_EXP.has(x.k) && (!o.stored || expKnown(x)) && id(x.id) && (!isRule(x) || cleanRule(x)) && (x.k !== 'attr' || (typeof x.attr === 'string' && x.attr && x.attr.length <= 100))) || unknown() !== null).map((x) => (x.k === 'state' ? { k: 'state', id: x.id, state: sem(x.state, 255) } : x.k === 'attr' ? { k: 'attr', id: x.id, attr: x.attr, state: attrStr(sem(x.state, 255)) } : isRule(x) ? cleanRule(x) : { k: x.k, id: x.id }));
   const items = (Array.isArray(c.items) ? c.items : []).filter((k) => typeof k === 'string' && /^(automation|script)\.[a-z0-9_]+$/.test(k)).slice(0, 300);
   if (!steps.length || !expect.length) return null;
   return Object.assign({ id: String(c.id), name: str(c.name, 160) || 'Check', at: Number.isFinite(+c.at) ? Math.round(+c.at) : Date.now(), start, items, steps, answers, expect }, cut.size ? { cut: [...cut].sort() } : {});
@@ -102,7 +113,7 @@ export function sbxFlip(s) {
 export async function runCheck(c, o) {
   // (0.37.1, a third review: 32) a time no date can hold (a check damaged, or written by hand) is said, for this
   // check alone: it threw, and stopped every check after it
-  if (!Number.isFinite(new Date(c.at).getTime())) return { ok: false, unsure: T('chk_bad_time'), blind: true, gaps: [{ why: 'time' }], res: c.expect.map(() => ({ ok: false, got: null })), log: [], eng: null, began: () => null, end: c.at };
+  if (!Number.isFinite(new Date(c.at).getTime())) return { ok: false, unsure: T('chk_bad_time'), blind: true, gaps: [{ why: 'time' }], res: c.expect.map(() => ({ ok: false, got: null })), log: [], eng: null, began: () => null, end: c.at, going: [] };
   const first = await playCheck(c, o, o.states);
   // (0.37.1, a third review: 25) what it read of this home and didn't capture, turned the other way: an outcome that
   // then differs hung on the home as it is now (a toggle, a count, a trigger's "from"), whatever the run changed after
@@ -128,13 +139,14 @@ export async function runCheck(c, o) {
   } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
   // (a rule something not known could have broken: no gap in what was followed, but no pass either)
   const may = !unsure && res.every((r) => r.ok || (r.unsure && r.unsure.length)) ? res.flatMap((r) => r.unsure || []) : [];
-  if (may.length) unsure = may.every((x) => x.short) ? T('chk_rule_short') : T('chk_rule_unknown', { what: [...new Set(may.map((x) => (o.name ? o.name(x.id) : x.id)))].join(', ') });
+  const named = (l) => [...new Set(l.map((x) => (o.name ? o.name(x.id) : x.id)))].join(', ');
+  if (may.length) unsure = !may.every((x) => x.short) ? T('chk_rule_unknown', { what: named(may) }) : may.some((x) => x.going) ? T('chk_going', { what: named(may.filter((x) => x.going)) }) : T('chk_rule_short');
   // (0.39.0b3) nothing it expects came up: every one is a rule, and none of them had anything to say in this run. Nothing is
   // broken and nothing was shown, so it is no pass (idle: said apart from what couldn't be told, for whoever tells the two apart)
   const idle = !unsure && res.length > 0 && res.every((r) => r.idle);
   if (idle) unsure = T('chk_idle');
   // (blind: the run itself couldn't be followed, so nothing that came of it is sure; a rule's unknown is that rule's alone)
-  return { ok: !unsure && res.every((r) => r.ok), unsure, idle, blind: !!first.asked || gaps.length > 0, gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end };
+  return { ok: !unsure && res.every((r) => r.ok), unsure, idle, blind: !!first.asked || gaps.length > 0, gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going };
 }
 // one run of a check, from these states of the home (what it didn't capture). o.play(eng, step, go): how a step is done, for
 // one that looks at the run on its way (compare.js)
@@ -183,6 +195,10 @@ export async function playCheck(c, o, live) {
   for (const s of c.steps) await (o.play ? o.play(eng, s, sbxDoStep) : sbxDoStep(eng, s));
   await eng.settle();
   const runs = (k) => eng.log.filter((e) => e.kind === 'run' && e.key === k).map((e) => e.outcome);
+  // (0.39.0b4) the runs that had begun and weren't over as it ended: how such a run ends isn't known yet. One that is to run to
+  // the end, to be stopped or not to run, with nothing over that says so, can't be told (never "got none": it is running)
+  const going = sbxGoing(eng), still = (k) => going.find((g) => g.key === k) || null;
+  const notYet = (k, got) => ({ ok: false, got, unsure: [{ id: k, from: still(k).t, until: null, short: true, going: true }] });
   const gaps = [];
   const gap = (why, extra) => { if (!gaps.some((g) => g.why === why && g.id === (extra && extra.id))) gaps.push(Object.assign({ why }, extra || {})); };
   if (c.cut && c.cut.includes('unknown')) gap('unknown');
@@ -202,7 +218,9 @@ export async function playCheck(c, o, live) {
     }
     if (x.k === 'state') { const st = eng.get(x.id), got = st ? String(st.state) : null; return { ok: got === x.state, got }; }
     if (x.k === 'attr') { const st = eng.get(x.id), got = st ? attrStr((st.attributes || {})[x.attr]) : null; return { ok: got != null && got === attrStr(x.state), got: got == null ? 'none' : got }; }
-    const r = runs(x.id), got = r.length ? r.join(', ') : 'none';
+    const r = runs(x.id), got = r.concat(still(x.id) ? ['running'] : []).join(', ') || 'none';
+    // (one that ran to the end settles all three, whatever is still going)
+    if (still(x.id) && !r.includes('finished')) return notYet(x.id, got);
     if (x.k === 'ran') return { ok: r.includes('finished'), got };
     if (x.k === 'stopped') return { ok: r.includes('stopped') && !r.includes('finished'), got };
     // (0.36.4, D08) "doesn't run" about something the sandbox doesn't hold, or can't start: unsure, not a pass
@@ -228,5 +246,5 @@ export async function playCheck(c, o, live) {
   c.expect.flatMap(ruleEnts).forEach((id) => { if (!states[id] && !setAt.has(id)) gone.add(id); });
   if (gone.size) gap('absent', { what: [...gone].slice(0, 4).join(', ') + (gone.size > 4 ? ', …' : ''), ids: [...gone] });
   // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
-  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => states[id] || null, end: eng.now };
+  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => states[id] || null, end: eng.now, going };
 }

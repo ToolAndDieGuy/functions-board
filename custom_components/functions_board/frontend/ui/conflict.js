@@ -34,8 +34,10 @@ export const conflictPart = {
         this._cflAsked = true;
         if (this._storeMode === 'shared') this._ha.quiet(this._sync.asideRead().then(() => this._asideHeard()), 'until it is read, what is meant shows like any other', null);
       }
-      return conflictMeant(c, this._sync.aside);
+      return conflictMeant(c, this._sync.aside, this._cflId());
     },
+    // (0.39.0b4) what the registry knows an entity by, for the mark of what was said (lib/conflict.js)
+    _cflId() { return (e) => (this._entMap.get(e) || {}).id || null; },
     _cflMeantText(r) { return (r.at ? T('cfl_meant_since', { d: new Date(r.at).toLocaleDateString(this._hass.language || undefined, { dateStyle: 'medium' }) }) : T('cfl_meant_w')) + (r.note ? `: ${r.note}` : ''); },
     // something set aside, or brought back: everything that lists such things
     _asideHeard() {
@@ -58,7 +60,7 @@ export const conflictPart = {
     _cflRes(c) { return this._cflGot.get(conflictKey(c) + conflictSig(c) + (this._cfgGen || 0)) || null; },
     async _cflSay(c, on, note = '') {
       const nm = this._nameOf(c.entity);
-      try { await this._sync.asidePut(conflictKey(c), on ? { level: 'meant', sig: conflictSig(c), note } : null); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
+      try { await this._sync.asidePut(conflictKey(c), on ? { level: 'meant', sig: conflictSig(c, this._cflId()), note } : null); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
       this._asideHeard();
       this._toast(on ? T('cfl_meant_done', { name: nm }) : T('cfl_back_done', { name: nm }), [{ text: T('undo'), fn: () => { this._ha.quiet(this._cflSay(c, !on, note), 'it says so if it can\'t', null); } }]);
     },

@@ -3,6 +3,7 @@
 const { test } = require('./fixtures');
 const { fbq, until, suite, openFn } = require('./helpers');
 const { imported, el, addPiece, toastSaid } = require('./common');
+const L = require('../lib/board-lib');
 const { check, done } = suite('board-rules');
 const LAMP = 'light.bed_light', MOTION = 'binary_sensor.fb_hall', AWAY = 'input_boolean.fb_away', EV = 'automation.fb_evening', NI = 'automation.fb_night', T0 = Date.parse('2026-01-12T17:00:00Z');
 const cfg = (alias, svc, conditions = [], first = []) => ({ alias, description: '', mode: 'single', triggers: [{ trigger: 'state', entity_id: MOTION, to: 'on' }], conditions, actions: [...first, { action: 'light.' + svc, target: { entity_id: LAMP } }] });
@@ -105,6 +106,51 @@ test('0.39.0 Rules: a rule that didn\'t come up is said so, and a check of nothi
   check('0.39.0 ... with a check in which it does, it says in how many', !!cover2 && cover2[0] === 'Came up in 1 of the 4 saved checks.' && cover2[1] === false, cover2);
   const sum = await el(page, (b, l) => { const r = b._checkResOf(l); return [...r].map(([id, x]) => [id, x.ok, !!x.unsure]); }, lid);
   check('0.39.0 ... and what is counted as passing leaves out the one nothing came up in', JSON.stringify(sum.sort()) === JSON.stringify([['away', true, false], ['ends', true, false], ['moved', true, false], ['still', false, true]]), sum);
+  done();
+});
+
+// 0.39.0b4 a check that ends while an automation is still running (a second into a three-second delay): how that run ends
+// isn't known, so what is expected of the run can't be told, and what the check does say is said to be of the time before
+test('0.39.0 A check that ends with a run not over: not told what the run comes to, and said beside what it does tell', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake);
+  const base = { at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, answers: [] };
+  const cut = [{ op: 'set', id: AWAY, state: 'on' }, { op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 1000 }];
+  const mid = Object.assign({ id: 'mid', name: 'A second in', steps: cut, expect: [{ k: 'state', id: LAMP, state: 'on' }] }, base);
+  const ranq = Object.assign({ id: 'ranq', name: 'Runs to the end', steps: cut, expect: [{ k: 'ran', id: NI }] }, base);
+  const notq = Object.assign({ id: 'notq', name: 'Does not run', steps: cut, expect: [{ k: 'notran', id: NI }] }, base);
+  const whole = Object.assign({ id: 'whole', name: 'Four seconds in', steps: cut.slice(0, 2).concat([{ op: 'advance', ms: 4000 }]), expect: [{ k: 'ran', id: NI }, { k: 'state', id: LAMP, state: 'off' }] }, base);
+  // off within 2 s of motion: so already at the first, 3 s at the second (late), 1 s at the third
+  const set = (id, state) => ({ op: 'set', id, state }), wait = (ms) => ({ op: 'advance', ms });
+  const late = Object.assign({ id: 'late', name: 'Off soon after', steps: [set(AWAY, 'on'), set(MOTION, 'on'), wait(5000), set(MOTION, 'off'), set(LAMP, 'on'), wait(1000), set(MOTION, 'on'), wait(1000), set(MOTION, 'off'), wait(1000), set(MOTION, 'on'), wait(3000)],
+    expect: [{ k: 'within', id: LAMP, is: 'off', other: MOTION, otherIs: 'on', secs: 2 }] }, base);
+  await el(page, (b, [l, cs]) => { b._setChecks(l, cs); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [mid, ranq, notq, whole, late]]);
+  await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.ckr.ck-ok, .ckr.ck-unsure, .ckr.ck-bad').length === 5 ? true : null)), 15000).catch(() => null);
+  const rows = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, { how: [...r.classList].find((c) => /^ck-/.test(c)) || '', says: r.querySelector('.ckhow').textContent.replace(/\s+/g, ' ').trim(), go: [...r.querySelectorAll('.ckgo')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join('|') }])));
+  const r = (n) => rows[n] || { how: '', says: '', go: '' };
+  check('0.39.0b4 to run to the end, with its run not over as the check ends: it couldn\'t be told, and it says the run was still going', r('Runs to the end').how === 'ck-unsure' && /Couldn.t be told: Night light off was still running when it ended/.test(r('Runs to the end').says), r('Runs to the end'));
+  check('0.39.0b4 ... not to run, the same: no pass on a run that has begun', r('Does not run').how === 'ck-unsure' && /Night light off was still running when it ended/.test(r('Does not run').says), r('Does not run'));
+  check('0.39.0b4 what something is as the check ends still passes, with the run that wasn\'t over said beside it', r('A second in').how === 'ck-ok' && /^Still running when it ended: Night light off\. What comes after isn.t in this check\.$/.test(r('A second in').go), r('A second in'));
+  check('0.39.0b4 ... one that lets the run end says none of that', r('Four seconds in').how === 'ck-ok' && r('Four seconds in').go === '' && r('Runs to the end').go === '', [r('Four seconds in'), r('Runs to the end').go]);
+  check('0.39.0b4 a deadline missed once of three: the one it missed with how long it took, and each time it was met with its own', r('Off soon after').how === 'ck-bad' && /and it took 3 s \(1 of the 3 times it was due\); at .+ it was so already; from .+ it took 1 s\)?$/.test(r('Off soon after').says), r('Off soon after'));
+  // saved from the sandbox with the run still going: nothing is proposed of that run, and it is said why
+  await el(page, (b) => b._checkPlay('mid', 0));
+  await el(page, (b) => b._checkSaveDlg());
+  const dlg = await el(page, (b) => ({ sug: [...b._$.modal.querySelectorAll('label.chk')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), note: (b._$.modal.querySelector('.ckgoing') || { textContent: '' }).textContent.trim() }));
+  check('0.39.0b4 saved with a run still going: nothing is proposed of that run, not even that it doesn\'t run, and why is said', dlg.sug.length > 0 && !dlg.sug.some((t) => /Night light off/.test(t)) && dlg.sug.some((t) => /Evening light runs to the end/.test(t)) && /^Still running: Night light off\. Step on until it is over/.test(dlg.note), dlg);
+  await fbq(page, '.modal .dft [data-act="modal-cancel"]').click();
+  // a check shared from a newer board, with a part of a rule this one doesn't know: said, and not added half read
+  await el(page, (b) => { b._closeDrawer(); b._openChecks(); b._checkImportDlg(); });
+  const newer = { functions_board_check: 1, name: 'From a newer board', at: T0, start: base.start, items: [EV], answers: [], steps: cut, expect: [{ k: 'state', id: LAMP, state: 'on' }, { k: 'atmost', id: LAMP, is: 'on', secs: 60, unless: AWAY }] };
+  await fbq(page, '.modal textarea.ckjson').fill(JSON.stringify(newer));
+  await fbq(page, '.modal [data-act="chk-import-go"]').click();
+  const said = await until(() => el(page, (b) => { const d = b._$.modal.querySelector('.dval'); return d && d.textContent ? d.textContent : null; }), 5000).catch(() => null);
+  const n = await el(page, (b, l) => b._checksOf(l).length, lid);
+  check('0.39.0b4 a shared check with a part this board doesn\'t know isn\'t added half read: it says it is from a newer board', /made on a newer one/.test(said || '') && n === 5, { said, n });
+  delete newer.expect[1].unless;
+  await fbq(page, '.modal textarea.ckjson').fill(JSON.stringify(newer));
+  await fbq(page, '.modal [data-act="chk-import-go"]').click();
+  const n2 = await until(() => el(page, (b, l) => (b._checksOf(l).length === 6 ? 6 : null), lid), 5000).catch(() => null);
+  check('0.39.0b4 ... without that part it is one this board knows, and is added', n2 === 6, n2);
   done();
 });
 
@@ -370,6 +416,9 @@ test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, a
 test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, and every board going by it', async ({ browser, fake }) => {
   const { ctx, page, lid } = await ready(browser, fake);
   const now = Math.floor(Date.now() / 1000), by = (k, source = 'state of ' + MOTION) => ({ context_event_type: 'automation_triggered', context_entity_id: k, context_name: 'x', context_source: source });
+  // (the motion sensor is one the registry knows, as most are)
+  fake.entities.set(MOTION, { entity_id: MOTION, unique_id: 'fb-hall', platform: 'demo', name: null, original_name: 'Hall motion', labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'reg0fbhall' });
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
   await el(page, (b) => b._openProblems());
   const row = '.drawer .prow[data-key^="p-x_conflict"]';
   await fbq(page, row).waitFor();
@@ -413,6 +462,9 @@ test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, an
   await toastSaid(page, /marked as intended/);
   const key = `conflict|${LAMP}|${EV}|${NI}`, kept = (fake.aside || {})[key];
   check('0.39.0 said to be meant: kept for the home, with why', !!kept && kept.level === 'meant' && kept.note === 'the night one wins <b>' && !!kept.sig, fake.aside);
+  // (0.39.0b4) ... of what they start from as the registry knows it, so that thing called something else is no other question
+  const conf = await el(page, (b) => JSON.parse(JSON.stringify(b._cfl.c))), regId = (e) => (fake.entities.get(e) || {}).id || null;
+  check('0.39.0b4 ... said of what they start from by what the registry knows it as, not by what it is called', !!regId(MOTION) && !!kept && kept.sig === L.conflictSig(conf, regId) && kept.sig !== L.conflictSig(conf), { sig: kept && kept.sig, reg: regId(MOTION), conf });
   await until(() => el(page, (b) => (b._$.modal.querySelector('[data-act="cfl-back"]') ? true : null)), 5000).catch(() => null);
   const dlg = (await saw(page, 'modal', '.fbsec[data-key="meant"]'))[0];
   await fbq(page, '.modal .dft [data-act="modal-cancel"]').click();

@@ -12,10 +12,15 @@ export const CONF_NEAR = 60000;
 export const conflictKey = (c) => ['conflict', c.entity, c.a.who, c.b.who].join('|');
 // what a word about it is about: what each does to it, and what they both start from: every such thing (0.39.0b3: a pair
 // can share more than one, and a word said of one isn't said of another that comes later). Another of either is another question
-const causeSig = (c) => (c.causes && c.causes.length > 1 ? [c.causes.map((x) => [x.key, (x.to || []).slice().sort()]).sort((p, q) => (p[0] < q[0] ? -1 : 1))] : [c.cause, (c.to || []).slice().sort()]);
-export const conflictSig = (c) => tplSig(JSON.stringify([...causeSig(c), c.a.svc, c.a.value == null ? null : c.a.value, c.b.svc, c.b.value == null ? null : c.b.value]));
+// (0.39.0b4) idOf(entity) → what Home Assistant's registry knows it by, whatever it is called (none: its entity ID). A cause
+// is told by that, so the word said of it holds when the thing they start from is renamed; its key follows a rename of the
+// other three by itself (setaside.py)
+const causeSig = (c, idOf) => (c.causes && c.causes.length > 1 ? [c.causes.map((x) => [idOf(x.key), (x.to || []).slice().sort()]).sort((p, q) => (p[0] < q[0] ? -1 : 1))] : [idOf(c.cause), (c.to || []).slice().sort()]);
+const asIs = (k) => k;
+export const conflictSig = (c, idOf) => { const of = idOf || asIs; return tplSig(JSON.stringify([...causeSig(c, (k) => of(k) || k), c.a.svc, c.a.value == null ? null : c.a.value, c.b.svc, c.b.value == null ? null : c.b.value])); };
 // aside: { key: { level, sig, at, note } } → what was said of this conflict as it is now, or null
-export const conflictMeant = (c, aside) => { const r = (aside || {})[conflictKey(c)]; return r && r.level === 'meant' && r.sig === conflictSig(c) ? r : null; };
+// (one said before 0.39.0b4 was said of its causes by their entity IDs: it holds as long as those are what they were)
+export const conflictMeant = (c, aside, idOf) => { const r = (aside || {})[conflictKey(c)]; return r && r.level === 'meant' && (r.sig === conflictSig(c, idOf) || r.sig === conflictSig(c)) ? r : null; };
 
 // ---- what set a run off, against what the two share (0.39.0b3)
 // A conflict is the two pulling it two ways **from what they share**: each of the two commands comes of a run that one of

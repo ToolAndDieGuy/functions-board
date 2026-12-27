@@ -202,3 +202,29 @@ no other listed scenario runs. A suggestion has `rules-edit-from` (its rule as J
 opens the rules' editor with it as the last rule. It counts as added when the function has the same rule but for its time
 (`ruleSame`), so one changed and saved says Added.
 
+**A run not over when a check ends** (0.39.0b4, from an outside read of 0.39.0b2: "an unfinished run cannot establish a
+definitive zero"). `playCheck` asks `sbxGoing(eng)` once, as the run ends. `ran`, `stopped` and `notran` all hang on how a
+run ends, so with a run of theirs going and none finished they give `{ ok: false, got: '…running', unsure: [{ id, short,
+going }] }` (`notYet`): `runCheck` says `chk_going` by name. `notran` used to pass and `ran` to fail with "got none".
+What something *is* at the end (`state`, `attr`) and what a rule counts stay judged on the time the check covers: a check
+of "still open four minutes in" is a fair one. The result carries `going` ([{ key, t }]); the page keeps the keys
+(`_runChecks`) and says them under a check that passed or failed (`.ckgo`, `chk_going_note`). `_checkSuggest` proposes
+nothing of a run that isn't over, and the save dialog says which (`.ckgoing`). One meaning of "ran" for each kind, said in
+its words: *runs to the end* is a run finished; **How many times** counts runs begun (and says how many weren't over).
+
+**The parts of a stored check** (0.39.0b4). 0.39.0b3 gave a rule `attr`, and b1 and b2 read such a rule as one about the
+state: a cleaner that keeps the parts it knows and drops the rest reads a newer board's check as something else. So what
+is **stored or comes from elsewhere** is held to the parts this board knows: `cleanCheck(c, { stored: true })`
+(`boardsync.js` for the store, `clean.js` for a layout's old checks, the import) leaves out a step or an expectation with
+a part outside `STEP_PARTS`, `EXP_PARTS` or `ruleParts(x)` and marks the check `unknown`, exactly as for a kind it doesn't
+know: `lostPart` then keeps the stored row, `laterOf` counts such an expectation as a newer board's, and `withLater` puts
+it back when the check is edited here. What this board makes itself is cleaned to those parts, not held to them (a draft
+carries what its kind has no use for). **Adding a part** to a step or an expectation: add it to the table (`RULE_KINDS`
+for a rule) and to the check `stored: every step and expectation this board keeps reads back the same` in
+`tests/rules.test.js`, which fails when a part this board writes is one it doesn't know. An older board from this version
+on then keeps it and doesn't judge it. A new part of the check itself (beside `steps` and `expect`) is not covered: older
+boards drop it, so it must be one they can do without.
+
+**A conflict's mark and names** (0.39.0b4): `conflictSig(c, idOf)` tells what the two start from by the registry's id
+(`_cflId`: `_entMap.get(e).id`, the entity ID where the registry has none), so a rename of it is no other question; the
+key's three entities follow a rename in `setaside.py`. `conflictMeant` also takes a mark signed by entity IDs (b1 to b3).

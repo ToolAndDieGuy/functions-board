@@ -57,7 +57,7 @@ export function cleanLayout(L) {
       .map((d) => Object.assign({ k: d.k, at: num(d.at, 0) }, d.gone ? { gone: num(d.gone, 0) } : {}, d.ever ? { ever: true } : {}));
   }
   // saved sandbox checks (0.9.0)
-  if (src.checks != null) out.checks = (Array.isArray(src.checks) ? src.checks : []).slice(0, 50).map(cleanCheck).filter(Boolean);
+  if (src.checks != null) out.checks = (Array.isArray(src.checks) ? src.checks : []).slice(0, 50).map((x) => cleanCheck(x, { stored: true })).filter(Boolean);
   // test buttons and monitor boxes (Phase 9): only what they can be
   if (src.tools != null) {
     out.tools = [];

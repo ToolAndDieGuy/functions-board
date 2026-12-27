@@ -66,7 +66,8 @@ its conditions stopped), or a message sent. It can be exactly, at most or at lea
   the step that sets the rule off. A rule comes up each time the other thing becomes so (In time), each time it is so (Not for
   too long), and each time the *while* holds (Never together, Left alone).
 - One that held says how often it came up: *Came up 2 times, and held each time*. One that was broken says how many of the
-  times it was due it missed.
+  times it was due it missed. **In time** also says each time it was met, with how long that took: *due from 12:00:06, and it
+  took 3 s (1 of the 3 times it was due); at 12:00:00 it was so already; from 12:00:08 it took 1 s*.
 - A function's own rule says **in how many of its saved checks it came up**. *Didn't come up in any of the 4 saved checks*
   means nothing here tests it yet.
 - **How many times** counts runs that began: a run that is still going when the check ends is one that ran (it is said that it

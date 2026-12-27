@@ -796,18 +796,24 @@ Related, not in this function. Select it to add it."
             li | Set Garage Door to open
         section.fbsec
           h4 | What should come of it
-          label.chk | Garage open timer ends active
+          label.chk
             input checked name="ckx" type="checkbox" value="0" ·value="0" ·checked=true
-          label.chk | Garage: start open timer runs to the end
+            span | Garage open timer ends active
+          label.chk
             input checked name="ckx" type="checkbox" value="1" ·value="1" ·checked=true
-          label.chk | Garage: restart timer when reopened runs to the end
+            span | Garage: start open timer runs to the end
+          label.chk
             input checked name="ckx" type="checkbox" value="2" ·value="2" ·checked=true
-          label.chk | Close garage doesn't run
+            span | Garage: restart timer when reopened runs to the end
+          label.chk
             input name="ckx" type="checkbox" value="3" ·value="3" ·checked=false
-          label.chk | Garage: left open doesn't run
+            span | Close garage doesn't run
+          label.chk
             input name="ckx" type="checkbox" value="4" ·value="4" ·checked=false
-          label.chk | Garage: closed, stop timer doesn't run
+            span | Garage: left open doesn't run
+          label.chk
             input name="ckx" type="checkbox" value="5" ·value="5" ·checked=false
+            span | Garage: closed, stop timer doesn't run
         div.dval role="status"
       footer.dft
         div.dftr

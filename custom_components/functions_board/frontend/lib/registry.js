@@ -491,7 +491,7 @@ export const USES = {
     list: ['_fnName'],
     model: ['_fetchConfig'],
     outline: ['_olFit', '_olOn'],
-    problems: ['_checkResOf', '_chkStepText', '_openProblems', '_probTitle', '_runChecks'],
+    problems: ['_checkName', '_checkResOf', '_chkStepText', '_openProblems', '_probTitle', '_runChecks'],
     rules: ['_checkRules', '_fnRules', '_ruleCover', '_ruleRests'],
     sandbox: ['_sbxOn'],
     tools: ['_openImpact'],

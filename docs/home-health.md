@@ -95,7 +95,8 @@ this list and out of the function's problems, on every board. It is kept under *
 isn't meant** brings it back.
 
 What you say is about what the two do now. If either is changed in what it does to that device, or in what they both start
-from, the conflict is listed again.
+from, the conflict is listed again. Renaming any of them changes nothing: the device, the two automations and what they
+start from are each known by what Home Assistant's registry knows them as, whatever they are called.
 
 ## What can't work as written
 

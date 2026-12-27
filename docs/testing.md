@@ -62,8 +62,17 @@ where it went differently.
   anything else the run read (the sun a sun condition looks at), so this is mostly an older check's;
 - it has a step or an expectation this board doesn't know (made by a newer board, or damaged; it is stored as it
   was, whatever this board saves): that part is left out,
-  so it isn't the whole check;
+  so it isn't the whole check. The same goes for one of a kind this board knows with a part it doesn't (a newer board
+  gave a rule one more thing to say): it is never read as if that part weren't there;
+- it expects something of a run that wasn't over when the check ended (see below);
 - a value it acts on or expects (a state, an MQTT topic or payload, an answer) was too long to keep and was cut.
+
+**A check that ends while something is still running.** An automation a second into a three-second delay has begun, and
+how its run ends isn't known yet. So *runs to the end*, *is stopped by its conditions* and *doesn't run* can't be told
+of it: the check says the automation was still running, and to let the check run on for longer (add a **Clock** step
+past the delay). What a thing *is* as the check ends is still told: "the door is still open four minutes in" is a fair
+thing to check. Under such a check a line says *Still running when it ended*, with which, so a pass is read as what it
+is: a pass up to that moment. Saving a run with something still running proposes nothing about that run, and says so.
 
 The problem says which. A check replays the states it captured, attributes included, as they were then: an attribute an
 entity has today doesn't creep into an old check.

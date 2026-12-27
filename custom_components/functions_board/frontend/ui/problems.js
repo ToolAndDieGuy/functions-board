@@ -136,7 +136,9 @@ export const problemsPart = {
       const runs = new Map();
       eng.log.filter((e) => e.kind === 'run').forEach((e) => { const r = runs.get(e.key) || []; r.push(e.outcome); runs.set(e.key, r); });
       runs.forEach((r, k) => { if (r.includes('finished')) out.push({ x: { k: 'ran', id: k }, on: true }); else if (r.includes('stopped')) out.push({ x: { k: 'stopped', id: k }, on: true }); });
-      [...this._model.nodes.values()].filter((n) => n.kind === 'member' && /^(automation|script)$/.test(n.domain) && !runs.has(n.key)).forEach((n) => out.push({ x: { k: 'notran', id: n.key }, on: false }));
+      // (0.39.0b4) one whose run isn't over has nothing to expect of it yet: not that it ran to the end, and not that it doesn't run
+      const going = new Set(sbxGoing(eng).map((x) => x.key));
+      [...this._model.nodes.values()].filter((n) => n.kind === 'member' && /^(automation|script)$/.test(n.domain) && !runs.has(n.key) && !going.has(n.key)).forEach((n) => out.push({ x: { k: 'notran', id: n.key }, on: false }));
       // (0.39.0) the function's rules, to be held to here too: one this run breaks, ticked (it is why it is worth keeping)
       const fnHas = new Set(this._fnRules(g.label).map((x) => canon(x)));
       this._checkRules(g.label).filter((x) => !fnHas.has(canon(x))).forEach((x) => { const r = runRule(x, seekLanes(eng, g.rec.at), eng.now, eng.log, sbxGoing(eng)); out.push({ x, on: !r.ok && !r.unsure.length }); });
@@ -160,7 +162,7 @@ export const problemsPart = {
     _checkSaveDlg() {
       const g = this._sbx;
       if (!g || !g.rec || !g.rec.steps.length || this._ver) return;
-      const sug = this._checkSuggest(), m = this._$.modal;
+      const sug = this._checkSuggest(), m = this._$.modal, going = [...new Set(sbxGoing(g.eng).map((x) => x.key))];
       this._chkDraft = { sug };
       m.hidden = false;
       m.innerHTML = dialog({ help: 'testing#saved-checks',
@@ -168,7 +170,8 @@ export const problemsPart = {
         body: ''
           + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(unhtml(this._chkStepText(g.rec.steps[0])))}">` })
           + section({ title: T('chk_steps_h'), body: `<ol class="cksteps">${g.rec.steps.map((x) => `<li>${this._chkStepText(x)}</li>`).join('')}</ol>` })
-          + section({ title: T('chk_expect_h'), body: sug.length ? sug.map((s, i) => `<label class="chk"><input type="checkbox" name="ckx" value="${i}"${s.on ? ' checked' : ''}>${this._expText(s.x)}</label>`).join('') : `<p class="muted">${T('chk_expect_none')}</p>` })
+          + section({ title: T('chk_expect_h'), body: sug.length ? sug.map((s, i) => `<label class="chk"><input type="checkbox" name="ckx" value="${i}"${s.on ? ' checked' : ''}><span>${this._expText(s.x)}</span></label>`).join('') : `<p class="muted">${T('chk_expect_none')}</p>` })
+          + (going.length ? `<p class="muted ckgoing">${esc(T('chk_save_going', { what: going.map((k) => this._checkName(k)).join(', ') }))}</p>` : '')
           + '<div class="dval" role="status"></div>',
         foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-save-go', text: T('chk_save_b') } }),
       });
@@ -499,8 +502,10 @@ export const problemsPart = {
       let o;
       try { o = JSON.parse(t.value); } catch (e) { say(T('chk_import_bad')); return; }
       if (!o || typeof o !== 'object' || o.functions_board_check !== 1) { say(T('chk_import_bad')); return; }
-      const c = cleanCheck(Object.assign({}, o, { id: uid() }));
+      // (held to what this board knows: a part of it from a newer board is said, not dropped)
+      const c = cleanCheck(Object.assign({}, o, { id: uid() }), { stored: true });
       if (!c) { say(T('chk_cant')); return; }
+      if (c.cut && c.cut.includes('unknown')) { say(T('chk_import_newer')); return; }
       if (c.cut) { say(T('chk_too_big', { what: c.cut.join(', ') })); return; }
       const label = this._data.ui.current;
       this._setChecks(label, this._checksOf(label).concat([c]));
@@ -526,7 +531,7 @@ export const problemsPart = {
         const c = list[idx];
         try {
           const held = this._checkHeld(label, c), r = await runCheck(held, await run.of(run.items[idx]));
-          rec.res.set(c.id, { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect });
+          rec.res.set(c.id, { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, going: [...new Set((r.going || []).map((x) => x.key))] });
         }
         catch (e) { rec.res.set(c.id, { ok: false, unsure: errText(e), res: [] }); }
       }

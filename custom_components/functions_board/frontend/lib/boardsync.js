@@ -7,7 +7,7 @@
 // Where it's kept: with the integration (shared by every administrator: functions_board/*), else in this person's
 // own frontend data (frontend/set_user_data). This is the integration's data, not Home Assistant's configuration:
 // the write gateway is for that.
-import { CHECK_EXP, cleanCheck } from './sandbox/checks.js';
+import { cleanCheck, expKnown } from './sandbox/checks.js';
 import { cleanLayout } from './clean.js';
 import { cleanHomeView } from './home.js';
 
@@ -35,10 +35,11 @@ export function mergeChecks(base, mine, now) {
   const order = now.map((c) => c.id).filter((id) => out.has(id)).concat([...m.keys()].filter((id) => out.has(id) && !n.has(id)));
   return { list: order.map((id) => out.get(id)), ids: [...ids].sort(), back: back.sort() };
 }
-// what a newer board expects of a check, of kinds this one doesn't know; whether that is all it can't read of it; and the check
+const STORED = { stored: true };
+// what a newer board expects of a check, of kinds this one doesn't know (0.39.0b4: or of a kind it knows, with a part it doesn't); whether that is all it can't read of it; and the check
 // as edited here with them put back, whole again
-const laterOf = (raw) => (Array.isArray(raw && raw.expect) ? raw.expect : []).filter((x) => x && typeof x === 'object' && typeof x.k === 'string' && !CHECK_EXP.has(x.k));
-const laterOnly = (raw) => { const late = laterOf(raw), c = late.length ? cleanCheck(Object.assign({}, raw, { expect: raw.expect.filter((x) => !late.includes(x)) })) : null; return !!c && !c.cut; };
+const laterOf = (raw) => (Array.isArray(raw && raw.expect) ? raw.expect : []).filter((x) => x && typeof x === 'object' && typeof x.k === 'string' && !expKnown(x));
+const laterOnly = (raw) => { const late = laterOf(raw), c = late.length ? cleanCheck(Object.assign({}, raw, { expect: raw.expect.filter((x) => !late.includes(x)) }), STORED) : null; return !!c && !c.cut; };
 const withLater = (c, raw) => {
   const late = laterOf(raw);
   if (!late.length) return c;
@@ -46,7 +47,7 @@ const withLater = (c, raw) => {
   if (laterOnly(raw) && out.cut) { out.cut = out.cut.filter((x) => x !== 'unknown'); if (!out.cut.length) delete out.cut; }
   return out;
 };
-const checksOf = (raw) => (Array.isArray(raw) ? raw : []).slice(0, 50).map(cleanCheck).filter(Boolean);
+const checksOf = (raw) => (Array.isArray(raw) ? raw : []).slice(0, 50).map((x) => cleanCheck(x, STORED)).filter(Boolean);
 // (rc21) a stored check this board can't read whole: none of it (a step from a newer board only, a malformed row), or
 // with a step or an expectation left out that the stored one doesn't itself say is left out
 const lostPart = (raw, c) => !c || (c.cut || []).includes('unknown') && !(Array.isArray(raw.cut) && raw.cut.includes('unknown'));
@@ -83,7 +84,7 @@ export class BoardSync {
   _checksIn(label, raw) {
     const rows = (Array.isArray(raw) ? raw : []).slice(0, 50), keep = [], list = [];
     rows.forEach((x) => {
-      const c = cleanCheck(x);
+      const c = cleanCheck(x, STORED);
       if (c) list.push(c);
       if (x && typeof x === 'object' && lostPart(x, c)) keep.push({ id: c ? c.id : null, raw: x, clean: c ? JSON.stringify(c) : null });
     });

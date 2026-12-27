@@ -57,7 +57,9 @@ export const rulesPart = {
     _ruleBroke(x, r, one) {
       const t = this._cmpWhen(r.at, one), d = this._cmpFor(r.to - r.at);
       // (asked more than once: how many of those it missed, the first being the one said)
-      if (x.k === 'within') return (r.never ? T('rb_never', { t }) : T('rb_late', { t, d })) + (r.asked > 1 ? ' ' + P('rb_of', r.n, { of: r.asked }) : '');
+      // (0.39.0b4) ... and the times it was met, each with how long it took (the first three)
+      const met = (r.each || []).filter((e) => e.ok).slice(0, 3).map((e) => (e.to > e.at ? T('rb_met', { t: this._cmpWhen(e.at, one), d: this._cmpFor(e.to - e.at) }) : T('rb_met_0', { t: this._cmpWhen(e.at, one) })));
+      if (x.k === 'within') return (r.never ? T('rb_never', { t }) : T('rb_late', { t, d })) + (r.asked > 1 ? ' ' + P('rb_of', r.n, { of: r.asked }) : '') + met.map((w) => '; ' + w).join('');
       if (x.k === 'hold') return T('rb_changed', { state: this._subjVal(x.id, x.attr, r.became), t });
       if (x.k === 'times') return (!r.count ? T('rb_none') : r.few ? P('rb_times', r.count) : P('rb_times_at', r.count, { t })) + this._ruleRuns(r, true);
       return T('cmp_from', { t, d });

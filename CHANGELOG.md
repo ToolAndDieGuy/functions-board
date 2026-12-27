@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A check that ends while an automation is still running no longer says what that run came to.** A check cut a second
+  into a three-second delay passed "doesn't run" (the run had begun) and failed "runs to the end" with "got none" (it
+  was running). How such a run ends isn't known yet, so all three (runs to the end, is stopped by its conditions,
+  doesn't run) now say they couldn't be told, name the automation, and say to let the check run on for longer. What a
+  thing *is* as the check ends still passes or fails as before (a check of "the door is still open four minutes in" is a
+  fair check), with a line under it: *Still running when it ended: … What comes after isn't in this check.*
+- **Saving a run as a check proposed "doesn't run" for an automation that was running.** Nothing is proposed of a run that
+  isn't over, and the dialog says which is still running and to step on until it is over.
+- **A conflict you said was meant was asked again when the thing both automations start from was renamed.** What you say
+  is now kept by what Home Assistant's registry knows that thing as, whatever it is called. (One said in an earlier
+  pre-release holds as before, until such a rename.)
+- **A saved check with a part this version doesn't know is no longer read as if that part weren't there.** 0.39.0b3 gave a
+  rule its attribute, and an earlier pre-release read such a rule as one about the state. From this version on, a step
+  or an expectation of a known kind with a part the board doesn't know is treated like one of a kind it doesn't know:
+  left out, the check says it isn't whole here, and it is stored as it was whatever this board saves. A check shared
+  from a newer board says so when you add it, instead of being added half read.
+- **A rule offered while saving a run was spread across the dialog**, a word to a column. It is one line again.
+
+### Changed
+
+- **A deadline that was missed says each time it was met too**, with how long that took: *due from 12:00:06, and it took
+  3 s (1 of the 3 times it was due); at 12:00:00 it was so already; from 12:00:08 it took 1 s*.
+
 ## 0.39.0b3 (2026-12-26)
 
 ### Added

@@ -39,6 +39,8 @@ export const RULE_KINDS = {
 export const FN_RULES_ID = 'fn-rules';
 export const fnRulesRecord = (rules, at) => ({ id: FN_RULES_ID, name: 'Rules', at: at || 0, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: rules });
 export const isRule = (x) => !!(x && Object.prototype.hasOwnProperty.call(RULE_KINDS, x.k));
+// the parts a rule of its kind holds as it is kept (what cleanRule gives, and no others)
+export const ruleParts = (x) => (isRule(x) ? [...RULE_KINDS[x.k].parts, 'attr', ...(RULE_KINDS[x.k].parts.includes('other') ? ['otherAttr'] : [])] : []);
 // what a `times` rule counts, by what it is about
 export const ruleCounts = (id) => (/^(automation|script)\./.test(id) ? 'run' : /^notify\./.test(id) ? 'sent' : 'state');
 // the entities whose states a rule goes by (a run or a message has none)

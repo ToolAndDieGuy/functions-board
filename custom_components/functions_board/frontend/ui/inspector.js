@@ -138,10 +138,12 @@ export const inspectorPart = {
         // (0.39.0b3) ... with what its answer rests on in the last run: it didn't come up, how often it did, what was counted
         const rests = (x, i) => { const rr = r && r.res && canon((r.exp || c.expect)[i]) === canon(x) ? r.res[i] : null, w = rr ? this._ruleRests(x, rr) : ''; return w ? ` <span class="ckrest${rr.idle ? ' idle' : ''}">${esc(w)}</span>` : ''; };
         const rules = c.expect.map((x, i) => (isRule(x) ? `<span class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}${rests(x, i)}</span></span>` : '')).join('');
+        // (0.39.0b4) a run that wasn't over as the check ended: what the check says is of the time before that
+        const going = r && how !== 'unsure' && r.going && r.going.length ? `<span class="ckrule ckgo"><ha-icon icon="mdi:timer-sand" aria-hidden="true"></ha-icon><span>${esc(T('chk_going_note', { what: r.going.map((k) => this._checkName(k)).join(', ') }))}</span></span>` : '';
         return row({
           key: 'ck-' + c.id, cls: `ckr ck-${how}`, lead: `<ha-icon icon="${ICON[how]}" aria-hidden="true"></ha-icon>`,
           title: `<span class="ckn">${esc(c.name)}</span>`,
-          sub: `<span class="ckhow">${esc(WORD[how])}${why ? `: ${why}` : ''}</span><span class="cksteps1">${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}</span>` + rules,
+          sub: `<span class="ckhow">${esc(WORD[how])}${why ? `: ${why}` : ''}</span><span class="cksteps1">${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}</span>` + going + rules,
           actions: [btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-circle-outline', text: T('run_2'), data: { id: c.id }, title: T('chk_run_t'), label: T('chk_run_a', { name: c.name }) }),
             btn({ kind: 'text', act: 'chk-replay', icon: 'mdi:movie-open-play-outline', text: T('replay'), data: { id: c.id }, title: T('chk_replay_t'), label: T('chk_replay_a', { name: c.name }) })],
           more: btn({ kind: 'icon', act: 'chk-more', icon: 'mdi:dots-vertical', data: { id: c.id }, label: T('chk_more_a', { name: c.name }) }),

@@ -18600,7 +18600,7 @@
  {
   "name": "conflict: meant stays meant whatever it becomes",
   "file": "custom_components/functions_board/frontend/lib/conflict.js",
-  "find": "r.level === 'meant' && r.sig === conflictSig(c) ? r",
+  "find": "r.level === 'meant' && (r.sig === conflictSig(c, idOf) || r.sig === conflictSig(c)) ? r",
   "replace": "r.level === 'meant' ? r",
   "suite": "rules",
   "expect": "conflict: meant holds for these two"
@@ -20586,8 +20586,8 @@
  {
   "name": "conflict: a word said of one shared start covers another",
   "file": "custom_components/functions_board/frontend/lib/conflict.js",
-  "find": "const causeSig = (c) => (c.causes && c.causes.length > 1 ?",
-  "replace": "const causeSig = (c) => (false ?",
+  "find": "const causeSig = (c, idOf) => (c.causes && c.causes.length > 1 ?",
+  "replace": "const causeSig = (c, idOf) => (false ?",
   "suite": "rules",
   "expect": "it is asked again once they share another too"
  },
@@ -21396,5 +21396,206 @@
   "replace": "'attr:' + x.attr + x.state : 'run';",
   "suite": "replace",
   "expect": "while the same attribute expected two ways of what would be one entity is"
+ },
+ {
+  "name": "going: a run not over is taken as none",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "    if (still(x.id) && !r.includes('finished')) return notYet(x.id, got);\n",
+  "replace": "",
+  "suite": "rules",
+  "expect": "going: to run to the end, to be stopped or not to run"
+ },
+ {
+  "name": "going: what it got says none while it runs",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "r.concat(still(x.id) ? ['running'] : [])",
+  "replace": "r.concat([])",
+  "suite": "rules",
+  "expect": "going: ... what it got says it is running"
+ },
+ {
+  "name": "going: said as a rule's time not being up",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "may.some((x) => x.going) ? T('chk_going'",
+  "replace": "false ? T('chk_going'",
+  "suite": "rules",
+  "expect": "going: ... and why is said by its name"
+ },
+ {
+  "name": "going: one that ran to the end still waits for another",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "still(x.id) && !r.includes('finished')",
+  "replace": "still(x.id)",
+  "suite": "rules",
+  "expect": "going: one that ran to the end is settled"
+ },
+ {
+  "name": "going: the result comes without the runs not over",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "end: first.end, going: first.going }",
+  "replace": "end: first.end, going: [] }",
+  "suite": "rules",
+  "expect": "going: what something is as the check ends is that"
+ },
+ {
+  "name": "conflict: what they start from is told by what it is called",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "[idOf(c.cause), (c.to || []).slice().sort()]",
+  "replace": "[c.cause, (c.to || []).slice().sort()]",
+  "suite": "rules",
+  "expect": "conflict: said to be intended, it holds when what they start from is renamed"
+ },
+ {
+  "name": "conflict: one said before by its entity ID is asked again",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "(r.sig === conflictSig(c, idOf) || r.sig === conflictSig(c))",
+  "replace": "(r.sig === conflictSig(c, idOf))",
+  "suite": "rules",
+  "expect": "conflict: one said before 0.39.0b4"
+ },
+ {
+  "name": "conflict: several starts are told by what they are called",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "c.causes.map((x) => [idOf(x.key),",
+  "replace": "c.causes.map((x) => [x.key,",
+  "suite": "rules",
+  "expect": "conflict: ... each of several they start from"
+ },
+ {
+  "name": "stored: a step with a part not known is read without it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": " || (o.stored && !stepKnown(x))) return unknown();",
+  "replace": ") return unknown();",
+  "suite": "rules",
+  "expect": "stored: a step of any kind with a part"
+ },
+ {
+  "name": "stored: an expectation with a part not known is read without it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "(!o.stored || expKnown(x)) && ",
+  "replace": "",
+  "suite": "rules",
+  "expect": "stored: ... an expectation of any kind too"
+ },
+ {
+  "name": "stored: a rule's parts aren't looked at",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "only(x, 'k', isRule(x) ? ruleParts(x) : EXP_PARTS[x.k])",
+  "replace": "(isRule(x) || only(x, 'k', EXP_PARTS[x.k]))",
+  "suite": "rules",
+  "expect": "stored: ... an expectation of any kind too"
+ },
+ {
+  "name": "stored: what is made here is held to the parts too",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "export function cleanCheck(c, o = {}) {",
+  "replace": "export function cleanCheck(c, o = { stored: true }) {",
+  "suite": "rules",
+  "expect": "stored: ... what is made here is cleaned of it instead"
+ },
+ {
+  "name": "stored: a part this board writes isn't one it knows",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "run: ['id', 'conds', 'ti', 'vars']",
+  "replace": "run: ['id', 'conds', 'ti']",
+  "suite": "rules",
+  "expect": "stored: every step and expectation this board keeps reads back the same"
+ },
+ {
+  "name": "boardsync: stored checks are read as if made here",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "      const c = cleanCheck(x, STORED);\n",
+  "replace": "      const c = cleanCheck(x);\n",
+  "suite": "boardsync",
+  "expect": "0.39.0b4 a rule or a step with a part this board"
+ },
+ {
+  "name": "boardsync: a rule with a part not known isn't what a newer board expects",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "typeof x.k === 'string' && !expKnown(x));",
+  "replace": "typeof x.k === 'string' && !expKnown({ k: x.k }));",
+  "suite": "boardsync",
+  "expect": "0.39.0b4 ... a rule like that counts as what a newer board expects"
+ },
+ {
+  "name": "going, board: no word under a check of the run not over",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "r && how !== 'unsure' && r.going && r.going.length ?",
+  "replace": "false ?",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 what something is as the check ends still passes",
+  "only": "run not over"
+ },
+ {
+  "name": "going, board: the result is kept without the runs not over",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "going: [...new Set((r.going || []).map((x) => x.key))] });",
+  "replace": "going: [] });",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 what something is as the check ends still passes",
+  "only": "run not over"
+ },
+ {
+  "name": "going, board: doesn't run is proposed of a run still going",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "!runs.has(n.key) && !going.has(n.key))",
+  "replace": "!runs.has(n.key))",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 saved with a run still going",
+  "only": "run not over"
+ },
+ {
+  "name": "going, board: saving says nothing of the run still going",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "(going.length ? `<p class=\"muted ckgoing\">",
+  "replace": "(false ? `<p class=\"muted ckgoing\">",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 saved with a run still going",
+  "only": "run not over"
+ },
+ {
+  "name": "deadline, board: the times it was met aren't said",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "(r.each || []).filter((e) => e.ok).slice(0, 3)",
+  "replace": "[]",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 a deadline missed once of three",
+  "only": "run not over"
+ },
+ {
+  "name": "import, board: a part not known is dropped",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "const c = cleanCheck(Object.assign({}, o, { id: uid() }), { stored: true });",
+  "replace": "const c = cleanCheck(Object.assign({}, o, { id: uid() }));",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 a shared check with a part this board",
+  "only": "run not over"
+ },
+ {
+  "name": "import, board: a newer check is said to be too big",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (c.cut && c.cut.includes('unknown')) { say(T('chk_import_newer')); return; }\n",
+  "replace": "",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 a shared check with a part this board",
+  "only": "run not over"
+ },
+ {
+  "name": "conflict, board: the mark is written by what its start is called",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "sig: conflictSig(c, this._cflId()), note",
+  "replace": "sig: conflictSig(c), note",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 ... said of what they start from by what the registry knows",
+  "only": "conflict looked into"
+ },
+ {
+  "name": "conflict, board: the mark is read by what its start is called",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "conflictMeant(c, this._sync.aside, this._cflId())",
+  "replace": "conflictMeant(c, this._sync.aside)",
+  "suite": "board-rules",
+  "expect": "0.39.0 ... it leaves the list and the counts",
+  "only": "conflict looked into"
  }
 ]

@@ -28,6 +28,24 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
   check('rules: how many times is of a run, a message or a state, exactly when it doesn\'t say', keep({ k: 'times', id: 'automation.a', is: 'on', n: 2 }) === JSON.stringify({ k: 'times', id: 'automation.a', how: 'eq', n: 2 }) && keep({ k: 'times', id: PUMP, how: 'most' }) === JSON.stringify({ k: 'times', id: PUMP, is: 'on', how: 'most', n: 1 }), keep({ k: 'times', id: PUMP, how: 'most' }));
   check('rules: a kind it doesn\'t know, a missing half, less than none or no number at all isn\'t a rule', [{ k: 'never', id: PUMP }, { k: 'within', id: PUMP, is: 'on' }, { k: 'hold', id: PUMP, other: PUMP }, { k: 'atmost', id: PUMP, secs: -1 }, { k: 'times', id: PUMP, n: 'x' }, { k: 'toString', id: PUMP }].every((x) => L.cleanRule(x) === null));
 
+  // (0.39.0b4) what this board keeps of a check, read again as something stored: every part it writes is one it knows
+  {
+    const X = 'light.x', steps = [{ op: 'set', id: X, state: 'on', attrs: { brightness: 80 }, whole: true }, { op: 'event', type: 'e', data: { a: 1 } }, { op: 'mqtt', topic: 't', payload: 'p' }, { op: 'run', id: 'script.s', conds: true, ti: 0, vars: { a: 1 } },
+      { op: 'advance', ms: 500 }, { op: 'next' }, { op: 'press', key: 'k' }, { op: 'ha', event: 'start' }, { op: 'webhook', id: 'w', method: 'POST', data: { a: 1 }, query: { q: '1' } }, { op: 'tag', tag: 't', device: 'd' },
+      { op: 'calendar', id: 'calendar.c', event: 'start', summary: 's' }, { op: 'say', text: 'hi' }, { op: 'behave', id: X, how: 'slow', ms: 100 }, { op: 'zwave', dev: 'd', id: 'v', value: 1 }];
+    const expect = [{ k: 'state', id: X, state: 'on' }, { k: 'attr', id: X, attr: 'brightness', state: '80' }, { k: 'ran', id: 'automation.a' }, { k: 'stopped', id: 'automation.a' }, { k: 'notran', id: 'automation.a' },
+      { k: 'apart', id: X, attr: 'effect', is: 'a', other: AWAY, otherAttr: 'mode', otherIs: 'b', secs: 5 }, { k: 'atmost', id: X, is: 'on', secs: 60 }, { k: 'within', id: X, is: 'on', other: MOTION, otherIs: 'on', secs: 10 },
+      { k: 'times', id: 'automation.a', how: 'most', n: 2 }, { k: 'times', id: X, is: 'on', how: 'eq', n: 1 }, { k: 'hold', id: X, attr: 'effect', other: AWAY, otherIs: 'on' }];
+    const mine = L.cleanCheck({ id: 'all', name: 'all', at: T0, start: {}, items: [], answers: [], steps, expect }), back = L.cleanCheck(JSON.parse(JSON.stringify(mine)), { stored: true });
+    check('stored: every step and expectation this board keeps reads back the same as something stored', !!mine && !mine.cut && mine.steps.length === 14 && mine.expect.length === 11 && JSON.stringify(back) === JSON.stringify(mine), [mine && mine.cut, back && back.cut]);
+    const with1 = (list, i) => list.map((x, j) => (j === i ? Object.assign({}, x, { of_later: 1 }) : x));
+    const lostS = steps.map((_, i) => L.cleanCheck({ id: 'a', name: 'a', at: T0, steps: with1(mine.steps, i), expect: mine.expect }, { stored: true })), lostX = expect.map((_, i) => L.cleanCheck({ id: 'a', name: 'a', at: T0, steps: mine.steps, expect: with1(mine.expect, i) }, { stored: true }));
+    check('stored: a step of any kind with a part this board doesn\'t know is left out, and the check marked', lostS.every((c) => c.steps.length === 13 && c.cut.join() === 'unknown'), lostS.map((c) => [c.steps.length, c.cut]));
+    check('stored: ... an expectation of any kind too, a rule\'s like any other', lostX.every((c) => c.expect.length === 10 && c.cut.join() === 'unknown') && L.expKnown(mine.expect[5]) && !L.expKnown(Object.assign({ unless: AWAY }, mine.expect[6])) && !L.stepKnown({ op: 'set', id: X, state: 'on', after: 1 }), lostX.map((c) => [c.expect.length, c.cut]));
+    const here = L.cleanCheck({ id: 'a', name: 'a', at: T0, steps: with1(mine.steps, 0), expect: with1(mine.expect, 6) });
+    check('stored: ... what is made here is cleaned of it instead: a draft may carry what its kind has no use for', !here.cut && JSON.stringify(here.steps) === JSON.stringify(mine.steps) && JSON.stringify(here.expect) === JSON.stringify(mine.expect), here.cut);
+  }
+
   // ---- not for too long
   const most = { k: 'atmost', id: PUMP, is: 'on', secs: 10 };
   check('at most: exactly its time is allowed, a moment more isn\'t, from when it began; short times aren\'t added up', run(most, { [PUMP]: lane([0, 'off'], [5, 'on'], [15, 'off'], [16, 'on'], [20, 'off']) }).ok && run(most, { [PUMP]: lane([0, 'off'], [5, 'on'], [15.001, 'off']) }).at === 5000);
@@ -130,6 +148,17 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
   check('conflict: seen here is surer than made to happen, and that than only possible', L.conflictLevel({ seen: [1], hit: {} }) === 'seen' && L.conflictLevel({ seen: [], hit: {} }) === 'sandbox' && L.conflictLevel({ seen: [] }) === 'maybe' && L.conflictLevel(null) === 'maybe');
   const aside = (x) => ({ [L.conflictKey(cf)]: Object.assign({ level: 'meant', sig: L.conflictSig(cf) }, x) });
   check('conflict: meant holds for these two, this thing and this cause; another cause or another command is another question', !!L.conflictMeant(cf, aside()) && !L.conflictMeant(cf, aside({ sig: 'x' })) && !L.conflictMeant(Object.assign({}, cf, { to: ['off'] }), aside()) && !L.conflictMeant(Object.assign({}, cf, { a: { who: 'automation.evening', svc: 'toggle' } }), aside()) && !L.conflictMeant(cf, null));
+  // (0.39.0b4) what they start from is told by what the registry knows it as: called something else, it is the same question
+  {
+    const reg = { [MOTION]: 'r1', 'binary_sensor.hall': 'r1', 'binary_sensor.door': 'r2' }, idOf = (e) => reg[e] || null;
+    const said = { [L.conflictKey(cf)]: { level: 'meant', sig: L.conflictSig(cf, idOf) } }, before = { [L.conflictKey(cf)]: { level: 'meant', sig: L.conflictSig(cf) } };
+    const renamed = Object.assign({}, cf, { cause: 'binary_sensor.hall' }), other = Object.assign({}, cf, { cause: 'binary_sensor.door' }), again = Object.assign({}, cf, { cause: 'binary_sensor.motion2' });
+    check('conflict: said to be intended, it holds when what they start from is renamed', !!L.conflictMeant(cf, said, idOf) && !!L.conflictMeant(renamed, said, idOf), [L.conflictSig(cf, idOf), L.conflictSig(renamed, idOf)]);
+    check('conflict: ... another thing they start from is another question, in the registry or not', !L.conflictMeant(other, said, idOf) && !L.conflictMeant(again, said, idOf) && L.conflictSig(again, idOf) === L.conflictSig(again));
+    check('conflict: one said before 0.39.0b4, by its entity ID, holds while that is what it was', !!L.conflictMeant(cf, before, idOf) && !L.conflictMeant(renamed, before, idOf) && !L.conflictMeant(other, before, idOf));
+    const two = (k1, k2) => Object.assign({}, cf, { causes: [{ key: k1, to: ['on'] }, { key: k2, to: [] }] });
+    check('conflict: ... each of several they start from, the same way', L.conflictSig(two(MOTION, 'binary_sensor.door'), idOf) === L.conflictSig(two('binary_sensor.hall', 'binary_sensor.door'), idOf) && L.conflictSig(two(MOTION, 'binary_sensor.door'), idOf) !== L.conflictSig(two(MOTION, 'binary_sensor.door')));
+  }
   const vals = { entity: 'input_number.x', a: { who: 'automation.a', svc: 'set_value', value: '20' }, b: { who: 'automation.b', svc: 'set_value', value: '25' }, cause: MOTION, to: ['on'], how: 'values' };
   const sv = (v) => ({ action: 'input_number.set_value', target: { entity_id: 'input_number.x' }, data: { value: v } }), num = { [MOTION]: S('off'), 'input_number.x': S('10', { min: 0, max: 100 }) };
   const hv = await seek(num, [auto('a', { triggers: [on(MOTION, 'on')], actions: [sv(20)] }), auto('b', { triggers: [on(MOTION, 'on')], actions: [sv(25)] })], L.conflictGoal(vals), { max: 30 });
@@ -169,6 +198,21 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     const bad = [auto('slow', { triggers: [on(WATER, 'on')], actions: [{ stop: 'broken', error: true }] })];
     const e1 = await chk(dry2, bad, [set(WATER, 'on'), wait(1000)], [one]);
     check('times: a run that ended in an error ran, and that it did is told with the count', e1.ok && e1.res[0].count === 1 && e1.res[0].errors === 1, e1.res);
+    // (0.39.0b4) what a check expects of a run, with that run not over as it ends: not known yet, whichever it expects
+    {
+      const five = [set(WATER, 'on'), wait(5000)], whole = [set(WATER, 'on'), wait(31000)], of = (k) => [{ k, id: 'automation.slow' }];
+      const cut = { ran: await chk(dry2, slow, five, of('ran')), stopped: await chk(dry2, slow, five, of('stopped')), notran: await chk(dry2, slow, five, of('notran')) };
+      const end = { ran: await chk(dry2, slow, whole, of('ran')), stopped: await chk(dry2, slow, whole, of('stopped')), notran: await chk(dry2, slow, whole, of('notran')) };
+      const open = (r) => !r.ok && !!r.unsure && r.res[0].unsure.length === 1 && r.res[0].unsure[0].going === true && r.res[0].unsure[0].from === T0;
+      check('going: to run to the end, to be stopped or not to run, with its run not over when the check ends: none of them is told', open(cut.ran) && open(cut.stopped) && open(cut.notran), [cut.ran.res, cut.stopped.res, cut.notran.res]);
+      check('going: ... what it got says it is running, not that there was none', cut.ran.res[0].got === 'running' && cut.notran.res[0].got === 'running', cut.ran.res);
+      check('going: ... and why is said by its name: it was still running', /^automation\.slow was still running when it ended/.test(cut.notran.unsure) && !/a rule allows/.test(cut.notran.unsure), cut.notran.unsure);
+      check('going: over by the end, each says what it is with no doubt', end.ran.ok && !end.ran.unsure && !end.stopped.ok && !end.stopped.unsure && !end.notran.ok && !end.notran.unsure, [end.ran, end.stopped, end.notran].map((r) => [r.ok, r.unsure]));
+      const st5 = await chk(dry2, slow, five, [{ k: 'state', id: PUMP, state: 'off' }]);
+      check('going: what something is as the check ends is that, run over or not; the runs not over come with the result', st5.ok && !st5.unsure && JSON.stringify(st5.going) === JSON.stringify([{ key: 'automation.slow', t: T0 }]) && end.ran.going.length === 0, [st5.ok, st5.going]);
+      const twice = await chk(dry2, [auto('slow', { mode: 'parallel', triggers: [on(WATER, 'on')], actions: [{ delay: 30 }] })], [set(WATER, 'on'), wait(31000), set(WATER, 'off'), set(WATER, 'on'), wait(5000)], of('ran'));
+      check('going: one that ran to the end is settled, whatever else of it is still going', twice.ok && !twice.unsure && twice.going.length === 1, [twice.ok, twice.unsure, twice.going]);
+    }
     check('times: the runs still going of a sandbox, each with when it began', JSON.stringify(L.sbxGoing(p1.eng)) === JSON.stringify([{ key: 'automation.slow', t: T0 }]) && L.sbxGoing(f1.eng).length === 0 && L.sbxGoing(null).length === 0, L.sbxGoing(p1.eng));
   }
   // ---- (0.39.0b3) a conflict is the two pulling it two ways from what they share; close together from starts they don't share is no more than that

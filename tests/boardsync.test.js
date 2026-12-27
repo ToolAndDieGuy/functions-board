@@ -428,4 +428,20 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     check('a check edited here keeps what a newer board expects of it, as it was, and is whole again', sent.name === 'renamed' && JSON.stringify(sent.expect[1]) === JSON.stringify(late) && !sent.cut, sent);
     check('... which is said of one that has only that this board can\u2019t read', n.join() === '1,0,0', n);
   }
+  // (0.39.0b4) the same for a kind this board knows with a part it doesn't (a newer board gave its kind one more): it is not
+  // read as if that part weren't there, which would judge it on half of what it says
+  {
+    const more = { k: 'atmost', id: 'light.x', is: 'on', secs: 60, unless: 'input_boolean.away' }, a = row('a'), b = row('b', [{ op: 'set', id: 'light.x', state: 'on', after: 5 }, { op: 'next' }]);
+    a.expect.push(more);
+    const { st, sync } = pretend({ checks: { garage: [a, b, row('c')] } });
+    const data = (await sync.load()).data;
+    sync.markSaved(data);
+    const shown = data.checks.garage.map((c) => [c.id, c.expect.length, c.steps.length, (c.cut || []).join()].join(':')).join(' '), n = ['a', 'b', 'c'].map((id) => sync.later('garage', id));
+    check('0.39.0b4 a rule or a step with a part this board doesn\u2019t know isn\u2019t read without it: left out, and the check marked', shown === 'a:1:1:unknown b:1:1:unknown c:1:1:', shown);
+    check('0.39.0b4 ... a rule like that counts as what a newer board expects of it', n.join() === '1,0,0', n);
+    data.checks.garage = data.checks.garage.map((c) => (c.id === 'a' ? Object.assign({}, c, { name: 'renamed' }) : c)).concat([row('new')]);
+    await sync.write(data);
+    const sent = st.sentChecks.checks, sa = sent.find((c) => c.id === 'a'), sb = sent.find((c) => c.id === 'b');
+    check('0.39.0b4 ... edited here it goes back with that rule as it was stored, and the one not touched goes back as it was stored', sa.name === 'renamed' && JSON.stringify(sa.expect[1]) === JSON.stringify(more) && !sa.cut && JSON.stringify(sb) === JSON.stringify(b), [sa, sb]);
+  }
 })();
