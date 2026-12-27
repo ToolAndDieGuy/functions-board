@@ -486,3 +486,33 @@ test('0.39.0 Home: counts that filter the cards, and a card\'s links to its Edit
   check('0.39.0b6 History: with what ran and what changed', h.fn === 'Garage' && !h.page && h.mode === 'debug', h);
   done();
 });
+
+// 0.39.0b6 the functions as rows, one to a line: the same cards laid out again, the person's own choice for this width
+test('0.39.0 Home as rows: one function to a line with its three ways in, kept for this width of screen', async ({ browser }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i);
+  await el(page, (b) => b._showPage({ page: 'home', parts: [] }));
+  await fbq(page, '.page .home .hvsw').waitFor({ timeout: 8000 });
+  const see = () => el(page, (b) => { const pg = b._$.page, sw = [...pg.querySelectorAll('.hvsw [role=radio]')], ws = [...pg.querySelectorAll('.hsec .hcardw')].map((x) => { const r = x.getBoundingClientRect(), l = [...x.querySelectorAll('.hlinks button')]; return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), name: x.querySelector('.hcn').textContent, links: l.map((q) => q.getAttribute('aria-label')), wide: l.every((q) => q.getBoundingClientRect().width >= 28), said: l.map((q) => q.querySelector('span').getBoundingClientRect().width > 2) }; }); return { sw: sw.map((x) => [x.dataset.v, x.getAttribute('aria-checked')]), group: (pg.querySelector('.hvsw') || { getAttribute: () => '' }).getAttribute('aria-label'), ws, list: Math.round((pg.querySelector('.hsec .hcards') || pg).getBoundingClientRect().width), rows: !!pg.querySelector('.hcards.hrows'), focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.v, kept: (b._data.ui.homeView || {}) }; });
+  const c0 = await see();
+  check('0.39.0b6 Home has a switch, Cards or Rows, and starts as cards: several to a line', JSON.stringify(c0.sw) === '[["cards","true"],["rows","false"]]' && /Show the functions as/.test(c0.group) && !c0.rows && c0.ws.length > 2 && c0.ws[1].y === c0.ws[0].y && c0.ws[1].x > c0.ws[0].x, c0);
+  await fbq(page, '.hvsw [data-v="rows"]').click();
+  const r1 = await until(async () => { const v = await see(); return v.rows ? v : null; }, 5000).catch(() => null) || await see();
+  const oneToALine = (v) => v.ws.length === c0.ws.length && v.ws.every((w, i) => w.x === v.ws[0].x && w.w >= v.list - 2 && (!i || w.y > v.ws[i - 1].y));
+  check('0.39.0b6 as rows, every function has a line of its own the width of the list, in the same order, each shorter than its card was', r1.rows && oneToALine(r1) && r1.ws.map((w) => w.name).join() === c0.ws.map((w) => w.name).join() && r1.ws.every((w, i) => w.h < c0.ws[i].h), r1);
+  check('0.39.0b6 ... with its three ways in at the end as icons, each still named for screen readers and pointers', r1.ws.every((w) => w.links.length === 3 && w.wide && w.said.every((x) => !x) && /^Edit/.test(w.links[0]) && w.links.every((l) => l.includes(w.name))), r1.ws[0]);
+  check('0.39.0b6 ... the switch says Rows and keeps the focus', JSON.stringify(r1.sw) === '[["cards","false"],["rows","true"]]' && r1.focus === 'rows', { sw: r1.sw, focus: r1.focus });
+  check('0.39.0b6 the choice is the person\'s own, kept with their view of the board', await until(async () => { const d = await ws(page, { type: 'frontend/get_user_data', key: 'functions_board_ui' }).catch(() => null); const o = d && d.value && d.value.ui && d.value.ui.homeView; return o && o.wide === 'rows' ? true : null; }, 8000).catch(() => false), r1.kept);
+  await fbq(page, `.hrows .hlinks button[data-label="${garage}"][data-v="history"]`).click();
+  const went = await until(() => el(page, (b, l) => (b._data.ui.current === l && !b._page && b._dw.is('debug')) || null, garage), 6000).catch(() => null);
+  check('0.39.0b6 a row\'s icon opens that function there, as a card\'s link does', !!went, went);
+  await el(page, (b) => { b._closeDrawer(); return b._showPage({ page: 'home', parts: [] }); });
+  await page.setViewportSize({ width: 412, height: 900 });
+  await until(() => el(page, (b) => b._compact || null), 5000);
+  const n0 = await until(async () => { const v = await see(); return v.ws.length ? v : null; }, 5000).catch(() => null) || await see();
+  check('0.39.0b6 a phone has its own choice: cards there until rows are chosen', !n0.rows && JSON.stringify(n0.sw) === '[["cards","true"],["rows","false"]]' && n0.kept.wide === 'rows' && !n0.kept.narrow, n0);
+  await fbq(page, '.hvsw [data-v="rows"]').click();
+  const n1 = await until(async () => { const v = await see(); return v.rows ? v : null; }, 5000).catch(() => null) || await see();
+  check('0.39.0b6 ... and rows on a phone are shorter than its cards, with icons large enough for a finger', n1.rows && oneToALine(n1) && n1.ws.every((w, i) => w.h < n0.ws[i].h && w.wide) && n1.kept.narrow === 'rows' && n1.kept.wide === 'rows', n1);
+  done();
+});
+

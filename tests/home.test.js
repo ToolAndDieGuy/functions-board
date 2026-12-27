@@ -118,3 +118,12 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
   check('0.39.0b6 ... and each count is the number of cards its filter shows, in the order they were', of('all') === 'Garage,Morning,Furnace,Porch,Attic' && of('review') === 'Morning,Furnace,Porch' && of('paused') === 'Morning,Attic' && of('nochecks') === 'Morning,Furnace' && L.HOME_FILTERS.every((k) => L.homeFilter(cards, k).length === L.homeCounts(cards)[k]));
   check('0.39.0b6 a filter nobody knows shows everything, and no cards is no cards', of('stars') === of('all') && L.homeFilter(null, 'paused').length === 0 && L.homeCounts([]).all === 0);
 }
+
+// 0.39.0b6 Home as cards or as rows: the person's choice, one for each width of screen
+{
+  const L = require('./lib/board-lib');
+  const ui = { homeView: { wide: 'rows', narrow: 'table' } };
+  check('0.39.0b6 Home is cards until rows are chosen, for that width of screen only; a view nobody knows reads as cards', L.homeView(ui, 'wide') === 'rows' && L.homeView(ui, 'narrow') === 'cards' && L.homeView(ui, 'card') === 'cards' && L.homeView({}, 'wide') === 'cards' && L.homeView(null, 'wide') === 'cards', ui);
+  const set = L.homeViewSet(ui, 'narrow', 'rows');
+  check('0.39.0b6 choosing one keeps the other widths\' choices, in a new record; a view nobody knows changes nothing', set.narrow === 'rows' && set.wide === 'rows' && set !== ui.homeView && ui.homeView.narrow === 'table' && L.homeViewSet(ui, 'wide', 'table') === ui.homeView && JSON.stringify(L.homeViewSet(null, 'wide', 'rows')) === '{"wide":"rows"}', set);
+}

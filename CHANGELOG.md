@@ -13,6 +13,8 @@
   for each of an automation's sections (When, Only if, Then, Settings).
 - **Home starts with counts that filter.** All, Worth a look, Paused and No saved checks: press one to see just those
   functions. Under each card, **Edit**, **Checks** and **History** open that function at that place.
+- **Home as rows.** **Cards | Rows** shows the functions one to a line, for a home with many of them. It is your own
+  choice, kept separately for a wide screen and a phone.
 
 ## 0.39.0b5 (2026-12-27)
 

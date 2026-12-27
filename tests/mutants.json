@@ -22688,5 +22688,75 @@
   "suite": "board-panel",
   "expect": "0.39.0b6 pressed, that section's heading has the focus",
   "only": "Jump to a section"
+ },
+ {
+  "name": "home rows: a view nobody knows is shown as it is named",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "return HOME_VIEWS.includes(v) ? v : 'cards'; }",
+  "replace": "return v || 'cards'; }",
+  "suite": "home",
+  "expect": "0.39.0b6 Home is cards until rows are chosen"
+ },
+ {
+  "name": "home rows: choosing one forgets the other widths",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "Object.assign({}, was, { [key]: v }) : was; }",
+  "replace": "{ [key]: v } : was; }",
+  "suite": "home",
+  "expect": "0.39.0b6 choosing one keeps the other widths"
+ },
+ {
+  "name": "home rows: the list isn't laid out as rows",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "<div class=\"hcards${view === 'rows' ? ' hrows' : ''}\"",
+  "replace": "<div class=\"hcards\"",
+  "suite": "board-home",
+  "expect": "0.39.0b6 as rows, every function has a line of its own",
+  "only": "Home as rows"
+ },
+ {
+  "name": "home rows: the wide screen's choice shows on a phone",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "const view = homeView(this._data && this._data.ui, this._olKey()),",
+  "replace": "const view = homeView(this._data && this._data.ui, 'wide'),",
+  "suite": "board-home",
+  "expect": "0.39.0b6 a phone has its own choice",
+  "only": "Home as rows"
+ },
+ {
+  "name": "home rows: chosen on a phone, it is kept for the wide screen",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "u.homeView = homeViewSet(u, this._olKey(), el.dataset.v);",
+  "replace": "u.homeView = homeViewSet(u, 'wide', el.dataset.v);",
+  "suite": "board-home",
+  "expect": "0.39.0b6 ... and rows on a phone are shorter than its cards",
+  "only": "Home as rows"
+ },
+ {
+  "name": "home rows: the choice isn't kept",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "el.dataset.v); this._save(); this._renderHome(); const on = this._$.page.querySelector('.hvsw",
+  "replace": "el.dataset.v); this._renderHome(); const on = this._$.page.querySelector('.hvsw",
+  "suite": "board-home",
+  "expect": "0.39.0b6 the choice is the person's own, kept with their view of the board",
+  "only": "Home as rows"
+ },
+ {
+  "name": "home rows: a row's links keep their words",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".hrows .hlinks span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}",
+  "replace": "",
+  "suite": "board-home",
+  "expect": "0.39.0b6 ... with its three ways in at the end as icons",
+  "only": "Home as rows"
+ },
+ {
+  "name": "home rows: rows stand several to a line",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".hcards.hrows{grid-template-columns:minmax(0,1fr);gap:var(--fb-s1)}",
+  "replace": ".hcards.hrows{gap:var(--fb-s1)}",
+  "suite": "board-home",
+  "expect": "0.39.0b6 as rows, every function has a line of its own",
+  "only": "Home as rows"
  }
 ]

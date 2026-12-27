@@ -1821,6 +1821,20 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .home .hch{gap:var(--fb-s3)}
 .home .hch ha-icon{width:var(--fb-h-form);height:var(--fb-h-form);--mdc-icon-size:23px}
 .home .hcf{margin-top:auto;padding-top:var(--fb-s3);border-color:var(--fb-line)}
+/* Home as rows: the same cards, one to a line, with the three ways in as icons at the end */
+.hvsw{align-self:center}
+.hvsw button{display:inline-flex;align-items:center;gap:var(--fb-s1)}
+.hvsw ha-icon{--mdc-icon-size:18px}
+.hcards.hrows{grid-template-columns:minmax(0,1fr);gap:var(--fb-s1)}
+.hrows .hcardw{flex-direction:row;align-items:stretch}
+.hrows .hcardw .hcard{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:var(--fb-s1) var(--fb-s4);padding:var(--fb-s2) var(--fb-s3);border-radius:var(--fb-r2);border-start-end-radius:0;border-end-end-radius:0}
+.hrows .hcw{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home .hrows .hcf{margin:0;padding:0;border:0;flex-wrap:nowrap}
+.hrows .hlinks{flex-wrap:nowrap;border-top:0;border-inline-start:1px solid var(--fb-line);border-radius:0;border-start-end-radius:var(--fb-r2);border-end-end-radius:var(--fb-r2)}
+.hrows .hlinks button{flex:none;position:relative;width:var(--fb-h-form)}
+.hrows .hlinks span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.board.compact .hrows .hcardw .hcard{grid-template-columns:minmax(0,1fr)}
+.board.compact .hrows .hcw,.board.compact .hrows .actsp{display:none}
 .hnone{padding:var(--fb-s5);border:1px dashed var(--fb-edge);border-radius:var(--fb-r2);text-align:center}
 @container (max-width:780px){
   .hmets{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--fb-s2)}

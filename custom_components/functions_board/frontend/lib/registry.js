@@ -239,7 +239,7 @@ export const PARTS = {
   },
   outline: {
     owns: ['_ol'],
-    offers: ['_olApply', '_olFit', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch'],
+    offers: ['_olApply', '_olFit', '_olKey', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch'],
   },
   timeline: {
     owns: [],
@@ -478,7 +478,7 @@ export const USES = {
   },
   home: {
     core: ['_checksOf', '_closeDrawer', '_closeMenu', '_loadRegistries', '_menu', '_nameOf', '_open', '_pageRefresh',
-      '_put', '_toast', '_undoLast'],
+      '_put', '_save', '_toast', '_undoLast'],
     debug: ['_openDebug'],
     early: ['_actPrime', '_actSpark'],
     functions: ['_areasOf', '_labelMany'],
@@ -489,6 +489,7 @@ export const USES = {
     manager: ['_openManager', '_scanRoles'],
     model: ['_liveConfig', '_logicIds'],
     onoff: ['_onOff', '_pauseOf'],
+    outline: ['_olKey'],
     problems: ['_probCount'],
     removal: ['_fnsOfKey', '_parkedFor'],
     tune: ['_openFnTune'],

@@ -88,6 +88,11 @@ const HOME_IS = {
   nochecks: (c) => !c.checks,
 };
 export function homeFilter(cards, key) { const is = HOME_IS[key] || HOME_IS.all; return (cards || []).filter(is); }
+// (0.39.0b6) Home's functions as cards or as rows, one to a line: the person's own choice, kept with their view of the
+// board, one for each width of screen (as Board | List is). Anything else kept there reads as cards.
+export const HOME_VIEWS = ['cards', 'rows'];
+export function homeView(ui, key) { const v = ui && ui.homeView && ui.homeView[key]; return HOME_VIEWS.includes(v) ? v : 'cards'; }
+export function homeViewSet(ui, key, v) { const was = (ui && ui.homeView) || {}; return HOME_VIEWS.includes(v) ? Object.assign({}, was, { [key]: v }) : was; }
 export function homeCounts(cards) { return Object.fromEntries(HOME_FILTERS.map((k) => [k, homeFilter(cards, k).length])); }
 export const ORDERS_MAX = 10;
 

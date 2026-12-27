@@ -42,6 +42,10 @@ function may also have no checks). A count that has come down to none says so, w
 Under each card are three ways in: **Edit**, **Checks** and **History** open that function at its own Edit, its saved
 checks or its History.
 
+**Cards | Rows**, beside the order, shows the functions as cards or one to a line: a row has the same name, tag,
+last run and checks as its card, with the three ways in as icons at its end, so many more functions are in sight at
+once. The choice is your own and kept, one for a wide screen and one for a phone.
+
 A card for each function: its name and icon, what's in it, when it last ran, how its saved checks did in the last
 **Check every function**, and at most one tag. Between them are **the past two weeks as small bars**, a bar a day for how
 often its automations ran, the part that failed marked in red, with an arrow when it ran clearly more or less in the second

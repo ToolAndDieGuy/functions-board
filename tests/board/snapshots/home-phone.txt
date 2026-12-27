@@ -1,4 +1,4 @@
-style {184329 chars, #c2830772}
+style {185589 chars, #135c0ca7}
 div.board.compact.m-panel.nolist.onpage.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -578,6 +578,13 @@ Related, not in this function. Select it to add it."
             div.hsh
               h2 | Functions
               span.hfn.muted role="status" | 3 functions
+              div.fbseg.hvsw aria-label="Show the functions as" role="radiogroup"
+                button.on aria-checked="true" data-act="home-view" data-v="cards" role="radio" title="A card for each function" type="button"
+                  ha-icon aria-hidden="true" icon="mdi:view-grid-outline"
+                  span | Cards
+                button aria-checked="false" data-act="home-view" data-v="rows" role="radio" title="One function to a line: more of them in sight" type="button"
+                  ha-icon aria-hidden="true" icon="mdi:view-list-outline"
+                  span | Rows
               button.fbb.fbb-secondary aria-haspopup="menu" data-act="home-by" title="Sort functions by" type="button"
                 ha-icon icon="mdi:sort"
                 span | Sort: A to Z

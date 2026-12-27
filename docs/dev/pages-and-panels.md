@@ -208,7 +208,12 @@ What was taken, and where it is:
   a count never says a number its list doesn't show. The filter is `_homeFlt`, the page's own, never kept, and never
   the order's (Arrange has every function). **A card's links** are `home-go` → `_homeGo(label, what)`: the function
   opened, then its Edit, Checks or History, unless the person went elsewhere meanwhile (`_navGen`).
+- **Home as rows** (asked for after the rest): `homeView(ui, key)` and `homeViewSet` (`lib/home.js`, `HOME_VIEWS`).
+  The choice is in the person's own `ui.homeView`, by the same width key as Board | List (`_olKey`, which the list
+  offers). There is one card markup: rows are the class `hrows` on each `.hcards` and the rules under it in
+  `lib/styles.js` (the links' words are hidden to the eye only; a phone's row drops what the function is made of and
+  its bars). A new thing on a card needs a place in the row too. Arrange keeps its own layout.
 - **Not taken**, each a feature of its own rather than part of the look, and cheap to add on these: favorites (stars
-  on cards, a count of them), a row view of Home's cards, the column's width dragged, a brand line over the column, a
+  on cards, a count of them), the column's width dragged, a brand line over the column, a
   zoom percentage that resets, a button that hides the toolbar, a panel widened to the whole board, and scopes in
   Find. Favorites would need the order kept by the integration to keep them too.

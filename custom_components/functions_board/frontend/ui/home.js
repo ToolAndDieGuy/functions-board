@@ -1,4 +1,4 @@
-import { ago, btn, cssColor, dragPlace, errText, esc, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeCounts, homeFilter, homeGroups, HOME_FILTERS, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeTag, html, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, T, tag, uid } from '../lib/index.js';
+import { ago, btn, cssColor, dragPlace, errText, esc, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeCounts, homeFilter, homeGroups, HOME_FILTERS, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeTag, homeView, homeViewSet, html, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, seg, T, tag, uid } from '../lib/index.js';
 
 /* The Home page.
 
@@ -16,6 +16,8 @@ export const homePart = {
           // (0.39.0b6) a count pressed shows its functions; a card's link opens that function at its Edit, Checks or History
           'home-flt': (el) => { this._homeFlt = el.dataset.v; this._renderHome(); const on = this._$.page.querySelector('.hmet[aria-pressed="true"]'); if (on) on.focus({ preventScroll: true }); },
           'home-go': (el) => this._homeGo(el.dataset.label, el.dataset.v),
+          // (0.39.0b6) cards or rows: kept as the person's own, for this width of screen
+          'home-view': (el) => { const u = this._data.ui; u.homeView = homeViewSet(u, this._olKey(), el.dataset.v); this._save(); this._renderHome(); const on = this._$.page.querySelector('.hvsw [aria-checked="true"]'); if (on) on.focus({ preventScroll: true }); },
           'home-by': (el) => { this._homeSortMenu(el); },
           'home-by-set': (el) => { this._closeMenu(); return this._homeSortSet(el.dataset.v); },
           'home-arr': (el) => { this._closeMenu(); this._homeArrange(el.dataset.v || null); },
@@ -307,6 +309,9 @@ export const homePart = {
       // ... and under each card, the three places people go from Home: its Edit, its saved checks, its History
       const LINKS = [{ k: 'edit', icon: 'mdi:tune-variant', text: T('tune_btn') }, { k: 'checks', icon: 'mdi:flask-outline', text: T('checks') }, { k: 'history', icon: 'mdi:timeline-clock-outline', text: T('lens_history') }];
       const links = (c) => html`<div class="hlinks" role="group" aria-label="${c.name}">` + LINKS.map(({ k, icon, text }) => html`<button data-act="home-go" data-label="${c.label}" data-v="${k}" aria-label="${T('home_go_a', { what: text, name: c.name })}" title="${T('home_go_a', { what: text, name: c.name })}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span>${text}</span></button>`).join('') + '</div>';
+      // ... as cards, or as rows one to a line: the same card either way, laid out by the class on its list
+      const view = homeView(this._data && this._data.ui, this._olKey()), vopt = (k, icon, text, tip) => [k, `<ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span>${text}</span>`, tip];
+      const vsw = seg({ act: 'home-view', value: view, label: T('home_view_a'), cls: 'hvsw', options: [vopt('cards', 'mdi:view-grid-outline', T('home_cards'), T('home_cards_t')), vopt('rows', 'mdi:view-list-outline', T('home_rows'), T('home_rows_t'))] });
       // the last word on a card: what it is in order by, when nothing else on it says so
       const last = (c) => (v.sort === 'changed' ? (c.changed ? T('home_changed', { t: ago(new Date(c.changed).toISOString()) }) : '') : v.sort === 'prob' && c.probs && c.probs.w ? P('home_worth', c.probs.w)
         : !c.checks ? T('home_no_checks') : c.checkRan && !c.checkBad ? P('home_checks_ok', c.checks) : P('home_checks', c.checks));
@@ -319,11 +324,11 @@ export const homePart = {
       // what no function has yet, a moment after that (and again when what it was made from has changed)
       if (!this._loose || (!this._loose.busy && this._loose.key !== this._looseKey())) this._clock.once('loose-prime', this._loose ? 1500 : 3500, () => { if (this._page && this._page.page === 'home') this._loosePrime(); });
       this._put(pg, `<div class="pg home"><header class="hmhd"><div><h2 class="hmt">${T('home_h')}</h2><p class="pglead">${T('home_lead')}</p></div>${helpBtn('home', T('help_this_page'))}</header>${every.length ? mets : ''}` + this._homeLook()
-        + `<section class="hsec" aria-labelledby="fbhomefns"><div class="hsh"><h2 id="fbhomefns">${T('functions')}</h2><span class="muted hfn" role="status">${esc(flt === 'all' ? P('home_fns_n', cards.length) : T('home_fns_of', { n: cards.length, total: every.length }))}</span>${btn({ kind: 'secondary', act: 'home-by', icon: 'mdi:sort', text: T('home_by', { by }), title: T('home_by_title') }).replace('<button ', '<button aria-haspopup="menu" ')}</div>`
+        + `<section class="hsec" aria-labelledby="fbhomefns"><div class="hsh"><h2 id="fbhomefns">${T('functions')}</h2><span class="muted hfn" role="status">${esc(flt === 'all' ? P('home_fns_n', cards.length) : T('home_fns_of', { n: cards.length, total: every.length }))}</span>${every.length ? vsw : ''}${btn({ kind: 'secondary', act: 'home-by', icon: 'mdi:sort', text: T('home_by', { by }), title: T('home_by_title') }).replace('<button ', '<button aria-haspopup="menu" ')}</div>`
         + (!cards.length && flt !== 'all' ? `<div class="hnone">${T('home_m_none')} ${btn({ act: 'home-flt', data: { v: 'all' }, kind: 'text', text: T('home_m_showall') })}</div>` : '')
         // (b8) every function's card, on a phone too: the page scrolls, nothing is behind a button
         + homeGroups(cards, own ? null : v.sort).map((g) => (g.area === undefined ? '' : `<div class="hgrp" data-key="g|${esc(g.area || '')}"><h3>${esc(g.area || T('home_no_area'))}</h3>${g.area ? '' : `<span class="muted">${T('home_no_area_how')}</span>`}</div>`)
-          + `<div class="hcards" data-key="c|${esc(g.area || '')}">${g.cards.map(card).join('')}</div>`).join('') + '</section>'
+          + `<div class="hcards${view === 'rows' ? ' hrows' : ''}" data-key="c|${esc(g.area || '')}">${g.cards.map(card).join('')}</div>`).join('') + '</section>'
         + this._homeLoose() + '</div>');
     },
 };
