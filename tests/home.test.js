@@ -102,3 +102,19 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
   check('0.38.0rc11 paused: what its Resume turns on is what the integration says waits and is off', r.state === 'paused' && r.back.join() === 'automation.a', r);
   check('0.38.0rc11 ... and not paused, nothing is its Resume\'s, whatever waits', onState({ 'automation.a': false }, { paused: false, waiting: ['automation.a'] }, null).back.length === 0);
 }
+
+// 0.39.0b6 the counts at the head of Home: each is a filter, by the rule that counted it
+{
+  const L = require('./lib/board-lib');
+  const cards = [
+    { name: 'Garage', probs: { e: 0, w: 0 }, checkBad: 0, paused: false, checks: 2 },
+    { name: 'Morning', probs: { e: 1, w: 0 }, checkBad: 0, paused: true, checks: 0 },
+    { name: 'Furnace', probs: { e: 0, w: 2 }, checkBad: 0, paused: false, checks: 0 },
+    { name: 'Porch', probs: null, checkBad: 1, paused: false, checks: 3 },
+    { name: 'Attic', probs: { e: 0, w: 0 }, checkBad: 0, paused: true, checks: 1 },
+  ];
+  const of = (k) => L.homeFilter(cards, k).map((c) => c.name).join();
+  check('0.39.0b6 Home\'s counts: all of them, what needs a look (a problem, a thing worth a look, a check that fails), paused, with no checks', JSON.stringify(L.homeCounts(cards)) === JSON.stringify({ all: 5, review: 3, paused: 2, nochecks: 2 }), L.homeCounts(cards));
+  check('0.39.0b6 ... and each count is the number of cards its filter shows, in the order they were', of('all') === 'Garage,Morning,Furnace,Porch,Attic' && of('review') === 'Morning,Furnace,Porch' && of('paused') === 'Morning,Attic' && of('nochecks') === 'Morning,Furnace' && L.HOME_FILTERS.every((k) => L.homeFilter(cards, k).length === L.homeCounts(cards)[k]));
+  check('0.39.0b6 a filter nobody knows shows everything, and no cards is no cards', of('stars') === of('all') && L.homeFilter(null, 'paused').length === 0 && L.homeCounts([]).all === 0);
+}

@@ -1,4 +1,4 @@
-style {175635 chars, #3aafe978}
+style {184329 chars, #c2830772}
 div.board.compact.m-panel.nolist.pc.tracing style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -373,9 +373,20 @@ Related, not in this function. Select it to add it."
             span.muted.oln role="status" | 10 pieces
             a.dhelp.fbb.fbb-icon aria-label="Help: the list (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/board.md#the-list" title="Help: the list (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
+          nav.jump.oljump aria-label="Jump to"
+            button data-act="ol-jump" data-v="g-in" | Inputs
+              span | 2
+            button data-act="ol-jump" data-v="g-logic" | Logic
+              span | 4
+            button data-act="ol-jump" data-v="g-mid" | In the middle
+              span | 2
+            button data-act="ol-jump" data-v="g-out" | Outputs
+              span | 1
+            button data-act="ol-jump" data-v="g-related" | Related
+              span | 1
           div.olbody aria-label="The pieces of this function. Up and Down move between them, Space selects one, Enter opens it." role="group"
             section.olsec aria-label="Inputs" data-key="g-in"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Inputs
                 span.fbn | 2
                 small | What this function reads: what starts it and what it checks
@@ -400,7 +411,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Event
                     span.olwire | Triggers Garage: left open.
             section.olsec aria-label="Logic" data-key="g-logic"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Logic
                 span.fbn | 4
                 small | Its automations and scripts
@@ -442,7 +453,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Automation
                     span.olwire | Triggered by Garage Door. Changes Garage open timer.
             section.olsec aria-label="In the middle" data-key="g-mid"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | In the middle
                 span.fbn | 2
                 small | What it changes and also reads
@@ -467,7 +478,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Helper
                     span.olwire | Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Triggers Garage: left open. Is checked by Garage: restart timer when reopened.
             section.olsec aria-label="Outputs" data-key="g-out"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Outputs
                 span.fbn | 1
                 small | What it changes or runs
@@ -483,7 +494,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Action
                     span.olwire | Changed by Close garage, Garage: left open.
             section.olsec aria-label="Related" data-key="g-related"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Related
                 span.fbn | 1
                 small | Not in this function: automations and Node-RED flows that use its pieces

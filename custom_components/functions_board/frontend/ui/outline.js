@@ -14,6 +14,8 @@ export const outlinePart = {
           'ol-view': (el) => { this._olSet(el.dataset.v); },
           'ol-row': (el) => { this._olPick(el.dataset.key); },
           'ol-clear': () => { this._olClear(); },
+          // (0.39.0b6) to a section of the list: it comes to the top, and its heading has the focus
+          'ol-jump': (el) => { const s = this._$.outline.querySelector(`.olsec[data-key="${el.dataset.v}"]`), h = s && s.querySelector('.olh'); if (s) { s.scrollIntoView({ block: 'start' }); if (h) h.focus({ preventScroll: true }); } },
           'ol-bg': () => { if (this._sel) { this._select(null); this._inspFollow(true); } },
         },
         change: (t) => this._olChange(t),
@@ -96,15 +98,18 @@ export const outlinePart = {
         + `<span class="oln muted" role="status">${esc(rows.length === all.length ? P('ol_n', all.length) : T('ol_n_of', { n: rows.length, total: all.length }))}</span>${helpBtn('board#the-list', T('ol_help'))}</div>`;
       const list = (rs) => `<ul class="ollist">${rs.map((r) => this._olRowHtml(r, S.rove)).join('')}</ul>`;
       const title = { in: [T('ol_g_in'), T('ol_g_in_t')], logic: [T('ol_g_logic'), T('ol_g_logic_t')], mid: [T('ol_g_mid'), T('ol_g_mid_t')], out: [T('ol_g_out'), T('ol_g_out_t')], loose: [T('ol_g_loose'), T('ol_g_loose_t')], related: [T('ol_g_related'), T('ol_g_related_t')] };
+      // (0.39.0b6) with the pieces under what each is to the function: a button per section, with how many, that goes there
+      const secs = S.sort === 'role' && rows.length ? outlineSections(rows) : [];
+      const jump = secs.length > 1 ? `<nav class="jump oljump" aria-label="${T('jump_a')}">${secs.map((s) => `<button data-act="ol-jump" data-v="g-${s.group}">${title[s.group][0]}<span>${s.rows.length}</span></button>`).join('')}</nav>` : '';
       let body;
       if (!all.length) body = `<p class="olnone muted"><b>${T('nothing_in_this_function_yet')}</b><br>${T('add_pieces_with_automation_script')}</p>`;
       else if (!rows.length) body = `<p class="olnone muted" role="status">${esc(T('ol_none', { q: S.q }))} ${btn({ kind: 'text', act: 'ol-clear', text: T('clear') })}</p>`;
-      else if (S.sort === 'role') body = outlineSections(rows).map((s) => `<section class="olsec" data-key="g-${s.group}" aria-label="${esc(title[s.group][0])}"><h3 class="olh"><span>${title[s.group][0]}</span><span class="fbn">${s.rows.length}</span><small>${title[s.group][1]}</small></h3>${list(s.rows)}</section>`).join('');
+      else if (S.sort === 'role') body = secs.map((s) => `<section class="olsec" data-key="g-${s.group}" aria-label="${esc(title[s.group][0])}"><h3 class="olh" tabindex="-1"><span>${title[s.group][0]}</span><span class="fbn">${s.rows.length}</span><small>${title[s.group][1]}</small></h3>${list(s.rows)}</section>`).join('');
       else body = list(rows);
       // (the version tabs and a section's bar sit over the top of the board: the list starts under them)
       const top = (this._$.vtabs.hidden ? 0 : this._$.vtabs.offsetHeight + 16) + (this._$.secbar.hidden ? 0 : this._$.secbar.offsetHeight + 12);
       this._$.outline.style.paddingTop = top ? top + 'px' : '';
-      this._put(this._$.outline, head + `<div class="olbody" aria-label="${T('ol_rows_a')}" role="group">${body}</div>`);
+      this._put(this._$.outline, head + jump + `<div class="olbody" aria-label="${T('ol_rows_a')}" role="group">${body}</div>`);
       this._olStates();
       this._olMark();
     },

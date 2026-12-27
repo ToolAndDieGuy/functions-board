@@ -191,3 +191,24 @@ through it. The drawer carries the class `mapd`: `.stage:has(>.drawer.mapd…)>.
 a phone's sheet, which `_inspWidth` makes of it as of a box's panel). Before, the words were a column of the page and came
 first on a phone: a screenful of links with the picture under them.
 
+## The look (0.39.0b6)
+
+From a revision of the board made outside (it kept the board's structure and changed its colors, space and headings).
+What was taken, and where it is:
+
+- **Surfaces** are tokens on `:host` (`lib/styles.js`: `--fb-paper`, `--fb-rail`, `--fb-line`, `--fb-tint`,
+  `--fb-chip`), mixed from the theme's colors, and one block of rules at the end of `STYLE` puts them on. `--fb-w-bold`
+  (600) is for names and section titles; `docs/design.md` has the rule.
+- **A marker per kind of section**: `--mk` is set on `.olsec[data-key=g-…]` and `.tune.tone1>[data-key=…]`, and the
+  heading's bar and the rows' icons take it. A new kind of section gets its color there.
+- **Jump bars** (`.jump`): `ol-jump` (`ui/outline.js`, only in the order "by what it does", only with two sections or
+  more, hidden under a phone's sheet) and `tune-jump` (`ui/tune.js`: `heads`, collected as the sections are made).
+  Each scrolls its section to the top and gives its heading the focus.
+- **Home's counts** are `homeCounts` and `homeFilter` (`lib/home.js`, `HOME_FILTERS`): one rule counts and filters, so
+  a count never says a number its list doesn't show. The filter is `_homeFlt`, the page's own, never kept, and never
+  the order's (Arrange has every function). **A card's links** are `home-go` → `_homeGo(label, what)`: the function
+  opened, then its Edit, Checks or History, unless the person went elsewhere meanwhile (`_navGen`).
+- **Not taken**, each a feature of its own rather than part of the look, and cheap to add on these: favorites (stars
+  on cards, a count of them), a row view of Home's cards, the column's width dragged, a brand line over the column, a
+  zoom percentage that resets, a button that hides the toolbar, a panel widened to the whole board, and scopes in
+  Find. Favorites would need the order kept by the integration to keep them too.

@@ -16,13 +16,15 @@ CSS variables on `:host` in `lib/styles.js`. Styles use these, not numbers of th
 
 | Token | Values |
 |---|---|
-| Type | `--fb-t-xs` 11 px (tags, badges, the phone toolbar's words) · `--fb-t-sm` 12 px (secondary text, hints) · `--fb-t-md` 13 px (body, controls) · `--fb-t-lg` 15 px (section titles) · `--fb-t-xl` 18 px (dialog titles). Code uses the same sizes in the theme's code font. |
-| Weight | 400, and `--fb-w-strong` (500) for titles, labels and buttons. No 600 or 700. |
+| Type | `--fb-t-xs` 11 px (tags, badges, the phone toolbar's words) · `--fb-t-sm` 12 px (secondary text, hints) · `--fb-t-md` 13 px (body, controls) · `--fb-t-lg` 15 px (section titles) · `--fb-t-xl` 18 px (dialog titles) · `--fb-t-2xl` 24 px (a page's title and a count on Home). Code uses the same sizes in the theme's code font. |
+| Weight | 400; `--fb-w-strong` (500) for labels and buttons; `--fb-w-bold` (600, Home Assistant's bold where its theme has one) for the name of a thing and the title of a section (0.39.0b6: with one weight for everything, a heading read like a row). No 700. |
 | Line height | `--fb-lh` 1.45 for text; 1.2 for one-line controls |
 | Space | `--fb-s1` 4 · `--fb-s2` 8 · `--fb-s3` 12 · `--fb-s4` 16 · `--fb-s5` 24 px: Home Assistant's own `--ha-space-*` where its theme has them |
 | Corners | `--fb-r0` 4 px (small marks) · `--fb-r1` 8 px (fields) · `--fb-r2` 12 px (cards, rows) · `--fb-r3` 24 px (dialogs, as Home Assistant's) · `--fb-r-pill` (buttons, segmented controls, tags): Home Assistant's `--ha-border-radius-*` where its theme has them |
 | Control height | `--fb-h-dense` 32 px (in drawers and toolbars) · `--fb-h-form` 40 px (in dialogs and forms), as Home Assistant's buttons |
 | Shadow | `--fb-e1` (menus, toasts) · `--fb-e2` (dialogs, drawers) |
+| Surface (0.39.0b6) | `--fb-paper` (a page, the list, the canvas) · `--fb-rail` (what stands beside it: the column, a panel's head, a card's foot) · `--fb-line` (a line between them) · `--fb-tint` (what is chosen or pointed at) · `--fb-chip` (the square an icon sits in, a wash of the icon's own color). All mixed from the theme's own colors, never a palette of the board's. |
+| Marker (0.39.0b6) | A section's heading has a bar of its kind's color at its start, the same in the list and in Edit: what starts it (primary), what decides (amber), what it does (blue), what stands between or apart (secondary text). The color is never the only sign: the heading says it. |
 | Color | Home Assistant's theme variables, plus `--fb-red`, `--fb-amber`, `--fb-blue`, `--fb-green` and the `-ink` variants for text. No other hex values. White text (`--fb-on-fill`) sits on a fill darkened with `color-mix(… 70%, var(--fb-shade))`; a dimmed backdrop is `--fb-scrim`. |
 
 The board's own drawing (boxes, arrows, ports, hops) keeps its geometry: those numbers are rules the layout tests

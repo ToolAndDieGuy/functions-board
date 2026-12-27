@@ -8991,8 +8991,8 @@
  {
   "name": "tune rework: a setting added isn't shown (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      if (sets.length) secs.push(",
-  "replace": "      if (sets.length > 9) secs.push(",
+  "find": "      if (sets.length) { heads.push(",
+  "replace": "      if (sets.length > 9) { heads.push(",
   "suite": "board-edit",
   "only": "0.37.0 Tune: sentences",
   "expect": "its name, description and run mode are always under Settings"
@@ -22557,5 +22557,136 @@
   "replace": "        also = None\n",
   "suite": "backend",
   "expect": "test_a_switch_that_rewrote_a_shared_piece_has_it_in_its_row"
+ },
+ {
+  "name": "home counts: worth a look leaves out a check that fails",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  review: (c) => !!(c.checkBad || (c.probs && (c.probs.e || c.probs.w))),",
+  "replace": "  review: (c) => !!(c.probs && (c.probs.e || c.probs.w)),",
+  "suite": "home",
+  "expect": "0.39.0b6 Home's counts: all of them, what needs a look"
+ },
+ {
+  "name": "home counts: worth a look leaves out a thing worth a look",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "(c.probs && (c.probs.e || c.probs.w))),",
+  "replace": "(c.probs && c.probs.e)),",
+  "suite": "home",
+  "expect": "0.39.0b6 Home's counts: all of them, what needs a look"
+ },
+ {
+  "name": "home counts: a function with checks counts as having none",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  nochecks: (c) => !c.checks,",
+  "replace": "  nochecks: () => true,",
+  "suite": "home",
+  "expect": "0.39.0b6 Home's counts: all of them, what needs a look"
+ },
+ {
+  "name": "home counts: a filter nobody knows shows nothing",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "const is = HOME_IS[key] || HOME_IS.all;",
+  "replace": "const is = HOME_IS[key] || (() => false);",
+  "suite": "home",
+  "expect": "0.39.0b6 a filter nobody knows shows everything"
+ },
+ {
+  "name": "home: a count pressed still shows every card",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "      const cards = homeFilter(every, flt), v = this._sync.home,",
+  "replace": "      const cards = every, v = this._sync.home,",
+  "suite": "board-home",
+  "expect": "0.39.0b6 a count pressed shows just those functions",
+  "only": "counts that filter"
+ },
+ {
+  "name": "home: the counts are of the cards shown",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "const every = this._homeCards(), counts = homeCounts(every),",
+  "replace": "const every = this._homeCards(), counts = homeCounts(homeFilter(every, this._homeFlt)),",
+  "suite": "board-home",
+  "expect": "0.39.0b6 ... with the focus still on it, and the counts as they were",
+  "only": "counts that filter"
+ },
+ {
+  "name": "home: a count with none left says nothing",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "        + (!cards.length && flt !== 'all' ? `<div class=\"hnone\">",
+  "replace": "        + (false ? `<div class=\"hnone\">",
+  "suite": "board-home",
+  "expect": "0.39.0b6 a count that has come down to none says so",
+  "only": "counts that filter"
+ },
+ {
+  "name": "home: a card's Checks opens its Edit",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "if (what === 'edit') await this._openFnTune(); else if (what === 'checks') this._openChecks();",
+  "replace": "if (what === 'edit' || what === 'checks') await this._openFnTune();",
+  "suite": "board-home",
+  "expect": "0.39.0b6 Checks: with its saved checks",
+  "only": "counts that filter"
+ },
+ {
+  "name": "home: a card's History opens nothing",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": " else if (what === 'history') await this._openDebug();",
+  "replace": "",
+  "suite": "board-home",
+  "expect": "0.39.0b6 History: with what ran and what changed",
+  "only": "counts that filter"
+ },
+ {
+  "name": "home: a card's links aren't named for their function",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "aria-label=\"${T('home_go_a', { what: text, name: c.name })}\" title=",
+  "replace": "aria-label=\"${text}\" title=",
+  "suite": "board-home",
+  "expect": "0.39.0b6 each card has three ways in",
+  "only": "counts that filter"
+ },
+ {
+  "name": "jump: the list's buttons don't count",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "${title[s.group][0]}<span>${s.rows.length}</span></button>`",
+  "replace": "${title[s.group][0]}<span>0</span></button>`",
+  "suite": "board-panel",
+  "expect": "0.39.0b6 the list has a button for each of its sections",
+  "only": "Jump to a section"
+ },
+ {
+  "name": "jump: a list with one section has a button for it",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "      const jump = secs.length > 1 ? `<nav class=\"jump oljump\"",
+  "replace": "      const jump = secs.length > 0 ? `<nav class=\"jump oljump\"",
+  "suite": "board-panel",
+  "expect": "0.39.0b6 with the list narrowed, the buttons are of what is left",
+  "only": "Jump to a section"
+ },
+ {
+  "name": "jump: a section jumped to in the list doesn't get the focus",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "if (h) h.focus({ preventScroll: true }); } },",
+  "replace": "} },",
+  "suite": "board-panel",
+  "expect": "0.39.0b6 pressed, that section is in sight and its heading has the focus",
+  "only": "Jump to a section"
+ },
+ {
+  "name": "jump: Edit has no button for Settings",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (sets.length) { heads.push(['sets', T('tune_s_settings')]); secs.push(",
+  "replace": "      if (sets.length) { secs.push(",
+  "suite": "board-panel",
+  "expect": "0.39.0b6 Edit has a button for each section of the automation",
+  "only": "Jump to a section"
+ },
+ {
+  "name": "jump: a section jumped to in Edit doesn't get the focus",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } },",
+  "replace": "} },",
+  "suite": "board-panel",
+  "expect": "0.39.0b6 pressed, that section's heading has the focus",
+  "only": "Jump to a section"
  }
 ]

@@ -234,7 +234,7 @@ export const PARTS = {
       '_parkedRead', '_parkedStale'],
   },
   home: {
-    owns: ['_loose', '_harr', '_homeAsked'],
+    owns: ['_loose', '_harr', '_homeAsked', '_homeFlt'],
     offers: ['_fnOrder'],
   },
   outline: {
@@ -248,7 +248,8 @@ export const PARTS = {
   inspector: {
     owns: ['_insp', '_chkMore'],
     offers: ['_checksDraw', '_checksHtml', '_gripOn', '_inspActs', '_inspAt', '_inspBarHtml', '_inspBarRefresh',
-      '_inspFnBarHtml', '_inspFnRefresh', '_inspFocus', '_inspFollow', '_inspFull', '_inspOn', '_inspShow', '_inspWidth'],
+      '_inspFnBarHtml', '_inspFnRefresh', '_inspFocus', '_inspFollow', '_inspFull', '_inspOn', '_inspShow', '_inspWidth',
+      '_openChecks'],
   },
 };
 
@@ -476,18 +477,21 @@ export const USES = {
     snaps: ['_snapWhen'],
   },
   home: {
-    core: ['_checksOf', '_closeMenu', '_loadRegistries', '_menu', '_nameOf', '_open', '_pageRefresh', '_put',
-      '_toast', '_undoLast'],
+    core: ['_checksOf', '_closeDrawer', '_closeMenu', '_loadRegistries', '_menu', '_nameOf', '_open', '_pageRefresh',
+      '_put', '_toast', '_undoLast'],
+    debug: ['_openDebug'],
     early: ['_actPrime', '_actSpark'],
     functions: ['_areasOf', '_labelMany'],
     groups: ['_canLabel', '_countText', '_tagOf'],
     health: ['_hhPrime', '_hhRunLine', '_hhRunOf', '_hhStale', '_hhSummary'],
+    inspector: ['_openChecks'],
     list: ['_fnName', '_renderList'],
     manager: ['_openManager', '_scanRoles'],
     model: ['_liveConfig', '_logicIds'],
     onoff: ['_onOff', '_pauseOf'],
     problems: ['_probCount'],
     removal: ['_fnsOfKey', '_parkedFor'],
+    tune: ['_openFnTune'],
   },
   inspector: {
     compare: ['_cmpChanged'],

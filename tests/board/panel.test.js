@@ -276,6 +276,37 @@ test('0.39.0 An outside or related piece says which function it belongs to, and 
   done();
 });
 
+// 0.39.0b6 A long list and a long automation each have a way to their parts: a button per section, that goes there
+test('0.39.0 Jump to a section: over the list with how many each has, and over an automation\'s steps in Edit', async ({ browser }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  await fbq(page, '.outline .oljump').waitFor({ timeout: 8000 });
+  const bar = await el(page, (b) => ({ jump: [...b._$.outline.querySelectorAll('.oljump button')].map((x) => [x.dataset.v, x.firstChild.textContent.trim(), +x.querySelector('span').textContent]), secs: [...b._$.outline.querySelectorAll('.olsec')].map((x) => [x.dataset.key, x.querySelector('.olh span').textContent, x.querySelectorAll('.olrow').length]), label: b._$.outline.querySelector('.oljump').getAttribute('aria-label') }));
+  check('0.39.0b6 the list has a button for each of its sections, in their order, each with how many pieces it has', bar.jump.length > 2 && JSON.stringify(bar.jump) === JSON.stringify(bar.secs) && bar.label === 'Jump to', bar);
+  const last = bar.jump.at(-1)[0];
+  await fbq(page, `.outline .oljump [data-v="${last}"]`).click();
+  const went = await el(page, (b, k) => { const a = b.shadowRoot.activeElement, s = b._$.outline.querySelector(`.olsec[data-key="${k}"]`), body = b._$.outline; const r = s.getBoundingClientRect(), o = body.getBoundingClientRect(); return { focus: !!a && a.classList.contains('olh') && a.closest('.olsec') === s, seen: r.top < o.bottom && r.bottom > o.top }; }, last);
+  check('0.39.0b6 pressed, that section is in sight and its heading has the focus', went.focus && went.seen, went);
+  const narrowed = async (q) => { await fbq(page, '.outline .olq').fill(q); return until(() => el(page, (b, n) => { const rows = b._$.outline.querySelectorAll('.olrow').length; return rows && rows < n ? { jump: [...b._$.outline.querySelectorAll('.oljump button')].map((x) => [x.dataset.v, +x.querySelector('span').textContent]), secs: [...b._$.outline.querySelectorAll('.olsec')].map((x) => [x.dataset.key, x.querySelectorAll('.olrow').length]) } : null; }, bar.secs.reduce((n, x) => n + x[2], 0)), 5000).catch(() => null); };
+  const some = await narrowed('timer'), one = await narrowed('auto-close');
+  check('0.39.0b6 with the list narrowed, the buttons are of what is left; with one section left there is nowhere to jump', !!some && some.secs.length > 1 && JSON.stringify(some.jump) === JSON.stringify(some.secs) && !!one && one.secs.length === 1 && one.jump.length === 0, { some, one });
+  await fbq(page, '.outline .olq').fill('');
+  await fbq(page, '.outline .olsort').selectOption('name');
+  check('0.39.0b6 in another order there are no sections, and no buttons', (await fbq(page, '.outline .oljump').count()) === 0);
+  // ---- Edit: an automation's When, Only if, Then
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click();
+  await el(page, (b) => b._openTune(b._model.nodes.get('automation.garage_left_open')));
+  await fbq(page, '.drawer .tune .tjump').waitFor({ timeout: 8000 });
+  const tj = await el(page, (b) => ({ jump: [...b._$.drawer.querySelectorAll('.tjump button')].map((x) => [x.dataset.v, x.textContent.trim()]), secs: [...b._$.drawer.querySelectorAll('.tune.tone1>.tgrp,.tune.tone1>.tsets')].map((x) => [x.dataset.key, x.querySelector('h4').textContent.trim()]) }));
+  check('0.39.0b6 Edit has a button for each section of the automation, by its heading', tj.jump.length >= 3 && JSON.stringify(tj.jump) === JSON.stringify(tj.secs) && tj.jump[0][1] === 'When', tj);
+  const to = tj.jump.at(-1)[0];
+  await fbq(page, `.drawer .tjump [data-v="${to}"]`).click();
+  const tw = await el(page, (b, k) => { const a = b.shadowRoot.activeElement, s = b._$.drawer.querySelector(`.tune.tone1>[data-key="${k}"]`); return !!a && a.tagName === 'H4' && a.parentElement === s; }, to);
+  check('0.39.0b6 pressed, that section\'s heading has the focus', tw === true, tw);
+  done();
+});
+
 test('0.37.0 The panel follows the selection: a box clicked opens its panel, the selection let go closes it, and a lens, the editor and unsaved Tune keep theirs', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

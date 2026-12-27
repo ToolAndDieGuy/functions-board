@@ -1,4 +1,4 @@
-style {175635 chars, #3aafe978}
+style {184329 chars, #c2830772}
 div.board.compact.m-panel.nolist.onpage.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -359,9 +359,20 @@ Related, not in this function. Select it to add it."
             span.muted.oln role="status" | 10 pieces
             a.dhelp.fbb.fbb-icon aria-label="Help: the list (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/board.md#the-list" title="Help: the list (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
+          nav.jump.oljump aria-label="Jump to"
+            button data-act="ol-jump" data-v="g-in" | Inputs
+              span | 2
+            button data-act="ol-jump" data-v="g-logic" | Logic
+              span | 4
+            button data-act="ol-jump" data-v="g-mid" | In the middle
+              span | 2
+            button data-act="ol-jump" data-v="g-out" | Outputs
+              span | 1
+            button data-act="ol-jump" data-v="g-related" | Related
+              span | 1
           div.olbody aria-label="The pieces of this function. Up and Down move between them, Space selects one, Enter opens it." role="group"
             section.olsec aria-label="Inputs" data-key="g-in"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Inputs
                 span.fbn | 2
                 small | What this function reads: what starts it and what it checks
@@ -386,7 +397,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Event
                     span.olwire | Triggers Garage: left open.
             section.olsec aria-label="Logic" data-key="g-logic"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Logic
                 span.fbn | 4
                 small | Its automations and scripts
@@ -428,7 +439,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Automation
                     span.olwire | Triggered by Garage Door. Changes Garage open timer.
             section.olsec aria-label="In the middle" data-key="g-mid"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | In the middle
                 span.fbn | 2
                 small | What it changes and also reads
@@ -453,7 +464,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Helper
                     span.olwire | Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Triggers Garage: left open. Is checked by Garage: restart timer when reopened.
             section.olsec aria-label="Outputs" data-key="g-out"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Outputs
                 span.fbn | 1
                 small | What it changes or runs
@@ -469,7 +480,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Action
                     span.olwire | Changed by Close garage, Garage: left open.
             section.olsec aria-label="Related" data-key="g-related"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Related
                 span.fbn | 1
                 small | Not in this function: automations and Node-RED flows that use its pieces
@@ -531,9 +542,28 @@ Related, not in this function. Select it to add it."
       div.page
         div.home.pg
           header.hmhd
-            p.pglead | Every function in this home, and what's worth a look across all of it.
+            div
+              h2.hmt | Your functions
+              p.pglead | Every function in this home, and what's worth a look across all of it.
             a.dhelp.fbb.fbb-icon aria-label="Help: this page (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/home.md" title="Help: this page (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
+          div.hmets aria-label="Show only" role="group"
+            button.hmet aria-pressed="true" data-act="home-flt" data-v="all"
+              ha-icon aria-hidden="true" icon="mdi:view-grid-outline"
+              span | All
+              strong | 3
+            button.hmet aria-pressed="false" data-act="home-flt" data-v="review" title="Functions with a problem or something worth a look on their board, or a saved check that fails or can't be told"
+              ha-icon aria-hidden="true" icon="mdi:alert-circle-outline"
+              span | Worth a look
+              strong | 0
+            button.hmet aria-pressed="false" data-act="home-flt" data-v="paused"
+              ha-icon aria-hidden="true" icon="mdi:pause-circle-outline"
+              span | Paused
+              strong | 0
+            button.hmet aria-pressed="false" data-act="home-flt" data-v="nochecks"
+              ha-icon aria-hidden="true" icon="mdi:flask-empty-outline"
+              span | No saved checks
+              strong | 3
           section.hlook aria-labelledby="fbhomelook"
             div.hlt
               h2 | Worth a look
@@ -547,35 +577,68 @@ Related, not in this function. Select it to add it."
           section.hsec aria-labelledby="fbhomefns"
             div.hsh
               h2 | Functions
-              span.hfn.muted | 3 functions
+              span.hfn.muted role="status" | 3 functions
               button.fbb.fbb-secondary aria-haspopup="menu" data-act="home-by" title="Sort functions by" type="button"
                 ha-icon icon="mdi:sort"
                 span | Sort: A to Z
             div.hcards data-key="c|"
-              button.hcard data-fn="furnace_filter"
-                span.hch
-                  ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
-                  span.hcn | Furnace filter
-                span.hcw | 2 automations · 1 script · 2 helpers
-                span.hcf
-                  span | No runs yet
-                  span | No checks yet
-              button.hcard data-fn="garage"
-                span.hch
-                  ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
-                  span.hcn | Garage
-                span.hcw | 3 automations · 1 script · 2 helpers
-                span.hcf
-                  span | No runs yet
-                  span | No checks yet
-              button.hcard data-fn="morning"
-                span.hch
-                  ha-icon icon="mdi:airplane" style="color:var(--purple-color, purple)"
-                  span.hcn | Morning
-                span.hcw | 2 automations · 1 script · 2 helpers
-                span.hcf
-                  span | No runs yet
-                  span | No checks yet
+              div.hcardw data-key="w|furnace_filter"
+                button.hcard data-fn="furnace_filter"
+                  span.hch
+                    ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
+                    span.hcn | Furnace filter
+                  span.hcw | 2 automations · 1 script · 2 helpers
+                  span.hcf
+                    span | No runs yet
+                    span | No checks yet
+                div.hlinks aria-label="Furnace filter" role="group"
+                  button aria-label="Edit: Furnace filter" data-act="home-go" data-label="furnace_filter" data-v="edit" title="Edit: Furnace filter"
+                    ha-icon aria-hidden="true" icon="mdi:tune-variant"
+                    span | Edit
+                  button aria-label="Checks: Furnace filter" data-act="home-go" data-label="furnace_filter" data-v="checks" title="Checks: Furnace filter"
+                    ha-icon aria-hidden="true" icon="mdi:flask-outline"
+                    span | Checks
+                  button aria-label="History: Furnace filter" data-act="home-go" data-label="furnace_filter" data-v="history" title="History: Furnace filter"
+                    ha-icon aria-hidden="true" icon="mdi:timeline-clock-outline"
+                    span | History
+              div.hcardw data-key="w|garage"
+                button.hcard data-fn="garage"
+                  span.hch
+                    ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
+                    span.hcn | Garage
+                  span.hcw | 3 automations · 1 script · 2 helpers
+                  span.hcf
+                    span | No runs yet
+                    span | No checks yet
+                div.hlinks aria-label="Garage" role="group"
+                  button aria-label="Edit: Garage" data-act="home-go" data-label="garage" data-v="edit" title="Edit: Garage"
+                    ha-icon aria-hidden="true" icon="mdi:tune-variant"
+                    span | Edit
+                  button aria-label="Checks: Garage" data-act="home-go" data-label="garage" data-v="checks" title="Checks: Garage"
+                    ha-icon aria-hidden="true" icon="mdi:flask-outline"
+                    span | Checks
+                  button aria-label="History: Garage" data-act="home-go" data-label="garage" data-v="history" title="History: Garage"
+                    ha-icon aria-hidden="true" icon="mdi:timeline-clock-outline"
+                    span | History
+              div.hcardw data-key="w|morning"
+                button.hcard data-fn="morning"
+                  span.hch
+                    ha-icon icon="mdi:airplane" style="color:var(--purple-color, purple)"
+                    span.hcn | Morning
+                  span.hcw | 2 automations · 1 script · 2 helpers
+                  span.hcf
+                    span | No runs yet
+                    span | No checks yet
+                div.hlinks aria-label="Morning" role="group"
+                  button aria-label="Edit: Morning" data-act="home-go" data-label="morning" data-v="edit" title="Edit: Morning"
+                    ha-icon aria-hidden="true" icon="mdi:tune-variant"
+                    span | Edit
+                  button aria-label="Checks: Morning" data-act="home-go" data-label="morning" data-v="checks" title="Checks: Morning"
+                    ha-icon aria-hidden="true" icon="mdi:flask-outline"
+                    span | Checks
+                  button aria-label="History: Morning" data-act="home-go" data-label="morning" data-v="history" title="History: Morning"
+                    ha-icon aria-hidden="true" icon="mdi:timeline-clock-outline"
+                    span | History
           section.hloose.hsec aria-labelledby="fbhomeloose"
             div.hsh
               h2 | Not in any function yet

@@ -34,6 +34,14 @@ templates to look at, what reads something that's gone, helpers and blueprints n
 
 ## Functions
 
+At the head of Home are four counts: **All**, **Worth a look** (a problem or something worth a look on its board, or a
+saved check that fails or can't be told), **Paused** and **No saved checks**. Each is also a filter: press one and
+only those functions' cards show, in the order you have them, with "2 of 9" beside the heading. They overlap (a paused
+function may also have no checks). A count that has come down to none says so, with **Show all**.
+
+Under each card are three ways in: **Edit**, **Checks** and **History** open that function at its own Edit, its saved
+checks or its History.
+
 A card for each function: its name and icon, what's in it, when it last ran, how its saved checks did in the last
 **Check every function**, and at most one tag. Between them are **the past two weeks as small bars**, a bar a day for how
 often its automations ran, the part that failed marked in red, with an arrow when it ran clearly more or less in the second

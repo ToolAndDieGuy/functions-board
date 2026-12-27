@@ -450,3 +450,39 @@ test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars an
   check('0.39.0 Home\'s trend: no errors', page.logs.length === 0, page.logs);
   done();
 });
+
+// 0.39.0b6 Home starts with what there is to see: counts that are also filters, and under each card the three places people
+// go from it
+test('0.39.0 Home: counts that filter the cards, and a card\'s links to its Edit, Checks and History', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i);
+  const CK = { id: 'c1', name: 'Opening starts the timer', at: 1, items: [], start: {}, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [] };
+  await el(page, (b, [l, c]) => { b._setChecks(l, [c]); b._pauses = Object.assign({}, b._pauses, { [l]: { paused: true, holds: ['user'], held_by: [], waiting: [], pending: [], members: [] } }); b._save(); return b._showPage({ page: 'home', parts: [] }); }, [garage, CK]);
+  await fbq(page, '.page .home .hmets').waitFor({ timeout: 8000 });
+  const mets = () => el(page, (b) => Object.fromEntries([...b._$.page.querySelectorAll('.hmet')].map((x) => [x.dataset.v, { says: x.querySelector('span').textContent, n: +x.querySelector('strong').textContent, on: x.getAttribute('aria-pressed') === 'true' }])));
+  const cards = () => el(page, (b) => [...b._$.page.querySelectorAll('.hcards .hcard')].map((x) => x.querySelector('.hcn').textContent));
+  const m0 = await mets(), all = await cards(), total = await el(page, (b) => b._data.functions.length);
+  check('0.39.0b6 Home has a title and four counts: all, worth a look, paused, with no saved checks; All is on', (await fbq(page, '.home .hmt').innerText()) === 'Your functions' && Object.keys(m0).join() === 'all,review,paused,nochecks' && m0.all.on && m0.all.n === total && m0.all.says === 'All' && m0.paused.n === 1 && m0.nochecks.n === total - 1 && all.length === total, { m0, all });
+  await fbq(page, '.hmet[data-v="nochecks"]').click();
+  const m1 = await mets(), some = await cards();
+  check('0.39.0b6 a count pressed shows just those functions, in the order they were, and says how many of how many', m1.nochecks.on && !m1.all.on && some.length === total - 1 && !some.includes('Garage') && JSON.stringify(some) === JSON.stringify(all.filter((n) => n !== 'Garage')) && (await fbq(page, '.home .hfn').innerText()) === `${total - 1} of ${total}`, { m1, some, all });
+  check('0.39.0b6 ... with the focus still on it, and the counts as they were', (await el(page, (b) => { const a = b.shadowRoot.activeElement; return a && a.dataset.v; })) === 'nochecks' && m1.all.n === m0.all.n && m1.paused.n === 1);
+  await fbq(page, '.hmet[data-v="paused"]').click();
+  check('0.39.0b6 Paused: the one that is', JSON.stringify(await cards()) === JSON.stringify(['Garage']), await cards());
+  await el(page, (b, l) => { const p = Object.assign({}, b._pauses); delete p[l]; b._pauses = p; b._renderHome(); }, garage);
+  const none = await el(page, (b) => { const x = b._$.page.querySelector('.hnone'); return x ? { says: x.textContent.replace(/\s+/g, ' ').trim(), cards: b._$.page.querySelectorAll('.hcards .hcard').length } : null; });
+  check('0.39.0b6 a count that has come down to none says so, with the way back to all', !!none && none.cards === 0 && /None of your functions is in this count now\. Show all/.test(none.says), none);
+  await fbq(page, '.hnone [data-act="home-flt"]').click();
+  check('0.39.0b6 Show all: every function again', (await cards()).length === total && (await mets()).all.on);
+  // ---- a card's links
+  const links = await el(page, (b, l) => [...b._$.page.querySelectorAll(`.hlinks [data-label="${l}"]`)].map((x) => [x.dataset.v, x.textContent.trim(), x.getAttribute('aria-label')]), garage);
+  check('0.39.0b6 each card has three ways in, named for the function to a screen reader', JSON.stringify(links) === JSON.stringify([['edit', 'Edit', 'Edit: Garage'], ['checks', 'Checks', 'Checks: Garage'], ['history', 'History', 'History: Garage']]), links);
+  const at = () => el(page, (b) => ({ fn: b._model && b._fnName(b._model.label), page: !!b._page, mode: b._dw.state ? b._dw.state.mode : null, fnp: !!(b._dw.state && b._dw.state.fn), tab: (b._$.drawer.querySelector('.itabs [role="tab"][aria-selected="true"]') || { dataset: {} }).dataset.v || null }));
+  const go = async (v) => { await el(page, (b) => { b._closeDrawer(); return b._showPage({ page: 'home', parts: [] }); }); await fbq(page, `.hlinks [data-label="${garage}"][data-v="${v}"]`).click(); return (await until(async () => { const a = await at(); return a.fn === 'Garage' && !a.page && a.mode ? a : null; }, 4000).catch(() => null)) || at(); };
+  const e = await go('edit');
+  check('0.39.0b6 Edit: the function opens with its own Edit', e.fn === 'Garage' && !e.page && e.mode === 'tune' && e.fnp, e);
+  const c = await go('checks');
+  check('0.39.0b6 Checks: with its saved checks', c.fn === 'Garage' && !c.page && c.tab === 'checks' && (await fbq(page, '.drawer .fchk .ckr').count()) === 1, c);
+  const h = await go('history');
+  check('0.39.0b6 History: with what ran and what changed', h.fn === 'Garage' && !h.page && h.mode === 'debug', h);
+  done();
+});

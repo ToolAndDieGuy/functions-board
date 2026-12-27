@@ -901,6 +901,8 @@ test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Tak
   // ---- a step dragged by its grip among the steps of its list
   await editBox(page, K);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  // (0.39.0b6: the steps it is dragged among are in the middle of the pane, not at the edge that scrolls it)
+  await el(page, (bb) => { const l = [...bb._$.drawer.querySelectorAll('.tune .tline')].filter((x) => /^\["actions"/.test(x.dataset.key)); l[1].scrollIntoView({ block: 'center' }); });
   const grips = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const g = x.querySelector('.tsgrip'), r = g && g.getBoundingClientRect(), w = x.getBoundingClientRect(); return { key: x.dataset.key, grip: !!g, x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, top: w.top, bottom: w.bottom }; }));
   const ga = grips.filter((g) => /^\["actions"/.test(g.key));
   check('0.37.0 (b10) a step with others beside it has a grip; one alone in its list (the only condition) has none', ga.length === 3 && ga.every((g) => g.grip) && grips.find((g) => g.key === P(['triggers', 0])).grip && grips.find((g) => g.key === P(['conditions', 0])).grip === false, grips);

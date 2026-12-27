@@ -24,6 +24,15 @@ export const STYLE = `
   --fb-s1:var(--ha-space-1,4px);--fb-s2:var(--ha-space-2,8px);--fb-s3:var(--ha-space-3,12px);--fb-s4:var(--ha-space-4,16px);--fb-s5:var(--ha-space-6,24px);
   --fb-r0:var(--ha-border-radius-sm,4px);--fb-r1:var(--ha-border-radius-md,8px);--fb-r2:var(--ha-border-radius-lg,12px);--fb-r3:var(--ha-dialog-border-radius,var(--ha-border-radius-3xl,24px));--fb-r-pill:var(--ha-border-radius-pill,9999px);
   --fb-h-dense:32px;--fb-h-form:40px;
+  /* (0.39.0b6) the look: the page a shade of the theme's own color, what stands beside it (the column, a panel's head) a
+     shade more, lines that don't shout, what is chosen tinted; names and titles a weight above labels; a page's title and a
+     count; the square an icon sits in */
+  --fb-paper:color-mix(in srgb,var(--primary-color) 3%,var(--primary-background-color));
+  --fb-rail:color-mix(in srgb,var(--primary-color) 4%,var(--card-background-color));
+  --fb-line:color-mix(in srgb,var(--primary-text-color) 14%,transparent);
+  --fb-tint:color-mix(in srgb,var(--primary-color) 12%,var(--card-background-color));
+  --fb-chip:color-mix(in srgb,currentColor 12%,transparent);
+  --fb-w-bold:var(--ha-font-weight-bold,600);--fb-t-2xl:24px;
   /* white text on a fill, the shade fills are darkened with, and the success color */
   --fb-on-fill:#fff;--fb-shade:#000;--fb-scrim:rgba(0,0,0,.4);--fb-green:var(--success-color,#43a047);
   --fb-e1:0 2px 8px rgba(0,0,0,.24);--fb-e2:0 8px 28px rgba(0,0,0,.34);
@@ -1747,4 +1756,89 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .snapdlg .snaptake{display:flex;gap:var(--fb-s2);align-items:stretch}.snapdlg .snaptake input{flex:1;min-width:0}.snapdlg .snaplist{display:flex;flex-direction:column;gap:var(--fb-s5)}.snapdlg .snaphead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s3);min-height:var(--fb-h-form);padding:var(--fb-s1) var(--fb-s3) 0}.snapdlg .snapgrp{gap:var(--fb-s1)}.snapdlg .snapgrp>.muted{padding:0 var(--fb-s3) var(--fb-s3)}.snapdlg .snapside{color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep{display:inline-flex;flex-direction:row;align-items:center;gap:var(--fb-s2);color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep select{padding:var(--fb-s1) var(--fb-s2);font-size:var(--fb-t-md)}.snapdlg .snapask{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--fb-amber);border-radius:var(--fb-r1);background:color-mix(in srgb,var(--fb-amber) 10%,transparent);color:var(--fb-amber-ink)}.snapdlg .snapask span{flex:1;min-width:12em}.snapdlg .snapask .fbb{flex:none;min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .fbrow.snapdel{border-color:var(--fb-red);background:color-mix(in srgb,var(--fb-red) 8%,transparent)}.snapdlg .fbrow.snapdel .fbrt{color:var(--fb-red-ink)}.snapdlg .fbrow .fbra .fbb:not(.fbb-icon){min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .snapgrp>.fbb{align-self:flex-start}.snapdlg .snapspace{margin:0;font-size:var(--fb-t-sm)}.board.compact .snapdlg .fbrow{flex-wrap:wrap}.board.compact .snapdlg .fbrow .fbra{flex-basis:100%;justify-content:flex-end}
 /* (0.37.3) forced colors (Windows' contrast themes): backgrounds and shadows are taken away, and with them what marks
    a box or a row as picked, a lens or a choice as on. An outline in the system's highlight color says it instead */
-@media (forced-colors:active){.node.sel,.node.now,.olrow.sel,.olrow.now,.olrow.lit,.dbrow.on,.fbseg button.on,.tools .lens.on,.fbtabs button[aria-selected="true"],.sbtabs [role="tab"][aria-selected="true"],.sbviews [role="tab"][aria-selected="true"]{outline:2px solid Highlight;outline-offset:-2px}.fbtag{border:1px solid CanvasText}}`;
+@media (forced-colors:active){.node.sel,.node.now,.olrow.sel,.olrow.now,.olrow.lit,.dbrow.on,.fbseg button.on,.tools .lens.on,.fbtabs button[aria-selected="true"],.sbtabs [role="tab"][aria-selected="true"],.sbviews [role="tab"][aria-selected="true"]{outline:2px solid Highlight;outline-offset:-2px}.fbtag{border:1px solid CanvasText}}
+
+/* ==== (0.39.0b6) The look. What was hard to follow was that everything had one weight and one surface: a page, the
+   column beside it and a panel's head were the same grey, a section's heading read like a row, and an icon was a mark
+   among words. Here: surfaces a shade apart, taken from the theme (never a palette of the board's own); a marker and a
+   color per kind of section (what starts it, what decides, what it does, what stands between), shared by the list and
+   Edit; icons in a square of their own color; names a weight above what is said of them; and a way to jump. */
+.board :is(.page,.outline,.vp){background-color:var(--fb-paper)}
+.board :is(.list,.drawer>.dhead,.dlg>.dhd,.olhead){background-color:var(--fb-rail)}
+.board :is(.list,.bar,.drawer,.drawer>.dhead,.drawer>.itabsh,.olhead){border-color:var(--fb-line)}
+.list .fn.cur,.list .lnav .lbtn.cur{box-shadow:inset var(--fb-s1) 0 var(--primary-color);background:var(--fb-tint)}
+.list .fn.cur .fnn{font-weight:var(--fb-w-bold)}
+.list .fn{gap:var(--fb-s2)}
+.list .fn ha-icon,.home .hch ha-icon,.hmet ha-icon,.olrow .ic{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;
+  width:var(--fb-h-dense);height:var(--fb-h-dense);padding:var(--fb-s1);border-radius:var(--fb-r1);background:var(--fb-chip)}
+.list .fn ha-icon{--mdc-icon-size:18px}
+.board .bar .tt,.drawer .dtitle,.pal .palh,.home .hcn,.home .hsh h2,.olsec .olh,.tune .fbsec h4,.olsec .olrow .olname{font-weight:var(--fb-w-bold)}
+/* a marker per kind of section, the same in the list and in Edit */
+.olsec,.tune.tone1>.fbsec{--mk:var(--fb-primary-ink);scroll-margin-top:var(--fb-s3)}
+.olsec[data-key=g-logic],.tune.tone1>[data-key=conditions]{--mk:var(--fb-amber-ink)}
+.olsec[data-key=g-out],.tune.tone1>[data-key=actions]{--mk:var(--fb-blue-ink)}
+.olsec[data-key=g-mid],.olsec[data-key=g-loose],.olsec[data-key=g-related],.tune.tone1>.tsets{--mk:var(--secondary-text-color)}
+.olsec .olh,.tune.tone1>.tgrp>h4,.tune.tone1>.tsets>h4{padding-inline-start:var(--fb-s2);box-shadow:inset var(--fb-s1) 0 var(--mk)}
+.olsec .olh:focus-visible,.tune.tone1>.fbsec>h4:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+.olrow:not(.off):not(.running) .ic{color:var(--mk,var(--fb-primary-ink))}
+.olsec .olrow:not(.lit):not(.now):not(.unlit):not(.sel){border-color:var(--fb-line)}
+/* the way to a section: over the list, and over an automation's steps in Edit */
+.jump{display:flex;align-items:center;gap:var(--fb-s1);flex:none;overflow:auto;scrollbar-width:thin;padding:var(--fb-s1)}
+.jump button{display:inline-flex;align-items:center;justify-content:center;gap:var(--fb-s2);white-space:nowrap;min-height:var(--fb-h-dense);padding:var(--fb-s1) var(--fb-s3);
+  font:inherit;font-size:var(--fb-t-sm);font-weight:var(--fb-w-strong);color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--fb-line);border-radius:var(--fb-r1);cursor:pointer}
+.jump button span{font-variant-numeric:tabular-nums;color:var(--fb-primary-ink);font-weight:var(--fb-w-bold)}
+.outline>.jump{padding-inline:var(--fb-s3);background:var(--card-background-color);border-bottom:1px solid var(--fb-line)}
+.tune.tone1>.jump{background:var(--fb-paper);border-radius:var(--fb-r2)}
+/* (Home Assistant's own Add button for a section stands in a box: with nothing in it yet, the box takes no room) */
+.tune.tone1 .taddbox{min-height:var(--fb-h-dense)}
+.tune.tone1 .taddbox:empty{min-height:0}
+.tune.tone1>.jump button{flex:1}
+.board.compact .jump button{min-height:var(--fb-h-form)}
+/* (a row picked on a phone has the sheet over the list: the jump bar makes room, and is back when the sheet closes) */
+.board.compact .stage:has(>.drawer.sheet:not([hidden])) .outline>.jump{display:none}
+/* Home: its title, the counts that filter, a card with its three ways in */
+.home .hmt{margin:0 0 var(--fb-s1);font-size:var(--fb-t-2xl);font-weight:var(--fb-w-bold);letter-spacing:-.03em}
+.hmets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--fb-s3)}
+.hmet{--mk:var(--fb-primary-ink);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--fb-s1);text-align:start;cursor:pointer;overflow-wrap:anywhere;
+  font:inherit;font-weight:var(--fb-w-strong);color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--fb-line);border-radius:var(--fb-r2);padding:var(--fb-s4)}
+.hmet[data-v=review]{--mk:var(--fb-amber-ink)}
+.hmet[data-v=nochecks]{--mk:var(--fb-blue-ink)}
+.hmet[data-v=paused]{--mk:var(--secondary-text-color)}
+.hmet[aria-pressed=true]{background:var(--fb-tint);border-color:var(--primary-color);box-shadow:inset 0 -2px var(--primary-color)}
+.hmet strong{font-size:var(--fb-t-2xl);line-height:1.2;font-weight:var(--fb-w-bold);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.hmet ha-icon{grid-column:2;grid-row:1/3;--mdc-icon-size:21px;color:var(--mk);width:var(--fb-h-form);height:var(--fb-h-form)}
+.hmet span{grid-column:1}
+.home .hlook{background:var(--fb-rail);border-color:var(--fb-line);border-inline-start:var(--fb-s1) solid var(--fb-amber-ink)}
+.home .hsh h2{font-size:var(--fb-t-xl);letter-spacing:-.02em}
+.hcardw{display:flex;flex-direction:column;min-width:0;background:var(--card-background-color);border:1px solid var(--fb-line);border-radius:var(--fb-r2)}
+.hcardw:focus-within{border-color:var(--primary-color)}
+.hcardw .hcard{flex:1;min-width:0;gap:var(--fb-s3);border:none;box-shadow:none;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.hcardw .hcard:focus-visible,.hlinks button:focus-visible{outline-offset:-2px}
+.hlinks{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s1);padding:var(--fb-s1);background:var(--fb-rail);border-top:1px solid var(--fb-line);border-radius:0 0 var(--fb-r2) var(--fb-r2)}
+.hlinks button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:var(--fb-s1);min-height:var(--fb-h-dense);border:none;border-radius:var(--fb-r1);background:none;font:inherit;font-size:var(--fb-t-sm);color:var(--primary-text-color);cursor:pointer}
+.hlinks ha-icon{--mdc-icon-size:17px;color:var(--fb-primary-ink)}
+.board.compact .hlinks button{min-height:var(--fb-h-form)}
+.home .hch{gap:var(--fb-s3)}
+.home .hch ha-icon{width:var(--fb-h-form);height:var(--fb-h-form);--mdc-icon-size:23px}
+.home .hcf{margin-top:auto;padding-top:var(--fb-s3);border-color:var(--fb-line)}
+.hnone{padding:var(--fb-s5);border:1px dashed var(--fb-edge);border-radius:var(--fb-r2);text-align:center}
+@container (max-width:780px){
+  .hmets{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--fb-s2)}
+  .hmet{padding:var(--fb-s2) var(--fb-s3)}
+  .hmet strong{font-size:var(--fb-t-xl)}
+  .hmet ha-icon{display:none}
+  .home .hmt{font-size:var(--fb-t-xl)}
+}
+/* the canvas: a box's name above what is said of it, its kind as a small tab, an automation's or script's icon in the
+   theme's color, and an edge that is seen on the tinted page */
+.board .node:not(.dim):not(.outside):not(.suggest):not(.tool) .name{font-weight:var(--fb-w-bold)}
+.board .node:is(.d-automation,.d-script):not(.dim):not(.off) .ic{color:var(--fb-primary-ink)}
+.board .node:not(.outside):not(.dim):not(.tool):not(.suggest)>.tag{color:var(--primary-text-color);background:var(--fb-rail);border-color:var(--fb-line);font-weight:var(--fb-w-bold)}
+.board .node:not(.sel):not(.running):not(.dim):not(.hov):not(.outside):not(.suggest):not(.warn):not(.err):not(.tool){border-color:color-mix(in srgb,var(--primary-text-color) 24%,transparent)}
+.board .zoom{background:var(--fb-rail);border-color:var(--fb-line)}
+@media(hover:hover){
+  .board .jump button:hover,.board .hmet:hover,.board .hlinks button:hover,.board .olrow:not(.sel):not(.lit):not(.now):hover{border-color:var(--primary-color);background-color:var(--fb-tint)}
+  .home .hcards .hcardw .hcard:hover{background:var(--fb-rail)}
+}
+@media(forced-colors:active){.hmet[aria-pressed=true]{border:2px solid Highlight}}
+`;

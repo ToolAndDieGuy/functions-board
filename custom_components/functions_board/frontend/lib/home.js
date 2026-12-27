@@ -75,6 +75,20 @@ export function homeTag(c) {
 
 // A to Z (the start), problems (most first), area, size (biggest first), recently ran, recently changed
 export const HOME_SORTS = ['name', 'prob', 'area', 'size', 'ran', 'changed'];
+
+// (0.39.0b6) The counts at the head of Home. Each is a filter of the cards under it, by the very rule that counted it, so a
+// count never says a number its list doesn't show. They overlap (a paused function may also have no checks), and "all"
+// is every card. A card: what _homeCard makes (probs: { e, w }, checkBad, paused, checks).
+export const HOME_FILTERS = ['all', 'review', 'paused', 'nochecks'];
+const HOME_IS = {
+  all: () => true,
+  // something to look at: a problem or a thing worth a look on its board, or a saved check that fails or can't be told
+  review: (c) => !!(c.checkBad || (c.probs && (c.probs.e || c.probs.w))),
+  paused: (c) => !!c.paused,
+  nochecks: (c) => !c.checks,
+};
+export function homeFilter(cards, key) { const is = HOME_IS[key] || HOME_IS.all; return (cards || []).filter(is); }
+export function homeCounts(cards) { return Object.fromEntries(HOME_FILTERS.map((k) => [k, homeFilter(cards, k).length])); }
 export const ORDERS_MAX = 10;
 
 const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }) || String(a.label).localeCompare(String(b.label));

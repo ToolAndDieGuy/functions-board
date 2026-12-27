@@ -119,6 +119,9 @@ List**.
 
 ### The list
 
+Over the rows are buttons, one for each heading with how many pieces it has: press one to go to that section.
+Each heading has a bar of its own color, and its rows' icons take it.
+
 Every piece the board shows is a row, under what it is to the function:
 
 | Heading | What comes under it |

@@ -1,4 +1,4 @@
-style {175635 chars, #3aafe978}
+style {184329 chars, #c2830772}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -409,6 +409,11 @@ Related, not in this function. Select it to add it."
               button aria-selected="false" data-act="insp-tab" data-v="uses" role="tab" type="button" | Uses
         div.tone1.tune
           p.tleadl.tsub | Change a value where it is, or open a step to change anything about it in Home Assistant's own editor. Pin what you change most: it shows in the function's Edit.
+          nav.jump.tjump aria-label="Jump to"
+            button data-act="tune-jump" data-v="triggers" | When
+            button data-act="tune-jump" data-v="conditions" | Only if
+            button data-act="tune-jump" data-v="actions" | Then
+            button data-act="tune-jump" data-v="sets" | Settings
           section.fbsec.tgrp data-key="triggers"
             h4 | When
             div.tlines

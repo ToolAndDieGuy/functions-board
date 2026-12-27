@@ -47,7 +47,9 @@ Edit opens in the drawer beside the board (a sheet on a phone).
 
 ## What Edit shows
 
-An automation or script reads as what it does, with the values you can change in place:
+An automation or script reads as what it does, with the values you can change in place. Over its steps are buttons
+for its sections (**When**, **Only if**, **Then**, **Settings**), which go there in a long one; each heading has the
+color its kind has in the list.
 
 - **When** (its triggers), **Only if** (its conditions) and **Then** (its actions), each step **a sentence**, with what's
   inside an if, a choose, a repeat or a parallel step indented under it.

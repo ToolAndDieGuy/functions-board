@@ -69,6 +69,7 @@ export const tunePart = joinPart('tune', {
         // the Tune panel (0.24.0)
         actions: {
           'tune-on': (el) => { this._tuneOn(el); },
+          'tune-jump': (el) => { const s = this._$.drawer.querySelector(`.tune.tone1>[data-key="${el.dataset.v}"]`), h = s && s.querySelector('h4'); if (s) { s.scrollIntoView({ block: 'start' }); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } },
           'tune-choice': (el) => { this._tuneChoice(el); },
           'tune-pin': (el) => { this._tunePin(el); },
           'tune-open': (el) => { this._tuneReopen(el.dataset.k); },
@@ -451,7 +452,7 @@ export const tunePart = joinPart('tune', {
       const off = !!t.ro, m = this._tuneModel(t), shows = this._tuneShows(t, c.label);
       const hs = this._hass.states[t.key];
       const status = t.ro ? tag(T('tune_st_ro')) : t.dom === 'automation' && hs ? (hs.state === 'off' ? tag(T('tune_st_off')) : tag(T('tune_st_on'), 'green')) : '';
-      const secs = [];
+      const secs = [], heads = [];
       // what it does, step by step, with its values in place
       if (m.st && !m.st.bp) {
         const broken = new Map(((this._model && this._model.problems) || []).filter((p) => BROKEN.has(p.kind)).map((p) => [p.ref, p]));
@@ -467,6 +468,7 @@ export const tunePart = joinPart('tune', {
           }).join('');
           // Home Assistant's own Add button for this section (its dialog picks the kind of step)
           const add = off ? '' : `<div class="selbox taddbox" data-key="add|${esc(g.key)}" data-add="${esc(t.key + '|' + pathKey([g.key]) + '|' + SEC_KIND[g.sec])}"></div>`;
+          heads.push([g.sec, SECS[g.sec][0]()]);
           secs.push(`<section class="fbsec tgrp" data-key="${esc(g.sec)}"><h4>${SECS[g.sec][0]()}</h4>${rows ? `<div class="tlines">${rows}</div>` : `<p class="muted">${SECS[g.sec][1]()}</p>`}${add}</section>`);
         });
       }
@@ -478,16 +480,18 @@ export const tunePart = joinPart('tune', {
       const tplEntry = t.kind === 'entry' && (this._entMap.get(t.key) || {}).platform === 'template' && this._sel === t.key;
       if (t.kind === 'entry') secs.push(`<section class="fbsec tentry" data-key="entry">${tplEntry ? `<div class="twrow ttpl">${btn({ kind: 'text', act: 'tw-from-box', icon: 'mdi:code-braces-box', text: T('tw_open_studio') })}${btn({ kind: 'text', act: 'ts-inspect', icon: 'mdi:text-box-search-outline', text: T('tw_explain') })}</div>` : ''}<div class="selbox tformbox" data-key="form" data-form="${esc(t.key)}"></div></section>`);
       if (m.st && m.st.bp) secs.push(this._tuneBpHtml(t, off));
-      if (sets.length) secs.push(`<section class="fbsec tsets" data-key="sets"><h4>${T('tune_s_settings')}</h4>${list(sets)}</section>`);
+      if (sets.length) { heads.push(['sets', T('tune_s_settings')]); secs.push(`<section class="fbsec tsets" data-key="sets"><h4>${T('tune_s_settings')}</h4>${list(sets)}</section>`); }
       const knobs = m.fields.some((x) => shows(x)), hidden = m.fields.some((x) => !shows(x));
       const lead = off ? '' : `<p class="tsub tleadl">${t.kind === 'entry' ? T('tune_entry_lead') : t.kind === 'helper' ? T('tune_helper_lead') : m.st && m.st.bp ? T('tune_bp_lead') : knobs ? T('tune_lead') : T('tune_none_vals')}</p>`;
       const add = !off && hidden ? `<div class="tadd">${btn({ kind: 'text', act: 'tune-add', icon: 'mdi:plus', data: { k: t.key }, text: T('tune_add_val'), title: T('tune_add_val_t') })}</div>` : '';
       // a pin whose value isn't there any more
       const gone = off ? [] : this._tunePinsOf(t, m, c.label).gone;
       const lost = gone.length ? `<div class="tcrows tgone">${gone.map((p) => row({ key: 'g|' + p.sig, title: T('tune_pin_gone'), actions: [btn({ kind: 'text', act: 'tune-pin', data: { k: p.k, sig: p.sig }, text: T('tune_unpin') })] })).join('')}</div>` : '';
+      // (0.39.0b6) When, Only if, Then, Settings: a button each, for a long automation
+      const jump = heads.length > 1 ? `<nav class="jump tjump" aria-label="${T('jump_a')}">${heads.map(([k, h]) => `<button data-act="tune-jump" data-v="${k}">${h}</button>`).join('')}</nav>` : '';
       this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${status}${helpBtn('edit', T('tune_btn'))}${close}</div>`
         + this._inspBarHtml(t.key, 'tune')
-        + `<div class="tune tone1">${this._tuneNotes(t)}${lead}${secs.join('')}${lost}${add}</div><footer class="dft tfoot"></footer>`);
+        + `<div class="tune tone1">${this._tuneNotes(t)}${lead}${jump}${secs.join('')}${lost}${add}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       if (!off) { this._tuneMount(); this._tuneDragOn(); }
     },

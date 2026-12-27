@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **A clearer look.** Everything had one weight and one surface, so a heading read like a row and the column, a page
+  and a panel ran together. Now the page, what stands beside it and what is chosen are shades apart, mixed from your
+  theme's own colors; names and section titles are bolder than what is said of them; icons sit in a square of their
+  own color; and each kind of section has a color and a bar at its heading, the same in the list and in Edit: what
+  starts it, what decides, what it does.
+- **Jump to a section.** The list has a button for each of its headings, with how many pieces it has, and Edit has one
+  for each of an automation's sections (When, Only if, Then, Settings).
+- **Home starts with counts that filter.** All, Worth a look, Paused and No saved checks: press one to see just those
+  functions. Under each card, **Edit**, **Checks** and **History** open that function at that place.
+
 ## 0.39.0b5 (2026-12-27)
 
 ### Added
