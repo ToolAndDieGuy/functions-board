@@ -25,7 +25,7 @@ const dataAttrs = (data) => Object.entries(data || {}).filter(([, v]) => v != nu
 // A button. kind: primary (filled; one per dialog at most), secondary (outlined), text, danger (outlined red; filled
 // on its confirm step with `confirm: true`) or icon (its name in `label`, shown as a tooltip and spoken).
 // `reason` says why a disabled button is off: it's shown beside it by dialogFoot, and spoken with the button.
-export function btn({ text = '', html: markup, act, icon, kind = 'secondary', disabled = false, title, label, data, cls = '', id, describedby, confirm = false } = {}) {
+export function btn({ text = '', html: markup, act, icon, kind = 'secondary', disabled = false, title, label, data, cls = '', id, describedby, confirm = false, pressed } = {}) {
   if (!KINDS.has(kind)) throw new Error(`btn: no kind ${kind}`);
   const name = kind === 'icon' ? (label || title) : label;
   if (kind === 'icon' && !name) throw new Error('btn: an icon button needs a label');
@@ -33,7 +33,7 @@ export function btn({ text = '', html: markup, act, icon, kind = 'secondary', di
   return `<button type="button" class="fbb fbb-${kind}${confirm ? ' fbb-confirm' : ''}${cls ? ' ' + cls : ''}"`
     + (act ? ` data-act="${esc(act)}"` : '') + dataAttrs(data) + (id ? ` id="${esc(id)}"` : '')
     + (tip ? ` title="${esc(tip)}"` : '') + (name ? ` aria-label="${esc(name)}"` : '')
-    + (describedby ? ` aria-describedby="${esc(describedby)}"` : '') + (disabled ? ' disabled' : '') + '>'
+    + (describedby ? ` aria-describedby="${esc(describedby)}"` : '') + (pressed == null ? '' : ` aria-pressed="${!!pressed}"`) + (disabled ? ' disabled' : '') + '>'
     + (icon ? `<ha-icon icon="${esc(icon)}"></ha-icon>` : '') + (kind !== 'icon' && (markup != null || text) ? `<span>${markup != null ? markup : esc(text)}</span>` : '') + '</button>';
 }
 

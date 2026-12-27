@@ -653,16 +653,26 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .flkeep{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s1);padding:var(--fb-s2) var(--fb-s3);margin:0}
 .pearly h5{margin:0 0 var(--fb-s2);font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
 .earlyr i{font-style:normal;color:var(--secondary-text-color)}
-.fbpage.fmap{max-width:1500px}
-.fbpage.fmap .fmpick{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--fb-s2);align-self:flex-start}
+/* (0.39.0b3) the map is the page, as a function's board is: one bar, and the picture in all the room under it. What is picked
+   is said in the drawer, which the page makes room for (beside it; on a phone a sheet under it) */
+.page:has(>.fbpage.fmfull){padding:0;overflow:hidden}
+.fbpage.fmap.fmfull{max-width:none;height:100%;gap:0}
+.fbpage.fmap>.phd{display:none}
+.fbpage.fmap.fmfull>.dbd{flex:1;min-height:0;gap:0}
+.fbpage.fmap.fmfull .hhbad{margin:var(--fb-s2) var(--fb-s3)}
+.stage:has(>.drawer.mapd){--fb-dw:min(440px,44%)}
+.stage:has(>.drawer.mapd:not(.sheet))>.page{right:var(--fb-dw)}
+.stage:has(>.drawer.mapd.sheet:not(.full))>.page{bottom:67%}
+.drawer .fmside{padding:var(--fb-s3)}.drawer .fmside .fmlead{margin:0 0 var(--fb-s3)}
+.drawer.mapd .dhead>ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color)}
+.fmap .fmpick{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--fb-s2);align-self:flex-start}
 .fmap button.lnk{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--fb-primary-ink);text-align:left;text-decoration:underline;cursor:pointer}
 .fmap .fmpick select{max-width:100%}
-.fmap .fmcols{display:grid;grid-template-columns:minmax(0,3fr) minmax(300px,2fr);gap:var(--fb-s5);align-items:start;margin-top:var(--fb-s3)}
-.fmap .fmpic{position:sticky;top:var(--fb-s3);min-width:0}
+.fmap .fmpic{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column}
 .fmap .fmscroll{cursor:grab}.fmap .fmscroll.drag{cursor:grabbing;user-select:none}.fmap .fmlive{display:inline-flex;align-items:center;gap:var(--fb-s1);margin-bottom:var(--fb-s4)}.fmap .fmn.fmhub.fmset{border-style:dotted}.fmap .fmn.fmhub{border-style:dashed;border-radius:var(--fb-r3);justify-content:center;text-align:center}
-.fmap .fmbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--fb-s2);margin-bottom:var(--fb-s2);font-size:var(--fb-t-sm)}.fmap .fmzoom{display:flex;align-items:center;gap:var(--fb-s1);margin-left:auto}
-.fmap .fmscroll{overflow:auto;max-height:70vh;border:1px solid var(--divider-color);border-radius:var(--fb-r2);background:var(--fb-board,var(--primary-background-color))}
-.fmap .fmfit{margin:0 auto}
+.fmap .fmbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);border-bottom:1px solid var(--divider-color);background:var(--card-background-color);font-size:var(--fb-t-sm)}.fmap .fmzoom{display:flex;align-items:center;gap:var(--fb-s1);margin-left:auto}
+.fmap .fmscroll{flex:1;min-height:0;overflow:auto;background:var(--fb-board,var(--primary-background-color))}
+.fmap .fmfit{margin:var(--fb-s5) auto}
 .fmap .fmin{position:relative;transform-origin:0 0}
 .fmap .fmn{position:absolute;display:flex;align-items:center;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);text-align:left;font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--fb-edge);border-radius:var(--fb-r1);cursor:pointer;overflow:visible}
 .fmap .fmn span{min-width:0}
@@ -679,16 +689,13 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .fmap .fmkey{grid-template-columns:40px auto;justify-content:start;font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
 .fmap .fmcount{text-align:center;font-weight:var(--fb-w-strong);color:var(--primary-text-color)}
 .fmap .fmhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--fb-s2)}
-.fmap .fmhead h3{margin:0;font-size:var(--fb-t-xl)}
+.fmap .fmpick{margin-bottom:var(--fb-s3)}
 .fmap .fmlk{padding:var(--fb-s2) 0;border-bottom:1px solid var(--divider-color)}
 .fmap .fmlk ul,.fmap .fmdir{list-style:none;margin:0;padding:0}
 .fmap .fmlk li,.fmap .fmdir li{padding:var(--fb-s1) 0;font-size:var(--fb-t-md);overflow-wrap:anywhere}
 .fmap button.fmlh{font-weight:var(--fb-w-strong)}
 .fmap .fmyn{display:block}
 .fmap .fmys{color:var(--secondary-text-color)}
-.board.compact .fmap .fmcols{grid-template-columns:minmax(0,1fr)}
-.board.compact .fmap .fmpic{position:static}.board.compact .fmap .fmside{order:-1}
-.board.compact .fmap .fmscroll{max-height:50vh}
 .cflm{display:block}
 .dlg.cfldlg .cflsay{margin:0 0 var(--fb-s3)}
 .dlg.cfldlg .fbrs>span{display:block}

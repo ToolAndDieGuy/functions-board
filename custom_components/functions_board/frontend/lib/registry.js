@@ -564,7 +564,7 @@ export const USES = {
     pages: ['_pageToBoard', '_showPage'],
   },
   map: {
-    core: ['_boxName', '_fmtState', '_open', '_put'],
+    core: ['_boxName', '_closeDrawer', '_fmtState', '_open', '_put'],
     drawing: ['_drawnIn'],
     list: ['_findGo', '_fnName'],
     model: ['_reached'],

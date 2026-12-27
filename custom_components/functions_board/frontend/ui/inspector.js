@@ -226,7 +226,8 @@ export const inspectorPart = {
       // (0.37.0rc3) the sandbox too: the board it plays on, and the bar of its steps, stay in sight above it
       const sbx = open && this._dw.state.mode === 'sandbox';
       d.classList.toggle('sbxd', sbx);
-      const sheet = !!this._compact && (box || sbx || (open && this._inspFn()));
+      // (0.39.0b3) the map's drawer too: the picture stays in sight above what is said of what was picked on it
+      const sheet = !!this._compact && (box || sbx || (open && this._dw.state.mode === 'map') || (open && this._inspFn()));
       // (0.39.0) beside the board its edge is the grip: dragged it sizes the panel, clicked it takes the whole width and gives it back.
       // The width is kept for each kind of panel, for the person
       const side = open && !this._compact, kept = side && (this._data.ui.pw || {})[this._sideKind()];

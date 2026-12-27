@@ -181,3 +181,13 @@ the toolbar was cut at rest. It is `calc(100dvh - var(--safe-area-inset-top,0px)
 `tests/e2e/regress.test.js` holds the board to what the frontend really does (it sets the app's variables and reads
 `ha-panel-custom`'s padding): if Home Assistant pads the panel another way, that check fails first.
 
+**A page that uses the drawer** (0.39.0b3: the map). A page covers the board, and `_pageSync` makes the board and the
+drawer inert under it; a page whose plug says `drawer: true` keeps the drawer live. The map's page is then the picture
+alone (`.fbpage.fmap.fmfull`: no padding, one bar `.fmbar`, `.fmscroll` in all the room under it), and its words are a
+drawer mode of its own, `map` (`_fmDrawer`: open while something is picked or `f.list`; its `leave` hook lets the pick
+go, on the next frame so a page being shown isn't shown again from inside its own closing of the drawer). `_fmPick` of a
+function goes through `_showPage` for the address, which closes whatever drawer is open: `f.keep` holds the map's own
+through it. The drawer carries the class `mapd`: `.stage:has(>.drawer.mapd…)>.page` makes room for it (beside it, or above
+a phone's sheet, which `_inspWidth` makes of it as of a box's panel). Before, the words were a column of the page and came
+first on a phone: a screenful of links with the picture under them.
+

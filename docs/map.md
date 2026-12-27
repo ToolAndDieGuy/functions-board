@@ -2,6 +2,11 @@
 
 How your functions depend on each other. Open **Map** in the left column (it is there once you have two functions).
 
+The map is the page, as a function's board is: the picture under one bar, on a phone too. What is said in words is in the
+drawer beside it (a sheet under it on a phone). Pick a function, an arrow or a shared setting and the drawer opens on it;
+**List** in the bar opens every connection in words, what two functions both set, and what the arrows mean. Close the
+drawer (✕ or Escape) and what was picked is let go.
+
 - [What an arrow means](#what-an-arrow-means)
 - [A big home](#a-big-home)
 - [What feels a change](#what-feels-a-change)
@@ -27,11 +32,11 @@ There is one arrow for each of these between two functions. One that stands for 
 Crossings hop, a dot is where one line splits, and a run going back carries its arrowhead along the way. **Curved arrows** and what
 lights up around a function you pick (how far, and which way) follow your [Arrows menu](board.md#the-arrows-menu).
 
-Pick an arrow, in the picture or the list, to see exactly what makes it: which automation sets what, and which goes by it. Pick a
+Pick an arrow, in the picture or in **List**, to see exactly what makes it: which automation sets what, and which goes by it. Pick a
 function to see what it goes by and what it does for others. Each automation's name opens it in its function.
 
 Two functions that only read the same sensor don't depend on each other, so there is no arrow. Two that both set the same thing,
-with neither going by it, are listed under **Set by two functions**.
+with neither going by it, are listed under **Set by two functions** in **List**.
 
 ## A big home
 
@@ -42,8 +47,7 @@ Something two or more functions set and several go by (a mode like *Away* that m
 once, as a node of its own with a dashed edge: an arrow from each function that sets it, and one to each that goes by it.
 Pick it to see every function that feels a change to it.
 With more than a dozen connected functions the whole map is many lines, so picking a function shows **This and what it
-touches**: that function, its arrows, and the functions at their other ends. **The whole map** is beside it. On a phone the
-connections in words come first, and the picture after them.
+touches**: that function, its arrows, and the functions at their other ends. **The whole map** is beside it. What is picked stays in sight in the room the drawer leaves.
 
 ## A setting several functions go by
 
@@ -62,7 +66,7 @@ that should follow it.
 
 ## What feels a change
 
-**What feels a change to** takes an entity and shows every function that would notice if it changed, failed or was removed: those
+**What feels a change to**, at the top of **List**, takes an entity and shows every function that would notice if it changed, failed or was removed: those
 that go by it, those that go by what those do, and so on, each with the way there. Under it is everything that names the entity.
 
 ## What it reads

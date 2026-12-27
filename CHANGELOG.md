@@ -11,6 +11,13 @@
 - **Scenarios say what they are and what they are for.** Above Explore's scenarios: what a scenario is, what **Show** does and
   what **Keep as a check** gets you. Each scenario is in lines of its own: what it runs, what it leaves, and what only it runs.
 
+### Changed
+
+- **The map is the page, as a function's board is.** It opened on its connections in words (a screenful of them on a phone)
+  with the picture under them. Now the picture has the whole page under one bar. What is said of a function, an arrow or a
+  shared setting you pick is in the drawer beside it (a sheet under it on a phone), and **List** opens every connection in
+  words, what two functions both set, and what the arrows mean.
+
 ### Fixed
 
 - **In Home Assistant's phone app the board's header no longer scrolls off the top.** The app draws edge to edge and Home

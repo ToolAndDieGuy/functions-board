@@ -110,7 +110,7 @@ export class FunctionsBoard extends HTMLElement {
     //   actions  what its buttons do: a data-act name to its handler (see _actionTables)
     //   change, input  (t) => a field changed, or was typed into: true when it was this part's
     //   leave    { mode: (state, next) => … } what ends when the drawer leaves a mode
-    //   pages    { name: { draw, title, left } } its pages (left: what stops when the page is left)
+    //   pages    { name: { draw, title, left, drawer } } its pages (left: what stops when it's left; drawer: it uses the drawer)
     // Core asks these and never names a part for them, so a new part is its own file, its line where the parts are
     // mixed in (functions-board.js) and its entry in the map (lib/registry.js).
     _plugs() { return this._plugList || (this._plugList = (this.constructor.plugs || []).map(([part, make]) => Object.assign({ part }, make.call(this)))); }
@@ -124,7 +124,7 @@ export class FunctionsBoard extends HTMLElement {
       const on = !!this._page, $ = this._$;
       $.board.classList.toggle('onpage', on);
       $.vp.inert = on;
-      $.drawer.inert = on;
+      $.drawer.inert = on && !this._pageOf(this._page.page).drawer;
       $.page.hidden = !on;
       if (on) { if (top) this._put($.page, ''); this._pageDraw(this._page.page)(); if (top) $.page.scrollTop = 0; } else this._put($.page, '');
       this._renderHeader();

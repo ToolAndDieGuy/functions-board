@@ -8328,8 +8328,8 @@
  {
   "name": "sheet: the function's panel isn't one (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "(box || sbx || (open && this._inspFn()));",
-  "replace": "(box || sbx);",
+  "find": "(open && this._dw.state.mode === 'map') || (open && this._inspFn()));",
+  "replace": "(open && this._dw.state.mode === 'map'));",
   "suite": "board-panel",
   "only": "0.37.0 The phone's sheet",
   "expect": "0.37.0 the function's own panel is a sheet too"
@@ -8337,7 +8337,7 @@
  {
   "name": "sheet: a lens is one too (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "const sheet = !!this._compact && (box || sbx || (open && this._inspFn()));",
+  "find": "const sheet = !!this._compact && (box || sbx || (open && this._dw.state.mode === 'map') || (open && this._inspFn()));",
   "replace": "const sheet = !!this._compact && open;",
   "suite": "board-panel",
   "only": "0.37.0 The phone's sheet",
@@ -10512,8 +10512,8 @@
  {
   "name": "sandbox: on a phone it takes the whole screen (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "const sheet = !!this._compact && (box || sbx || (open && this._inspFn()));",
-  "replace": "const sheet = !!this._compact && (box || (open && this._inspFn()));",
+  "find": "const sheet = !!this._compact && (box || sbx || (open",
+  "replace": "const sheet = !!this._compact && (box || (open",
   "suite": "board-sandbox",
   "only": "0.37.0 the sandbox on a phone",
   "expect": "on a phone the sandbox is a sheet"
@@ -21013,5 +21013,95 @@
   "suite": "board-explore",
   "expect": "and the timeline says the fan mode changed",
   "only": "An attribute set"
+ },
+ {
+  "name": "map: its words are on show before they are asked for",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "want = !!(m && m.nodes.length && (f.sel || f.list));",
+  "replace": "want = !!(m && m.nodes.length);",
+  "suite": "board-map",
+  "expect": "the map is the page: the picture fills it under one bar",
+  "only": "an arrow where one function goes by"
+ },
+ {
+  "name": "map: List opens nothing",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "this._closeDrawer(); return; } f.list = true; this._fmDraw(); },",
+  "replace": "this._closeDrawer(); return; } this._fmDraw(); },",
+  "suite": "board-map",
+  "expect": "List opens it all in words in the drawer",
+  "only": "an arrow where one function goes by"
+ },
+ {
+  "name": "map: the picture keeps no room for the drawer beside it",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".stage:has(>.drawer.mapd:not(.sheet))>.page{right:var(--fb-dw)}\n",
+  "replace": "",
+  "suite": "board-map",
+  "expect": "List opens it all in words in the drawer",
+  "only": "an arrow where one function goes by"
+ },
+ {
+  "name": "kit: a button's pressed state isn't said",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "(pressed == null ? '' : ` aria-pressed=\"${!!pressed}\"`) + ",
+  "replace": "",
+  "suite": "board-map",
+  "expect": "List opens it all in words in the drawer",
+  "only": "an arrow where one function goes by"
+ },
+ {
+  "name": "map: a function's drawer closed, its address stays",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "const wasFn = !!(f.sel && f.sel.kind === 'fn');",
+  "replace": "const wasFn = false;",
+  "suite": "board-map",
+  "expect": "its drawer closed, nothing is picked any more",
+  "only": "an arrow where one function goes by"
+ },
+ {
+  "name": "core: a page that uses the drawer finds it inert",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "$.drawer.inert = on && !this._pageOf(this._page.page).drawer;",
+  "replace": "$.drawer.inert = on;",
+  "suite": "board-map",
+  "expect": "its drawer closed, nothing is picked any more",
+  "only": "an arrow where one function goes by"
+ },
+ {
+  "name": "map: an arrow's drawer closed, the arrow stays picked",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "          f.sel = null; f.list = false;\n",
+  "replace": "          f.list = false;\n",
+  "suite": "board-map",
+  "expect": "and with its drawer closed .Escape. the arrow is let go",
+  "only": "an arrow where one function goes by"
+ },
+ {
+  "name": "map, phone: its drawer is open before anything is asked",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "want = !!(m && m.nodes.length && (f.sel || f.list));",
+  "replace": "want = !!(m && m.nodes.length && (f.sel || f.list || this._compact));",
+  "suite": "board-map",
+  "expect": "on a phone the picture is what is seen first",
+  "only": "Map on a phone"
+ },
+ {
+  "name": "map, phone: its drawer takes the whole screen",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "(open && this._dw.state.mode === 'map') || ",
+  "replace": "",
+  "suite": "board-map",
+  "expect": "a function picked on a phone: what is said of it is a sheet under the picture",
+  "only": "Map on a phone"
+ },
+ {
+  "name": "map, phone: what was picked is left under the sheet",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "        sc.scrollLeft += dx; sc.scrollTop += dy;\n",
+  "replace": "",
+  "suite": "board-map",
+  "expect": "and what was picked stays in sight above the sheet",
+  "only": "Map on a phone"
  }
 ]

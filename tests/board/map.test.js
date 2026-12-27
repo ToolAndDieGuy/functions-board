@@ -15,13 +15,22 @@ async function ready(browser, fake, opts) {
   await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
   return { page, garage, morning };
 }
-const open = async (page) => { await el(page, (b) => { if (b._compact) b._listOpen = true; b._renderList(); }); await fbq(page, '.lnav [data-act="fm-open"]').click(); await fbq(page, '.page .fmap .fmcols').waitFor({ timeout: 15000 }); };
-const text = (page, sel) => el(page, (b, s) => [...b._$.page.querySelectorAll(s)].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), sel);
+const open = async (page) => { await el(page, (b) => { if (b._compact) b._listOpen = true; b._renderList(); }); await fbq(page, '.lnav [data-act="fm-open"]').click(); await fbq(page, '.page .fmap .fmscroll, .page .fmap .fmnone').first().waitFor({ timeout: 15000 }); };
+// (0.39.0b3) the picture is the page; what is said of it in words is in the drawer
+const text = (page, sel) => el(page, (b, s) => [...b._$.page.querySelectorAll(s), ...b._$.drawer.querySelectorAll(s)].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), sel);
+const list = async (page) => { if (!(await el(page, (b) => b._dw.is('map')))) await fbq(page, '.page .fmbar [data-act="fm-list"]').click(); await fbq(page, '.drawer .fmside').waitFor({ timeout: 8000 }).catch(() => {}); };
 
 test('0.39.0 Map: an arrow where one function goes by what another does, and exactly what makes it', async ({ browser, fake }) => {
   const { page, garage, morning } = await ready(browser, fake), mark = fake.calls.length;
   await open(page);
-  const all = await el(page, (b) => ({ fns: [...b._$.page.querySelectorAll('.fmn b')].map((x) => x.textContent), links: [...b._$.page.querySelectorAll('.edges .hit title')].map((x) => x.textContent), cls: [...b._$.page.querySelectorAll('.edges path.e')].map((x) => x.getAttribute('class') + '|' + (x.getAttribute('marker-start') || '')), pc: b._$.board.classList.contains('pc'), lone: (b._$.page.querySelector('.fmlone') || {}).textContent, path: location.pathname }));
+  const all = await el(page, (b) => ({ fns: [...b._$.page.querySelectorAll('.fmn b')].map((x) => x.textContent), links: [...b._$.page.querySelectorAll('.edges .hit title')].map((x) => x.textContent), cls: [...b._$.page.querySelectorAll('.edges path.e')].map((x) => x.getAttribute('class') + '|' + (x.getAttribute('marker-start') || '')), pc: b._$.board.classList.contains('pc'), path: location.pathname }));
+  // (0.39.0b3) the picture is the page, as a function's board is: all of it under one bar, and no words on it until they are asked for
+  const fill = await el(page, (b) => { const r = (e) => e.getBoundingClientRect(), pg = r(b._$.page), sc = r(b._$.page.querySelector('.fmscroll')), bar = b._$.page.querySelector('.fmbar'); return { top: Math.round(sc.top - pg.top), bottom: Math.round(pg.bottom - sc.bottom), side: Math.round(pg.width - sc.width), words: b._$.drawer.querySelectorAll('.fmside, .fmlk, .dlead, .fmlone, .fmkey').length, drawer: !b._$.drawer.hidden, bar: [...bar.querySelectorAll('[data-act]')].map((x) => x.dataset.act + (x.dataset.v ? ':' + x.dataset.v : '')).join() }; });
+  check('0.39.0 the map is the page: the picture fills it under one bar, and no words are on it until they are asked for', fill.top > 0 && fill.top < 70 && fill.bottom === 0 && fill.side === 0 && fill.words === 0 && !fill.drawer && fill.bar === 'fm-list,fm-zoom:out,fm-zoom:fit,fm-zoom:in', fill);
+  await list(page);
+  all.lone = (await text(page, '.drawer .fmlone'))[0];
+  const dw = await el(page, (b) => ({ title: (b._$.drawer.querySelector('.dtitle') || {}).textContent, lead: !!b._$.drawer.querySelector('.fmlead'), key: (b._$.drawer.querySelector('[data-key="key"]') || {}).textContent || '', on: b._$.page.querySelector('.fmbar [data-act="fm-list"]').getAttribute('aria-pressed'), room: Math.round(b._$.drawer.getBoundingClientRect().left - b._$.page.getBoundingClientRect().right) }));
+  check('0.39.0 List opens it all in words in the drawer: every connection, what the arrows mean, and the picture keeps the room beside it', dw.title === 'Every connection' && dw.lead && /What the arrows mean.*starts something there/.test(dw.key.replace(/\s+/g, ' ')) && dw.on === 'true' && dw.room === 0, dw);
   check('0.39.0 the map draws the functions that depend on each other, with an arrow, and names those on their own', all.links.join() === 'Garage → Morning: starts something there' && all.fns.length === 2 && /Furnace/.test(all.lone || '') && /\/-\/map$/.test(all.path), all);
   check('0.39.0 ... drawn as a board draws a trigger: its color, its dot and end', all.cls.join() === 'e role-trigger|url(#fbm-dottrig)' && all.pc && await el(page, (b) => !!b._$.page.querySelector('#fbm-trig')), all.cls);
   const li = (await text(page, '.fmside .fmlk li'))[0];
@@ -34,12 +43,23 @@ test('0.39.0 Map: an arrow where one function goes by what another does, and exa
   await fbq(page, '.page .fmzoom [data-v="fit"]').click();
   check('0.39.0 the picture can be brought nearer or further, and back to what fits', z0 === '100%' && z1 === '125%' && z2 === '80%' && await pct() === '100%', [z0, z1, z2]);
   await fbq(page, '.page .fmn').filter({ hasText: 'Morning' }).first().click();
-  const fn = { head: await text(page, '.fmside h3'), into: await text(page, '.fmside [data-key="into"]'), out: await text(page, '.fmside [data-key="out"]'), path: await el(page, () => location.pathname), dim: await el(page, (b) => b._$.page.querySelectorAll('.edges path.e.hi').length) };
+  const fn = { head: await text(page, '.drawer .dtitle'), into: await text(page, '.fmside [data-key="into"]'), out: await text(page, '.fmside [data-key="out"]'), path: await el(page, () => location.pathname), dim: await el(page, (b) => b._$.page.querySelectorAll('.edges path.e.hi').length) };
   check('0.39.0 a function picked: what it goes by, what it does for others, at an address of its own', fn.head[0] === 'Morning' && /Garage → Morning/.test(fn.into[0]) && /No other function/.test(fn.out[0]) && fn.path.endsWith('/-/map/' + morning) && fn.dim === 1, fn);
-  await fbq(page, '.page .fmap [data-act="fm-all"]').click();
+  // closed, nothing is picked any more: the picture alone again, at the map's own address
+  await fbq(page, '.drawer .dhead [data-act="close"]').click({ timeout: 5000 }).catch(() => {});
+  const shut = await until(() => el(page, (b) => (b._$.drawer.hidden && !b._fm.sel && /\/-\/map$/.test(location.pathname) ? { lit: b._$.page.querySelectorAll('.edges path.e.hi').length, pressed: b._$.page.querySelectorAll('.fmn[aria-pressed="true"]').length, wide: Math.round(b._$.stage.getBoundingClientRect().right - b._$.page.getBoundingClientRect().right) } : null)), 5000).catch(() => null);
+  check('0.39.0 its drawer closed, nothing is picked any more: the picture alone again, all the page wide', !!shut && shut.lit === 0 && shut.pressed === 0 && shut.wide === 0, shut);
   await el(page, (b, id) => b._fmPick('link', id), garage + '>' + morning);
   check('0.39.0 an arrow picked says which way it goes', /What Garage does starts something in Morning/.test((await text(page, '.fmside [data-key="link"]'))[0]));
-  await fbq(page, '.page .fment').selectOption(AWAY);
+  // (an arrow's drawer closed with Escape: it isn't marked any more either)
+  const marked = await el(page, (b) => b._$.page.querySelectorAll('.edges path.esel').length);
+  await page.keyboard.press('Escape');
+  const let1 = await until(() => el(page, (b) => (b._$.drawer.hidden ? { sel: b._fm.sel, marked: b._$.page.querySelectorAll('.edges path.esel').length } : null)), 5000).catch(() => null);
+  await page.waitForTimeout(200);
+  const let2 = await el(page, (b) => ({ sel: b._fm.sel, marked: b._$.page.querySelectorAll('.edges path.esel').length }));
+  check('0.39.0 ... and with its drawer closed (Escape) the arrow is let go', marked === 1 && !!let1 && let2.sel === null && let2.marked === 0, { marked, let1, let2 });
+  await list(page);
+  await fbq(page, '.drawer .fment').selectOption(AWAY);
   const ent = { felt: await text(page, '.fmside [data-key="felt"] .fbrow'), direct: await text(page, '.fmside [data-key="direct"] li') };
   check('0.39.0 an entity picked: every function that feels a change to it, with the way, and what names it', ent.felt.length === 1 && /^Morning ?Heat down$/.test(ent.felt[0]) && ent.direct.length === 2 && ent.direct.some((x) => /Leaving sets it/.test(x)) && ent.direct.some((x) => /Heat down starts from it/.test(x)), ent);
   const wrote = fake.calls.slice(mark).map((c) => c.type || '').filter((t) => /set_layout|set_functions|set_checks|call_service|_registry\/(update|create|delete)/.test(t));
@@ -55,6 +75,15 @@ test('0.39.0 Map on a phone: the picture scrolls in its own frame, the words fit
   await open(page);
   const over = await el(page, (b) => { const w = b._$.board.getBoundingClientRect(); return [...b._$.page.querySelectorAll('.fmap *')].filter((x) => !x.closest('.fmscroll') || x.classList.contains('fmscroll')).filter((x) => { const r = x.getBoundingClientRect(); return r.width && r.right > w.right + 0.5; }).map((x) => x.className || x.tagName).slice(0, 5); });
   check('0.39.0 the map fits a phone', over.length === 0, over);
+  // (0.39.0b3) on a phone the picture is what is seen first (the words were, a screenful of them, with the picture under them)
+  const first = await el(page, (b) => { const pg = b._$.page.getBoundingClientRect(), sc = b._$.page.querySelector('.fmscroll').getBoundingClientRect(); return { top: Math.round(sc.top - pg.top), share: Math.round(100 * sc.height / pg.height), words: b._$.drawer.querySelectorAll('.fmside, .fmlk').length, drawer: !b._$.drawer.hidden }; });
+  check('0.39.0 on a phone the picture is what is seen first: nearly all of the page, no words before it', first.top < 70 && first.share > 85 && first.words === 0 && !first.drawer, first);
+  await fbq(page, '.page .fmn').filter({ hasText: 'Morning' }).first().click();
+  await fbq(page, '.drawer .fmside').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const sheet = await el(page, (b) => { const d = b._$.drawer, r = (e) => e.getBoundingClientRect(), dr = r(d), pg = r(b._$.page), on = b._$.page.querySelector('.fmn[aria-pressed="true"]'), w = r(b._$.board); return { sheet: d.classList.contains('sheet') && !d.hidden, gap: Math.round(dr.top - pg.bottom), picked: on ? Math.round(dr.top - r(on).bottom) : null, title: (d.querySelector('.dtitle') || {}).textContent, over: [...d.querySelectorAll('.fmside *')].filter((x) => r(x).width && r(x).right > w.right + 0.5).length }; });
+  check('0.39.0 a function picked on a phone: what is said of it is a sheet under the picture, which keeps the room above it', sheet.sheet && sheet.gap === 0 && sheet.title === 'Morning' && sheet.over === 0, sheet);
+  check('0.39.0 ... and what was picked stays in sight above the sheet', sheet.picked != null && sheet.picked >= 0, sheet);
   done();
 });
 
@@ -103,17 +132,18 @@ test('0.39.0 Map: a setting several functions go by is a node of its own, and it
   await addPiece(page, fake, 'automation.fb_set_c', auto('Filter when warm', { conditions: [cond(COMFORT)] }), [furnace]);
   await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
   await open(page);
-  const pic = await el(page, (b) => ({ sets: [...b._$.page.querySelectorAll('.fmn.fmset')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), fns: [...b._$.page.querySelectorAll('.fmn:not(.fmhub) b')].map((x) => x.textContent).sort(), links: [...b._$.page.querySelectorAll('.edges .hit title')].map((x) => x.textContent).sort(), lone: (b._$.page.querySelector('.fmlone') || {}).textContent || '' }));
+  const pic = await el(page, (b) => ({ sets: [...b._$.page.querySelectorAll('.fmn.fmset')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), fns: [...b._$.page.querySelectorAll('.fmn:not(.fmhub) b')].map((x) => x.textContent).sort(), links: [...b._$.page.querySelectorAll('.edges .hit title')].map((x) => x.textContent).sort() }));
+  await list(page); pic.lone = (await text(page, '.drawer .fmlone'))[0] || '';
   check('0.39.0 a helper a person sets that several functions go by is a node of its own, saying how many', pic.sets.length === 2 && pic.sets.some((x) => /^Comfort temperature ?A setting · 3 go by it$/.test(x)) && pic.sets.some((x) => /^House mode ?A setting · 2 go by it$/.test(x)), pic.sets);
   check('0.39.0 ... with an arrow to each function that goes by it, as it reads it; none goes into it', ['Comfort temperature → Garage: is only asked about there', 'Comfort temperature → Morning: starts something there', 'Comfort temperature → Furnace filter: is only asked about there'].every((x) => pic.links.includes(x)) && !pic.links.some((x) => /→ (Comfort temperature|House mode):/.test(x)), pic.links);
   check('0.39.0 ... a function it alone joins to the others is on the picture, no longer "on its own"', pic.fns.some((x) => /Furnace/.test(x)) && !/Furnace/.test(pic.lone), { fns: pic.fns, lone: pic.lone });
 
   await fbq(page, '.page .fmn.fmset').filter({ hasText: 'Comfort temperature' }).first().click();
-  const live = await until(() => el(page, (b) => { const s = b._$.page.querySelector('.fmside [data-key="live"]'), i = s && s.querySelector('input.tlive'); return s ? { title: s.querySelector('h4, h3, .fbsech, summary') ? s.textContent.replace(/\s+/g, ' ').trim() : s.textContent.replace(/\s+/g, ' ').trim(), value: i && i.value, min: i && i.min, max: i && i.max, step: i && i.step, eid: i && i.dataset.eid, unit: (s.querySelector('.tu') || {}).textContent, lit: b._$.page.querySelectorAll('.edges path.e.hi').length, felt: b._$.page.querySelectorAll('.fmside [data-key="felt"] .fbrow').length } : null; }), 5000).catch(() => null);
+  const live = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.fmside [data-key="live"]'), i = s && s.querySelector('input.tlive'); return s ? { title: s.querySelector('h4, h3, .fbsech, summary') ? s.textContent.replace(/\s+/g, ' ').trim() : s.textContent.replace(/\s+/g, ' ').trim(), value: i && i.value, min: i && i.min, max: i && i.max, step: i && i.step, eid: i && i.dataset.eid, unit: (s.querySelector('.tu') || {}).textContent, lit: b._$.page.querySelectorAll('.edges path.e.hi').length, felt: b._$.drawer.querySelectorAll('.fmside [data-key="felt"] .fbrow').length } : null; }), 5000).catch(() => null);
   check('0.39.0 picked, its value is there to change: the number with its limits and unit, and how many go by it', !!live && /Change Comfort temperature here/.test(live.title) && /3 functions go by/.test(live.title) && live.value === '21' && live.min === '5' && live.max === '30' && live.step === '0.5' && live.eid === COMFORT && live.unit === '°C', live);
   check('0.39.0 ... its arrows are lit, and the functions that feel it are listed under it', !!live && live.lit === 3 && live.felt === 3, live);
   const mark = fake.calls.length, undo0 = await el(page, (b) => b._undoStack.length);
-  await el(page, (b) => { const i = b._$.page.querySelector('.fmside [data-key="live"] input.tlive'); i.value = '22.5'; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); });
+  await el(page, (b) => { const i = b._$.drawer.querySelector('.fmside [data-key="live"] input.tlive'); i.value = '22.5'; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); });
   const set = await until(() => el(page, (b, [e, n]) => (b._hass.states[e].state === '22.5' && b._undoStack.length === n + 1 ? { step: b._undoStack[b._undoStack.length - 1].text, toast: (b.shadowRoot.querySelector('.toast') || {}).textContent || '' } : null), [COMFORT, undo0]), 5000).catch(() => null);
   const calls = fake.calls.slice(mark).filter((c) => c.kind === 'svc' || (c.kind === 'ws' && c.type === 'call_service')).map((c) => { const m = c.kind === 'svc' ? c : c.msg; return `${m.domain}.${m.service}:${JSON.stringify([m.data || m.service_data || {}, m.target || {}])}`; });
   check('0.39.0 changed there: set at once through Home Assistant\'s own action, as one undo step, said with Undo', !!set && /Set Comfort temperature to 22\.5/.test(set.step) && /Comfort temperature is now 22\.5/.test(set.toast) && calls.length === 1 && /^input_number\.set_value:/.test(calls[0]) && /22\.5/.test(calls[0]), { set, calls });
@@ -121,9 +151,9 @@ test('0.39.0 Map: a setting several functions go by is a node of its own, and it
   check('0.39.0 ... and Undo puts it back', await until(() => el(page, (b, e) => (b._hass.states[e].state === '21' || b._hass.states[e].state === '21.0' ? true : null), COMFORT), 5000).catch(() => false));
 
   await el(page, (b, e) => b._fmPick('ent', e), MODE);
-  const other = await until(() => el(page, (b) => { const s = b._$.page.querySelector('.fmside [data-key="live"]'); return s && /House mode/.test(s.textContent) ? { text: s.textContent.replace(/\s+/g, ' ').trim(), inputs: s.querySelectorAll('input, select').length } : null; }), 5000).catch(() => null);
+  const other = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.fmside [data-key="live"]'); return s && /House mode/.test(s.textContent) ? { text: s.textContent.replace(/\s+/g, ' ').trim(), inputs: s.querySelectorAll('input, select').length } : null; }), 5000).catch(() => null);
   check('0.39.0 a shared setting that isn\'t a number or a time says what it is and where it is changed, with no control', !!other && /It is Home now\. It is changed in Home Assistant/.test(other.text) && other.inputs === 0, other);
   await el(page, (b, e) => b._fmPick('ent', e), AWAY);
-  check('0.39.0 something an automation sets is no setting: nothing to change there', await el(page, (b) => !b._$.page.querySelector('.fmside [data-key="live"]') && !!b._$.page.querySelector('.fmside [data-key="felt"]')));
+  check('0.39.0 something an automation sets is no setting: nothing to change there', await el(page, (b) => !b._$.drawer.querySelector('.fmside [data-key="live"]') && !!b._$.drawer.querySelector('.fmside [data-key="felt"]')));
   done();
 });
