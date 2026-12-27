@@ -82,14 +82,17 @@ export const mapPart = {
       const f = this._fm;
       if (!f || !this._page || this._page.page !== 'map') return;
       const m = f.m;
-      let body;
+      let body, full = false;
       if (f.err) body = `<p class="lgerr" role="alert">${esc(T('fm_err', { e: f.err }))}</p>${btn({ act: 'fm-again', icon: 'mdi:refresh', text: T('fm_again') })}`;
       else if (!m) body = `<p class="muted" role="status">${T('hh_reading')}</p>`;
       else if (!m.nodes.length) body = `<p class="muted">${T('fm_no_fns')}</p>`;
       else {
-        body = `${f.missed ? `<p class="hhbad" role="status">${esc(T('fm_missed', { what: f.missed }))}</p>` : ''}<div class="fmpic" data-key="pic">${this._fmPicture(f)}</div>`;
+        const pic = this._fmPicture(f);
+        // (nothing joins any two functions: a sentence saying so, on a page like any other)
+        full = pic.includes('class="fmscroll');
+        body = `${f.missed ? `<p class="hhbad" role="status">${esc(T('fm_missed', { what: f.missed }))}</p>` : ''}<div class="fmpic" data-key="pic">${pic}</div>`;
       }
-      this._put(this._$.page, page({ cls: 'fmap' + (m && m.nodes.length ? ' fmfull' : ''), body }));
+      this._put(this._$.page, page({ cls: 'fmap' + (full ? ' fmfull' : ''), body }));
       this._fmDrawer(f);
       // (0.39.0) the picture is moved by dragging it, and brought nearer with Ctrl and the wheel, as a board is
       const sc = this._$.page.querySelector('.fmscroll');

@@ -179,8 +179,10 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'find or do anything, typed', found);
     await page.keyboard.press('Escape');
     await el(page, (b) => b._showPage({ page: 'map', parts: [] }));
-    await fbq(page, '.page .fmap .fmcols').waitFor({ timeout: 8000 });
+    await fbq(page, '.page .fmap .fmscroll, .page .fmap .fmnone').first().waitFor({ timeout: 8000 });
     await audit(page, 'the map', found);
+    // (0.39.0b3) its words, in the drawer
+    if (await fbq(page, '.page .fmbar [data-act="fm-list"]').count()) { await fbq(page, '.page .fmbar [data-act="fm-list"]').click(); await fbq(page, '.drawer .fmside').waitFor({ timeout: 8000 }); await audit(page, 'the map, its list', found); await el(page, (b) => b._closeDrawer()); }
     await el(page, (b) => b._pageToBoard());
     // (0.37.0) the panel: a box's Overview, with its row of tabs
     // (step 4) opened by selecting the box: its actions above the tabs
