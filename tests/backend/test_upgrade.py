@@ -6,9 +6,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed, mock_restore_cache
 
 from custom_components.functions_board import snapshots as snapmod, version_check, versions as vmod
 from custom_components.functions_board.checks import Checks
@@ -139,3 +139,79 @@ async def test_what_0_37_kept_is_made_active_and_put_back_by_the_engine(hass: Ho
     assert not [r for r in done["rows"] if r["state"] not in ("done", "same")], done["rows"]
     assert auto_cfg(hass, b).get("mode") is None and h.label in h.reg.async_get("light.porch").labels
 
+
+OLD38 = (Path(__file__).parent / "fixtures" / "storage_0_38.json").read_text()
+
+
+async def test_what_0_38_kept_is_whole_in_this_version(hass: HomeAssistant, tmp_path, hass_storage, hass_ws_client, monkeypatch) -> None:
+    """(0.39.0b8) The release before, updated: its files as its own commands wrote them, everything that can be done to a
+    function in them. Nothing is lost, what moved to another store is there once, and what was paused still is."""
+    from homeassistant.helpers import entity_registry as er, label_registry as lr  # noqa: PLC0415
+
+    from custom_components.functions_board import version_check  # noqa: PLC0415
+    from custom_components.functions_board.setaside import SetAside  # noqa: PLC0415
+    from fb_home import auto_cfg, make_home, soon  # noqa: PLC0415
+
+    monkeypatch.setattr(version_check, "SETTLE_SECONDS", 0.01)
+    # a home keeps its registry over an update: the IDs the pause goes by are the ones its automations have here
+    reg, text = er.async_get(hass), OLD38
+    lr.async_get(hass).async_create("Porch")
+    for rid, (key, name) in zip(json.loads(OLD38)["functions_board.pause"]["data"]["wants"], (("a1", "porch_on"), ("a2", "porch_off")), strict=True):
+        # (with its label already: one given it while the function is paused is another thing)
+        text = text.replace(rid, (e := reg.async_get_or_create("automation", "automation", key, suggested_object_id=name)).id)
+        reg.async_update_entity(e.entity_id, labels={"porch"})
+    old = json.loads(text)
+    hass_storage.update(old)
+    mock_restore_cache(hass, [State("automation.porch_on", "off"), State("automation.porch_off", "off")])
+    h = await make_home(hass, tmp_path)
+    a, b, board = "automation.porch_on", "automation.porch_off", h.board
+    data = await board.store.read()
+    board.data = {k: v for k, v in data.items() if k not in ("revs", "fn_rev")}
+    ws = await hass_ws_client(hass)
+
+    async def call(kind, **m):
+        await ws.send_json_auto_id({"type": f"functions_board/{kind}", **m})
+        while (res := await ws.receive_json()).get("type") != "result":
+            pass
+        assert res["success"], (kind, res)
+        return res["result"]
+
+    got = await call("get")
+    assert got["data"] == {k: v for k, v in old["functions_board"]["data"].items() if k not in ("revs", "fn_rev")} and got["revs"] == {"porch": 1} and got["fn_rev"] == 1
+    assert (await call("checks", label="porch"))["checks"] == old["functions_board.checks"]["data"]["functions"]["porch"]
+
+    # paused then, paused now (Home Assistant starts its automations as they were left, off), and on again after it ends
+    await soon(h)
+    assert h.switch.holds("porch") == ["@person"] and [hass.states.get(e).state for e in (a, b)] == ["off", "off"]
+    await call("fn_onoff", label="porch", what="resume")
+    await hass.async_block_till_done()
+    assert h.switch.holds("porch") == [] and [hass.states.get(e).state for e in (a, b)] == ["on", "on"]
+
+    # what was dismissed of the templates is set aside, once: one brought back stays back after the next start
+    old_dis = old["functions_board.tplwatch"]["data"]["dismissed"]
+    assert (await call("aside"))["items"] == old_dis
+    await call("set_aside", key="sensor|binary_sensor.motion")
+    await board.aside.store.save_now({"items": board.aside.items})
+    again = SetAside(hass)
+    await again.async_load()
+    again.take(old_dis)
+    assert list(again.items) == ["trigger|automation.porch_on"]
+
+    # its versions, the script it deleted, and its snapshot
+    listed = await call("versions", label="porch")
+    winter, summer = listed["versions"]
+    assert (winter["name"], summer["name"], listed["active"]["id"]) == ("Winter", "Summer", summer["id"])
+    for v, mode in ((summer, "restart"), (winter, None)):
+        plan = await call("version_plan", label="porch", version_id=v["id"])
+        res = await call("version_apply", label="porch", version_id=v["id"], sig=plan["sig"])
+        assert res["ok"], res
+        assert auto_cfg(hass, a).get("mode") == mode
+    [copy] = (await call("kept"))["kept"]
+    await call("item_delete", entity_id="script.chime", cause="item")
+    await hass.async_block_till_done()
+    assert hass.states.get("script.chime") is None
+    await call("kept_restore", kept_id=copy["id"])
+    await hass.async_block_till_done()
+    assert hass.states.get("script.chime") is not None and "porch" in reg.async_get("script.chime").labels
+    [snap] = [m for m in (await call("snapshots"))["snapshots"] if m["reason"] == "named"]
+    assert snap["name"] == "Before the holidays" and (await call("snapshot_plan", snapshot_id=snap["id"]))["steps"]

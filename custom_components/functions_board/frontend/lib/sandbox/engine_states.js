@@ -47,18 +47,17 @@ export const engineStates = {
   async fireEvent(type, data, cause, byYou) {
     const lid = this._log({ kind: 'event', key: 'event:' + type, text: type, data, cause, by: byYou ? 'you' : null });
     const ev = { event_type: type, data: data || {} };
-    await this._dispatch(async () => {
-      const ws = this._listening(), hit = [];
-      for (const it of this.items.values()) {
-        if (it.kind !== 'automation' || !this._on(it)) continue;
-        this._trigs(it).forEach((t, i) => {
-          if (t.enabled !== false && this._plat(t) === 'event' && toList(t.event_type).includes(type) && subsetOf(t.event_data, data)) hit.push([it, i]);
-        });
-      }
-      const waits = ws().filter((w) => w.onEvent);
-      hit.forEach(([it, i]) => this._soon(() => { if (this._on(it)) this._task(() => this._fire(it, i, { platform: 'event', event: ev }, lid)); }));
-      if (waits.length) this._soon(() => waits.forEach((w) => this.waiters.has(w) && w.onEvent(ev, lid)));
-    });
+    // handed out as it is fired, also inside the handing out of a change (0.39.0b8, the random homes): what listens for it is
+    // decided here, and begins a turn of the loop later (_soon), in the order things were asked for
+    const waits = [...this.waiters].filter((w) => w.onEvent), hit = [];
+    for (const it of this.items.values()) {
+      if (it.kind !== 'automation' || !this._on(it)) continue;
+      this._trigs(it).forEach((t, i) => {
+        if (t.enabled !== false && this._plat(t) === 'event' && toList(t.event_type).includes(type) && subsetOf(t.event_data, data)) hit.push([it, i]);
+      });
+    }
+    hit.forEach(([it, i]) => this._soon(() => { if (this._on(it)) this._task(() => this._fire(it, i, { platform: 'event', event: ev }, lid)); }));
+    if (waits.length) this._soon(() => waits.forEach((w) => this.waiters.has(w) && w.onEvent(ev, lid)));
     return lid;
   },
   // an MQTT message: the triggers on its topic (+ and # wildcards), and a publish in a script reaches them too

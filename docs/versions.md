@@ -95,6 +95,11 @@ automatic save makes it one of yours.)
 **Going back to an older board.** A version saved by 0.38.0 or later holds more than an older board reads (scenes,
 values, names). Versions saved before stay as they are; one saved since may not open on a release before 0.38.0.
 
+From 0.39 to 0.38: everything is still read, and coming back to 0.39 later finds it all. Two things to know while you are on
+0.38. What you set aside in Home health shows again, because 0.38 kept that somewhere else. And 0.38 doesn't know a function's
+**rules**: they are kept as long as you don't add, change or delete a saved check of that function there, which saves its
+checks without them.
+
 ## Opening a version
 
 **Show on the board** on a version opens it in a tab beside **Now** (what's there now, always marked):

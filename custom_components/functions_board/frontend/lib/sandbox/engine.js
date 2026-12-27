@@ -31,7 +31,7 @@ export class Sandbox {
     this.busy = 0; this.seq = 0; this.steps = 0; this.halted = false; this.n = 0; this.devT = new WeakMap();
     // 0.11.2: step-through (paused runs, breakpoints), how devices answer, and what was reached (coverage)
     this.stepping = false; this.breaks = new Set(); this.paused = new Map(); this.behave = new Map();
-    this.hit = new WeakSet(); this.cres = new WeakMap(); this.fired = new Set(); this.dispatching = false; this.evOut = 0; this.evq = []; this.after = []; this.next = []; this.round = null;
+    this.hit = new WeakSet(); this.cres = new WeakMap(); this.fired = new Set(); this.dispatching = false; this.evOut = 0; this.evq = []; this.next = []; this.round = null;
     // helpers that follow what they read (sbxFollow): id → { rule, reads, mem }, and what each input feeds
     this.follow = new Map(); this.feeds = new Map();
     // MQTT entities that follow their topics (0.11.3): id → { rule, mem }, in the order Home Assistant set them up
@@ -135,8 +135,7 @@ export class Sandbox {
   // while the old one stops. So a single-mode run woken at the moment its own `for:` trigger comes due is still
   // running when that trigger is looked at, and is dropped.
   _later(go) {
-    if (this.dispatching) this.after.push(go);
-    else if (this.round) this.round.push(go);
+    if (this.dispatching || this.round) this._soon(go);
     else go();
   }
   // (0.38.0rc25) What an event starts comes a turn of the loop later: Home Assistant's event trigger hands what it

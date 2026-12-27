@@ -8,6 +8,12 @@
   and GitHub counts its downloads. The board itself still sends nothing to anyone. Going back to an older version works
   as before.
 
+### Fixed
+
+- **The sandbox: an automation triggered twice in the same moment.** When an automation in single mode published an MQTT
+  message, or was finishing a wait, and an event of that same moment would start it again, the sandbox ran it twice. Home
+  Assistant ignores the second start, because the first is still running, and now so does the sandbox.
+
 ## 0.39.0b7 (2026-12-27)
 
 ### Added

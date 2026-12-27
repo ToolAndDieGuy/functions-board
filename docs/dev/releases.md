@@ -17,6 +17,11 @@ repos/{owner}/{repo}/releases --jq '.[0].tag_name'`.
 A release by hand from `main` (0.37.1) needs Validate passed on that commit and the commit to be `main`'s tip: a static
 rule holds `release.yml` to it.
 
+**From the release before, and back** (0.39.0b8). `tests/backend/fixtures/storage_<version>.json` is what that release's own code
+kept of an invented home, and `test_upgrade.py` starts this version on it: before a full release, add the one of the last full
+release (run in a worktree of its tag, by its own commands). Then the other way by hand: that release started on files this one
+wrote, and what it doesn't understand goes under "Going back to an older board" in `docs/versions.md`.
+
 **A full release, step by step.** Its short notes in `docs/releases/X.Y.Z.md` (see Conventions); the weekly jobs run on
 the code that will go out, one by one (`minimum`, `beta`, `strict`, `jitter`, `mutants`, `monkey`, `diff`, `pause`: `gh
 api -X POST repos/{owner}/{repo}/actions/workflows/weekly.yml/dispatches -f ref=<branch> -f "inputs[only]=<job>"`);

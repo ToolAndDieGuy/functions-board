@@ -30,19 +30,19 @@ jobs:
     name: Marketplace (HACS) checks
     runs-on: ubuntu-latest
     steps:
-      # (for now: the check said hacs.json is invalid on two commits that didn't change it. It says that whenever its own
-      # download of the file returns nothing, and logs no reason, so the same download is made here and what came back is shown)
-      - name: What the check's download of hacs.json gets here
-        if: always()
+      # The check downloads hacs.json from GitHub's file server, and calls it invalid when that gives it nothing, with no reason
+      # logged. It did on three commits; the third time (27 December 2026) what came back was shown here: "503 Backend.max_conn
+      # reached", the server too busy. So it is asked for first, until it is served, for up to five minutes
+      - name: hacs.json, once GitHub serves it
         env:
           RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref }}/hacs.json
         run: |
-          echo "$RAW"
-          for i in 1 2 3; do
-            curl -sS -o body.txt -D headers.txt -w 'status %{http_code}, %{size_download} bytes, %{time_total} s\n' "$RAW" || true
-            grep -i -E '^(HTTP|content-type|retry-after|x-ratelimit|x-github-request-id|x-served-by|x-cache|via|date)' headers.txt || true
-            head -c 300 body.txt || true; echo
+          for i in $(seq 1 20); do
+            s=$(curl -sS -o body.txt -w '%{http_code}' "$RAW" || true)
+            if [ "$s" = 200 ] && cmp -s body.txt <(curl -sS "$RAW"); then echo "served"; exit 0; fi
+            echo "$i: status $s"; head -c 200 body.txt || true; echo; sleep 15
           done
+          echo "::warning::GitHub isn't serving hacs.json: if the check below calls it invalid, that is why"
       - uses: hacs/action@main
         with:
           # no ignores: the default list requires a clean pass. The brand check finds the icon inside the

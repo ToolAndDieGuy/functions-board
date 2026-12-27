@@ -122,8 +122,6 @@ export const engineRuns = {
       while (this.evq.length) await this.evq.shift()();
     } finally {
       this.dispatching = false;
-      const later = this.after.splice(0);
-      later.forEach((go) => go());
     }
   },
   // a run on the move (started, or going on after a wait), and stopped at a wait or its end: handing out a change

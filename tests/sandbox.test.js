@@ -1280,6 +1280,20 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.16.1 a run an outside event started changes something: what that starts runs at once, and the first run then goes on (z off last)', st(sb, 'input_boolean.z') === 'off', sb.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
   }
 
+  // ---- 0.39.0b8 of what comes in one moment, a run still running hears no second start (tests/diff: the weekly random homes)
+  {
+    const inc = { action: 'counter.increment', target: { entity_id: 'counter.c' } }, on = { trigger: 'state', entity_id: 'binary_sensor.b', to: 'on' }, ev = (event_type) => ({ trigger: 'event', event_type });
+    const run = async (items, first) => {
+      const sb = make({ 'binary_sensor.b': S('off'), 'counter.c': S('0', { step: 1 }), 'timer.tm': S('idle', { duration: '0:00:25' }) }, items);
+      await sb.start(); if (first) await sb.userEvent(first); await sb.userSet('binary_sensor.b', 'on'); await sb.advance(40000);
+      return st(sb, 'counter.c');
+    };
+    const pub = await run({ 'automation.a': { triggers: [on, ev('timer.started')], actions: [inc, { action: 'mqtt.publish', data: { topic: 'r/x', payload: 'ON' } }] }, 'automation.b': { triggers: [on], actions: [{ action: 'timer.start', target: { entity_id: 'timer.tm' } }] } });
+    check('0.39.0b8 a run that published waits for the broker for longer than an event of the same moment takes to start it: dropped, still running', String(pub) === '1', pub);
+    const wait = await run({ 'automation.a': { triggers: [on], actions: [{ event: 'go2' }] }, 'automation.c': { triggers: [ev('go'), ev('go2')], actions: [inc, { wait_for_trigger: [on], timeout: { seconds: 30 } }] } }, 'go');
+    check('0.39.0b8 an event fired as a change is handed out starts what listens before a wait that change ends goes on', String(wait) === '1', wait);
+  }
+
   // ---- 0.38.0rc25 what an event starts comes a turn later (Home Assistant's event trigger hands it to the loop)
   {
     const T = (id) => ({ action: 'input_boolean.toggle', target: { entity_id: id } }), On = (id) => ({ action: 'input_boolean.turn_on', target: { entity_id: id } });

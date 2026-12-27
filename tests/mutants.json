@@ -1763,8 +1763,8 @@
  {
   "name": "sandbox awaits: the timers due at one moment are not one round",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "    else if (this.round) this.round.push(go);\n",
-  "replace": "",
+  "find": "    if (this.dispatching || this.round) this._soon(go);\n",
+  "replace": "    if (this.dispatching) this._soon(go);\n",
   "suite": "sandbox",
   "expect": "a for: due at the moment another run's delay ends"
  },
@@ -23132,5 +23132,21 @@
   "replace": "\"HEAD\", FOLDER)",
   "suite": "static",
   "expect": "the zip HACS installs is the integration's folder"
+ },
+ {
+  "name": "sandbox: what waits for a turn during a handing out goes on at once after it (0.39.0b8)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
+  "find": "    if (this.dispatching || this.round) this._soon(go);\n",
+  "replace": "    if (this.dispatching) this._task(async () => { go(); });\n    else if (this.round) this.round.push(go);\n",
+  "suite": "sandbox",
+  "expect": "a run that published waits for the broker for longer"
+ },
+ {
+  "name": "sandbox: an event waits for the change being handed out (0.39.0b8)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
+  "find": "    hit.forEach(([it, i]) => this._soon(() => { if (this._on(it)) this._task(() => this._fire(it, i, { platform: 'event', event: ev }, lid)); }));",
+  "replace": "    await this._dispatch(async () => hit.forEach(([it, i]) => this._soon(() => { if (this._on(it)) this._task(() => this._fire(it, i, { platform: 'event', event: ev }, lid)); })));",
+  "suite": "sandbox",
+  "expect": "an event fired as a change is handed out starts what listens before a wait"
  }
 ]

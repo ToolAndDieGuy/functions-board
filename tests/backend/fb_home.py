@@ -117,7 +117,7 @@ async def make_home(hass: HomeAssistant, tmp_path: Path) -> SimpleNamespace:
     board = hass.data[DATA_KEY]
     gw = board.gateway
     labels = lr.async_get(hass)
-    assert labels.async_create("Porch").label_id == LABEL
+    assert (labels.async_get_label_by_name("Porch") or labels.async_create("Porch")).label_id == LABEL
     minutes = await gw.helper_create("input_number", {"name": "Minutes", "min": 0, "max": 60, "step": 1, "mode": "slider"})
     armed = await gw.helper_create("input_boolean", {"name": "Armed"})
     await hass.async_block_till_done()

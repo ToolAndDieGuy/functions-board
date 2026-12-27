@@ -31,7 +31,10 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   (#128): turns of the loop are counted where Home Assistant's tasks hand back (`_yield`): a nested sequence that
   waited (`_nest`: a choose's or an if's branch, a sequence step, a repeat's pass) `NEST_TURNS` (3), a parallel step's
   branches `PAR_TURNS` (2) more, an MQTT publish `PUB_TURNS` (4); the next queued run starts through `_later`; an MQTT
-  message's triggers are handed out like an event's (`evOut`). The diff harness's mocked broker hands a publish back
+  message's triggers are handed out like an event's (`evOut`). 0.39.0b8: everything that waits for a turn is in one queue
+  (`_soon`; `_later` is it, when something is in hand), so turns count the same after a change's handing out as in a round of
+  timers (a publish's four were one there), and an event is handed out as it is fired, never held back behind a change:
+  only what it starts waits its turn. The diff harness's mocked broker hands a publish back
   on the loop's next turn (`_broker_echo_later`), as a broker does, not inside the publish. `tests/diff` holds all of
   this to Home Assistant's core: when it finds a difference, put the smallest scenario that shows it in
   `tests/diff/corpus.js` with the fix, and a check in `tests/sandbox.test.js`. Helpers that follow what they read
