@@ -7,20 +7,23 @@
 #   --keep                           with --ha: use the test Home Assistant as it is (started if it isn't running)
 #   sh tests/run.sh --only PATTERN   only the suites whose names match (a grep -E pattern), e.g. 'static|e2e-ui'
 #   --size                           also the size test (1,000 automations; slow)
+#   --ref                            the reference home on a Home Assistant of its own (tests/reference: a whole invented
+#                                    household opened and tried, with what it took kept in tests/.results/reference.json)
 #   --changed [BASE]                 only the suites that look at what is new since BASE (origin/main): tests/affected.js
 #                                    (FB_SUITES="a b c": only those of the suites asked for, as CI hands them on)
-# Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder joined boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload compare rules fnmap early fnlog palette explore activity evidence backend diff tplha | board-smoke board-a11y board-layout
+# Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder joined boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload compare rules fnmap early fnlog palette explore activity evidence reference backend diff tplha | board-smoke board-a11y board-layout
 # board-snapshots board-leak board-draw board-gallery board-hostile, and by feature: board-builders canvas compare edit explore functions
 # health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions
 # (the board on the fake Home Assistant) | core-delete core-pause core-recorded core-restart core-sequences core-snapshots core-versions (the board on Home Assistant's core) | with --ha: apitest e2e-isolation e2e-contract e2e-ui e2e-regress
 # e2e-tools e2e-sync e2e-sandbox e2e-versions e2e-entities e2e-builder e2e-privacy (e2e-size). Exits 1 if anything failed.
 cd "$(dirname "$0")/.."
-HA=; KEEP=; SIZE=; ONLY=
+HA=; KEEP=; SIZE=; REF=; ONLY=
 while [ $# -gt 0 ]; do
   case "$1" in
     --ha|--e2e) HA=1 ;;
     --keep) KEEP=1 ;;
     --size) SIZE=1 ;;
+    --ref) REF=1 ;;
     --changed)
       case "${2:-}" in ""|--*) BASE=origin/main ;; *) BASE="$2"; shift ;; esac
       FB_SUITES="$(node tests/affected.js --names "$BASE")" || exit 1 ;;
@@ -56,7 +59,7 @@ run() {
 nodetest() { run "$1" node --test --test-reporter=junit --test-reporter-destination="$R/$1.xml" --test-reporter=spec --test-reporter-destination=stdout "tests/$1.test.js"; }
 
 want selftest && run selftest node tests/selftest/run.js "$R"
-for s in static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder joined boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload compare rules fnmap early fnlog palette explore activity evidence; do want "$s" && nodetest "$s"; done
+for s in static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder joined boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home loose tpltrue outline timeline inspector laywork offload compare rules fnmap early fnlog palette explore activity evidence reference; do want "$s" && nodetest "$s"; done
 # The suites on Home Assistant's own core (backend, diff, tplha) need its pytest-homeassistant, in venv314 with the
 # Home Assistant the browser suites use (0.20.1: Home Assistant publishes it from 2026.12; before that it doesn't
 # exist, so on the oldest supported version, FB_HA=min, they're skipped and say so)
@@ -120,6 +123,17 @@ if [ -n "$HA" ]; then
     # Playwright Test, one suite at a time; each test starts from a snapshot and is put back after it
     run "e2e-$s" env FB_SUITE="$s" npx playwright test -c tests/playwright.config.js
   done
+fi
+
+# the reference home (tests/reference), on a Home Assistant of its own made for it: the whole household is in its config from
+# the start (much of it can't be loaded into one that is running)
+if [ -n "$REF" ] && want e2e-reference; then
+  sh tests/start-ha.sh stop > /dev/null
+  FB_FRESH=1 sh tests/setup.sh ref > "$R/setup-ref.log" 2>&1 || { cat "$R/setup-ref.log"; exit 1; }
+  sh tests/start-ha.sh ref || exit 1
+  if ! node tests/e2e/hasetup.js > "$R/hasetup-ref.log" 2>&1; then cat "$R/hasetup-ref.log"; echo "the reference home isn't ready (tests/.results/hasetup-ref.log)"; exit 1; fi
+  run e2e-reference env FB_SUITE=reference FB_REF_CONFIG="$PWD/ha-ref/config" npx playwright test -c tests/playwright.config.js
+  sh tests/start-ha.sh stop > /dev/null
 fi
 
 node tests/lib/report.js "$R" $WANT

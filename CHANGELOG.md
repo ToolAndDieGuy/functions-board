@@ -26,6 +26,11 @@
 
 ### Fixed
 
+- **A check that goes by what only a run has no longer fills Home Assistant's log.** The mark on an arrow that says
+  whether a condition passes right now asked Home Assistant about every condition, also one that reads what set its
+  automation off or where a loop is (`trigger.…`, `repeat.index`). Home Assistant can't answer that outside a run and
+  wrote an error in its log each time it was asked, every few seconds while the function was open. Such a condition is
+  no longer asked, and its arrow says why it can't be told now.
 - **A check that ends while an automation is still running no longer says what that run came to.** A check cut a second
   into a three-second delay passed "doesn't run" (the run had begun) and failed "runs to the end" with "got none" (it
   was running). How such a run ends isn't known yet, so all three (runs to the end, is stopped by its conditions,

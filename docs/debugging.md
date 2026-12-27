@@ -167,6 +167,8 @@ Each check arrow (a condition) carries a **✓** or a **✕**: whether that cond
 the states as they are. A cross on an arrow is often the answer to "why didn't it run?" before you open anything.
 
 - Point at an arrow that comes from a template to see its value now.
+- A condition that goes by what only a run has (what set the automation off, where a loop is, what a wait came to)
+  has no mark: it can't be told outside a run, and pointing at its arrow says so. The [sandbox](sandbox.md) can try it.
 - Turn the marks off in **Layout → Arrows… → Live → Whether each check passes now**.
 
 ## Monitor boxes

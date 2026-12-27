@@ -22063,5 +22063,39 @@
   "suite": "board-early",
   "expect": "0.39.0b4 ... the others stay as they were, after the group",
   "only": "under one thing they go by"
+ },
+ {
+  "name": "live checks: a condition only a run can answer is asked of Home Assistant",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "        if (/\\b(trigger|repeat|wait)\\.[a-z_]/.test(j)) return Promise.resolve({ err: 'run', run: true });\n",
+  "replace": "",
+  "suite": "board-canvas",
+  "expect": "0.39.0b4 a check that goes by what set its automation off isn't asked",
+  "only": "only a run has"
+ },
+ {
+  "name": "live checks: why one can't be told now isn't said",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "err: x.run || /trigger|this\\b|UndefinedError/.test(x.err) ?",
+  "replace": "err: /trigger|this\\b|UndefinedError/.test(x.err) ?",
+  "suite": "board-canvas",
+  "expect": "0.39.0b4 ... and its arrow says why it can't be told now",
+  "only": "only a run has"
+ },
+ {
+  "name": "trend: any more time is slower",
+  "file": "tests/reference/trend.js",
+  "find": "b[k] > a[k] * 1.5 && b[k] - a[k] >= 100",
+  "replace": "b[k] > a[k]",
+  "suite": "reference",
+  "expect": "trend: slower is half as long again"
+ },
+ {
+  "name": "trend: the least slower first",
+  "file": "tests/reference/trend.js",
+  "find": ".sort((x, y) => y.slower - x.slower)",
+  "replace": ".sort((x, y) => x.slower - y.slower)",
+  "suite": "reference",
+  "expect": "trend: slower is half as long again"
  }
 ]

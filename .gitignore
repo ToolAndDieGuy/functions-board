@@ -5,6 +5,7 @@ node_modules/
 tests/e2e/.state/
 ha/
 ha-demo/
+ha-ref/
 venv314/
 venvtest/
 tests/.results/

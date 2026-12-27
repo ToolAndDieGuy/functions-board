@@ -151,6 +151,7 @@ library section defines.
 | `tests/e2e/builder.test.js` | the notification builder: Home Assistant takes its script as made, run for real to the test phone (its push channel), a button pressed answers that run only, tried in the sandbox with nothing sent, edited by hand opens Home Assistant's editor |
 | `tests/e2e/privacy.test.js` | a tour of everything: every request the board starts goes to this Home Assistant; no connection from the integration (`ha/netguard.log`); its data only in its own `.storage` files; nothing without an admin login; the Diagnostics dialog's forced choice and its files |
 | `tests/e2e/size.test.js` | 1,000 automations: import and open times (slow; `--size`) |
+| `tests/e2e/reference.test.js` | the reference home (0.39.0; `tests/reference/README.md`): a whole invented household on a Home Assistant of its own (17 functions, 269 automations, every kind of trigger, condition and action, planted faults), every function opened and tried, with what each took kept (`--ref`; weekly) |
 
 - **One rule on both sides** (`tests/shared/*.json`): where the integration and the board each need the same answer (who a
   saved thing is, a fingerprint, whether two layouts are the same, how a function's automations stand, who uses what),

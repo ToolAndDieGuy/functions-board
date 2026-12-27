@@ -200,12 +200,14 @@ The two real-HA jobs split the suites between them (a rule in `static.test.js` c
 one). uv's downloads, npm's and Playwright's Chromium are cached between runs. Each job's summary shows the report
 (`summary.md`: results, times, flaky tests, quarantined checks), and its `tests/.results/` is kept as an artifact.
 
-`.github/workflows/weekly.yml` runs once a week (and by hand): the beta, mutants, strict (with the size test),
+`.github/workflows/weekly.yml` runs once a week (and by hand): the beta, mutants, strict (with the size test), the
+reference home (`tests/reference/README.md`: every function of a whole invented household opened and tried, and how long each
+took beside the week before),
 jitter (every board suite on shaken fakes, a new seed each week, no retries), diff (the sandbox against Home
 Assistant's core on 1,000 random homes, a new seed each week), monkey (the hostile-names suite with three seeded
 walks over every button) and README pictures jobs. None is a required check; a failure opens an issue, or adds to
 the open one **with the same label**, so each job has a label of its own (`ha-beta`, `ha-minimum`, `mutants`, `flaky`,
-`jitter`, `monkey`, `sandbox-diff`, `pause-model`, `docs`): while three jobs shared one, the jitter job's failures were comments on
+`jitter`, `monkey`, `sandbox-diff`, `pause-model`, `docs`, `reference`): while three jobs shared one, the jitter job's failures were comments on
 the sandbox's issue and were closed with it, three weeks running. The mutants run in eight parts side by side
 (`node tests/mutants.js --ha --shard=i/8`); as one job they outgrew its time limit and none was checked.
 

@@ -60,6 +60,22 @@ test('8.3 undo and redo for moves and frames', async ({ browser }) => {
   await ctx.close();
 });
 
+// 0.39.0b4 (found by the reference home) a condition that goes by what only a run has is refused by Home Assistant, with an
+// error in its log each time it is asked: the board knows such a condition and doesn't ask
+test('0.39.0 a check that goes by what only a run has is said to, and Home Assistant isn\'t asked about it', async ({ browser, fake }) => {
+  const { page } = await imported(browser), lid = await openFn(page, /garage/i), K = 'automation.fb_runcond', FLAG = 'input_boolean.fb_flag';
+  await fake.setState(FLAG, 'on', { friendly_name: 'Flag', editable: true });
+  await addPiece(page, fake, K, { alias: 'Goes by its run', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door' }], conditions: [{ condition: 'template', value_template: `{{ trigger.to_state.state == 'open' and is_state('${FLAG}', 'on') }}` }, { condition: 'state', entity_id: FLAG, state: 'on' }],
+    actions: [{ repeat: { until: [{ condition: 'template', value_template: `{{ repeat.index >= 3 or is_state('${FLAG}', 'off') }}` }], sequence: [{ delay: 1 }] } }] }, [lid]);
+  const mark = fake.calls.length;
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  const got = await until(() => el(page, (b, k) => { const e = b._model && b._model.edges.find((x) => x.to === k && x.conds && x.conds.length && b._cond.get(x.id)); return e ? { items: b._cond.get(e.id).items.map((x) => (x.run ? 'run' : x.err ? 'err' : x.ok)), title: b._condTitle(e, b._cond.get(e.id)) } : null; }, K), 8000).catch(() => null);
+  const asked = fake.calls.slice(mark).filter((c) => c.type === 'test_condition').map((c) => JSON.stringify(c.condition || (c.msg && c.msg.condition) || c));
+  check('0.39.0b4 a check that goes by what set its automation off isn\'t asked of Home Assistant; the one beside it is', !!got && got.items.includes('run') && got.items.includes(true) && asked.length > 0 && !asked.some((j) => /trigger\.to_state|repeat\.index/.test(j)), { got, asked: asked.length });
+  check('0.39.0b4 ... and its arrow says why it can\'t be told now', !!got && /can.t be checked now \(it goes by what only a run has/.test(got.title), got && got.title);
+  done();
+});
+
 test('4.4 find anything; 4.6 unwired pieces explained', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   const g = await openFn(page, /garage/i);

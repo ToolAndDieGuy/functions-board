@@ -1405,7 +1405,7 @@ export const STR = {
     condition: 'Condition {n}',
     a_check_among_its_actions: 'A check among its actions',
     turned_off: '{where}: turned off',
-    it_uses_the_data_of: 'it uses the data of what set it off',
+    it_uses_the_data_of: 'it goes by what only a run has: what set it off, or where it is in its steps',
     can_t_be_checked_now: '{where}: can\'t be checked now ({err})',
     right_now: '{where}: {extra} right now',
     uses_the_data_of_what: 'uses the data of what set it off',

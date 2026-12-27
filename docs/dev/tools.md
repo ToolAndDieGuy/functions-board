@@ -262,3 +262,8 @@ them.
   Assistant is the one the weekly run tests (`FB_HA_MIN`, a static rule, with the README and Getting started).
   Template Studio: a save moves the page only while its studio is still the one showing (`_twDone`, 0.37.2), and an
   unsaved studio is held only when not saved and not saving.
+- **Live checks never ask what only a run can answer** (0.39.0b4, found by the reference home). `_testConds` (`ui/tools.js`)
+  sends each arrow's conditions to Home Assistant's `test_condition`. A template that reads `trigger.`, `repeat.` or `wait.`
+  is refused there with `home_assistant_error` (and a line in Home Assistant's log) every time, so it isn't asked: its
+  item is `{ err: 'run', run: true }` and the arrow's title says why. A refusal with `UndefinedError` (a script's own
+  variable, say) is remembered in `_condBad` like `invalid_format`, so it is asked once.

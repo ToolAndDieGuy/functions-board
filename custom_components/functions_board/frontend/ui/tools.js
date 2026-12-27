@@ -470,11 +470,15 @@ export const toolsPart = {
         const j = JSON.stringify(c);
         // one Home Assistant couldn't read is not asked again this session (it logs each refused message)
         if (bad.has(j)) return Promise.resolve({ err: bad.get(j) });
+        // (0.39.0b4, found by the reference home) one that goes by what only a run has (what set it off, where a loop is, what
+        // a wait came to) can't be told now, and isn't asked: Home Assistant refuses it, and writes an error in its log each time
+        if (/\b(trigger|repeat|wait)\.[a-z_]/.test(j)) return Promise.resolve({ err: 'run', run: true });
         if (!memo.has(j)) {
           // (0.38.1) one that names something deleted is refused, and shown as that: no failure of the board's
           memo.set(j, this._ws({ type: 'test_condition', condition: c }, { optional: 'a condition Home Assistant can\'t test is shown as one, with why' }).then((r) => ({ ok: !!(r && r.result) }), (e) => {
             const err = (e && (e.message || e.code)) || 'error';
-            if (e && (e.code === 'invalid_format' || e.code === 'unknown_error')) bad.set(j, err);
+            // (... and one whose template names something that isn't there, a run's variable among them, is refused the same way every time)
+            if (e && (e.code === 'invalid_format' || e.code === 'unknown_error' || /UndefinedError/.test(err))) bad.set(j, err);
             return { err };
           }));
         }
@@ -498,7 +502,7 @@ export const toolsPart = {
       return T('checks_2', { name: b.name, name2: a.name }) + c.items.map((x) => {
         const where = x.i >= 0 ? T('condition', { n: x.i + 1 }) : T('a_check_among_its_actions');
         if (x.off) return T('turned_off', { where });
-        if (x.err) return T('can_t_be_checked_now', { where, err: /trigger|this\b/.test(x.err) ? T('it_uses_the_data_of') : x.err });
+        if (x.err) return T('can_t_be_checked_now', { where, err: x.run || /trigger|this\b|UndefinedError/.test(x.err) ? T('it_uses_the_data_of') : x.err });
         return T('right_now', { where, extra: x.ok ? 'passes' : 'fails' });
       }).join('\n');
     },
