@@ -126,6 +126,15 @@ words:
 
 It reads from the version to the other, so "instead of" is always the newer value.
 
+**On your saved checks.** Below what differs, **Try the saved checks on both** runs today's saved checks (and the
+function's rules) on the version and on what it is held up to, in the sandbox, and says what came of it in the same words
+as [Compare](compare.md): **Newly broken** (it held in the version and doesn't now), **Fixed** (it broke in the version and
+holds now, so going back to the version would break it again), **Still passes**, **Already broken**, **Can't tell**. Each
+side has the version's automations and scripts as it kept them, and its automations on or off as it had them; a piece only
+one of the two has is only on that side. The starting values are each check's own. Both are judged by the same checks,
+today's: a version can't look better for having had fewer. Nothing is changed, and it is worth a look before **Make
+active**.
+
 ## Trying a version in the sandbox
 
 **Try in sandbox** runs the saved version in the [sandbox](sandbox.md), without making it active: its automations and

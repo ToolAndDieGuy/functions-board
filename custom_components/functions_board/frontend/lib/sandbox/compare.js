@@ -72,13 +72,21 @@ export const cmpTimeIn = (lane, states, end) => lane.reduce((sum, x, i) => sum +
 // c: a check (or a period of history as one). o: what runCheck gets.
 // one version of it run. side: { items, attrs }: its configs, and the settings of the helpers that are part of the edit (their
 // attributes, by id: those the check captured are the old ones)
+// (0.39.0b4) side.cfgs: Map of the configs this version has that the check's own pieces don't list (a script of this function
+// that another function's automation runs): what the run fetches on its way is this version's too. side.on: { automation: 'on'
+// | 'off' }, where this version has them otherwise than the check began with (a saved version of the function)
 export async function cmpRun(c, o, side) {
   const start = Object.assign({}, c.start), states = Object.assign({}, o.states);
   Object.entries(side.attrs || {}).forEach(([k, a]) => {
     if (start[k]) start[k] = Object.assign({}, start[k], { attributes: Object.assign({}, start[k].attributes, a) });
     if (states[k]) states[k] = Object.assign({}, states[k], { attributes: Object.assign({}, states[k].attributes, a) });
   });
-  const r = await runCheck(Object.assign({}, c, { start }), Object.assign({}, o, { items: side.items, states }));
+  Object.entries(side.on || {}).forEach(([k, s]) => {
+    if (start[k]) start[k] = Object.assign({}, start[k], { state: s });
+    if (states[k]) states[k] = Object.assign({}, states[k], { state: s });
+  });
+  const fetch = side.cfgs && side.cfgs.size ? (id) => (side.cfgs.has(id) ? side.cfgs.get(id) : o.fetch(id)) : o.fetch;
+  const r = await runCheck(Object.assign({}, c, { start }), Object.assign({}, o, { items: side.items, states, fetch }));
   return Object.assign(r, { effects: cmpEffects(r.log) });
 }
 export function cmpPut(c, saved, edited) {

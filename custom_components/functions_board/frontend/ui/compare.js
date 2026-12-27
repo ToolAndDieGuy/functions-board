@@ -1,4 +1,4 @@
-import { btn, canon, fold, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, T, tag, tzParts, unhtml } from '../lib/index.js';
+import { analyze, btn, canon, fold, reachOf, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, T, tag, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -33,6 +33,7 @@ export const comparePart = {
           'cmp-sel': (el) => { const c = this._cmp; if (c) { c.sel = el.dataset.id; c.whole = false; this._cmpDraw(); const h = this._$.drawer.querySelector('.cmpwhat'); if (h) { h.scrollIntoView({ block: 'nearest' }); h.focus({ preventScroll: true }); } } },
           'cmp-zoom': (el) => { if (this._cmp) { this._cmp.whole = el.dataset.v === 'all'; this._cmpDraw(); } },
           'cmp-show': (el) => this._cmpShow(el.dataset.v || 'edited'),
+          'cmp-far': () => this._cmpFarGo(),
         },
       };
     },
@@ -91,9 +92,94 @@ export const comparePart = {
         const order = (o) => (o.outcome ? CMP_ORDER.indexOf(o.outcome) : 9);
         const top = c.ones.slice().sort((a, b) => order(a) - order(b) || !!b.first - !!a.first)[0];
         c.sel = top ? top.id : null;
+        this._cmpDraw();
+        c.farArgs = [of, attrs, edit, items0];
+        await this._cmpFar(c, mine, of, attrs, edit, items0);
+        if (!mine()) return;
       } catch (e) { if (!mine()) return; c.phase = 'err'; c.err = errText(e); }
       this._cmpDraw();
     },
+    /* ---------- (0.39.0b4) the other functions a change reaches. A helper's setting or an automation changed here can be what
+       another function goes by: its own checks say whether it still does what they hold it to. Which functions is read from the
+       whole home (the Map's own read and model); their checks are run when asked, on the same two versions.
+       c.far { on: asked to check them, phase: read | none | ask | run | done | err, list: [{ label, steps, path, from, n }],
+               ones: Map(label → its checks' outcomes), ps: Map(label → what a run keeps), missed, err } */
+    async _cmpFar(c, mine, of, attrs, edit, items0) {
+      const far = c.far || (c.far = { on: false, ps: new Map() });
+      Object.assign(far, { phase: 'read', list: [], ones: new Map(), missed: '', err: '' });
+      this._cmpDraw();
+      try {
+        const read = await this._usesRead({ live: mine });
+        if (!mine()) return;
+        if (!read) { far.phase = 'err'; return; }
+        const fset = new Set(this._data.functions), known = (x) => this._known(x);
+        // (a changed one is taken with what it names as edited too: what the edit starts to change is reached as well)
+        const more = [...of].map(([id, cfg]) => [id, analyze(cfg, id.startsWith('script.'), known).refs]);
+        await this._reachPrep(more.flatMap(([, refs]) => refs));
+        if (!mine()) return;
+        const extra = new Map(more), logic = read.logic.filter((x) => !x.dormant).map((x) => (extra.has(x.id) ? { id: x.id, refs: (x.refs || []).concat(extra.get(x.id)) } : x));
+        const o = { logic, fnsOf: (id) => ((this._entMap.get(id) || {}).labels || []).filter((l) => fset.has(l)), reached: (r) => this._reached(r), sources: read.sources, states: this._hass.states, functions: this._data.functions.slice() };
+        far.list = reachOf([...of.keys(), ...Object.keys(attrs)], o, c.label).map((x) => Object.assign(x, { n: this._checksOf(x.label).length }));
+        far.missed = read.looked.complete ? '' : this._lookedMissed(read.looked);
+        if (!far.list.length) { far.phase = 'none'; return; }
+        if (!far.on || !far.list.some((x) => x.n)) { far.phase = 'ask'; return; }
+        far.phase = 'run';
+        for (const f of far.list.filter((x) => x.n)) {
+          const p = far.ps.get(f.label) || { label: f.label, base: new Map(), baseSig: '' };
+          far.ps.set(f.label, p);
+          const ones = await this._cmpChecks(p, mine, edit, attrs, items0);
+          if (!mine()) return;
+          far.ones.set(f.label, ones || []);
+        }
+        far.phase = 'done';
+      } catch (e) { if (!mine()) return; far.phase = 'err'; far.err = errText(e); }
+    },
+    // asked to check them too: from here on they are checked with every change, like the function's own
+    // (0.39.0b4) whether a check has anything to say of a change: it runs one of the changed automations or scripts (its own piece,
+    // or one fetched on the way), or it starts from or reads a helper whose settings changed. One that doesn't comes out the
+    // same whatever is changed, and that is no word on the change
+    _cmpCovers(ck, items, runs, cfgs, attrs) {
+      const known = (x) => this._known(x), has = (r, id) => !!(r && r.eng && r.eng.items && r.eng.items.has(id));
+      return [...cfgs.keys()].some((id) => runs.some((r) => has(r, id)))
+        || Object.keys(attrs || {}).some((h) => !!(ck.start || {})[h] || items.some((x) => analyze(x.cfg, x.id.startsWith('script.'), known).refs.some((r) => r.ref === h)));
+    },
+    _cmpFarGo() {
+      const c = this._cmp;
+      if (!c || !c.far || !c.farArgs || c.phase === 'run') return;
+      c.far.on = true;
+      const seq = c.seq, mine = () => this._cmp === c && c.seq === seq;
+      this._ha.soft(this._cmpFar(c, mine, ...c.farArgs).then(() => { if (mine()) { this._cmpDraw(); this._cmpFocus('.cmpfar h4'); } }), 'the checks of the other functions a change reaches', null);
+    },
+    // its part of the page: which functions, why each, and what their checks say
+    _cmpFarHtml(c) {
+      const far = c.far;
+      if (!far || c.phase !== 'done' && c.phase !== 'none') return '';
+      const sec = (body) => `<section class="fbsec cmpfar" data-key="far" data-phase="${far.phase}"><h4 tabindex="-1">${T('cmp_far_h')}</h4>${body}</section>`;
+      const miss = far.missed ? `<p class="muted cmpfmiss">${esc(far.missed)}</p>` : '';
+      if (far.phase === 'read') return sec(`<p class="muted" role="status">${T('cmp_far_read')}</p>`);
+      if (far.phase === 'err') return sec(`<p class="muted" role="status">${T('cmp_far_err')}${far.err ? ' ' + esc(far.err) : ''}</p>`);
+      if (far.phase === 'none') return sec(`<p class="muted">${T('cmp_far_none')}</p>${miss}`);
+      const way = (f) => (f.steps === 0 ? T('cmp_far_part', { name: `<b>${esc(this._boxName(f.from))}</b>` }) : T('cmp_far_way', { way: f.path.map((k) => esc(this._boxName(k))).join(' → ') }));
+      const nChecks = far.list.reduce((a, f) => a + f.n, 0), withChecks = far.list.filter((f) => f.n).length;
+      const rows = far.list.map((f) => {
+        // (only the checks that run what was changed say anything of it: the others are counted, never called a pass)
+        const all = far.ones.get(f.label), ones = all ? all.filter((x) => x.covers) : null, blind = all ? all.length - ones.length : 0, worst = ones && ones.length ? cmpWorst(ones.map((x) => x.outcome).filter(Boolean)) : null;
+        const state = !f.n ? tag(T('cmp_far_nochecks'), 'neutral') : ones ? (!ones.length ? tag(T('cmp_far_blind_w'), 'amber') : worst ? tag(OUT[worst][0](), OUT[worst][1]) : tag(T('cmp_o_same'), 'green')) : far.phase === 'run' ? tag(T('cmp_far_running'), 'neutral') : tag(P('cmp_far_n', f.n), 'neutral');
+        // (what changes for it, said: the checks nothing changed for are a count)
+        const told = ones ? ones.filter((x) => x.outcome && x.outcome !== 'same' && x.outcome !== 'idle') : [], calm = ones ? ones.length - told.length : 0;
+        const unseen = all && blind ? `<p class="muted cmpfblind">${esc(ones.length ? P('cmp_far_blind_some', blind) : P('cmp_far_blind', blind))}</p>` : '';
+        const detail = unseen + told.map((x) => `<div class="cmpfone" data-check="${esc(x.id)}"><p class="cmpfck">${esc(x.name)}</p><div class="cmprows">${x.rows.filter((r) => r.outcome !== 'same' && r.outcome !== 'idle').map((r) => this._cmpRowHtml(x, r)).join('')}</div></div>`).join('')
+          + (ones && calm ? `<p class="muted cmpfcalm">${esc(told.length ? P('cmp_far_calm_more', calm) : P('cmp_far_calm', calm))}${ones.some((x) => x.first && !told.includes(x)) ? ' ' + T('cmp_s_diff') : ''}</p>` : '');
+        return `<div class="cmpfn" data-key="far-${esc(f.label)}" data-fn="${esc(f.label)}" data-out="${esc(worst || '')}"><div class="cmponeh"><h4>${esc(this._fnName(f.label))} ${state}</h4></div><p class="cmpfway">${way(f)}</p>${detail}</div>`;
+      }).join('');
+      const bare = far.list.length - withChecks, seen = [...far.ones.values()].filter((l) => l.some((x) => x.covers)).length, unseenFns = far.ones.size - seen;
+      const lead = far.phase === 'done' ? `${P('cmp_far_reach', far.list.length)} ${[seen ? P('cmp_far_checked', seen) : '', unseenFns ? P('cmp_far_blind_n', unseenFns) : '', bare ? P('cmp_far_unchecked', bare) : ''].filter(Boolean).join(', ')}.`
+        : far.phase === 'run' ? T('cmp_far_run') : nChecks ? P('cmp_far_ask', far.list.length) : P('cmp_far_ask_0', far.list.length);
+      const go = far.phase === 'ask' && nChecks ? `<p>${btn({ act: 'cmp-far', icon: 'mdi:play-box-multiple-outline', text: P('cmp_far_go', nChecks) })}</p>` : '';
+      return sec(`<p class="cmpflead" role="status">${esc(lead)}</p>${rows}${go}${miss}`);
+    },
+    // the worst that came of the other functions' checks, for the head: null where none were run
+    _cmpFarWorst(c) { const far = c.far; return far && far.phase === 'done' ? cmpWorst([...far.ones.values()].flat().filter((x) => x.covers).map((x) => x.outcome).filter(Boolean)) : null; },
     /* ---------- (0.39.0) said in Edit's foot by itself: nobody has to know to ask
        _cmpPre { key, label, sig: what it is for, phase: run | done | none | err, n: the checks, worst, diff, base, baseSig } */
     _cmpPreAsk() {
@@ -135,6 +221,8 @@ export const comparePart = {
       if (!list.length) return null;
       c.n = list.length;
       const run = await this._checksWith(c.label, list, null, edit(items0)), gen = String(this._cfgGen || 0);
+      // (what was changed, whether or not the check lists it: a script of this function that another function's automation runs)
+      const cfgs = new Map(edit(items0).filter((x) => x.cfg).map((x) => [x.id, x.cfg]));
       if (c.baseSig !== gen) { c.base.clear(); c.baseSig = gen; }
       let drawn = Date.now();
       for (let i = 0; i < list.length && mine(); i++) {
@@ -143,7 +231,8 @@ export const comparePart = {
           const o = await run.of(items), was = c.base.get(k) || await cmpRun(ck, o, { items });
           if (!mine()) return null;
           c.base.set(k, was);
-          out.push(cmpPut(ck, was, await cmpRun(ck, o, { items: edit(items), attrs })));
+          const now = await cmpRun(ck, o, { items: edit(items), attrs, cfgs });
+          out.push(Object.assign(cmpPut(ck, was, now), { covers: this._cmpCovers(ck, items, [was, now], cfgs, attrs) }));
         } catch (e) { out.push({ id: ck.id, name: ck.name, at: ck.at, end: ck.at, c: ck, rows: ck.expect.map((x, j) => ({ x, i: j, outcome: 'cant', saved: null, edited: null })), diffs: [], first: null, unknown: [], unsure: errText(e), outcome: 'cant' }); }
         c.i = i + 1;
         // (many, or long ones: the page has its turn now and then, how far it is shows, and Cancel is heard)
@@ -214,7 +303,8 @@ export const comparePart = {
     },
     _cmpSide(f, side) { return f[side].length ? f[side].map((x) => this._cmpDid(Object.assign({ by: f.root }, x))).join('; ') : T('cmp_nothing'); },
     // a value of each version: "As saved: … With your change: …"
-    _cmpTwo(a, b) { return `<span class="cmpsv"><b>${T('cmp_saved')}:</b> ${a}</span> <span class="cmped"><b>${T('cmp_edited')}:</b> ${b}</span>`; },
+    // (sides: what the two are called where they aren't what is saved and the edit: a saved version and now)
+    _cmpTwo(a, b, sides) { const [x, y] = sides || [T('cmp_saved'), T('cmp_edited')]; return `<span class="cmpsv"><b>${esc(x)}:</b> ${a}</span> <span class="cmped"><b>${esc(y)}:</b> ${b}</span>`; },
     // the headline's own sentence: "Den light is on while Vacation is on, from 05:10 for 10 min (Short trip)."
     _cmpAbout(one, r, at, many) {
       const x = r.x, name = `<b>${esc(this._boxName(x.id))}</b>`, st = (k, s) => esc(this._fmtState(k, s).toLowerCase());
@@ -230,10 +320,14 @@ export const comparePart = {
       const got = (v) => (v && v.got != null ? (x.k === 'state' ? T('cmp_ends', { state: esc(this._fmtState(x.id, v.got)) }) : T('chk_got', { got: esc(v.got) })) : '');
       const unk = one.unknown.slice(0, 3).map((u) => this._boxName(u.id)).join(', ');
       // (can't be told, though what one version did is known: that is said)
-      const half = r.outcome === 'cant' && rule && r.told && r.told.some((x) => x === false) ? this._cmpTwo(...['saved', 'edited'].map((v, i) => (r.told[i] == null ? T('cmp_unknown') : at(r[v])))) : '';
-      const sub = r.outcome === 'cant' ? half + esc(unk ? T('cmp_cant_of', { what: unk }) : cap(one.unsure || T('cmp_cant_row'))) : r.outcome === 'same' || r.outcome === 'idle' ? '' : rule ? this._cmpTwo(at(r.saved), at(r.edited)) : this._cmpTwo(r.saved.ok ? T('cmp_holds') : got(r.saved), r.edited.ok ? T('cmp_holds') : got(r.edited));
+      const half = r.outcome === 'cant' && rule && r.told && r.told.some((x) => x === false) ? this._cmpTwo(...['saved', 'edited'].map((v, i) => (r.told[i] == null ? T('cmp_unknown') : at(r[v]))), one.sides) : '';
+      const sub = r.outcome === 'cant' ? half + esc(unk ? T('cmp_cant_of', { what: unk }) : cap(one.unsure || T('cmp_cant_row'))) : r.outcome === 'same' || r.outcome === 'idle' ? '' : rule ? this._cmpTwo(at(r.saved), at(r.edited), one.sides) : this._cmpTwo(r.saved.ok ? T('cmp_holds') : got(r.saved), r.edited.ok ? T('cmp_holds') : got(r.edited), one.sides);
       return row({ key: `${one.id}|${r.i}`, cls: `cmpr cmpr-${r.outcome}`, lead: `<ha-icon icon="${icon}" aria-hidden="true"></ha-icon>`, title: `${tag(word(), tone)} <span class="cmpx">${this._expText(x)}</span>`, sub });
     },
+
+    // an outcome as its tag, and the outcomes of many counted (for whoever lists comparisons: a version's dialog)
+    _cmpOutTag(o) { return tag(OUT[o][0](), OUT[o][1]); },
+    _cmpCounts(rows) { const nOf = (o) => rows.filter((r) => r.outcome === o).length; return CMP_ORDER.filter(nOf).map((o) => tag(`${OUT[o][0]()}: ${nOf(o)}`, OUT[o][1])).join(''); },
 
     /* ---------- drawn */
     _cmpDraw(now) {
@@ -261,7 +355,7 @@ export const comparePart = {
       if (c.phase === 'clean') return say('v-none', 'mdi:equal', T('cmp_clean'));
       if (c.phase === 'run') return say('v-run', 'mdi:progress-clock', c.n > 1 ? T('cmp_run_n', { i: c.i, n: c.n }) : T('cmp_run'));
       if (c.phase === 'err') return say('v-cant', OUT.cant[2], T('cmp_err', { e: esc(c.err) }));
-      if (c.phase === 'none') return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_o_none')}</b> ${c.src === 'history' ? T('cmp_none_hist') : this._cmpHist() ? T('cmp_none_checks') : T('cmp_none')}`, `<p class="cmpvs">${T('cmp_none_save')}</p>`);
+      if (c.phase === 'none') return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_o_none')}</b> ${c.src === 'history' ? T('cmp_none_hist') : this._cmpHist() ? T('cmp_none_checks') : T('cmp_none')}`, `<p class="cmpvs">${T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
       const ones = c.ones, one = ones.find((x) => x.id === c.sel) || ones[0], worst = cmpWorst(ones.map((x) => x.outcome).filter(Boolean)), h = one.history, diff = ones.some((x) => x.first);
       // the whole, never better than its worst part
       const rows = ones.flatMap((x) => x.rows), nOf = (o) => rows.filter((r) => r.outcome === o).length;
@@ -284,7 +378,14 @@ export const comparePart = {
       };
       const sorted = ones.slice().sort((a, b) => at(a) - at(b)), cards = sorted.filter((x) => !calm.includes(x)).map(card).join('') + (calm.length > 1 ? fold({ key: 'cmp-calm', title: P('cmp_more_same', calm.length), body: sorted.filter((x) => calm.includes(x)).map(card).join('') }) : calm.map(card).join(''));
       const unk = this._cmpUnknown(ones), what = this._cmpWhat(c, one, ones.length > 1);
-      return head + (worst === 'cant' ? unk + what : what + unk) + cards;
+      return head + this._cmpFarNote(c, worst) + (worst === 'cant' ? unk + what : what + unk) + cards + this._cmpFarHtml(c);
+    },
+    // (0.39.0b4) under the head, when another function's checks say worse than this one's: nobody saves on "still passes" without it
+    _cmpFarNote(c, worst) {
+      const fw = this._cmpFarWorst(c);
+      if (!fw || !['broken', 'cant'].includes(fw) || CMP_ORDER.indexOf(fw) >= (worst ? CMP_ORDER.indexOf(worst) : 99)) return '';
+      const names = c.far.list.filter((f) => (c.far.ones.get(f.label) || []).some((x) => x.covers && x.outcome === fw)).map((f) => this._fnName(f.label));
+      return `<div class="cmpv v-${fw} cmpfnote" role="status" data-key="farnote"><ha-icon icon="${OUT[fw][2]}" aria-hidden="true"></ha-icon><div><p class="cmpvh"><b class="cmpw">${fw === 'broken' ? T('cmp_far_broken') : T('cmp_far_cant')}</b> ${esc(names.join(', '))}</p></div></div>`;
     },
     // what couldn't be known, of what, and until when
     _cmpUnknown(ones) {

@@ -225,6 +225,20 @@ for a rule) and to the check `stored: every step and expectation this board keep
 on then keeps it and doesn't judge it. A new part of the check itself (beside `steps` and `expect`) is not covered: older
 boards drop it, so it must be one they can do without.
 
+**Compare beyond the function** (0.39.0b4). One run and one way to put two runs side by side (`cmpRun`, `cmpPut`,
+`_cmpChecks`, `_cmpRowHtml`), with other things as the two sides:
+- *Other functions a change reaches* (`ui/compare.js`: `_cmpFar`, `_cmpFarHtml`, `c.far`). Which: `reachOf(ids, o, but)`
+  (`lib/fnmap.js`, the Map's own wires) over the whole-home read (`_usesRead`), the changed automations taken with what
+  they name as edited too. Their checks run through the same `_cmpChecks`, when asked (`cmp-far`; `far.on` stays for the
+  comparison). `cmpRun`'s `side.cfgs` gives a run this side's config for what it fetches on its way (a changed script the
+  check doesn't list). **A check only says something of a change it runs**: `_cmpCovers` (an engine that held a changed
+  automation or script, or a check that starts from or reads a helper whose settings changed). The others are counted
+  ("Not covered"), never called a pass: a check of a function that only goes by what the changed automation turns on sets
+  that thing by hand, and comes out the same whatever is changed.
+- *A saved version* (`ui/versions.js`: `_verChecksRun`, `_verChecksHtml`, in the version's Compare dialog). Sides from two
+  snapshots (`_verSide`: configs as they run, `on`), `side.on` setting automations on or off; `one.sides` names the two in
+  the rows. Today's checks on both: a version isn't judged by the checks it had.
+
 **A conflict's mark and names** (0.39.0b4): `conflictSig(c, idOf)` tells what the two start from by the registry's id
 (`_cflId`: `_entMap.get(e).id`, the entity ID where the registry has none), so a rename of it is no other question; the
 key's three entities follow a rename in `setaside.py`. `conflictMeant` also takes a mark signed by entity IDs (b1 to b3).

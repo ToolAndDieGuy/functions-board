@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- **Compare looks past the function you are in.** A change here can be what another function goes by: an automation that
+  is part of two functions, a script another function runs, a timer another function starts. Compare now lists every
+  function your change reaches, with how, and tries their saved checks too when you ask. A check of another function that
+  is newly broken is said right under the answer. A function whose checks don't run what you changed is said to be **not
+  covered** rather than called a pass, and one with no saved checks is counted as that.
+- **Today's saved checks, tried on a saved version.** A version's **Compare** says what differs in its configs; it can now
+  also run today's checks on the version and on now (or on another version), and say what has broken or mended between
+  the two, before you make it active.
+
 ### Fixed
 
 - **A check that ends while an automation is still running no longer says what that run came to.** A check cut a second

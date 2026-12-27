@@ -90,6 +90,16 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
   const cs = L.cleanCheck({ id: 'x', name: 'x', at: C.startedAt, items: ['automation.say', 'script.tell'], start: {}, steps: [{ op: 'advance', ms: 36e5 }], answers: [], expect: [{ k: 'ran', id: 'script.tell' }] });
   const os = opts({ 'automation.say': S('on'), 'script.tell': S('off') }), told = L.cmpPut(cs, await L.cmpRun(cs, os, { items: [say('05:30:00'), tell] }), await L.cmpRun(cs, os, { items: [say('05:00:00'), tell] }));
   check('a message sent at another time is a difference, by the automation that began it, through its script', told.first && hm(told.first.t) === '05:00' && told.first.root === 'automation.say' && told.first.by === 'script.tell' && told.rows[0].outcome === 'same', told.first);
+  // (0.39.0b4) a side's own configs for what the run fetches on its way (a script the check doesn't list), and its automations on or off
+  {
+    const tell2 = { sequence: [{ action: 'notify.tablet', data: { message: 'Good morning' } }] }, fetched = Object.assign({}, os, { fetch: async (id) => (id === 'script.tell' ? tell.cfg : null) });
+    const cf = L.cleanCheck({ id: 'x', name: 'x', at: C.startedAt, items: ['automation.say'], start: {}, steps: [{ op: 'advance', ms: 36e5 }], answers: [], expect: [{ k: 'ran', id: 'automation.say' }] });
+    const [fa, fb] = [await L.cmpRun(cf, fetched, { items: [say('05:30:00')] }), await L.cmpRun(cf, fetched, { items: [say('05:30:00')], cfgs: new Map([['script.tell', tell2]]) })];
+    const sent = (r) => r.log.filter((e) => e.kind === 'call').map((e) => e.svc).join();
+    check('a side: a script the run fetches on its way is this side\'s own where it has one, and what is saved otherwise', /notify\.phone/.test(sent(fa)) && /notify\.tablet/.test(sent(fb)) && !/notify\.phone/.test(sent(fb)) && fb.eng.items.has('script.tell'), [sent(fa), sent(fb)]);
+    const off = await L.cmpRun(cf, fetched, { items: [say('05:30:00')], on: { 'automation.say': 'off' } });
+    check('a side: an automation it has turned off doesn\'t run on it, whatever the home has it as now', fa.res[0].ok === true && off.res[0].ok === false && sent(off) === '', [fa.res, off.res]);
+  }
   // (0.39.0b3) an attribute set on something whose state stays as it was is something it does too: another fan mode is a difference
   {
     const ZONE = 'climate.zone', HOB = 'binary_sensor.hob', hob = (mode) => ({ id: 'automation.hob', cfg: { triggers: [{ trigger: 'state', entity_id: HOB, to: 'on' }], actions: [{ action: 'climate.set_fan_mode', target: { entity_id: ZONE }, data: { fan_mode: mode } }] } });

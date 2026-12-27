@@ -46,6 +46,23 @@ const o = base([
 const f = L.feltBy('person.a', o);
 check('what feels a change: near and far, each with the way there', f.all.map((x) => x.label + x.steps).join() === 'away1,heating2,lights3' && f.all[1].path.join() === 'person.a,automation.leave,input_boolean.away,binary_sensor.empty,automation.heat', f.all);
 check('... what names it: what goes by it and what sets it, which doesn\'t feel it', f.direct.map((d) => d.id + '=' + d.how).join() === 'automation.leave=starts,automation.vac=sets' && !f.all.some((x) => x.label === 'clean'), f.direct);
+// (0.39.0b4) what a change reaches: the other functions that could behave differently
+{
+  const o2 = base([
+    { id: 'automation.leave', refs: [r('trigger', 'person.a'), r('action', 'input_boolean.away'), r('action', 'script.warm')] },
+    { id: 'automation.heat', refs: [r('trigger', 'input_boolean.away'), r('action', 'climate.x')] },
+    { id: 'automation.lights', refs: [r('condition', 'input_number.level'), r('action', 'light.hall')] },
+    { id: 'automation.siren', refs: [r('trigger', 'light.hall'), r('action', 'siren.x')] },
+    { id: 'automation.night', refs: [r('trigger', 'sun.sun'), r('action', 'light.porch')] },
+    { id: 'script.warm', refs: [r('action', 'climate.x')] },
+  ]);
+  const says = (ids, but) => L.reachOf(ids, o2, but).map((x) => `${x.label}:${x.steps}:${x.path.join('>')}`).join(' ');
+  check('reach: a helper whose setting changes reaches whoever goes by it, and whoever goes by what they change, nearest first', says(['input_number.level'], 'away') === 'lights:1:input_number.level>automation.lights alarm:2:input_number.level>automation.lights>light.hall>automation.siren', says(['input_number.level'], 'away'));
+  check('reach: an automation changed reaches the functions it is also part of, at no distance', says(['automation.night'], 'lights') === 'alarm:0:automation.night', says(['automation.night'], 'lights'));
+  check('reach: ... and whoever goes by what it changes or runs, through that', says(['automation.leave'], 'away') === 'heating:1:automation.leave>script.warm' && says(['automation.lights'], 'lights') === 'alarm:2:automation.lights>light.hall>automation.siren', [says(['automation.leave'], 'away'), says(['automation.lights'], 'lights')]);
+  check('reach: the function being edited is never among them, nor is anything that goes by none of it', !L.reachOf(['automation.leave', 'input_number.level'], o2, 'away').some((x) => x.label === 'away') && says(['automation.heat'], 'heating') === '' && says([], 'away') === '');
+  check('reach: each function once, by its nearest way, and which change reaches it', (() => { const x = L.reachOf(['input_number.level', 'automation.lights'], o2, 'away'); return x.length === 2 && x[0].label === 'lights' && x[0].steps === 0 && x[0].from === 'automation.lights' && x[1].label === 'alarm' && x[1].steps === 2; })(), L.reachOf(['input_number.level', 'automation.lights'], o2, 'away'));
+}
 check('... round in a circle ends', L.feltBy('switch.a', base([{ id: 'automation.leave', refs: [r('trigger', 'switch.b'), r('action', 'switch.a')] }, { id: 'automation.heat', refs: [r('trigger', 'switch.a'), r('action', 'switch.b')] }])).all.length === 2);
 check('the picker offers what makes connections', L.mapEnts(m).join() === 'input_boolean.away,light.hall,script.warm', L.mapEnts(m));
 

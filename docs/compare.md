@@ -39,6 +39,29 @@ on, for longer than 5 seconds.* Add one with **Add a rule** here, or in the func
 history too, except the ones that say how many times something happens: that is said of one scenario, not of whatever your days
 brought.
 
+## Other functions
+
+What you change here can be something another function goes by: an automation that is part of two functions, a script
+another function's automation runs, a timer whose length another function starts. Under the answer, **Other functions**
+lists every function your change reaches, read from the whole home the way the [Map](map.md) reads it, with how: *Dawn
+light is part of it too*, or *Goes by it: Dawn light → Bed Light → Wake coffee*.
+
+Their checks aren't tried until you ask (**Try their saved checks too**): it can be a lot of them. Once asked, they are
+tried with every further change, like the function's own. Each function then says one of:
+
+- **Newly broken**, **Fixed**, **Still passes** and the rest, from its own saved checks on both versions, with the check and
+  the expectation. If another function's check is newly broken, that is also said right under the answer, so nobody saves on
+  "Still passes" without seeing it.
+- **Not covered**: it has saved checks, but none of them runs what you changed. Such a check comes out the same whatever you
+  change here, so it says nothing about this, and the board doesn't call it a pass. (A check runs the function's own
+  pieces and what it was recorded with. A function that only *goes by* a light your automation turns on has that light set
+  by hand in its checks.) What reaches it is when and how that thing changes, which is what the way shown tells you.
+- **No saved checks**: nothing says whether it still does what it should.
+
+The line above them counts the three: *This change reaches 3 other functions: 1 checked, 1 whose checks don't cover it, 1
+with no saved checks.* If part of the home couldn't be read, that is said too: a function that wasn't found isn't a function
+that isn't reached.
+
 ## When it can't tell
 
 It says so instead of guessing, and it names what is missing:

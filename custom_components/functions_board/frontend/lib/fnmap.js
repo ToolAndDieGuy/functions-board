@@ -124,6 +124,25 @@ export function feltBy(ent, o) {
   }
   return { all: [...at.values()], direct: direct.sort((a, b) => (a.id < b.id ? -1 : 1)) };
 }
+// (0.39.0b4) what a change reaches: the other functions that could behave differently when these are changed (ids: helpers whose
+// settings change, automations and scripts whose configs do; but: the function being edited) → [{ label, steps, path, from }],
+// nearest first. A helper: whoever goes by it. An automation or script: the functions it is also part of (steps 0), whoever
+// starts from it or runs it, and whoever goes by what it changes. Give o.logic the changed ones with what they name as edited
+// too: what an edit starts to change is reached as well
+export function reachOf(ids, o, but) {
+  const W = wires(o), fns = new Set(o.functions || []), at = new Map();
+  const put = (x, from) => { if (x.label === but || !fns.has(x.label)) return; const had = at.get(x.label); if (!had || had.steps > x.steps) at.set(x.label, { label: x.label, steps: x.steps, path: x.path, from }); };
+  (ids || []).forEach((id) => {
+    if (isLogic(id)) (o.fnsOf(id) || []).forEach((l) => put({ label: l, steps: 0, path: [id] }, id));
+    feltBy(id, o).all.forEach((x) => put(x, id));
+    if (isLogic(id)) (W.does.get(id) || new Map()).forEach((x, e) => {
+      // (what it runs or turns on and off is of a function itself; what it changes is what others go by)
+      if (isLogic(e)) (o.fnsOf(e) || []).forEach((l) => put({ label: l, steps: 1, path: [id, e] }, id));
+      feltBy(e, o).all.forEach((y) => put({ label: y.label, steps: y.steps + 1, path: [id].concat(y.path) }, id));
+    });
+  });
+  return [...at.values()].sort((a, b) => a.steps - b.steps || (a.label < b.label ? -1 : 1));
+}
 // every entity that makes a connection, for the picker
 export const mapEnts = (m) => [...new Set(m.links.flatMap((l) => l.why.flatMap((y) => [y.ent, ...(y.as ? [y.as] : [])])).concat(m.both.flatMap((b) => b.ents.map((e) => e.ent)), (m.settings || []).map((s) => s.ent)))].filter((e) => EID.test(e)).sort();
 // the arrows of the picture, as a function's board has them: one for each way in (what starts something there, what runs or turns it

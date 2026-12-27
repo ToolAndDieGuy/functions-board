@@ -1,4 +1,4 @@
-import { VER_DOMAINS, btn, canon, cleanLayout, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, platformOf, snapOn, T } from '../lib/index.js';
+import { VER_DOMAINS, btn, canon, cleanLayout, cmpPut, cmpRun, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, platformOf, snapOn, T } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -21,6 +21,7 @@ export const versionsPart = {
           'ver-over-go': () => { this._verOver(); },
           'ver-open': (el) => { this._verOpenTab(el.dataset.id); },
           'ver-compare': (el) => { this._verCompareDlg(el.dataset.id); },
+          'ver-cmp-checks': () => { this._ha.soft(this._verChecksRun(), 'the saved checks tried on a version', null); },
           'ver-sbx': (el) => { this._verOpenTab(el.dataset.id, true); },
           'ver-sbx-cur': () => { this._verTrySandbox(); },
           'ver-restore': (el) => { this._verRestore(el.dataset.id); },
@@ -116,12 +117,17 @@ export const versionsPart = {
     async _verCfg(k, it) {
       const V = this._ver;
       if (V.cfgs.has(k)) return V.cfgs.get(k);
+      const cfg = await this._verExpand(it);
+      V.cfgs.set(k, cfg);
+      return cfg;
+    },
+    // a kept config as it runs: one made from a blueprint, with the blueprint's own steps and its inputs filled in
+    async _verExpand(it) {
       let cfg = it.cfg;
       const bp = cfg && cfg.use_blueprint;
       if (bp && bp.path) {
         try { const r = await this._ws({ type: 'blueprint/substitute', domain: it.dom, path: bp.path, input: bp.input || {} }); if (r && r.substituted_config) cfg = Object.assign({}, r.substituted_config, { alias: cfg.alias, id: cfg.id, use_blueprint: bp }); } catch (e) { /* inputs only */ }
       }
-      V.cfgs.set(k, cfg);
       return cfg;
     },
     _verMembers(label) {
@@ -568,6 +574,8 @@ export const versionsPart = {
       if (t.name === 'vextra-fn') { this._verSetExtra(t.value); return true; }
       if (t.name !== 'vcmp' || !this._verCmp) return false;
       this._verCmp.otherId = t.value || '';
+      // (what the checks said was of the other one: asked again for this one)
+      this._verCmp.chk = null;
       this._verCompareRender();
       return true;
     },
@@ -606,8 +614,70 @@ export const versionsPart = {
       m.hidden = false;
       m.innerHTML = `${dialogOpen({ help: 'versions#comparing', cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_h', { name: esc(c.v.name) })}` })}`
         + `<label>${T('ver_cmp_against')}<select name="vcmp">${opts}</select></label>`
-        + `<div class="vclist">${this._verDiffHtml(diff)}</div>`
+        + `<div class="vclist">${this._verDiffHtml(diff)}<div class="vcchk-box">${this._verChecksHtml()}</div></div>`
         + `</div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
+    },
+    /* ---------- (0.39.0b4) today's saved checks tried on a version, beside what differs in its configs: what a check says of the
+       version as it was, against now (or against another version). The same run and the same rows as Compare's
+       (lib/sandbox/compare.js, _cmpRowHtml); only the two sides are others. Nothing is written.
+       _verCmp.chk { phase: run | done | none | err, i, n, ones, other: which it was held up to, err } */
+    // one side: a snapshot's automations and scripts as they run, and its automations on or off
+    async _verSide(snap) {
+      const cfgs = new Map(), on = {};
+      for (const [k, it] of Object.entries((snap && snap.items) || {})) {
+        if (!it || !/^(automation|script)\./.test(k) || !it.cfg) continue;
+        cfgs.set(k, await this._verExpand(it));
+        if (it.dom === 'automation' && typeof it.on === 'boolean') on[k] = it.on ? 'on' : 'off';
+      }
+      return { cfgs, on };
+    },
+    async _verChecksRun() {
+      const c = this._verCmp, label = c && c.label;
+      if (!c || (c.chk && c.chk.phase === 'run')) return;
+      const list = this._checksOf(label).map((x) => this._checkHeld(label, x)), id = c.otherId, k = c.chk = { phase: list.length ? 'run' : 'none', i: 0, n: list.length, ones: [], other: id, err: '' };
+      const mine = () => this._verCmp === c && c.chk === k && c.otherId === id && !this._$.modal.hidden, draw = () => { const box = this._$.modal.querySelector('.vcchk-box'); if (mine() && box) this._put(box, this._verChecksHtml()); };
+      draw();
+      if (!list.length) return;
+      try {
+        const ov = id ? c.vs.find((x) => x.id === id) : null, otherSnap = ov ? await this._verSnapOf(label, ov) : c.live;
+        const [A, B] = [await this._verSide(c.v.snapshot), await this._verSide(otherSnap)];
+        if (!mine()) return;
+        // (a piece one of the two doesn't have isn't there on that side; one only it has is)
+        const fn = new Set([...A.cfgs.keys(), ...B.cfgs.keys()]);
+        const sideItems = (S, items) => { const out = items.filter((x) => !fn.has(x.id) || S.cfgs.has(x.id)).map((x) => (S.cfgs.has(x.id) ? { id: x.id, cfg: S.cfgs.get(x.id) } : x)); S.cfgs.forEach((cfg, key) => { if (!out.some((x) => x.id === key)) out.push({ id: key, cfg }); }); return out; };
+        const given = [...new Map([...B.cfgs, ...A.cfgs])].map(([key, cfg]) => ({ id: key, cfg }));
+        const run = await this._checksWith(label, list, given, [...B.cfgs].map(([key, cfg]) => ({ id: key, cfg })));
+        const sides = [c.v.name, ov ? this._verName(ov) : T('ver_chk_now')];
+        for (let i = 0; i < list.length && mine(); i++) {
+          const ck = list[i];
+          try {
+            const [a, b] = [sideItems(A, run.items[i]), sideItems(B, run.items[i])];
+            const was = await cmpRun(ck, await run.of(a), { items: a, on: A.on, cfgs: A.cfgs }), now = await cmpRun(ck, await run.of(b), { items: b, on: B.on, cfgs: B.cfgs });
+            k.ones.push(Object.assign(cmpPut(ck, was, now), { sides }));
+          } catch (e) { k.ones.push({ id: ck.id, name: ck.name, at: ck.at, end: ck.at, c: ck, rows: ck.expect.map((x, j) => ({ x, i: j, outcome: 'cant', saved: null, edited: null })), diffs: [], first: null, unknown: [], unsure: errText(e), outcome: 'cant', sides }); }
+          k.i = i + 1;
+          draw();
+          await this._clock.sleep(0);
+        }
+        if (!mine()) return;
+        k.phase = 'done';
+      } catch (e) { if (!mine()) return; k.phase = 'err'; k.err = this._engWhy(e); }
+      draw();
+    },
+    _verChecksHtml() {
+      const c = this._verCmp, k = c && c.chk, n = c ? this._checksOf(c.label).length : 0;
+      if (!c) return '';
+      const ov = c.otherId ? c.vs.find((x) => x.id === c.otherId) : null, other = ov ? this._verName(ov) : T('ver_chk_now_l'), name = c.v.name;
+      const sec = (phase, body) => `<section class="fbsec vcchk cmp" data-key="vcchk" data-phase="${phase}"><h4>${T('ver_chk_h')}</h4>${body}</section>`;
+      if (!n) return sec('none', `<p class="muted">${T('ver_chk_none')}</p>`);
+      if (!k) return sec('ask', `<p class="muted">${esc(P('ver_chk_lead', n, { name, other }))}</p><p>${btn({ act: 'ver-cmp-checks', icon: 'mdi:play-box-multiple-outline', text: P('ver_chk_go', n) })}</p>`);
+      if (k.phase === 'run') return sec('run', `<p role="status">${esc(T('ver_chk_run', { i: k.i, n: k.n }))}</p><progress max="${k.n}" value="${k.i}" aria-label="${esc(T('ver_chk_h'))}"></progress>`);
+      if (k.phase === 'err') return sec('err', `<p role="status">${esc(T('ver_chk_err', { e: k.err }))}</p>`);
+      const rows = k.ones.flatMap((x) => x.rows), worst = cmpWorst(k.ones.map((x) => x.outcome).filter(Boolean));
+      const SAYS = { broken: T('ver_chk_s_broken', { name: esc(name), other: esc(other) }), fixed: T('ver_chk_s_fixed', { name: esc(name), other: esc(other) }), already: T('ver_chk_s_already'), cant: T('ver_chk_s_cant'), same: T('ver_chk_s_same'), idle: T('ver_chk_s_idle') };
+      const told = k.ones.filter((x) => x.outcome && x.outcome !== 'same' && x.outcome !== 'idle'), calm = k.ones.length - told.length;
+      const cards = told.map((x) => `<div class="vcone" data-check="${esc(x.id)}"><p class="cmpfck"><b>${esc(x.name)}</b></p><div class="cmprows">${x.rows.filter((r) => r.outcome !== 'same' && r.outcome !== 'idle').map((r) => this._cmpRowHtml(x, r)).join('')}</div></div>`).join('');
+      return sec('done', `<p class="vcsay" role="status" data-out="${esc(worst || '')}">${worst ? this._cmpOutTag(worst) + ' ' + SAYS[worst] : esc(T('ver_chk_s_same'))}</p>${rows.length > 1 ? `<p class="cmpcounts">${this._cmpCounts(rows)}</p>` : ''}${cards}${calm && told.length ? `<p class="muted">${esc(P('cmp_far_calm_more', calm))}</p>` : ''}`);
     },
     // why something only leaves the function, as the plan says it ({ code, fns | names })
     _verWhy(why) {

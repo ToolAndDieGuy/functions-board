@@ -194,6 +194,93 @@ test('0.39.0 Compare from the function\'s own Edit, and a step taken out: what c
   check('0.39.0 the same from the function\'s Edit, where the draft is too', /Newly broken/.test(fn.v) && fn.names.includes('Dawn light'), fn);
 });
 
+// 0.39.0b4 a change here can be what another function goes by: which ones is read from the whole home, their checks are tried
+// when asked, and a check that doesn't run what was changed is never called a pass
+test('0.39.0 Compare: the other functions a change reaches, what their checks say, and which can say nothing', async ({ browser, fake }) => {
+  const { page } = await imported(browser), lid = await openFn(page, /garage/i);
+  fake.config.time_zone = 'America/New_York';
+  const fns = await el(page, (b) => b._data.functions.map((x) => [x, b._fnName(x)]));
+  const morning = (fns.find(([, n]) => /morning/i.test(n)) || [])[0], furnace = (fns.find(([, n]) => /furnace/i.test(n)) || [])[0];
+  const COFFEE = 'switch.fb_coffee', W = 'automation.fb_wake';
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true });
+  await fake.setState(COFFEE, 'off', { friendly_name: 'Coffee' });
+  // the dawn light is part of two functions; a third starts from the light it turns on
+  await addPiece(page, fake, K, cfg('05:30:00'), [lid, morning]);
+  await addPiece(page, fake, W, { alias: 'Wake coffee', description: '', mode: 'single', triggers: [{ trigger: 'state', entity_id: LIGHT, to: 'on' }], conditions: [], actions: [{ action: 'switch.turn_on', target: { entity_id: COFFEE } }] }, [furnace]);
+  await el(page, (b) => { b._hass.config.time_zone = 'America/New_York'; b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
+  const base = { at: T0, answers: [], start: { 'sun.sun': SUN, [LIGHT]: { state: 'off', attributes: {} }, [AWAY]: { state: 'off', attributes: {} }, [COFFEE]: { state: 'off', attributes: {} } } };
+  // (the morning's own automations read its helpers: its check has them as they are, as one saved from its sandbox does)
+  const theirs = await el(page, (b, m) => Object.fromEntries(b._ents.filter((e) => (e.labels || []).includes(m) && !/^(automation|script)\./.test(e.entity_id) && b._hass.states[e.entity_id]).map((e) => [e.entity_id, { state: b._hass.states[e.entity_id].state, attributes: b._hass.states[e.entity_id].attributes }])), morning);
+  const dark = Object.assign({ id: 'dark', name: 'Dark until a quarter past five', items: [K], steps: [{ op: 'advance', ms: 25 * 6e4 }], expect: [{ k: 'state', id: LIGHT, state: 'off' }] }, base, { start: Object.assign({}, theirs, base.start) });
+  await el(page, (b, [l, m, own, theirs]) => { b._setChecks(l, own); b._setChecks(m, theirs); b._save(); }, [lid, morning, [checkOf('quiet', 'Quiet morning', false)], [dark]]);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
+  await fbq(page, '.drawer input[type="time"]').first().waitFor();
+  await time(page, '05:00');
+  const mark = fake.calls.length;
+  await open(page); await over(page);
+  const farPhase = (want) => until(() => el(page, (b, w) => { const x = b._$.drawer.querySelector('.cmpfar'); return x && w.includes(x.dataset.phase) ? x.dataset.phase : null; }, want), 15000).catch(() => null);
+  const far = () => el(page, (b) => ({ lead: (b._$.drawer.querySelector('.cmpflead') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), note: (b._$.drawer.querySelector('.cmpfnote') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(),
+    fns: Object.fromEntries([...b._$.drawer.querySelectorAll('.cmpfn')].map((x) => [x.querySelector('h4').firstChild.textContent.trim(), { tag: (x.querySelector('h4 .fbtag') || { textContent: '' }).textContent.trim(), way: x.querySelector('.cmpfway').textContent.replace(/\s+/g, ' ').trim(), rows: [...x.querySelectorAll('.cmpr')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()), blind: (x.querySelector('.cmpfblind') || { textContent: '' }).textContent.trim(), ck: [...x.querySelectorAll('.cmpfck')].map((y) => y.textContent.trim()) }])) }));
+  const p1 = await farPhase(['ask']), a = await far(), M = a.fns.Morning || {}, Fu = a.fns['Furnace filter'] || {};
+  check('0.39.0b4 Compare says which other functions a change reaches, and how: one it is part of too, one that goes by what it turns on', p1 === 'ask' && M.way === 'Dawn light is part of it too.' && /^Goes by it: Dawn light → Bed Light → Wake coffee$/.test(Fu.way), a);
+  check('0.39.0b4 ... with what each has to try it on, and nothing tried until asked', M.tag === '1 saved check' && Fu.tag === 'No saved checks' && /reaches 2 other functions\. Their checks aren.t tried until you ask/.test(a.lead) && a.note === '' && !(M.rows || []).length, a);
+  await fbq(page, '.drawer [data-act="cmp-far"]').click({ timeout: 5000 }).catch(() => {});
+  const p2 = await farPhase(['done', 'err']), d = await far(), M2 = d.fns.Morning || {};
+  check('0.39.0b4 asked, the other function\'s own check is tried on both versions: it is newly broken there, and said under the answer', p2 === 'done' && M2.tag === 'Newly broken' && (M2.ck || []).join() === 'Dark until a quarter past five' && /Bed Light ends off/.test((M2.rows || [])[0] || '') && /With your change: .*on/i.test((M2.rows || [])[0] || '') && /^Newly broken in another function: Morning$/.test(d.note), d);
+  check('0.39.0b4 ... and how many were checked and how many have nothing to check them with is said', d.lead === 'This change reaches 2 other functions: 1 checked, 1 with no saved checks.' && (d.fns['Furnace filter'] || {}).tag === 'No saved checks', d.lead);
+  const own = await say(page, '.cmpv:not(.cmpfnote) .cmpw');
+  check('0.39.0b4 ... the function\'s own answer is its own still, and none of it wrote anything', /Still passes/.test(own[0] || '') && wrote(fake, mark).length === 0, { own, w: wrote(fake, mark) });
+  // a check of the third function that doesn't run the dawn light: it comes out the same whatever is changed, and that is said
+  const wake = Object.assign({ id: 'wake', name: 'Light on, coffee on', items: [W], steps: [{ op: 'set', id: LIGHT, state: 'on' }, { op: 'advance', ms: 1000 }], expect: [{ k: 'state', id: COFFEE, state: 'on' }] }, base);
+  await el(page, (b, [f, cs]) => { b._setChecks(f, cs); b._save(); }, [furnace, [wake]]);
+  await time(page, '05:10');
+  await until(async () => ((await phase(page)) === 'run' ? true : null), 3000).catch(() => null);
+  await over(page);
+  const p3 = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.cmpfar'); return x && x.dataset.phase === 'done' && b._$.drawer.querySelectorAll('.cmpfn .cmpfblind').length ? 'done' : null; }), 15000).catch(() => null), e = await far(), F3 = e.fns['Furnace filter'] || {};
+  check('0.39.0b4 changed again, the other functions are tried again by themselves; a check that doesn\'t run what was changed is not a pass: not covered, and why', p3 === 'done' && F3.tag === 'Not covered' && /^Its saved check doesn.t run what you changed/.test(F3.blind) && !(F3.rows || []).length && (e.fns.Morning || {}).tag === 'Newly broken', e);
+  check('0.39.0b4 ... counted apart from what was checked', e.lead === 'This change reaches 2 other functions: 1 checked, 1 whose checks don\u2019t cover it.', e.lead);
+  // back to what is saved: nothing to reach any more
+  await time(page, '05:30');
+  const clean = await until(async () => ((await phase(page)) === 'clean' ? el(page, (b) => !b._$.drawer.querySelector('.cmpfar')) : null), 8000).catch(() => null);
+  check('0.39.0b4 with nothing changed there is nothing to reach', clean === true, clean);
+  done();
+});
+
+// 0.39.0b4 the same two runs, with a saved version as one side: today's checks say what has broken or mended since it
+test('0.39.0 Versions: today\'s saved checks tried on a version and on now, beside what differs', async ({ browser, fake }) => {
+  const dark = Object.assign(checkOf('dark', 'Dark until a quarter past five', false, [{ k: 'state', id: LIGHT, state: 'off' }]), { steps: [{ op: 'advance', ms: 25 * 6e4 }] });
+  const { page } = await ready(browser, fake, [checkOf('quiet', 'Quiet morning', false), dark]);
+  await el(page, (b) => b._closeDrawer());
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Half past five');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  await fbq(page, '.drawer [data-act="ver-compare"]').first().waitFor({ timeout: 8000 });
+  // since then the dawn light was moved to five
+  fake.autoByEntity[K] = cfg('05:00:00');
+  await el(page, (b) => b._store.changed('cfg:'));
+  const mark = fake.calls.length;
+  const openDlg = async () => { await fbq(page, '.drawer [data-act="ver-compare"]').first().click(); await fbq(page, '.modal .vcchk').waitFor({ timeout: 8000 }); };
+  const sec = () => el(page, (b) => { const x = b._$.modal.querySelector('.vcchk'); return x ? { phase: x.dataset.phase, say: (x.querySelector('.vcsay') || x.querySelector('p') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), out: (x.querySelector('.vcsay') || { dataset: {} }).dataset.out || '', btn: (x.querySelector('[data-act="ver-cmp-checks"]') || { textContent: '' }).textContent.trim(),
+    cards: [...x.querySelectorAll('.vcone')].map((y) => y.textContent.replace(/\s+/g, ' ').trim()), counts: (x.querySelector('.cmpcounts') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim() } : null; });
+  const run = async () => { await fbq(page, '.modal [data-act="ver-cmp-checks"]').click(); return until(async () => { const x = await sec(); return x && (x.phase === 'done' || x.phase === 'err') ? x : null; }, 15000).catch(() => sec()); };
+  await openDlg();
+  const ask = await sec();
+  check('0.39.0b4 a version\'s Compare offers to try today\'s saved checks on it and on now, and tries nothing until asked', !!ask && ask.phase === 'ask' && /^Today.s 2 saved checks, tried on .Half past five. and on the function as it is now/.test(ask.say) && ask.btn === 'Try the 2 saved checks on both', ask);
+  const r1 = await run();
+  check('0.39.0b4 ... what held in the version and doesn\'t now is newly broken, said by both names', !!r1 && r1.phase === 'done' && r1.out === 'broken' && /Newly broken Something that held in .Half past five. doesn.t hold in the function as it is now/.test(r1.say) && r1.cards.length === 1 && /^Dark until a quarter past five\s*Newly broken Bed Light ends off\s*Half past five: holds Now: ends on$/.test(r1.cards[0]), r1);
+  check('0.39.0b4 ... each expectation is counted by what came of it, and nothing was written', /Newly broken: 1/.test(r1.counts) && /Still passes: 1/.test(r1.counts) && wrote(fake, mark).filter((t) => !/version_(get|now)$/.test(t)).length === 0, { c: r1.counts, w: wrote(fake, mark) });
+  await fbq(page, '.modal .dft [data-act="modal-cancel"]').click();
+  // ... and its automations on or off as each has them: turned off since, the light never comes on now
+  await fake.setState(K, 'off', { friendly_name: 'Dawn light' });
+  await el(page, (b) => b._store.changed('cfg:'));
+  await openDlg();
+  const r2 = await run();
+  check('0.39.0b4 an automation turned off since is off on the side of now and on in the version, as each has it', !!r2 && r2.phase === 'done' && r2.out === 'broken' && r2.cards.length === 1 && /^Quiet morning\s*Newly broken Bed Light ends on\s*Half past five: holds Now: ends off$/.test(r2.cards[0]), r2);
+  done();
+});
+
 test('0.39.0 Compare on a phone: everything fits, and Save is in sight', async ({ browser, fake }) => {
   const { page } = await ready(browser, fake, [checkOf('trip', 'Short trip', true, [{ k: 'state', id: LIGHT, state: 'on' }, RULE])], { viewport: { width: 390, height: 780 } });
   await time(page, '05:00'); await open(page); await over(page);

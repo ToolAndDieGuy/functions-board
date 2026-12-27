@@ -18359,8 +18359,8 @@
  {
   "name": "compare: a helper's edited settings aren't tried",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "if (start[k]) start[k] =",
-  "replace": "if (false) start[k] =",
+  "find": "if (start[k]) start[k] = Object.assign({}, start[k], { attributes:",
+  "replace": "if (false) start[k] = Object.assign({}, start[k], { attributes:",
   "suite": "compare",
   "expect": "a helper's edited settings are what the edited run has"
  },
@@ -21597,5 +21597,160 @@
   "suite": "board-rules",
   "expect": "0.39.0 ... it leaves the list and the counts",
   "only": "conflict looked into"
+ },
+ {
+  "name": "reach: the function being edited is among them",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "if (x.label === but || !fns.has(x.label)) return;",
+  "replace": "if (!fns.has(x.label)) return;",
+  "suite": "fnmap",
+  "expect": "reach: the function being edited is never among them"
+ },
+ {
+  "name": "reach: a shared automation's other functions aren't reached",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "    if (isLogic(id)) (o.fnsOf(id) || []).forEach((l) => put({ label: l, steps: 0, path: [id] }, id));\n",
+  "replace": "",
+  "suite": "fnmap",
+  "expect": "reach: an automation changed reaches the functions it is also part of"
+ },
+ {
+  "name": "reach: what an automation changes isn't followed",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "      feltBy(e, o).all.forEach((y) => put({ label: y.label, steps: y.steps + 1, path: [id].concat(y.path) }, id));\n",
+  "replace": "",
+  "suite": "fnmap",
+  "expect": "reach: ... and whoever goes by what it changes or runs"
+ },
+ {
+  "name": "reach: a script it runs isn't of a function",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "      if (isLogic(e)) (o.fnsOf(e) || []).forEach((l) => put({ label: l, steps: 1, path: [id, e] }, id));\n",
+  "replace": "",
+  "suite": "fnmap",
+  "expect": "reach: ... and whoever goes by what it changes or runs"
+ },
+ {
+  "name": "reach: the farthest way wins",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "if (!had || had.steps > x.steps)",
+  "replace": "if (!had || had.steps < x.steps)",
+  "suite": "fnmap",
+  "expect": "reach: each function once, by its nearest way"
+ },
+ {
+  "name": "side: what a run fetches is what is saved",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "const fetch = side.cfgs && side.cfgs.size ?",
+  "replace": "const fetch = false ?",
+  "suite": "compare",
+  "expect": "a side: a script the run fetches on its way"
+ },
+ {
+  "name": "side: on and off as the home has them",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "Object.entries(side.on || {})",
+  "replace": "Object.entries({})",
+  "suite": "compare",
+  "expect": "a side: an automation it has turned off"
+ },
+ {
+  "name": "far, board: nothing is read of other functions",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "        c.farArgs = [of, attrs, edit, items0];\n        await this._cmpFar(c, mine, of, attrs, edit, items0);\n",
+  "replace": "",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 Compare says which other functions a change reaches",
+  "only": "other functions a change reaches"
+ },
+ {
+  "name": "far, board: their checks are tried without being asked",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "if (!far.on || !far.list.some((x) => x.n)) { far.phase = 'ask'; return; }",
+  "replace": "if (!far.list.some((x) => x.n)) { far.phase = 'ask'; return; }",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 ... with what each has to try it on, and nothing tried until asked",
+  "only": "other functions a change reaches"
+ },
+ {
+  "name": "far, board: a check that doesn't run the change counts as a pass",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "ones = all ? all.filter((x) => x.covers) : null",
+  "replace": "ones = all || null",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 changed again, the other functions are tried again by themselves",
+  "only": "other functions a change reaches"
+ },
+ {
+  "name": "far, board: every check is taken to cover the change",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "return [...cfgs.keys()].some((id) => runs.some((r) => has(r, id)))",
+  "replace": "return true",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 changed again, the other functions are tried again by themselves",
+  "only": "other functions a change reaches"
+ },
+ {
+  "name": "far, board: no word under the answer of what breaks elsewhere",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "      const fw = this._cmpFarWorst(c);\n      if (!fw ||",
+  "replace": "      const fw = null;\n      if (!fw ||",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 asked, the other function's own check is tried on both versions",
+  "only": "other functions a change reaches"
+ },
+ {
+  "name": "far, board: one that only goes by it isn't told from one it is part of",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "const way = (f) => (f.steps === 0 ?",
+  "replace": "const way = (f) => (true ?",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 Compare says which other functions a change reaches",
+  "only": "other functions a change reaches"
+ },
+ {
+  "name": "far, board: the functions with no checks aren't counted",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "bare ? P('cmp_far_unchecked', bare) : ''",
+  "replace": "''",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 ... and how many were checked and how many have nothing",
+  "only": "other functions a change reaches"
+ },
+ {
+  "name": "ver checks, board: both sides are now",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "const [A, B] = [await this._verSide(c.v.snapshot), await this._verSide(otherSnap)];",
+  "replace": "const [A, B] = [await this._verSide(otherSnap), await this._verSide(otherSnap)];",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 ... what held in the version and doesn't now is newly broken",
+  "only": "saved checks tried on a version"
+ },
+ {
+  "name": "ver checks, board: on and off as the home has them now",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (it.dom === 'automation' && typeof it.on === 'boolean') on[k] = it.on ? 'on' : 'off';\n",
+  "replace": "",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 an automation turned off since is off on the side of now",
+  "only": "saved checks tried on a version"
+ },
+ {
+  "name": "ver checks, board: the two sides aren't named",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "k.ones.push(Object.assign(cmpPut(ck, was, now), { sides }));",
+  "replace": "k.ones.push(cmpPut(ck, was, now));",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 ... what held in the version and doesn't now is newly broken",
+  "only": "saved checks tried on a version"
+ },
+ {
+  "name": "ver checks, board: tried as the dialog opens",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      if (!k) return sec('ask',",
+  "replace": "      if (!k) { this._ha.soft(this._verChecksRun(), 'x', null); return sec('ask', ''); }\n      if (!k) return sec('ask',",
+  "suite": "board-compare",
+  "expect": "0.39.0b4 a version's Compare offers to try today's saved checks",
+  "only": "saved checks tried on a version"
  }
 ]
