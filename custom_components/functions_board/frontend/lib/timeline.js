@@ -154,7 +154,6 @@ export function tlStep(ids, cur, dir) {
 // History keeps nothing of its own. It reads backwards from now, a longer stretch each time, until it has enough: a busy
 // function's hundred are in the last hour, and a quiet one's cost next to nothing to look for over a month.
 export const HIST_LATEST = 100;
-export const HIST_FIRST = 15 * 60000;
 export const HIST_SPANS = [1, 6, 24, 72, 240, 720];  // hours
 // where to read from next, everything since `from` having been read (null: as far back as it looks)
 export function histOlder(now, from) {

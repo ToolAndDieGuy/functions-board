@@ -224,9 +224,9 @@ What was taken, and where it is:
 
 ## History's reach (0.39.0b7)
 
-It opens on the latest `HIST_LATEST` events (`g.latest`, the choice 0), not on a stretch of time. **Nothing is stored for
-it**: Home Assistant's recorder is the rolling store, with what caused each. `_dbgFill` reads the logbook backwards from
-the first 15 minutes, a longer stretch each time (`histOlder`, `HIST_SPANS`), until there are enough.
+It shows the time picked and goes on until it has the latest `HIST_LATEST` events, under a line where the time picked ends
+(no choice of its own: the maintainer's call). **Nothing is stored for it**: Home Assistant's recorder is the rolling
+store, with what caused each. `_dbgFill` reads the logbook backwards from there, a longer stretch each time (`histOlder`, `HIST_SPANS`), until there are enough.
 
 - `g.from`: everything since then was read. A row older than that is `old` (the traces and the function's own log reach
   further back) and shows only among the runs, or when narrowed.

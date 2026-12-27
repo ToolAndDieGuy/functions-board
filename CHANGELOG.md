@@ -126,9 +126,9 @@
 - **Home's cards have figures.** A card now shows its two weeks as a chart across it, and under that how often its
   automations ran, how many runs failed, how often a condition stopped one, and its saved checks. Until two weeks are
   counted, it says how many days the figures are of. Rows stay one short line each.
-- **History opens on the latest events.** It started at the last 15 minutes, so a function that had been quiet opened
-  empty. Now it shows the latest hundred, however long ago they were, with **Show older** for more. They are read from
-  what Home Assistant records anyway, so nothing has to be open for them to be kept. The times a condition stopped an
+- **History never opens empty on a quiet function.** Under the time you picked, the list goes on into what came before,
+  until it has the latest hundred events, with **Show older** for more. They are read from what Home Assistant records
+  anyway, so nothing has to be open for them to be kept. The times a condition stopped an
   automation are listed from what the integration counted, further back than Home Assistant's five traces.
 - **A phone has a layout of its own.** A function's name, Board | List and Undo are one line, and its pieces start right
   under it; find and the order wait behind a button. What a view explains about itself is one line, with the rest a tap

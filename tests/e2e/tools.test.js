@@ -388,7 +388,7 @@ test('4.5 a run in History lights its path, with its trace a click away', async 
   const again = await el(page, async (b, [k, d]) => {
     const g = b._dbg;
     await b._dbgFill();
-    g.entries = []; g.byId = new Map(); g.from = Date.now(); g.latest = true;
+    g.entries = []; g.byId = new Map(); g.from = Date.now();
     await b._dbgFill();
     const run = g.entries.slice().reverse().find((e) => e.kind === 'run' && e.key === k), door = g.entries.find((e) => e.kind === 'state' && e.key === d);
     return { run: run && { exec: run.exec, state: run.state, id: run.run && run.run.run_id }, door: !!door, sorted: g.entries.every((e, i, l) => !i || l[i - 1].t <= e.t), end: g.filling, hours: Math.round((Date.now() - g.from) / 36e5), foot: !!b._dbgEndHtml() };

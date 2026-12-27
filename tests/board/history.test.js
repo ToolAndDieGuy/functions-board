@@ -112,7 +112,7 @@ test('0.26.0 the debugger reads as far back as picked: 15 minutes to 24 hours, k
   await fbq(page, '.drawer .dback [data-act="dbg-back"]').first().waitFor();
   const backAsked = () => { const xs = [...fake.subs.values()].filter((v) => v.msg.type === 'logbook/event_stream'); const x = xs[xs.length - 1]; return x ? Math.round((Date.now() - Date.parse(x.msg.start_time)) / 60000) : null; };
   const on = () => el(page, (b) => (b._$.drawer.querySelector('.dback [aria-checked="true"]') || {}).textContent || '');
-  check('0.26.0 the debugger starts with the latest events (0.39.0b7: the last 15 minutes until then), said in its choice, the last 15 minutes read at once', (await on()) === '100 events' && Math.abs(backAsked() - 15) <= 1, { on: await on(), back: backAsked() });
+  check('0.26.0 the debugger starts 15 minutes back, said in its choice', (await on()) === '15 min' && Math.abs(backAsked() - 15) <= 1, { on: await on(), back: backAsked() });
   await fbq(page, '.drawer .dback [data-act="dbg-back"][data-v="1440"]').click();
   await until(() => el(page, (b) => (b._dbg && b._dbg.back === 1440 * 60000 && b._dbg.rec) || null), 5000);
   await page.waitForTimeout(300);
@@ -129,8 +129,6 @@ test('0.26.0 the debugger reads as far back as picked: 15 minutes to 24 hours, k
 test('0.37.0 History: the lenses, one list newest first, its Runs with the earlier stored runs, narrowed to a piece, paused, and stepped back along what led to a row', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  // (these are about a reach that was picked; the latest events, how it opens since 0.39.0b7, have a test of their own)
-  await el(page, (b) => { b._data.ui.dbgBack = 15; });
   const ids = await el(page, (b) => Object.fromEntries(['automation.garage_left_open', 'automation.garage_start_open_timer', 'automation.garage_closed_stop_timer'].map((k) => [k, b._hass.states[k].attributes.id])));
   const at = (min) => new Date(Date.now() - min * 60000).toISOString();
   const run = (eid, min, o) => Object.assign({ domain: 'automation', item_id: ids[eid], run_id: 'r' + min, state: 'stopped', script_execution: 'finished', timestamp: { start: at(min), finish: at(min) }, trigger: 'state of cover.garage_door' }, o);
@@ -147,14 +145,14 @@ test('0.37.0 History: the lenses, one list newest first, its Runs with the earli
   const head = await el(page, (b) => ({ title: b._$.drawer.querySelector('.dtitle').textContent, live: b._$.drawer.querySelector('.rec .rect').textContent, on: b._$.drawer.querySelector('.rec').classList.contains('on'), pause: b._$.drawer.querySelector('.dpause button').getAttribute('aria-label') }));
   check('0.37.0 History opens in the drawer and is the lens showing', l1.on === 'history' && l1.mode === 'debug' && /^History · Garage/.test(head.title), { l1, head });
   check('0.37.0 ... following live, with a Pause', head.live === 'Following live' && head.on && /^Pause/.test(head.pause), head);
-  // one list, newest first; the stored runs from before its reach only among the runs
+  // one list, newest first; (0.39.0b7) what came before the time picked goes on under a line, so a quiet function isn't an empty list
   const list = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.dtl .dbrow')].map((x) => ({ id: x.dataset.id || (x.classList.contains('dbold') ? 'OLD' : 'note'), cls: x.className, key: x.dataset.key, t: x.querySelector('.rt').textContent, main: (x.querySelector('.dm b') || x.querySelector('.dm')).textContent, sub: (x.querySelector('.dm span') || {}).textContent || '' })));
   const tabN = () => el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.dflt [role="tab"]')].map((x) => [x.dataset.v, +x.querySelector('.fbn').textContent])));
   const all = await list(), n0 = await tabN();
-  check('0.37.0 All shows what its reach holds (the last 15 minutes): the run from ten minutes ago, none of the earlier ones', all.filter((r) => /^run:/.test(r.id)).map((r) => r.id).join() === 'run:r10' && n0.all === 1 && n0.run === 5, { all: all.map((r) => r.id), n0 });
+  check('0.37.0 All shows the time picked, then (0.39.0b7) what came before it under a line', all.filter((r) => /^run:|^OLD/.test(r.id)).map((r) => r.id).join() === 'run:r10,OLD,run:r20,run:r30,run:r40,run:r50' && n0.all === 5 && n0.run === 5, { all: all.map((r) => r.id), n0 });
   await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click();
   const runs = await list();
-  check('0.37.0 Runs lists every stored run, newest first, the earlier ones Home Assistant still keeps under a line saying so', runs.map((r) => r.id).join() === 'run:r10,OLD,run:r20,run:r30,run:r40,run:r50' && /Earlier runs Home Assistant still keeps, from before the last 15 min/.test(runs[1].main), runs.map((r) => r.id + ' ' + r.main));
+  check('0.37.0 Runs lists every stored run, newest first, the earlier ones Home Assistant still keeps under a line saying so', runs.map((r) => r.id).join() === 'run:r10,OLD,run:r20,run:r30,run:r40,run:r50' && /^From before the last 15 min/.test(runs[1].main), runs.map((r) => r.id + ' ' + r.main));
   const R = Object.fromEntries(runs.map((r) => [r.id, r]));
   check('0.37.0 a row says what ran and how it ended, then what started it', R['run:r50'].main === 'Garage: start open timer · finished' && /Garage: left open · error: Door not reachable/.test(R['run:r40'].main) && /conditions not met/i.test(R['run:r30'].main + R['run:r30'].sub) && /timed out/.test(R['run:r20'].main) && /running/.test(R['run:r10'].main)
     && /state of cover\.garage_door/.test(R['run:r50'].sub) && runs.filter((r) => r.id !== 'OLD').every((r) => /\bk-run\b/.test(r.cls) && r.t), runs.map((r) => [r.main, r.sub]));
@@ -335,23 +333,29 @@ test('0.39.0b7 History opens on the latest events: as far back as a hundred of t
     ...Array.from({ length: 80 }, (_, i) => st(190 + i / 10, 'cover.garage_door', i % 2 ? 'open' : 'closed')),
     { when: now - 50 * H, entity_id: A, domain: 'automation', name: 'x', item_id: ids[0], run_id: 'old1', source: 'state of cover.garage_door', context_id: 'c1' },
     { when: now - 480 * H, entity_id: C, domain: 'automation', name: 'x', item_id: ids[1], run_id: 'old2', source: 'state of timer.garage_open', context_id: 'c2' }];
-  fake.traces = []; fake.activity = { stops: { [A]: [[now - 49 * H, 'condition/0'], [now - 300 * H, 'condition/0']] } };
+  // (and a run Home Assistant still has the trace of, from twelve days ago)
+  fake.traces = [{ domain: 'automation', item_id: ids[0], run_id: 'far', state: 'stopped', script_execution: 'finished', timestamp: { start: new Date((now - 288 * H) * 1000).toISOString(), finish: new Date((now - 288 * H) * 1000 + 1000).toISOString() } }]; fake.activity = { stops: { [A]: [[now - 49 * H, 'condition/0'], [now - 300 * H, 'condition/0']] } };
   await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   const see = () => el(page, (b) => { const g = b._dbg, rows = [...b._$.drawer.querySelectorAll('.dtl .dbrow:not(.note)')]; return { busy: g.filling, n: rows.length, hours: Math.round((Date.now() - g.from) / 36e5), ids: rows.map((r) => r.dataset.id), foot: (b._$.drawer.querySelector('.dbend') || { textContent: '' }).textContent.trim(), txt: Object.fromEntries(rows.filter((r) => /^(run|stop):/.test(r.dataset.id)).map((r) => [r.dataset.id.replace(/:\d+$/, ''), r.querySelector('.dm').textContent])), cls: Object.fromEntries(rows.filter((r) => /^run:/.test(r.dataset.id)).map((r) => [r.dataset.id, r.className])) }; });
   const full = (f) => until(async () => { const v = await see(); return !v.busy && f(v) ? v : null; }, 8000).catch(() => null);
   const o = (await full((v) => v.n > 100)) || await see();
   check('0.39.0b7 History opens on the latest events: over a hundred here take ten days, and it says there may be older', o.n === 144 && o.hours === 240 && o.foot === 'Show older', { n: o.n, hours: o.hours, foot: o.foot });
+  const line = await el(page, (b) => { const l = [...b._$.drawer.querySelectorAll('.dtl .dbrow')], i = l.findIndex((x) => x.classList.contains('dbold')); return { at: i, n: l.filter((x) => x.classList.contains('dbold')).length, says: i < 0 ? '' : l[i].textContent.trim(), picks: [...b._$.drawer.querySelectorAll('.dback [role="radio"]')].map((x) => x.textContent + (x.getAttribute('aria-checked') === 'true' ? '*' : '')).join() }; });
+  check('0.39.0b7 ... with no choice to make for it: the times to pick are as they were, and a line says where the one picked ends', line.at === 1 && line.n === 1 && /^From before the last 15 min$/.test(line.says) && line.picks === '15 min*,1 hour,6 hours,24 hours', line);
   const asked = () => fake.calls.filter((c) => c.type === 'logbook/get_events').map((c) => Math.round((Date.now() - Date.parse(c.start_time || (c.msg || {}).start_time)) / 36e5));
   check('0.39.0b7 ... and no further back than that takes, a longer stretch each time', asked().join() === '1,6,24,72,240', asked());
   check('0.39.0b7 a run whose trace is gone says it ran, not that it is still running', /· ran/.test(o.txt['run:old1'] || '') && !/running/.test(o.txt['run:old1'] || '') && !/\bblue\b/.test(o.cls['run:old1'] || 'blue'), [o.txt, o.cls]);
   check('0.39.0b7 a time a condition stopped it is there from what the integration kept, though its trace is gone', Object.entries(o.txt).some(([k, t]) => k === 'stop:' + A && /conditions not met/i.test(t)) && o.ids.filter((x) => /^stop:/.test(x)).length === 1, o.txt);
-  await fbq(page, '.drawer .dtl .dbrow[data-id="run:old1"]').click();
+  const tabs = await el(page, (b) => { const v = b._dbgFlt; b._dbgFlt = 'run'; b._renderDbg(); const has = !!b._$.drawer.querySelector('.dbrow[data-id="run:far"]'); b._dbgFlt = v; b._renderDbg(); return { all: !!b._$.drawer.querySelector('.dbrow[data-id="run:far"]'), run: has }; });
+  check('0.39.0b7 ... a stored run from before all that was read is among the runs, not in the whole list (what happened around it isn\'t there)', tabs.run && !tabs.all, tabs);
+  const press = (q) => fbq(page, q).click({ timeout: 4000 }).catch(() => {});
+  await press('.drawer .dtl .dbrow[data-id="run:old1"]');
   const lit = await until(() => el(page, (b) => (b._lit && !b._$.litbar.hidden && b._lit.keys.has('automation.garage_start_open_timer') ? { on: true, trace: b._$.litbar.querySelectorAll('[data-act="lit-trace"]').length } : null)), 5000).catch(() => null);
   check('0.39.0b7 ... picked, it lights on the board, and no trace is offered that isn\'t there', !!lit && lit.on && lit.trace === 0, lit);
   // older, asked for
-  await fbq(page, '.drawer .dbend [data-act="dbg-older"]').click();
+  await press('.drawer .dbend [data-act="dbg-older"]');
   const o2 = (await full((v) => v.hours === 720)) || await see();
-  check('0.39.0b7 Show older reads on, and at the end says so', o2.n === 146 && o2.ids.includes('run:old2') && /^Nothing older in the past 30 days/.test(o2.foot), { n: o2.n, foot: o2.foot, hours: o2.hours });
+  check('0.39.0b7 Show older reads on, and at the end says so', o2.n === 147 && o2.ids.includes('run:old2') && /^Nothing older in the past 30 days/.test(o2.foot), { n: o2.n, foot: o2.foot, hours: o2.hours });
   // closed and opened again: the latest again, nothing kept by the board; and one piece alone reads as far as it takes
   await el(page, (b) => { b._closeDrawer(); b._dbg = null; });
   await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
@@ -360,7 +364,7 @@ test('0.39.0b7 History opens on the latest events: as far back as a hundred of t
   await el(page, (b, k) => b._openDebug({ key: k }), C);
   const one = (await full((v) => v.ids.includes('run:old2'))) || await see();
   check('0.39.0b7 one piece alone is read as far back as it takes, by itself', one.ids.join() === 'run:old2' && fake.calls.filter((c) => c.type === 'logbook/get_events').slice(n0).every((c) => (c.entity_ids || (c.msg || {}).entity_ids).join() === C), { one: one.ids, asked: asked().slice(n0) });
-  await fbq(page, '.drawer .donly [data-act="dbg-all"]').click();
+  await press('.drawer .donly [data-act="dbg-all"]');
   const w = await see();
   check('0.39.0b7 ... the whole function\'s list isn\'t given holes by it: it still ends where all of it was read', w.hours === 240 && !w.ids.includes('run:old2') && w.n === 144, { n: w.n, hours: w.hours });
   check('0.39.0b7 History, the latest: no errors', page.logs.length === 0, page.logs);

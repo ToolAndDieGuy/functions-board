@@ -7636,8 +7636,8 @@
   "find": "return !e.old || !!e.row || tab === 'run' || !!only;",
   "replace": "return true;",
   "suite": "board-history",
-  "only": "0.37.0 History: the lenses",
-  "expect": "0.37.0 All shows what its reach holds"
+  "only": "0\\.39\\.0b7 History",
+  "expect": "a stored run from before all that was read"
  },
  {
   "name": "history: the earlier stored runs are left out of Runs (0.37.0)",
@@ -7645,8 +7645,8 @@
   "find": "          if (!key) return;\n          listed.add(r.run_id);\n",
   "replace": "          if (!key || t < from) return;\n          listed.add(r.run_id);\n",
   "suite": "board-history",
-  "only": "0.37.0 History: the lenses",
-  "expect": "0.37.0 All shows what its reach holds"
+  "only": "0\\.39\\.0b7 History",
+  "expect": "a stored run from before all that was read"
  },
  {
   "name": "history: oldest first (0.37.0)",
@@ -18743,7 +18743,7 @@
   "find": " && ab[1].id != null && !ab[1].yaml)",
   "replace": " && ab[1].id != null)",
   "suite": "fnlog",
-  "expect": "put back: only what an editor"
+  "expect": "put back: what an editor of Home Assistant"
  },
  {
   "name": "history: put back over a newer change",
@@ -23099,5 +23099,14 @@
   "suite": "board-import",
   "only": "tick any rows and merge them",
   "expect": "0.39.0b7 what there is to do comes first"
+ },
+ {
+  "name": "history: nothing says where the time picked ends",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "(e) => e.kind !== 'note' && e.t < edge)",
+  "replace": "(e) => false)",
+  "suite": "board-history",
+  "only": "0\\.39\\.0b7 History",
+  "expect": "0.39.0b7 ... with no choice to make for it"
  }
 ]

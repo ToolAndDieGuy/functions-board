@@ -1,4 +1,4 @@
-style {188846 chars, #b1dbe56f}
+style {188791 chars, #b27efa71}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -413,10 +413,9 @@ Related, not in this function. Select it to add it."
         div.itabsh
         div.dbg
           div.dback
-            span.dbkl | Show the last
-            div.fbseg aria-label="Show the last" role="radiogroup"
-              button.on aria-checked="true" data-act="dbg-back" data-v="0" role="radio" type="button" | 100 events
-              button aria-checked="false" data-act="dbg-back" data-v="15" role="radio" type="button" | <dur>
+            span.dbkl | From the last
+            div.fbseg aria-label="From the last" role="radiogroup"
+              button.on aria-checked="true" data-act="dbg-back" data-v="15" role="radio" type="button" | <dur>
               button aria-checked="false" data-act="dbg-back" data-v="60" role="radio" type="button" | <dur>
               button aria-checked="false" data-act="dbg-back" data-v="360" role="radio" type="button" | <dur>
               button aria-checked="false" data-act="dbg-back" data-v="1440" role="radio" type="button" | <dur>

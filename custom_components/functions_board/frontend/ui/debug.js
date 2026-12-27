@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_FIRST, HIST_LATEST, histOlder, HIST_SPANS, OUTCOME, P, runEnded, runPath, seg, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, whyStopped } from '../lib/index.js';
+import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_LATEST, histOlder, HIST_SPANS, OUTCOME, P, runEnded, runPath, seg, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
@@ -64,10 +64,10 @@ export const debugPart = {
     // ---- the function debugger (9.4): a timeline of what happens to the function while the panel is open, with
     // what caused each step. Picking a step lights the chain that led to it on the board, one step at a time.
     // only: the piece it is narrowed to; chain: the ids that led to the row first picked, oldest first; paused: by the person
-    // from: everything since then was read; latest: until there are HIST_LATEST (want); reach: Map(piece → from), a piece's own
+    // from: everything since then was read; want: until there are this many; reach: Map(piece → from), a piece's own
     // read further back than the function's
-    _dbgNew(label) { const now = Date.now(), back = this._dbgBack(); return { from: now - (back || HIST_FIRST), latest: !back, want: HIST_LATEST, max: DBG_MAX, reach: new Map(), stops: null, filling: false, until: null, label, rec: false, entries: [], byId: new Map(), subs: [], poll: null, since: Date.now(), users: new Map(), seen: null, ents: new Set(), logbook: null, back, only: null, chain: null, paused: false }; },
-    // how far back the timeline starts (0.26.0): the person's choice; 0, the latest events, unless they picked another
+    _dbgNew(label) { const now = Date.now(), back = this._dbgBack(); return { from: now - back, want: HIST_LATEST, max: DBG_MAX, reach: new Map(), stops: null, filling: false, until: null, label, rec: false, entries: [], byId: new Map(), subs: [], poll: null, since: Date.now(), users: new Map(), seen: null, ents: new Set(), logbook: null, back, only: null, chain: null, paused: false }; },
+    // how far back the timeline starts (0.26.0): the person's choice, 15 minutes unless they picked another
     _dbgBack() { const m = this._data && this._data.ui && this._data.ui.dbgBack; return DBG_BACKS.includes(m) ? m * 60000 : DBG_BACK * 60000; },
     _dbgSetBack(v) {
       const m = +v;
@@ -79,7 +79,7 @@ export const debugPart = {
       this._dbg = null;
       this._openDebug({ key: only });
     },
-    _dbgBackWords(min) { return !min ? T('dbg_back_latest') : min >= 60 ? P('dbg_back_h', min / 60) : P('dbg_back_min', min); },
+    _dbgBackWords(min) { return min >= 60 ? P('dbg_back_h', min / 60) : P('dbg_back_min', min); },
     // o.key: narrowed to one piece (a box's Runs); o.tab: the tab to show; o.keep: as it was left (back from a trace)
     async _openDebug(o = {}) {
       const label = this._data.ui.current;
@@ -137,7 +137,7 @@ export const debugPart = {
       if (!g || g.rec) return;
       g.rec = true;
       // (following again after a pause, what happened since is read; opened, all of its reach)
-      const c = this._haConn, back = new Date(g.latest && g.until ? g.until - 60000 : g.latest ? g.from : Date.now() - g.back).toISOString(), ents = this._dbgEntities();
+      const c = this._haConn, back = new Date(g.until ? g.until - 60000 : g.from).toISOString(), ents = this._dbgEntities();
       g.until = null;
       g.ents = new Set(ents);
       if (g.entries.length) this._dbgAdd({ kind: 'note', t: Date.now(), text: T('recording_again') });
@@ -175,7 +175,7 @@ export const debugPart = {
       else if (g.rec) {
         // new members: listen for them too
         const ents = this._dbgEntities();
-        if (ents.length !== g.ents.size || ents.some((k) => !g.ents.has(k))) { this._dbgStop(true); if (g.latest) { g.until = null; g.stops = null; g.from = Date.now() - HIST_FIRST; g.reach.clear(); } this._dbgStart().then(() => this._dbgFill()); }
+        if (ents.length !== g.ents.size || ents.some((k) => !g.ents.has(k))) { this._dbgStop(true); g.until = null; g.stops = null; g.from = Date.now() - g.back; g.reach.clear(); this._dbgStart().then(() => this._dbgFill()); }
       }
     },
     // back on the page: an open debugger records again
@@ -346,7 +346,8 @@ export const debugPart = {
         this._dbgSlow();
       } finally { g.tracing = false; }
     },
-    // (0.39.0b7) the latest events: read backwards, a longer stretch at a time, until there are enough of what is shown (the
+    // (0.39.0b7) the latest events, so that it never opens empty on a function that has been quiet: with too few in the time
+    // picked, what came before is read too, backwards, a longer stretch at a time, until there are enough of what is shown (the
     // function, or the one piece it is narrowed to: read for that piece alone, as far back as that takes)
     _dbgFrom() { const g = this._dbg; return g.only && g.reach.has(g.only) ? Math.min(g.reach.get(g.only), g.from) : g.from; },
     _dbgHave() { const g = this._dbg, from = this._dbgFrom(); return g.entries.filter((e) => e.kind !== 'note' && e.t >= from && this._dbgShown(e, 'all')).length; },
@@ -358,7 +359,7 @@ export const debugPart = {
     },
     async _dbgFill() {
       const g = this._dbg;
-      if (!g || !g.latest || !g.rec || g.filling) return;
+      if (!g || !g.rec || g.filling) return;
       g.filling = true;
       this._renderDbgSoon();
       const key = g.only;
@@ -416,7 +417,6 @@ export const debugPart = {
     // the foot of the list: how far back it goes, and the way further
     _dbgEndHtml() {
       const g = this._dbg;
-      if (!g.latest) return '';
       if (g.filling) return `<p class="dbend muted" role="status">${T('hist_filling')}</p>`;
       return histOlder(Date.now(), this._dbgFrom()) == null ? `<p class="dbend muted">${T('hist_end', { days: HIST_SPANS[HIST_SPANS.length - 1] / 24 })}</p>`
         : `<p class="dbend">${btn({ kind: 'text', act: 'dbg-older', icon: 'mdi:chevron-down', text: T('hist_older') })}</p>`;
@@ -474,10 +474,11 @@ export const debugPart = {
       if (fl) this._put(fl, tabs({ act: 'dbg-flt', value: cur, label: T('dbg_show_a'), items: Object.entries(F).map(([k, [t, kinds]]) => [k, t, count(k, kinds)]) }));
       // newest first; the stored runs from before the reach come last, under a line saying so
       const kinds = F[cur][1], list = g.entries.filter((e) => (!kinds || kinds.includes(e.kind) || e.kind === 'note') && this._dbgShown(e, cur)).reverse();
-      const firstOld = cur === 'edit' || (g.latest && g.only) ? -1 : list.findIndex((e) => e.old), oldRuns = list.some((e) => e.old && !e.row);
+      // (a line where the time picked ends: what is under it came before)
+      const edge = g.since - g.back, firstOld = cur === 'edit' ? -1 : list.findIndex((e) => e.kind !== 'note' && e.t < edge);
       const top = box.scrollTop, h0 = box.scrollHeight;
-      this._put(box, list.length ? list.map((e, i) => (i === firstOld ? `<div class="dbrow note dbold" data-tid="old"><span class="rt"></span><span class="dm">${esc(g.latest ? (oldRuns ? T('hist_earlier_l') : T('hist_before_l')) : oldRuns ? T('hist_earlier', { span: this._dbgBackWords(g.back / 60000) }) : T('hist_before', { span: this._dbgBackWords(g.back / 60000) }))}</span></div>` : '') + this._dbgRow(e) + (e.row && e.id === this._dbgSel ? this._flDetail(e, g.entries) : '')).join('') + (cur === 'edit' ? this._flKeepHtml() : this._dbgEndHtml())
-        : `${cur === 'edit' ? this._flKeepHtml() : ''}<div class="muted pad">${cur === 'edit' ? T('fl_none') : g.only ? T('hist_none_one') : g.latest ? T('hist_none_l') : T('nothing_yet_whatever_happens_to')}</div>${this._dbgEndHtml()}`);
+      this._put(box, list.length ? list.map((e, i) => (i === firstOld ? `<div class="dbrow note dbold" data-tid="old"><span class="rt"></span><span class="dm">${esc(T('hist_before', { span: this._dbgBackWords(g.back / 60000) }))}</span></div>` : '') + this._dbgRow(e) + (e.row && e.id === this._dbgSel ? this._flDetail(e, g.entries) : '')).join('') + (cur === 'edit' ? this._flKeepHtml() : this._dbgEndHtml())
+        : `${cur === 'edit' ? this._flKeepHtml() : ''}<div class="muted pad">${cur === 'edit' ? T('fl_none') : g.filling ? '' : g.only ? T('hist_none_one') : T('hist_none')}</div>${this._dbgEndHtml()}`);
       // new rows come in at the top: a list scrolled down stays on what it was showing
       if (top > 40) box.scrollTop = top + (box.scrollHeight - h0);
       this._dbgStepBar();

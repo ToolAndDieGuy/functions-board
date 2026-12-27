@@ -694,7 +694,7 @@ test('0.39.0b7 A phone: the header is one line, the list starts under it, and a 
   await openFn(page, /garage/i);
   await el(page, (b) => b._openDebug());
   const bk = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.dback .fbseg'); return s ? { h: s.offsetHeight, n: s.querySelectorAll('button').length, right: Math.round(s.getBoundingClientRect().right), W: b._$.board.clientWidth } : null; }), 5000).catch(() => null);
-  check('0.39.0b7 History\'s reach is one line there', !!bk && bk.n === 5 && bk.h < 50 && bk.right <= bk.W, bk);
+  check('0.39.0b7 History\'s reach is one line there', !!bk && bk.n === 4 && bk.h < 50 && bk.right <= bk.W, bk);
   check('0.39.0b7 a phone: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

@@ -107,7 +107,7 @@ const { check } = require('./lib/check');
 // 0.39.0b7: the latest events, read backwards
 {
   const L = require('./lib/board-lib'), H = 36e5, now = 1e12;
-  const walk = []; for (let at = now - L.HIST_FIRST; at != null; at = L.histOlder(now, at)) walk.push(at === now - L.HIST_FIRST ? 'first' : (now - at) / H);
+  const walk = []; for (let at = now - H / 4; at != null; at = L.histOlder(now, at)) walk.push(at === now - H / 4 ? 'first' : (now - at) / H);
   check('0.39.0b7 further back is a longer stretch each time, a month at most', walk.join() === 'first,1,6,24,72,240,720', walk);
   check('0.39.0b7 further back, from between two of them (the list was full): the rest of the longer one', (now - L.histOlder(now, now - 30 * H)) / H === 72);
   const runs = [{ t: 5000, secs: 2, how: 'error' }, { t: 90000, secs: null }];

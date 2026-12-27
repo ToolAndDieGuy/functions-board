@@ -1813,8 +1813,8 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .home .hmhd>div{min-width:0}
 .vers .fblead>summary{border-bottom:1px solid var(--divider-color);padding-inline-end:var(--fb-s3);align-items:center}
 .vers .fblead .vnote{border:0}
-/* (History's reach on one line: what it is is said to a screen reader by the control itself) */
-.board.compact .dback .dbkl{display:none}
+/* (History's reach on one line) */
+.board.compact .dback .dbkl{white-space:nowrap}
 .board.compact .dback .fbseg{flex:1;flex-wrap:nowrap}
 .board.compact .dback .fbseg button{flex:1 0 auto;padding:0 var(--fb-s1);font-size:var(--fb-t-sm)}
 /* (the function's name on one line with Board | List: Undo and Redo are there when there is something to undo) */
