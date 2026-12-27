@@ -58,6 +58,8 @@ class Driver {
   // ---- the comparison
   // started on the function's saved checks, and over; `start` only starts it, and doesn't wait for the answer (the judge
   // keeps Home Assistant's answers back meanwhile)
+  // whether there is anything to compare: an edit that isn't saved
+  async canCompare() { return (await this.board.$('.drawer .tfoot [data-act="cmp-open"]').count()) > 0; }
   async compare() { await this.start(); await this._over(); }
   async start() {
     if (!(await this.board.$('.drawer .cmp').count())) await this._do('.drawer .tfoot [data-act="cmp-open"]');

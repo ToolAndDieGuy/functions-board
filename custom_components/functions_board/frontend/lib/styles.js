@@ -653,6 +653,11 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .flkeep{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s1);padding:var(--fb-s2) var(--fb-s3);margin:0}
 .pearly h5{margin:0 0 var(--fb-s2);font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
 .earlyr i{font-style:normal;color:var(--secondary-text-color)}
+/* (0.39.0b4) several under one thing that isn't there: one frame, the thing said once at its head */
+.earlyg{margin:0 0 var(--fb-s2);padding:var(--fb-s2);border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
+.earlyg .earlygh{display:flex;align-items:flex-start;gap:var(--fb-s2);margin:0 0 var(--fb-s2)}
+.earlyg .earlygh ha-icon{flex:none;color:var(--fb-amber-ink)}
+.earlyg>:last-child{margin-bottom:0}
 /* (0.39.0b3) the map is the page, as a function's board is: one bar, and the picture in all the room under it. What is picked
    is said in the drawer, which the page makes room for (beside it; on a phone a sheet under it) */
 .page:has(>.fbpage.fmfull){padding:0;overflow:hidden}
@@ -1669,6 +1674,22 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .cmp .cmpr .fbrs{display:block}
 .cmp .cmpr-broken .fbrl{color:var(--fb-red-ink)}.cmp .cmpr-cant .fbrl{color:var(--fb-amber-ink)}
 .cmp .cmpr-same .fbrl,.cmp .cmpr-fixed .fbrl{color:var(--fb-green)}.cmp .cmpr-already .fbrl{color:var(--secondary-text-color)}
+/* (0.39.0b4) the other functions a change reaches: one card each, how it is reached under its name, then what its checks say */
+.cmp .cmpfar{display:flex;flex-direction:column;gap:var(--fb-s2)}
+.cmp .cmpfar>h4,.cmp .cmpfar p{margin:0}
+.cmp .cmpfn{display:flex;flex-direction:column;gap:var(--fb-s1);padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
+.cmp .cmpfn[data-out="broken"]{border-color:var(--fb-red)}.cmp .cmpfn[data-out="cant"]{border-color:var(--fb-amber)}
+.cmp .cmpfn .cmpfway{color:var(--secondary-text-color);font-size:var(--fb-t-sm)}
+.cmp .cmpfn .cmpfck{margin-top:var(--fb-s1);font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
+.cmp .cmpfnote{margin-top:var(--fb-s2)}
+/* ... a version's checks, under what differs in it; variations of a check */
+.vcchk{display:flex;flex-direction:column;gap:var(--fb-s2);margin-top:var(--fb-s3)}
+.vcchk>h4,.vcchk p{margin:0}
+.varydlg .varybody .varysay{margin:0 0 var(--fb-s4)}
+.varydlg .varybody .fbsec>h4{margin:0 0 var(--fb-s2)}
+.varydlg .varyr{align-items:flex-start}
+.varydlg .varyshort{display:block;margin-top:var(--fb-s1);color:var(--secondary-text-color);font-size:var(--fb-t-sm)}
+.varydlg .varysame{margin:0;padding-inline-start:var(--fb-s4)}
 .sbcmp{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--fb-s2) var(--fb-s4);padding:var(--fb-s2) var(--fb-s4);border-bottom:1px solid var(--divider-color);background:color-mix(in srgb,var(--fb-blue) 8%,transparent);font-size:var(--fb-t-md);line-height:var(--fb-lh)}
 .sbcmp[hidden]{display:none}
 .sbcmp p{margin:0}

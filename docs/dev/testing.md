@@ -136,7 +136,8 @@ library section defines.
 | `tests/board/hostile.test.js` | hostile names (0.36.11): every name the fake serves carries markup, and the board is toured view by view: no element made by a name, nothing escaped twice, no errors; the buttons that showed a name as markup; with `FB_MONKEY=<seeds>` (the weekly run) seeded walks over everything with a `data-act` |
 | `tests/board/gallery.test.js` | every component in every state inside the board, axe in dark and light, the arrow keys; each dialog on the shared pattern held to the dialog checker (`tests/board/dialogcheck.js`) wide and at 412 px |
 | `tests/core/versions`, `pause`, `delete`, `snapshots` `.test.js` | on Home Assistant's own core: versions made active, compared, parked and kept pieces; Pause, Resume, Partly on and their Undo; deleting an item or a function; snapshots put back |
-| `tests/core/sequences.test.js` | random sequences of what a person does, held to rules |
+| `tests/core/compare.test.js` | Compare among a pause, a rename and a delete, in a fixed order (0.39.0b4): it answers, asks Home Assistant to change nothing, leaves the home and Undo's steps as they were (`comparing.js`, shared with the sequences; the mutants are here, since none may need a random sequence) |
+| `tests/core/sequences.test.js` | random sequences of what a person does, held to rules; and (0.39.0b4) with comparisons among the steps: each asks Home Assistant to change nothing, leaves the home and Undo's steps as they were, and every step is undone after as if nobody had compared |
 | `tests/core/recorded.test.js` | the engine's answers the fake hands out are still the engine's |
 | `tests/e2e/apitest.py` | backend over the real API (setup, websocket commands, store, non-admin, config flow) |
 | `tests/e2e/isolation.test.js` | a test that changes Home Assistant and fails half way leaves nothing behind for the next |

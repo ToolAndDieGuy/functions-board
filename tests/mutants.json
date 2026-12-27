@@ -8278,7 +8278,7 @@
   "replace": "      if (!items.length) this._menu(el, items);\n    },\n",
   "suite": "board-panel",
   "only": "0.37.0 The function's panel",
-  "expect": "0.37.0 a check's menu has Edit, Add a rule, Explore from here, Share and Delete"
+  "expect": "0.37.0 a check's menu has Edit, Add a rule, Explore from here, Try variations, Share and Delete"
  },
  {
   "name": "fn panel: how a check did is an icon only (0.37.0)",
@@ -22097,5 +22097,23 @@
   "replace": ".sort((x, y) => x.slower - y.slower)",
   "suite": "reference",
   "expect": "trend: slower is half as long again"
+ },
+ {
+  "name": "compare on the core: a comparison tries what is saved on both sides",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "const now = await cmpRun(ck, o, { items: edit(items), attrs, cfgs });",
+  "replace": "const now = await cmpRun(ck, o, { items, attrs, cfgs });",
+  "suite": "core-compare",
+  "expect": "0.39.0b4 a comparison answers: half past five moved",
+  "only": "A comparison between a pause"
+ },
+ {
+  "name": "compare on the core: the way back from a comparison saves the edit",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "'cmp-back': () => { this._cmpClose(); },",
+  "replace": "'cmp-back': () => { this._cmpClose(); this._tuneSave(); },",
+  "suite": "core-compare",
+  "expect": "0.39.0b4 a comparison asks Home Assistant to change nothing|0.39.0b4 ... leaves every config|0.39.0b4 ... and takes no step",
+  "only": "A comparison between a pause"
  }
 ]

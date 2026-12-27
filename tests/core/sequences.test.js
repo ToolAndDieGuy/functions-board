@@ -3,6 +3,7 @@
 //   FB_SEQ_N=<how many> FB_SEQ_SEED=<seed>   (a failed one says its seed, and the steps it took)
 const { test, suite } = require('./fixtures');
 const { garage, same, diff } = require('./home');
+const { HOME: HOME2, comparing } = require('./comparing');
 const { check, done } = suite('core-sequences');
 const N = +(process.env.FB_SEQ_N || 3), SEED = +(process.env.FB_SEQ_SEED || 1), FREE = 9;
 const AUTOS = ['automation.garage_start_open_timer', 'automation.garage_left_open', 'automation.garage_closed_stop_timer', 'automation.extra_automation'];
@@ -77,6 +78,33 @@ for (let i = 0; i < N; i++) {
     if ((await board.putBackRows()).length) { await board.tickAll(); await board.putItBack(); }
     const now = await home.picture(), pick2 = ({ configs, entities, helpers, labels, functions }) => ({ configs, entities, helpers, labels: labels.filter((l) => !/\(parked\)/.test(l)), functions });
     check('the first snapshot put back: every config, setting, helper, label and function as it was', same(pick2(now), pick2(first)), { did, wrong: diff(pick2(first), pick2(now)), result: await board.result() });
+  });
+
+  // (0.39.0b4) Compare among the steps. A comparison tries an edit that isn't saved, on the function's saved checks: whatever
+  // was done before it and is done after, it asks Home Assistant to change nothing, leaves the home and the board's own data
+  // as they were, and takes no step of Undo's or Redo's, so that every step is still undone as if nobody had compared
+  test(`A comparison among the steps changes nothing: the home, and what Undo would take, are as before it (${seed})`, async ({ start }) => {
+    const { home, page, board } = await start(HOME2()), r = rng(seed + 900), pick = (l) => l[Math.floor(r() * l.length)], s = { n: 0 }, at = { home, board, pick, s }, { compare, list: cmp } = await comparing({ home, page, board });
+    await board.open('Garage');
+    // (the first one always: an hour's check from 04:50 has 05:30 come and 06:20 not, so this one breaks it)
+    await compare('06:20');
+    const pics = [await home.picture()], did = [];
+    for (let k = 1 + Math.floor(r() * 4); k > 0; k--) {
+      const can = []; for (const [n, x] of Object.entries(STEPS)) if (await x.can(at)) can.push(n);
+      did.push(await STEPS[pick(can)].go(at));
+      pics.push(await home.picture());
+      if (r() < 0.6) { await compare(pick(['05:00', '05:30', '05:45', '06:20'])); did.push('(compare)'); pics.push(pics.at(-1)); }
+    }
+    check('a comparison answers, whatever was done before it', cmp[0].answer === 'newly broken' && cmp.every((c) => c.answer || c.to === '05:30'), cmp.map((c) => [c.to, c.answer]));
+    check('... asks Home Assistant to change nothing', cmp.every((c) => !c.asked.length), { did, asked: cmp.map((c) => c.asked) });
+    check('... leaves every config, setting, helper, label, function and saved check as it was', cmp.every((c) => !c.home), { did, wrong: cmp.filter((c) => c.home).map((c) => c.home) });
+    check('... and takes no step of Undo\'s or Redo\'s', cmp.every((c) => c.undo), { did, cmp: cmp.map((c) => c.undo) });
+    const wrong = [];
+    for (let k = did.length - 1; k >= 0 && !wrong.length; k--) {
+      if (did[k] === '(compare)') continue;
+      await board.undo(); const now = await home.picture(); if (!same(now, pics[k])) wrong.push(`undo "${did[k]}"`, diff(pics[k], now), await board.said());
+    }
+    check('each step is then undone as if nobody had compared', !wrong.length, { did, wrong });
   });
 }
 test.afterAll(done);
