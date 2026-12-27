@@ -1238,6 +1238,26 @@ test('0.32.0 Make this a setting: Home Assistant takes the configs, and runs on 
 // and an automation with a template trigger: the integration notes both, keeps when the sensor turned on and when the
 // template trigger started the automation, and Home health lists neither as quiet (they were just true); the run's
 // source is what Home Assistant itself writes ("… via template").
+// 0.39.0b3 Home Assistant's phone app draws edge to edge and hands the page its safe areas (--app-safe-area-inset-*);
+// Home Assistant's frontend pads a custom panel by them. The board has to be as tall as what is left, or the page scrolls and
+// takes the board's header off the top. This holds the board to what the frontend really does: if Home Assistant stops padding
+// the panel (or pads it another way), this fails and the board's height rule is looked at again
+test('0.39.0 In the phone app\'s safe areas, on Home Assistant\'s own frontend: the page is no taller than the screen', async ({ browser }) => {
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: 412, height: 860 } });
+  await page.goto(BASE + '/functions');
+  await ready(page);
+  await fbq(page, '.board').waitFor({ timeout: 20000 });
+  const fit = () => board(page).evaluate((b) => { const q = b.shadowRoot.querySelector('.board').getBoundingClientRect(), host = b.parentElement || b.getRootNode().host, cs = getComputedStyle(host);
+    return { vh: window.innerHeight, page: document.documentElement.scrollHeight, board: [Math.round(q.top), Math.round(q.bottom)], pad: [cs.paddingTop, cs.paddingBottom], host: host.tagName.toLowerCase() }; });
+  const f0 = await fit();
+  await page.evaluate(() => { const h = document.documentElement; h.style.setProperty('--app-safe-area-inset-top', '40px'); h.style.setProperty('--app-safe-area-inset-bottom', '24px'); });
+  await page.waitForTimeout(800);
+  const f1 = await fit();
+  check('0.39.0 Home Assistant pads a custom panel by the safe areas its app hands it (what the board\'s height goes by)', f0.pad.join() === '0px,0px' && f1.pad.join() === '40px,24px', { f0, f1 });
+  check('0.39.0 ... and the board is as tall as what is left: the page is no taller than the screen', f0.page === f0.vh && f1.page === f1.vh && f1.board.join() === `40,${f1.vh - 24}`, { f0, f1 });
+  await ctx.close();
+});
+
 test('0.37.0 Templates not true in a while: the integration hears a real template sensor turn on and a real template trigger fire', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

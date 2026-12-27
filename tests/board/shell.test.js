@@ -1121,6 +1121,30 @@ test('0.38.0rc25 The GUI looked over: a page covers the canvas whole and a messa
   await ctx.close();
 });
 
+// 0.39.0b3 in Home Assistant's phone app the page is drawn edge to edge, and Home Assistant pads a custom panel by the safe
+// areas the app hands it. The board was as tall as the screen under that padding, so the page scrolled: the header went off the
+// top with a scroll of the list, and the toolbar was cut at rest (found on a real phone). What Home Assistant's own frontend
+// does is held in tests/e2e/regress.test.js; here its padding is played on the fake
+test('0.39.0 In the phone app\'s safe areas the board is as tall as what is left: the page can\'t scroll its header away', async ({ browser }) => {
+  const { page } = await imported(browser, { viewport: { width: 412, height: 860 } });
+  await openFn(page, /garage/i);
+  const fit = () => el(page, (b) => { const r = (q) => { const x = b.shadowRoot.querySelector(q); return x ? x.getBoundingClientRect() : null; }, bar = r('.bar'), tb = r('.tbar, .toolbar, .fbar, .dock'), brd = r('.board');
+    return { vh: window.innerHeight, page: document.documentElement.scrollHeight, board: [Math.round(brd.top), Math.round(brd.bottom)], bar: bar ? Math.round(bar.top) : null }; });
+  const f0 = await fit();
+  await page.evaluate(() => { const h = document.documentElement, host = document.querySelector('functions-board').parentElement; h.style.setProperty('--safe-area-inset-top', '40px'); h.style.setProperty('--safe-area-inset-bottom', '24px'); host.style.paddingTop = '40px'; host.style.paddingBottom = '24px'; host.style.boxSizing = 'content-box'; });
+  await page.waitForTimeout(400);
+  const f1 = await fit();
+  check('0.39.0 with no safe areas the board is as tall as the screen', f0.page === f0.vh && f0.board.join() === `0,${f0.vh}` && f0.bar === 0, f0);
+  check('0.39.0 under Home Assistant\'s padding for the app\'s safe areas the page is no taller than the screen: nothing to scroll the header off with', f1.page === f1.vh && f1.board.join() === `40,${f1.vh - 24}` && f1.bar === 40, f1);
+  // and a scroll asked of the page moves nothing
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await page.mouse.move(200, 300); await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(300);
+  const f2 = await fit(), y = await page.evaluate(() => window.scrollY);
+  check('0.39.0 ... and a scroll asked of the page leaves the header where it is', y === 0 && f2.bar === 40, { y, f2 });
+  done();
+});
+
 test('0.38.0rc25 The GUI looked over on a phone: buttons at the right, tabs on one line, groups with room, no empty band', async ({ browser }) => {
   const { ctx, page } = await imported(browser, { viewport: { width: 412, height: 860 } });
   await openFn(page, /garage/i);

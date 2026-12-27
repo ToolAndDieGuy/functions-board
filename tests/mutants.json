@@ -20844,5 +20844,23 @@
   "suite": "board-rules",
   "expect": "and said as it is in the step's words",
   "only": "A number in a check"
+ },
+ {
+  "name": "shell: the board is as tall as the screen under the app's safe areas",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "height:calc(100dvh - var(--safe-area-inset-top,0px) - var(--safe-area-inset-bottom,0px))}",
+  "replace": "height:100dvh}",
+  "suite": "board-shell",
+  "only": "safe areas",
+  "expect": "under Home Assistant's padding for the app's safe areas the page is no taller than the screen"
+ },
+ {
+  "name": "shell, real HA: the board is as tall as the screen under the app's safe areas",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "height:calc(100dvh - var(--safe-area-inset-top,0px) - var(--safe-area-inset-bottom,0px))}",
+  "replace": "height:100dvh}",
+  "suite": "e2e-regress",
+  "only": "safe areas",
+  "expect": "and the board is as tall as what is left: the page is no taller than the screen"
  }
 ]

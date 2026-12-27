@@ -1229,7 +1229,10 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .node:focus-visible{outline:2px solid var(--primary-color);outline-offset:3px}
 button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var(--primary-color);outline-offset:1px}
 /* v0.3: modes, welcome, about, hint, no-admin */
-.board.m-panel{height:100vh;height:100dvh}
+/* (0.39.0b3) Home Assistant pads a custom panel by the safe areas its phone app hands it (ha-panel-custom: padding of
+   --safe-area-inset-top and -bottom, since the app draws edge to edge). A board as tall as the screen under that padding made
+   the page taller than the screen: it scrolled, the header went off the top, and the toolbar was cut at rest */
+.board.m-panel{height:calc(100vh - var(--safe-area-inset-top,0px) - var(--safe-area-inset-bottom,0px));height:calc(100dvh - var(--safe-area-inset-top,0px) - var(--safe-area-inset-bottom,0px))}
 .board.m-card{height:75vh;min-height:520px;border-radius:var(--ha-card-border-radius,12px);border:1px solid var(--divider-color)}
 .hamenu{display:none!important}
 .board.m-panel.narrow .hamenu{display:inline-flex!important}
