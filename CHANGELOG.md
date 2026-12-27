@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.39.0b4 (2026-12-27)
 
 ### Added
 
@@ -34,47 +34,6 @@
 - **Today's saved checks, tried on a saved version.** A version's **Compare** says what differs in its configs; it can now
   also run today's checks on the version and on now (or on another version), and say what has broken or mended between
   the two, before you make it active.
-
-### Changed
-
-- **Sort into functions has two headings**: **Your functions** and **New groups**. "Go with a function you have" and
-  "On the board" read as the same thing. A function with all its pieces says **Nothing to add**, **Rescan** is at the
-  head of the list, and the merge button on each row is gone: tick and **Merge** does all of it.
-
-### Fixed
-
-- **A check that goes by what only a run has no longer fills Home Assistant's log.** The mark on an arrow that says
-  whether a condition passes right now asked Home Assistant about every condition, also one that reads what set its
-  automation off or where a loop is (`trigger.…`, `repeat.index`). Home Assistant can't answer that outside a run and
-  wrote an error in its log each time it was asked, every few seconds while the function was open. Such a condition is
-  no longer asked, and its arrow says why it can't be told now.
-- **A check that ends while an automation is still running no longer says what that run came to.** A check cut a second
-  into a three-second delay passed "doesn't run" (the run had begun) and failed "runs to the end" with "got none" (it
-  was running). How such a run ends isn't known yet, so all three (runs to the end, is stopped by its conditions,
-  doesn't run) now say they couldn't be told, name the automation, and say to let the check run on for longer. What a
-  thing *is* as the check ends still passes or fails as before (a check of "the door is still open four minutes in" is a
-  fair check), with a line under it: *Still running when it ended: … What comes after isn't in this check.*
-- **Saving a run as a check proposed "doesn't run" for an automation that was running.** Nothing is proposed of a run that
-  isn't over, and the dialog says which is still running and to step on until it is over.
-- **A conflict you said was meant was asked again when the thing both automations start from was renamed.** What you say
-  is now kept by what Home Assistant's registry knows that thing as, whatever it is called. (One said in an earlier
-  pre-release holds as before, until such a rename.)
-- **A saved check with a part this version doesn't know is no longer read as if that part weren't there.** 0.39.0b3 gave a
-  rule its attribute, and an earlier pre-release read such a rule as one about the state. From this version on, a step
-  or an expectation of a known kind with a part the board doesn't know is treated like one of a kind it doesn't know:
-  left out, the check says it isn't whole here, and it is stored as it was whatever this board saves. A check shared
-  from a newer board says so when you add it, instead of being added half read.
-- **A rule offered while saving a run was spread across the dialog**, a word to a column. It is one line again.
-
-### Changed
-
-- **A deadline that was missed says each time it was met too**, with how long that took: *due from 12:00:06, and it took
-  3 s (1 of the 3 times it was due); at 12:00:00 it was so already; from 12:00:08 it took 1 s*.
-
-## 0.39.0b3 (2026-12-26)
-
-### Added
-
 - **Rules and saved checks can speak of an attribute.** A rule could only be about a thing's state, so an automation that
   sets a thermostat's fan mode (and leaves it at "heat") had no rule that could be made of it, and a check of it only
   expected that the automation ran. Beside each thing in a rule there is now **state** or one of its attributes, with the
@@ -162,8 +121,50 @@
   logbook has it happening, and what it takes. When it's on purpose, **It's meant** takes it off the list on every board, until
   what either automation does there changes. See [Conflicts](docs/home-health.md#conflicts).
 
+### Changed
+
+- **Sort into functions has two headings**: **Your functions** and **New groups**. "Go with a function you have" and
+  "On the board" read as the same thing. A function with all its pieces says **Nothing to add**, **Rescan** is at the
+  head of the list, and the merge button on each row is gone: tick and **Merge** does all of it.
+- **A deadline that was missed says each time it was met too**, with how long that took: *due from 12:00:06, and it took
+  3 s (1 of the 3 times it was due); at 12:00:00 it was so already; from 12:00:08 it took 1 s*.
+- **The map is the page, as a function's board is.** It opened on its connections in words (a screenful of them on a phone)
+  with the picture under them. Now the picture has the whole page under one bar. What is said of a function, an arrow or a
+  shared setting you pick is in the drawer beside it (a sheet under it on a phone), and **List** opens every connection in
+  words, what two functions both set, and what the arrows mean.
+- **A calmer screen.** The left column keeps Home, Map, Sort into functions and Home health in sight, and **Tools** opens the rest, so
+  your functions get the room. With a panel open its own main button is the only filled one. The phone's bar no longer has **Now**:
+  close the panel instead. In a function's list, **Layout** offers only what applies to a list.
+- **The first open is up to twice as fast.** The page used to reach the browser as 88 files, each fetched in turn. The
+  integration now sends them as one. It matters the first time a browser opens the board after an update, and most from
+  away from home. After that the browser already has it.
+- **The largest files are split up.** The sandbox and its engine, the board's core, Edit, the Template Studio and, on
+  Home Assistant's side, versions are now in smaller files by what they do. Nothing works differently.
+
 ### Fixed
 
+- **A check that goes by what only a run has no longer fills Home Assistant's log.** The mark on an arrow that says
+  whether a condition passes right now asked Home Assistant about every condition, also one that reads what set its
+  automation off or where a loop is (`trigger.…`, `repeat.index`). Home Assistant can't answer that outside a run and
+  wrote an error in its log each time it was asked, every few seconds while the function was open. Such a condition is
+  no longer asked, and its arrow says why it can't be told now.
+- **A check that ends while an automation is still running no longer says what that run came to.** A check cut a second
+  into a three-second delay passed "doesn't run" (the run had begun) and failed "runs to the end" with "got none" (it
+  was running). How such a run ends isn't known yet, so all three (runs to the end, is stopped by its conditions,
+  doesn't run) now say they couldn't be told, name the automation, and say to let the check run on for longer. What a
+  thing *is* as the check ends still passes or fails as before (a check of "the door is still open four minutes in" is a
+  fair check), with a line under it: *Still running when it ended: … What comes after isn't in this check.*
+- **Saving a run as a check proposed "doesn't run" for an automation that was running.** Nothing is proposed of a run that
+  isn't over, and the dialog says which is still running and to step on until it is over.
+- **A conflict you said was meant was asked again when the thing both automations start from was renamed.** What you say
+  is now kept by what Home Assistant's registry knows that thing as, whatever it is called. (One said in an earlier
+  pre-release holds as before, until such a rename.)
+- **A saved check with a part this version doesn't know is no longer read as if that part weren't there.** 0.39.0b3 gave a
+  rule its attribute, and an earlier pre-release read such a rule as one about the state. From this version on, a step
+  or an expectation of a known kind with a part the board doesn't know is treated like one of a kind it doesn't know:
+  left out, the check says it isn't whole here, and it is stored as it was whatever this board saves. A check shared
+  from a newer board says so when you add it, instead of being added half read.
+- **A rule offered while saving a run was spread across the dialog**, a word to a column. It is one line again.
 - **In Home Assistant's phone app the board's header no longer scrolls off the top.** The app draws edge to edge and Home
   Assistant pads the panel by the phone's safe areas; the board was as tall as the whole screen under that, so the page
   scrolled and the toolbar was cut off at rest. The board is now as tall as what is left.
@@ -205,21 +206,6 @@
 - **A check made on a newer version of the board can be edited on an older one.** What the older one doesn't know stays as it is.
   It couldn't be saved.
 - **Closing the sandbox takes its highlighting with it.** The last box it lit on the board could stay marked.
-
-### Changed
-
-- **The map is the page, as a function's board is.** It opened on its connections in words (a screenful of them on a phone)
-  with the picture under them. Now the picture has the whole page under one bar. What is said of a function, an arrow or a
-  shared setting you pick is in the drawer beside it (a sheet under it on a phone), and **List** opens every connection in
-  words, what two functions both set, and what the arrows mean.
-- **A calmer screen.** The left column keeps Home, Map, Sort into functions and Home health in sight, and **Tools** opens the rest, so
-  your functions get the room. With a panel open its own main button is the only filled one. The phone's bar no longer has **Now**:
-  close the panel instead. In a function's list, **Layout** offers only what applies to a list.
-- **The first open is up to twice as fast.** The page used to reach the browser as 88 files, each fetched in turn. The
-  integration now sends them as one. It matters the first time a browser opens the board after an update, and most from
-  away from home. After that the browser already has it.
-- **The largest files are split up.** The sandbox and its engine, the board's core, Edit, the Template Studio and, on
-  Home Assistant's side, versions are now in smaller files by what they do. Nothing works differently.
 
 ## 0.38.2 (2026-12-24)
 
