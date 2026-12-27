@@ -654,6 +654,14 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .pearly h5{margin:0 0 var(--fb-s2);font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
 .earlyr i{font-style:normal;color:var(--secondary-text-color)}
 /* (0.39.0b4) several under one thing that isn't there: one frame, the thing said once at its head */
+/* (0.39.0b4) Sort into functions: Rescan at the head of the list; the merge dialog */
+.mgr .mintro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--fb-s1) var(--fb-s3)}
+.mgmdlg .mgmh{margin:var(--fb-s3) 0 var(--fb-s1);font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
+.mgmdlg .mgmpick{display:flex;flex-direction:column;gap:var(--fb-s1)}
+.mgmdlg .mgmstay{align-items:center;gap:var(--fb-s2);cursor:pointer}
+.mgmdlg .mgmlist{margin:0;padding-inline-start:var(--fb-s4);display:flex;flex-direction:column;gap:var(--fb-s2)}
+.mgmdlg .mgmlost{display:block;color:var(--secondary-text-color)}
+.mgmdlg .mgmused{color:var(--fb-amber-ink)}
 .earlyg{margin:0 0 var(--fb-s2);padding:var(--fb-s2);border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
 .earlyg .earlygh{display:flex;align-items:flex-start;gap:var(--fb-s2);margin:0 0 var(--fb-s2)}
 .earlyg .earlygh ha-icon{flex:none;color:var(--fb-amber-ink)}

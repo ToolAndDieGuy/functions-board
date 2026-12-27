@@ -136,7 +136,7 @@ test('0.37.0 Home: Not in any function yet, a function suggested only by wiring,
   await fbq(page, '.page .mgr .mbody .cand').first().waitFor({ timeout: 20000 });
   const mg = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), heads: [...b._$.page.querySelectorAll('.mgr .mgh')].map((h) => h.dataset.k), close: b._$.page.querySelectorAll('.mgr [data-act="modal-cancel"]').length, nav: b._$.list.querySelectorAll('.lnav [data-act="import"]').length }));
   check('0.37.0 Sort them into functions opens the import manager as a page at its own address, with no Close; the column has it too, as a page', mg.modal && mg.title === 'Sort into functions' && mg.close === 0 && mg.nav === 1 && (await at()) === '/functions/-/sort', { mg, at: await at() });
-  check('0.37.0 its groups are under headings: what\'s on the board apart from the rest', mg.heads.includes('done') && mg.heads.join() === ['wired', 'new', 'done'].filter((k) => mg.heads.includes(k)).join(), mg.heads);
+  check('0.37.0 its groups are under headings: the functions you have apart from the new groups', mg.heads.includes('fns') && mg.heads.join() === ['fns', 'new'].filter((k) => mg.heads.includes(k)).join(), mg.heads);
   const hist = await page.evaluate(() => history.length);
   await fbq(page, '.page .mgr [data-act="mgr-tab"][data-v="labels"]').click();
   await until(async () => ((await at()) === '/functions/-/sort/labels') || null, 5000).catch(() => null);

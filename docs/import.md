@@ -9,6 +9,7 @@ if you tick it, categories) on your items: nothing else changes. [All the docume
 - [Detected functions](#detected-functions)
 - [Why pieces are grouped](#why-pieces-are-grouped)
 - [Shaping a group](#shaping-a-group)
+- [Merging](#merging)
 - [Importing](#importing)
 - [Labels](#labels)
 - [Pick items](#pick-items)
@@ -36,10 +37,10 @@ Each group shows its name, what it holds ("3 automations · 1 script · 2 helper
 wiring**, **from a category**, **category + wiring**, **wiring + Node-RED**, or **Already a function**). Open it to see
 its pieces, each with a tick.
 
-The groups come under headings: **Go with a function you have** (a function missing some of its pieces, or a new
-group the import offers to merge with one), **New groups**, and **On the board**.
+The rows come under two headings, by what a row is: **Your functions** (the ones you have, those with pieces still to
+add first; a function with all its pieces says **Nothing to add**) and **New groups** (what isn't a function yet).
 
-**Rescan** traces everything again.
+**Rescan**, at the head of the list, traces everything again.
 
 ## Why pieces are grouped
 
@@ -64,12 +65,34 @@ door", "Night check turns Porch light on and off", "Filed under Security".
 - **Rename it**: click its name. That becomes the function's name and label.
 - **Untick pieces** that don't belong. A piece that can't carry a label (a Node-RED flow, an automation with no unique
   ID) says why it isn't added ("No unique ID: add id: to its YAML").
-- **Merge with** the group it suggests, or **Add to** another group or function of your choosing (the button beside
-  the row's pieces).
+- **Merge with** the group it suggests, or tick any rows and **Merge** them yourself: see [Merging](#merging).
 - **Separate** a merged group back into the groups it was made from (**Made from** lists them).
 - **Hide** a group you don't want.
 
 Your names, ticks and merges are kept while you work, even when you rescan.
+
+## Merging
+
+The import groups by wiring: what triggers, changes or calls what. It can't know that a sliding door's chime, a lock
+that locks at night and a driveway alarm are all *security*, because nothing connects them but what they are for. So
+any rows can be made one: tick two or more, of either kind, and press **Merge**.
+
+- **New groups only** become one group. Nothing is changed in Home Assistant yet: name it and **Import** it like any
+  other. **Separate** takes it apart again.
+- **A function and groups**: the groups' pieces join the function at once, as **Add missing** does. One Undo takes them
+  out again.
+- **Two functions or more** (with or without groups): a dialog asks **which one stays**, the one with most in it
+  chosen first, and lists what happens. Every piece of the others gets the label of the one that stays in place of
+  its own, and the others are deleted as functions. The pieces themselves aren't changed.
+  - **What comes with them**: saved checks (one named like a check that is there says whose it was), the function's
+    own rules, pinned values (under a group named for the function they came from) and what you dismissed in Problems.
+  - **What can't**: saved versions (a version knows only the pieces of the function it was saved in), and the frames,
+    notes, presets and box positions of the other board. The pieces that come over are laid out as any newly added
+    piece is.
+  - **Said before you confirm**: an automation or dashboard that uses the entities Home Assistant has for a function
+    that goes away (its Status, its Version).
+  - A function that is **paused**, or has **parked pieces**, can only be the one that stays.
+  - One **Undo** puts all of it back: both functions, their pieces, checks and layouts, and the versions with them.
 
 ## Importing
 

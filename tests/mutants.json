@@ -6664,10 +6664,10 @@
   "expect": "0.37.0 ... and adding goes back to that function's board"
  },
  {
-  "name": "Sort into functions: what's on the board not apart from the rest (0.37.0)",
+  "name": "Sort into functions: the functions you have not apart from the new groups (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/manager.js",
-  "find": "(c.fn ? (c.missing.length ? 'wired' : 'done') :",
-  "replace": "(c.fn ? 'wired' :",
+  "find": "const kind = (c) => (c.fn ? 'fns' : 'new');",
+  "replace": "const kind = () => 'new';",
   "suite": "board-home",
   "only": "0.37.0 Home: Not in",
   "expect": "0.37.0 its groups are under headings"
@@ -22115,5 +22115,200 @@
   "suite": "core-compare",
   "expect": "0.39.0b4 a comparison asks Home Assistant to change nothing|0.39.0b4 ... leaves every config|0.39.0b4 ... and takes no step",
   "only": "A comparison between a pause"
+ },
+ {
+  "name": "merge: one ticked row is enough",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "  if (list.length < 2) return 'none';",
+  "replace": "  if (list.length < 1) return 'none';",
+  "suite": "merge",
+  "expect": "kind: fewer than two is nothing to merge"
+ },
+ {
+  "name": "merge: a function among groups is taken for a group",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "fns === 0 ? 'groups' : fns === 1 ? 'into' : 'functions'",
+  "replace": "fns <= 1 ? 'groups' : 'functions'",
+  "suite": "merge",
+  "expect": "kind: one function and groups"
+ },
+ {
+  "name": "merge: two functions are taken for one and groups",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "fns === 0 ? 'groups' : fns === 1 ? 'into' : 'functions'",
+  "replace": "fns === 0 ? 'groups' : 'into'",
+  "suite": "merge",
+  "expect": "kind: two functions, with or without groups"
+ },
+ {
+  "name": "merge: a check's id two had is one",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "id: uniq(String(c.id), ids), name:",
+  "replace": "id: String(c.id), name:",
+  "suite": "merge",
+  "expect": "board: every saved check comes over"
+ },
+ {
+  "name": "merge: a check named alike isn't told apart",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "name: named(String(c.name || ''), names, o.name) })",
+  "replace": "name: String(c.name || '') })",
+  "suite": "merge",
+  "expect": "board: ... and a check named like one that is there"
+ },
+ {
+  "name": "merge: a rule both had is kept twice",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "if (ruleKeys.has(k)) return; ruleKeys.add(k); rules.push(x); said.rules++;",
+  "replace": "ruleKeys.add(k); rules.push(x); said.rules++;",
+  "suite": "merge",
+  "expect": "board: the functions' own rules are one record"
+ },
+ {
+  "name": "merge: pins come with the group they had",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "const q = { k: p.k, sig: p.sig, g: gid };",
+  "replace": "const q = { k: p.k, sig: p.sig, g: p.g, link: p.link };",
+  "suite": "merge",
+  "expect": "board: pinned values come over under a group named for where they came from"
+ },
+ {
+  "name": "merge: what was dismissed is said twice",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "if (d && typeof d.k === 'string' && !dk.has(d.k)) {",
+  "replace": "if (d && typeof d.k === 'string') {",
+  "suite": "merge",
+  "expect": "board: what was dismissed in Problems stays dismissed"
+ },
+ {
+  "name": "merge: the others' places come too",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "  if (pins.length) L.pins = pins;",
+  "replace": "  (others || []).forEach((o) => Object.assign(L.nodes = L.nodes || {}, (o.layout || {}).nodes || {}));\n  if (pins.length) L.pins = pins;",
+  "suite": "merge",
+  "expect": "board: the layout that stays is as it was"
+ },
+ {
+  "name": "merge: an empty note counts as one lost",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": ".filter((n) => n && String(n.text || '').trim()).length",
+  "replace": ".length",
+  "suite": "merge",
+  "expect": "board: ... and what can't come is said"
+ },
+ {
+  "name": "merge: what was handed in is changed",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "const pins = Array.isArray(L.pins) ? L.pins.slice() : [],",
+  "replace": "const pins = Array.isArray(into.layout.pins) ? into.layout.pins : [],",
+  "suite": "merge",
+  "expect": "board: what was handed in isn't changed"
+ },
+ {
+  "name": "merge: an empty rules record is made",
+  "file": "custom_components/functions_board/frontend/lib/merge.js",
+  "find": "  if (rules.length) out.push(fnRulesRecord(rules, rulesAt || 0));",
+  "replace": "  out.push(fnRulesRecord(rules, rulesAt || 0));",
+  "suite": "merge",
+  "expect": "board: two with nothing kept make nothing"
+ },
+ {
+  "name": "sort: Merge is on with one ticked",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "disabled: all < 2 || g.busy, title: T('mgr_merge_t')",
+  "replace": "disabled: g.busy, title: T('mgr_merge_t')",
+  "suite": "board-import",
+  "expect": "0.39.0b4 with nothing a function yet there is one heading",
+  "only": "tick any rows"
+ },
+ {
+  "name": "sort: Import counts a function with nothing to add",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "n = [...g.sel].filter((i) => { const c = (g.cands || [])[i]; return c && !(c.fn && !c.missing.length); }).length;",
+  "replace": "n = all;",
+  "suite": "board-import",
+  "expect": "0.39.0b4 a function ticked with a group: Import counts only",
+  "only": "tick any rows"
+ },
+ {
+  "name": "sort: merged groups are imported at once",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "      if (kind === 'groups') { this._toast(P('mgr_merged_said', n)); return; }\n",
+  "replace": "",
+  "suite": "board-import",
+  "expect": "0.39.0b4 merged: one group with the pieces of both, not a function yet",
+  "only": "tick any rows"
+ },
+ {
+  "name": "sort: a group merged with a function waits to be added",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "      if (i >= 0) this._mgrImport([i]);\n    },\n    // which pieces carry a function's label",
+  "replace": "    },\n    // which pieces carry a function's label",
+  "suite": "board-import",
+  "expect": "0.39.0b4 merged with a function: the group's pieces join it at once",
+  "only": "tick any rows"
+ },
+ {
+  "name": "sort: a function with nothing to add can't be ticked",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "${g.sel.has(i) ? 'checked' : ''} ${g.busy ? 'disabled' : ''} title=\"${T('select_for_import_selected')}\"",
+  "replace": "${g.sel.has(i) ? 'checked' : ''} ${done || g.busy ? 'disabled' : ''} title=\"${T('select_for_import_selected')}\"",
+  "suite": "board-import",
+  "expect": "0.39.0b4 a function is under Your functions",
+  "only": "tick any rows"
+ },
+ {
+  "name": "sort: two functions are merged without asking",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "      if (kind === 'functions') { this._mgrMergeAsk(rows); return; }\n",
+  "replace": "",
+  "suite": "board-import",
+  "expect": "0.39.0b4 two functions ticked: nothing is merged yet",
+  "only": "tick any rows"
+ },
+ {
+  "name": "sort: a paused function is merged away",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "      if (paused.length) return T('mgm_no_paused', { names: paused.map((f) => f.name).join(', ') });\n",
+  "replace": "",
+  "suite": "board-import",
+  "expect": "0.39.0b4 a function that is paused can't be merged away",
+  "only": "tick any rows"
+ },
+ {
+  "name": "sort: the checks of the function merged away are lost",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "        this._setChecks(into, copy(merged.checks), true);\n        before.others.forEach((o) => { const id = rec.idOf(o.label); this._data.functions",
+  "replace": "        before.others.forEach((o) => { const id = rec.idOf(o.label); this._data.functions",
+  "suite": "board-import",
+  "expect": "0.39.0b4 ... its saved checks and its rule are the merged function's",
+  "only": "tick any rows"
+ },
+ {
+  "name": "sort: Undo of a merge leaves the board's data merged",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "onUndo: async () => { if (done) back(); await refresh(); }, onRedo:",
+  "replace": "onUndo: async () => { await refresh(); }, onRedo:",
+  "suite": "board-import",
+  "expect": "0.39.0b4 Undo: both functions again",
+  "only": "tick any rows"
+ },
+ {
+  "name": "sort: Redo of a merge finds its own Undo changed",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "ours: async () => had.get(f.label).map((h) => h.id) });",
+  "replace": "ours: async () => [] });",
+  "suite": "board-import",
+  "expect": "0.39.0b4 Redo: merged again",
+  "only": "tick any rows"
+ },
+ {
+  "name": "sort: the function merged away keeps its label",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "        for (const f of others) await rec.registry('label', 'delete', { label_id: f.label }, { strip: true, ours: async () => had.get(f.label).map((h) => h.id) });\n",
+  "replace": "",
+  "suite": "board-import",
+  "expect": "0.39.0b4 merged: the other's pieces have the label of the one that stays",
+  "only": "tick any rows"
  }
 ]

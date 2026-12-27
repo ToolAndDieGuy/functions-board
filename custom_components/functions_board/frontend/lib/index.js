@@ -67,6 +67,7 @@ export * from './evidence.js';
 export * from './palette.js';
 export * from './fnlog.js';
 export * from './fnmap.js';
+export * from './merge.js';
 export * from './labels.js';
 export * from './cause.js';
 export * from './impact.js';

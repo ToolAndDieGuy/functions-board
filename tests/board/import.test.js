@@ -47,16 +47,6 @@ test('0.11.0 the import offers to merge groups that may be one system, says why,
   await card(page, m).locator('[data-act="mgr-split"]').click();
   const apart = (await rows(page)).filter((c) => c.members.includes('automation.fb_bedtime_lights_out') || c.members.includes('automation.garage_left_open'));
   check('0.11.0 Separate: the two groups again', apart.length === 2 && apart.every((c) => c.parts === 1), apart);
-  // Merge into…: any other group
-  const b2 = await rowWith(page, 'automation.fb_bedtime_lights_out');
-  await card(page, b2).locator('[data-act="mgr-merge-menu"]').click();
-  const items = await page.locator('functions-board .menu [data-act="mgr-merge-to"]').allInnerTexts();
-  check('0.11.0 Merge into lists the other groups', items.some((t) => /Morning/.test(t)) && items.some((t) => /Garage/.test(t)) && !items.some((t) => /Bedtime/.test(t)), items);
-  await page.locator('functions-board .menu [data-act="mgr-merge-to"]', { hasText: 'Morning' }).click();
-  const bm = await rowWith(page, 'automation.fb_bedtime_lights_out');
-  check('0.11.0 Merge into: Bedtime and Morning are one group', bm.parts === 2 && bm.members.includes('automation.morning_lights_and_blinds'), bm);
-  if (bm.parts !== 2) return;
-  await card(page, bm).locator('[data-act="mgr-split"]').click();
   // merged with the garage again, renamed, ticked kept through it, imported as one function
   const b3 = await rowWith(page, 'automation.fb_bedtime_lights_out');
   await card(page, b3).locator('[data-act="mgr-expand"]').click();
@@ -128,6 +118,99 @@ test('0.11.0 the import reads Node-RED flows while the board does: a flow\'s scr
 
 // 0.21.0 Import on the shared dialog: its three views are tabs, the footer's one primary counts what it will import and
 // says why it's off, and the rows' own Import buttons aren't primaries
+// 0.39.0b4 Wiring says what belongs together by how it works; only a person knows that three unrelated things are one job.
+// Any rows can be ticked and merged: groups into one group, groups into a function, functions into one that stays.
+test('0.39.0 Sort into functions: tick any rows and merge them, and two headings by what a row is', async ({ browser, fake }) => {
+  const { page } = await session(browser, 'owner');
+  await openImport(page);
+  const heads = () => el(page, (b) => [...b._$.page.querySelectorAll('.mgr .mgh')].map((h) => [h.dataset.k, h.textContent.trim()]));
+  const foot = () => el(page, (b) => { const m = b._$.page.querySelector('.mgr [data-act="mgr-merge-sel"]'), i = b._$.page.querySelector('.mgr [data-act="mgr-import-sel"]'); return { merge: m.textContent.trim(), off: m.disabled, imp: i.textContent.trim(), impOff: i.disabled, why: (b._$.page.querySelector('.mgr .dft .dfwhy') || b._$.page.querySelector('.mgr .dft [class*="why"]') || { textContent: '' }).textContent.trim() }; });
+  const tick = (r) => card(page, r).locator('input[data-csel]').check();
+  const said = () => el(page, (b) => (b.shadowRoot.querySelector('.toast') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim());
+  const fnNamed = (n) => el(page, (b, x) => b._data.functions.find((l) => b._fnName(l) === x) || null, n);
+  const garage = await rowWith(page, 'automation.garage_left_open'), morning = await rowWith(page, 'automation.morning_lights_and_blinds');
+  const f0 = await foot();
+  check('0.39.0b4 with nothing a function yet there is one heading, New groups; Merge is off until two are ticked', JSON.stringify(await heads()) === JSON.stringify([['new', 'New groups']]) && f0.off && f0.merge === 'Merge' && !!garage && !!morning && !garage.fn, { h: await heads(), f0 });
+  // ---- groups only: one group, still to be imported
+  await tick(garage); await tick(morning);
+  const f1 = await foot();
+  check('0.39.0b4 two ticked: Merge says how many, beside Import', !f1.off && f1.merge === 'Merge 2' && f1.imp === 'Import 2 functions', f1);
+  await fbq(page, '.page [data-act="mgr-merge-sel"]').click();
+  const one = await rowWith(page, 'automation.garage_left_open');
+  check('0.39.0b4 merged: one group with the pieces of both, not a function yet, and it says how to go on', !!one && one.parts === 2 && one.members.includes('automation.morning_lights_and_blinds') && !one.fn && /The 2 are one group now\. Name it, then import it/.test(await said()) && (await el(page, (b) => b._data.functions.length)) === 0, { one, said: await said() });
+  check('0.39.0b4 ... what it was made from is listed, with Separate', /Made from/.test(await card(page, one).locator('.cmade').innerText()) && (await card(page, one).locator('[data-act="mgr-split"]').count()) === 1);
+  await card(page, one).locator('input.cname').fill('Routines');
+  await card(page, one).locator('[data-act="mgr-import-one"]').click();
+  await until(() => el(page, (b) => !b._mgr.busy && b._data.functions.some((l) => b._fnName(l) === 'Routines')), 15000);
+  await fake.idle(400);
+  const routines = await fnNamed('Routines');
+  // (the first import opens the function it made: back to the list)
+  const sort = async () => { await el(page, (b) => b._openManager('detect')); await until(() => el(page, (b) => (b._$.page.querySelector('.mgr .cand') && b._mgr.cands && !b._mgr.scanning) || null), 20000); };
+  await sort();
+  // ---- a function and a group: the group's pieces join it
+  const r1 = await rowWith(page, 'automation.garage_left_open'), furnace = (await rows(page)).find((c) => !c.fn && /furnace/i.test(c.name));
+  const done1 = await card(page, r1).evaluate((x) => ({ tick: !x.querySelector('input[data-csel]').disabled, says: (x.querySelector('.onb') || { textContent: '' }).textContent.trim() }));
+  check('0.39.0b4 a function is under Your functions, the rest under New groups; a function with nothing to add can be ticked too', JSON.stringify((await heads()).map((h) => h[1])) === JSON.stringify(['Your functions', 'New groups']) && r1.fn === routines && done1.tick && done1.says === 'Nothing to add' && !!furnace, { h: await heads(), done1, furnace });
+  if (!furnace) return;
+  const fid = furnace.members.find((id) => id.startsWith('automation.'));
+  await tick(r1); await tick(furnace);
+  const f2 = await foot();
+  check('0.39.0b4 a function ticked with a group: Import counts only what has something to import', f2.merge === 'Merge 2' && f2.imp === 'Import 1 function', f2);
+  await fbq(page, '.page [data-act="mgr-merge-sel"]').click();
+  await until(() => el(page, (b) => !b._mgr.busy || null), 15000);
+  await fake.idle(400);
+  check('0.39.0b4 merged with a function: the group\'s pieces join it at once, with an Undo', await hasLabel(page, fid, routines) && /Undo/.test(await said()) && (await el(page, (b) => b._data.functions.length)) === 1, { said: await said() });
+  await el(page, (b) => b._undo());
+  await until(async () => !(await hasLabel(page, fid, routines)) || null, 8000).catch(() => null);
+  check('0.39.0b4 ... and Undo takes them out again', !(await hasLabel(page, fid, routines)));
+  // ---- two functions: one stays
+  await sort();
+  await fbq(page, '.page [data-act="mgr-rescan"]').click();
+  await until(() => el(page, (b) => (b._mgr.cands && !b._mgr.scanning) || null), 15000);
+  const fu = (await rows(page)).find((c) => !c.fn && /furnace/i.test(c.name));
+  await card(page, fu).locator('[data-act="mgr-import-one"]').click();
+  await until(() => el(page, (b) => !b._mgr.busy && b._data.functions.length === 2), 15000);
+  await fake.idle(400);
+  const furn = await el(page, (b, r) => b._data.functions.find((l) => l !== r), routines), furnName = await el(page, (b, l) => b._fnName(l), furn);
+  await sort();
+  const CK = (id, name) => ({ id, name, at: 1, items: [fid], start: {}, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'ran', id: fid, n: 0 }] });
+  const RULE = { k: 'apart', id: 'light.bed_light', is: 'on', other: 'cover.garage_door', otherIs: 'open', secs: 5 };
+  await el(page, (b, [r, f, mine, theirs, rule]) => { b._setChecks(r, mine); b._setChecks(f, theirs); b._setFnRules(f, [rule]); b._save(); }, [routines, furn, [CK('c1', 'Weekday')], [CK('c1', 'Weekday'), CK('c2', 'Filter due')], RULE]);
+  const before = await el(page, (b, [r, f]) => ({ mine: JSON.stringify(b._checksAll(r)), theirs: JSON.stringify(b._checksAll(f)), fns: b._data.functions.slice() }), [routines, furn]);
+  const ra = await rowWith(page, 'automation.garage_left_open'), rb = await rowWith(page, fid);
+  await tick(ra); await tick(rb);
+  const mark = fake.calls.length;
+  await fbq(page, '.page [data-act="mgr-merge-sel"]').click();
+  const dlg = () => until(() => el(page, (b) => { const d = b._$.modal.querySelector('.mgmdlg'), go = d && d.querySelector('[data-act="mgr-merge-go"]'); return d && go && !/…/.test(go.textContent) && (!go.disabled || d.querySelector('.mgmwhy')) ? { title: d.querySelector('h3, h2').textContent.trim(), stay: [...d.querySelectorAll('[data-mstay]')].map((x) => [x.closest('label').querySelector('.fbrt').textContent, x.checked]), list: [...d.querySelectorAll('.mgmlist li')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), go: go.textContent.trim(), off: go.disabled, why: (d.querySelector('.mgmwhy') || { textContent: '' }).textContent.trim() } : null; }), 10000).catch(() => null);
+  const d1 = await dlg();
+  check('0.39.0b4 two functions ticked: nothing is merged yet, a dialog asks which one stays, the larger chosen', !!d1 && d1.title === 'Merge 2 functions into one' && JSON.stringify(d1.stay.slice().sort()) === JSON.stringify([[furnName, false], ['Routines', true]]) && d1.go === 'Merge into Routines' && !d1.off && (await el(page, (b) => b._data.functions.length)) === 2, d1);
+  check('0.39.0b4 ... and says what moves and what comes with it', !!d1 && d1.list.length === 1 && new RegExp('^' + furnName + ': \\d+ pieces move into Routines\\. With them: 2 saved checks, 1 rule\\.').test(d1.list[0]), d1 && d1.list);
+  // one that is paused can only be the one that stays
+  await el(page, (b, f) => { b._pauses = Object.assign({}, b._pauses, { [f]: { paused: true, holds: ['user'], held_by: [], waiting: [], pending: [], members: [] } }); b._mgrMergeDraw(); }, furn);
+  const d2 = await dlg();
+  check('0.39.0b4 a function that is paused can\'t be merged away: said, and it can still be the one that stays', !!d2 && d2.off && new RegExp(furnName + ' is paused\\. Resume it first').test(d2.why), d2);
+  await el(page, (b, f) => { const p = Object.assign({}, b._pauses); delete p[f]; b._pauses = p; b._mgrMergeDraw(); }, furn);
+  await fbq(page, '.modal [data-act="mgr-merge-go"]').click();
+  await until(() => el(page, (b) => (b._$.modal.hidden && b._data.functions.length === 1) || null), 15000).catch(() => null);
+  await fake.idle(400);
+  const after = await el(page, (b, r) => ({ fns: b._data.functions.slice(), checks: b._checksOf(r).map((c) => [c.id, c.name]), rules: b._fnRules(r).length }), routines);
+  const gone = await el(page, (b, f) => !b._labelMap.has(f), furn);
+  check('0.39.0b4 merged: the other\'s pieces have the label of the one that stays and not their own, and the other is no function and no label any more', JSON.stringify(after.fns) === JSON.stringify([routines]) && await hasLabel(page, fid, routines) && !(await hasLabel(page, fid, furn)) && gone, { after, gone });
+  check('0.39.0b4 ... its saved checks and its rule are the merged function\'s, a check named alike told apart', JSON.stringify(after.checks) === JSON.stringify([['c1', 'Weekday'], ['c1-2', `Weekday (${furnName})`], ['c2', 'Filter due']]) && after.rules === 1, after);
+  check('0.39.0b4 ... and it says so, with one Undo', new RegExp('Merged into Routines: \\d+ pieces moved').test(await said()) && /Undo/.test(await said()), await said());
+  await el(page, (b) => b._undo());
+  await until(() => el(page, (b) => (b._data.functions.length === 2 ? true : null)), 15000).catch(() => null);
+  await fake.idle(400);
+  const back = await el(page, (b, r) => { const f = b._data.functions.find((l) => l !== r); return { f, name: f && b._fnName(f), mine: JSON.stringify(b._checksAll(r)), theirs: f ? JSON.stringify(b._checksAll(f)) : null, order: b._data.functions.map((l) => b._fnName(l)) }; }, routines);
+  check('0.39.0b4 Undo: both functions again, each with its own pieces, checks and rule, in the order they were', back.name === furnName && !!back.f && await hasLabel(page, fid, back.f) && !(await hasLabel(page, fid, routines)) && back.mine === before.mine && back.theirs === before.theirs && back.order.join() === before.fns.map((l) => (l === routines ? 'Routines' : furnName)).join(), { back, before });
+  await el(page, (b) => b._redo());
+  await until(() => el(page, (b) => (b._data.functions.length === 1 ? true : null)), 15000).catch(() => null);
+  await fake.idle(400);
+  const redone = await el(page, (b, r) => ({ fns: b._data.functions.map((l) => b._fnName(l)), checks: b._checksOf(r).length, said: (b.shadowRoot.querySelector('.toast') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), redo: b._redoStack.length, undo: b._undoStack.length }), routines);
+  check('0.39.0b4 Redo: merged again', redone.fns.length === 1 && await hasLabel(page, fid, routines) && redone.checks === 3, redone);
+  done();
+});
+
 test('0.21.0 Import: tabs, one primary that counts and says why it is off', async ({ browser }) => {
   const { ctx, page } = await session(browser);
   await fbq(page, '.empty.wel [data-act="import"]').click();
@@ -139,7 +222,7 @@ test('0.21.0 Import: tabs, one primary that counts and says why it is off', asyn
   });
   const a = await look();
   check('0.21.0 Import: Detected functions, Labels and Pick items are tabs, the first chosen', a.tabs.join('|') === 'Detected functions*|Labels|Pick items', a);
-  check('0.21.0 Import: nothing ticked, its one primary is off and says why', a.prim === 1 && a.off && /Tick the functions/.test(a.why), a);
+  check('0.21.0 Import: nothing ticked, its one primary is off and says why', a.prim === 1 && a.off && /Tick what to import, or two or more to merge/.test(a.why), a);
   await fbq(page, '.page input[data-csel]').first().check();
   const b = await look();
   check('0.21.0 Import: one ticked, the primary says how many', b.prim === 1 && !b.off && b.text === 'Import 1 function' && b.why === '', b);
