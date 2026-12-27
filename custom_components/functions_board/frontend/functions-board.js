@@ -45,6 +45,7 @@ import { blueprintsPart } from './ui/blueprints.js';
 import { tunePart } from './ui/tune.js';
 import { comparePart } from './ui/compare.js';
 import { conflictPart } from './ui/conflict.js';
+import { varyPart } from './ui/vary.js';
 import { mapPart } from './ui/map.js';
 import { palettePart } from './ui/palette.js';
 import { earlyPart } from './ui/early.js';
@@ -99,6 +100,7 @@ if (loaded && !loaded.__fbLoader) {
     ['tune', tunePart],
     ['compare', comparePart],
     ['conflict', conflictPart],
+    ['vary', varyPart],
     ['map', mapPart],
     ['palette', palettePart],
     ['early', earlyPart],

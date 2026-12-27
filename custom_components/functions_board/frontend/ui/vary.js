@@ -1,0 +1,136 @@
+import { btn, canon, checkVariations, cleanCheck, cmpPut, cmpRun, cmpWorst, CMP_ORDER, dialog, dialogFoot, errText, esc, fold, P, row, isRule, sbxWaitsIn, shrinkCheck, shrinkVariation, T, uid, unhtml } from '../lib/index.js';
+
+// how many more runs shortening may take, over every variation that breaks
+const SHRINK_RUNS = 60;
+
+export const varyPart = {
+    /* ======================================================================================================
+       part: vary: variations of a saved check (0.39.0b4). A check shows what a function does in one scenario; this tries the
+       same scenario with one thing changed each time (lib/sandbox/vary.js: something it starts from, a value a step sets, how
+       long a wait is, a step left out) and says which of them come out differently, by the check's own expectations and the
+       function's rules. Each is the same run and the same rows as a comparison (lib/sandbox/compare.js, _cmpRowHtml), with
+       "as it is" and "with this change" as the two sides. One that breaks is shortened to the steps the break needs; one can
+       be shown in the sandbox or kept as a check of its own. The check it starts from is never changed, and nothing is sent
+       to the home. Owns _vary (PARTS):
+         _vary  { label, id, name, sig: what it was worked out for, phase: run | done | err, i, n, list: [{ key, what, check, one,
+                  outcome, short }], left, short: the check itself shortened when it fails as it is, kept: Set of keys, err }
+       ====================================================================================================== */
+    plug() {
+      return {
+        state: () => { this._vary = null; },
+        actions: {
+          'chk-vary': (el) => { this._ha.soft(this._varyOpen(el.dataset.id), 'the variations of a saved check', null); },
+          'vary-show': (el) => { this._ha.quiet(this._varyShow(el.dataset.k), 'the sandbox says what it couldn\'t do', null); },
+          'vary-keep': (el) => { this._varyKeep(el.dataset.k); },
+        },
+      };
+    },
+    _varyOn() { const m = this._$.modal; return !!this._vary && !m.hidden && !!m.querySelector('.varydlg'); },
+    async _varyOpen(id) {
+      const label = this._data.ui.current, c0 = this._checksOf(label).find((x) => x.id === id);
+      if (!c0 || this._ver) return;
+      const held = this._checkHeld(label, c0), sig = canon([label, held, this._cfgGen || 0]);
+      // (asked again for what it was worked out for already, as after a look in the sandbox: it is there)
+      const had = this._vary && this._vary.sig === sig && this._vary.phase === 'done' ? this._vary : null;
+      const v = this._vary = had || { label, id, name: c0.name, sig, phase: 'run', i: 0, n: 0, list: [], left: 0, short: null, kept: new Set(), err: '', own: c0, held };
+      this._varyDraw(true);
+      if (had) return;
+      const mine = () => this._vary === v && this._varyOn();
+      try {
+        const run = await this._checksWith(label, [held]), items = run.items[0], o = await run.of(items);
+        const go = (c) => cmpRun(c, o, { items }), sides = [T('vary_as_is'), T('vary_changed')];
+        const base = await go(held);
+        if (!mine()) return;
+        v.base = base;
+        const made = checkVariations(held, base.eng ? base.eng.inputs() : null, sbxWaitsIn(items.map((x) => x.cfg)));
+        v.n = made.list.length; v.left = made.left;
+        let drawn = Date.now(), budget = SHRINK_RUNS;
+        // (the check fails as it is: the steps that failure needs)
+        // (a rule broken at some moment: what is expected at the end has no such moment, and less of the scenario says less of it)
+        const firstBad = (r) => r.res.findIndex((x, i) => isRule(held.expect[i]) && x.ok === false && x.at != null && !(x.unsure && x.unsure.length));
+        if (!base.blind && firstBad(base) >= 0) { const s = await shrinkCheck(held, firstBad(base), go, 20); budget -= s.runs; if (s.cut) v.short = s; if (!mine()) return; }
+        for (const x of made.list) {
+          const r = await go(x.check);
+          if (!mine()) return;
+          const one = Object.assign(cmpPut(held, base, r), { sides });
+          const item = Object.assign({}, x, { one, outcome: one.outcome || 'same', short: null });
+          // (what breaks is shortened to the steps the break needs, while there are runs left for it)
+          const bad = one.rows.find((q) => q.outcome === 'broken');
+          if (bad && budget > 1 && held.steps.length > 1) { const s = await shrinkVariation(held, x, bad.i, go, Math.min(budget, 20)); budget -= s.runs; if (s.cut) item.short = s; if (!mine()) return; }
+          v.list.push(item);
+          v.i++;
+          if (Date.now() - drawn > 150) { this._varyDraw(); await this._clock.sleep(0); drawn = Date.now(); }
+        }
+        v.phase = 'done';
+      } catch (e) { if (!mine()) return; v.phase = 'err'; v.err = errText(e); }
+      this._varyDraw();
+    },
+    // what was changed, in words
+    _varyWhat(w) {
+      const nm = (id) => `<b title="${esc(id)}">${esc(this._boxName(id))}</b>`, st = (id, s) => esc(String(this._fmtState(id, s)).toLowerCase());
+      if (w.kind === 'start') return T('vary_w_start', { name: nm(w.id), to: st(w.id, w.to), from: st(w.id, w.from) });
+      if (w.kind === 'set') return T('vary_w_set', { n: w.i + 1, name: nm(w.id), to: st(w.id, w.to), from: st(w.id, w.from) });
+      // (a wait of under ten seconds to its tenth: half of one second isn't one second)
+      const dur = (ms) => (ms < 10000 && ms % 1000 ? `${Math.round(ms / 100) / 10} s` : this._cmpFor(ms, true));
+      if (w.kind === 'wait') return T('vary_w_wait', { n: w.i + 1, to: esc(dur(w.to)), from: esc(dur(w.from)) });
+      return T('vary_w_drop', { n: w.i + 1, step: this._chkStepText(w.step) });
+    },
+    _varySteps(c) { return `<span class="cksteps1">${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}</span>`; },
+    _varyDraw(first) {
+      const v = this._vary, m = this._$.modal;
+      if (!v) return;
+      if (first) {
+        m.hidden = false;
+        m.innerHTML = dialog({ help: 'testing#variations', cls: 'varydlg', wide: true, icon: 'mdi:vector-difference', title: T('vary_title', { name: esc(v.name) }), lead: T('vary_lead'),
+          body: '<div class="varybody cmp"></div>', foot: dialogFoot({ cancel: 'close' }) });
+      }
+      const box = m.querySelector('.varybody');
+      if (box) this._put(box, this._varyHtml(v));
+    },
+    _varyHtml(v) {
+      if (v.phase === 'err') return `<p role="status" class="varysay" data-phase="err">${esc(T('vary_err', { e: v.err }))}</p>`;
+      if (v.phase === 'run') return `<p role="status" class="varysay" data-phase="run">${esc(v.n ? T('vary_run_n', { i: v.i, n: v.n }) : T('vary_run'))}</p><progress ${v.n ? `max="${v.n}" value="${v.i}"` : ''} aria-label="${esc(T('vary_run'))}"></progress>`;
+      const acts = (key, kept) => [btn({ kind: 'text', act: 'vary-show', icon: 'mdi:play-outline', text: T('sbx_ex_show'), data: { k: key } }),
+        kept ? btn({ kind: 'text', icon: 'mdi:check', text: T('sbx_ex_kept'), disabled: true }) : btn({ kind: 'text', act: 'vary-keep', icon: 'mdi:clipboard-check-outline', text: T('sbx_ex_keep'), data: { k: key } })];
+      const enough = (s, of) => `<span class="varyshort">${esc(P('vary_enough', s.check.steps.length, { of }))} ${this._varySteps(s.check)}</span>`;
+      const told = v.list.filter((x) => x.outcome !== 'same' && x.outcome !== 'idle').sort((a, b) => CMP_ORDER.indexOf(a.outcome) - CMP_ORDER.indexOf(b.outcome)), calm = v.list.filter((x) => !told.includes(x));
+      const nOf = (o) => v.list.filter((x) => x.outcome === o).length;
+      const parts = [calm.length ? P('vary_n_same', calm.length) : '', nOf('broken') ? P('vary_n_broken', nOf('broken')) : '', nOf('fixed') ? P('vary_n_fixed', nOf('fixed')) : '', nOf('cant') ? P('vary_n_cant', nOf('cant')) : '', nOf('already') ? P('vary_n_already', nOf('already')) : ''].filter(Boolean);
+      const worst = cmpWorst(v.list.map((x) => x.outcome));
+      const say = !v.list.length ? T('vary_none') : `${P('vary_tried', v.list.length)} ${parts.join(', ')}.${v.left ? ' ' + P('vary_left', v.left) : ''}`;
+      // the check itself, when it fails as it is: the steps the failure needs
+      const own = v.base && !v.base.ok && !v.base.unsure ? `<section class="fbsec varyown" data-key="own"><h4>${T('vary_own_h')}</h4>${v.short ? row({ key: 'vary-short', cls: 'varyr', title: enough(v.short, v.held.steps.length), actions: acts('short', v.kept.has('short')) }) : ''}<p class="muted">${T('vary_own_l')}</p></section>` : '';
+      const rows = told.map((x) => row({ key: 'vary-' + x.key, cls: `varyr varyr-${x.outcome}`, title: `${this._cmpOutTag(x.outcome)} <span class="varyw">${this._varyWhat(x.what)}</span>`,
+        sub: `<div class="cmprows">${x.one.rows.filter((r) => r.outcome !== 'same' && r.outcome !== 'idle').map((r) => this._cmpRowHtml(x.one, r)).join('')}</div>${x.short ? enough(x.short, x.check.steps.length) : ''}`, actions: acts(x.key, v.kept.has(x.key)) })).join('');
+      const same = calm.length ? fold({ key: 'vary-same', title: esc(P('vary_same_h', calm.length)), body: `<ul class="varysame">${calm.map((x) => `<li>${this._varyWhat(x.what)}</li>`).join('')}</ul>` }) : '';
+      return `<p role="status" class="varysay" data-phase="done" data-out="${esc(worst || '')}">${esc(say)}</p>${own}${told.length ? `<section class="fbsec varydiff" data-key="diff"><h4>${T('vary_diff_h')}</h4>${rows}</section>` : ''}${same}`;
+    },
+    // the scenario a key stands for: a variation (shortened where it was), or the check itself shortened
+    _varyCheck(key) {
+      const v = this._vary;
+      if (!v) return null;
+      if (key === 'short') return v.short ? { check: v.short.check, name: T('vary_name_short', { name: v.name }) } : null;
+      const x = v.list.find((y) => y.key === key);
+      return x ? { check: (x.short || x).check, name: `${v.name}: ${unhtml(this._varyWhat(x.what))}` } : null;
+    },
+    // played in the sandbox, step by step (the dialog is asked for again from the check's menu: what it found is kept)
+    async _varyShow(key) {
+      const s = this._varyCheck(key);
+      if (!s) return;
+      this._closeModal();
+      await this._checkPlay(Object.assign({}, s.check, { name: s.name }), 0);
+    },
+    // kept as a check of its own, with what the check it came from expects (the function's rules are held to every check anyway)
+    _varyKeep(key) {
+      const v = this._vary, s = this._varyCheck(key);
+      if (!v || !s || this._ver) return;
+      const c = cleanCheck(Object.assign({}, s.check, { id: uid(), name: s.name.slice(0, 160), expect: v.own.expect }));
+      if (!c || c.cut) { this._toast(T('chk_cant')); return; }
+      this._setChecks(v.label, this._checksOf(v.label).concat([c]));
+      this._save();
+      v.kept.add(key);
+      this._toast(P('sbx_ex_kept_n', 1));
+      this._varyDraw();
+      this._ha.soft(this._runChecks(v.label, [c.id], true), 'the check just kept, run', null);
+    },
+};

@@ -46,6 +46,38 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     check('stored: ... what is made here is cleaned of it instead: a draft may carry what its kind has no use for', !here.cut && JSON.stringify(here.steps) === JSON.stringify(mine.steps) && JSON.stringify(here.expect) === JSON.stringify(mine.expect), here.cut);
   }
 
+  // ---- (0.39.0b4) variations of a check: one thing changed each time, and a break shortened to what it needs
+  {
+    const AUTO = 'automation.x', vals = (id, ...v) => ({ id, attr: null, vals: v.map((x) => ({ v: x })) });
+    const ins = { ents: [vals(MOTION, 'on', 'off'), vals(AWAY, 'on', 'off'), vals(AUTO, 'on', 'off'), { id: PUMP, attr: 'mode', vals: [{ v: 'eco' }] }] };
+    const c = { id: 'v', name: 'v', at: T0, items: [AUTO], answers: [], start: { [MOTION]: S('off'), [AWAY]: S('off'), [AUTO]: S('on') }, steps: [set(MOTION, 'on'), wait(20000), set(AWAY, 'on')], expect: [{ k: 'state', id: PUMP, state: 'on' }] };
+    const got = L.checkVariations(c, ins, [30000, 500, 400000]), says = got.list.map((x) => { const w = x.what; return w.kind === 'start' ? `start ${w.id}=${w.to}` : w.kind === 'set' ? `set${w.i} ${w.to}` : w.kind === 'wait' ? `wait${w.i} ${w.to}` : `drop${w.i}`; });
+    check('vary: what it starts from the other way, never what an automation is, and never the value it has', says.filter((x) => /^start/.test(x)).join() === `start ${MOTION}=on,start ${AWAY}=on`, says);
+    check('vary: each value a step sets, another way, with that step alone changed', says.filter((x) => /^set/.test(x)).join() === 'set0 off,set2 off' && got.list.find((x) => x.what.kind === 'set' && x.what.i === 2).check.steps.map((q) => q.state || q.ms).join() === 'on,20000,off', says);
+    check('vary: each wait a second to either side of a time the configs name near it, then half and twice', says.filter((x) => /^wait/.test(x)).join() === 'wait1 29000,wait1 31000,wait1 10000,wait1 40000', says);
+    check('vary: each step left out once, and the check it came from is as it was', says.filter((x) => /^drop/.test(x)).join() === 'drop0,drop1,drop2' && got.list.find((x) => x.what.kind === 'drop' && x.what.i === 1).check.steps.length === 2 && c.steps.length === 3 && c.start[AWAY].state === 'off' && got.left === 0, says);
+    const few = L.checkVariations(c, ins, [30000], 4);
+    check('vary: no more than it may try, and how many more there were is said', few.list.length === 4 && few.left === got.list.length - 4 && new Set(got.list.map((x) => x.key)).size === got.list.length, [few.list.length, few.left]);
+    // a real one: the pump comes on 30 s after high water, unless away is on
+    const pump3 = [auto('slow', { triggers: [on(WATER, 'on')], conditions: [{ condition: 'state', entity_id: AWAY, state: 'off' }], actions: [{ delay: 30 }, { action: 'switch.turn_on', target: { entity_id: PUMP } }] })];
+    const st3 = { [WATER]: S('off'), [PUMP]: S('off'), [AWAY]: S('off'), [MOTION]: S('off') }, o3 = opts(Object.assign(autoOn(pump3), st3), pump3), go = (x) => L.runCheck(x, o3);
+    const c3 = L.cleanCheck({ id: 'p', name: 'p', at: T0, items: ['automation.slow'], answers: [], start: st3, steps: [set(MOTION, 'on'), wait(1000), set(WATER, 'on'), wait(31000), set(MOTION, 'off')], expect: [{ k: 'state', id: PUMP, state: 'on' }] });
+    const base3 = await go(c3), v3 = L.checkVariations(c3, base3.eng.inputs(), L.sbxWaitsIn(pump3.map((x) => x.cfg)));
+    const away = v3.list.find((x) => x.what.kind === 'start' && x.what.id === AWAY), ra = away && await go(away.check);
+    check('vary: from a run\'s own sandbox: what its conditions ask about is something it starts from, and that way round breaks it', base3.ok && !!away && away.what.to === 'on' && ra.res[0].ok === false, v3.list.map((x) => x.what));
+    const sh = await L.shrinkVariation(c3, away, 0, go);
+    check('shrink: a variation that breaks is shortened to the steps that still tell the two apart', sh.cut === 3 && sh.check.steps.map((q) => q.op + (q.id || q.ms)).join() === `set${WATER},advance31000` && sh.check.start[AWAY].state === 'on' && sh.runs <= 30, sh);
+    const dropW = v3.list.find((x) => x.what.kind === 'drop' && x.what.i === 2), shd = await L.shrinkVariation(c3, dropW, 0, go);
+    check('shrink: ... with the step the variation is about left in the check it is held up to, so leaving it out is still the change', shd.check.steps.every((q) => q.id !== WATER) && shd.check.steps.length === 1 && shd.cut === 3, shd);
+    const few2 = await L.shrinkVariation(c3, away, 0, go, 3);
+    check('shrink: ... no more runs than it may take', few2.runs <= 3 && few2.cut <= 1, few2);
+    // a check that breaks a rule as it is: what is left must still break it
+    const rule3 = L.cleanCheck(Object.assign({}, c3, { expect: [{ k: 'atmost', id: PUMP, is: 'on', secs: 0 }] })), rr = await go(rule3), shr = await L.shrinkCheck(rule3, 0, go);
+    check('shrink: a check that breaks a rule as it is, shortened to the steps that still break it', rr.res[0].ok === false && shr.cut === 3 && shr.check.steps.length === 2, [rr.res, shr]);
+    const end3 = L.cleanCheck(Object.assign({}, c3, { expect: [{ k: 'state', id: PUMP, state: 'off' }] })), she = await L.shrinkCheck(end3, 0, go);
+    check('shrink: ... what is only expected at the end has no moment it broke at: nothing is left out for it', she.cut === 0, she);
+  }
+
   // ---- not for too long
   const most = { k: 'atmost', id: PUMP, is: 'on', secs: 10 };
   check('at most: exactly its time is allowed, a moment more isn\'t, from when it began; short times aren\'t added up', run(most, { [PUMP]: lane([0, 'off'], [5, 'on'], [15, 'off'], [16, 'on'], [20, 'off']) }).ok && run(most, { [PUMP]: lane([0, 'off'], [5, 'on'], [15.001, 'off']) }).at === 5000);

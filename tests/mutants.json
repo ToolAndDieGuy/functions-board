@@ -21752,5 +21752,157 @@
   "suite": "board-compare",
   "expect": "0.39.0b4 a version's Compare offers to try today's saved checks",
   "only": "saved checks tried on a version"
+ },
+ {
+  "name": "vary: what an automation is counts as something it starts from",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "    if (isLogic(id)) return;\n",
+  "replace": "",
+  "suite": "rules",
+  "expect": "vary: what it starts from the other way"
+ },
+ {
+  "name": "vary: the value it has is tried again",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": ".filter((v) => String(v) !== String(now)).slice(0, 3)",
+  "replace": ".slice(0, 3)",
+  "suite": "rules",
+  "expect": "vary: what it starts from the other way"
+ },
+ {
+  "name": "vary: no wait near a time the configs name",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "[...new Set([...near, Math.round(s.ms / 2), s.ms * 2])]",
+  "replace": "[...new Set([Math.round(s.ms / 2), s.ms * 2])]",
+  "suite": "rules",
+  "expect": "vary: each wait a second to either side"
+ },
+ {
+  "name": "vary: no step is left out",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "if (steps.length > 1) steps.forEach((s, i) => put({ kind: 'drop'",
+  "replace": "if (false) steps.forEach((s, i) => put({ kind: 'drop'",
+  "suite": "rules",
+  "expect": "vary: each step left out once"
+ },
+ {
+  "name": "vary: more than it may try",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "list: out.slice(0, max)",
+  "replace": "list: out",
+  "suite": "rules",
+  "expect": "vary: no more than it may try"
+ },
+ {
+  "name": "vary: a step changed changes the others too",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "x.steps.map((s) => (s === target ? to : s))",
+  "replace": "x.steps.map(() => to)",
+  "suite": "rules",
+  "expect": "vary: each value a step sets"
+ },
+ {
+  "name": "shrink: still breaking is enough for a variation",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "if (holds(await run(less), i) && broken(await run(changed), i)) steps = less.steps;",
+  "replace": "if (broken(await run(changed), i)) steps = less.steps;",
+  "suite": "rules",
+  "expect": "shrink: a variation that breaks is shortened to the steps that still tell"
+ },
+ {
+  "name": "shrink: more runs than it may take",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "runs + 2 <= tries",
+  "replace": "runs + 2 <= tries + 100",
+  "suite": "rules",
+  "expect": "shrink: ... no more runs than it may take"
+ },
+ {
+  "name": "shrink: what is expected at the end counts as a rule broken",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "if (broken(r, i) && r.res[i].at != null) steps = less;",
+  "replace": "if (broken(r, i)) steps = less;",
+  "suite": "rules",
+  "expect": "shrink: ... what is only expected at the end"
+ },
+ {
+  "name": "shrink: a check that breaks a rule keeps every step",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "    const r = await run(Object.assign({}, c, { steps: less }));\n",
+  "replace": "    const r = null;\n",
+  "suite": "rules",
+  "expect": "shrink: a check that breaks a rule as it is"
+ },
+ {
+  "name": "vary, board: not in a check's menu",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "          { act: 'chk-vary', icon: 'mdi:vector-difference', text: T('chk_vary'), data: { id: c.id } },\n",
+  "replace": "",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 a saved check's menu has Try variations",
+  "only": "Variations of a saved check"
+ },
+ {
+  "name": "vary, board: what breaks isn't shortened",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "if (bad && budget > 1 && held.steps.length > 1)",
+  "replace": "if (false)",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 ... shortened to the steps that still tell the two apart",
+  "only": "Variations of a saved check"
+ },
+ {
+  "name": "vary, board: keeping one takes the place of the others",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "this._checksOf(v.label).concat([c])",
+  "replace": "[c]",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 Keep as a check saves the variation",
+  "only": "Variations of a saved check"
+ },
+ {
+  "name": "vary, board: the two sides aren't named",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "const one = Object.assign(cmpPut(held, base, r), { sides });",
+  "replace": "const one = cmpPut(held, base, r);",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 one that breaks says what was changed",
+  "only": "Variations of a saved check"
+ },
+ {
+  "name": "vary, board: tried again each time it is asked for",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "const had = this._vary && this._vary.sig === sig && this._vary.phase === 'done' ? this._vary : null;",
+  "replace": "const had = null;",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 ... and back from there, what was found is still there",
+  "only": "Variations of a saved check"
+ },
+ {
+  "name": "vary, board: a kept one's name doesn't say what was changed",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "name: `${v.name}: ${unhtml(this._varyWhat(x.what))}`",
+  "replace": "name: v.name",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 Keep as a check saves the variation",
+  "only": "Variations of a saved check"
+ },
+ {
+  "name": "vary, board: Show plays the check as it is",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "return x ? { check: (x.short || x).check,",
+  "replace": "return x ? { check: v.held,",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 Show plays the variation in the sandbox",
+  "only": "Variations of a saved check"
+ },
+ {
+  "name": "vary, board: half a second is said as one",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "(ms < 10000 && ms % 1000 ? `${Math.round(ms / 100) / 10} s` : this._cmpFor(ms, true))",
+  "replace": "this._cmpFor(ms, true)",
+  "suite": "board-rules",
+  "expect": "0.39.0b4 ... a step left out that it needs breaks it too",
+  "only": "Variations of a saved check"
  }
 ]

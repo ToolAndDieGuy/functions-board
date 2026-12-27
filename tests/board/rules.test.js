@@ -154,6 +154,41 @@ test('0.39.0 A check that ends with a run not over: not told what the run comes 
   done();
 });
 
+// 0.39.0b4 the same check with one thing changed each time: which changes make it come out differently, shown and kept
+test('0.39.0 Variations of a saved check: what makes it come out differently, shortened, shown and kept', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake);
+  const base = { id: 'base', name: 'Motion, light on', at: T0, items: [EV, NI], answers: [], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') },
+    steps: [{ op: 'advance', ms: 1000 }, { op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 5000 }], expect: [{ k: 'state', id: LAMP, state: 'on' }] };
+  await el(page, (b, [l, cs]) => { b._setChecks(l, cs); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [base]]);
+  await fbq(page, '.drawer .ckr').first().waitFor();
+  const menu = await el(page, (b) => (b._chkMore.get('base') || []).map((x) => x.act || ''));
+  check('0.39.0b4 a saved check\'s menu has Try variations', menu.includes('chk-vary'), menu);
+  const mark = fake.calls.length;
+  await el(page, (b) => { b._varyOpen('base'); });
+  const done1 = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.varysay'); return x && x.dataset.phase !== 'run' ? { phase: x.dataset.phase, out: x.dataset.out, say: x.textContent.replace(/\s+/g, ' ').trim() } : null; }), 20000).catch(() => null);
+  const rows = await el(page, (b) => [...b._$.modal.querySelectorAll('.varyr')].map((r) => ({ tag: (r.querySelector('.fbtag') || { textContent: '' }).textContent.trim(), what: (r.querySelector('.varyw') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), sub: (r.querySelector('.cmprows') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), short: (r.querySelector('.varyshort') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act).join() })));
+  const same = await el(page, (b) => [...b._$.modal.querySelectorAll('.varysame li')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+  const awayRow = rows.find((r) => /^Away starts on instead of off$/.test(r.what)), dropRow = rows.find((r) => /^Without step 2/.test(r.what));
+  check('0.39.0b4 it says how many it tried and what came of them, the worst first', !!done1 && done1.phase === 'done' && done1.out === 'broken' && /^Tried \d+ variations, each with one thing changed: \d+ come out the same, \d+ break something\.$/.test(done1.say), done1);
+  check('0.39.0b4 one that breaks says what was changed and what came out differently, on both sides', !!awayRow && awayRow.tag === 'Newly broken' && /Bed Light ends on\s*As it is: holds With this change: ends off/.test(awayRow.sub) && awayRow.acts === 'vary-show,vary-keep', rows);
+  check('0.39.0b4 ... a step left out that it needs breaks it too, and one that changes nothing is among those that come out the same', !!dropRow && dropRow.tag === 'Newly broken' && /^1 step of 2 is enough for it: Clock \+/.test(dropRow.short) && same.some((t) => /^Step 1 waits 0\.5 s instead of 1 s$/.test(t)) && same.some((t) => /^Step 3 waits 10 s instead of 5 s$/.test(t)), { dropRow, same: same.slice(0, 8) });
+  check('0.39.0b4 ... shortened to the steps that still tell the two apart, the first wait gone', !!awayRow && /^2 steps of 3 are enough for it: Set Hall motion to on → Clock \+0:05$/.test(awayRow.short), awayRow);
+  check('0.39.0b4 ... and trying them wrote nothing', fake.calls.slice(mark).map((c) => c.type || '').filter((t) => /set_|call_service|config\/automation/.test(t)).length === 0);
+  // kept as a check of its own: the shortened scenario, this check's expectation, a name that says what was changed
+  const key = await el(page, (b) => b._vary.list.find((x) => x.what.kind === 'start' && /away/.test(x.what.id)).key);
+  await el(page, (b, k) => b._varyKeep(k), key);
+  const kept = await until(() => el(page, (b, l) => { const c = b._checksOf(l).find((x) => x.id !== 'base'); return c ? { name: c.name, steps: c.steps.length, away: c.start['input_boolean.fb_away'].state, expect: c.expect, n: b._checksOf(l).length, src: b._checksOf(l).find((x) => x.id === 'base').steps.length, btn: [...b._$.modal.querySelectorAll('.varyr')].some((r) => /Kept/.test(r.textContent)) } : null; }, lid), 5000).catch(() => null);
+  check('0.39.0b4 Keep as a check saves the variation as a check of its own, and the one it came from is as it was', !!kept && kept.name === 'Motion, light on: Away starts on instead of off' && kept.steps === 2 && kept.away === 'on' && kept.expect.length === 1 && kept.expect[0].state === 'on' && kept.n === 2 && kept.src === 3 && kept.btn, kept);
+  // Show plays it in the sandbox; asked for again, what it found is there without being tried again
+  await el(page, (b, k) => b._varyShow(k), key);
+  const shown = await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng && b._$.modal.hidden && b._sbx.eng.log.some((e) => e.kind === 'state' && e.key === k) ? b._sbx.eng.get('input_boolean.fb_away').state : null), LAMP), 10000).catch(() => null);
+  check('0.39.0b4 Show plays the variation in the sandbox, from what it starts from', shown === 'on', shown);
+  await el(page, (b) => { b._closeDrawer(); b._openChecks(); b._varyOpen('base'); });
+  const again = await el(page, (b) => { const x = b._$.modal.querySelector('.varysay'); return x ? x.dataset.phase : null; });
+  check('0.39.0b4 ... and back from there, what was found is still there', again === 'done', again);
+  done();
+});
+
 // 0.39.0b3 another editor (a second tab, another person) saves while a dialog is open here: the dialog saves over what it
 // opened on, never over what was saved since. What was written stays, and both ways out are offered
 test('0.39.0 A check or the rules changed elsewhere while their dialog is open: not saved over, the draft kept', async ({ browser, fake }) => {

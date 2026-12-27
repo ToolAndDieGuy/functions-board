@@ -603,8 +603,9 @@ export const problemsPart = {
     // a check played in the sandbox, step by step on the board: its states, its clock, its steps, its answers
     // a check's steps played in the sandbox, one after the other. pause: with a moment between them, to be watched.
     // → the check, or null when the sandbox was left before the end
+    // (id: a saved check's, or a check itself that isn't saved: a variation of one)
     async _checkPlay(id, pause) {
-      const label = this._data.ui.current, c = this._checksOf(label).find((x) => x.id === id);
+      const label = this._data.ui.current, c = id && typeof id === 'object' ? id : this._checksOf(label).find((x) => x.id === id);
       if (!c || !this._model) return null;
       if (this._sbxOn()) this._closeDrawer();
       await this._openSandbox({ check: c });

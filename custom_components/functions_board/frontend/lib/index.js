@@ -53,6 +53,7 @@ export * from './sandbox/explore.js';
 export * from './sandbox/reach.js';
 export * from './sandbox/shake.js';
 export * from './sandbox/suggest.js';
+export * from './sandbox/vary.js';
 export * from './sandbox/engine.js';
 export * from './clean.js';
 export * from './kit.js';

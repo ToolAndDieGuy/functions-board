@@ -9,6 +9,11 @@
   function your change reaches, with how, and tries their saved checks too when you ask. A check of another function that
   is newly broken is said right under the answer. A function whose checks don't run what you changed is said to be **not
   covered** rather than called a pass, and one with no saved checks is counted as that.
+- **Variations of a saved check.** A check shows what a function does in one scenario. **Try variations** (a check's ⋮
+  menu) tries the same scenario with one thing changed each time: something it starts from, a value a step sets, how long
+  a wait is, a step left out. It says which of them come out differently by the check's own expectations and the
+  function's rules, shortens one that breaks to the steps the break needs, and lets you play it in the sandbox or keep it
+  as a check of its own. The check you started from is never changed.
 - **Today's saved checks, tried on a saved version.** A version's **Compare** says what differs in its configs; it can now
   also run today's checks on the version and on now (or on another version), and say what has broken or mended between
   the two, before you make it active.

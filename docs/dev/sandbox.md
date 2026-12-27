@@ -239,6 +239,21 @@ boards drop it, so it must be one they can do without.
   snapshots (`_verSide`: configs as they run, `on`), `side.on` setting automations on or off; `one.sides` names the two in
   the rows. Today's checks on both: a version isn't judged by the checks it had.
 
+**Variations of a check** (0.39.0b4; `lib/sandbox/vary.js`, part `vary` in `ui/vary.js`, a check's menu: `chk-vary`). What
+Explore couldn't do from a saved check: change **one** thing of it and say what comes out differently. `checkVariations(c,
+ins, waits)`: each thing it starts from and each value a step sets, the other values the configs go by (`engine.inputs()`
+of the check's own run, so a threshold a condition names is among them); each wait half and twice as long and a second to
+either side of a time the configs name near it (`sbxWaitsIn`); each step left out. Each has `apply(check)`, which tells
+its step by being the same step, so it applies to the check with other steps gone. A variation against the check as it is
+is a comparison like any other (`cmpRun`, `cmpPut`, `_cmpRowHtml`, sides "As it is" and "With this change").
+**Shortening**: `shrinkVariation` leaves a step out while what is left still tells the two apart (holds as it is, breaks
+with the change): "still breaks" alone shortens "the light comes on" to a scenario where nothing happens. `shrinkCheck`,
+for a check that fails as it is, is only for a rule broken at a moment (`res[i].at`): a rule says when it comes up, an
+expectation of the end doesn't. Both take a budget of runs (`SHRINK_RUNS` over the whole dialog). Show plays a variation
+through `_checkPlay`, which takes a check that isn't saved; Keep saves it with the source's own expectations. What was
+found is kept on `_vary` for the same check and configs (`sig`), so coming back from the sandbox doesn't try it all again.
+Decided without the maintainer, cheap to change: at most three other values a thing, four waits a step, sixty variations.
+
 **A conflict's mark and names** (0.39.0b4): `conflictSig(c, idOf)` tells what the two start from by the registry's id
 (`_cflId`: `_entMap.get(e).id`, the entity ID where the registry has none), so a rename of it is no other question; the
 key's three entities follow a rename in `setaside.py`. `conflictMeant` also takes a mark signed by entity IDs (b1 to b3).

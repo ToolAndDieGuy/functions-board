@@ -120,6 +120,30 @@ another tab or by someone else, **Save** doesn't save over that. It says so and 
 now** puts their version in the editor, **Save mine over it** saves yours all the same. A check deleted meanwhile can be
 saved as a new one. A change to another check of the function is no reason to ask: both are kept.
 
+### Variations
+
+A check shows what a function does in one scenario. **Try variations** (a check's ⋮ menu) tries the same scenario with one
+thing changed each time, and says which changes make it come out differently:
+
+- something it **starts from** in another state (each thing its automations go by, with the values they look for);
+- a **value a step sets**, another way;
+- a **wait**, half as long and twice as long, and a second to either side of each time the configs name that is near it (a
+  delay of five minutes: 4:59 and 5:01);
+- a **step left out**.
+
+Each variation is held to what the check expects and to the function's rules, against the check as it is, in the same
+words as [Compare](compare.md): **Newly broken**, **Fixed**, **Can't tell**. Those are listed with what was changed
+("Away starts on instead of off", "Step 3 waits 4 min 59 s instead of 10 min"), the expectation that came out
+differently on both sides, and two buttons: **Show** plays it in the sandbox, **Keep as a check** saves it as a check
+of its own, with this check's expectations. The ones that come out the same are a count you can open.
+
+A variation that breaks something is **shortened**: steps are left out one at a time while the same expectation still
+breaks, so what is shown and kept is the least that causes it ("2 steps of 5 are enough for it"). A check that fails as
+it is gets the same.
+
+It tries a few dozen scenarios, each one change away from the check. That is a look around it, never a proof, and it
+says how many it tried. Nothing is sent to your home, and the check you started from is never changed.
+
 ### Rules
 
 What a check expects is looked at when it ends. A rule holds all the way through: two things never together, something not on for
