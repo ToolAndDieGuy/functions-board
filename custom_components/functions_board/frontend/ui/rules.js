@@ -1,4 +1,4 @@
-import { CHECK_WAIT_MAX, EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, ruleCounts, ruleMax, ruleStates, typedNumber, unhtml } from '../lib/index.js';
+import { attrName, attrsOffered, attrValText, attrValues, CHECK_WAIT_MAX, EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, ruleCounts, ruleMax, ruleStates, typedNumber, unhtml } from '../lib/index.js';
 
 // how long, as a number and its unit: the largest one it is whole in (0: seconds)
 const UNITS = [3600, 60, 1];
@@ -39,9 +39,13 @@ export const rulesPart = {
       return more.length ? Object.assign({}, c, { expect: c.expect.concat(more) }) : c;
     },
     // the rule, said. Each entity by its name, its id a tooltip away
+    // (0.39.0b3) what a rule or an expectation names: an entity, or one attribute of it ("Zone fan mode"), and a state of it
+    // or a value of that attribute, as Home Assistant words them
+    _subjName(k, attr) { const n = this._checkName(k); return attr ? `${n} ${attrName(this._hass, this._hass.states[k], attr).toLowerCase()}` : n; },
+    _subjVal(k, attr, v) { return attr ? attrValText(this._hass, this._hass.states[k], attr, v) : this._fmtState(k, v); },
     _ruleText(x) {
-      const who = (k) => `<span class="ckwho" title="${esc(k)}">${esc(this._checkName(k))}</span>`, st = (k, s) => esc(this._fmtState(k, s).toLowerCase());
-      const name = who(x.id), dur = fmtDiffDur(x.secs || 0), is = x.is == null ? '' : st(x.id, x.is), other = x.other ? who(x.other) : '', otherIs = x.other ? st(x.other, x.otherIs) : '';
+      const who = (k, a) => `<span class="ckwho" title="${esc(k)}">${esc(this._subjName(k, a))}</span>`, st = (k, s, a) => esc(String(this._subjVal(k, a, s)).toLowerCase());
+      const name = who(x.id, x.attr), dur = fmtDiffDur(x.secs || 0), is = x.is == null ? '' : st(x.id, x.is, x.attr), other = x.other ? who(x.other, x.otherAttr) : '', otherIs = x.other ? st(x.other, x.otherIs, x.otherAttr) : '';
       if (x.k === 'apart') return x.secs ? T('chk_x_apart', { name, is, other, otherIs, dur }) : T('chk_x_apart_0', { name, is, other, otherIs });
       if (x.k === 'atmost') return x.secs ? T('chk_x_atmost', { name, is, dur }) : T('chk_x_atmost_0', { name, is });
       if (x.k === 'within') return x.secs ? T('chk_x_within', { name, is, other, otherIs, dur }) : T('chk_x_within_0', { name, is, other, otherIs });
@@ -54,7 +58,7 @@ export const rulesPart = {
       const t = this._cmpWhen(r.at, one), d = this._cmpFor(r.to - r.at);
       // (asked more than once: how many of those it missed, the first being the one said)
       if (x.k === 'within') return (r.never ? T('rb_never', { t }) : T('rb_late', { t, d })) + (r.asked > 1 ? ' ' + P('rb_of', r.n, { of: r.asked }) : '');
-      if (x.k === 'hold') return T('rb_changed', { state: this._fmtState(x.id, r.became), t });
+      if (x.k === 'hold') return T('rb_changed', { state: this._subjVal(x.id, x.attr, r.became), t });
       if (x.k === 'times') return (!r.count ? T('rb_none') : r.few ? P('rb_times', r.count) : P('rb_times_at', r.count, { t })) + this._ruleRuns(r, true);
       return T('cmp_from', { t, d });
     },
@@ -88,6 +92,12 @@ export const rulesPart = {
       const mine = [...new Set(Object.keys(c.start).concat(c.steps.filter((s) => s.op === 'set').map((s) => s.id)).filter(ent).concat((c.items || []).filter(run), nodes.map((k) => k.replace(/^svc:/, '')).filter((k) => run(k) && k.startsWith('notify.'))))].sort(by);
       return { mine, other: [...new Set(nodes)].filter((k) => (ent(k) || run(k)) && !mine.includes(k)).sort(by) };
     },
+    // the entity as a rule's editor knows it: what the check starts it from over what the home has (its lists of what it can be)
+    _ruleSt(c, id) { const live = this._hass.states[id], st0 = c.start[id]; return { attributes: Object.assign({}, live && live.attributes, st0 && st0.attributes) }; },
+    // the attributes of it a rule can be about (on: the one it is about now, there or not)
+    _ruleAttrs(c, id, on) { const l = attrsOffered(this._ruleSt(c, id)); return on && !l.includes(on) ? l.concat([on]) : l; },
+    // the values that attribute can take: { vals, fixed } (lib attrValues), with what the steps set it to and what the rule says now
+    _ruleVals(c, id, attr, now) { return attrValues(this._ruleSt(c, id), attr, c.steps.filter((s) => s.op === 'set' && s.id === id && s.attrs && attr in s.attrs).map((s) => s.attrs[attr]).concat(now == null || now === '' ? [] : [now])); },
     _ruleStates(c, id, now) {
       const live = c.id === FN_RULES_ID && this._hass.states[id] ? this._hass.states[id].state : null;
       const list = ruleStates(id, [c.start[id] && c.start[id].state, ...c.steps.filter((s) => s.op === 'set' && s.id === id).map((s) => s.state), live]);
@@ -108,6 +118,9 @@ export const rulesPart = {
         else if (p === 'otherIs') x.otherIs = was && was.other === o && was.otherIs ? was.otherIs : this._ruleStates(c, o)[0];
         else if (p === 'secs') x.secs = kd.secs; else if (p === 'how') x.how = 'eq'; else if (p === 'n') x.n = kd.n;
       });
+      // (the attribute each half was about stays with it)
+      if (was && was.id === id && was.attr && ent(id)) x.attr = was.attr;
+      if (was && x.other && was.other === x.other && was.otherAttr) x.otherAttr = was.otherAttr;
       return x;
     },
     // fn: the function's own (how many times is a check's to say, so it isn't offered)
@@ -123,8 +136,16 @@ export const rulesPart = {
         return pick(f, f === 'id' ? T('chk_rule_what') : T('chk_rule_while'), !mine.length ? gone + list(rest) : `${gone}<optgroup label="${esc(T('chk_rule_in'))}">${list(mine)}</optgroup>${rest.length ? `<optgroup label="${esc(T('chk_rule_out'))}">${list(rest)}</optgroup>` : ''}`);
       };
       const sts = (f, id, on) => pick(f, `${T('chk_e_state')}: ${this._checkName(id)}`, this._ruleStates(c, id, on).map((s) => opt(s, this._fmtState(id, s).toLowerCase(), s === on)).join(''));
+      // (0.39.0b3) beside each thing: its state, or one of its attributes; then a value of that: picked where the entity says
+      // which there are (its fan modes), typed where it doesn't (a brightness)
+      const atts = (f, id, on) => { const l = ruleCounts(id) === 'state' ? this._ruleAttrs(c, id, on) : []; return l.length ? pick(f, `${T('chk_rule_attr')}: ${this._checkName(id)}`, opt('', T('chk_rule_state'), !on) + l.map((a) => opt(a, attrName(this._hass, this._hass.states[id], a).toLowerCase(), a === on)).join('')) : ''; };
+      const vals = (f, id, on, attr) => {
+        if (!attr) return sts(f, id, on);
+        const v = this._ruleVals(c, id, attr, on), label = `${this._subjName(id, attr)}`;
+        return v.fixed ? pick(f, label, v.vals.map((s) => opt(s, String(this._subjVal(id, attr, s)).toLowerCase(), s === on)).join('')) : `<input class="ckval" data-ckr="${i}" data-f="${f}" value="${esc(on == null ? '' : on)}" aria-label="${esc(label)}">`;
+      };
       const num = (f, v, label) => `<input type="number" min="0" step="any" inputmode="decimal" data-ckr="${i}" data-f="${f}" value="${esc(bad && bad[f] ? bad[f].raw : v)}" aria-label="${esc(label)}"${bad && bad[f] ? ' aria-invalid="true"' : ''}>`;
-      const id = ents('id', x.id), is = x.is == null ? '' : sts('is', x.id, x.is), other = x.other ? ents('other', x.other) : '', otherIs = x.other ? sts('otherIs', x.other, x.otherIs) : '', u = bad && bad.secs ? bad.secs.unit : unitOf(x.secs);
+      const id = ents('id', x.id) + atts('attr', x.id, x.attr), is = x.is == null ? '' : vals('is', x.id, x.is, x.attr), other = x.other ? ents('other', x.other) + atts('otherAttr', x.other, x.otherAttr) : '', otherIs = x.other ? vals('otherIs', x.other, x.otherIs, x.otherAttr) : '', u = bad && bad.secs ? bad.secs.unit : unitOf(x.secs);
       let n = '', how = '';
       if (x.secs != null) n = `<span class="ckdur">${num('secs', x.secs / u, x.k === 'within' ? T('chk_rule_in_n') : T('chk_rule_secs'))}${pick('unit', T('chk_rule_unit'), [[1, T('tune_u_s')], [60, T('tune_u_min')], [3600, T('tune_u_h')]].map(([k, l]) => opt(String(k), l, k === u)).join(''))}</span>`;
       if (x.k === 'times') { how = pick('how', T('chk_rule_how'), HOW.map(([k, l]) => opt(k, l(), k === x.how)).join('')); n = num('n', x.n, T('chk_rule_n')); }
@@ -140,6 +161,8 @@ export const rulesPart = {
     _ruleRead(el, i, x) {
       const f = (n) => { const e = el.querySelector(`[data-ckr="${i}"][data-f="${n}"]`); return e ? e.value : null; };
       ['id', 'is', 'other', 'otherIs', 'how'].forEach((p) => { const v = f(p); if (v != null) x[p] = v; });
+      // (its state: no attribute is kept)
+      ['attr', 'otherAttr'].forEach((p) => { const v = f(p); if (v === '') delete x[p]; else if (v != null) x[p] = v; });
       const bad = {};
       const take = (p, unit) => {
         const raw = f(p), r = raw == null ? null : typedNumber(raw, { unit, max: ruleMax(p) });
@@ -161,9 +184,13 @@ export const rulesPart = {
     // kind: that sentence). x: the rule as it was. → the rule, or null when nothing but that control changed
     _rulePicked(c, x, f, value) {
       if (f === 'k') return value === x.k ? null : this._ruleNew(c, value, x);
-      if (f !== 'id' && f !== 'other') return null;
-      const y = Object.assign({}, x, { [f]: value }), st = f === 'id' ? 'is' : 'otherIs';
-      if (y.k === 'times' && ruleCounts(value) !== 'state') delete y.is; else y[st] = this._ruleStates(c, value)[0];
+      // (0.39.0b3) another thing: its state again, no attribute; another attribute of it (or its state): the first value that has
+      const half = { id: ['attr', 'is', 'id'], other: ['otherAttr', 'otherIs', 'other'], attr: ['attr', 'is', 'id'], otherAttr: ['otherAttr', 'otherIs', 'other'] }[f];
+      if (!half) return null;
+      const y = Object.assign({}, x), [a, st, ent] = half;
+      if (f === ent) { y[f] = value; delete y[a]; } else if (value) y[a] = value; else delete y[a];
+      if (y.k === 'times' && ruleCounts(y.id) !== 'state') { delete y.is; delete y.attr; }
+      else y[st] = y[a] ? (this._ruleVals(c, y[ent], y[a]).vals[0] || '') : this._ruleStates(c, y[ent])[0];
       return y;
     },
     _ruleSays(x) { return unhtml(this._ruleText(x)); },

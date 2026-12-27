@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): what the person can do: each row of the controls, its choices, and doing it.
-import { errText, esc, EXACT_RE, fmtDurLong, localAt, nextLocal, P, parseHMS, parseLoose, scalar, SBX_OTHER, SBX_PRESS, sbxDoStep, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressKey, sbxTopic, sbxZwCoerce, shorten, T, toList, tzParts, WD } from '../../lib/index.js';
+import { errText, esc, EXACT_RE, fmtDurLong, localAt, nextLocal, P, parseHMS, parseLoose, scalar, SBX_OTHER, SBX_PRESS, sbxDoStep, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressKey, sbxTopic, sbxZwCoerce, shorten, T, toList, tzParts, WD, ATTR_SKIP } from '../../lib/index.js';
 
 export const sandboxPartControls = {
     // the drawer's controls (0.11.1: everything a dropdown, with Other… to type anything else). Set: every entity or
@@ -170,7 +170,7 @@ export const sandboxPartControls = {
       if (!g || !sel) return;
       const attrs = [...new Set(((g.ins && g.ins.ents) || []).filter((x) => x.id === k && x.attr).map((x) => x.attr))];
       // the rest of its attributes too, for whoever wants them (0.11.2)
-      const st = g.eng.get(k), rest = Object.keys((st && st.attributes) || {}).filter((a) => !attrs.includes(a) && !['friendly_name', 'icon', 'entity_picture', 'supported_features', 'attribution'].includes(a)).sort();
+      const st = g.eng.get(k), rest = Object.keys((st && st.attributes) || {}).filter((a) => !attrs.includes(a) && !ATTR_SKIP.includes(a)).sort();
       const o = (a) => `<option value="${esc(a)}">${esc(a)}</option>`;
       sel.innerHTML = `<option value="">${esc(T('sbx_state'))}</option>` + (attrs.length && rest.length ? `<optgroup label="${esc(T('sbx_g_read'))}">${attrs.map(o).join('')}</optgroup><optgroup label="${esc(T('sbx_g_attrs'))}">${rest.map(o).join('')}</optgroup>` : attrs.concat(rest).map(o).join(''));
       sel.hidden = !attrs.length && !rest.length;

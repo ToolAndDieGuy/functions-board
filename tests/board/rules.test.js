@@ -270,6 +270,80 @@ test('0.39.0 Explore from a saved check: its steps are played, and the look star
   done();
 });
 
+// 0.39.0b3 a rule and a check can speak of an attribute: a thermostat's fan mode, where its state (heat) says nothing of what an
+// automation did. Found on a real home: a stove that turns the thermostat's fan on had no rule that could be made of it, and
+// a check kept of it only expected that the automation ran
+test('0.39.0 A rule and a check about an attribute: picked beside the thing, said, held to, and expected at the end', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake, undefined, { one: true });
+  const HOB = 'binary_sensor.fb_hob', ZONE = 'climate.fb_zone';
+  await fake.setState(HOB, 'off', { friendly_name: 'Hob' });
+  await fake.setState(ZONE, 'heat', { friendly_name: 'Zone', fan_mode: 'auto', fan_modes: ['auto', 'on', 'low'], temperature: 20.5 });
+  await addPiece(page, fake, 'automation.fb_hob', { alias: 'Hob on, fan on', description: '', mode: 'single', conditions: [], triggers: [{ trigger: 'state', entity_id: HOB, to: 'on' }], actions: [{ action: 'climate.set_fan_mode', target: { entity_id: ZONE }, data: { fan_mode: 'on' } }] }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_hob')) || null), 8000);
+  await el(page, (b) => b._openChecks());
+  await fbq(page, '.drawer .fnrules [data-act="rules-edit"][data-add="1"]').click();
+  await fbq(page, '.modal .ckrl').waitFor();
+  await pick(page, 'k', 'within'); await pick(page, 'id', ZONE);
+  const a0 = await el(page, (b) => { const r = [...b._$.modal.querySelectorAll('.ckrl')].pop(), a = r.querySelector('[data-f="attr"]'); return a ? { opts: [...a.options].map((o) => o.value + ':' + o.textContent), on: a.value, is: [...r.querySelector('[data-f="is"]').options || []].map((o) => o.value) } : null; });
+  check('0.39.0 beside the thing a rule is about: its state, or one of its attributes (not its name or the lists of what it can be)', !!a0 && a0.opts.join() === ':state,fan_mode:fan mode,temperature:temperature' && a0.on === '' && a0.is.includes('heat'), a0);
+  await pick(page, 'attr', 'fan_mode');
+  const a1 = await el(page, (b) => { const r = [...b._$.modal.querySelectorAll('.ckrl')].pop(), is = r.querySelector('[data-f="is"]'); return { tag: is.tagName, vals: [...(is.options || [])].map((o) => o.value), on: is.value, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.f }; });
+  check('0.39.0 an attribute picked: its values are the ones the entity says it can take, the one it has first', a1.tag === 'SELECT' && a1.vals.join() === 'auto,on,low' && a1.on === 'auto' && a1.focus === 'attr', a1);
+  await pick(page, 'is', 'on'); await pick(page, 'other', HOB); await pick(page, 'otherIs', 'on');
+  const said = await says(page);
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  const kept = await until(() => el(page, (b, l) => (b._fnRules(l).length ? { rules: b._fnRules(l), lines: [...b._$.drawer.querySelectorAll('.fnrl .ckrule')].map((x) => x.firstChild.textContent.trim() || x.textContent.trim()) } : null), lid), 8000).catch(() => null);
+  check('0.39.0 saved, the rule is about that attribute, and says so', !!kept && JSON.stringify(kept.rules) === JSON.stringify([{ k: 'within', id: ZONE, attr: 'fan_mode', is: 'on', other: HOB, otherIs: 'on', secs: 10 }]) && /^When Hob becomes on, Zone fan mode must be on within 10 s/.test(kept.lines[0] || ''), { said, kept });
+  // a check of the stove coming on: held to the rule, and its end expected of the attribute
+  const mk = (id, name, want) => ({ id, name, at: T0, items: ['automation.fb_hob'], start: { 'sun.sun': SUN, [HOB]: st('off'), [ZONE]: { state: 'heat', attributes: { friendly_name: 'Zone', fan_mode: 'auto', fan_modes: ['auto', 'on', 'low'], temperature: 20.5 } } }, steps: [{ op: 'set', id: HOB, state: 'on' }, { op: 'advance', ms: 60000 }], answers: [], expect: [{ k: 'attr', id: ZONE, attr: 'fan_mode', state: want }] });
+  await el(page, (b, [l, cs]) => { b._setChecks(l, cs.concat(b._checksAll(l).filter((c) => c.id === 'fn-rules'))); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [mk('fan', 'Hob on', 'on'), mk('low', 'Hob on, low', 'low')]]);
+  await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.ckr.ck-ok, .ckr.ck-unsure, .ckr.ck-bad').length === 2 ? true : null)), 15000).catch(() => null);
+  const rows = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, { how: [...r.classList].find((c) => /^ck-/.test(c)), text: r.textContent.replace(/\s+/g, ' ').trim() }])));
+  const res = await el(page, (b, l) => Object.fromEntries([...b._checkResOf(l)].map(([id, r]) => [id, r.res.map((x) => [x.ok, x.got, x.asked == null ? null : x.asked])])), lid);
+  check('0.39.0 a check that expects the fan mode on passes, held to the rule, which came up once', !!rows['Hob on'] && rows['Hob on'].how === 'ck-ok' && JSON.stringify(res.fan) === JSON.stringify([[true, 'on', null], [true, null, 1]]), { rows, res });
+  check('0.39.0 ... one that expects another mode fails, and says what the attribute was', !!rows['Hob on, low'] && rows['Hob on, low'].how === 'ck-bad' && /Zone fan mode ends low \(got on\)/.test(rows['Hob on, low'].text), rows);
+  // in a check's editor: the expectation with its value, and one added of another attribute
+  await fbq(page, '.drawer .ckr [data-act="chk-more"]').first().click(); await fbq(page, '.menu [data-act="chk-edit"]').click(); await fbq(page, '.modal [data-act="chk-edit-go"]').waitFor();
+  const ed = await el(page, (b) => { const m = b._$.modal, li = m.querySelector('.cked li[data-key="x0"]'); return { text: li.querySelector('.cket').textContent.trim(), value: li.querySelector('input[data-ckx]').value, attrSel: m.querySelector('select[name="ckxa"]').hidden }; });
+  await fbq(page, '.modal select[name="ckxid"]').selectOption(ZONE);
+  await fbq(page, '.modal select[name="ckxk"]').selectOption('attr');
+  const add = await el(page, (b) => { const sel = b._$.modal.querySelector('select[name="ckxa"]'); return { hidden: sel.hidden, opts: [...sel.options].map((o) => o.value + ':' + o.textContent) }; });
+  check('0.39.0 in a check\'s editor the attribute expected is said with its value, and "ends with its" offers the thing\'s attributes', ed.text === 'Zone fan mode ends' && ed.value === 'on' && ed.attrSel === true && !add.hidden && add.opts.join() === 'fan_mode:fan mode,temperature:temperature', { ed, add });
+  await fbq(page, '.modal select[name="ckxa"]').selectOption('temperature');
+  await fbq(page, '.modal [data-act="chk-x-add"]').click();
+  const need = await el(page, (b) => b._$.modal.querySelector('.dval').textContent);
+  await fbq(page, '.modal input[name="ckxs"]').fill('20.50');
+  await fbq(page, '.modal [data-act="chk-x-add"]').click();
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  const exp = await until(() => el(page, (b, l) => { const c = b._checksOf(l).find((x) => x.id === 'fan'); return c && c.expect.length === 2 ? c.expect : null; }, lid), 8000).catch(() => null);
+  check('0.39.0 ... added, with its value typed (none: asked for), it is kept as the number it is', /Type the state/.test(need) && JSON.stringify(exp) === JSON.stringify([{ k: 'attr', id: ZONE, attr: 'fan_mode', state: 'on' }, { k: 'attr', id: ZONE, attr: 'temperature', state: '20.5' }]), { need, exp });
+  // an attribute the entity names no values for is typed: empty is said, not dropped with the rule
+  await fbq(page, '.drawer .fnrules [data-act="rules-edit"]').first().click();
+  await fbq(page, '.modal .ckrl').waitFor();
+  await fbq(page, '.modal [data-act="chk-r-add"]').click();
+  await pick(page, 'k', 'atmost'); await pick(page, 'id', ZONE); await pick(page, 'attr', 'temperature');
+  const typed = await el(page, (b) => { const r = [...b._$.modal.querySelectorAll('.ckrl')].pop(), is = r.querySelector('[data-f="is"]'); return { tag: is.tagName, value: is.value }; });
+  await fbq(page, '.modal .ckrl >> nth=-1 >> input[data-f="is"]').fill('');
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  const empty = await el(page, (b) => ({ open: !b._$.modal.hidden, dval: (b._$.modal.querySelector('.dval') || {}).textContent || '', n: b._fnRules(b._data.ui.current).length }));
+  check('0.39.0 a value the entity names no list for is typed, starting from what it is; left empty it is asked for, and nothing is saved', typed.tag === 'INPUT' && typed.value === '20.5' && empty.open && /value left empty/.test(empty.dval) && empty.n === 1, { typed, empty });
+  await fbq(page, '.modal .ckrl >> nth=-1 >> input[data-f="is"]').fill('25.0', { timeout: 4000 }).catch(() => {});
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click({ timeout: 4000 }).catch(() => {});
+  const two = await until(() => el(page, (b, l) => (b._fnRules(l).length === 2 ? b._fnRules(l)[1] : null), lid), 8000).catch(() => null);
+  check('0.39.0 ... typed, the rule is kept with the number as it is', JSON.stringify(two) === JSON.stringify({ k: 'atmost', id: ZONE, attr: 'temperature', is: '25', secs: 3600 }), two);
+  // what a run in the sandbox offers to check: the attribute the automation set, not the state it left as it was
+  await el(page, (b) => { b._closeDrawer(); return b._openSandbox(); });
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
+  await el(page, (b, h) => b._sbxDo((e) => { b._sbxRec({ op: 'set', id: h, state: 'on' }); return e.userSet(h, 'on'); }), HOB);
+  const offer = await el(page, (b, z) => b._checkSuggest().filter((o) => o.x.id === z).map((o) => o.x), ZONE);
+  check('0.39.0 Save as a check offers the fan mode as the automation left it, not "the thermostat ends heat"', JSON.stringify(offer) === JSON.stringify([{ k: 'attr', id: ZONE, attr: 'fan_mode', state: 'on' }]), offer);
+  const sum = await el(page, (b) => b._sbxSum({ a: 0, b: Infinity }));
+  check('0.39.0 ... and what the step came to is said as the fan mode changing', /changed Zone: fan mode → on/.test(sum) && !/Zone → heat/.test(sum), sum);
+  check('0.39.0 attributes: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
 test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, and it can be kept as a check', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake, {}, { one: true });
   const rule = (x) => ({ id: 'r' + x.k, name: x.k, at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [x] });

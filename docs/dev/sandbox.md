@@ -178,8 +178,23 @@ changed). Readers: `attrOnly(e)` and `attrsText(hass, st, attrs)` (`lib/sandbox/
 (Home Assistant's own names and values for attributes); `reachLook`'s `out.attrs` beside `out.states` (a state left as it
 was is no longer "left changed", so `outcomeExpect` makes no vacuous expectation of it) and `sigOf`, which tells two
 endings apart by them; `suggestRules` reads only entries whose state moved (`moved`) and whose states aren't numbers
-(`exact`); `cmpEffects` takes an attribute-only entry as an effect, told by `canon(attrs)`. Not there yet: a check can't
-expect an attribute and a rule can't speak of one.
+(`exact`); `cmpEffects` takes an attribute-only entry as an effect, told by `canon(attrs)`.
+
+**Rules and checks speak of an attribute** (0.39.0b3, asked for after the above: a function that only sets a fan mode had
+no rule that could be made of it). One idea carries it: *what a rule speaks of is a lane, and a lane is of a state or of an
+attribute*. A rule has `attr` beside `id` and `otherAttr` beside `other` (`cleanRule`; only where the thing has states;
+`is`/`otherIs` are then `attrStr` values, so 21.0 is 21); `stateLane(log, id, at, first, attr)` reads the attribute from
+each entry's `attrs`; `ruleLanes(log, at, startOf)` is the one maker of lanes for rules (checks, Compare's `cmpLane`, the
+search's `seekLanes`, the suggestions), `startOf(id)` being the entity as the run began, attributes included. `runRule`
+gives each half one name for its lane (`subj`), so the kinds (`KINDS`) are as they were; only `hold` reads the log itself
+and knows which changes are of the attribute. What isn't known comes back with `{ id, attr }`. A check's expectation is a
+kind of its own, `{ k: 'attr', id, attr, state }` (an older board keeps it as something it doesn't know, and never calls
+the check a pass). Offered: by `outcomeExpect` (a kept scenario) and `_checkSuggest` (Save as a check) where the state
+stayed as it was; by `suggestRules`, from either half (`said(e)`: a state that moved, else the attributes that did; never
+a number). Words: `_subjName(id, attr)`, `_subjVal`; values and which attributes: `attrValues` (the entity's own lists:
+`fan_modes` for `fan_mode`, `effect_list`…; `fixed` → a select, else typed), `attrsOffered`, `attrLike` (a value set back
+on an entity by the search is of the kind it holds). An earlier pre-release board (b1, b2) reads a rule with `attr` as a
+rule about the state: that is the one way this is not backward compatible, and only among pre-releases.
 
 **Explore's scenarios and suggestions** (0.39.0b3): `.sbxwhat` says what a scenario is and what Show and Keep as a check
 are for; `_sbxExOutHtml(out, only)` is a scenario's outcome in labelled lines (`.sbxol`, `.sbxk`), `only` being the pieces

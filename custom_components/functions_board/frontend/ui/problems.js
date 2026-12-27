@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, fmtDurLong, fold, FN_RULES_ID, helpBtn, isRule, markProblems, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, fmtDurLong, fold, FN_RULES_ID, helpBtn, isRule, markProblems, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber, attrOnly, attrStr } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -9,7 +9,7 @@ export const problemsPart = {
     plug() {
       return {
         // a rule's entity picked: its own states to choose from
-        change: (t) => { if (!t.dataset || (t.dataset.ckr == null && !(t.dataset.ckst != null && t.type === 'number'))) return false; if (t.dataset.ckr == null) this._checkNumMarks(true); else this._checkRulePick(t); return true; },
+        change: (t) => { if (t.name === 'ckxk' || t.name === 'ckxid') { this._checkAddSync(); return true; } if (!t.dataset || (t.dataset.ckr == null && !(t.dataset.ckst != null && t.type === 'number'))) return false; if (t.dataset.ckr == null) this._checkNumMarks(true); else this._checkRulePick(t); return true; },
         state: () => { this._probs = new Map(); this._checkRes = new Map(); },
         // problems and saved checks
         actions: {
@@ -123,8 +123,16 @@ export const problemsPart = {
     _checkSuggest() {
       const g = this._sbx, eng = g.eng, out = [];
       // what the function changed (whatever you set yourself is a step, not an outcome), as it ended
-      const byFn = new Set(eng.log.filter((e) => e.kind === 'state' && e.by !== 'you' && EXACT_RE.test(e.key || '') && !/^(automation|script)\./.test(e.key)).map((e) => e.key));
-      byFn.forEach((k) => { const v = eng.get(k); if (v) out.push({ x: { k: 'state', id: k, state: String(v.state) }, on: true }); });
+      // (0.39.0b3) its state where that changed; where it stayed as it was, the attributes that did (a fan mode, a brightness):
+      // "the thermostat ends heat" passes whatever the automation set its fan to
+      const byFn = new Map();
+      eng.log.filter((e) => e.kind === 'state' && e.by !== 'you' && EXACT_RE.test(e.key || '') && !/^(automation|script)\./.test(e.key)).forEach((e) => { const q = byFn.get(e.key) || { moved: false, attrs: new Set() }; if (attrOnly(e)) Object.keys(e.attrs).forEach((a) => q.attrs.add(a)); else q.moved = true; byFn.set(e.key, q); });
+      byFn.forEach((q, k) => {
+        const v = eng.get(k);
+        if (!v) return;
+        if (q.moved) out.push({ x: { k: 'state', id: k, state: String(v.state) }, on: true });
+        else [...q.attrs].forEach((a) => { const s = attrStr((v.attributes || {})[a]); if (s != null && typeof v.attributes[a] !== 'object') out.push({ x: { k: 'attr', id: k, attr: a, state: s }, on: true }); });
+      });
       const runs = new Map();
       eng.log.filter((e) => e.kind === 'run').forEach((e) => { const r = runs.get(e.key) || []; r.push(e.outcome); runs.set(e.key, r); });
       runs.forEach((r, k) => { if (r.includes('finished')) out.push({ x: { k: 'ran', id: k }, on: true }); else if (r.includes('stopped')) out.push({ x: { k: 'stopped', id: k }, on: true }); });
@@ -270,11 +278,11 @@ export const problemsPart = {
     _checkRulePick(t) {
       const d = this._chkEdit, i = +t.dataset.ckr, f = t.dataset.f, was = d && d.c.expect[i];
       if (!isRule(was)) return;
-      const old = Object.assign({}, was), ent = f === 'id' || f === 'other';
+      const old = Object.assign({}, was), ent = f === 'id' || f === 'other' || f === 'attr' || f === 'otherAttr';
       // (a number, or its unit: read, and what is wrong with it said beside it)
       if (f === 'secs' || f === 'n' || f === 'unit') { this._checkNumMarks(true); return; }
       this._checkEditRead();
-      if (ent) d.c.expect[i][f] = old[f];
+      if (ent) { if (old[f] == null) delete d.c.expect[i][f]; else d.c.expect[i][f] = old[f]; }
       const x = this._rulePicked(d.c, d.c.expect[i], f, t.value);
       // (another kind that this check has too little for: said, and the rule stays as it was)
       if (!x) { if (f === 'k') { this._checkEditDraw(); this._$.modal.querySelector('.dval').textContent = T('chk_rule_two'); } return; }
@@ -298,7 +306,7 @@ export const problemsPart = {
         else if (s.op === 'event') s.type = x.value;
       });
       d.c.expect.forEach((x, i) => { if (!isRule(x)) return; const b = this._ruleRead(m, i, x); if (b) d.bad.set(x, b); else d.bad.delete(x); });
-      m.querySelectorAll('input[data-ckx]').forEach((x) => { const e = d.c.expect[+x.dataset.ckx]; if (e && e.k === 'state') e.state = x.value; });
+      m.querySelectorAll('input[data-ckx]').forEach((x) => { const e = d.c.expect[+x.dataset.ckx]; if (e && (e.k === 'state' || e.k === 'attr')) e.state = x.value; });
     },
     // (0.39.0b3) what is wrong with the numbers typed, said beside each, in place: nothing is drawn again, so a press on
     // Save that took the focus from the field still lands. read: the dialog is read first
@@ -345,7 +353,7 @@ export const problemsPart = {
         });
         return;
       }
-      const exps = c.expect.map((x, i) => (isRule(x) ? '' : `<li class="ckeo" data-key="x${i}"><span class="cket">${x.k === 'state' ? T('chk_x_state', { name: esc(this._checkName(x.id)), state: '' }) : this._expText(x)}</span>${x.k === 'state' ? `<input data-ckx="${i}" aria-label="${esc(T('chk_e_state'))}" value="${esc(x.state)}">` : ''}`
+      const exps = c.expect.map((x, i) => (isRule(x) ? '' : `<li class="ckeo" data-key="x${i}"><span class="cket">${x.k === 'state' ? T('chk_x_state', { name: esc(this._checkName(x.id)), state: '' }) : x.k === 'attr' ? T('chk_x_state', { name: esc(this._subjName(x.id, x.attr)), state: '' }) : this._expText(x)}</span>${x.k === 'state' || x.k === 'attr' ? `<input data-ckx="${i}" aria-label="${esc(T('chk_e_state'))}" value="${esc(x.state)}">` : ''}`
         + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_e_drop_x'))}"${off(c.expect.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`)).join('');
       // what an expectation can be about: what it starts from, what took part, and what's on the board
       const ids = [...new Set(Object.keys(c.start).concat(c.items, this._model ? [...this._model.nodes.keys()].filter((k) => !k.includes(':')) : []))].sort((a, b) => this._checkName(a).localeCompare(this._checkName(b)));
@@ -357,8 +365,8 @@ export const problemsPart = {
           + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(c.name)}">` })
           + section({ title: T('chk_steps_h'), body: `<ol class="cksteps cked">${steps}</ol>` })
           + section({ title: T('chk_expect_h'), body: `<ul class="cksteps cked">${exps}</ul>` })
-          + `<div class="ckadd"><select name="ckxk" aria-label="${esc(T('chk_e_kind'))}">${opt('state', T('chk_e_k_state'))}${opt('ran', T('chk_e_k_ran'))}${opt('stopped', T('chk_e_k_stopped'))}${opt('notran', T('chk_e_k_notran'))}</select>`
-          + `<select name="ckxid" aria-label="${esc(T('chk_e_what'))}">${ids.map((k) => opt(k, this._checkName(k))).join('')}</select><input name="ckxs" aria-label="${esc(T('chk_e_state'))}" placeholder="${esc(T('chk_e_state'))}"><button class="chip" data-act="chk-x-add">${T('chk_e_add')}</button></div>${later ? `<p class="muted">${P('chk_later', later)}</p>` : ''}`
+          + `<div class="ckadd"><select name="ckxk" aria-label="${esc(T('chk_e_kind'))}">${opt('state', T('chk_e_k_state'))}${opt('attr', T('chk_e_k_attr'))}${opt('ran', T('chk_e_k_ran'))}${opt('stopped', T('chk_e_k_stopped'))}${opt('notran', T('chk_e_k_notran'))}</select>`
+          + `<select name="ckxid" aria-label="${esc(T('chk_e_what'))}">${ids.map((k) => opt(k, this._checkName(k))).join('')}</select><select name="ckxa" aria-label="${esc(T('chk_rule_attr'))}" hidden></select><input name="ckxs" aria-label="${esc(T('chk_e_state'))}" placeholder="${esc(T('chk_e_state'))}"><button class="chip" data-act="chk-x-add">${T('chk_e_add')}</button></div>${later ? `<p class="muted">${P('chk_later', later)}</p>` : ''}`
           + fold({ key: 'ckrules', cls: 'ckrfold', open: !!rules, title: T('chk_rules_own'), body: `<p class="muted">${T('chk_rules_lead')}</p>${rules ? `<ul class="cksteps cked">${rules}</ul>` : ''}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}` })
           + `${newer}<div class="dval" role="status"></div>`,
         foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save') } }),
@@ -380,22 +388,36 @@ export const problemsPart = {
       d.c[what].splice(i, 1);
       this._checkEditDraw();
     },
+    // (0.39.0b3) the row that adds an expectation: for "ends with its", the attributes of the thing picked, in place
+    _checkAddSync() {
+      const d = this._chkEdit, m = this._$.modal, sel = m.querySelector('select[name="ckxa"]');
+      if (!d || !sel) return;
+      const on = m.querySelector('select[name="ckxk"]').value === 'attr', id = m.querySelector('select[name="ckxid"]').value, was = sel.value, list = on ? this._ruleAttrs(d.c, id) : [];
+      sel.innerHTML = list.map((a) => `<option value="${esc(a)}"${a === was ? ' selected' : ''}>${esc(this._subjName(id, a).slice(this._checkName(id).length + 1))}</option>`).join('');
+      sel.hidden = !on;
+      const inp = m.querySelector('input[name="ckxs"]'), word = on ? T('chk_e_value_of') : T('chk_e_state');
+      if (inp) { inp.placeholder = word; inp.setAttribute('aria-label', word); }
+    },
     _checkEditAdd() {
       const d = this._chkEdit, m = this._$.modal;
       if (!d) return;
       this._checkEditRead();
       const k = m.querySelector('select[name="ckxk"]').value, id = m.querySelector('select[name="ckxid"]').value, st = m.querySelector('input[name="ckxs"]').value.trim();
       if (!id) return;
-      if (k === 'state' && !st) { m.querySelector('.dval').textContent = T('chk_e_need_state'); return; }
-      if (k !== 'state' && !/^(automation|script)\./.test(id)) { m.querySelector('.dval').textContent = T('chk_e_need_run'); return; }
-      d.c.expect.push(k === 'state' ? { k, id, state: st } : { k, id });
+      const attr = k === 'attr' ? m.querySelector('select[name="ckxa"]').value : '';
+      if (k === 'attr' && !attr) { m.querySelector('.dval').textContent = T('chk_e_need_attr'); return; }
+      if ((k === 'state' || k === 'attr') && !st) { m.querySelector('.dval').textContent = T('chk_e_need_state'); return; }
+      if (k !== 'state' && k !== 'attr' && !/^(automation|script)\./.test(id)) { m.querySelector('.dval').textContent = T('chk_e_need_run'); return; }
+      d.c.expect.push(k === 'state' ? { k, id, state: st } : k === 'attr' ? { k, id, attr, state: attrStr(st) } : { k, id });
       this._checkEditDraw();
     },
     _checkEditGo() {
       const d = this._chkEdit, m = this._$.modal;
       if (!d) return;
       this._checkEditRead();
-      if (d.c.expect.some((x) => isRule(x) && x.id === x.other)) { m.querySelector('.dval').textContent = T('chk_rule_same'); return; }
+      if (d.c.expect.some((x) => isRule(x) && x.id === x.other && (x.attr || '') === (x.otherAttr || ''))) { m.querySelector('.dval').textContent = T('chk_rule_same'); return; }
+      // (0.39.0b3) a value left empty (an attribute's, typed): said, not dropped with the rule
+      if (d.c.expect.some((x) => isRule(x) && !cleanRule(x))) { m.querySelector('.dval').textContent = T('chk_rule_need'); const e = [...m.querySelectorAll('input.ckval')].find((q) => !q.value.trim()); if (e) e.focus(); return; }
       // (0.39.0b3) a number that can't be taken as typed: nothing is saved until it is put right where it stands
       if ([...d.bad.keys()].some((k) => d.c.expect.includes(k) || d.c.steps.includes(k))) {
         this._checkNumMarks();

@@ -70,18 +70,46 @@ export function nextLocal(from, hms, tz, off) {
 export const tzOffset = (ms, tz) => { const q = tzParts(ms, tz); return Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - Math.floor(ms / 1000) * 1000; };
 // (rc21) a number as Home Assistant's numeric_state reads one (Python's float of the whole value): "22 °C" is no
 // number. Read by its leading digits, it was 22, and crossed a threshold of 20 that Home Assistant never sees crossed
-// (0.39.0b3) attributes of an entity, named and valued as Home Assistant words them: "Fan mode → On". attrs: { name: value };
-// st: its state object (none: the attribute's own name and value are said)
-export function attrsText(hass, st, attrs, sep = ' → ') {
-  const plain = (v) => (v == null ? '–' : typeof v === 'object' ? JSON.stringify(v) : String(v));
-  return Object.entries(attrs || {}).map(([a, v]) => {
-    let name = a.replace(/_/g, ' '), val = plain(v);
-    try {
-      if (st && hass && hass.formatEntityAttributeName) name = hass.formatEntityAttributeName(st, a) || name;
-      if (st && v != null && hass && hass.formatEntityAttributeValue) val = hass.formatEntityAttributeValue(st, a, v) || val;
-    } catch (e) { /* its own name and value are still said */ }
-    return `${name}${sep}${val}`;
-  }).join(', ');
+// (0.39.0b3) an attribute and a value of it, as Home Assistant words them ("Fan mode", "On"). st: the entity's state object
+// (none: the attribute's own name and the value as it is)
+export function attrName(hass, st, a) {
+  try { if (st && hass && hass.formatEntityAttributeName) return hass.formatEntityAttributeName(st, a) || a.replace(/_/g, ' '); } catch (e) { /* its own name */ }
+  return a.replace(/_/g, ' ');
+}
+export function attrValText(hass, st, a, v) {
+  const plain = v == null ? '–' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  try { if (st && v != null && hass && hass.formatEntityAttributeValue) return hass.formatEntityAttributeValue(st, a, v) || plain; } catch (e) { /* the value as it is */ }
+  return plain;
+}
+// attributes of an entity, named and valued so: "Fan mode → On". attrs: { name: value }
+export const attrsText = (hass, st, attrs, sep = ' → ') => Object.entries(attrs || {}).map(([a, v]) => `${attrName(hass, st, a)}${sep}${attrValText(hass, st, a, v)}`).join(', ');
+// an attribute's value as a rule or a check names it, so that what is typed and what an entity holds are told to be the same:
+// a number as itself (21.0 is 21, typed or held), true and false, text as it is. null: it has none
+export function attrStr(v) {
+  if (v == null) return null;
+  if (typeof v === 'object') return canon(v);
+  const t = String(v);
+  return typeof v !== 'boolean' && t.trim() !== '' && Number.isFinite(Number(t)) ? String(Number(t)) : t;
+}
+// ... and back to what the entity holds, for setting it: a number where it holds one, true or false where it holds that
+export function attrLike(text, held) {
+  if (typeof held === 'number' && String(text).trim() !== '' && Number.isFinite(Number(text))) return Number(text);
+  if (typeof held === 'boolean') return String(text) === 'true';
+  return text;
+}
+// the attributes of an entity that a rule, a check or the sandbox can name: those that say something of it in one value
+// (not its name, its picture, or the lists of what it can be set to)
+export const ATTR_SKIP = ['friendly_name', 'icon', 'entity_picture', 'supported_features', 'attribution'];
+// ... nor how it was set up, which doesn't change as it does (a helper's limits, a sensor's unit)
+const ATTR_SETUP = ['editable', 'device_class', 'unit_of_measurement', 'state_class', 'restored', 'id', 'min', 'max', 'step', 'mode', 'initial', 'pattern', 'has_date', 'has_time', 'assumed_state', 'min_temp', 'max_temp', 'target_temp_step', 'min_humidity', 'max_humidity', 'min_mireds', 'max_mireds', 'min_color_temp_kelvin', 'max_color_temp_kelvin'];
+export const attrsOffered = (st) => Object.entries((st && st.attributes) || {}).filter(([a, v]) => !ATTR_SKIP.includes(a) && !ATTR_SETUP.includes(a) && v != null && typeof v !== 'object').map(([a]) => a).sort();
+// the values an attribute can take, the one it has first: { vals, fixed }. fixed: the entity says which there are (its
+// fan_modes for fan_mode, its effect_list for effect, yes and no for one it holds as that); else only those seen
+const ATTR_LISTS = { color_mode: 'supported_color_modes', current_activity: 'activity_list' };
+const ATTR_KNOWN = { hvac_action: ['off', 'preheating', 'heating', 'cooling', 'drying', 'fan', 'idle', 'defrosting'] };
+export function attrValues(st, attr, seen = []) {
+  const a = (st && st.attributes) || {}, list = [ATTR_LISTS[attr], attr + 's', attr + '_list'].filter(Boolean).map((k) => a[k]).find(Array.isArray) || ATTR_KNOWN[attr] || (typeof a[attr] === 'boolean' ? ['true', 'false'] : null);
+  return { fixed: !!list, vals: [...new Set([attrStr(a[attr]), ...(list || []).map(attrStr), ...seen.map(attrStr)].filter((v) => v != null && v !== ''))] };
 }
 // a recorded change that left the state as it was and changed attributes (a thermostat's fan mode, a light's brightness)
 export const attrOnly = (e) => !!(e && e.attrs && e.from != null && String(e.from) === String(e.to));

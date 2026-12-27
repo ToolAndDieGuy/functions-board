@@ -4,7 +4,8 @@
 // proof: having found nothing says only that nothing was found in so many tries.
 import { sbxDoStep } from './checks.js';
 import { sbxTries } from './explore.js';
-import { runRule, sbxGoing, stateLane } from './rules.js';
+import { ruleLanes, runRule, sbxGoing } from './rules.js';
+import { attrLike, attrValues } from './values.js';
 import { durMs, localAt } from './values.js';
 
 // the same numbers every time, so the same search finds the same thing
@@ -13,7 +14,7 @@ export function sbxRandom(seed) {
   return () => { x = (x + 0x6D2B79F5) | 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 // the lanes of a run, for a rule: what each entity was as it began, then what the log has
-export const seekLanes = (eng, at = eng.t0) => { const began = (id) => (eng.real[id] ? String(eng.real[id].state) : null); return (id) => stateLane(eng.log, id, at, began(id)); };
+export const seekLanes = (eng, at = eng.t0) => ruleLanes(eng.log, at, (id) => eng.real[id] || null);
 
 const DAY = 864e5;
 // the times of day written in configs, in ms from midnight: when a trigger is due, where a condition begins or ends
@@ -48,7 +49,7 @@ export async function sbxSeek(mk, goal, o = {}) {
   await probe.start();
   let acts = sbxTries(probe.inputs()).slice(1).map((x) => x.step);
   const has = new Set(acts.map((s) => (s.op === 'set' && s.state != null ? s.id + '=' + s.state : '')));
-  (o.sets || []).forEach((s) => { const k = s.id + '=' + s.state; if (!has.has(k)) { has.add(k); acts.push({ op: 'set', id: s.id, state: s.state }); } });
+  (o.sets || []).forEach((s) => { const k = s.id + '=' + s.state + (s.attrs ? JSON.stringify(s.attrs) : ''); if (!has.has(k)) { has.add(k); acts.push(Object.assign({ op: 'set', id: s.id, state: s.state }, s.attrs ? { attrs: s.attrs } : {})); } });
   if (o.only) acts = acts.filter(o.only);
   const plainly = seekPlan, prefix = plainly(o.prefix || []);
   let tried = 0, breath = Date.now();
@@ -133,6 +134,11 @@ export function seekTrim(all, t0, stop) {
 // what a rule is about besides what the function reads: its other half coming to its state, and away from it again
 export const seekSets = (x, real) => {
   if (!x.other) return [];
+  // (an attribute of it: set to the value the rule names, and to another it can take)
+  if (x.otherAttr) {
+    const st = real[x.other], held = st && st.attributes ? st.attributes[x.otherAttr] : undefined, away = attrValues(st, x.otherAttr).vals.find((v) => v !== x.otherIs);
+    return [x.otherIs, away].filter((v) => v != null).map((v) => ({ id: x.other, state: null, attrs: { [x.otherAttr]: attrLike(v, held) } }));
+  }
   const now = real[x.other] ? String(real[x.other].state) : null, else1 = now != null && now !== x.otherIs && now !== 'unknown' && now !== 'unavailable' ? now : x.otherIs === 'on' ? 'off' : 'on';
   return [{ id: x.other, state: x.otherIs }, { id: x.other, state: else1 }];
 };

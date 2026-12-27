@@ -1427,7 +1427,7 @@ export class FunctionsBoard extends HTMLElement {
     _expText(x, got, r) {
       const nm = esc(this._checkName(x.id)), g = got == null ? '' : ' ' + T('chk_got', { got: esc(got) });
       if (isRule(x)) return this._ruleText(x) + (r && r.at != null ? ` (${esc(this._ruleBroke(x, r))})` : '');
-      if (x.k === 'state') return T('chk_x_state', { name: nm, state: esc(x.state) }) + g;
+      if (x.k === 'state' || x.k === 'attr') return T('chk_x_state', { name: x.k === 'attr' ? esc(this._subjName(x.id, x.attr)) : nm, state: esc(x.state) }) + g;
       if (x.k === 'ran') return T('chk_x_ran', { name: nm }) + g;
       if (x.k === 'stopped') return T('chk_x_stopped', { name: nm }) + g;
       return T('chk_x_notran', { name: nm }) + g;

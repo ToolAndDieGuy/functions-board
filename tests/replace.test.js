@@ -114,6 +114,18 @@ const { check } = require('./lib/check');
     && r.checks[0].steps[1].dev === 'd2' && r.checks[0].expect[0].id === 'light.new', r.checks[0]);
 }
 
+// 4b. (0.39.0b3) what a check expects of an attribute, and a rule about one, are renamed with their entity; two attributes
+// of one entity are two questions, not one asked twice
+{
+  const c = { id: 'c2', name: 'Fan', start: { 'climate.old': 'heat' }, items: [], steps: [{ op: 'set', id: 'binary_sensor.hob', state: 'on' }],
+    expect: [{ k: 'attr', id: 'climate.old', attr: 'fan_mode', state: 'on' }, { k: 'attr', id: 'climate.old', attr: 'temperature', state: '21' }, { k: 'within', id: 'climate.old', attr: 'fan_mode', is: 'on', other: 'climate.old', otherIs: 'heat', secs: 10 }] };
+  const r = replaceInChecks([c], { 'climate.old': 'climate.new' }, {});
+  check('saved checks: attributes expected and a rule about one are renamed with their entity, and two attributes of it aren\'t a clash',
+    r.changed && !(r.conflicts || []).length && r.checks[0].expect.every((x) => x.id === 'climate.new') && r.checks[0].expect[2].other === 'climate.new' && r.checks[0].expect[0].attr === 'fan_mode' && r.checks[0].expect[2].attr === 'fan_mode', r);
+  const two = replaceInChecks([Object.assign({}, c, { expect: [{ k: 'attr', id: 'climate.old', attr: 'fan_mode', state: 'on' }, { k: 'attr', id: 'climate.new', attr: 'fan_mode', state: 'auto' }] })], { 'climate.old': 'climate.new' }, {});
+  check('saved checks: ... while the same attribute expected two ways of what would be one entity is', (two.conflicts || []).length === 1 && !two.changed, two);
+}
+
 // 5. suggestDeviceMapping: domain+device_class, sole-domain, token overlap, unmatched
 {
   const oldEnts = [

@@ -6,6 +6,9 @@
 //   times   { id, is, how, n }                id must become `is` (an automation or a script: run; notify.x: be sent) exactly
 //                                             (how: eq), at most (most) or at least (least) n times
 //   hold    { id, other, otherIs }            nothing here may change id while other is `otherIs`; a person may
+//  - (0.39.0b3) What a rule speaks of is an entity's state, or one attribute of it: `attr` beside `id`, `otherAttr` beside
+//    `other` (a thermostat's fan mode, a light's brightness). `is` and `otherIs` are then values of that attribute
+//    (values.js attrStr). Everything below reads a lane, and a lane is of a state or of an attribute: nothing else differs.
 //  - A stretch counts from when it began, once it has lasted longer than secs: exactly secs is allowed. Each is by itself:
 //    short ones aren't added up. With 0, any breaks it, one that begins and ends in the same moment too. One still going
 //    on at the end counts for as long as it has lasted.
@@ -15,6 +18,7 @@
 //    other became so, it was in the state, the while held). None is `idle`: the rule didn't come up, which breaks nothing
 //    and shows nothing, and is never counted as held. How many times has no such thing: none is a count like any other.
 import { EXACT_RE } from '../constants.js';
+import { attrStr } from './values.js';
 import { FIXED_STATES } from '../states.js';
 
 export const RULE_SECS = 5;
@@ -63,12 +67,15 @@ export function cleanRule(x) {
   const has = (p) => RULE_KINDS[x.k].parts.includes(p), out = { k: x.k };
   const id = (v) => typeof v === 'string' && v.length < 300 && EXACT_RE.test(v), st = (v) => (v == null ? 'on' : String(v));
   const num = (v, dflt, max) => { const n = v == null ? dflt : +v; return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n)) : null; };
-  if (!id(x.id) || (has('other') && (!id(x.other) || x.id === x.other))) return null;
+  // (an attribute of it: a name, of something that has states. The two halves may be one entity when they aren't one thing of it)
+  const at = (v, of) => (typeof v === 'string' && v && v.length <= 100 && ruleCounts(of) === 'state' ? v : null);
+  const attr = at(x.attr, x.id), otherAttr = has('other') ? at(x.otherAttr, x.other) : null;
+  if (!id(x.id) || (has('other') && (!id(x.other) || (x.id === x.other && attr === otherAttr)))) return null;
   for (const p of RULE_KINDS[x.k].parts) {
-    if (p === 'id' || p === 'other') out[p] = x[p];
+    if (p === 'id' || p === 'other') { out[p] = x[p]; const a = p === 'id' ? attr : otherAttr; if (a) out[p === 'id' ? 'attr' : 'otherAttr'] = a; }
     else if (p === 'is' || p === 'otherIs') {
       if (p === 'is' && x.k === 'times' && ruleCounts(x.id) !== 'state') continue;
-      const v = st(x[p]);
+      const v = (p === 'is' ? attr : otherAttr) ? attrStr(st(x[p])) : st(x[p]);
       if (!v || v.length > 255) return null;
       out[p] = v;
     } else if (p === 'how') out.how = ['eq', 'most', 'least'].includes(x.how) ? x.how : 'eq';
@@ -78,12 +85,23 @@ export function cleanRule(x) {
 }
 
 // what an entity did in a run, as [{ t, s, lid }]: what it was at the start (null: not known), then each change of its state.
-// Changes of one moment are all there, in the order they happened
-export function stateLane(log, id, at, first) {
+// Changes of one moment are all there, in the order they happened. attr: of that attribute of it instead (the log says which
+// attributes changed with each entry, and to what)
+export function stateLane(log, id, at, first, attr) {
   const out = [{ t: at, s: first == null ? null : String(first), lid: null }];
-  log.forEach((e) => { if (e.kind === 'state' && e.key === id && String(e.to) !== out[out.length - 1].s) out.push({ t: e.t, s: String(e.to), lid: e.id }); });
+  log.forEach((e) => {
+    if (e.kind !== 'state' || e.key !== id || (attr && !(e.attrs && attr in e.attrs))) return;
+    const s = attr ? attrStr(e.attrs[attr]) : String(e.to);
+    if (s !== out[out.length - 1].s) out.push({ t: e.t, s, lid: e.id });
+  });
   return out;
 }
+// the lanes of a run for its rules: (id, attr) → what it, or that attribute of it, did. startOf(id) → the entity as the run
+// began ({ state, attributes }; null: not known)
+export const ruleLanes = (log, at, startOf) => (id, attr) => { const s = startOf(id); return stateLane(log, id, at, !s ? null : attr ? attrStr((s.attributes || {})[attr]) : s.state, attr || null); };
+// an entity, or one attribute of it, as one name for a lane (the kinds below go by one name for each half of a rule)
+const SUBJ = '\u0001';
+const subj = (id, attr) => (attr ? id + SUBJ + attr : id), unsubj = (k) => { const i = String(k).indexOf(SUBJ); return i < 0 ? [k, null] : [k.slice(0, i), k.slice(i + 1)]; };
 
 // the stretches where every lane is as wanted, read in the order of the log: { sure, may: [{ from, to }] }. sure: known all
 // through (two that touch, one sure and one not, are both given: the longer one that may have been is a stretch of its own)
@@ -177,10 +195,12 @@ const KINDS = {
   // (what the scenario sets is a person's doing, or something outside)
   hold(x, laneOf, end, log) {
     const b = laneOf(x.other), at = (e) => b.filter((s) => s.lid == null || s.lid < e.id).pop() || b[0], hits = [], unsure = [];
+    const [hid, hattr] = unsubj(x.id);
     log.forEach((e) => {
-      if (e.kind !== 'state' || e.key !== x.id || e.by === 'you' || String(e.from) === String(e.to)) return;
+      // (a change of it: of its state, or of the attribute the rule is about)
+      if (e.kind !== 'state' || e.key !== hid || e.by === 'you' || (hattr ? !(e.attrs && hattr in e.attrs) : String(e.from) === String(e.to))) return;
       const s = at(e);
-      if (s.s === x.otherIs) hits.push({ t: e.t, to: e.to, lid: e.id });
+      if (s.s === x.otherIs) hits.push({ t: e.t, to: hattr ? attrStr(e.attrs[hattr]) : e.to, lid: e.id });
       else if (!known(s.s)) unsure.push({ id: x.other, from: s.t, until: (b.slice(b.indexOf(s)).find((y) => known(y.s)) || { t: null }).t });
     });
     const asked = stretches([b], [x.otherIs], end).sure.length;
@@ -193,7 +213,14 @@ const KINDS = {
 // when (until null: to the end; short: the run ended before the time was up) }; what it rests on: asked, idle (see the top);
 // and what its kind has to say of it: count, few, going and errors (times), never and each (within), became (hold).
 // going: the runs not over when it ended (sbxGoing(eng)): how many times counts them
-export const runRule = (x, laneOf, end, log = [], going = []) => KINDS[x.k](x, laneOf, end, log, going);
+// laneOf(id, attr): of an attribute when the rule is about one (ruleLanes makes it)
+export function runRule(x, laneOf, end, log = [], going = []) {
+  if (!x.attr && !x.otherAttr) return KINDS[x.k](x, (id) => laneOf(id, null), end, log, going);
+  const y = Object.assign({}, x, { id: subj(x.id, x.attr) }, x.other ? { other: subj(x.other, x.otherAttr) } : {});
+  const r = KINDS[x.k](y, (k) => laneOf(...unsubj(k)), end, log, going);
+  // (what wasn't known: the entity, and which attribute of it)
+  return Object.assign(r, { unsure: (r.unsure || []).map((u) => { const [id, attr] = unsubj(u.id); return attr ? Object.assign({}, u, { id, attr }) : u; }) });
+}
 // the runs of a sandbox that have begun and aren't over, and those waiting their turn: [{ key, t }]
 export const sbxGoing = (eng) => {
   const out = [];

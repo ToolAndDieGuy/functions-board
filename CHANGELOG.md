@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Rules and saved checks can speak of an attribute.** A rule could only be about a thing's state, so an automation that
+  sets a thermostat's fan mode (and leaves it at "heat") had no rule that could be made of it, and a check of it only
+  expected that the automation ran. Beside each thing in a rule there is now **state** or one of its attributes, with the
+  values the entity says it can take. A check can expect an attribute at its end (**ends with its**). Explore suggests
+  such rules ("When Stove becomes on, Thermostat fan mode must be on within 10 s"), and a scenario kept as a check, or a
+  run saved as one, expects the attribute the automation set.
 - **Explore from a saved check.** A check's ⋯ menu has **Explore from here**: its steps are played in the sandbox, and Explore
   starts from where they leave the home.
 - **Edit a suggested rule before adding it.** Each rule Explore offers has **Edit** beside **Add**: the rules' editor opens on

@@ -285,9 +285,11 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
     (Array.isArray(c.expect) ? c.expect : []).forEach((x) => {
       if (!x || typeof x !== 'object' || !x.id) return;
       // a rule is about two things: made one, it would say a thing must not be so while it is so
-      if (isRule(x)) { const [a, b] = [em[x.id] || x.id, em[x.other] || x.other]; if (a === b) keys.add(a); return; }
+      // (0.39.0b3: unless its halves are two things of that one entity: its state and an attribute, or two attributes)
+      if (isRule(x)) { const [a, b] = [em[x.id] || x.id, em[x.other] || x.other]; if (a === b && (x.attr || '') === (x.otherAttr || '')) keys.add(a); return; }
       // (0.37.1b5) ran, didn't run and stopped are one question of a run, asked two ways: one of them each
-      const kind = x.k === 'state' ? 'state' : 'run';
+      // (0.39.0b3) ... and each attribute of an entity is a question of its own
+      const kind = x.k === 'state' ? 'state' : x.k === 'attr' ? 'attr:' + x.attr : 'run';
       const k = (em[x.id] || x.id) + '|' + kind, was = exp.get(k);
       if (was && (was.state !== x.state || was.k !== x.k)) keys.add(em[x.id] || x.id);
       if (!was) exp.set(k, x);

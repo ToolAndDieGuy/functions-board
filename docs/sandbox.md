@@ -303,9 +303,9 @@ It then says, most important first:
 - **Rules it seems to keep**: what answered what in every scenario ("When Hall motion becomes on, Hall light must be on within
   10 s"), offered only when at least two scenarios show it and none breaks it. **Add** makes one a rule of the function;
   **Add all** adds every one; **Edit** opens the rules' editor on one, to change its time or what it is about before it is
-  added. They are guesses at what you mean: add the ones you do. A rule speaks of states, so one is only read from a change
-  of state: a thermostat whose fan was turned on stays "heat", and no rule is made of that; nor of a measurement at one
-  exact number.
+  added. They are guesses at what you mean: add the ones you do. A rule is read from what changed: a state, or, where the
+  state stayed as it was, the attribute that did. A thermostat whose fan was turned on stays "heat": the rule offered is
+  of its fan mode, never that it "must be heat". None is made of a number (a measurement at one exact value, a brightness).
 - **What it couldn't tell**: a call whose effect the sandbox doesn't know, a scenario that needed an answer it doesn't have,
   automations that are turned off, and what it didn't try (a sentence with a word to fill in, a Z-Wave value).
 

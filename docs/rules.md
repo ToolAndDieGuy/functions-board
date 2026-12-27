@@ -21,8 +21,13 @@ can't be taken as typed (nothing, less than 0, 0.4 s) is said under the rule as 
 put right: it is never rounded into another rule, and never swapped for the number that was there before. Two things with the
 same name are listed with their entity ids.
 
-A rule speaks of a thing's state (on, open, heat), not of its attributes: there is no rule yet for a thermostat's fan mode
-or a light's brightness.
+**A state, or an attribute.** A rule is about a thing's state (on, open, heat) or about one of its attributes: beside each
+thing in the sentence, where it has any, is a second control that says **state** and lists them (a thermostat's *fan mode*
+or *preset*, a light's *effect*). So an automation that turns a thermostat's fan on, and leaves it at *heat*, can have its
+rule: *When Stove becomes on, Thermostat fan mode must be on within 10 s*. The values are picked where the entity says
+which there are (its fan modes), and typed where it doesn't (a temperature, a brightness): a number is kept as the number
+it is, so 21.0 and 21 are the same. Left out of the list: a thing's name and picture, how it was set up (a helper's
+limits, a sensor's unit), and the lists of what it can be set to.
 
 A rule about something a saved check never recorded can't be told on that check: it says so, and it is told on recorded
 history and on checks that have it.

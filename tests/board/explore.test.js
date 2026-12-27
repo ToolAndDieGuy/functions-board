@@ -113,7 +113,11 @@ test('0.39.0 An attribute set with the state left as it was is said as that: on 
   const row = await D(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="scs"] .fbrow')].find((x) => /Hob on, fan on/.test(x.textContent)); return r ? [...r.querySelectorAll('.sbxol')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()) : null; });
   check('0.39.0 a scenario that sets a fan mode says it sets that, not that it leaves the thermostat heat', !!row && row.some((l) => /^Sets Zone: fan mode → on$/i.test(l)) && !row.some((l) => /^Leaves .*Zone/.test(l)), row);
   const sug = await txt(page, '.sbex [data-key="sug"] .fbrow');
-  check('0.39.0 ... and no rule is suggested of the thermostat\'s state, which never changed', !sug.some((r) => /Zone/.test(r)), sug);
+  check('0.39.0 ... and no rule is suggested of the thermostat\'s state, which never changed', !sug.some((r) => /Zone must be heat/i.test(r)), sug);
+  check('0.39.0 ... the rule suggested is of what did change: its fan mode on, soon after the hob comes on', sug.some((r) => /^When Hob becomes on, Zone fan mode must be on within 10 sShown by \d+ scenarios? of \d+, broken by none\.AddEdit$/.test(r)), sug);
+  await press(page, /Hob on, fan on/, 'sbx-ex-keep');
+  const keptC = await until(() => el(page, (b, l) => { const c = b._checksOf(l)[0], r = c && b._checkResOf(l).get(c.id); return r ? { expect: c.expect.filter((x) => x.id === 'climate.fb_zone'), ok: r.ok } : null; }, lid), 15000).catch(() => null);
+  check('0.39.0 ... and the scenario kept as a check expects the fan mode it set, and passes', !!keptC && keptC.ok === true && JSON.stringify(keptC.expect) === JSON.stringify([{ k: 'attr', id: 'climate.fb_zone', attr: 'fan_mode', state: 'on' }]), keptC);
   await press(page, /Hob on, fan on/, 'sbx-ex-show');
   await until(() => el(page, (b, z) => (b._sbx && b._sbx.eng.log.some((e) => e.kind === 'state' && e.key === z) ? true : null), ZONE), 15000).catch(() => null);
   await fbq(page, '.drawer .sbtabs [data-tab="tl"]').click().catch(() => {});

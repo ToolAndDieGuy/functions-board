@@ -31,8 +31,13 @@ a renamed entity) breaks it.
 1. Open the [sandbox](sandbox.md) and do what the check is about: open the door, move the clock 15 minutes.
 2. **Save as a check**. Give it a name ("Door left open closes it after 15 min").
 3. Tick what it expects. The board offers what came of your run: the door ends **closed**, "Close garage" **runs to the
-   end**, an automation **is stopped by its conditions**, another **doesn't run**. Tick only what matters, so the
-   check doesn't fail for something you don't care about.
+   end**, an automation **is stopped by its conditions**, another **doesn't run**. Where an automation changed an
+   attribute and left the state as it was, it offers that: the thermostat's *fan mode* ends **on** (that it "ends heat"
+   would pass whatever the automation did). Tick only what matters, so the check doesn't fail for something you don't
+   care about.
+
+In a check's editor, **ends with its** adds an expectation of an attribute: pick the thing, which attribute of it, and
+type the value it should end with.
 
 The check keeps the steps you took, the states and time they started from, and what you ticked.
 

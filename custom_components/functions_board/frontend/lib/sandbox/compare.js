@@ -4,7 +4,7 @@
 import { EXACT_RE, canon } from '../constants.js';
 import { playCheck, runCheck } from './checks.js';
 import { sbxOwn } from './past.js';
-import { stateLane } from './rules.js';
+import { ruleLanes } from './rules.js';
 import { localAt } from './values.js';
 
 /* ---------- outcomes, worst first: 'broken' newly, 'cant' it can't be told, 'already' in both, 'fixed', 'same' passes in both,
@@ -101,7 +101,8 @@ export function cmpPut(c, saved, edited) {
     outcome: cmpWorst(rows.map((r) => r.outcome)), saved, edited, c };
 }
 // what an entity did in one version of a scenario
-export const cmpLane = (one, side, id) => { const f = (one.c.start || {})[id]; return stateLane(one[side].log, id, one.at, f ? f.state : one[side].began(id)); };
+// (attr: of that attribute of it)
+export const cmpLane = (one, side, id, attr) => ruleLanes(one[side].log, one.at, (k) => (one.c.start || {})[k] || (one[side].startOf ? one[side].startOf(k) : null))(id, attr || null);
 
 /* ---------- recorded history as a scenario */
 // Home Assistant's history has what the function itself did along with what happened to it. Replayed as it is, the saved

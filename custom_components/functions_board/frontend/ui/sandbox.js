@@ -1,4 +1,4 @@
-import { humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart } from '../lib/index.js';
+import { humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
@@ -694,12 +694,16 @@ export const sandboxPart = joinPart('sandbox', {
       const g = this._sbx, log = g.eng.log.filter((e) => e.id >= act.a && e.id <= act.b), nm = (k) => this._boxName(k);
       const started = [...new Set(log.filter((e) => e.kind === 'trigger').map((e) => e.key))];
       const changed = new Map();
-      log.filter((e) => e.kind === 'state' && e.by !== 'you').forEach((e) => changed.set(e.key, e.to));
+      // (each as it came out of it: the state it was left in, where that changed; where it stayed as it was, what of it did.
+      // A timer started and then restarted became active: that is what came of it, not that it was last restarted)
+      const moved = new Set(), sets = new Map();
+      log.filter((e) => e.kind === 'state' && e.by !== 'you').forEach((e) => { if (attrOnly(e)) sets.set(e.key, Object.assign(sets.get(e.key) || {}, e.attrs)); else { moved.add(e.key); changed.set(e.key, ` → ${e.to}`); } });
+      sets.forEach((a, k) => { if (!moved.has(k)) changed.set(k, `: ${Object.entries(a).map(([n, v]) => `${n.replace(/_/g, ' ')} → ${v}`).join(', ')}`); });
       const due = g.eng.pending().filter((x) => x.at > g.eng.now);
       const list = (xs, n) => xs.slice(0, n).join(', ') + (xs.length > n ? ' ' + T('sbx_sum_more', { n: xs.length - n }) : '');
       const parts = [];
       parts.push(started.length ? P('sbx_sum_started', started.length) + ': ' + list(started.map(nm), 3) : T('sbx_sum_none'));
-      if (changed.size) parts.push(T('sbx_sum_changed', { what: list([...changed].map(([k, v]) => `${nm(k)} → ${v}`), 3) }));
+      if (changed.size) parts.push(T('sbx_sum_changed', { what: list([...changed].map(([k, v]) => `${nm(k)}${v}`), 3) }));
       if (log.some((e) => e.kind === 'pause')) parts.push(T('sbx_sum_paused'));
       else if (due.length) parts.push(T('sbx_sum_next', { what: due[0].label, t: this._sbxWhen(due[0].at) }));
       return parts.join('; ') + '.';

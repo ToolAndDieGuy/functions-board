@@ -1662,7 +1662,7 @@
  {
   "name": "checks: a run expected of anything",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      if (k !== 'state' && !/^(automation|script)\\./.test(id)) { m.querySelector('.dval').textContent = T('chk_e_need_run'); return; }\n",
+  "find": "      if (k !== 'state' && k !== 'attr' && !/^(automation|script)\\./.test(id)) { m.querySelector('.dval').textContent = T('chk_e_need_run'); return; }\n",
   "replace": "",
   "suite": "board-sandbox",
   "expect": "needs an automation or a script",
@@ -12675,8 +12675,8 @@
  {
   "name": "replace: ran and didn't run of one automation aren't a conflict (0.37.1b5)",
   "file": "custom_components/functions_board/frontend/lib/replace.js",
-  "find": "      const kind = x.k === 'state' ? 'state' : 'run';",
-  "replace": "      const kind = x.k;",
+  "find": "const kind = x.k === 'state' ? 'state' : x.k === 'attr' ? 'attr:' + x.attr : 'run';",
+  "replace": "const kind = x.k;",
   "suite": "replace",
   "expect": "0.37.1b5 a check that expects the old one to run"
  },
@@ -18279,7 +18279,7 @@
  {
   "name": "compare: a rule may be about one thing twice",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": " || x.id === x.other",
+  "find": " || (x.id === x.other && attr === otherAttr)",
   "replace": "",
   "suite": "compare",
   "expect": "a rule about one thing twice"
@@ -20906,24 +20906,24 @@
  {
   "name": "suggest: a state left as it was is read as an answer",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "|| seen.has(f.key) || !moved(f) || !exact(f.to)) continue;",
-  "replace": "|| seen.has(f.key) || !exact(f.to)) continue;",
+  "find": "const said = (e) => (moved(e) ?",
+  "replace": "const said = (e) => (true ?",
   "suite": "explore",
   "expect": "suggest: a state left as it was while an attribute was set makes no rule"
  },
  {
   "name": "suggest: an exact number starts a rule",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "|| !ok(e.key) || !exact(e.to)) return;",
-  "replace": "|| !ok(e.key)) return;",
+  "find": "(moved(e) ? (exact(e.to) ? [{ attr: null, to: String(e.to) }] : [])",
+  "replace": "(moved(e) ? [{ attr: null, to: String(e.to) }]",
   "suite": "explore",
   "expect": "suggest: a measurement at one exact number is no start for a rule"
  },
  {
   "name": "suggest: an attribute set ends the look for what answered",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "        if (!f.set || f.key === e.key || !ok(f.key) || seen.has(f.key) || !moved(f) || !exact(f.to)) continue;",
-  "replace": "        if (!moved(f)) break;\n        if (!f.set || f.key === e.key || !ok(f.key) || seen.has(f.key) || !exact(f.to)) continue;",
+  "find": "        if (!f.set || f.key === e.key || !ok(f.key)) continue;\n",
+  "replace": "        if (!f.set || f.key === e.key || !ok(f.key)) continue;\n        if (!moved(f)) break;\n",
   "suite": "explore",
   "expect": "while what did change state right after it is still read"
  },
@@ -20999,8 +20999,8 @@
  {
   "name": "explore, board: a rule is suggested of a state that never changed",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "seen.has(f.key) || !moved(f) || !exact(f.to)) continue;",
-  "replace": "seen.has(f.key) || !exact(f.to)) continue;",
+  "find": "const said = (e) => (moved(e) ?",
+  "replace": "const said = (e) => (true ?",
   "suite": "board-explore",
   "expect": "and no rule is suggested of the thermostat.s state, which never changed",
   "only": "An attribute set"
@@ -21103,5 +21103,298 @@
   "suite": "board-map",
   "expect": "and what was picked stays in sight above the sheet",
   "only": "Map on a phone"
+ },
+ {
+  "name": "attr: a rule drops the attribute it is about",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "if (a) out[p === 'id' ? 'attr' : 'otherAttr'] = a; }",
+  "replace": "}",
+  "suite": "rules",
+  "expect": "attr: a rule keeps the attribute it is about beside the entity"
+ },
+ {
+  "name": "attr: a number is kept as it was typed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "const v = (p === 'is' ? attr : otherAttr) ? attrStr(st(x[p])) : st(x[p]);",
+  "replace": "const v = st(x[p]);",
+  "suite": "rules",
+  "expect": "attr: a number is kept as the number it is"
+ },
+ {
+  "name": "attr: one entity can't be both halves, whatever of it each is",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "(x.id === x.other && attr === otherAttr)",
+  "replace": "(x.id === x.other)",
+  "suite": "rules",
+  "expect": "attr: one entity can be both halves when they are two things of it"
+ },
+ {
+  "name": "attr: an attribute's lane takes every change of the entity",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "(attr && !(e.attrs && attr in e.attrs))",
+  "replace": "(attr && !e.attrs)",
+  "suite": "rules",
+  "expect": "attr: an attribute.s lane starts from what it was and has each change of it, and only of it"
+ },
+ {
+  "name": "attr: a rule about an attribute is held on the state",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "(k) => laneOf(...unsubj(k))",
+  "replace": "(k) => laneOf(unsubj(k)[0], null)",
+  "suite": "rules",
+  "expect": "attr: held on the attribute: on within 10 s of the hob coming on holds"
+ },
+ {
+  "name": "attr: an attribute's lane has the state's values",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "const s = attr ? attrStr(e.attrs[attr]) : String(e.to);",
+  "replace": "const s = String(e.to);",
+  "suite": "rules",
+  "expect": "attr: for too long and how many times count the attribute.s own stretches and changes"
+ },
+ {
+  "name": "attr: what isn't known doesn't say which attribute",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "return attr ? Object.assign({}, u, { id, attr }) : u; }) });",
+  "replace": "return u; }) });",
+  "suite": "rules",
+  "expect": "attr: an attribute the run never had isn.t known"
+ },
+ {
+  "name": "attr: left alone only sees changes of state",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "(hattr ? !(e.attrs && hattr in e.attrs) : String(e.from) === String(e.to))",
+  "replace": "String(e.from) === String(e.to)",
+  "suite": "rules",
+  "expect": "attr: left alone is of the attribute too"
+ },
+ {
+  "name": "attr: an attribute expected is always as expected",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "return { ok: got != null && got === attrStr(x.state), got: got == null ? 'none' : got }; }",
+  "replace": "return { ok: true, got: got == null ? 'none' : got }; }",
+  "suite": "rules",
+  "expect": "attr: in a check: the rule holds as the automation sets the fan, and the attribute is expected at its end"
+ },
+ {
+  "name": "attr: a check's rules don't know what an attribute was as it began",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "ruleLanes(eng.log, c.at, (id) => states[id] || null)",
+  "replace": "ruleLanes(eng.log, c.at, () => null)",
+  "suite": "rules",
+  "expect": "and with the automation setting another mode both say so"
+ },
+ {
+  "name": "attr: an attribute expected is kept as it was typed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "state: attrStr(sem(x.state, 255)) }",
+  "replace": "state: sem(x.state, 255) }",
+  "suite": "rules",
+  "expect": "attr: an expectation of an attribute is kept with its attribute and its value as that value is"
+ },
+ {
+  "name": "attr: the search sets the state for a rule that starts from an attribute",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "  if (x.otherAttr) {",
+  "replace": "  if (false) {",
+  "suite": "rules",
+  "expect": "attr: to break a rule that starts from an attribute, the search sets it to that value and to another it can take"
+ },
+ {
+  "name": "attr: an entity's own list of what an attribute can be isn't read",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
+  "find": "[ATTR_LISTS[attr], attr + 's', attr + '_list']",
+  "replace": "[ATTR_LISTS[attr], attr + '_list']",
+  "suite": "rules",
+  "expect": "attr: the values offered: what the entity says it can be, the one it is first"
+ },
+ {
+  "name": "attr: how a thing was set up is offered as an attribute of it",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
+  "find": "!ATTR_SETUP.includes(a) && ",
+  "replace": "",
+  "suite": "rules",
+  "expect": "attr: the attributes offered are those that say one thing of it"
+ },
+ {
+  "name": "attr: yes and no set back as words",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
+  "find": "  if (typeof held === 'boolean') return String(text) === 'true';\n",
+  "replace": "",
+  "suite": "rules",
+  "expect": "attr: a value set back on an entity is of the kind it holds"
+ },
+ {
+  "name": "reach: a check kept expects nothing of what was set of an attribute",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "  ...(out.attrs || []).flatMap((a) => Object.entries(a.attrs).filter(([, v]) => one(v)).map(([attr, v]) => ({ k: 'attr', id: a.id, attr, state: attrStr(v) }))),\n",
+  "replace": "",
+  "suite": "explore",
+  "expect": "it expects the attribute as the function left it: the fan mode on"
+ },
+ {
+  "name": "suggest: nothing is read from an attribute that changed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": ": Object.entries(e.attrs || {}).filter(([, v]) => one(v) && exact(v)).map(([attr, v]) => ({ attr, to: attrStr(v) })));",
+  "replace": ": []);",
+  "suite": "explore",
+  "expect": "the rule is of what did change: the fan mode on within 10 s of the hob coming on"
+ },
+ {
+  "name": "suggest: a number an attribute was set to makes a rule",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": ".filter(([, v]) => one(v) && exact(v))",
+  "replace": ".filter(([, v]) => one(v))",
+  "suite": "explore",
+  "expect": "suggest: of the attributes set, one that is a number makes no rule"
+ },
+ {
+  "name": "suggest: a rule that starts from an attribute is said to start from the state",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "w.attr ? { otherAttr: w.attr } : {}",
+  "replace": "{}",
+  "suite": "explore",
+  "expect": "suggest: an attribute the scenario set can be what a rule starts from"
+ },
+ {
+  "name": "attr, board: no attribute is offered beside a thing",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "const l = ruleCounts(id) === 'state' ? this._ruleAttrs(c, id, on) : [];",
+  "replace": "const l = [];",
+  "suite": "board-rules",
+  "expect": "beside the thing a rule is about: its state, or one of its attributes",
+  "only": "about an attribute"
+ },
+ {
+  "name": "attr, board: an attribute picked keeps a state as its value",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "else y[st] = y[a] ? (this._ruleVals(c, y[ent], y[a]).vals[0] || '') : this._ruleStates(c, y[ent])[0];",
+  "replace": "else y[st] = this._ruleStates(c, y[ent])[0];",
+  "suite": "board-rules",
+  "expect": "an attribute picked: its values are the ones the entity says it can take",
+  "only": "about an attribute"
+ },
+ {
+  "name": "attr, board: a rule about an attribute is said of the thing",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "return attr ? `${n} ${attrName(this._hass, this._hass.states[k], attr).toLowerCase()}` : n; },",
+  "replace": "return n; },",
+  "suite": "board-rules",
+  "expect": "saved, the rule is about that attribute, and says so",
+  "only": "about an attribute"
+ },
+ {
+  "name": "attr, board: an attribute expected never passes",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "return { ok: got != null && got === attrStr(x.state), got: got == null ? 'none' : got }; }",
+  "replace": "return { ok: false, got: got == null ? 'none' : got }; }",
+  "suite": "board-rules",
+  "expect": "a check that expects the fan mode on passes, held to the rule",
+  "only": "about an attribute"
+ },
+ {
+  "name": "attr, board: an attribute expected is said of the thing",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "name: x.k === 'attr' ? esc(this._subjName(x.id, x.attr)) : nm,",
+  "replace": "name: nm,",
+  "suite": "board-rules",
+  "expect": "one that expects another mode fails, and says what the attribute was",
+  "only": "about an attribute"
+ },
+ {
+  "name": "attr, board: ends with its offers no attributes",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      sel.hidden = !on;\n",
+  "replace": "      sel.hidden = true;\n",
+  "suite": "board-rules",
+  "expect": "in a check.s editor the attribute expected is said with its value",
+  "only": "about an attribute"
+ },
+ {
+  "name": "attr, board: an attribute expected can be added with no value",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if ((k === 'state' || k === 'attr') && !st) {",
+  "replace": "if (k === 'state' && !st) {",
+  "suite": "board-rules",
+  "expect": "added, with its value typed",
+  "only": "about an attribute"
+ },
+ {
+  "name": "attr, board: a rule with a value left empty is dropped at Save",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (d.c.expect.some((x) => isRule(x) && !cleanRule(x))) {",
+  "replace": "if (false) {",
+  "suite": "board-rules",
+  "expect": "a value the entity names no list for is typed, starting from what it is",
+  "only": "about an attribute"
+ },
+ {
+  "name": "attr, board: a number typed for an attribute is kept as typed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "const v = (p === 'is' ? attr : otherAttr) ? attrStr(st(x[p])) : st(x[p]);",
+  "replace": "const v = st(x[p]);",
+  "suite": "board-rules",
+  "expect": "typed, the rule is kept with the number as it is",
+  "only": "about an attribute"
+ },
+ {
+  "name": "attr, board: Save as a check offers the state it left as it was",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (attrOnly(e)) Object.keys(e.attrs).forEach((a) => q.attrs.add(a)); else q.moved = true;",
+  "replace": "q.moved = true;",
+  "suite": "board-rules",
+  "expect": "Save as a check offers the fan mode as the automation left it",
+  "only": "about an attribute"
+ },
+ {
+  "name": "attr, board: a step's summary says the state it left as it was",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      sets.forEach((a, k) => { if (!moved.has(k)) changed.set(k, `: ${Object.entries(a).map(([n, v]) => `${n.replace(/_/g, ' ')} → ${v}`).join(', ')}`); });\n",
+  "replace": "",
+  "suite": "board-rules",
+  "expect": "and what the step came to is said as the fan mode changing",
+  "only": "about an attribute"
+ },
+ {
+  "name": "explore, board: no rule is offered of an attribute that changed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": ": Object.entries(e.attrs || {}).filter(([, v]) => one(v) && exact(v)).map(([attr, v]) => ({ attr, to: attrStr(v) })));",
+  "replace": ": []);",
+  "suite": "board-explore",
+  "expect": "the rule suggested is of what did change: its fan mode on",
+  "only": "An attribute set"
+ },
+ {
+  "name": "explore, board: a scenario kept expects nothing of the fan mode it set",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "  ...(out.attrs || []).flatMap((a) => Object.entries(a.attrs).filter(([, v]) => one(v)).map(([attr, v]) => ({ k: 'attr', id: a.id, attr, state: attrStr(v) }))),\n",
+  "replace": "",
+  "suite": "board-explore",
+  "expect": "and the scenario kept as a check expects the fan mode it set, and passes",
+  "only": "An attribute set"
+ },
+ {
+  "name": "replace: two attributes of one entity are one question asked twice",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "x.k === 'attr' ? 'attr:' + x.attr : 'run';",
+  "replace": "'run';",
+  "suite": "replace",
+  "expect": "attributes expected and a rule about one are renamed with their entity"
+ },
+ {
+  "name": "replace: a rule about a thing and an attribute of it is a clash",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "if (a === b && (x.attr || '') === (x.otherAttr || '')) keys.add(a); return; }",
+  "replace": "if (a === b) keys.add(a); return; }",
+  "suite": "replace",
+  "expect": "attributes expected and a rule about one are renamed with their entity"
+ },
+ {
+  "name": "replace: the same attribute expected two ways is no clash",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "'attr:' + x.attr : 'run';",
+  "replace": "'attr:' + x.attr + x.state : 'run';",
+  "suite": "replace",
+  "expect": "while the same attribute expected two ways of what would be one entity is"
  }
 ]
