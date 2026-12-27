@@ -535,6 +535,8 @@ class TemplateWatch:
         found: list[dict[str, Any]] = []
         failed: dict[str, Any] = {}
         runs_of: dict[str, Any] = {}
+        # the home's days, today first (each once: a day of 23 or 25 hours is still one)
+        daykeys = list(dict.fromkeys(self._day(now - k * 86400) for k in range(early.BUSY_DAYS + 3)))
         for eid, rec in self.data["autos"].items():
             state = hass.states.get(eid)
             if state is None:
@@ -551,6 +553,8 @@ class TemplateWatch:
                 # (an entity made before Home Assistant kept when says 1970: not known)
                 "made": made.timestamp() if hasattr(made, "timestamp") and made.timestamp() > 86400 else None, "edited": rec.get("edited"),
                 "blind": [*gaps, *rec.get("offs", []), *([[rec["off_at"], now]] if rec.get("off_at") else [])], "traces": traces,
+                # (0.39.0b4) how often it ran each day, for a day far busier than its own (early.py: busier)
+                "days": {day: row[0] for day, row in (rec.get("days") or {}).items() if row}, "daykeys": daykeys, "watched": self.data.get("since"),
             }
             # how each ended: as kept, or as its trace says now (a trace may be finished only after the run's end was heard:
             # then it is kept from here on, for when the trace is gone)
@@ -568,7 +572,7 @@ class TemplateWatch:
                 found.append({**one, "cfg": rec.get("cfg") or "", "sig": early.sig_of(one, rec.get("cfg"))})
             if (bad := early.failed_since(item)) is not None:
                 failed[eid] = bad
-        rank = {"blocked": 0, "stopped": 1, "slower": 2, "quiet": 3}
+        rank = {"blocked": 0, "stopped": 1, "busier": 2, "slower": 3, "quiet": 4}
         found.sort(key=lambda f: (rank[f["kind"]], f["id"]))
         out = {"now": now, "since": self.data["since"], "found": found, "failed": failed, "runs": runs_of}
         self._early = (now, out)
@@ -576,7 +580,7 @@ class TemplateWatch:
 
     def unusual(self, autos: list[str]) -> list[dict[str, Any]]:
         """Those of these automations that are not as usual, and that nobody has said are intended (setaside.py)."""
-        mine, aside = set(autos), self.aside.of("blocked", "stopped", "slower", "quiet")
+        mine, aside = set(autos), self.aside.of("blocked", "stopped", "busier", "slower", "quiet")
         return [f for f in self.early()["found"]
                 if f["id"] in mine and not ((a := aside.get(f"{f['kind']}|{f['id']}")) and a.get("level") == "meant" and a.get("sig") == f["sig"])]
 

@@ -14,6 +14,12 @@
   a wait is, a step left out. It says which of them come out differently by the check's own expectations and the
   function's rules, shortens one that breaks to the steps the break needs, and lets you play it in the sandbox or keep it
   as a check of its own. The check you started from is never changed.
+- **Not as usual: it ran far more often than it does.** An automation that ran at least three times as often today as on
+  its busiest day of the two weeks before (and at least twenty times more) is listed in Home health and in its
+  function's problems, with how often and what its days were like. A flapping sensor or two automations setting each
+  other off usually show up here first. Nothing more is recorded for it.
+- **One thing behind several.** An automation that isn't as usual and starts from, or asks about, something that is
+  unavailable or gone says so. Two or more that go by the same such thing are gathered under it, with since when.
 - **Today's saved checks, tried on a saved version.** A version's **Compare** says what differs in its configs; it can now
   also run today's checks on the version and on now (or on another version), and say what has broken or mended between
   the two, before you make it active.

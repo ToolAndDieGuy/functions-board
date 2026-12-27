@@ -407,7 +407,7 @@ export const USES = {
   },
   early: {
     conflict: ['_asideHeard'],
-    core: ['_fmtState', '_nameOf', '_pageRefresh', '_save', '_toast', '_ws'],
+    core: ['_fmtState', '_known', '_nameOf', '_pageRefresh', '_save', '_toast', '_ws'],
     debug: ['_dbgSlow'],
     drawing: ['_renderHeader'],
     health: ['_hhWhere'],

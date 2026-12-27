@@ -21904,5 +21904,164 @@
   "suite": "board-rules",
   "expect": "0.39.0b4 ... a step left out that it needs breaks it too",
   "only": "Variations of a saved check"
+ },
+ {
+  "name": "busier: three times its busiest day is enough",
+  "file": "custom_components/functions_board/early.py",
+  "find": "        if n >= BUSY_TIMES * most and n - most >= BUSY_MORE:",
+  "replace": "        if n >= BUSY_TIMES * most:",
+  "suite": "backend",
+  "expect": "test_far_busier_than_itself"
+ },
+ {
+  "name": "busier: twenty more runs are enough",
+  "file": "custom_components/functions_board/early.py",
+  "find": "        if n >= BUSY_TIMES * most and n - most >= BUSY_MORE:\n            usual",
+  "replace": "        if n - most >= BUSY_MORE:\n            usual",
+  "suite": "backend",
+  "expect": "test_far_busier_than_itself"
+ },
+ {
+  "name": "busier: held to its middle day",
+  "file": "custom_components/functions_board/early.py",
+  "find": "n, most = days.get(keys[i], 0), max((days.get(k, 0) for k in before), default=0)",
+  "replace": "n, most = days.get(keys[i], 0), int(_middle([float(days.get(k, 0)) for k in before]))",
+  "suite": "backend",
+  "expect": "test_far_busier_than_itself"
+ },
+ {
+  "name": "busier: one counted for three days has a usual",
+  "file": "custom_components/functions_board/early.py",
+  "find": "    if len(keys) < BUSY_KNOWN + 2 or watched is None or now - watched < BUSY_KNOWN * DAY:\n        return None\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_far_busier_than_itself"
+ },
+ {
+  "name": "busier: yesterday's is forgotten today",
+  "file": "custom_components/functions_board/early.py",
+  "find": "    for i in (0, 1):\n        before = keys",
+  "replace": "    for i in (0,):\n        before = keys",
+  "suite": "backend",
+  "expect": "test_far_busier_than_itself"
+ },
+ {
+  "name": "busier: a word about it is about its configuration",
+  "file": "custom_components/functions_board/early.py",
+  "find": "    if found[\"kind\"] == \"busier\":\n        return str(found[\"day\"])\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_far_busier_than_itself"
+ },
+ {
+  "name": "dead: what it only sets counts",
+  "file": "custom_components/functions_board/frontend/lib/early.js",
+  "find": "if (r.off || (r.role !== 'trigger' && r.role !== 'condition') || !EID.test(r.ref || '')) return;",
+  "replace": "if (r.off || !EID.test(r.ref || '')) return;",
+  "suite": "early",
+  "expect": "dead: what it starts from or asks about that is unavailable or gone"
+ },
+ {
+  "name": "dead: unknown counts as not there",
+  "file": "custom_components/functions_board/frontend/lib/early.js",
+  "find": "if (st && st.state !== 'unavailable') return;",
+  "replace": "if (st && st.state !== 'unavailable' && st.state !== 'unknown') return;",
+  "suite": "early",
+  "expect": "dead: what it starts from or asks about that is unavailable or gone"
+ },
+ {
+  "name": "dead: named twice, the last way is said",
+  "file": "custom_components/functions_board/frontend/lib/early.js",
+  "find": "if (!out.has(r.ref) || r.role === 'trigger') out.set(",
+  "replace": "if (true) out.set(",
+  "suite": "early",
+  "expect": "dead: named twice, what it starts from says how"
+ },
+ {
+  "name": "shared: one alone is a group",
+  "file": "custom_components/functions_board/frontend/lib/early.js",
+  "find": "    if (of.length < 2) return;\n",
+  "replace": "",
+  "suite": "early",
+  "expect": "shared: ... each under one only, and one alone"
+ },
+ {
+  "name": "shared: one automation under two things",
+  "file": "custom_components/functions_board/frontend/lib/early.js",
+  "find": "    const of = g.of.filter((x) => !taken.has(x));",
+  "replace": "    const of = g.of;",
+  "suite": "early",
+  "expect": "shared: several things behind several each"
+ },
+ {
+  "name": "shared: the thing behind fewest first",
+  "file": "custom_components/functions_board/frontend/lib/early.js",
+  "find": ".sort((a, b) => b.of.length - a.of.length ||",
+  "replace": ".sort((a, b) => a.of.length - b.of.length ||",
+  "suite": "early",
+  "expect": "shared: two or more under one thing"
+ },
+ {
+  "name": "busier, board: said as slower",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "        : f.kind === 'busier' ? (f.most ?",
+  "replace": "        : f.kind === 'busierX' ? (f.most ?",
+  "suite": "board-early",
+  "expect": "0.39.0b4 a day far busier than its own",
+  "only": "far busier"
+ },
+ {
+  "name": "busier, board: none before said as a number",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "f.kind === 'busier' ? (f.most ? P('early_busier',",
+  "replace": "f.kind === 'busier' ? (true ? P('early_busier',",
+  "suite": "board-early",
+  "expect": "0.39.0b4 ... yesterday's by its date, none before said as none",
+  "only": "far busier"
+ },
+ {
+  "name": "busier, board: every day is today",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "return same(d, now) ? T('early_today')",
+  "replace": "return true ? T('early_today')",
+  "suite": "board-early",
+  "expect": "0.39.0b4 ... yesterday's by its date, none before said as none",
+  "only": "far busier"
+ },
+ {
+  "name": "shared, board: nothing is gathered",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "const rows = sh.groups.map((g) => this._earlyGroup(g, !label)).join('') + sh.rest.map((x) => this._earlyRow(x, !label)).join('')",
+  "replace": "const rows = list.map((x) => this._earlyRow(x, !label)).join('')",
+  "suite": "board-early",
+  "expect": "0.39.0b4 two that go by one thing that is unavailable are under it",
+  "only": "under one thing they go by"
+ },
+ {
+  "name": "shared, board: the thing is said again in each line",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "this._earlyRow(Object.assign({}, x, { grouped: true }), where)",
+  "replace": "this._earlyRow(x, where)",
+  "suite": "board-early",
+  "expect": "0.39.0b4 ... each of them still has its own line",
+  "only": "under one thing they go by"
+ },
+ {
+  "name": "shared, board: what it goes by isn't read",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "dead: cfg ? earlyDead(analyze(cfg, false, (x) => this._known(x)).refs, (id) => this._hass.states[id]) : [] });",
+  "replace": "dead: [] });",
+  "suite": "board-early",
+  "expect": "0.39.0b4 two that go by one thing that is unavailable are under it",
+  "only": "under one thing they go by"
+ },
+ {
+  "name": "shared, board: one alone says nothing of what isn't there",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "const d = !x.grouped && x.dead && x.dead[0],",
+  "replace": "const d = null,",
+  "suite": "board-early",
+  "expect": "0.39.0b4 ... the others stay as they were, after the group",
+  "only": "under one thing they go by"
  }
 ]

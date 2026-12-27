@@ -140,6 +140,15 @@ them.
   reads the answer (`ui/early.js`, `lib/early.js`: `earlyIn`), says it, and counts it with the function's problems
   (`_probCount`); an automation listed here is left out of Quiet automations (`_quietOf`). A stretch off or unwatched is never
   held against it. The cases are `tests/backend/test_early.py`.
+  **Busier** (0.39.0b4, `_busier`): a day (today, else yesterday) with at least `BUSY_TIMES` its busiest of the `BUSY_DAYS`
+  before and `BUSY_MORE` more runs, from the day rows `days.py` already keeps (`item["days"]`, `daykeys` from the home's own
+  clock, `watched`: none collected for it). Held to the busiest earlier day, not the middle one, so a weekly rhythm is as
+  usual; `sig` is the day. The thresholds are starting values, to be held up to the reference home's weeks before they are
+  moved. **One thing behind several** (0.39.0b4, the page's own: `lib/early.js` `earlyDead`, `sharedCauses`): `_earlyRead`
+  reads each found automation's config and keeps what it starts from or asks about that is unavailable or has no state
+  (`x.dead`; unknown is a state many things are in, so it doesn't count); `_earlyHtml` gathers two or more under one such
+  thing (`_earlyGroup`), each automation under one only, and a single one says it in its own line. Direct only: what goes
+  through a helper is caught by the helper being unavailable itself.
   A fourth kind, `quiet`, is an automation with no rhythm to go by that hasn't run in `QUIET_AFTER` (30 days; the board filters
   for longer, as the person chose): it replaced `findQuietAutomations` and the Quiet automations list, so there is one
   detector, one list (`ui/early.js`) and one way to set aside (`setaside.py`, kind `quiet`; a `q|` dismissal in a layout from

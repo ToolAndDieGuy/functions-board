@@ -35,6 +35,7 @@ KINDS: dict[str, tuple[int, tuple[str, ...]]] = {
     "blocked": (1, ("meant",)),
     "stopped": (1, ("meant",)),
     "slower": (1, ("meant",)),
+    "busier": (1, ("meant",)),
     # one with no rhythm that hasn't run in a long time (0.39.0: the list that was Quiet automations)
     "quiet": (1, ("meant",)),
     # one that Explore found no way to start, or no way past its conditions (0.39.0: ui/sandbox/explore.js)

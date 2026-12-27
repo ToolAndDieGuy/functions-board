@@ -4,6 +4,8 @@
 - stopped: it ran in a rhythm of its own, and has been quiet for far longer than it ever was in between; or for clearly
   longer, when it was changed in that quiet (`edited` says when);
 - slower: its last run took much longer than its own runs do. One that always takes long is as usual;
+- busier (0.39.0b4): it ran far more often in a day (today, or yesterday) than on any of the two weeks of days before it.
+  From the day rows already kept (days.py): nothing more is collected;
 - quiet: it has no rhythm to hold it to (too few runs to know one), and it hasn't run in a month, or ever since it was
   made a month or more ago. Often one nobody needs any more.
 
@@ -15,7 +17,8 @@ goes by it, and the board reads the same answer (`functions_board/early`). Times
 
 item: { id, on, runs: [[t, secs or None (not known, or going)], …] oldest first, going: a run is going now, last: when it
 last ran (None: never), made: when it was made or None, edited or None, blind: [[from, to]] stretches off or unwatched,
-traces: [{ start, exec, step, error }] newest first }
+traces: [{ start, exec, step, error }] newest first, days: { "YYYY-MM-DD": runs that began that day }, daykeys: the home's
+days newest first, today first (given by whoever knows the home's clock), watched: since when anyone was counting }
 """
 
 from __future__ import annotations
@@ -33,6 +36,11 @@ SLOW_TIMES = 3
 SLOW_MIN = 30
 # quiet, with no rhythm of its own to go by: so long without a run (the board may ask for longer)
 QUIET_AFTER = 30 * DAY
+# busier: so many earlier days to go by, so many times the busiest of them, and so many more runs at least
+BUSY_DAYS = 14
+BUSY_KNOWN = 7
+BUSY_TIMES = 3
+BUSY_MORE = 20
 # what a trace says of a run that never was one: a condition stopped it, or one was going already
 NO_RUN = ("failed_conditions", "failed_single", "failed_max_runs")
 
@@ -68,6 +76,29 @@ def merge_runs(*lists: list[list[Any]]) -> list[list[Any]]:
     return out
 
 
+def _busier(x: dict[str, Any], now: float) -> dict[str, Any] | None:
+    """A day (today, else yesterday) on which it ran far more often than on any of the days before it, or None.
+
+    Held to its busiest earlier day, not its middle one: a routine that is busy every Saturday is as usual on a Saturday.
+    One counted for under a week has no usual yet."""
+    days, keys, watched = x.get("days") or {}, x.get("daykeys") or [], x.get("watched")
+    if len(keys) < BUSY_KNOWN + 2 or watched is None or now - watched < BUSY_KNOWN * DAY:
+        return None
+    made = x.get("made")
+    for i in (0, 1):
+        before = keys[i + 1:i + 1 + BUSY_DAYS]
+        # (the days before it was made, or before anyone counted, say nothing of its usual)
+        known = len(before) if made is None else min(len(before), int((now - made) / DAY) - i)
+        if known < BUSY_KNOWN:
+            continue
+        n, most = days.get(keys[i], 0), max((days.get(k, 0) for k in before), default=0)
+        if n >= BUSY_TIMES * most and n - most >= BUSY_MORE:
+            usual = _middle([float(days.get(k, 0)) for k in before[:known]])
+            return {"kind": "busier", "id": x["id"], "day": keys[i], "n": n, "most": most, "usual": round(usual, 1), "days": known,
+                    "edited": _after(x.get("edited"), now - (i + 1) * DAY, now)}
+    return None
+
+
 def early_of(x: dict[str, Any], now: float) -> dict[str, Any] | None:  # noqa: C901
     """What is not as usual about one automation, or None."""
     if not x.get("on"):
@@ -90,6 +121,9 @@ def early_of(x: dict[str, Any], now: float) -> dict[str, Any] | None:  # noqa: C
         blind = any(a < now and b > last for a, b in x.get("blind") or [])
         if not blind and (quiet > max(1.5 * long, DAY / 2) if changed else quiet > max(3 * long, 2 * DAY)):
             return {"kind": "stopped", "id": x["id"], "since": last, "every": _middle(_gaps(runs)), "long": long, "edited": changed}
+    # ---- far busier than itself
+    if (busy := _busier(x, now)) is not None:
+        return busy
     # ---- slower than itself
     done = [r for r in runs if r[1] is not None and r[1] >= 0]
     last_run = runs[-1] if runs else None
@@ -126,6 +160,9 @@ def failed_since(x: dict[str, Any]) -> dict[str, Any] | None:
 
 def sig_of(found: dict[str, Any], cfg: str | None) -> str:
     """What a word about it ("that's intended") is about: another quiet is another question; so is another configuration."""
+    # (a busy day: another day is another question)
+    if found["kind"] == "busier":
+        return str(found["day"])
     if found["kind"] == "quiet":
         return str(round(found["since"])) if found.get("since") is not None else "never"
     return str(round(found["since"])) if found["kind"] == "stopped" else cfg or ""

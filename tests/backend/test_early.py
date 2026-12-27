@@ -87,6 +87,38 @@ def test_slower_than_itself() -> None:
     assert kind(runs=[*daily(9, H + D), [NOW - H, -1]]) is None
 
 
+def test_far_busier_than_itself() -> None:
+    keys = [f"2026-12-{26 - i:02d}" for i in range(17)]
+
+    def busy(today: int, before: int = 2, yday: int | None = None, **more: Any) -> dict[str, Any] | None:
+        days = {k: before for k in keys[1:]}
+        days[keys[0]] = today
+        if yday is not None:
+            days[keys[1]] = yday
+        return at(**{"days": days, "daykeys": keys, "watched": NOW - 30 * D, "last": NOW - H, **more})
+
+    # a day far busier than any before it: how often, on which day, and what its days were like
+    one = busy(50)
+    assert one is not None and [one["kind"], one["n"], one["most"], one["usual"], one["day"], one["days"]] == ["busier", 50, 2, 2, keys[0], 14]
+    # three times its busiest day and twenty more runs at least: neither alone
+    assert (busy(22) or {}).get("kind") == "busier" and busy(21) is None and busy(50, before=20) is None
+    # held to its busiest earlier day: a routine busy once a week is as usual on that day
+    weekly = {k: (40 if i % 7 == 3 else 2) for i, k in enumerate(keys)}
+    assert at(days={**weekly, keys[0]: 50}, daykeys=keys, watched=NOW - 30 * D, last=NOW - H) is None
+    # yesterday's is still said today, and never from the day it is held up to
+    late = busy(1, yday=50)
+    assert late is not None and late["day"] == keys[1] and late["most"] == 2
+    # nothing to go by: counted for under a week, made under a week ago, or the home's days not given
+    assert busy(50, watched=NOW - 3 * D) is None and busy(50, made=NOW - 3 * D) is None and at(days={keys[0]: 50}, last=NOW - H) is None
+    # never ran in those days at all: said too, with none as its most
+    idle = at(days={keys[0]: 30}, daykeys=keys, watched=NOW - 30 * D, last=NOW - H)
+    assert idle is not None and idle["kind"] == "busier" and idle["most"] == 0 and idle["usual"] == 0
+    # changed that day: said with it
+    assert (busy(50, edited=NOW - 2 * H) or {}).get("edited") == NOW - 2 * H and (busy(50, edited=NOW - 9 * D) or {}).get("edited") is None
+    # a word about it is about that day: another busy day is another question
+    assert early.sig_of(one, "cfg") == keys[0] and early.sig_of(late, "cfg") == keys[1]
+
+
 def test_failing_since_a_change() -> None:
     def tr(h: float, how: str) -> dict[str, Any]:
         return {"start": NOW - h * H, "exec": how}

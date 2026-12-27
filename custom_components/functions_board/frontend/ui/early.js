@@ -1,4 +1,4 @@
-import { activityBars, activityOf, activityTrend, btn, condText, earlyIn, earlyKey, earlyMeant, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, T } from '../lib/index.js';
+import { activityBars, activityOf, activityTrend, analyze, btn, condText, earlyDead, earlyIn, earlyKey, earlyMeant, sharedCauses, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, T } from '../lib/index.js';
 
 const KEEP_MS = 600000;
 
@@ -29,8 +29,9 @@ export const earlyPart = {
       const got = this._storeMode === 'shared' ? await this._ws({ type: 'functions_board/early' }, { optional: 'without it nothing is said to be not as usual', fallback: null }) : null;
       const e = earlyIn(got, now), found = [];
       for (const f of e.found.filter((x) => mine.has(x.id))) {
-        const cfg = f.kind === 'blocked' ? await this._ha.quiet(Promise.resolve(cfgOf(f.id)), 'without its config, which condition it is isn\'t said', null) : null;
-        found.push({ f, cond: cfg ? this._earlyCond(cfg, f.step) : '' });
+        // (0.39.0b4) its config for each: which condition stops it, and what it goes by that isn't there (lib/early.js)
+        const cfg = await this._ha.quiet(Promise.resolve(cfgOf(f.id)), 'without its config, which condition it is and what it goes by aren\'t said', null);
+        found.push({ f, cond: cfg && f.kind === 'blocked' ? this._earlyCond(cfg, f.step) : '', dead: cfg ? earlyDead(analyze(cfg, false, (x) => this._known(x)).refs, (id) => this._hass.states[id]) : [] });
       }
       return (this._early = { at: now, found, failed: e.failed, runs: e.runs });
     },
@@ -83,18 +84,34 @@ export const earlyPart = {
       const lang = this._hass.language || undefined, days = Math.round((Date.now() - t) / 864e5);
       return days < 2 ? esc(new Date(t).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })) : esc(T('early_day_ago', { day: new Date(t).toLocaleDateString(lang, { month: 'short', day: 'numeric' }), ago: P('early_days', days) }));
     },
+    // a day of the home's ("2026-12-26") as a date, or "today"
+    _earlyDay(day) {
+      const d = new Date(day + 'T12:00:00'), now = new Date(), same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+      return same(d, now) ? T('early_today') : esc(d.toLocaleDateString(this._hass.language || undefined, { weekday: 'long', month: 'short', day: 'numeric' }));
+    },
     _earlyFor(ms) { const h = Math.round(ms / 36e5); return h >= 48 ? P('early_days', Math.round(h / 24)) : fmtDiffDur(ms >= 36e5 ? Math.round(ms / 6e4) * 60 : Math.max(1, Math.round(ms / 1000))); },
     _earlyText(x) {
       const f = x.f, name = `<b title="${esc(f.id)}">${esc(this._nameOf(f.id))}</b>`, cond = x.cond ? `<i>${esc(x.cond)}</i>` : '';
       const main = f.kind === 'blocked' ? (cond ? (f.since ? T('early_blocked', { name, t: this._earlyWhen(f.since), cond }) : T('early_blocked_never', { name, cond })) : f.since ? T('early_blocked_some', { name, t: this._earlyWhen(f.since) }) : T('early_blocked_some_never', { name }))
         : f.kind === 'quiet' ? (f.since != null ? T('early_quiet', { name, t: this._earlyWhen(f.since) }) : T('early_quiet_never', { name, t: this._earlyWhen(f.made) }))
         : f.kind === 'stopped' ? T('early_stopped', { name, t: this._earlyWhen(f.since), every: esc(this._earlyFor(f.every)) })
+        // (0.39.0b4) a day far busier than its own: how often, on which day, and the most it ran on a day before
+        : f.kind === 'busier' ? (f.most ? P('early_busier', f.most, { name, runs: f.n, day: this._earlyDay(f.day), days: f.days }) : T('early_busier_0', { name, runs: f.n, day: this._earlyDay(f.day), days: f.days }))
           : f.going ? T('early_going', { name, d: esc(this._earlyFor(f.secs * 1000)), usual: esc(this._earlyFor(f.usual * 1000)) }) : T('early_slower', { name, t: this._earlyWhen(f.t), d: esc(this._earlyFor(f.secs * 1000)), usual: esc(this._earlyFor(f.usual * 1000)) });
-      return main + (f.edited ? ` <span class="warn">${T('early_edited', { t: this._earlyWhen(f.edited) })}</span>` : '');
+      // (what it goes by that isn't there: under one such thing with others, the group says it once)
+      const d = !x.grouped && x.dead && x.dead[0], nm = d ? `<b title="${esc(d.ent)}">${esc(this._nameOf(d.ent))}</b>` : '';
+      const dead = d ? ` <span class="warn earlydead">${d.gone ? (d.how === 'starts' ? T('early_gone_starts', { name: nm }) : T('early_gone_asks', { name: nm })) : d.how === 'starts' ? T('early_dead_starts', { name: nm }) : T('early_dead_asks', { name: nm })}</span>` : '';
+      return main + (f.edited ? ` <span class="warn">${T('early_edited', { t: this._earlyWhen(f.edited) })}</span>` : '') + dead;
+    },
+    // several under one thing they all go by that isn't there: said once, above them
+    _earlyGroup(g, where) {
+      const nm = `<b title="${esc(g.ent)}">${esc(this._nameOf(g.ent))}</b>`, since = g.since ? T('early_cause_since', { t: this._earlyWhen(g.since) }) : '';
+      const head = g.gone ? P('early_cause_gone', g.of.length, { name: nm }) : P('early_cause', g.of.length, { name: nm, since });
+      return `<div class="earlyg" data-key="cause-${esc(g.ent)}" data-ent="${esc(g.ent)}"><p class="earlygh"><ha-icon icon="mdi:link-variant-off" aria-hidden="true"></ha-icon><span>${head}</span></p>${g.of.map((x) => this._earlyRow(Object.assign({}, x, { grouped: true }), where)).join('')}</div>`;
     },
     _earlyRow(x, where, meant) {
       const id = x.f.id, k = earlyKey(x.f), name = this._nameOf(id), can = this._storeMode === 'shared';
-      return row({ key: 'early-' + k, cls: 'hhrow earlyr', lead: `<ha-icon icon="${{ blocked: 'mdi:gate-alert', stopped: 'mdi:sleep', slower: 'mdi:timer-alert-outline', quiet: 'mdi:sleep' }[x.f.kind]}"></ha-icon>`, title: this._earlyText(x), sub: where ? esc(this._hhWhere(id)) : '',
+      return row({ key: 'early-' + k, cls: 'hhrow earlyr', lead: `<ha-icon icon="${{ blocked: 'mdi:gate-alert', stopped: 'mdi:sleep', busier: 'mdi:run-fast', slower: 'mdi:timer-alert-outline', quiet: 'mdi:sleep' }[x.f.kind]}"></ha-icon>`, title: this._earlyText(x), sub: where ? esc(this._hhWhere(id)) : '',
         actions: [x.f.kind === 'quiet' && !meant ? btn({ kind: 'text', act: 'pquiet-off', icon: 'mdi:pause-circle-outline', text: T('pq_off_btn'), data: { key: id }, label: T('pq_off_a', { name }) }) : x.f.kind === 'stopped' || x.f.kind === 'quiet' ? btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { key: id }, label: T('prob_edit', { name }) }) : btn({ kind: 'text', act: 'hh-traces', icon: 'mdi:timeline-clock-outline', text: T('hh_traces'), data: { key: id } }),
           ...(!can ? [] : meant ? [btn({ kind: 'text', act: 'early-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k }, label: T('cfl_back_a', { what: name }) })] : [btn({ kind: 'text', act: 'early-meant', icon: 'mdi:check-decagram-outline', text: T('cfl_meant'), data: { k }, title: T('early_meant_t'), label: T('cfl_meant_a', { what: name }) })])] });
     },
@@ -105,7 +122,8 @@ export const earlyPart = {
       const quiet = ((this._early && this._early.found) || []).some((x) => x.f.kind === 'quiet' && (!label || this._fnsOfKey(x.f.id).includes(label)));
       const days = quiet ? `<div class="earlyq"><span class="muted">${T('early_quiet_after')}</span>${seg({ act: 'pquiet-days', value: String(this._quietDays()), label: T('early_quiet_after'), options: QUIET_DAYS.map((d) => [String(d), esc(d ? (d === 365 ? T('pq_d365') : P('early_days', d)) : T('pq_never_opt'))]), cls: 'pqtabs' })}</div>` : '';
       if (!list.length && !meant.length && !quiet) return '';
-      const rows = list.map((x) => this._earlyRow(x, !label)).join('') || (quiet ? `<p class="muted pad">${T('early_none_now')}</p>` : '');
+      const sh = sharedCauses(list);
+      const rows = sh.groups.map((g) => this._earlyGroup(g, !label)).join('') + sh.rest.map((x) => this._earlyRow(x, !label)).join('') || (quiet ? `<p class="muted pad">${T('early_none_now')}</p>` : '');
       const kept = meant.length ? fold({ key: 'early-meant', title: P('cfl_meant_n', meant.length), body: meant.map((x) => this._earlyRow(x, !label, true)).join('') }) : '';
       if (label) return `<div class="pquiet pearly"><div class="pqhead"><b><ha-icon icon="mdi:pulse"></ha-icon>${T('early_title')}</b></div>${rows}${days}${kept}</div>`;
       return `<div class="pearly" data-key="early"><h5>${T('early_title')}</h5>${rows}${days}${kept}</div>`;

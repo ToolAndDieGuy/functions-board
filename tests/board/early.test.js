@@ -6,6 +6,55 @@ const { imported, el, addPiece, toastSaid } = require('./common');
 const { check, done } = suite('board-early');
 const D = 86400, H = 3600;
 
+// 0.39.0b4 a day on which an automation ran far more often than on any day before it (early.py judges it from the day rows)
+test('0.39.0 Not as usual: a day far busier than its own', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i), now = Date.now() / 1000, iso = (t) => new Date(t * 1000).toISOString();
+  const day = (back) => { const d = new Date(Date.now() - back * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  for (const [id, alias] of [['automation.fb_busy', 'Busy one'], ['automation.fb_woke', 'Woke up']]) {
+    await addPiece(page, fake, id, { alias, triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [], actions: [] }, [garage]);
+    await fake.setState(id, 'on', Object.assign({}, fake.states.get(id).attributes, { last_triggered: iso(now - H), current: 0 }));
+  }
+  fake.early = { since: now - 40 * D, failed: {}, runs: {}, found: [
+    { kind: 'busier', id: 'automation.fb_busy', day: day(0), n: 50, most: 2, usual: 2, days: 14, edited: null, sig: day(0) },
+    { kind: 'busier', id: 'automation.fb_woke', day: day(1), n: 30, most: 0, usual: 0, days: 9, edited: now - 30 * H, sig: day(1) }] };
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await el(page, (b) => b._hhOpen('runs'));
+  await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
+  const rows = await until(() => el(page, (b) => { const r = [...b._$.page.querySelectorAll('.pearly .earlyr')].map((x) => ({ says: x.textContent.replace(/\s+/g, ' ').trim(), acts: [...x.querySelectorAll('[data-act]')].map((y) => y.dataset.act).join() })); return r.length === 2 ? r : null; }), 8000).catch(() => []);
+  const a = rows.find((r) => /^Busy one/.test(r.says)) || { says: '', acts: '' }, w = rows.find((r) => /^Woke up/.test(r.says)) || { says: '', acts: '' };
+  check('0.39.0b4 a day far busier than its own: how often it ran, on which day, and the most it ran on a day before', /^Busy one ran 50 times today\. On the 14 days before, it never ran more than 2 times a day\./.test(a.says), a);
+  check('0.39.0b4 ... yesterday\'s by its date, none before said as none, and that it was changed', /^Woke up ran 30 times \w+, \w+ \d+\. On the 9 days before, it didn.t run at all\. .*changed/.test(w.says) && !/today/.test(w.says), w);
+  check('0.39.0b4 ... with its traces and a way to say it is intended', a.acts === 'hh-traces,early-meant', a);
+  await fbq(page, '.page .earlyr', {}).filter({ hasText: 'Busy one' }).locator('[data-act="early-meant"]').click();
+  const kept = await until(() => ((fake.aside || {})['busier|automation.fb_busy'] ? fake.aside['busier|automation.fb_busy'] : null), 5000).catch(() => null);
+  check('0.39.0b4 ... said to be intended, it is kept for the home by its day: another busy day is another question', !!kept && kept.level === 'meant' && kept.sig === day(0), fake.aside);
+  done();
+});
+
+// 0.39.0b4 several that aren't as usual and all go by one thing that isn't there: said once, above them
+test('0.39.0 Not as usual: several under one thing they go by that is unavailable', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i), now = Date.now() / 1000, iso = (t) => new Date(t * 1000).toISOString();
+  const HOB = 'binary_sensor.fb_hob';
+  await fake.setState(HOB, 'unavailable', { friendly_name: 'Hob' });
+  const mk = async (id, alias, cfg) => { await addPiece(page, fake, id, Object.assign({ alias, conditions: [], actions: [] }, cfg), [garage]); await fake.setState(id, 'on', Object.assign({}, fake.states.get(id).attributes, { last_triggered: iso(now - 5 * D), current: 0 })); };
+  await mk('automation.fb_fan', 'Fan on', { triggers: [{ trigger: 'state', entity_id: HOB, to: 'on' }] });
+  await mk('automation.fb_hood', 'Hood light', { triggers: [{ trigger: 'state', entity_id: 'cover.garage_door' }], conditions: [{ condition: 'state', entity_id: HOB, state: 'on' }] });
+  await mk('automation.fb_door', 'Door note', { triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }] });
+  await mk('automation.fb_lost', 'Lost one', { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.fb_gone_away', to: 'on' }] });
+  const gone = (id) => ({ kind: 'stopped', id, since: now - 5 * D, every: D, long: D, edited: null, sig: String(Math.round(now - 5 * D)) });
+  fake.early = { since: now - 40 * D, failed: {}, runs: {}, found: ['automation.fb_door', 'automation.fb_fan', 'automation.fb_hood', 'automation.fb_lost'].map(gone) };
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await el(page, (b) => b._hhOpen('runs'));
+  await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
+  const seen = await until(() => el(page, (b) => { const box = b._$.page.querySelector('.pearly'); if (!box || box.querySelectorAll('.earlyr').length !== 4) return null; const g = [...box.querySelectorAll('.earlyg')];
+    return { groups: g.map((x) => ({ ent: x.dataset.ent, head: x.querySelector('.earlygh').textContent.replace(/\s+/g, ' ').trim(), rows: [...x.querySelectorAll('.earlyr')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()) })), rest: [...box.querySelectorAll(':scope > .earlyr')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()), order: [...box.children].map((c) => (c.classList.contains('earlyg') ? 'g' : c.classList.contains('earlyr') ? 'r' : '')).join('') }; }), 10000).catch(() => null);
+  const g = seen && seen.groups[0];
+  check('0.39.0b4 two that go by one thing that is unavailable are under it, said once: what it is, since when, and that it may be behind both', !!g && seen.groups.length === 1 && g.ent === HOB && /^Hob is unavailable since .+\. 2 automations that go by it aren.t as usual: it may be what is behind all of them\.$/.test(g.head) && g.rows.length === 2 && g.rows.every((r) => /^(Fan on|Hood light) hasn.t run since/.test(r)), seen);
+  check('0.39.0b4 ... each of them still has its own line, without the thing said again', !!g && g.rows.every((r) => !/which is unavailable/.test(r)), g);
+  check('0.39.0b4 ... the others stay as they were, after the group; one alone with something that isn\'t there says so in its own line', !!seen && /^g/.test(seen.order) && seen.rest.length === 2 && seen.rest.some((r) => /^Door note/.test(r) && !/which/.test(r)) && seen.rest.some((r) => /^Lost one .*It starts from binary_sensor\.fb_gone_away, which isn.t there any more\./.test(r)), seen && seen.rest);
+  done();
+});
+
 test('0.39.0 Not as usual: a condition nothing gets past, one that stopped after a change, one slower than itself', async ({ browser, fake }) => {
   const { page } = await imported(browser), garage = await openFn(page, /garage/i), now = Date.now() / 1000, iso = (t) => new Date(t * 1000).toISOString();
   const trig = [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }];

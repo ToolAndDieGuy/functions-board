@@ -31,3 +31,32 @@ export function earlyIn(got, now) {
 // what a word about it is about: another is another question (sig: the integration's mark of this quiet, or of its configuration)
 export const earlyKey = (f) => f.kind + '|' + f.id;
 export const earlyMeant = (f, aside) => { const r = (aside || {})[earlyKey(f)]; return r && r.level === 'meant' && r.sig === f.sig ? r : null; };
+
+// ---- (0.39.0b4) one thing behind several. An automation that starts from, or asks about, something that is unavailable or
+// gone has that as a likely reason for not being as usual; several that go by the same such thing likely have one reason.
+// What it goes by that isn't there: refs (analyze()'s) → [{ ent, how: starts | asks, gone: it has no state at all, since (ms) }]
+const EID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+export function earlyDead(refs, stateOf) {
+  const out = new Map();
+  (refs || []).forEach((r) => {
+    if (r.off || (r.role !== 'trigger' && r.role !== 'condition') || !EID.test(r.ref || '')) return;
+    const st = stateOf(r.ref);
+    if (st && st.state !== 'unavailable') return;
+    if (!out.has(r.ref) || r.role === 'trigger') out.set(r.ref, { ent: r.ref, how: r.role === 'trigger' ? 'starts' : 'asks', gone: !st, since: st ? Date.parse(st.last_changed) || null : null });
+  });
+  return [...out.values()].sort((a, b) => (a.how === b.how ? (a.ent < b.ent ? -1 : 1) : a.how === 'starts' ? -1 : 1));
+}
+// list: [{ f, dead }] what isn't as usual, in its order → { groups: [{ ent, gone, since, of: [those that go by it] }], rest }.
+// A group is two or more under one such thing; the thing behind the most first, and each automation under one only
+export function sharedCauses(list) {
+  const by = new Map();
+  list.forEach((x) => (x.dead || []).forEach((d) => { if (!by.has(d.ent)) by.set(d.ent, { ent: d.ent, gone: d.gone, since: d.since, of: [] }); by.get(d.ent).of.push(x); }));
+  const groups = [], taken = new Set();
+  [...by.values()].sort((a, b) => b.of.length - a.of.length || (a.ent < b.ent ? -1 : 1)).forEach((g) => {
+    const of = g.of.filter((x) => !taken.has(x));
+    if (of.length < 2) return;
+    of.forEach((x) => taken.add(x));
+    groups.push({ ent: g.ent, gone: g.gone, since: g.since, of });
+  });
+  return { groups, rest: list.filter((x) => !taken.has(x)) };
+}

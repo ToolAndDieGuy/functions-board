@@ -252,6 +252,17 @@ at a time; see [the function's entities](home-assistant.md) to chart them in Hom
   If you changed it during that quiet, it is listed sooner, with when you changed it.
 - **It is slower than its own usual.** Its last run took at least three times as long as its runs do, and longer than any of
   them. One that always takes an hour is as usual. One still going far past its usual is listed while it goes.
+- **It ran far more often than it does.** Today (or yesterday) it ran at least three times as often as on its busiest day
+  of the two weeks before, and at least twenty times more. It says how often, and the most it ran on a day before. It is
+  held to its *busiest* earlier day, so a routine that is busy every Saturday is as usual on a Saturday, and one counted
+  for under a week has no usual yet. A sensor that flaps, or two automations setting each other off, usually shows up
+  here first. Nothing more is recorded for this: it comes from the count of runs a day the integration already keeps.
+
+**One thing behind several.** Where an automation that isn't as usual starts from, or asks about, something that is
+unavailable or isn't there any more, its line says so. Where two or more go by the *same* such thing, they are gathered
+under it, with since when it has been unavailable: *Hob is unavailable since Dec 24, 2:02 PM. 3 automations that go by it
+aren't as usual: it may be what is behind all of them.* Each keeps its own line and buttons beneath. It is a likely
+reason, not a proven one: the board says what they share, not that it caused it.
 
 An automation that is turned off isn't judged, and neither is time when Home Assistant was down. **That's intended** takes one
 off the list on every board: a stopped one until it has run and stopped again, the others until you change them.
