@@ -1,23 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-
-- **A piece added to a function leaves the one it was in.** A piece in two functions is paused, versioned and deleted
-  by both, and they get in each other's way. So wherever the board adds a piece to a function (Pick items, Sort into
-  functions, a related box's **Add to function**, Find), a piece that is in another function now **moves**. The
-  message says where from, with **Keep in both** beside Undo. In Sort into functions, **Keep a piece in the function it
-  is in, too** makes the same choice beforehand, and a detected group no longer takes another function's piece unasked:
-  that piece is listed unticked, saying whose it is. A piece in two functions is still allowed, and nothing complains
-  about one you have.
-- **A version that rewrites a piece another function has too says so, whoever made it active.** From the board the
-  dialog already warned. When Home Assistant makes the switch (the Version select, an action, an automation), nobody
-  is there to warn: now the function's History and its Changes event name the pieces and the other functions
-  (`also_changed`, `also_in`), and in the other function the edit says which function's version made it (`by_function`,
-  `by_version`), where it used to read like a change made by hand.
-
-## 0.39.0b4 (2026-12-27)
+## 0.39.0b5 (2026-12-27)
 
 ### Added
 
@@ -140,6 +123,18 @@
 
 ### Changed
 
+- **A piece added to a function leaves the one it was in.** A piece in two functions is paused, versioned and deleted
+  by both, and they get in each other's way. So wherever the board adds a piece to a function (Pick items, Sort into
+  functions, a related box's **Add to function**, Find), a piece that is in another function now **moves**. The
+  message says where from, with **Keep in both** beside Undo. In Sort into functions, **Keep a piece in the function it
+  is in, too** makes the same choice beforehand, and a detected group no longer takes another function's piece unasked:
+  that piece is listed unticked, saying whose it is. A piece in two functions is still allowed, and nothing complains
+  about one you have.
+- **A version that rewrites a piece another function has too says so, whoever made it active.** From the board the
+  dialog already warned. When Home Assistant makes the switch (the Version select, an action, an automation), nobody
+  is there to warn: now the function's History and its Changes event name the pieces and the other functions
+  (`also_changed`, `also_in`), and in the other function the edit says which function's version made it (`by_function`,
+  `by_version`), where it used to read like a change made by hand.
 - **Sort into functions has two headings**: **Your functions** and **New groups**. "Go with a function you have" and
   "On the board" read as the same thing. A function with all its pieces says **Nothing to add**, **Rescan** is at the
   head of the list, and the merge button on each row is gone: tick and **Merge** does all of it.
