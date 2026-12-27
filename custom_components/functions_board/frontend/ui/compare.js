@@ -203,7 +203,7 @@ export const comparePart = {
     _cmpFor(ms, exact) { return fmtDiffDur(ms >= 36e5 && !exact ? Math.round(ms / 6e4) * 60 : Math.round(ms / 1000)); },
     // one thing it did: "Den light on: Den light → On"
     _cmpDid(x, log) {
-      const by = x.by, who = by ? this._boxName(by) : '', what = x.e.kind === 'state' ? `${this._boxName(x.key)} → ${this._fmtState(x.key, x.sig)}` : unhtml(this._cmpOther(x.e));
+      const by = x.by, who = by ? this._boxName(by) : '', what = x.e.kind === 'state' ? `${this._boxName(x.key)}${this._fmtChange(x.e)}` : unhtml(this._cmpOther(x.e));
       return who ? T('cmp_did', { who, what }) : what;
     },
     _cmpOther(e) {
@@ -320,7 +320,7 @@ export const comparePart = {
       if (!f[side].length) return T('cmp_nothing');
       const by = f.root ? `<span class="cmpby" title="${esc(f.root)}">${esc(this._boxName(f.root))}</span>` : '';
       return f[side].map((x) => {
-        const what = x.e.kind === 'state' ? `<span class="cmpen" title="${esc(x.key)}">${esc(this._boxName(x.key))}</span> → ${esc(this._fmtState(x.key, x.sig))}` : this._cmpOther(x.e);
+        const what = x.e.kind === 'state' ? `<span class="cmpen" title="${esc(x.key)}">${esc(this._boxName(x.key))}</span>${esc(this._fmtChange(x.e))}` : this._cmpOther(x.e);
         return by ? T('cmp_did', { who: by, what }) : what;
       }).join('; ');
     },

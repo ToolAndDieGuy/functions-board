@@ -19474,8 +19474,8 @@
  {
   "name": "explore: Add all adds one",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "const list = (i === 'all' ? x.sug : [x.sug[+i]].filter(Boolean))",
-  "replace": "const list = (i === 'all' ? x.sug.slice(0, 1) : [x.sug[+i]].filter(Boolean))",
+  "find": "list = (i === 'all' ? x.sug : [x.sug[+i]].filter(Boolean))",
+  "replace": "list = (i === 'all' ? x.sug.slice(0, 1) : [x.sug[+i]].filter(Boolean))",
   "suite": "board-explore",
   "expect": "and all the others at once",
   "only": "finds a way to run each piece"
@@ -20862,5 +20862,156 @@
   "suite": "e2e-regress",
   "only": "safe areas",
   "expect": "and the board is as tall as what is left: the page is no taller than the screen"
+ },
+ {
+  "name": "engine: attributes changed with a state left as it was aren't recorded",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
+  "find": "Object.keys(ch).length ? { attrs: ch } : {}));",
+  "replace": "{}));",
+  "suite": "explore",
+  "expect": "engine: a change that leaves the state as it was records which attributes changed"
+ },
+ {
+  "name": "engine: every change records attributes, changed or not",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
+  "find": "Object.keys(ch).length ? { attrs: ch } : {}));",
+  "replace": "{ attrs: ch }));",
+  "suite": "explore",
+  "expect": "and a change of state with nothing else changed records none"
+ },
+ {
+  "name": "reach: a state left as it was is called left changed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "        if (e.from == null || String(e.from) !== String(e.to)) states.set(e.key, by);\n        else if (e.attrs)",
+  "replace": "        states.set(e.key, by);\n        if (e.attrs)",
+  "suite": "explore",
+  "expect": "reach: what a scenario set of something whose state stayed is said as that"
+ },
+ {
+  "name": "reach: a check kept expects a state that never changed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "if (e.from == null || String(e.from) !== String(e.to)) states.set(e.key, by);",
+  "replace": "if (e.from == null || String(e.from) !== String(e.to) || e.attrs) states.set(e.key, by);",
+  "suite": "explore",
+  "expect": "so a check kept of it expects nothing of that state"
+ },
+ {
+  "name": "reach: another fan mode ends the same way",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": ", (out.attrs || []).map((a) => [a.id, a.attrs])]);",
+  "replace": "]);",
+  "suite": "explore",
+  "expect": "reach: scenarios that end with another fan mode end another way"
+ },
+ {
+  "name": "suggest: a state left as it was is read as an answer",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "|| seen.has(f.key) || !moved(f) || !exact(f.to)) continue;",
+  "replace": "|| seen.has(f.key) || !exact(f.to)) continue;",
+  "suite": "explore",
+  "expect": "suggest: a state left as it was while an attribute was set makes no rule"
+ },
+ {
+  "name": "suggest: an exact number starts a rule",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "|| !ok(e.key) || !exact(e.to)) return;",
+  "replace": "|| !ok(e.key)) return;",
+  "suite": "explore",
+  "expect": "suggest: a measurement at one exact number is no start for a rule"
+ },
+ {
+  "name": "suggest: an attribute set ends the look for what answered",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "        if (!f.set || f.key === e.key || !ok(f.key) || seen.has(f.key) || !moved(f) || !exact(f.to)) continue;",
+  "replace": "        if (!moved(f)) break;\n        if (!f.set || f.key === e.key || !ok(f.key) || seen.has(f.key) || !exact(f.to)) continue;",
+  "suite": "explore",
+  "expect": "while what did change state right after it is still read"
+ },
+ {
+  "name": "suggest: an attribute set ends how long it stays on",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "      if (!ok(e.key) || !moved(e)) return;",
+  "replace": "      if (!ok(e.key)) return;",
+  "suite": "explore",
+  "expect": "suggest: how long something stays on isn.t cut short by its brightness being set meanwhile"
+ },
+ {
+  "name": "compare: an attribute set with the state left as it was is nothing it does",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "      else if (e.attrs && e.from != null) out.push({ t: e.t, key: e.key, sig: String(e.to) + ' ' + canon(e.attrs), lid: e.id, e });\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "and the same one set in both is none"
+ },
+ {
+  "name": "compare: whatever an attribute is set to is the same effect",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "sig: String(e.to) + ' ' + canon(e.attrs), lid: e.id, e });",
+  "replace": "sig: String(e.to), lid: e.id, e });",
+  "suite": "compare",
+  "expect": "a fan mode set to another value is a difference between two versions"
+ },
+ {
+  "name": "explore, board: nothing says what a scenario is or what its buttons are for",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "data: { k: 'all' } }) : ''}</div>${scWhat}`",
+  "replace": "data: { k: 'all' } }) : ''}</div>`",
+  "suite": "board-explore",
+  "expect": "above the scenarios: what a scenario is, and what Show and Keep as a check each do for you",
+  "only": "0.39.0 Explore finds a way to run each piece"
+ },
+ {
+  "name": "explore, board: what only one scenario runs isn't said",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "const onlyOf = (s) => (r.scenarios.length < 2 ? [] :",
+  "replace": "const onlyOf = (s) => (r.scenarios.length < 99 ? [] :",
+  "suite": "board-explore",
+  "expect": "a scenario.s outcome in labelled lines: what runs, what it leaves, and what only it runs",
+  "only": "0.39.0 Explore finds a way to run each piece"
+ },
+ {
+  "name": "explore, board: Edit on a suggestion opens the editor without it",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "/* no rule: the editor as it is */ } this._rulesDlg(false, x); },",
+  "replace": "/* no rule: the editor as it is */ } this._rulesDlg(false); },",
+  "suite": "board-explore",
+  "expect": "Edit on a suggested rule opens the rules. editor on it, nothing added yet",
+  "only": "0.39.0 Explore finds a way to run each piece"
+ },
+ {
+  "name": "explore, board: a suggestion changed and saved is still offered",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "added = (s) => x.added.has(canon(s.x)) || fnr.some((h) => ruleSame(h, s.x));",
+  "replace": "added = (s) => x.added.has(canon(s.x));",
+  "suite": "board-explore",
+  "expect": "changed there and saved, it is the function.s rule as changed, and the suggestion says Added",
+  "only": "0.39.0 Explore finds a way to run each piece"
+ },
+ {
+  "name": "explore, board: a fan mode set is left out of what a scenario does",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "sets.length ? line(T('sbx_ex_o_sets'), sets.join(' · ')) : '',",
+  "replace": "'',",
+  "suite": "board-explore",
+  "expect": "a scenario that sets a fan mode says it sets that, not that it leaves the thermostat heat",
+  "only": "An attribute set"
+ },
+ {
+  "name": "explore, board: a rule is suggested of a state that never changed",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "seen.has(f.key) || !moved(f) || !exact(f.to)) continue;",
+  "replace": "seen.has(f.key) || !exact(f.to)) continue;",
+  "suite": "board-explore",
+  "expect": "and no rule is suggested of the thermostat.s state, which never changed",
+  "only": "An attribute set"
+ },
+ {
+  "name": "sandbox, board: the timeline calls a fan mode set a change to the same state",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
+  "find": "_fmtChange(e) { return attrOnly(e) ? `: ${this._fmtAttrs(e.key, e.attrs)}` : ` → ${this._fmtState(e.key, e.to)}`; },",
+  "replace": "_fmtChange(e) { return ` → ${this._fmtState(e.key, e.to)}`; },",
+  "suite": "board-explore",
+  "expect": "and the timeline says the fan mode changed",
+  "only": "An attribute set"
  }
 ]

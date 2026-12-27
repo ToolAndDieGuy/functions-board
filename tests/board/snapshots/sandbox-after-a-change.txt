@@ -1,4 +1,4 @@
-style {171049 chars, #6ecfa038}
+style {172191 chars, #cf9ef334}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -439,7 +439,7 @@ Related, not in this function. Select it to add it."
             button.fstep.lstep.on data-act="flow-go" data-i="7" title="Garage: restart timer when reopened: timer.start → Garage open timer" | Garage: restart timer when reopen…
               i.fsn | 8
             span.larr | →
-            button.fstep.lstep.on data-act="flow-go" data-i="8" title="Garage open timer → active" | Garage open timer → active
+            button.fstep.lstep.on data-act="flow-go" data-i="8" title="Garage open timer: last transition → restarted" | Garage open timer: last transitio…
               i.fsn | 9
             span.larr | →
             button.cur.fstep.lstep.on data-act="flow-go" data-i="9" title="Garage: restart timer when reopened · finished" | Garage: restart timer when reopen…
@@ -742,8 +742,8 @@ Related, not in this function. Select it to add it."
                 i.fsn | 9
               ha-icon icon="mdi:swap-horizontal"
               span.dm
-                b | Garage open timer → active
-                span | was active · by Garage: restart timer when reopened
+                b | Garage open timer: last transition → restarted
+                span | by Garage: restart timer when reopened
             button.dbrow.fin.k-run.on data-act="sbx-pick" data-id="10"
               span.rt | <time>
                 i.fsn | 10

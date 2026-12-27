@@ -172,3 +172,12 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   sheet leaves. The lenses and Home Assistant's editor keep the whole screen. `_renderNodebar` now draws only the
   handle an arrow is drawn from. **Layout → Show** (`_showItems`, `menuitemcheckbox` items, `_setShow`, `_nrSet`)
   holds what the board shows; the Key only explains marks. Where every kind of action lives: `docs/design.md`.
+
+**The phone app's safe areas** (0.39.0b3, found on a real phone). Home Assistant's Android and iOS apps draw edge to edge
+and hand the page the safe areas as `--app-safe-area-inset-*`; the frontend turns them into `--safe-area-inset-*` and
+`ha-panel-custom` pads itself by the top and bottom ones. `.board.m-panel` was `100dvh`: under that padding the page was
+taller than the screen by the two insets, so any scroll that reached the page took the board's header off the top, and
+the toolbar was cut at rest. It is `calc(100dvh - var(--safe-area-inset-top,0px) - var(--safe-area-inset-bottom,0px))`.
+`tests/e2e/regress.test.js` holds the board to what the frontend really does (it sets the app's variables and reads
+`ha-panel-custom`'s padding): if Home Assistant pads the panel another way, that check fails first.
+

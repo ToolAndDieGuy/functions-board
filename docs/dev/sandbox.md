@@ -169,3 +169,21 @@ press. A check's wait is shown as `ms / 1000` (it was `Math.round`, which a late
 (`_checkReplay` with a pause to watch, `_checkExplore` without, then `exFrom: 'here'` and `_sbxExOpen`). The look's
 `prefix` is the sandbox's recorded steps, as it is from the Explore tab's own "Start from".
 
+**A change that leaves the state as it was is a change of attributes** (0.39.0b3, found on a real home: stove on → the
+thermostat's fan on). The engine's log entry for a state had `from` and `to` only, so `climate.set_fan_mode` was "heat →
+heat", and every reader said or weighed the state: the timeline, a scenario's "Leaves", the suggested rules ("must be heat
+within 10 s"), and Compare, which skips `from === to` and so saw no difference in what a fan was set to. `setState` now
+puts `attrs` on the entry: the attributes that changed, with their new values (12 at most; none when nothing but the state
+changed). Readers: `attrOnly(e)` and `attrsText(hass, st, attrs)` (`lib/sandbox/values.js`), `_fmtChange(e)` for words
+(Home Assistant's own names and values for attributes); `reachLook`'s `out.attrs` beside `out.states` (a state left as it
+was is no longer "left changed", so `outcomeExpect` makes no vacuous expectation of it) and `sigOf`, which tells two
+endings apart by them; `suggestRules` reads only entries whose state moved (`moved`) and whose states aren't numbers
+(`exact`); `cmpEffects` takes an attribute-only entry as an effect, told by `canon(attrs)`. Not there yet: a check can't
+expect an attribute and a rule can't speak of one.
+
+**Explore's scenarios and suggestions** (0.39.0b3): `.sbxwhat` says what a scenario is and what Show and Keep as a check
+are for; `_sbxExOutHtml(out, only)` is a scenario's outcome in labelled lines (`.sbxol`, `.sbxk`), `only` being the pieces
+no other listed scenario runs. A suggestion has `rules-edit-from` (its rule as JSON in `data-x`): `_rulesDlg(false, x)`
+opens the rules' editor with it as the last rule. It counts as added when the function has the same rule but for its time
+(`ruleSame`), so one changed and saved says Added.
+

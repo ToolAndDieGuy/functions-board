@@ -6,9 +6,22 @@
 
 - **Explore from a saved check.** A check's ⋯ menu has **Explore from here**: its steps are played in the sandbox, and Explore
   starts from where they leave the home.
+- **Edit a suggested rule before adding it.** Each rule Explore offers has **Edit** beside **Add**: the rules' editor opens on
+  it, and what you save is the function's rule.
+- **Scenarios say what they are and what they are for.** Above Explore's scenarios: what a scenario is, what **Show** does and
+  what **Keep as a check** gets you. Each scenario is in lines of its own: what it runs, what it leaves, and what only it runs.
 
 ### Fixed
 
+- **In Home Assistant's phone app the board's header no longer scrolls off the top.** The app draws edge to edge and Home
+  Assistant pads the panel by the phone's safe areas; the board was as tall as the whole screen under that, so the page
+  scrolled and the toolbar was cut off at rest. The board is now as tall as what is left.
+- **A fan mode, a brightness or a setpoint set is said as that.** An action that changes an attribute and leaves the state as
+  it was (a thermostat's fan turned on) read as a change to the same state: "→ Heat" on the sandbox's timeline, "Leaves the
+  thermostat heat" in a scenario, and a suggested rule that the thermostat "must be heat within 10 s". The timeline and the
+  scenario now say what changed, and no rule is suggested of a state that never changed, or of a sensor at one exact number.
+- **Compare sees an attribute set to another value.** Changing which fan mode or brightness an automation sets was no
+  difference between the saved version and yours. It is one now.
 - **A rule that was never put to the test no longer passes.** "When the motion comes on, the light must be on within 10 s"
   passed in a check with no motion in it. It now says *Didn't come up*, a check that expects nothing else couldn't be told
   (and says what to add), a function's rule says in how many of its saved checks it came up, and Compare has **Didn't come

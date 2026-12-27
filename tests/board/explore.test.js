@@ -48,7 +48,12 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   const head = (await txt(page, '.sbex .sbxhead'))[0], levels = await D(page, (b) => Object.fromEntries(b._sbx.ex.res.pieces.map((p) => [p.id.replace(/^[a-z]+\.(fb_)?/, ''), p.level])));
   check('0.39.0 every piece that can run has a way found: one already as its trigger names it, one that waits, one that needs two things', /^8 of 9 pieces have a way to run\. \d+ scenarios tried in /.test(head) && ['garage_closed_stop_timer', 'close_garage', 'off', 'guest', 'on'].every((k) => levels[k] === 2), { head, levels });
   const off = await rowOf(page, /Runs Hall light off after motion/), guest = await rowOf(page, /Runs Guest welcome/);
-  check('0.39.0 a scenario is said in names and in order, cut to what it takes', /^Set Hall motion to on → Set Hall motion to offRuns /.test(off.text) && /Leaves Hall light off\./.test(off.text) && /^Set Guest mode to on → Set Hall motion to onRuns Guest welcome, Hall light on with motion\. Leaves Hall light on\./.test(guest.text) && !/binary_sensor\.|input_boolean\./.test(off.text + guest.text), [off, guest]);
+  check('0.39.0 a scenario is said in names and in order, cut to what it takes', /^Set Hall motion to on → Set Hall motion to offRuns /.test(off.text) && /Leaves Hall light → off/i.test(off.text) && /^Set Guest mode to on → Set Hall motion to onRuns Guest welcome · Hall light on with motion ?Leaves Hall light → on/i.test(guest.text), [off.text, guest.text]);
+  // (0.39.0b3) what a scenario is and what its two buttons are for is said above them, and each one's outcome is in labelled lines
+  const what = await D(page, (b) => { const w = b._$.drawer.querySelector('.sbex [data-key="scs"] .sbxwhat'); return w ? { p: w.querySelector('p').textContent, dt: [...w.querySelectorAll('dt')].map((x) => x.textContent.trim()), dd: [...w.querySelectorAll('dd')].map((x) => x.textContent.trim()) } : null; });
+  check('0.39.0 above the scenarios: what a scenario is, and what Show and Keep as a check each do for you', !!what && /^A scenario is something that can happen here/.test(what.p) && /fewest that, between them, run every piece/.test(what.p) && what.dt.join() === 'Show,Keep as a check' && /watch what happens and why\. Nothing in your home changes\.$/.test(what.dd[0]) && /played again whenever the function changes, and you are told when it no longer ends this way\.$/.test(what.dd[1]), what);
+  const lines = await D(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="scs"] .fbrow')].find((x) => /Guest welcome/.test(x.textContent)); return r ? [...r.querySelectorAll('.sbxol')].map((x) => [x.querySelector('.sbxk').textContent, x.textContent.replace(/\s+/g, ' ').trim()]) : null; });
+  check('0.39.0 a scenario\'s outcome in labelled lines: what runs, what it leaves, and what only it runs', !!lines && lines.map((l) => l[0]).join() === 'Runs,Leaves,Only this one runs' && lines[2][1] === 'Only this one runs Guest welcome', lines);
   const look = await txt(page, '.sbex .sbxf'), never = await rowOf(page, /Frost guard/);
   check('0.39.0 only what it found no way to is worth a look: started and stopped, by which condition, in how many scenarios, and not called proof', look.length === 1 && /^Frost guard is started, and its conditions stop it every time\.Never true: Hall temperature above 10 below 5\. In \d+ scenarios tried\. That isn't proof\./.test(never.text), look);
   check('0.39.0 ... it can be shown, and said to be intended', never.acts.join() === 'sbx-ex-show:Show,sbx-ex-meant:That\'s intended', never.acts);
@@ -67,7 +72,21 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   check('0.39.0 all at once: every scenario not kept yet becomes a check, each passes, and the button is gone', all === `Keep all ${n - 1} as checks` && !!every && every.every((x) => x === true) && (await fbq(page, '.drawer .sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]').count()) === 0, { all, every });
   // rules it seems to keep
   const rules = await txt(page, '.sbex [data-key="sug"] .fbrow');
-  check('0.39.0 rules it seems to keep are read from what it did, each with how many scenarios show it', rules.some((r) => /^When Hall motion becomes on, Hall light must be on within 10 sShown by \d+ scenarios of \d+, broken by none\.Add$/.test(r)), rules);
+  check('0.39.0 rules it seems to keep are read from what it did, each with how many scenarios show it', rules.some((r) => /^When Hall motion becomes on, Hall light must be on within 10 sShown by \d+ scenarios of \d+, broken by none\.AddEdit$/.test(r)), rules);
+  // (0.39.0b3) a suggestion opened to change before it is added: the rules' editor on it, and saved it is the function's rule
+  const other = rules.map((r) => r.replace(/Shown by.*$/, '')).find((r) => !/^When Hall motion becomes on, Hall light must be on/.test(r));
+  await el(page, (b, t) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="sug"] .fbrow')].find((x) => x.textContent.startsWith(t)); r.querySelector('[data-act="rules-edit-from"]').click(); }, other);
+  await fbq(page, '.modal [data-act="chk-edit-go"]').waitFor();
+  const dlg = await el(page, (b) => { const m = b._$.modal, rl = [...m.querySelectorAll('.ckrl')], last = rl[rl.length - 1]; return { n: rl.length, kind: last.querySelector('[data-f="k"]').value, id: last.querySelector('[data-f="id"]').value, other: (last.querySelector('[data-f="other"]') || {}).value || null, secs: last.querySelector('[data-f="secs"]') ? last.querySelector('[data-f="secs"]').value : null, unit: last.querySelector('[data-f="unit"]') ? last.querySelector('[data-f="unit"]').value : null, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.f, saved: b._fnRules(b._data.ui.current).length }; });
+  const sx = await el(page, (b, t) => b._sbx.ex.sug.map((q) => q.x).find((q) => b._ruleSays(q) === t), other);
+  check('0.39.0 Edit on a suggested rule opens the rules\' editor on it, nothing added yet', !!sx && dlg.n === 1 && dlg.kind === sx.k && dlg.id === sx.id && dlg.other === (sx.other || null) && dlg.secs != null && dlg.focus === 'k' && dlg.saved === 0, { other, sx, dlg });
+  await el(page, (b) => { const m = b._$.modal, f = (n) => [...m.querySelectorAll(`.ckrl [data-f="${n}"]`)].pop(); f('unit').value = '60'; f('secs').value = '45'; f('secs').dispatchEvent(new Event('change', { bubbles: true, composed: true })); });
+  await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  const ed = await until(() => el(page, (b, l) => (b._fnRules(l).length ? b._fnRules(l) : null), lid), 8000).catch(() => null);
+  const edRow = await el(page, (b, t) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="sug"] .fbrow')].find((x) => x.textContent.startsWith(t)); return r ? { text: r.textContent.replace(/\s+/g, ' ').trim(), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act) } : null; }, other);
+  check('0.39.0 ... changed there and saved, it is the function\'s rule as changed, and the suggestion says Added', !!ed && ed.length === 1 && ed[0].secs === 2700 && !!edRow && /Added/.test(edRow.text) && edRow.acts.length === 0, { ed, edRow });
+  await el(page, (b, l) => { b._setFnRules(l, []); b._save(); b._rulesChanged(); }, lid);
+  await until(() => el(page, (b, l) => (b._fnRules(l).length === 0 ? true : null), lid), 8000);
   await press(page, /When Hall motion becomes on, Hall light must be on/, 'sbx-ex-rule');
   const r1 = await until(() => el(page, (b, l) => (b._fnRules(l).length ? b._fnRules(l) : null), lid), 8000).catch(() => null);
   check('0.39.0 one added is a rule of the function, and says Added', JSON.stringify(r1) === JSON.stringify([{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }]) && /Added/.test((await rowOf(page, /When Hall motion becomes on, Hall light must be on/)).text), r1);
@@ -75,6 +94,32 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   const rAll = await until(() => el(page, (b, [l, m]) => (b._fnRules(l).length === m ? b._fnRules(l).length : null), [lid, rules.length]), 8000).catch(() => null);
   check('0.39.0 ... and all the others at once', rAll === rules.length && rules.length >= 3, [rAll, rules.length]);
   check('0.39.0 Explore: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+// 0.39.0b3 an automation that sets an attribute and leaves the state as it was (a thermostat's fan mode). Found on a real
+// home: it read "→ heat" on the timeline, "Leaves the thermostat heat" in a scenario, and a suggested rule that the thermostat
+// "must be heat within 10 s". It is said as what it is, and nothing is suggested of a state that never changed
+test('0.39.0 An attribute set with the state left as it was is said as that: on the timeline, in a scenario, and in no rule', async ({ browser, fake }) => {
+  test.setTimeout(240000);
+  const { page, lid } = await ready(browser, fake);
+  const HOB = 'binary_sensor.fb_hob', ZONE = 'climate.fb_zone';
+  await fake.setState(HOB, 'off', { friendly_name: 'Hob' });
+  await fake.setState(ZONE, 'heat', { friendly_name: 'Zone', fan_mode: 'auto', fan_modes: ['auto', 'on'] });
+  await addPiece(page, fake, 'automation.fb_hob', { alias: 'Hob on, fan on', description: '', mode: 'single', conditions: [], triggers: [{ trigger: 'state', entity_id: HOB, to: 'on' }], actions: [{ action: 'climate.set_fan_mode', target: { entity_id: ZONE }, data: { fan_mode: 'on' } }] }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_hob')) || null), 8000);
+  await explore(page);
+  const row = await D(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="scs"] .fbrow')].find((x) => /Hob on, fan on/.test(x.textContent)); return r ? [...r.querySelectorAll('.sbxol')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()) : null; });
+  check('0.39.0 a scenario that sets a fan mode says it sets that, not that it leaves the thermostat heat', !!row && row.some((l) => /^Sets Zone: fan mode → on$/i.test(l)) && !row.some((l) => /^Leaves .*Zone/.test(l)), row);
+  const sug = await txt(page, '.sbex [data-key="sug"] .fbrow');
+  check('0.39.0 ... and no rule is suggested of the thermostat\'s state, which never changed', !sug.some((r) => /Zone/.test(r)), sug);
+  await press(page, /Hob on, fan on/, 'sbx-ex-show');
+  await until(() => el(page, (b, z) => (b._sbx && b._sbx.eng.log.some((e) => e.kind === 'state' && e.key === z) ? true : null), ZONE), 15000).catch(() => null);
+  await fbq(page, '.drawer .sbtabs [data-tab="tl"]').click().catch(() => {});
+  await page.waitForTimeout(400);
+  const tl = await el(page, (b, z) => { const said = b._sbx.eng.log.filter((e) => e.kind === 'state' && e.key === z).map((e) => b._sbxText(e)), shown = b._$.drawer.textContent.replace(/\s+/g, ' '); return { main: said.map((x) => x.main), sub: said.map((x) => x.sub), shown: said.every((x) => shown.includes(x.main)) }; }, ZONE);
+  check('0.39.0 ... and the timeline says the fan mode changed, not "→ heat"', tl.main.length > 0 && tl.main.every((t) => /^Zone: fan mode → on$/i.test(t)) && tl.sub.every((t) => !/was heat/i.test(t)) && tl.shown, tl);
   done();
 });
 

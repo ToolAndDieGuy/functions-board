@@ -26,6 +26,8 @@ export const problemsPart = {
           'chk-rule': (el) => { this._checkEditDlg(el.dataset.id, true); },
           'chk-r-add': () => { this._checkRuleAdd(); },
           'rules-edit': (el) => { this._rulesDlg(el.dataset.add === '1'); },
+          // (0.39.0b3) the rules' editor opened on a rule offered elsewhere (Explore's suggestions), to change before it is added
+          'rules-edit-from': (el) => { let x = null; try { x = JSON.parse(el.dataset.x); } catch (e) { /* no rule: the editor as it is */ } this._rulesDlg(false, x); },
           'chk-st-up': (el) => { this._checkEditMove(+el.dataset.i, -1); },
           'chk-st-down': (el) => { this._checkEditMove(+el.dataset.i, 1); },
           'chk-st-del': (el) => { this._checkEditDrop('steps', +el.dataset.i); },
@@ -218,7 +220,12 @@ export const problemsPart = {
       const label = this._data.ui.current;
       if (!label || this._ver) return;
       this._chkEdit = this._checkEditOn({ id: FN_RULES_ID, fn: true, c: this._fnRulesDraft(label) });
-      if (x && cleanRule(x)) { this._chkEdit.c.expect.push(cleanRule(x)); this._checkEditDraw(); return; }
+      if (x && cleanRule(x)) {
+        this._chkEdit.c.expect.push(cleanRule(x)); this._checkEditDraw();
+        // (it is the last one: brought into view, with the focus on its first control)
+        const f = [...this._$.modal.querySelectorAll('select[data-ckr][data-f="k"]')].pop(); if (f) { f.focus(); f.scrollIntoView({ block: 'nearest' }); }
+        return;
+      }
       if (add || !this._chkEdit.c.expect.length) { this._checkRuleAdd(); return; }
       this._checkEditDraw();
     },

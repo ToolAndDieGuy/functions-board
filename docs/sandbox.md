@@ -263,6 +263,7 @@ as it was before the step you're on) and **Clear**. Clicking a row in the drawer
 ## Timeline, States, Explore and Coverage
 
 **Timeline** lists everything that happened, newest at the bottom, numbered like the board:
+A change that leaves the state as it was says what did change: *Thermostat: Fan mode → On*, not *Thermostat → Heat*.
 
 - a sentence over each thing you did ("Motion turned on: Hall light on, timer started", or "Started nothing");
 - every trigger, condition (with why it passed or failed), action, change, message and call;
@@ -290,13 +291,21 @@ It then says, most important first:
   the sandbox. "No way found" is said with how many scenarios were tried: it is a search, not a proof. When the automation
   did run for real lately, it says that instead. **That's intended** sets one aside, for every administrator, until that
   automation is changed.
-- **Scenarios found**: the fewest ways that between them run every piece. **Keep as a check** saves one as a
-  [saved check](testing.md) expecting what came of it, and **Keep all** saves every one: a function with no checks has a set
-  to hold every later change to. The function's **Checks** tab offers this when it is empty (**Find scenarios with Explore**).
+- **Scenarios found**: a scenario is something that can happen here (a thing set, time passing) and what the function then
+  does. These are the fewest that between them run every piece. Each says, on lines of their own, what it **runs**, what it
+  **leaves** changed, what it **sets** of a thing whose state stays as it was (a thermostat's fan mode, a light's
+  brightness), and what **only this one runs**. **Show** plays it in the sandbox, step by step on the board, so you can watch
+  what happens and why. **Keep as a check** saves one as a [saved check](testing.md) expecting what came of it: it is played
+  again whenever the function changes, and you are told when it no longer ends that way. **Keep all** saves every one: a
+  function with no checks has a set to hold every later change to. The function's **Checks** tab offers this when it is empty
+  (**Find scenarios with Explore**).
 - **What it takes to run each piece**, by piece.
 - **Rules it seems to keep**: what answered what in every scenario ("When Hall motion becomes on, Hall light must be on within
   10 s"), offered only when at least two scenarios show it and none breaks it. **Add** makes one a rule of the function;
-  **Add all** adds every one. They are guesses at what you mean: add the ones you do.
+  **Add all** adds every one; **Edit** opens the rules' editor on one, to change its time or what it is about before it is
+  added. They are guesses at what you mean: add the ones you do. A rule speaks of states, so one is only read from a change
+  of state: a thermostat whose fan was turned on stays "heat", and no rule is made of that; nor of a measurement at one
+  exact number.
 - **What it couldn't tell**: a call whose effect the sandbox doesn't know, a scenario that needed an answer it doesn't have,
   automations that are turned off, and what it didn't try (a sentence with a word to fill in, a Z-Wave value).
 

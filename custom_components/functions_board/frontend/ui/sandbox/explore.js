@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { btn, canon, cleanCheck, condText, conflictGoal, conflictKey, errText, esc, fold, outcomeExpect, P, reachNew, reachResult, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, shakeCombos, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml } from '../../lib/index.js';
+import { btn, canon, cleanCheck, condText, conflictGoal, conflictKey, errText, esc, fold, outcomeExpect, P, reachNew, reachResult, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, shakeCombos, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000;
 const asideKey = (id) => 'nostart|' + id;
@@ -154,7 +154,7 @@ export const sandboxPartExplore = {
     _sbxExRule(i) {
       const g = this._sbx, x = g && g.ex;
       if (!x || this._ver) return;
-      const list = (i === 'all' ? x.sug : [x.sug[+i]].filter(Boolean)).filter((s) => !x.added.has(canon(s.x)));
+      const have = this._fnRules(g.label), list = (i === 'all' ? x.sug : [x.sug[+i]].filter(Boolean)).filter((s) => !x.added.has(canon(s.x)) && !have.some((h) => ruleSame(h, s.x)));
       if (!list.length) return;
       this._setFnRules(g.label, this._fnRules(g.label).concat(list.map((s) => s.x)));
       this._save();
@@ -184,7 +184,16 @@ export const sandboxPartExplore = {
     _sbxExOutText(out) {
       const nm = (k) => esc(this._boxName(k)), ran = out.ran.filter((k) => /^(automation|script)\./.test(k));
       const left = out.states.map((s) => `${nm(s.id)} ${esc(String(this._fmtState(s.id, s.state)).toLowerCase()) || T('sbx_ex_empty')}`).join(', ');
-      return [ran.length ? T('sbx_ex_runs', { names: ran.map(nm).join(', ') }) : '', left ? T('sbx_ex_leaves', { what: left }) : ''].filter(Boolean).join(' ');
+      // (what it set of something whose state stayed as it was: a thermostat's fan mode, a light's brightness)
+      const sets = (out.attrs || []).map((a) => `${nm(a.id)} ${esc(this._fmtAttrs(a.id, a.attrs, ' ').toLowerCase())}`).join(', ');
+      return [ran.length ? T('sbx_ex_runs', { names: ran.map(nm).join(', ') }) : '', left ? T('sbx_ex_leaves', { what: left }) : '', sets ? T('sbx_ex_sets', { what: sets }) : ''].filter(Boolean).join(' ');
+    },
+    // what came of a scenario, in labelled lines. only: the pieces that no other scenario listed runs
+    _sbxExOutHtml(out, only = []) {
+      const nm = (k) => `<span title="${esc(k)}">${esc(this._boxName(k))}</span>`, ran = out.ran.filter((k) => /^(automation|script)\./.test(k)), line = (k, v) => `<span class="sbxol"><span class="sbxk">${esc(k)}</span> ${v}</span>`;
+      const left = out.states.map((s) => `${nm(s.id)} → ${esc(String(this._fmtState(s.id, s.state)) || T('sbx_ex_empty'))}`), sets = (out.attrs || []).map((a) => `${nm(a.id)}: ${esc(this._fmtAttrs(a.id, a.attrs))}`);
+      return [ran.length ? line(T('sbx_ex_o_runs'), ran.map(nm).join(' · ')) : line(T('sbx_ex_o_runs_0'), ''), left.length ? line(T('sbx_ex_o_leaves'), left.join(' · ')) : '', sets.length ? line(T('sbx_ex_o_sets'), sets.join(' · ')) : '',
+        only.length ? line(T('sbx_ex_o_only'), only.map(nm).join(' · ')) : ''].join('');
     },
     _sbxExPane() {
       const g = this._sbx, box = this._$.drawer.querySelector('.sbex');
@@ -233,16 +242,25 @@ export const sandboxPartExplore = {
       const heldHtml = held.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
       // scenarios to keep
       const toKeep = r.scenarios.filter((s) => !x.kept.has(s.key)).length;
-      const scs = r.scenarios.length ? `<div class="sbxsec" data-key="scs"><div class="sbxsh"><h4 class="sbexh">${esc(P('sbx_ex_sc_h', r.scenarios.length))}</h4>${can && toKeep ? btn({ act: 'sbx-ex-keep', icon: 'mdi:clipboard-check-multiple-outline', text: P('sbx_ex_keep_all', toKeep), data: { k: 'all' } }) : ''}</div><p class="muted">${T('sbx_ex_sc_lead')}</p>`
-        + r.scenarios.map((s) => row({ key: 's-' + s.key, cls: 'sbxsc', lead: '<ha-icon icon="mdi:script-text-play-outline"></ha-icon>', title: this._sbxExStepsHtml(s.steps) + keptTag(s.key), sub: this._sbxExOutText(s.out), actions: acts(show(s.key), keep(s.key)) })).join('') + '</div>' : '';
+      // (0.39.0b3) what a scenario is and what each of its two buttons is for, said once above them; each scenario in
+      // labelled lines (what runs, what it leaves, what only it runs) in place of one run-on sentence
+      const ranOf = (s) => s.out.ran.filter((k) => /^(automation|script)\./.test(k));
+      const onlyOf = (s) => (r.scenarios.length < 2 ? [] : ranOf(s).filter((k) => !r.scenarios.some((o) => o !== s && o.out.ran.includes(k))));
+      const does = (icon, what, says) => `<dt><ha-icon icon="${icon}" aria-hidden="true"></ha-icon>${esc(what)}</dt><dd>${esc(says)}</dd>`;
+      const scWhat = `<div class="sbxwhat"><p>${esc(r.scenarios.length === 1 ? T('sbx_ex_sc_what_1') : T('sbx_ex_sc_what'))}</p><dl>${does('mdi:play-outline', T('sbx_ex_show'), T('sbx_ex_show_does'))}${can ? does('mdi:clipboard-check-outline', T('sbx_ex_keep'), T('sbx_ex_keep_does')) : ''}</dl></div>`;
+      const scs = r.scenarios.length ? `<div class="sbxsec" data-key="scs"><div class="sbxsh"><h4 class="sbexh">${esc(P('sbx_ex_sc_h', r.scenarios.length))}</h4>${can && toKeep ? btn({ act: 'sbx-ex-keep', icon: 'mdi:clipboard-check-multiple-outline', text: P('sbx_ex_keep_all', toKeep), data: { k: 'all' } }) : ''}</div>${scWhat}`
+        + r.scenarios.map((s) => row({ key: 's-' + s.key, cls: 'sbxsc', lead: '<ha-icon icon="mdi:script-text-play-outline"></ha-icon>', title: this._sbxExStepsHtml(s.steps) + keptTag(s.key), sub: this._sbxExOutHtml(s.out, onlyOf(s)), actions: acts(show(s.key), keep(s.key)) })).join('') + '</div>' : '';
       // each piece, with the least it takes
       const ways = r.pieces.filter((p) => p.level === 2 && p.key);
       const byPiece = ways.length ? fold({ key: 'ex-pieces', title: esc(P('sbx_ex_pieces_h', ways.length)), body: ways.map((p) => row({ key: 'w-' + p.id, title: `<b title="${esc(p.id)}">${nm(p.id)}</b>`, sub: this._sbxExStepsHtml(r.all.get(p.key).steps), actions: acts(show(p.key)) })).join('') }) : '';
       // rules it seems to keep
-      const sugLeft = x.sug.filter((s) => !x.added.has(canon(s.x))).length;
+      // (0.39.0b3) added: here, or since (opened with Edit, changed and saved: the function has that rule now, but for its time)
+      const fnr = can ? this._fnRules(g.label) : [], added = (s) => x.added.has(canon(s.x)) || fnr.some((h) => ruleSame(h, s.x));
+      const sugLeft = x.sug.filter((s) => !added(s)).length;
       const sug = x.sug.length && can ? `<div class="sbxsec" data-key="sug"><div class="sbxsh"><h4 class="sbexh">${esc(P('sbx_ex_rules_h', x.sug.length))}</h4>${sugLeft > 1 ? btn({ act: 'sbx-ex-rule', icon: 'mdi:ruler', text: P('sbx_ex_rule_all', sugLeft), data: { i: 'all' } }) : ''}</div><p class="muted">${T('sbx_ex_rules_lead')}</p>`
-        + x.sug.map((s, i) => row({ key: 'r-' + canon(s.x), cls: 'sbxrl', lead: '<ha-icon icon="mdi:ruler"></ha-icon>', title: esc(this._ruleSays(s.x)) + (x.added.has(canon(s.x)) ? ' ' + tag(T('sbx_ex_rule_added'), 'green') : ''), sub: esc(P('sbx_ex_rule_n', s.n, { of: s.of })),
-          actions: acts(x.added.has(canon(s.x)) ? null : btn({ kind: 'text', act: 'sbx-ex-rule', icon: 'mdi:plus', text: T('sbx_ex_rule_add'), data: { i: String(i) }, label: T('sbx_ex_rule_add_a', { rule: this._ruleSays(s.x) }) })) })).join('') + '</div>' : '';
+        + x.sug.map((s, i) => row({ key: 'r-' + canon(s.x), cls: 'sbxrl', lead: '<ha-icon icon="mdi:ruler"></ha-icon>', title: esc(this._ruleSays(s.x)) + (added(s) ? ' ' + tag(T('sbx_ex_rule_added'), 'green') : ''), sub: esc(P('sbx_ex_rule_n', s.n, { of: s.of })),
+          actions: added(s) ? [] : acts(btn({ kind: 'text', act: 'sbx-ex-rule', icon: 'mdi:plus', text: T('sbx_ex_rule_add'), data: { i: String(i) }, label: T('sbx_ex_rule_add_a', { rule: this._ruleSays(s.x) }) }),
+            btn({ kind: 'text', act: 'rules-edit-from', icon: 'mdi:pencil-outline', text: T('sbx_ex_rule_edit'), data: { x: JSON.stringify(s.x) }, label: T('sbx_ex_rule_edit_a', { rule: this._ruleSays(s.x) }) })) })).join('') + '</div>' : '';
       // the shake
       const sh = x.shake, names = (vs) => vs.map((v) => nm(v.id)).join(', ');
       const shake = !sh ? '' : sh.none ? `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p class="muted">${sh.read ? T('sbx_sh_none') : T('sbx_sh_nohist')}</p></div>`

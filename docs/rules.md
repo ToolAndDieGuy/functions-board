@@ -21,6 +21,9 @@ can't be taken as typed (nothing, less than 0, 0.4 s) is said under the rule as 
 put right: it is never rounded into another rule, and never swapped for the number that was there before. Two things with the
 same name are listed with their entity ids.
 
+A rule speaks of a thing's state (on, open, heat), not of its attributes: there is no rule yet for a thermostat's fan mode
+or a light's brightness.
+
 A rule about something a saved check never recorded can't be told on that check: it says so, and it is told on recorded
 history and on checks that have it.
 

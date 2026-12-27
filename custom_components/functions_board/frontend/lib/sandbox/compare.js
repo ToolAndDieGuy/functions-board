@@ -1,7 +1,7 @@
 // The sandbox: an edit compared with what is saved. The same scenario (a saved check, or a period of recorded history) is run
 // twice by the one check runner (checks.js), on the saved configs and on the edited ones, and what came of the two is put side
 // by side: each expectation's outcome, the first thing that happens differently, and what each entity did.
-import { EXACT_RE } from '../constants.js';
+import { EXACT_RE, canon } from '../constants.js';
 import { playCheck, runCheck } from './checks.js';
 import { sbxOwn } from './past.js';
 import { stateLane } from './rules.js';
@@ -20,7 +20,12 @@ export function cmpEffects(log) {
   const out = [];
   log.forEach((e) => {
     if (e.by === 'you') return;
-    if (e.kind === 'state' && EXACT_RE.test(e.key || '') && !/^(automation|script)\./.test(e.key)) { if (String(e.from) !== String(e.to)) out.push({ t: e.t, key: e.key, sig: String(e.to), lid: e.id, e }); }
+    if (e.kind === 'state' && EXACT_RE.test(e.key || '') && !/^(automation|script)\./.test(e.key)) {
+      if (String(e.from) !== String(e.to)) out.push({ t: e.t, key: e.key, sig: String(e.to), lid: e.id, e });
+      // (0.39.0b3) its state as it was and attributes changed (a fan mode, a brightness): an effect too, told by them. Left
+      // out, a change to what an automation sets a thermostat's fan to was no difference between two versions
+      else if (e.attrs && e.from != null) out.push({ t: e.t, key: e.key, sig: String(e.to) + ' ' + canon(e.attrs), lid: e.id, e });
+    }
     else if (e.kind === 'call' && (e.msg || e.unknown)) out.push({ t: e.t, key: (e.ents && e.ents[0]) || e.svc, sig: e.svc + JSON.stringify(e.data || null), lid: e.id, e });
     else if ((e.kind === 'event' && !/^timer\./.test(e.text || '')) || e.kind === 'mqtt') out.push({ t: e.t, key: e.key, sig: JSON.stringify(e.kind === 'mqtt' ? e.payload : e.data || null), lid: e.id, e });
   });

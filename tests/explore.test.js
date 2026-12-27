@@ -132,4 +132,35 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   check('suggest: one scenario alone doesn\'t make a rule; two that show it do', L.suggestRules([once(0)], home, []).length === 0 && L.suggestRules([once(0), once(500000)], home, []).some((x) => x.x.k === 'within' && x.x.id === LAMP && x.n === 2), L.suggestRules([once(0)], home, []));
   check('suggest: a rule the function has already is not offered again', !L.suggestRules(ex.runs, withOn(items), [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 30 }]).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
   check('suggest: nothing is offered that a scenario breaks', !L.suggestRules(ex.runs.concat([{ t0: 0, end: 100000, log: [{ id: 1, t: 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] }]), withOn(items), []).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
+
+  // ---- (0.39.0b3) a change that leaves the state as it was: an attribute set (a thermostat's fan, a light's brightness).
+  // Found on a real home: stove on → the thermostat's fan on was offered as "the thermostat must be heat within 10 s"
+  {
+    const HOB = 'binary_sensor.hob', ZONE = 'climate.zone', AIR = 'sensor.air', fan = (m) => ({ action: 'climate.set_fan_mode', target: { entity_id: ZONE }, data: { fan_mode: m } });
+    const its = [auto('hob_on', { triggers: [on(HOB, 'on')], actions: [fan('on')] }), auto('hob_off', { triggers: [on(HOB, 'off', { for: '00:03:00' })], actions: [fan('auto')] }),
+      auto('air', { triggers: [{ trigger: 'numeric_state', entity_id: AIR, above: 1100 }], actions: [call('light.turn_on', LAMP)] })];
+    const hm = { [HOB]: S('off'), [ZONE]: S('heat', { fan_mode: 'auto', fan_modes: ['auto', 'on'] }), [AIR]: S('700', { unit_of_measurement: 'ppm' }), [LAMP]: S('off'), 'sun.sun': S('above_horizon') };
+    const e1 = mkOf(its, hm)(); await e1.start(); await e1.setState(HOB, 'on', null, null, true); await e1.advance(1000);
+    const ent = e1.log.find((x) => x.kind === 'state' && x.key === ZONE), look = L.reachLook(e1);
+    check('engine: a change that leaves the state as it was records which attributes changed, and to what', !!ent && ent.from === 'heat' && ent.to === 'heat' && JSON.stringify(ent.attrs) === '{"fan_mode":"on"}', ent);
+    check('engine: ... and a change of state with nothing else changed records none', !('attrs' in e1.log.find((x) => x.kind === 'state' && x.key === HOB)), e1.log.find((x) => x.kind === 'state' && x.key === HOB));
+    check('reach: what a scenario set of something whose state stayed is said as that, not as a state it left', JSON.stringify(look.out.attrs) === JSON.stringify([{ id: ZONE, attrs: { fan_mode: 'on' } }]) && !look.out.states.some((x) => x.id === ZONE), look.out);
+    check('reach: ... so a check kept of it expects nothing of that state (it would pass whatever the fan did)', !L.outcomeExpect(look.out).some((x) => x.id === ZONE) && L.outcomeExpect(look.out).some((x) => x.k === 'ran' && x.id === 'automation.hob_on'), L.outcomeExpect(look.out));
+    const ex5 = L.reachNew(its.map((x) => x.id)); await L.sbxReach(mkOf(its, hm), ex5, { budget: 3000, tz: TZ });
+    const sg = L.suggestRules(ex5.runs, withOn(its, hm), []);
+    check('suggest: a state left as it was while an attribute was set makes no rule ("must be heat" of a fan turned on)', ex5.runs.some((r) => r.log.some((e) => e.key === ZONE && e.set)) && !sg.some((x) => x.x.id === ZONE), sg.map((x) => x.x));
+    const e2 = mkOf(its, Object.assign({}, hm, { [ZONE]: S('heat', { fan_mode: 'on', fan_modes: ['auto', 'on'] }), [HOB]: S('on') }))(); await e2.start(); await e2.setState(HOB, 'off', null, null, true); await e2.advance(200000);
+    const look2 = L.reachLook(e2);
+    check('reach: scenarios that end with another fan mode end another way', JSON.stringify(look2.out.attrs) === JSON.stringify([{ id: ZONE, attrs: { fan_mode: 'auto' } }]) && L.sigOf(look.out) !== L.sigOf(Object.assign({}, look.out, { attrs: look2.out.attrs })) && L.sigOf(look.out) === L.sigOf(JSON.parse(JSON.stringify(look.out))), [look.out, look2.out]);
+    // a measurement at one exact number is no start for a rule, and no answer to one
+    const num = (t0, v) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: AIR, from: '700', to: v, you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
+    check('suggest: a measurement at one exact number is no start for a rule ("when it becomes 1,101 ppm")', L.suggestRules([num(0, '1101'), num(500000, '1101')], hm, []).length === 0, L.suggestRules([num(0, '1101'), num(500000, '1101')], hm, []).map((x) => x.x));
+    const same = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: HOB, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: ZONE, from: 'heat', to: 'heat', you: false, set: true, attrs: { fan_mode: 'on' } }, { id: 3, t: t0 + 2000, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
+    const sg2 = L.suggestRules([same(0), same(500000)], hm, []);
+    check('suggest: ... while what did change state right after it is still read', sg2.length === 1 && sg2[0].x.id === LAMP && sg2[0].x.other === HOB, sg2.map((x) => x.x));
+    // how long something stays as an automation put it isn't cut short by an attribute set meanwhile
+    const stay = (t0) => ({ t0, end: t0 + 400000, log: [{ id: 1, t: t0 + 1000, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2, t: t0 + 5000, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80 } }, { id: 3, t: t0 + 200000, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
+    const sg3 = L.suggestRules([stay(0), stay(1000000)], hm, []).find((x) => x.x.k === 'atmost' && x.x.id === LAMP);
+    check('suggest: how long something stays on isn\'t cut short by its brightness being set meanwhile', !!sg3 && sg3.x.secs === 300 && sg3.n === 2, sg3);
+  }
 })();

@@ -90,6 +90,16 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
   const cs = L.cleanCheck({ id: 'x', name: 'x', at: C.startedAt, items: ['automation.say', 'script.tell'], start: {}, steps: [{ op: 'advance', ms: 36e5 }], answers: [], expect: [{ k: 'ran', id: 'script.tell' }] });
   const os = opts({ 'automation.say': S('on'), 'script.tell': S('off') }), told = L.cmpPut(cs, await L.cmpRun(cs, os, { items: [say('05:30:00'), tell] }), await L.cmpRun(cs, os, { items: [say('05:00:00'), tell] }));
   check('a message sent at another time is a difference, by the automation that began it, through its script', told.first && hm(told.first.t) === '05:00' && told.first.root === 'automation.say' && told.first.by === 'script.tell' && told.rows[0].outcome === 'same', told.first);
+  // (0.39.0b3) an attribute set on something whose state stays as it was is something it does too: another fan mode is a difference
+  {
+    const ZONE = 'climate.zone', HOB = 'binary_sensor.hob', hob = (mode) => ({ id: 'automation.hob', cfg: { triggers: [{ trigger: 'state', entity_id: HOB, to: 'on' }], actions: [{ action: 'climate.set_fan_mode', target: { entity_id: ZONE }, data: { fan_mode: mode } }] } });
+    const cz = L.cleanCheck({ id: 'z', name: 'z', at: C.startedAt, items: ['automation.hob'], start: { [HOB]: S('off'), [ZONE]: S('heat', { fan_mode: 'auto' }) }, steps: [{ op: 'set', id: HOB, state: 'on' }, { op: 'advance', ms: 5000 }], answers: [], expect: [{ k: 'ran', id: 'automation.hob' }] });
+    const oz = opts({ 'automation.hob': S('on'), [HOB]: S('off'), [ZONE]: S('heat', { fan_mode: 'auto' }) });
+    const [za, zb, zc] = [await L.cmpRun(cz, oz, { items: [hob('on')] }), await L.cmpRun(cz, oz, { items: [hob('low')] }), await L.cmpRun(cz, oz, { items: [hob('on')] })];
+    const dz = L.cmpPut(cz, za, zb), sz = L.cmpPut(cz, za, zc);
+    check('a fan mode set to another value is a difference between two versions, though the state stays as it was', !!dz.first && dz.first.key === ZONE && dz.first.root === 'automation.hob' && JSON.stringify(dz.first.edited[0].e.attrs) === '{"fan_mode":"low"}' && dz.rows[0].outcome === 'same', dz.first);
+    check('... and the same one set in both is none', sz.diffs.length === 0 && za.effects.some((x) => x.key === ZONE), sz.diffs);
+  }
   const E = (t, key, sig, lid) => ({ t, key, sig, lid });
   check('one thing after another in the same moment is compared in its order', L.cmpDiffs([E(1, 'a', 'on', 1), E(1, 'a', 'off', 2)], [E(1, 'a', 'off', 1), E(1, 'a', 'on', 2)]).length === 1 && L.cmpDiffs([E(1, 'a', 'on', 1), E(1, 'b', 'on', 2)], [E(1, 'b', 'on', 1), E(1, 'a', 'on', 2)]).length === 0);
   check('the worst of several outcomes is what is said of them all', L.cmpWorst(['same', 'cant', 'fixed']) === 'cant' && L.cmpWorst(['cant', 'broken']) === 'broken' && L.cmpWorst(['same', 'fixed']) === 'fixed' && L.cmpWorst(['already', 'fixed', 'same']) === 'already' && L.cmpWorst([]) === null);

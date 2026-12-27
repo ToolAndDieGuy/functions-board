@@ -22,7 +22,12 @@ export const engineStates = {
     const nu = { state, attributes: A, last_changed: was === state && old ? old.last_changed : this.iso(), last_updated: this.iso() };
     this.changed.set(id, nu);
     if (id.startsWith('automation.') && state === 'off') this._offAuto(id, this._keepRun !== id);
-    const lid = this._log({ kind: 'state', key: id, from: was, to: state, cause, by: byYou ? 'you' : null, follows: follows || null });
+    // (0.39.0b3) which of its attributes changed with it, and to what: a change that leaves the state as it was (a
+    // thermostat's fan, a light's brightness) is a change of those, and whoever words or weighs this entry goes by them.
+    // Read as a change of state, it was "→ heat" on the timeline, a rule that "must be heat", and no difference to Compare
+    const oa = old ? old.attributes : {}, ch = {};
+    if (!sameAttrs) [...new Set([...Object.keys(A), ...Object.keys(oa)])].filter((k) => canon(A[k]) !== canon(oa[k])).slice(0, 12).forEach((k) => { ch[k] = k in A ? A[k] : null; });
+    const lid = this._log(Object.assign({ kind: 'state', key: id, from: was, to: state, cause, by: byYou ? 'you' : null, follows: follows || null }, Object.keys(ch).length ? { attrs: ch } : {}));
     // handed out at once, inside the handing out in progress: an MQTT entity's write (how.now), and any change made
     // while an event is handed out (0.16.1: Home Assistant doesn't hold those back as it does a change made while a
     // change is handed out; tests/diff found it). That change's own handing out holds back what's made during it.

@@ -70,6 +70,21 @@ export function nextLocal(from, hms, tz, off) {
 export const tzOffset = (ms, tz) => { const q = tzParts(ms, tz); return Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - Math.floor(ms / 1000) * 1000; };
 // (rc21) a number as Home Assistant's numeric_state reads one (Python's float of the whole value): "22 °C" is no
 // number. Read by its leading digits, it was 22, and crossed a threshold of 20 that Home Assistant never sees crossed
+// (0.39.0b3) attributes of an entity, named and valued as Home Assistant words them: "Fan mode → On". attrs: { name: value };
+// st: its state object (none: the attribute's own name and value are said)
+export function attrsText(hass, st, attrs, sep = ' → ') {
+  const plain = (v) => (v == null ? '–' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+  return Object.entries(attrs || {}).map(([a, v]) => {
+    let name = a.replace(/_/g, ' '), val = plain(v);
+    try {
+      if (st && hass && hass.formatEntityAttributeName) name = hass.formatEntityAttributeName(st, a) || name;
+      if (st && v != null && hass && hass.formatEntityAttributeValue) val = hass.formatEntityAttributeValue(st, a, v) || val;
+    } catch (e) { /* its own name and value are still said */ }
+    return `${name}${sep}${val}`;
+  }).join(', ');
+}
+// a recorded change that left the state as it was and changed attributes (a thermostat's fan mode, a light's brightness)
+export const attrOnly = (e) => !!(e && e.attrs && e.from != null && String(e.from) === String(e.to));
 export function numWhole(v) {
   if (typeof v === 'number') return isFinite(v) ? v : null;
   const t = String(v == null ? '' : v).trim().replace(/(\d)_(?=\d)/g, '$1');

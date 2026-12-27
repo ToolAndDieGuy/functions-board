@@ -1,11 +1,15 @@
 // part: sandbox (ui/sandbox.js, which joins its files): the sandbox's tabs: the timeline, the states, Explore, coverage.
-import { btn, condText, errText, esc, fmtDur, fmtDurLong, P, runCheck, Sandbox, sbxCoverage, sbxDoStep, shorten, T, toList, tzParts, unhtml, tlFromSandbox } from '../../lib/index.js';
+import { attrOnly, attrsText, btn, condText, errText, esc, fmtDur, fmtDurLong, P, runCheck, Sandbox, sbxCoverage, sbxDoStep, shorten, T, toList, tzParts, unhtml, tlFromSandbox } from '../../lib/index.js';
 
 export const sandboxPartPanes = {
+    // (0.39.0b3) attributes of an entity as Home Assistant words them ("Fan mode → On"), and a recorded change in words after
+    // the thing's name: " → On", or, when its state stayed as it was and attributes changed, ": Fan mode → On"
+    _fmtAttrs(k, attrs, sep) { return attrsText(this._hass, this._hass.states[k], attrs, sep); },
+    _fmtChange(e) { return attrOnly(e) ? `: ${this._fmtAttrs(e.key, e.attrs)}` : ` → ${this._fmtState(e.key, e.to)}`; },
     _sbxText(e) {
       const nm = (k) => (k ? this._boxName(k) : ''), g = this._sbx, by = (x) => g && g.eng.log.find((y) => y.id === x);
       switch (e.kind) {
-        case 'state': return { main: `${nm(e.key)} → ${this._fmtState(e.key, e.to)}`, sub: [e.from != null ? T('sbx_was', { s: this._fmtState(e.key, e.from) }) : '', e.by === 'you' ? T('sbx_by_you') : e.follows ? T('sbx_follows', { name: nm(e.follows) }) : (by(e.cause) && by(e.cause).kind === 'call' ? T('sbx_by', { name: nm(by(e.cause).key) }) : '')].filter(Boolean).join(' · ') };
+        case 'state': return { main: `${nm(e.key)}${this._fmtChange(e)}`, sub: [e.from != null && !attrOnly(e) ? T('sbx_was', { s: this._fmtState(e.key, e.from) }) : '', e.by === 'you' ? T('sbx_by_you') : e.follows ? T('sbx_follows', { name: nm(e.follows) }) : (by(e.cause) && by(e.cause).kind === 'call' ? T('sbx_by', { name: nm(by(e.cause).key) }) : '')].filter(Boolean).join(' · ') };
         case 'did': return { main: e.text, sub: T('sbx_by_you') };
         case 'pause': return { main: e.text, sub: this._boxName(e.key) };
         case 'event': return { main: T('sbx_event_x', { type: e.text }), sub: e.by === 'you' ? T('sbx_by_you') : (by(e.cause) && by(e.cause).key ? T('sbx_by', { name: nm(by(e.cause).key) }) : '') };

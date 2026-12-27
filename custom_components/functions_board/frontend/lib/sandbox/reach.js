@@ -16,13 +16,19 @@ const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500;
 export function reachLook(eng) {
   const byId = new Map(eng.log.map((x) => [x.id, x]));
   const setter = (x) => { let c = byId.get(x.cause); for (let k = 0; c && k < 50; k++) { if (c.kind === 'call') return c.key; c = byId.get(c.cause); } return null; };
-  const started = new Set(), ran = new Set(), halted = new Set(), unknown = [], states = new Map(), log = [];
+  const started = new Set(), ran = new Set(), halted = new Set(), unknown = [], states = new Map(), attrs = new Map(), log = [];
   let last = eng.t0 == null ? eng.now : eng.t0, asked = 0;
   eng.log.forEach((e) => {
     if (e.kind === 'state') {
       const by = e.by === 'you' ? null : setter(e);
-      if (by) { states.set(e.key, by); last = e.t; }
-      log.push({ id: e.id, t: e.t, key: e.key, from: e.from == null ? null : String(e.from), to: String(e.to), you: e.by === 'you', set: !!by });
+      // (0.39.0b3) set by the function: its state, when that changed; else the attributes that did (a fan mode, a brightness).
+      // A state left as it was is nothing the function left changed, and nothing to hold it to
+      if (by) {
+        last = e.t;
+        if (e.from == null || String(e.from) !== String(e.to)) states.set(e.key, by);
+        else if (e.attrs) attrs.set(e.key, Object.assign(attrs.get(e.key) || {}, e.attrs));
+      }
+      log.push(Object.assign({ id: e.id, t: e.t, key: e.key, from: e.from == null ? null : String(e.from), to: String(e.to), you: e.by === 'you', set: !!by }, e.attrs ? { attrs: e.attrs } : {}));
     } else if (e.by === 'you') return;
     else if (e.kind === 'trigger') { started.add(e.key); last = e.t; }
     else if (e.kind === 'run') { started.add(e.key); (e.outcome === 'stopped' ? halted : ran).add(e.key); last = e.t; }
@@ -34,6 +40,8 @@ export function reachLook(eng) {
   });
   const out = {
     states: [...states.keys()].filter((k) => EXACT_RE.test(k) && !/^(automation|script)\./.test(k)).sort().map((k) => ({ id: k, state: String((eng.get(k) || {}).state) })),
+    // what it set of things whose state it left as it was: [{ id, attrs: { name: value } }]
+    attrs: [...attrs.keys()].filter((k) => EXACT_RE.test(k) && !states.has(k)).sort().map((k) => ({ id: k, attrs: attrs.get(k) })),
     ran: [...ran].sort(), stopped: [...halted].filter((k) => !ran.has(k)).sort(),
   };
   return { started, ran, out, unknown, asked, loop: !!eng.halted, last, log, sc: null };
@@ -46,7 +54,7 @@ export const reachNew = (targets, goals = []) => ({
   goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })), loops: [], unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [], orders: null,
 });
 // how a scenario ended, as one mark: what the function left changed and which of its pieces ran
-const sigOf = (out) => canon([out.states.map((s) => [s.id, s.state]), out.ran]);
+export const sigOf = (out) => canon([out.states.map((s) => [s.id, s.state]), out.ran, (out.attrs || []).map((a) => [a.id, a.attrs])]);
 // one scenario played, taken in: who it reached (and with fewer things done than before), what it found, what it showed
 export function reachHarvest(ex, r, o = {}) {
   const eng = r.eng, look = reachLook(eng), acts = r.steps.filter((s) => s.op !== 'advance').length;

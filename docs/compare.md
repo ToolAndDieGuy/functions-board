@@ -25,6 +25,9 @@ A function with no saved checks starts on history. Pick the other one at any tim
 
 The answer at the top is never better than the worst one under it.
 
+An attribute set on something whose state stays as it was counts as something it does: a thermostat's fan set to another
+mode, a light to another brightness, is a difference.
+
 **What happens differently** shows even when everything passes: the first difference, when it is and which automation makes it; for how long things are on, before and after; and what each thing did, as bars. **See it in the sandbox** opens the sandbox at that moment, with your change running. There you can switch to the saved version. The arrow at the top brings you back.
 
 Your change is at the top of the page with its control. Change it again there and the answer follows. An answer for an older value is taken away at once, so what you see is always for the value you see.
