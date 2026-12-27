@@ -1,4 +1,4 @@
-import { ago, btn, cardFigures, cssColor, dragPlace, errText, esc, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeCounts, homeFilter, homeGroups, HOME_FILTERS, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeTag, homeView, homeViewSet, html, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, seg, T, tag, uid } from '../lib/index.js';
+import { ago, btn, cardFigures, cssColor, dragPlace, errText, esc, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeCounts, homeFilter, homeGroups, HOME_FILTERS, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeTag, homeView, homeViewSet, html, lead, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, seg, T, tag, uid } from '../lib/index.js';
 
 /* The Home page.
 
@@ -335,7 +335,7 @@ export const homePart = {
       if (!this._hhSummary()) this._clock.once('hh-prime', 3000, () => { if (this._page && this._page.page === 'home') this._hhPrime(); });
       // what no function has yet, a moment after that (and again when what it was made from has changed)
       if (!this._loose || (!this._loose.busy && this._loose.key !== this._looseKey())) this._clock.once('loose-prime', this._loose ? 1500 : 3500, () => { if (this._page && this._page.page === 'home') this._loosePrime(); });
-      this._put(pg, `<div class="pg home"><header class="hmhd"><div><h2 class="hmt">${T('home_h')}</h2><p class="pglead">${T('home_lead')}</p></div>${helpBtn('home', T('help_this_page'))}</header>${every.length ? mets : ''}` + this._homeLook()
+      this._put(pg, `<div class="pg home"><header class="hmhd"><div><h2 class="hmt">${T('home_h')}</h2>${lead(T('home_lead'), { phone: this._compact, cls: 'pglead' })}</div>${helpBtn('home', T('help_this_page'))}</header>${every.length ? mets : ''}` + this._homeLook()
         + `<section class="hsec" aria-labelledby="fbhomefns"><div class="hsh"><h2 id="fbhomefns">${T('functions')}</h2><span class="muted hfn" role="status">${esc(flt === 'all' ? P('home_fns_n', cards.length) : T('home_fns_of', { n: cards.length, total: every.length }))}</span>${every.length ? vsw : ''}${btn({ kind: 'secondary', act: 'home-by', icon: 'mdi:sort', text: T('home_by', { by }), title: T('home_by_title') }).replace('<button ', '<button aria-haspopup="menu" ')}</div>`
         + (!cards.length && flt !== 'all' ? `<div class="hnone">${T('home_m_none')} ${btn({ act: 'home-flt', data: { v: 'all' }, kind: 'text', text: T('home_m_showall') })}</div>` : '')
         // (b8) every function's card, on a phone too: the page scrolls, nothing is behind a button

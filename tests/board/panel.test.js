@@ -598,3 +598,103 @@ test('0.37.1b5 a row\'s icon and tags keep their own layout', async ({ browser }
 });
 
 test.afterAll(() => done());
+
+// 0.39.0b7 a panel beside the board: the function is brought into what it leaves, and the board is as it was when it closes
+test('0.39.0b7 The room a panel leaves: the function comes into it whole, goes back when it closes, and a board moved meanwhile stays', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._olSet('board'); b._fit(); });
+  const see = () => el(page, (b) => { const v = b._view, ns = [...b._visibleKeys()].map((k) => b._model.nodes.get(k)), W = b._openWidth(); return { v: [v.k, v.x, v.y].map((x) => Math.round(x * 1000) / 1000).join(), l: Math.round(Math.min(...ns.map((n) => n.x)) * v.k + v.x), r: Math.round(Math.max(...ns.map((n) => n.x + n.w)) * v.k + v.x), W, full: b._$.vp.clientWidth }; });
+  const sf = await see();
+  check('0.39.0b7 Fit shows the whole function when half size is enough: nothing off the edge', sf.l >= 0 && sf.r <= sf.full, sf);
+  await page.setViewportSize({ width: 1900, height: 900 });
+  await until(async () => ((await see()).full > 1500 || null), 5000);
+  await el(page, (b) => b._fit());
+  const s0 = await see();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  const s1 = await until(async () => { const v = await see(); return v.v !== s0.v ? v : null; }, 5000).catch(() => null) || await see();
+  check('0.39.0b7 a lens opened: all of the function is in what the panel leaves of the board', s1.W < s1.full && s1.l >= 0 && s1.r <= s1.W, { s0, s1 });
+  // a narrower window, where it can't be whole and still be read: its start is in sight, no smaller than that
+  await page.setViewportSize({ width: 1300, height: 900 });
+  const s3 = await until(async () => { const v = await see(); return v.full < 1300 && v.v !== s1.v ? v : null; }, 5000).catch(() => null) || await see();
+  check('0.39.0b7 ... where it can\'t be whole, its start is in sight at a size that can be read', s3.l >= 0 && s3.l < 60 && +s3.v.split(',')[0] >= 0.4, s3);
+  await page.setViewportSize({ width: 1900, height: 900 });
+  await until(async () => ((await see()).v === s1.v ? true : null), 5000).catch(() => null);
+  await el(page, (b) => b._closeDrawer());
+  const s2 = await until(async () => { const v = await see(); return v.v === s0.v ? v : null; }, 5000).catch(() => null) || await see();
+  check('0.39.0b7 ... closed, the board is exactly as it was', s2.v === s0.v, { s0: s0.v, s2: s2.v });
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await until(async () => ((await see()).v !== s0.v ? true : null), 5000).catch(() => null);
+  await el(page, (b) => { b._view = Object.assign({}, b._view, { x: b._view.x + 33 }); b._applyView(); });
+  const moved = await see();
+  await el(page, (b) => b._closeDrawer());
+  await page.waitForTimeout(300);
+  check('0.39.0b7 ... moved by hand meanwhile, it stays where it was put', (await see()).v === moved.v, { moved: moved.v, now: (await see()).v });
+  // a box's own panel moves nothing: what was clicked stays under the pointer
+  const k = await el(page, (b) => { b._fit(); return [...b._visibleKeys()].map((x) => b._model.nodes.get(x)).sort((a, c) => a.x - c.x)[0].key; });
+  const b0 = await see();
+  await el(page, (b, x) => { b._select(x); b._inspShow(); }, k);
+  await until(() => el(page, (b) => (b._dw.state && b._inspBox()) || null), 5000).catch(() => null);
+  await page.waitForTimeout(300);
+  check('0.39.0b7 ... a box\'s own panel doesn\'t move the board', (await see()).v === b0.v, { b0: b0.v, now: (await see()).v });
+  check('0.39.0b7 the room a panel leaves: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.39.0b7 the phone's own layout: what isn't needed at a glance waits behind a tap
+test('0.39.0b7 A phone: the header is one line, the list starts under it, and a view\'s explanation is one line until asked for', async ({ browser }) => {
+  const { ctx, page } = await imported(browser, { mobile: true });
+  await openFn(page, /garage/i);
+  await until(() => el(page, (b) => (b._compact && b._olOn() && b._$.outline.querySelector('.oljump')) || null), 8000);
+  // (importing them is a step to undo)
+  await el(page, (b) => { b._undoStack.length = 0; b._redoStack.length = 0; b._renderUndo(); });
+  const see = () => el(page, (b) => { const R = (q) => { const x = b.shadowRoot.querySelector(q), r = x && x.getBoundingClientRect(); return r && r.width ? { t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width) } : null; }; const top = b._$.board.getBoundingClientRect().top; return { bar: b._$.board.querySelector('.bar').offsetHeight, name: R('.bar .ttl'), sw: R('.bar .viewsw .fbseg'), undo: R('.urtop [data-act="undo"]'), redo: R('.urtop [data-act="redo"]'), head: !!R('.olhead'), first: Math.round(b._$.outline.querySelector('.olsec').getBoundingClientRect().top - top), focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.className, over: b._$.board.querySelector('.bar').scrollWidth > b._$.board.clientWidth }; });
+  const p0 = await see();
+  check('0.39.0b7 on a phone the header is one line: the name with Board | List beside it, and no Undo while there is nothing to undo', p0.bar < 70 && !!p0.name && !!p0.sw && p0.sw.t < p0.name.b && !p0.undo && !p0.redo && !p0.over, p0);
+  check('0.39.0b7 ... and the pieces start under the jump bar: find and the order wait behind its first button', !p0.head && p0.first < 130, p0);
+  await fbq(page, '.outline .oljump [data-act="ol-find"]').click();
+  const p1 = await see();
+  check('0.39.0b7 ... pressed, both are there', p1.head && await el(page, (b) => ['.olq', '.olsort'].every((q) => b._$.outline.querySelector(q).getBoundingClientRect().width > 40)), p1);
+  await fbq(page, '.outline .olq').fill('timer');
+  await until(() => el(page, (b) => (b._$.outline.querySelectorAll('.olrow').length < 8) || null), 5000).catch(() => null);
+  await fbq(page, '.outline [data-act="ol-find"]').click();
+  const p2 = await see(), n = await el(page, (b) => [b._$.outline.querySelectorAll('.olrow').length, b._olRows().length]);
+  check('0.39.0b7 ... and pressed again they go, with what was typed: a list isn\'t left narrowed with nothing saying so', !p2.head && n[0] === n[1], { p2, n });
+  await el(page, (b) => { b._undoStack.push({ text: 'x', undo: async () => {}, redo: async () => {} }); b._renderUndo(); });
+  const p3 = await see();
+  check('0.39.0b7 Undo is there as soon as there is something to undo, on the same line', !!p3.undo && !p3.redo && p3.bar < 70 && !p3.over && p3.name.w >= 60, p3);
+  // a view's explanation
+  await el(page, (b) => { b._undoStack.length = 0; return b._openVersions(); });
+  const lead = () => el(page, (b) => { const x = b._$.drawer.querySelector('.vleads'), p = x && x.querySelector('p'); return p ? { fold: !!x.querySelector('details'), h: p.offsetHeight, line: parseFloat(getComputedStyle(p).lineHeight) || 20 } : null; });
+  await until(() => el(page, (b) => b._$.drawer.querySelector('.vlist [data-act="ver-new"]') || null), 8000);
+  const l0 = await lead();
+  check('0.39.0b7 with no version saved yet, what a version is is said in full', !!l0 && !l0.fold && l0.h > 60, l0);
+  await el(page, (b) => b._closeDrawer());
+  await el(page, (b) => b._showPage({ page: 'sort', parts: [] }));
+  await until(() => el(page, (b) => b._$.page.querySelector('.mgr .cand') || null), 15000);
+  const pl = () => el(page, (b) => { const d = b._$.page.querySelector('.phd details.fblead'), p = d && d.querySelector('p'); return p ? { h: p.offsetHeight, open: d.open } : null; });
+  const a0 = await pl();
+  await fbq(page, '.page .phd details.fblead summary').click();
+  const a1 = await pl();
+  await el(page, (b) => b._renderManager());
+  const a2 = await pl();
+  check('0.39.0b7 a page\'s explanation is one line there; a tap has the rest, and it stays open as the page is drawn again', !!a0 && a0.h < 30 && !a0.open && a1.open && a1.h > a0.h && a2.open, [a0, a1, a2]);
+  await page.setViewportSize({ width: 1300, height: 860 });
+  await until(() => el(page, (b) => !b._compact || null), 5000);
+  // (a page with a form isn't drawn again under what is typed: its explanation unfolds by its style alone)
+  const all = () => el(page, (b) => { const p = b._$.page.querySelector('.phd .dlead'), d = p && p.closest('details'); return p ? { cut: p.scrollWidth > p.clientWidth + 1, arrow: !!d && d.querySelector('ha-icon').getBoundingClientRect().width > 0, fold: !!d } : null; });
+  const w0 = await all();
+  check('0.39.0b7 ... on a wide board it is all there, with nothing to unfold', !!w0 && !w0.cut && !w0.arrow, w0);
+  await el(page, (b) => b._showPage({ page: 'health', parts: [] }));
+  await until(() => el(page, (b) => b._$.page.querySelector('.hhdlg .phd .dlead') || null), 15000);
+  const w1 = await all();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const w2 = await until(async () => { const v = await all(); return v && v.fold ? v : null; }, 5000).catch(() => null);
+  check('0.39.0b7 ... a page made wide folds when the screen is turned narrow', !!w1 && !w1.fold && !!w2 && w2.fold, [w1, w2]);
+  await openFn(page, /garage/i);
+  await el(page, (b) => b._openDebug());
+  const bk = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.dback .fbseg'); return s ? { h: s.offsetHeight, n: s.querySelectorAll('button').length, right: Math.round(s.getBoundingClientRect().right), W: b._$.board.clientWidth } : null; }), 5000).catch(() => null);
+  check('0.39.0b7 History\'s reach is one line there', !!bk && bk.n === 5 && bk.h < 50 && bk.right <= bk.W, bk);
+  check('0.39.0b7 a phone: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

@@ -1,4 +1,4 @@
-import { btn, canon, clock, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, row, section, T, tabs, tag, toList, unhtml } from '../lib/index.js';
+import { btn, canon, clock, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, row, section, T, tabs, tag, toList, unhtml, lead } from '../lib/index.js';
 
 // how many triggers, checks or steps Overview says in words before "and N more"
 const OV_FEW = 4;
@@ -150,7 +150,7 @@ export const inspectorPart = {
           more: btn({ kind: 'icon', act: 'chk-more', icon: 'mdi:dots-vertical', data: { id: c.id }, label: T('chk_more_a', { name: c.name }) }),
         });
       };
-      const head = `<div class="fchead"><p class="fclead">${o.sandbox ? T('sbx_checks_lead') : T('insp_checks_lead')}</p><div class="fcbtns">`
+      const head = `<div class="fchead">${lead(o.sandbox ? T('sbx_checks_lead') : T('insp_checks_lead'), { phone: this._compact, full: !list.length, cls: 'fclead' })}<div class="fcbtns">`
         + (o.sandbox ? btn({ kind: 'text', act: 'chk-save', icon: 'mdi:content-save-check-outline', text: T('chk_save'), disabled: !o.can, title: o.can ? T('chk_save_t') : T('chk_save_none') }) : '')
         + (list.length ? btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-box-multiple-outline', text: T('chk_run_all'), title: T('chk_run_all_t') }) : '')
         + (o.sandbox ? '' : btn({ kind: 'text', act: 'lens', icon: 'mdi:flask-outline', text: T('insp_checks_rec'), data: { v: 'sandbox' }, title: T('insp_checks_rec_t') }))
@@ -158,7 +158,7 @@ export const inspectorPart = {
       // (rc21) stored checks this board can't read at all (a newer board's, say): kept as they are, and said
       // (0.39.0) the function's rules: said once, above the checks they are held on
       const fr = this._fnRules(label), inChecks = o.sandbox ? 0 : this._checkRules(label).filter((x) => x.k !== 'times').length;
-      const rulesSec = o.sandbox ? '' : `<section class="fnrules" data-key="fnrules"><div class="frhead"><p class="fclead"><b>${T('chk_rules_h')}</b> ${T('rules_tab_lead')}</p><div class="fcbtns">${fr.length ? btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:pencil-outline', text: T('rules_edit') }) : ''}${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add') })}</div></div>`
+      const rulesSec = o.sandbox ? '' : `<section class="fnrules" data-key="fnrules"><div class="frhead">${lead(`<b>${T('chk_rules_h')}</b> ${T('rules_tab_lead')}`, { phone: this._compact, full: !fr.length, cls: 'fclead' })}<div class="fcbtns">${fr.length ? btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:pencil-outline', text: T('rules_edit') }) : ''}${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add') })}</div></div>`
         + (fr.length ? `<ul class="fnrl">${fr.map((x) => { const cv = x.k === 'times' ? null : this._ruleCover(label, x); return `<li class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}${cv ? ` <span class="ckrest${cv.came ? '' : ' idle'}">${esc(cv.came ? P('rr_cov', cv.came, { of: cv.of }) : P('rr_cov_none', cv.of))}</span>` : ''}</span></li>`; }).join('')}</ul>` : `<p class="muted pad">${T('rules_tab_none')}</p>`) + (inChecks ? `<p class="muted pad">${P('rules_in_checks', inChecks)}</p>` : '') + '</section>';
       const kept = this._sync.hidden(label), more = kept ? `<p class="muted pad ckkept">${P('chk_kept_unread', kept)}</p>` : '';
       return rulesSec + head + (list.length ? list.map(one).join('') : `<p class="muted pad">${o.sandbox ? T('sbx_checks_none') : T('insp_checks_none')}</p>${this._ver ? '' : `<p class="pad fcfind">${btn({ act: 'chk-explore', icon: 'mdi:compass-outline', text: T('chk_explore'), title: T('chk_explore_t') })}</p>`}`) + more;
@@ -249,6 +249,7 @@ export const inspectorPart = {
       const word = side ? (S.full ? T('side_small') : T('side_full_t')) : S.full ? T('sheet_small') : T('sheet_full');
       if (g.getAttribute('aria-label') !== word) { g.setAttribute('aria-label', word); g.title = word; }
       if (sheet !== was) { this._olFit(); if (sheet) this._sheetSee(); }
+      this._clock.frame('view-room', () => this._viewRoom());
     },
     // the row (or box) picked stays in sight above the sheet
     _sheetSee() {

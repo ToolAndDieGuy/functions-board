@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, OUTCOME, P, runPath, seg, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, whyStopped } from '../lib/index.js';
+import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_FIRST, HIST_LATEST, histOlder, HIST_SPANS, OUTCOME, P, runEnded, runPath, seg, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
@@ -22,6 +22,7 @@ export const debugPart = {
           'dbg-clear': () => { if (this._dbg) { this._dbg.entries = []; this._dbg.byId = new Map(); this._dbg.cleared = Date.now(); this._dbg.chain = null; this._dbgSel = null; this._renderDbg(); } },
           'dbg-flt': (el) => { this._dbgFlt = el.dataset.v; this._renderDbg(); const tl = this._$.drawer.querySelector('.dtl'); if (tl) tl.scrollTop = 0; },
           'dbg-back': (el) => { this._dbgSetBack(el.dataset.v); },
+          'dbg-older': () => { this._dbgOlder(); },
           'dbg-pick': (el) => { this._dbgPick(el.dataset.id); },
           'why-run': (el) => { this._showRun({ kind: 'run', key: el.dataset.key, t: Date.now(), run: { domain: 'automation', item_id: el.dataset.item, run_id: el.dataset.rid } }, null); },
           'lit-clear': () => { this._clearLit(); this._dbgSel = null; if (this._dbg) this._dbg.chain = null; this._renderDbg(); },
@@ -63,20 +64,22 @@ export const debugPart = {
     // ---- the function debugger (9.4): a timeline of what happens to the function while the panel is open, with
     // what caused each step. Picking a step lights the chain that led to it on the board, one step at a time.
     // only: the piece it is narrowed to; chain: the ids that led to the row first picked, oldest first; paused: by the person
-    _dbgNew(label) { return { label, rec: false, entries: [], byId: new Map(), subs: [], poll: null, since: Date.now(), users: new Map(), seen: null, ents: new Set(), logbook: null, back: this._dbgBack(), only: null, chain: null, paused: false }; },
-    // how far back the timeline starts (0.26.0): the person's choice, 15 minutes unless they picked another
-    _dbgBack() { const m = this._data && this._data.ui && this._data.ui.dbgBack; return DBG_BACKS.includes(m) ? m * 60000 : DBG_BACK; },
+    // from: everything since then was read; latest: until there are HIST_LATEST (want); reach: Map(piece → from), a piece's own
+    // read further back than the function's
+    _dbgNew(label) { const now = Date.now(), back = this._dbgBack(); return { from: now - (back || HIST_FIRST), latest: !back, want: HIST_LATEST, max: DBG_MAX, reach: new Map(), stops: null, filling: false, until: null, label, rec: false, entries: [], byId: new Map(), subs: [], poll: null, since: Date.now(), users: new Map(), seen: null, ents: new Set(), logbook: null, back, only: null, chain: null, paused: false }; },
+    // how far back the timeline starts (0.26.0): the person's choice; 0, the latest events, unless they picked another
+    _dbgBack() { const m = this._data && this._data.ui && this._data.ui.dbgBack; return DBG_BACKS.includes(m) ? m * 60000 : DBG_BACK * 60000; },
     _dbgSetBack(v) {
       const m = +v;
       if (!DBG_BACKS.includes(m)) return;
-      if (m * 60000 === DBG_BACK) delete this._data.ui.dbgBack; else this._data.ui.dbgBack = m;
+      if (m === DBG_BACK) delete this._data.ui.dbgBack; else this._data.ui.dbgBack = m;
       this._save();
       const only = this._dbg && this._dbg.only;
       this._dbgStop(true);
       this._dbg = null;
       this._openDebug({ key: only });
     },
-    _dbgBackWords(min) { return min >= 60 ? P('dbg_back_h', min / 60) : P('dbg_back_min', min); },
+    _dbgBackWords(min) { return !min ? T('dbg_back_latest') : min >= 60 ? P('dbg_back_h', min / 60) : P('dbg_back_min', min); },
     // o.key: narrowed to one piece (a box's Runs); o.tab: the tab to show; o.keep: as it was left (back from a trace)
     async _openDebug(o = {}) {
       const label = this._data.ui.current;
@@ -92,7 +95,7 @@ export const debugPart = {
         if (o.tab && DBG_FILTERS[o.tab]) this._dbgFlt = o.tab;
       };
       // open already on this function: only what it shows changes (it isn't left and opened again)
-      if (this._dw.is('debug') && this._dbg && this._dbg.label === label && this._$.drawer.querySelector('.dtl')) { narrow(this._dbg); this._renderDbg(); this._renderWhy(); return; }
+      if (this._dw.is('debug') && this._dbg && this._dbg.label === label && this._$.drawer.querySelector('.dtl')) { narrow(this._dbg); this._renderDbg(); this._renderWhy(); this._ha.quiet(this._dbgFill(), 'what is there stays', null); return; }
       this._dw.open('debug');
       const d = this._$.drawer;
       d.hidden = false;
@@ -106,6 +109,7 @@ export const debugPart = {
       await this._dbgStart();
       this._renderDbg();
       this._renderWhy();
+      this._ha.quiet(this._dbgFill(), 'what is there stays', null);
     },
     // Pause: nothing new is added until it follows again (what happened meanwhile is read then, as far back as it reaches)
     _dbgPause() {
@@ -132,11 +136,13 @@ export const debugPart = {
       const g = this._dbg;
       if (!g || g.rec) return;
       g.rec = true;
-      const c = this._haConn, back = new Date(Date.now() - g.back).toISOString(), ents = this._dbgEntities();
+      // (following again after a pause, what happened since is read; opened, all of its reach)
+      const c = this._haConn, back = new Date(g.latest && g.until ? g.until - 60000 : g.latest ? g.from : Date.now() - g.back).toISOString(), ents = this._dbgEntities();
+      g.until = null;
       g.ents = new Set(ents);
       if (g.entries.length) this._dbgAdd({ kind: 'note', t: Date.now(), text: T('recording_again') });
       // this session's own tests (events have no entity, so the logbook below doesn't list them)
-      this._testsSince(Date.now() - g.back).forEach((x) => this._dbgAdd(Object.assign({ id: 'test:' + x.t + ':' + x.key }, x)));
+      this._testsSince(g.from).forEach((x) => this._dbgAdd(Object.assign({ id: 'test:' + x.t + ':' + x.key }, x)));
       // (0.39.0) what was changed about the function, and what its checks said; and how long its automations' runs usually take
       this._ha.quiet(this._dbgLog(), 'without it, History is what ran and what changed', null);
       this._earlyPrime();
@@ -155,8 +161,9 @@ export const debugPart = {
       g.subs.push(c.subscribeEvents((ev) => this._dbgCallEvent(ev), 'call_service'));
       // states the logbook leaves out (counters, measurements), or all of them without a logbook
       g.seen = new Map(ents.map((k) => { const s = this._hass.states[k]; return [k, s ? s.last_changed : null]; }));
-      // every run, also the ones a condition stopped, from the traces
+      // every run, also the ones a condition stopped, from the traces; and those of them the traces no longer have
       await this._dbgTraces();
+      if (!g.stops) this._ha.quiet(this._dbgStops(), 'without them, only the stops the traces still have are listed', null);
       if (g.rec) this._clock.every('dbg-poll', 4000, () => this._dbgTraces()); else this._clock.cancel('dbg-poll');
       if (!g.users.size) this._ws({ type: 'config/auth/list' }).then((us) => { (us || []).forEach((u) => g.users.set(u.id, u.name)); this._renderDbgSoon(); }, () => {});
     },
@@ -168,7 +175,7 @@ export const debugPart = {
       else if (g.rec) {
         // new members: listen for them too
         const ents = this._dbgEntities();
-        if (ents.length !== g.ents.size || ents.some((k) => !g.ents.has(k))) { this._dbgStop(true); this._dbgStart(); }
+        if (ents.length !== g.ents.size || ents.some((k) => !g.ents.has(k))) { this._dbgStop(true); if (g.latest) { g.until = null; g.stops = null; g.from = Date.now() - HIST_FIRST; g.reach.clear(); } this._dbgStart().then(() => this._dbgFill()); }
       }
     },
     // back on the page: an open debugger records again
@@ -179,6 +186,7 @@ export const debugPart = {
       const g = this._dbg;
       if (!g || !g.rec) return;
       g.rec = false;
+      g.until = Date.now();
       this._clock.cancel('dbg-poll');
       g.subs.forEach((p) => this._ha.drop(p));
       g.subs = [];
@@ -193,13 +201,13 @@ export const debugPart = {
       if (g.byId.has(e.id)) return g.byId.get(e.id);
       // (0.37.1b5) the list full, one older than all it holds isn't added: it went out to make room, and was read
       // again every 4 seconds, put in and pushed out again (with the list drawn each time)
-      if (g.entries.length >= DBG_MAX && e.t != null && g.entries.length && e.t <= g.entries[0].t) return null;
+      if (g.entries.length >= g.max && e.t != null && g.entries.length && e.t <= g.entries[0].t) return null;
       g.byId.set(e.id, e);
       // in time order: most arrive last, the 15 minutes read at the start can come in between
       let i = g.entries.length;
       while (i > 0 && g.entries[i - 1].t > e.t) i--;
       g.entries.splice(i, 0, e);
-      if (g.entries.length > DBG_MAX) g.byId.delete(g.entries.shift().id);
+      if (g.entries.length > g.max) g.byId.delete(g.entries.shift().id);
       // a run can arrive after the calls and changes it made: they now know their cause
       if (e.kind === 'run' && e.ctx) this._dbgOwn(e);
       this._renderDbgSoon();
@@ -247,7 +255,7 @@ export const debugPart = {
           this._dbgAdd({ id: 'st:' + k + ':' + t, kind: 'state', t, key: k, state: ev.state, by: this._dbgCause(ev) });
           return;
         }
-        if (ev.message) this._dbgAdd({ kind: 'log', t, key: k || null, text: `${ev.name || (k ? this._nameOf(k) : '')} ${ev.message}`.trim(), by: this._dbgCause(ev) });
+        if (ev.message) this._dbgAdd({ id: 'lb:' + t + ':' + (k || '') + ':' + ev.message, kind: 'log', t, key: k || null, text: `${ev.name || (k ? this._nameOf(k) : '')} ${ev.message}`.trim(), by: this._dbgCause(ev) });
       });
       this._renderDbgSoon();
     },
@@ -309,13 +317,14 @@ export const debugPart = {
       g.tracing = true;
       try {
         const doms = ['automation', 'script'].filter((d) => [...ids.keys()].some((x) => x.startsWith(d + ':')));
-        const lists = await Promise.all(doms.map((dom) => this._ws({ type: 'trace/list', domain: dom }).then((l) => (l || []).map((r) => Object.assign({}, r, { domain: dom })), () => [])));
+        const lists = await Promise.all(doms.map((dom) => this._ws({ type: 'trace/list', domain: dom }).then((l) => (l || []).map((r) => Object.assign({}, r, { domain: dom })), () => null)));
         // (0.37.2) History moved on to another function (or stopped) while they were read: they aren't its runs
         if (this._dbg !== g || !g.rec) return;
-        const from = g.since - g.back;
-        lists.flat().forEach((r) => {
+        const from = g.from, listed = new Set();
+        lists.filter(Boolean).flat().forEach((r) => {
           const key = ids.get(r.domain + ':' + r.item_id), t = Date.parse((r.timestamp && r.timestamp.start) || '') || 0;
           if (!key) return;
+          listed.add(r.run_id);
           // (0.37.0) a stored run from before the reach is kept as an earlier run: the Runs tab and one piece's list show it
           const id = 'run:' + r.run_id, e = g.byId.get(id), upd = { state: r.state, exec: r.script_execution, err: r.error || null, nt: !!r.not_triggered, old: t < from, secs: r.state === 'stopped' && r.timestamp && r.timestamp.finish ? (Date.parse(r.timestamp.finish) - t) / 1000 : null };
           if (e) {
@@ -324,8 +333,93 @@ export const debugPart = {
           }
           this._dbgExplain(this._dbgAdd(Object.assign({ id, kind: 'run', t, key, run: { domain: r.domain, item_id: r.item_id, run_id: r.run_id }, src: r.trigger || '' }, upd)));
         });
+        // (0.39.0b7) the logbook goes back further than the traces: a run they no longer have isn't still running. How it
+        // ended is what the integration kept of it, where it did
+        const kept = this._earlyRuns(), read = new Set(doms.filter((x, i) => lists[i]));
+        g.entries.forEach((e) => {
+          if (e.kind !== 'run' || !e.run || !e.run.run_id || !read.has(e.run.domain) || listed.has(e.run.run_id) || e.t > Date.now() - 10000) return;
+          if (!(e.state === 'running' && !e.exec) && !(e.exec === 'gone' && kept)) return;
+          const was = e.exec, r = runEnded(kept && kept.get(e.key), e.t);
+          Object.assign(e, { state: 'stopped', exec: r.exec, secs: r.secs, gone: true });
+          if (e.exec !== was) this._renderDbgSoon();
+        });
         this._dbgSlow();
       } finally { g.tracing = false; }
+    },
+    // (0.39.0b7) the latest events: read backwards, a longer stretch at a time, until there are enough of what is shown (the
+    // function, or the one piece it is narrowed to: read for that piece alone, as far back as that takes)
+    _dbgFrom() { const g = this._dbg; return g.only && g.reach.has(g.only) ? Math.min(g.reach.get(g.only), g.from) : g.from; },
+    _dbgHave() { const g = this._dbg, from = this._dbgFrom(); return g.entries.filter((e) => e.kind !== 'note' && e.t >= from && this._dbgShown(e, 'all')).length; },
+    _dbgEntsOf(key) {
+      const n = this._model && this._model.nodes.get(key), out = new Set((n && n.targets) || []);
+      if (this._hass.states[key]) out.add(key);
+      if (key.startsWith('device:')) this._ents.forEach((e) => { if (e.device_id === key.slice(7) && this._hass.states[e.entity_id]) out.add(e.entity_id); });
+      return [...out];
+    },
+    async _dbgFill() {
+      const g = this._dbg;
+      if (!g || !g.latest || !g.rec || g.filling) return;
+      g.filling = true;
+      this._renderDbgSoon();
+      const key = g.only;
+      try {
+        for (let to = this._dbgFrom(), from; this._dbg === g && g.only === key && this._dbgHave() < g.want && (from = histOlder(Date.now(), to)) != null; to = this._dbgFrom()) {
+          const ents = key ? this._dbgEntsOf(key) : [...g.ents], span = { start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString() };
+          const rows = ents.length ? await this._ws(Object.assign({ type: 'logbook/get_events', entity_ids: ents.slice(0, 500) }, span), { fallback: null }) : [];
+          if (this._dbg !== g) return;
+          if (!rows) break;
+          // (the actions called, for the last day: they are kept for the whole home, not by function)
+          const day = Date.now() - 864e5;
+          const calls = !key && to > day ? await this._ws({ type: 'logbook/get_action_calls', start_time: new Date(Math.max(from, day)).toISOString(), end_time: span.end_time }, { optional: 'without them the changes they made still show', fallback: null }) : null;
+          if (this._dbg !== g) return;
+          if (key) g.reach.set(key, from); else g.from = from;
+          this._dbgLogbook({ events: rows });
+          (calls || []).forEach((r) => this._dbgCall(r));
+          this._testsSince(from).forEach((x) => this._dbgAdd(Object.assign({ id: 'test:' + x.t + ':' + x.key }, x)));
+          this._dbgStopsIn();
+          // more than the list holds: it reaches only as far as the oldest it kept
+          if (!key && g.entries.length >= g.max) g.from = g.entries[0].t;
+          g.entries.forEach((e) => { if (e.kind !== 'note') e.old = e.t < g.from; });
+        }
+        await this._dbgTraces();
+      } finally { g.filling = false; }
+      this._renderDbg();
+      // (narrowed to another piece meanwhile: its own)
+      if (this._dbg === g && g.only !== key) await this._dbgFill();
+    },
+    _dbgOlder() {
+      const g = this._dbg;
+      if (!g || g.filling) return;
+      g.want = this._dbgHave() + HIST_LATEST;
+      g.max += DBG_MAX;
+      this._ha.quiet(this._dbgFill(), 'what is there stays', null);
+    },
+    // the times a condition stopped one of its automations, from before the traces: Home Assistant logs nothing for those,
+    // and the integration keeps when each was and at which condition (days.py)
+    async _dbgStops() {
+      const g = this._dbg, m = this._model, ids = m ? [...m.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key) : [];
+      if (!ids.length || this._storeMode !== 'shared') return;
+      const r = await this._ws({ type: 'functions_board/activity', ids }, { optional: 'an integration from before 0.39.0 keeps none', fallback: null });
+      if (this._dbg !== g || !r || !r.stops) return;
+      g.stops = [];
+      Object.entries(r.stops).forEach(([key, list]) => stopsUnsaid(list, g.entries.filter((e) => e.kind === 'run' && e.key === key).map((e) => e.t), (r.edited || {})[key]).forEach((x) => g.stops.push(Object.assign({ key }, x))));
+      this._dbgStopsIn();
+    },
+    _dbgStopsIn() {
+      const g = this._dbg, from = this._dbgFrom();
+      (g.stops || []).forEach((x) => {
+        if (x.t < from || (from < g.from && x.t < g.from && x.key !== g.only)) return;
+        const n = this._model && this._model.nodes.get(x.key), cond = n && n.config && x.step ? this._earlyCond(n.config, x.step) : '';
+        this._dbgAdd({ id: `stop:${x.key}:${x.t}`, kind: 'run', t: x.t, key: x.key, run: { domain: 'automation' }, src: '', state: 'stopped', exec: 'failed_conditions', why: cond ? T('hist_stopped_at', { cond }) : '', gone: true, secs: null, old: x.t < g.from });
+      });
+    },
+    // the foot of the list: how far back it goes, and the way further
+    _dbgEndHtml() {
+      const g = this._dbg;
+      if (!g.latest) return '';
+      if (g.filling) return `<p class="dbend muted" role="status">${T('hist_filling')}</p>`;
+      return histOlder(Date.now(), this._dbgFrom()) == null ? `<p class="dbend muted">${T('hist_end', { days: HIST_SPANS[HIST_SPANS.length - 1] / 24 })}</p>`
+        : `<p class="dbend">${btn({ kind: 'text', act: 'dbg-older', icon: 'mdi:chevron-down', text: T('hist_older') })}</p>`;
     },
     async _dbgExplain(e) {
       if (!e || e.why || e.explaining || e.state !== 'stopped' || !(e.nt || e.exec === 'failed_conditions' || e.exec === 'error' || e.err)) return;
@@ -377,13 +471,13 @@ export const debugPart = {
       if (on) { on.hidden = !g.only; this._put(on, g.only ? `<span>${esc(T('hist_only', { name: this._boxName(g.only) }))}</span>${btn({ kind: 'text', act: 'dbg-all', text: T('hist_all') })}` : ''); }
       const F = DBG_FILTERS, cur = F[this._dbgFlt] ? this._dbgFlt : 'all';
       const count = (tab, kinds) => g.entries.filter((e) => e.kind !== 'note' && (!kinds || kinds.includes(e.kind)) && this._dbgShown(e, tab)).length;
-      if (fl) fl.innerHTML = tabs({ act: 'dbg-flt', value: cur, label: T('dbg_show_a'), items: Object.entries(F).map(([k, [t, kinds]]) => [k, t, count(k, kinds)]) });
+      if (fl) this._put(fl, tabs({ act: 'dbg-flt', value: cur, label: T('dbg_show_a'), items: Object.entries(F).map(([k, [t, kinds]]) => [k, t, count(k, kinds)]) }));
       // newest first; the stored runs from before the reach come last, under a line saying so
       const kinds = F[cur][1], list = g.entries.filter((e) => (!kinds || kinds.includes(e.kind) || e.kind === 'note') && this._dbgShown(e, cur)).reverse();
-      const firstOld = cur === 'edit' ? -1 : list.findIndex((e) => e.old), oldRuns = list.some((e) => e.old && !e.row);
+      const firstOld = cur === 'edit' || (g.latest && g.only) ? -1 : list.findIndex((e) => e.old), oldRuns = list.some((e) => e.old && !e.row);
       const top = box.scrollTop, h0 = box.scrollHeight;
-      this._put(box, list.length ? list.map((e, i) => (i === firstOld ? `<div class="dbrow note dbold" data-tid="old"><span class="rt"></span><span class="dm">${esc(oldRuns ? T('hist_earlier', { span: this._dbgBackWords(g.back / 60000) }) : T('hist_before', { span: this._dbgBackWords(g.back / 60000) }))}</span></div>` : '') + this._dbgRow(e) + (e.row && e.id === this._dbgSel ? this._flDetail(e, g.entries) : '')).join('') + (cur === 'edit' ? this._flKeepHtml() : '')
-        : `${cur === 'edit' ? this._flKeepHtml() : ''}<div class="muted pad">${cur === 'edit' ? T('fl_none') : g.only ? T('hist_none_one') : T('nothing_yet_whatever_happens_to')}</div>`);
+      this._put(box, list.length ? list.map((e, i) => (i === firstOld ? `<div class="dbrow note dbold" data-tid="old"><span class="rt"></span><span class="dm">${esc(g.latest ? (oldRuns ? T('hist_earlier_l') : T('hist_before_l')) : oldRuns ? T('hist_earlier', { span: this._dbgBackWords(g.back / 60000) }) : T('hist_before', { span: this._dbgBackWords(g.back / 60000) }))}</span></div>` : '') + this._dbgRow(e) + (e.row && e.id === this._dbgSel ? this._flDetail(e, g.entries) : '')).join('') + (cur === 'edit' ? this._flKeepHtml() : this._dbgEndHtml())
+        : `${cur === 'edit' ? this._flKeepHtml() : ''}<div class="muted pad">${cur === 'edit' ? T('fl_none') : g.only ? T('hist_none_one') : g.latest ? T('hist_none_l') : T('nothing_yet_whatever_happens_to')}</div>${this._dbgEndHtml()}`);
       // new rows come in at the top: a list scrolled down stays on what it was showing
       if (top > 40) box.scrollTop = top + (box.scrollHeight - h0);
       this._dbgStepBar();
@@ -431,7 +525,7 @@ export const debugPart = {
       let main = '', sub = '';
       if (e.kind === 'state') { main = `${nm(e.key)} → ${this._fmtState(e.key, e.state)}`; sub = e.by ? T('by', { text: e.by.text }) : ''; }
       else if (e.kind === 'run') {
-        const o = e.nt ? { text: T('didn_t_fire_2'), cls: 'muted' } : !e.exec && e.state === 'running' ? { text: T('running'), cls: 'blue' } : OUTCOME({ state: e.state, script_execution: e.exec, error: e.err });
+        const o = e.nt ? { text: T('didn_t_fire_2'), cls: 'muted' } : !e.exec && e.state === 'running' ? { text: T('running'), cls: 'blue' } : e.exec === 'gone' ? { text: T('hist_ran'), cls: '' } : OUTCOME({ state: e.state, script_execution: e.exec, error: e.err });
         main = `${nm(e.key)} · ${o.text.charAt(0).toLowerCase() + o.text.slice(1)}`;
         sub = [e.by && (e.by.kind === 'auto' || e.by.kind === 'script') && e.by.key !== e.key ? T('started_by', { text: e.by.text }) : e.src ? T('triggered_by_2', { src: e.src }) : '', e.why, e.slow ? T('hist_slow', { d: this._cmpFor(e.secs * 1000), usual: this._cmpFor(e.slow.usual * 1000) }) : ''].filter(Boolean).join(' · ');
       } else if (e.row) return this._flWords(e);
@@ -455,7 +549,7 @@ export const debugPart = {
       this._ha.quiet(this._dbgLog(), 'what is there stays', null);
     },
     async _dbgLog() {
-      const g = this._dbg, list = await this._flEntries(g.label, g.since - g.back);
+      const g = this._dbg, list = await this._flEntries(g.label, g.from);
       if (this._dbg !== g) return;
       list.forEach((e) => this._dbgAdd(e));
       this._renderDbg();
@@ -480,7 +574,8 @@ export const debugPart = {
     async _showRun(e, steps, o) {
       const r = e.run;
       let tr = null;
-      try { tr = await this._ws({ type: 'trace/get', domain: r.domain, item_id: r.item_id, run_id: r.run_id }); }
+      // (0.39.0b7) one whose trace Home Assistant no longer has: what led to it, and the box itself
+      if (!e.gone) try { tr = await this._ws({ type: 'trace/get', domain: r.domain, item_id: r.item_id, run_id: r.run_id }); }
       catch (err) { this._toast(T('could_not_read_its_trace', { err: (err && (err.message || err.code)) || err })); }
       if (!this._model) return;
       const path = tr ? runPath(e.key, tr, this._model.edges) : { keys: [e.key], edges: [] };

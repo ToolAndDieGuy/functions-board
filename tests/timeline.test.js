@@ -103,3 +103,16 @@ const { check } = require('./lib/check');
   check('with nothing picked, forward starts at the first and back at the last; where the picked one is, asked plainly', s(null, 'forward') === 'a:1/4' && s(null, 'back') === 'd:4/4' && s('c') === 'c:3/4' && s('zz') === 'a:1/4');
   check('an empty list has no step', (() => { const r = tlStep([], 'a', 'forward'); return r.id === null && r.n === 0 && r.of === 0 && tlStep(null, null, 'first').of === 0; })());
 }
+
+// 0.39.0b7: the latest events, read backwards
+{
+  const L = require('./lib/board-lib'), H = 36e5, now = 1e12;
+  const walk = []; for (let at = now - L.HIST_FIRST; at != null; at = L.histOlder(now, at)) walk.push(at === now - L.HIST_FIRST ? 'first' : (now - at) / H);
+  check('0.39.0b7 further back is a longer stretch each time, a month at most', walk.join() === 'first,1,6,24,72,240,720', walk);
+  check('0.39.0b7 further back, from between two of them (the list was full): the rest of the longer one', (now - L.histOlder(now, now - 30 * H)) / H === 72);
+  const runs = [{ t: 5000, secs: 2, how: 'error' }, { t: 90000, secs: null }];
+  check('0.39.0b7 how a run ended whose trace is gone: as the integration kept it, else that nobody knows', JSON.stringify([L.runEnded(runs, 5900), L.runEnded(runs, 90100), L.runEnded(null, 1)]) === '[{"exec":"error","secs":2},{"exec":"gone","secs":null},{"exec":"gone","secs":null}]', [L.runEnded(runs, 5900), L.runEnded(runs, 90100)]);
+  const st = L.stopsUnsaid([[200, 'condition/1'], [100, 'condition/0'], [300, 'condition/0'], 'bad'], [300400], 150);
+  check('0.39.0b7 the stops nobody else says: not one its trace says, oldest first, and no condition for one from before it was changed', JSON.stringify(st) === '[{"t":100000,"step":null},{"t":200000,"step":"condition/1"}]' && L.stopsUnsaid(null, null).length === 0, st);
+  check('0.39.0b7 a run nobody knows the end of is no error', L.tlFromDebug({ id: 'r', kind: 'run', t: 1, exec: 'gone', state: 'stopped' }).tone === 'ok');
+}

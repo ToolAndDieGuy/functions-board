@@ -938,8 +938,18 @@ test('0.37.0 the sandbox on a phone: a sheet with the board and its step bar abo
   const see = await until(() => D((b) => { const d = b._$.drawer, lb = b._$.litbar, r = lb.getBoundingClientRect(), dr = d.getBoundingClientRect(); return !lb.hidden && d.querySelector('.sbviews [data-v="see"]').getAttribute('aria-selected') === 'true' ? { tl: !!d.querySelector('.sbtl').offsetParent, ctl: !!d.querySelector('.sbctl').offsetParent, covered: lb.classList.contains('covered'), above: r.bottom <= dr.top + 1, replay: !!lb.querySelector('[data-act="flow-play"]') } : null; }), 10000).catch(() => null);
   check('0.37.0 something done shows See: what came of it, in place of the controls', !!see && see.tl && !see.ctl, see);
   check('0.37.0 ... and the bar of its steps sits on the sheet, in reach (Replay, Back to before this)', !!see && !see.covered && see.above && see.replay, see);
+  check('0.39.0b7 ... with what comes next there to go to, without going back to Do', (await vis('.sbdue .sbd')) && await D((b) => /timer/i.test(b._$.drawer.querySelector('.sbdue .sbd').textContent)));
   await fbq(page, '.drawer [data-act="sbx-view"][data-v="do"]').click();
   check('0.37.0 Do goes back to the controls', (await vis('.sbctl')) && !(await vis('.sbtl')));
+  await fbq(page, '.drawer [data-act="sbx-all"]').click();
+  check('0.39.0b7 every control asked for: still Do and See on a phone, not both in half a screen', (await vis('.sbctl')) && !(await vis('.sbtl')) && (await vis('.sbviews')) && (await D((b) => [...b._$.drawer.querySelectorAll('.sbctl .sbrow')].filter((x) => x.offsetParent).length)) > 4);
+  await fbq(page, '.drawer [data-act="sbx-all"]').click();
+  const both = async () => [await vis('.sbctl'), await vis('.sbtl')].join();
+  await page.setViewportSize({ width: 1300, height: 800 });
+  const w1 = await until(async () => ((await both()) === 'true,true' ? 'both' : null), 5000).catch(() => null);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const w2 = await until(async () => ((await both()) === 'true,false' ? 'one' : null), 5000).catch(() => null);
+  check('0.39.0b7 the screen turned wide shows both together, and turned back one at a time again', w1 === 'both' && w2 === 'one', [w1, w2]);
   await D((b) => b._closeDrawer());
   // a run lit from History: tried again in the sandbox, from the home as it was a minute before it
   const at = Date.now() - 3 * 3600e3;
@@ -965,11 +975,11 @@ test('0.37.1 the sandbox\'s note over the list is a strip above it, not on its F
   if (process.env.FB_SHOTS) await page.screenshot({ path: '/tmp/sbx-phone.png' });
   const geo = () => el(page, (b) => {
     const r = (q) => { const x = b.shadowRoot.querySelector(q); if (!x) return null; const c = x.getBoundingClientRect(); return { top: Math.round(c.top), bottom: Math.round(c.bottom), left: Math.round(c.left), right: Math.round(c.right), w: Math.round(c.width) }; };
-    return { list: b._$.vp.classList.contains('ol'), pill: r('.sbxpill'), head: r('.outline .olhead'), find: r('.outline .olfind'), vp: r('.vp') };
+    return { list: b._$.vp.classList.contains('ol'), pill: r('.sbxpill'), head: r('.outline .olhead'), find: r('.outline .olsec'), vp: r('.vp') };
   });
   const g = await geo();
-  check('0.37.1 (a phone opens on the list, the sandbox on)', g.list && !!g.pill && !!g.head, g);
-  check('0.37.1 in the sandbox, the list starts under the note (it lay over Find)', !!g.pill && !!g.find && g.pill.bottom <= g.head.top && g.pill.bottom <= g.find.top, g);
+  check('0.37.1 (a phone opens on the list, the sandbox on)', g.list && !!g.pill && !!g.find, g);
+  check('0.37.1 in the sandbox, the list starts under the note (it lay over Find; 0.39.0b7: the pieces are first there)', !!g.pill && !!g.find && g.pill.bottom <= g.find.top && g.find.top - g.pill.bottom < 40, g);
   check('0.37.1 ... which is a strip the width of the list, inside the screen', !!g.pill && g.pill.left === g.vp.left && g.pill.right === g.vp.right && g.pill.right <= 412, g);
   // on the board it is where it was: a pill at the top left, over the canvas
   await el(page, (b) => b._olSet && b._olSet('board'));

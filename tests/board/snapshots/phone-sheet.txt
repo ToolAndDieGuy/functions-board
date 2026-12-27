@@ -1,4 +1,4 @@
-style {186625 chars, #f9141e67}
+style {188846 chars, #b1dbe56f}
 div.board.compact.m-panel.nolist.pc.tracing style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -359,7 +359,7 @@ Related, not in this function. Select it to add it."
           div.notes
           svg.links aria-hidden="true"
         div.outline data-act="ol-bg" style="padding-bottom: #;"
-          div.olhead
+          div.olhead.shut
             div.olfind
               ha-icon icon="mdi:magnify"
               input.olq aria-label="Filter the pieces of this function" placeholder="Filter" title="Filter the pieces of this function" type="search" value ·value=""
@@ -374,6 +374,8 @@ Related, not in this function. Select it to add it."
             a.dhelp.fbb.fbb-icon aria-label="Help: the list (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/board.md#the-list" title="Help: the list (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
           nav.jump.oljump aria-label="Jump to"
+            button.olfb aria-expanded="false" aria-label="Filter and order the list" data-act="ol-find" title="Filter and order the list"
+              ha-icon icon="mdi:filter-variant"
             button data-act="ol-jump" data-v="g-in" | Inputs
               span | 2
             button data-act="ol-jump" data-v="g-logic" | Logic

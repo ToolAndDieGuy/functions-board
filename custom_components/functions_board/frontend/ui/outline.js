@@ -14,6 +14,9 @@ export const outlinePart = {
           'ol-view': (el) => { this._olSet(el.dataset.v); },
           'ol-row': (el) => { this._olPick(el.dataset.key); },
           'ol-clear': () => { this._olClear(); },
+          // (0.39.0b7) on a phone the list's head (find, the order) waits behind a button of the jump bar (no focus
+          // in the field: it would bring the keyboard up, and hide the order)
+          'ol-find': () => { const S = this._ol; S.find = !S.find; if (!S.find) S.q = ''; this._olDraw(); },
           // (0.39.0b6) to a section of the list: it comes to the top, and its heading has the focus
           'ol-jump': (el) => { const s = this._$.outline.querySelector(`.olsec[data-key="${el.dataset.v}"]`), h = s && s.querySelector('.olh'); if (s) { s.scrollIntoView({ block: 'start' }); if (h) h.focus({ preventScroll: true }); } },
           'ol-bg': () => { if (this._sel) { this._select(null); this._inspFollow(true); } },
@@ -92,15 +95,16 @@ export const outlinePart = {
       if (S.label !== this._model.label) { S.label = this._model.label; S.q = ''; S.rove = null; }
       const all = this._olRows(), rows = outlineSort(outlineFind(all, S.q), S.sort);
       if (!rows.some((r) => r.key === S.rove)) S.rove = (rows.find((r) => r.key === this._sel) || rows[0] || {}).key || null;
+      // (0.39.0b6) with the pieces under what each is to the function: a button per section, with how many, that goes there
+      const secs = S.sort === 'role' && rows.length ? outlineSections(rows) : [];
+      const shut = !!this._compact && secs.length > 1 && !S.find && !S.q;
       const names = { role: T('ol_sort_role'), name: T('ol_sort_name'), problems: T('ol_sort_problems'), recent: T('ol_sort_recent') };
-      const head = `<div class="olhead"><div class="olfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="olq" type="search" placeholder="${T('ol_find')}" aria-label="${T('ol_find_a')}" title="${T('ol_find_a')}" value="${esc(S.q)}"></div>`
+      const head = `<div class="olhead${shut ? ' shut' : ''}"><div class="olfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="olq" type="search" placeholder="${T('ol_find')}" aria-label="${T('ol_find_a')}" title="${T('ol_find_a')}" value="${esc(S.q)}"></div>`
         + `<label class="olsortl"><span class="srt">${T('ol_sort_a')}</span><select class="olsort" aria-label="${T('ol_sort_a')}">${OUTLINE_SORTS.map((k) => `<option value="${k}"${k === S.sort ? ' selected' : ''}>${names[k]}</option>`).join('')}</select></label>`
         + `<span class="oln muted" role="status">${esc(rows.length === all.length ? P('ol_n', all.length) : T('ol_n_of', { n: rows.length, total: all.length }))}</span>${helpBtn('board#the-list', T('ol_help'))}</div>`;
       const list = (rs) => `<ul class="ollist">${rs.map((r) => this._olRowHtml(r, S.rove)).join('')}</ul>`;
       const title = { in: [T('ol_g_in'), T('ol_g_in_t')], logic: [T('ol_g_logic'), T('ol_g_logic_t')], mid: [T('ol_g_mid'), T('ol_g_mid_t')], out: [T('ol_g_out'), T('ol_g_out_t')], loose: [T('ol_g_loose'), T('ol_g_loose_t')], related: [T('ol_g_related'), T('ol_g_related_t')] };
-      // (0.39.0b6) with the pieces under what each is to the function: a button per section, with how many, that goes there
-      const secs = S.sort === 'role' && rows.length ? outlineSections(rows) : [];
-      const jump = secs.length > 1 ? `<nav class="jump oljump" aria-label="${T('jump_a')}">${secs.map((s) => `<button data-act="ol-jump" data-v="g-${s.group}">${title[s.group][0]}<span>${s.rows.length}</span></button>`).join('')}</nav>` : '';
+      const jump = secs.length > 1 ? `<nav class="jump oljump" aria-label="${T('jump_a')}">${this._compact ? `<button class="olfb" data-act="ol-find" aria-expanded="${!shut}" aria-label="${T('ol_find_open')}" title="${T('ol_find_open')}"><ha-icon icon="mdi:filter-variant"></ha-icon></button>` : ''}${secs.map((s) => `<button data-act="ol-jump" data-v="g-${s.group}">${title[s.group][0]}<span>${s.rows.length}</span></button>`).join('')}</nav>` : '';
       let body;
       if (!all.length) body = `<p class="olnone muted"><b>${T('nothing_in_this_function_yet')}</b><br>${T('add_pieces_with_automation_script')}</p>`;
       else if (!rows.length) body = `<p class="olnone muted" role="status">${esc(T('ol_none', { q: S.q }))} ${btn({ kind: 'text', act: 'ol-clear', text: T('clear') })}</p>`;

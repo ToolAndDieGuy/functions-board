@@ -34,7 +34,7 @@ export const sandboxPartPanes = {
       this._cmpStrip();
       const eng = g.eng, box = d.querySelector('.sbtl');
       // (0.37.0rc3) on a phone, one thing at a time is two views: what to do, and what came of it
-      const sx = d.querySelector('.sbx'), split = !!this._compact && !this._sbxAllOn(), see = split && g.view === 'see';
+      const sx = d.querySelector('.sbx'), split = !!this._compact, see = split && g.view === 'see';
       if (sx) { sx.classList.toggle('split', split); sx.classList.toggle('v-see', see); sx.classList.toggle('v-do', split && !see); }
       d.querySelectorAll('.sbviews [role="tab"]').forEach((b) => { const on = (b.dataset.v === 'see') === see; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
       const ck = d.querySelector('.sbclock');

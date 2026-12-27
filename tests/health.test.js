@@ -250,3 +250,10 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   check('0.38.0rc21 ... a shared day, bounds that overlap, one with no filter, a bound that is a template: still one', still.join() === '1,1,1,1', still);
   check('0.38.0rc21 a time trigger inside a group is a cause like any other', n([{ triggers: [T6()] }, T6()]) === 1);
 }
+
+// 0.39.0b7: Home health's tabs, those with something in them first
+{
+  const { healthOrder, HEALTH_TABS } = require('./lib/board-lib');
+  const o = healthOrder({ conf: 0, logic: 2, tpl: null, gone: 0, orph: 0, cfg: 1, runs: 0, park: null });
+  check('0.39.0b7 the tabs with something in them come first, each group in its usual order, none left out', o.join() === 'logic,cfg,conf,tpl,gone,orph,runs,park' && healthOrder(null).join() === HEALTH_TABS.join(), o);
+}

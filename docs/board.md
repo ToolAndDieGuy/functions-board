@@ -119,7 +119,8 @@ List**.
 
 ### The list
 
-Over the rows are buttons, one for each heading with how many pieces it has: press one to go to that section.
+Over the rows are buttons, one for each heading with how many pieces it has: press one to go to that section. On a phone
+the first of them has find and the order, which are over the list on a wide board.
 Each heading has a bar of its own color, and its rows' icons take it.
 
 Every piece the board shows is a row, under what it is to the function:

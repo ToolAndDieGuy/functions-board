@@ -383,6 +383,17 @@ test('4.5 a run in History lights its path, with its trace a click away', async 
   check('4.5 Open trace opens Home Assistant\'s trace in the drawer', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'frame' && /\/trace\/2002\?run_id=/.test(b._dw.state.url)), 3000));
   await fbq(page, '.drawer [data-act="back"]').click();
   check('4.5 Back returns to History as it was', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'debug' && b._dbgFlt === 'run'), 3000));
+  // 0.39.0b7 the latest events come from Home Assistant's own record: the list emptied and read backwards from now, with
+  // nothing live, has the door and the run again, and the run knows what led to it
+  const again = await el(page, async (b, [k, d]) => {
+    const g = b._dbg;
+    await b._dbgFill();
+    g.entries = []; g.byId = new Map(); g.from = Date.now(); g.latest = true;
+    await b._dbgFill();
+    const run = g.entries.slice().reverse().find((e) => e.kind === 'run' && e.key === k), door = g.entries.find((e) => e.kind === 'state' && e.key === d);
+    return { run: run && { exec: run.exec, state: run.state, id: run.run && run.run.run_id }, door: !!door, sorted: g.entries.every((e, i, l) => !i || l[i - 1].t <= e.t), end: g.filling, hours: Math.round((Date.now() - g.from) / 36e5), foot: !!b._dbgEndHtml() };
+  }, [LEFT, DOOR]);
+  check('0.39.0b7 the latest events, read back from Home Assistant\'s own record: the door\'s change and the run, with how it ended', !!again.run && again.run.exec === 'finished' && !!again.run.id && again.door && again.sorted && !again.end && again.hours >= 1 && again.foot, again);
   await rest(page);
   await svc(page, 'persistent_notification', 'dismiss_all');
   check('4.5 no errors', page.logs.length === 0, page.logs);

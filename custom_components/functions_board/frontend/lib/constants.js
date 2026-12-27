@@ -209,9 +209,10 @@ onLang(() => {
   DBG_FILTERS = { all: [T('all'), null], state: [T('hist_states'), ['state', 'log']], run: [T('runs'), ['run']], edit: [T('hist_edits'), ['edit', 'check']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
 });
 export const NO_MONITOR = new Set(['state_changed', 'call_service', 'state_reported', 'service_registered', 'component_loaded']);
-export const DBG_BACK = 15 * 60000;  // the debugger starts with the last 15 minutes
-// (0.26.0) or as far back as the person picks, in minutes; the timeline keeps at most DBG_MAX entries
-export const DBG_BACKS = [15, 60, 360, 1440];
+// (0.39.0b7) History opens on the latest events, however far back they are (0), or as far back as the person picks
+export const DBG_BACK = 0;
+// (0.26.0) in minutes; the timeline keeps at most DBG_MAX entries (as many again with each Show older)
+export const DBG_BACKS = [0, 15, 60, 360, 1440];
 export const DBG_MAX = 1500;
 export const DBG_QUIET = new Set(['logbook', 'system_log', 'recorder', 'frontend', 'browser_mod']);
 export const DBG_ICON = { state: 'mdi:swap-horizontal', run: 'mdi:play-circle-outline', call: 'mdi:gesture-tap', test: 'mdi:flask-outline', watch: 'mdi:eye-outline', log: 'mdi:text-box-outline', edit: 'mdi:pencil-outline', check: 'mdi:clipboard-check-outline' };

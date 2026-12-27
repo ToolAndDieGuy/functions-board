@@ -1,4 +1,4 @@
-style {186625 chars, #f9141e67}
+style {188846 chars, #b1dbe56f}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -425,7 +425,7 @@ Related, not in this function. Select it to add it."
         div.edgebar hidden
         div.zoom
           button data-act="zoomout" title="Zoom out" | −
-          button data-act="fit" title="Zoom out to show everything"
+          button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
@@ -453,7 +453,7 @@ Related, not in this function. Select it to add it."
                 span.fbn | 1
               button aria-selected="false" data-act="insp-tab" data-v="checks" role="tab" type="button" | Checks
         div.probs
-          div.vnote | Home Assistant doesn't warn when something an automation uses is renamed or removed; the automation just stops doing its job. This lists what this function's automations and scripts point at that isn't there or can't work right now. Red stops something working; amber may be on purpose.
+          p.vnote | Home Assistant doesn't warn when something an automation uses is renamed or removed; the automation just stops doing its job. This lists what this function's automations and scripts point at that isn't there or can't work right now. Red stops something working; amber may be on purpose.
           div.fbrow.p-error.prow data-key="p-e_missing|cover.garage_door_gone"
             span.fbrl
               ha-icon icon="mdi:alert-circle"

@@ -1,4 +1,4 @@
-import { isNotFound, mergeOnto, EXACT_RE, P, REGID_RE, T, actSummary, analyze, applyChanges, btn, canon, condSummary, dialog, page, dialogFoot, errText, esc, field, html, trigSummary, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
+import { isNotFound, mergeOnto, EXACT_RE, P, REGID_RE, T, actSummary, analyze, applyChanges, btn, canon, condSummary, dialog, page, dialogFoot, errText, esc, field, html, trigSummary, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag, leadKept } from '../lib/index.js';
 
 // 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
 const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
@@ -258,10 +258,10 @@ export const replacePart = {
     _repShow() {
       const r = this._rep, m = this._$.page;
       if (!r) return;
-      m.innerHTML = page({ help: 'replace', cls: 'repdlg', lead: T('rep_lead'),
+      m.innerHTML = leadKept(m, page({ phone: this._compact, help: 'replace', cls: 'repdlg', lead: T('rep_lead'),
         body: `<div class="repmode"></div><div class="repbody"></div><div class="aval" role="alert"></div>`,
         foot: dialogFoot({ cancel: false, primary: { act: 'rep-apply', text: T('rep_apply'), disabled: true }, reason: T('rep_why_pick') }),
-      });
+      }));
       this._repDraw();
     },
 

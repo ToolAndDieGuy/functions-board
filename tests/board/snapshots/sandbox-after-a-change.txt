@@ -1,4 +1,4 @@
-style {186625 chars, #f9141e67}
+style {188846 chars, #b1dbe56f}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -385,7 +385,7 @@ Related, not in this function. Select it to add it."
         div.edgebar hidden
         div.zoom
           button data-act="zoomout" title="Zoom out" | −
-          button data-act="fit" title="Zoom out to show everything"
+          button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
           button data-act="zoomin" title="Zoom in" | +
         div.legend

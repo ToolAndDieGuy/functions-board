@@ -39,7 +39,7 @@ export const blueprintsPart = {
         return section({ key: b.file, title: html`${b.name}`, body: html`<div class="bpsay">${raw(say)}</div><div class="bpacts">${raw(acts)}${raw(moreBtn)}</div>`
           + (open ? html`<pre class="yprev" tabindex="0" role="region" aria-label="${T('bp_yaml_of', { name: b.name })}">${b.text}</pre>` : '') });
       }).join('');
-      this._put(this._$.page, page({ cls: 'bplist', lead: T('bp_lead'), help: 'blueprints', body: cards }));
+      this._put(this._$.page, page({ phone: this._compact, cls: 'bplist', lead: T('bp_lead'), help: 'blueprints', body: cards }));
     },
     _bpMore(file) {
       if (!this._bp || !this._bpOf(file)) return;

@@ -1,4 +1,4 @@
-style {186625 chars, #f9141e67}
+style {188846 chars, #b1dbe56f}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -374,7 +374,7 @@ Related, not in this function. Select it to add it."
         div.edgebar hidden
         div.zoom
           button data-act="zoomout" title="Zoom out" | −
-          button data-act="fit" title="Zoom out to show everything"
+          button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
@@ -405,7 +405,7 @@ Related, not in this function. Select it to add it."
               strong | 3
             button.hmet aria-pressed="false" data-act="home-flt" data-v="review" title="Functions with a problem or something worth a look on their board, or a saved check that fails or can't be told"
               ha-icon aria-hidden="true" icon="mdi:alert-circle-outline"
-              span | Worth a look
+              span | With problems
               strong | 0
             button.hmet aria-pressed="false" data-act="home-flt" data-v="paused"
               ha-icon aria-hidden="true" icon="mdi:pause-circle-outline"

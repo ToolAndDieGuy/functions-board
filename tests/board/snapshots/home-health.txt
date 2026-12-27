@@ -1,4 +1,4 @@
-style {186625 chars, #f9141e67}
+style {188846 chars, #b1dbe56f}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -374,7 +374,7 @@ Related, not in this function. Select it to add it."
         div.edgebar hidden
         div.zoom
           button data-act="zoomout" title="Zoom out" | −
-          button data-act="fit" title="Zoom out to show everything"
+          button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
@@ -404,6 +404,8 @@ Related, not in this function. Select it to add it."
                 p.vnote | Replays each function's saved checks in the sandbox, one function after another. Nothing is sent to your devices. Worth doing after Home Assistant updates.
                 p.hhnone.muted | No function has saved checks yet. Save one from the sandbox, and it can be checked here.
               div.fbtabs.hhtabs aria-label="Home health" role="tablist"
+                button.on aria-selected="true" data-act="hh-tab" data-v="cfg" role="tab" type="button" | Configuration
+                  span.fbn | 1
                 button aria-selected="false" data-act="hh-tab" data-v="conf" role="tab" type="button" | Conflicts
                   span.fbn | 0
                 button aria-selected="false" data-act="hh-tab" data-v="logic" role="tab" type="button" | What can't work as written
@@ -414,8 +416,6 @@ Related, not in this function. Select it to add it."
                   span.fbn | 0
                 button aria-selected="false" data-act="hh-tab" data-v="orph" role="tab" type="button" | Nothing uses
                   span.fbn | 0
-                button.on aria-selected="true" data-act="hh-tab" data-v="cfg" role="tab" type="button" | Configuration
-                  span.fbn | 1
                 button aria-selected="false" data-act="hh-tab" data-v="runs" role="tab" type="button" | Runs
                   span.fbn | 0
                 button aria-selected="false" data-act="hh-tab" data-v="park" role="tab" type="button" | Parked and kept
@@ -423,12 +423,12 @@ Related, not in this function. Select it to add it."
               label.hhpick
                 span.srt | Section
                 select.hhsel aria-label="Section" ·value="cfg"
+                  option selected value="cfg" | Configuration (1)
                   option value="conf" | Conflicts (0)
                   option value="logic" | What can't work as written (0)
                   option value="tpl" | Templates (0)
                   option value="gone" | Reading what's gone (0)
                   option value="orph" | Nothing uses (0)
-                  option selected value="cfg" | Configuration (1)
                   option value="runs" | Runs (0)
                   option value="park" | Parked and kept (0)
               section.fbsec.hhpanel aria-label="Conflicts" data-key="conf" hidden role="tabpanel"

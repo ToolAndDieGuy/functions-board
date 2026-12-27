@@ -7,6 +7,20 @@
 - **Home's cards have figures.** A card now shows its two weeks as a chart across it, and under that how often its
   automations ran, how many runs failed, how often a condition stopped one, and its saved checks. Until two weeks are
   counted, it says how many days the figures are of. Rows stay one short line each.
+- **History opens on the latest events.** It started at the last 15 minutes, so a function that had been quiet opened
+  empty. Now it shows the latest hundred, however long ago they were, with **Show older** for more. They are read from
+  what Home Assistant records anyway, so nothing has to be open for them to be kept. The times a condition stopped an
+  automation are listed from what the integration counted, further back than Home Assistant's five traces.
+- **A phone has a layout of its own.** A function's name, Board | List and Undo are one line, and its pieces start right
+  under it; find and the order wait behind a button. What a view explains about itself is one line, with the rest a tap
+  away. In the sandbox, **Do** and **See** stay two views with **All controls** on too, and See has what comes next to
+  go to.
+- **A panel no longer covers the board.** Opened beside it, the function comes into the room that is left, and goes back
+  when it closes. Panels are narrower to begin with (drag the edge for your own width), and Fit shows a function whole
+  instead of cutting it off at the edge.
+- **What there is to do comes first.** In Sort into functions: new groups and what is in no function, before the functions
+  with nothing to add. In Home health: the tabs with something in them.
+- **Home's count is With problems.** It was called Worth a look, as the card under it, which counts something else.
 
 ### Fixed
 
@@ -14,6 +28,7 @@
   with a template in it stopped the look for missing entities, devices, areas, floors and labels, for every function:
   no Repair, **Missing references** off and **Functions with a problem** at 0, whatever was gone, and an error in Home
   Assistant's log each time. Since 0.16.2. Such a template is left out now, as one that is the whole target always was.
+- **A run whose trace Home Assistant no longer keeps isn't said to be running.** In History it stayed at "running".
 - **One automation that can't be read no longer stops the look at the others.** It is named in Home Assistant's log, once.
 - **Missing references and Functions with a problem are unknown until a look has finished**, and again if one fails,
   where they said "off" and 0. After a restart that is a few seconds.

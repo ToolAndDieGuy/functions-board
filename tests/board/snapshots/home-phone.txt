@@ -1,4 +1,4 @@
-style {186625 chars, #f9141e67}
+style {188846 chars, #b1dbe56f}
 div.board.compact.m-panel.nolist.onpage.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -345,7 +345,7 @@ Related, not in this function. Select it to add it."
           div.notes
           svg.links aria-hidden="true"
         div.outline data-act="ol-bg"
-          div.olhead
+          div.olhead.shut
             div.olfind
               ha-icon icon="mdi:magnify"
               input.olq aria-label="Filter the pieces of this function" placeholder="Filter" title="Filter the pieces of this function" type="search" value ·value=""
@@ -360,6 +360,8 @@ Related, not in this function. Select it to add it."
             a.dhelp.fbb.fbb-icon aria-label="Help: the list (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/board.md#the-list" title="Help: the list (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
           nav.jump.oljump aria-label="Jump to"
+            button.olfb aria-expanded="false" aria-label="Filter and order the list" data-act="ol-find" title="Filter and order the list"
+              ha-icon icon="mdi:filter-variant"
             button data-act="ol-jump" data-v="g-in" | Inputs
               span | 2
             button data-act="ol-jump" data-v="g-logic" | Logic
@@ -544,7 +546,10 @@ Related, not in this function. Select it to add it."
           header.hmhd
             div
               h2.hmt | Your functions
-              p.pglead | Every function in this home, and what's worth a look across all of it.
+              details.fblead
+                summary
+                  p.pglead | Every function in this home, and what's worth a look across all of it.
+                  ha-icon aria-hidden="true" icon="mdi:chevron-down"
             a.dhelp.fbb.fbb-icon aria-label="Help: this page (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/home.md" title="Help: this page (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
           div.hmets aria-label="Show only" role="group"
@@ -554,7 +559,7 @@ Related, not in this function. Select it to add it."
               strong | 3
             button.hmet aria-pressed="false" data-act="home-flt" data-v="review" title="Functions with a problem or something worth a look on their board, or a saved check that fails or can't be told"
               ha-icon aria-hidden="true" icon="mdi:alert-circle-outline"
-              span | Worth a look
+              span | With problems
               strong | 0
             button.hmet aria-pressed="false" data-act="home-flt" data-v="paused"
               ha-icon aria-hidden="true" icon="mdi:pause-circle-outline"

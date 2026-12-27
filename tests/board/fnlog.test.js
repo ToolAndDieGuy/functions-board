@@ -50,7 +50,7 @@ test('0.39.0 History has the edits and the checks among the runs, says what an e
   const rows = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.dtl .dbrow:not(.note)')].map((x) => [x.className.match(/k-(\w+)/)[1], x.querySelector('.dm').textContent.replace(/\s+/g, ' ')]));
   await until(async () => ((await rows()).filter(([k]) => k === 'edit').length === 3 ? true : null), 10000).catch(() => null);
   const all = await rows();
-  check('0.39.0 all of it is one list, newest first: the edits, what the checks said, and the runs between them', all.filter(([k]) => k !== 'state' && k !== 'call').map(([k]) => k).join() === 'run,check,edit,check,edit,edit', all);
+  check('0.39.0 all of it is one list, newest first: the edits, what the checks said, and the runs between them', all.filter(([k]) => k !== 'state' && k !== 'call').map(([k]) => k).join() === 'run,run,run,check,edit,check,edit,edit', all);
   check('0.39.0 ... each in words: what was edited, which version by whom, which check fails', all.some(([k, t]) => k === 'edit' && /^Edited: Dawn light/.test(t)) && all.some(([, t]) => /Version saved: Summer.*Pat/.test(t)) && all.some(([k, t]) => k === 'check' && /A check fails: Check 2.*must not stay on/.test(t)) && all.some(([k, t]) => k === 'check' && /All 2 checks pass/.test(t)), all);
   await until(async () => ((await rows()).some(([k, t]) => k === 'run' && /usually about/.test(t)) ? true : null), 12000).catch(() => null);
   const slow = (await rows()).find(([k, t]) => k === 'run' && /usually about/.test(t));

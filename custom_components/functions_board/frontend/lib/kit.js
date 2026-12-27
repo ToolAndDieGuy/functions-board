@@ -51,14 +51,24 @@ export function helpBtn(where, what) {
 export function dialog({ cls = '', icon, title, lead, body = '', foot = '', wide = false, help } = {}) {
   return dialogOpen({ cls, icon, title, lead, wide, help }) + `${body}</div>${foot}</div>`;
 }
+// What a view is and what it changes, in a sentence or two over its list. On a phone (0.39.0b7) it is one line, and a tap has the
+// rest: it stood between the person and the list each time. `full`: with nothing in the list yet it is the view, and shown.
+// (Made for a phone and then widened, it is shown: lib/styles.js.) A dialog's own lead says what it is about to change, and
+// is never folded.
+export function lead(html, { phone = false, full = false, cls = 'dlead', id = '' } = {}) {
+  const p = `<p class="${cls}"${id ? ` id="${id}"` : ''}>${html}</p>`;
+  return phone && !full ? `<details class="fblead"><summary>${p}<ha-icon icon="mdi:chevron-down" aria-hidden="true"></ha-icon></summary></details>` : p;
+}
+// (a page drawn whole each time rather than changed in place: its lead, opened, stays open)
+export function leadKept(root, html) { return root.querySelector('.fblead[open]') ? html.replace('<details class="fblead">', '<details class="fblead" open>') : html; }
 // A page (0.37.0): a whole-home tool in the board's main area, where a wide dialog was. Its title is in the board's
 // bar; here are its lead line, the ? to its help page, the body (the same rules as a dialog's: sections, rows, fields)
 // and, when it has a main action, a foot that stays in sight. `cls` keeps the tool's own class, so what looked for
 // it in a dialog finds it in the page.
 // A view under a page's first (a label under Labels) names itself in `title` (HTML) and has the way up in `back` (a button).
-export function page({ cls = '', title, back = '', lead, body = '', foot = '', help } = {}) {
-  return `<div class="fbpage${cls ? ' ' + cls : ''}"${lead ? ' aria-describedby="fbpglead"' : ''}>`
-    + `<header class="phd"><div class="phl">${back}${title ? `<h2 class="pgh">${title}</h2>` : ''}${lead ? `<p class="dlead" id="fbpglead">${lead}</p>` : ''}</div>${help ? helpBtn(help, T('help_this_page')) : ''}</header>`
+export function page({ cls = '', title, back = '', lead: words, phone = false, body = '', foot = '', help } = {}) {
+  return `<div class="fbpage${cls ? ' ' + cls : ''}"${words ? ' aria-describedby="fbpglead"' : ''}>`
+    + `<header class="phd"><div class="phl">${back}${title ? `<h2 class="pgh">${title}</h2>` : ''}${words ? lead(words, { phone, id: 'fbpglead' }) : ''}</div>${help ? helpBtn(help, T('help_this_page')) : ''}</header>`
     + `<div class="dbd">${body}</div>${foot}</div>`;
 }
 

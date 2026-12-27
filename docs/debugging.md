@@ -37,8 +37,15 @@ was). Press a lens to open it; press it again, or **Now**, to go back to the boa
 
 ![History beside the board: a simulated state, the run it set off and the timer it started, with the chain lit on the board](images/debug.png)
 
-- **From the last**: it starts with the last 15 minutes from Home Assistant's logbook, and you can read 1, 6 or 24 hours
-  back instead. The board keeps your choice.
+- **Show the last**: it opens on the latest **100 events**, however long ago they were, so a function that did nothing
+  today still shows what it did last. They come from what Home Assistant records anyway (ten days, unless your recorder
+  is set otherwise), so nothing has to be open for them to be kept, and the board keeps no second copy. **Show older** at
+  the foot reads a hundred more, up to 30 days back. You can pick the last 15 minutes, 1, 6 or 24 hours instead; the
+  board keeps your choice.
+- **Narrowed to one piece**, it reads back until it has enough of that piece.
+- **What Home Assistant doesn't record** comes from the integration, which counts it: the times a condition stopped an
+  automation (Home Assistant logs nothing for those), and how a run ended whose trace is gone (it keeps the last five of
+  each). A run nobody knows the end of says **ran**. What your recorder leaves out isn't there.
 - **Following live**: while it's open it adds what happens as it happens: state changes of the function's pieces, runs,
   actions called and tests. **Pause** (beside it) stops adding, so the list holds still while you read; **Follow live
   again** reads what happened meanwhile and carries on. Closing History stops it.

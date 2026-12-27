@@ -530,6 +530,8 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
   await page.waitForTimeout(300);
   const mid = await look();
   check('0.21.0 narrower: only Undo and Redo shorten to their icons', !mid.compact && all(mid, ['undo', 'redo']), mid);
+  // (0.39.0b7: they are there while there is something to undo, and to redo)
+  await el(page, (b) => { const st = { text: 'x', undo: async () => {}, redo: async () => {} }; b._undoStack.push(st); b._redoStack.push(st); b._renderUndo(); });
   for (const w of [412, 360]) {
     await page.setViewportSize({ width: w, height: 800 });
     await page.waitForTimeout(300);
@@ -957,10 +959,12 @@ test('0.37.0 a phone\'s header is two rows: the name\'s row, and the counts with
   const hd = await rows();
   if (process.env.FB_SHOTS) await page.screenshot({ path: '/tmp/hdr-phone.png' });
   check('0.37.0 on a phone the header\'s first row is the list button, the function\'s icon, its name and its menu, on one line', hd.n1 === 4 && hd.s1 <= 3, hd);
-  check('0.37.0 ... its second the counts at the left and Board | List, Undo and Redo at the right, on one line under it', hd.n2 === 5 && hd.s2 <= 3 && hd.under >= 24 && hd.two.off.r <= hd.two.prob.l && hd.two.prob.r <= hd.two.view.l && hd.two.view.r <= hd.two.undo.l, hd);
+  check('0.37.0 ... its second the counts at the left and Board | List and Undo at the right, on one line under it (0.39.0b7: Redo when there is something to redo)', hd.n2 === 4 && !hd.two.redo && hd.s2 <= 3 && hd.under >= 24 && hd.two.off.r <= hd.two.prob.l && hd.two.prob.r <= hd.two.view.l && hd.two.view.r <= hd.two.undo.l, hd);
   check('0.37.0 ... nothing off the screen\'s edge, and the count of automations off in fewer words', hd.left >= 0 && hd.right <= hd.W && /1 of \d+ off/.test(hd.short), hd);
   // the list: Find, the order, how many and the ? on one line
   await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  // (0.39.0b7: behind the jump bar's first button)
+  await fbq(page, '.outline .oljump [data-act="ol-find"]').click();
   await fbq(page, '.outline .olhead .olq').waitFor({ timeout: 10000 });
   const oh = await el(page, (b) => {
     const h = b._$.outline.querySelector('.olhead'), W = b._$.board.clientWidth;
@@ -1230,7 +1234,7 @@ test('0.38.0rc25 Five things said better: Paused by the name, Make active first,
   // Sort into functions opens on the groups
   await el(page, (b) => b._openManager());
   await until(() => el(page, (b) => (b._$.page.querySelector('.mgr .mgh') ? 1 : null)), 20000);
-  const so = await el(page, (b) => { const d = b._$.page.querySelector('.mgr .fbfold'), g = b._$.page.querySelector('.mgr .mgh'), i = b._$.page.querySelector('.mintro'); return { open: d && d.open, how: d ? /belong|trigger, change or call/.test(d.textContent) : null, gap: Math.round(g.getBoundingClientRect().top - i.getBoundingClientRect().top) }; });
+  const so = await el(page, (b) => { const d = b._$.page.querySelector('.mgr .fbfold'), g = b._$.page.querySelector('.mgr .mgh, .mgr .cand.left'), i = b._$.page.querySelector('.mintro'); return { open: d && d.open, how: d ? /belong|trigger, change or call/.test(d.textContent) : null, gap: Math.round(g.getBoundingClientRect().top - i.getBoundingClientRect().top) }; });
   check('0.38.0rc25 Sort into functions opens on the groups: how they are made is folded over them', so.open === false && so.how && so.gap < 160, so);
   // Home health: the part that lists helpers and blueprints says neither alone
   await el(page, (b) => b._showPage({ page: 'health', parts: ['unused'] }));

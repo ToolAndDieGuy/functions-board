@@ -1,4 +1,4 @@
-import { T, TPL_KINDS, btn, page, dialogFoot, errText, esc, norm, seg, slugify, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplFix, tplGoalOf, tplPut, tplSetOf, tplTraps, joinPart } from '../lib/index.js';
+import { T, TPL_KINDS, btn, page, dialogFoot, errText, esc, norm, seg, slugify, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplFix, tplGoalOf, tplPut, tplSetOf, tplTraps, joinPart, leadKept } from '../lib/index.js';
 import { wizardPartQuestions } from './wizard/questions.js';
 import { wizardPartAnswers } from './wizard/answers.js';
 import { GOALS, isNum, toCrow, badWindow } from './wizard/words.js';
@@ -353,7 +353,7 @@ export const wizardPart = joinPart('wizard', {
     _twShow() {
       const tw = this._tsw, m = this._$.page;
       if (!tw) return;
-      m.innerHTML = page({ help: 'template-studio', cls: 'twdlg', title: tw.key ? T('tw_h_of', { name: esc(tw.name) }) : '', lead: T('tw_lead'),
+      m.innerHTML = leadKept(m, page({ phone: this._compact, help: 'template-studio', cls: 'twdlg', title: tw.key ? T('tw_h_of', { name: esc(tw.name) }) : '', lead: T('tw_lead'),
         body: `<div class="twmodebar"></div>
           <div class="twgrid">
             <div class="twnowbox" aria-live="polite"></div>
@@ -366,7 +366,7 @@ export const wizardPart = joinPart('wizard', {
             btn({ kind: 'text', act: 'tw-sandbox', icon: 'mdi:flask-outline', text: T('tw_try_sandbox'), title: T('tw_try_sandbox_t') })],
           cancel: false, primary: { act: 'tw-save', text: tw.entryId ? T('tw_update') : T('tw_save'), disabled: true }, reason: ' ',
         }),
-      });
+      }));
       this._twDraw();
     },
 

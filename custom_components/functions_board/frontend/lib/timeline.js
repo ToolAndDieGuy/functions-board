@@ -17,7 +17,8 @@ export const TL_FILTERS = { all: null, run: ['run'], state: ['state'], call: ['c
 const errOf = (r) => !!(r && (r.error || r.err || r.script_execution === 'error' || r.exec === 'error'));
 const WARN = new Set(['aborted', 'timeout', 'failed_wait']);
 // how a run ended, from Home Assistant's own word for it (script_execution; the debugger keeps it as exec)
-const endOf = (r) => { const x = r && (r.script_execution || r.exec); return errOf(r) ? 'err' : !x || x === 'finished' ? 'ok' : WARN.has(x) ? 'warn' : 'muted'; };
+// ('gone': it ran, and how it ended isn't known any more)
+const endOf = (r) => { const x = r && (r.script_execution || r.exec); return errOf(r) ? 'err' : !x || x === 'finished' || x === 'gone' ? 'ok' : WARN.has(x) ? 'warn' : 'muted'; };
 
 // ---- each source's entries as rows
 
@@ -147,4 +148,28 @@ export function tlStep(ids, cur, dir) {
   const at = list.indexOf(cur);
   const i = dir === 'first' ? 0 : dir === 'last' ? of - 1 : dir === 'back' ? (at < 0 ? of - 1 : Math.max(0, at - 1)) : dir === 'forward' ? (at < 0 ? 0 : Math.min(of - 1, at + 1)) : Math.max(0, at);
   return { id: list[i], n: i + 1, of };
+}
+
+// ---- the latest events (0.39.0b7): Home Assistant's recorder keeps what happened, for ten days unless told otherwise, so
+// History keeps nothing of its own. It reads backwards from now, a longer stretch each time, until it has enough: a busy
+// function's hundred are in the last hour, and a quiet one's cost next to nothing to look for over a month.
+export const HIST_LATEST = 100;
+export const HIST_FIRST = 15 * 60000;
+export const HIST_SPANS = [1, 6, 24, 72, 240, 720];  // hours
+// where to read from next, everything since `from` having been read (null: as far back as it looks)
+export function histOlder(now, from) {
+  const at = HIST_SPANS.map((h) => now - h * 36e5).find((t) => t < from - 60000);
+  return at == null ? null : at;
+}
+// how a run ended whose trace Home Assistant no longer keeps (five an automation), from the runs the integration keeps:
+// { exec, secs }; 'gone' when nobody knows
+export function runEnded(runs, t) {
+  const r = (runs || []).find((x) => Math.abs(x.t - t) < 2000);
+  return { exec: (r && r.how) || 'gone', secs: r && r.secs != null ? r.secs : null };
+}
+// the times a condition stopped an automation, as the integration keeps them ([[when, step]]), that no run of the list
+// (its traces) says already: [{ t, step }], oldest first. Those from before it was last changed are of other conditions.
+export function stopsUnsaid(stops, runTimes, edited) {
+  return (Array.isArray(stops) ? stops : []).filter((x) => Array.isArray(x) && typeof x[0] === 'number').map(([at, step]) => ({ t: Math.round(at * 1000), step: edited && at < edited ? null : step }))
+    .filter((x) => !(runTimes || []).some((t) => Math.abs(t - x.t) < 1500)).sort((a, b) => a.t - b.t);
 }

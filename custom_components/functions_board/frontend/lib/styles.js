@@ -472,7 +472,9 @@ kbd{padding:0 var(--fb-s1);border:1px solid var(--divider-color);border-radius:v
 .loading{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:var(--fb-r2);padding:var(--fb-s1) var(--fb-s3);font-size:var(--fb-t-sm);color:var(--secondary-text-color);z-index:4}
 .toast{position:absolute;bottom:64px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:var(--fb-s2) var(--fb-s3);flex-wrap:wrap;background:var(--primary-text-color);color:var(--primary-background-color);border-radius:var(--fb-r1);padding:var(--fb-s2) var(--fb-s4);font-size:var(--fb-t-md);z-index:20;max-width:80%}
 .toast button{border:0;background:none;cursor:pointer;padding:2px var(--fb-s1);font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);color:color-mix(in srgb,var(--primary-color) 60%,var(--primary-background-color))}
-.stage{--fb-dw:min(780px,62%)}
+/* (0.39.0b7) a panel leaves the function room beside it: its lists don't need more. Home Assistant's own editor does. */
+.stage{--fb-dw:min(620px,50%)}
+.stage:has(>.drawer iframe){--fb-dw:min(780px,62%)}
 .stage:has(>.drawer.sbxd){--fb-dw:min(620px,50%)}
 .stage:has(>.drawer.ipanel){--fb-dw:min(480px,46%)}
 .drawer{position:absolute;top:0;right:0;bottom:0;width:var(--fb-dw);display:flex;flex-direction:column;overflow:hidden;background:var(--card-background-color);border-left:1px solid var(--divider-color);box-shadow:var(--fb-e2);z-index:7}
@@ -612,7 +614,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .pbadge.p-warn{background:color-mix(in srgb,var(--warning-color,#ffa600) 60%,var(--fb-shade))}
 .pdchip{display:inline-flex;align-items:center;gap:var(--fb-s1);height:26px;padding:0 var(--fb-s3);border-radius:var(--fb-r2);border:1px solid var(--divider-color);background:none;font:inherit;font-size:var(--fb-t-sm);cursor:pointer;margin-left:var(--fb-s2);white-space:nowrap;color:var(--secondary-text-color)}
 .pdchip ha-icon{--mdc-icon-size:16px}
-.probs .pother{padding:var(--fb-s2) var(--fb-s4) var(--fb-s4);display:flex;flex-wrap:wrap;gap:var(--fb-s2) var(--fb-s4);align-items:baseline}
+.probs .pother{font-size:var(--fb-t-md);padding:var(--fb-s2) var(--fb-s4) var(--fb-s4);display:flex;flex-wrap:wrap;gap:var(--fb-s2) var(--fb-s4);align-items:baseline}
 .probs .pever{color:var(--secondary-text-color)}
 .flow .fsay.now{border-color:var(--fb-blue);z-index:4}
 .dbrow .sbpk{margin-top:var(--fb-s1)}
@@ -980,7 +982,8 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .node.vd-chg{outline:2px dashed var(--primary-color);outline-offset:2px}.node.vd-chg .vdtag{background:var(--primary-color);color:#fff}
 .node.vd-only{outline:2px dashed var(--fb-red);outline-offset:2px}.node.vd-only .vdtag{background:color-mix(in srgb,var(--fb-red) 70%,#000);color:#fff}
 .vers{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto}
-.vers .vnote{padding:var(--fb-s3) var(--fb-s4);font-size:var(--fb-t-md);color:var(--secondary-text-color);border-bottom:1px solid var(--divider-color)}
+.probs .vnote{margin:0;font-size:var(--fb-t-md);line-height:var(--fb-lh);color:var(--secondary-text-color)}
+.vers .vnote{margin:0;padding:var(--fb-s3) var(--fb-s4);font-size:var(--fb-t-md);color:var(--secondary-text-color);border-bottom:1px solid var(--divider-color)}
 .vers .vrow{padding:var(--fb-s3) var(--fb-s4);border-top:1px solid var(--divider-color);font-size:var(--fb-t-md)}
 .vers .vset{padding:var(--fb-s3) var(--fb-s4);border-top:1px solid var(--divider-color);display:flex;flex-direction:column;gap:var(--fb-s3)}
 .vers .vset[hidden]{display:none}
@@ -1074,7 +1077,7 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .board.compact .sbx.split .sbviews{display:flex;flex:none;border-bottom:1px solid var(--divider-color)}
 .sbviews [role="tab"]{flex:1;min-height:var(--fb-h-form);border:0;border-bottom:2px solid transparent;background:none;font:inherit;font-size:var(--fb-t-md);color:var(--secondary-text-color);cursor:pointer}
 .sbviews [role="tab"][aria-selected="true"]{color:var(--primary-text-color);border-bottom-color:var(--primary-color);font-weight:var(--fb-w-strong)}
-.board.compact .sbx.v-see .sbctl,.board.compact .sbx.v-see .sbrec,.board.compact .sbx.v-see .sbdue,.board.compact .sbx.v-do .sbtabs,.board.compact .sbx.v-do .dtl,.board.compact .sbx.v-do .sbhp{display:none}
+.board.compact .sbx.v-see .sbctl,.board.compact .sbx.v-see .sbrec,.board.compact .sbx.v-do .sbtabs,.board.compact .sbx.v-do .dtl,.board.compact .sbx.v-do .sbhp{display:none}
 .board.compact .sbx.split .sbctl{max-height:none;flex:1 1 auto}
 .sbctl{flex:0 1 auto;min-height:0;max-height:50%;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:var(--fb-s2) var(--fb-s3);border-bottom:1px solid var(--divider-color)}
 .sbsec+.sbsec{border-top:1px solid var(--divider-color);padding-top:2px}
@@ -1208,6 +1211,7 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .dwhy .wh{font-size:var(--fb-t-md);margin-bottom:var(--fb-s1)}
 .dwhy .wwarn{color:var(--fb-amber-ink);font-size:var(--fb-t-md);margin-bottom:var(--fb-s1)}
 .dtl{flex:1;min-height:0;overflow:auto}
+.dbend{margin:0;padding:var(--fb-s3);text-align:center;font-size:var(--fb-t-sm)}
 .dbrow,.wrow{display:grid;grid-template-columns:76px 18px 1fr;gap:var(--fb-s2);align-items:start;width:100%;text-align:left;padding:var(--fb-s2) var(--fb-s3);border:0;border-bottom:1px solid var(--divider-color);background:none;cursor:pointer;font-size:var(--fb-t-md);color:var(--primary-text-color)}
 .wrow{grid-template-columns:110px 1fr;border-bottom:0;padding:var(--fb-s1) 0;background:none}
 .dbrow:hover,.wrow:hover{background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}
@@ -1796,6 +1800,32 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .board.compact .jump button{min-height:var(--fb-h-form)}
 /* (a row picked on a phone has the sheet over the list: the jump bar makes room, and is back when the sheet closes) */
 .board.compact .stage:has(>.drawer.sheet:not([hidden])) .outline>.jump{display:none}
+/* ---- a phone (0.39.0b7): what isn't needed at a glance waits behind a tap. None of it on a wide board. ---- */
+.fblead{width:100%;min-width:0}
+.fblead>summary{display:flex;align-items:flex-start;gap:var(--fb-s2);list-style:none;cursor:pointer}
+.fblead>summary::-webkit-details-marker{display:none}
+.fblead>summary>p{flex:1;min-width:0}
+.fblead ha-icon{flex:none;--mdc-icon-size:18px;color:var(--secondary-text-color);transition:transform .15s}
+.fblead[open] ha-icon{transform:rotate(180deg)}
+.board.compact .fblead:not([open])>summary>p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board:not(.compact) .fblead>summary{pointer-events:none}
+.board:not(.compact) .fblead ha-icon{display:none}
+.home .hmhd>div{min-width:0}
+.vers .fblead>summary{border-bottom:1px solid var(--divider-color);padding-inline-end:var(--fb-s3);align-items:center}
+.vers .fblead .vnote{border:0}
+/* (History's reach on one line: what it is is said to a screen reader by the control itself) */
+.board.compact .dback .dbkl{display:none}
+.board.compact .dback .fbseg{flex:1;flex-wrap:nowrap}
+.board.compact .dback .fbseg button{flex:1 0 auto;padding:0 var(--fb-s1);font-size:var(--fb-t-sm)}
+/* (the function's name on one line with Board | List: Undo and Redo are there when there is something to undo) */
+.board.compact .urtop button:disabled{display:none}
+.board.compact .bar .title .tt{flex-basis:88px}
+.board.compact .bar:not(:has(.hchips button)):has(.urtop button:not(:disabled)) .title>ha-icon{display:none}
+.board.compact .olhead.shut{display:none}
+.jump .olfb{flex:none;min-width:var(--fb-h-form);padding:0}
+.jump .olfb ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color)}
+/* (a sheet over the list: the strip above it is for the pieces, not the list's head) */
+.board.compact .stage:has(>.drawer.sheet:not([hidden])) .outline>.olhead{display:none}
 /* Home: its title, the counts that filter, a card with its three ways in */
 .home .hmt{margin:0 0 var(--fb-s1);font-size:var(--fb-t-2xl);font-weight:var(--fb-w-bold);letter-spacing:-.03em}
 .hmets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--fb-s3)}

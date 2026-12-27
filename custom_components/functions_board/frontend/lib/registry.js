@@ -59,8 +59,8 @@ export const PARTS = {
   },
   view: {
     owns: ['_fitNext'],
-    offers: ['_applyView', '_center', '_centerOn', '_fit', '_fitK', '_fitPress', '_lift', '_onDown', '_onKey',
-      '_onMove', '_onUp', '_onWheel', '_rove', '_saveView', '_showBox', '_winKey', '_zoomCenter'],
+    offers: ['_applyView', '_center', '_centerOn', '_fit', '_fitK', '_fitPress', '_lift', '_onDown', '_onKey', '_onMove',
+      '_onUp', '_onWheel', '_rove', '_saveView', '_showBox', '_viewRoom', '_winKey', '_zoomCenter'],
   },
   items: {
     owns: [],
@@ -197,7 +197,7 @@ export const PARTS = {
   },
   early: {
     owns: ['_early', '_earlyBusy', '_act', '_actBusy'],
-    offers: ['_actCard', '_actOf', '_actPrime', '_actSpark', '_actWords', '_earlyFailed', '_earlyHtml', '_earlyList', '_earlyPrime', '_earlyRead',
+    offers: ['_actCard', '_actOf', '_actPrime', '_actSpark', '_actWords', '_earlyCond', '_earlyFailed', '_earlyHtml', '_earlyList', '_earlyPrime', '_earlyRead',
       '_earlyRuns', '_earlySlow'],
   },
   map: {
@@ -247,7 +247,7 @@ export const PARTS = {
   },
   inspector: {
     owns: ['_insp', '_chkMore'],
-    offers: ['_checksDraw', '_checksHtml', '_gripOn', '_inspActs', '_inspAt', '_inspBarHtml', '_inspBarRefresh',
+    offers: ['_checksDraw', '_checksHtml', '_gripOn', '_inspActs', '_inspAt', '_inspBarHtml', '_inspBarRefresh', '_inspBox',
       '_inspFnBarHtml', '_inspFnRefresh', '_inspFocus', '_inspFollow', '_inspFull', '_inspOn', '_inspShow', '_inspWidth',
       '_openChecks'],
   },
@@ -374,7 +374,7 @@ export const USES = {
     compare: ['_cmpFor'],
     core: ['_boxName', '_fitLitbar', '_fmtState', '_lensDraw', '_nameOf', '_put', '_save', '_toast', '_ws'],
     drawing: ['_refreshStates'],
-    early: ['_earlyPrime', '_earlySlow'],
+    early: ['_earlyCond', '_earlyPrime', '_earlyRuns', '_earlySlow'],
     fnlog: ['_flDetail', '_flEntries', '_flIcon', '_flKeepHtml', '_flWords'],
     inspector: ['_inspAt', '_inspBarHtml', '_inspBarRefresh', '_inspWidth'],
     items: ['_itemId'],
@@ -511,7 +511,7 @@ export const USES = {
     sandbox: ['_sbxOn'],
     tools: ['_openImpact'],
     tune: ['_canTune', '_openFnTune', '_openTune', '_tuneHolds', '_tunePins', '_tuneSentence', '_tuneUnsaved'],
-    view: ['_showBox'],
+    view: ['_showBox', '_viewRoom'],
   },
   items: {
     arrows: ['_canLink'],
@@ -811,10 +811,10 @@ export const USES = {
       '_openWidth', '_save', '_viewKey'],
     drawing: ['_drawEdges', '_positionNodebar', '_select', '_setHl'],
     frames: ['_applyFrameResize', '_frameBorderAt', '_frameKey', '_inFrame', '_positionFrame', '_selectFrame'],
-    inspector: ['_inspFocus', '_inspFollow', '_inspOn', '_inspShow'],
+    inspector: ['_inspBox', '_inspFocus', '_inspFollow', '_inspFull', '_inspOn', '_inspShow'],
     items: ['_editOrOpen'],
     layout: ['_freeze', '_nodesOf', '_visEdges', '_visibleKeys'],
-    outline: ['_olKeyOn'],
+    outline: ['_olKeyOn', '_olOn'],
     palette: ['_palKey', '_palOpen'],
     sandbox: ['_clearLit', '_flowArea', '_sbxAction', '_sbxOn'],
     sections: ['_secAsk', '_secInto'],

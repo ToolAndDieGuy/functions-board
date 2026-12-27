@@ -250,6 +250,11 @@ class FakeHA {
     if (msg.type === 'trigger_platforms/subscribe') return s.triggerPlatforms || {};
     if (msg.type === 'condition_platforms/subscribe') return s.conditionPlatforms || {};
     if (msg.type === 'render_template') return { error: 'templates are rendered by the real Home Assistant (tests/e2e)', level: 'ERROR' };
+    // (0.39.0b7) what the logbook has since the stream's start comes first, as Home Assistant's does
+    if (msg.type === 'logbook/event_stream') {
+      const from = Date.parse(msg.start_time) / 1000, ents = new Set(msg.entity_ids || []), rows = (this.logbook || []).filter((r) => r.when >= from && ents.has(r.entity_id)).sort((x, y) => x.when - y.when);
+      return rows.length ? { events: clone(rows) } : undefined;
+    }
     if (msg.type === 'template/start_preview') return { error: 'the template preview is the real Home Assistant\'s (tests/e2e)' };
     return undefined;
   }

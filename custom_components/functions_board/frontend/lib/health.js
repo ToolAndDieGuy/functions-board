@@ -407,6 +407,8 @@ export const HEALTH_ADDR = { conf: 'conflicts', logic: 'steps', tpl: 'templates'
 // (0.38.0) a parked piece worth a look: no saved version has it (nothing will put it back), or it is an automation
 // that is on (parked means off: someone turned it on, and it runs outside any function)
 export const parkedFlag = (p) => (!p ? null : !(p.versions || []).length ? 'orphan' : p.running ? 'running' : null);
+// (0.39.0b7) the order they show in: those with something in them first, each in its usual order
+export const healthOrder = (n) => [...HEALTH_TABS.filter((k) => n && n[k] > 0), ...HEALTH_TABS.filter((k) => !(n && n[k] > 0))];
 export const healthTabOf = (word) => HEALTH_TABS.find((k) => HEALTH_ADDR[k] === word) || null;
 export function healthCounts(res) {
   const r = res || {}, len = (x) => (Array.isArray(x) ? x.length : 0);

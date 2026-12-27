@@ -1,4 +1,4 @@
-import { analyze, btn, cleanLayout, cssColor, dialog, dialogFoot, errText, esc, findHas, findWords, fold, mergeBoard, mergeKind, P, page, T, tabs, TGT_RE, uid } from '../lib/index.js';
+import { analyze, btn, cleanLayout, cssColor, dialog, dialogFoot, errText, esc, findHas, findWords, fold, mergeBoard, mergeKind, P, page, T, tabs, TGT_RE, uid, leadKept } from '../lib/index.js';
 
 export const managerPart = {
     /* ======================================================================================================
@@ -124,10 +124,10 @@ export const managerPart = {
       const both = `<label class="chk mboth" title="${esc(T('mgr_both_t'))}"><input type="checkbox" data-mboth ${g.both ? 'checked' : ''}>${T('mgr_both')}</label>`;
       const opts = g.tab === 'detect' ? `<label class="chk mcats"><input type="checkbox" data-mcats ${g.cats ? 'checked' : ''}>${T('file_imported_pieces_under_a')}</label>${both}` : g.tab === 'pick' ? both : '';
       g.shown = g.tab;
-      m.innerHTML = page({ help: 'import', cls: 'mgr', lead: T('mgr_lead'),
+      m.innerHTML = leadKept(m, page({ phone: this._compact, help: 'import', cls: 'mgr', lead: T('mgr_lead'),
         body: tabs({ act: 'mgr-tab', value: g.tab, label: T('mgr_tabs_a'), items: tabItems }) + `<div class="mbody">${body}</div>${opts}`,
         foot: this._mgrFoot(),
-      });
+      }));
       const nb = m.querySelector('.mbody');
       if (nb && g.tab === g.lastTab) nb.scrollTop = top;
       g.lastTab = g.tab;
@@ -174,10 +174,15 @@ export const managerPart = {
       // isn't a function yet. Before, a third said which functions were complete, and a new group the import offered to
       // merge with a function was listed with the functions: "Go with a function you have" and "On the board" read as one
       const kind = (c) => (c.fn ? 'fns' : 'new');
-      const of = (k) => g.cands.map((c, i) => (kind(c) === k ? this._candHTML(c, i) : '')).join('');
-      const groups = [['fns', T('mgr_h_fns')], ['new', T('mgr_h_new')]].map(([k, h]) => { const rows = of(k); return rows ? `<h4 class="mgh" data-k="${k}">${h}</h4>${rows}` : ''; }).join('');
+      // (0.39.0b7) what there is to do comes first: functions with pieces to add, new groups, what is in neither; the functions
+      // with nothing to add are last. (As scanned: a row keeps its place while its pieces are ticked and added.)
+      g.cands.forEach((c) => { if (c.first == null) c.first = !!c.fn && this._mgrTodo(c).length > 0; });
+      const todo = (c) => c.first, fnsFirst = g.cands.some(todo);
+      const of = (k) => g.cands.map((c, i) => [c, i]).filter(([c]) => kind(c) === k).sort((a, b) => todo(b[0]) - todo(a[0]) || a[1] - b[1]).map(([c, i]) => this._candHTML(c, i)).join('');
+      const H = { fns: T('mgr_h_fns'), new: T('mgr_h_new') }, sec = (k) => { const rows = of(k); return rows ? `<h4 class="mgh" data-k="${k}">${H[k]}</h4>${rows}` : ''; };
+      const groups = fnsFirst ? sec('fns') + sec('new') + this._leftHTML() : sec('new') + this._leftHTML() + sec('fns');
       const rescan = btn({ kind: 'text', act: 'mgr-rescan', icon: 'mdi:refresh', text: T('rescan'), disabled: g.scanning || g.busy });
-      return `<div class="hint mintro"><b>${T('of_and_of_are_in', { a: cv.a[0], a2: P('n_automations', cv.a[1]), s: cv.s[0], s2: P('n_scripts', cv.s[1]) })}</b>${rescan}</div>${fold({ key: 'how', title: T('mgr_how'), body: `<p>${T('traced_and_each_group_below', { automations: P('n_automations', s.automations), scripts: P('n_scripts', s.scripts) })}</p>` })}${groups}${this._leftHTML()}`;
+      return `<div class="hint mintro"><b>${T('of_and_of_are_in', { a: cv.a[0], a2: P('n_automations', cv.a[1]), s: cv.s[0], s2: P('n_scripts', cv.s[1]) })}</b>${rescan}</div>${fold({ key: 'how', title: T('mgr_how'), body: `<p>${T('traced_and_each_group_below', { automations: P('n_automations', s.automations), scripts: P('n_scripts', s.scripts) })}</p>` })}${groups}`;
     },
     // automations and scripts in no group and no function, each two clicks from a function (3.2)
     _leftHTML() {

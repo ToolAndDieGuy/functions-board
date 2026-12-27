@@ -3492,8 +3492,8 @@
  {
   "name": "debug: filters back to chips (0.21.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "      if (fl) fl.innerHTML = tabs({ act: 'dbg-flt',",
-  "replace": "      if (fl) fl.innerHTML = '' + ({ act: 'dbg-flt',",
+  "find": "      if (fl) this._put(fl, tabs({ act: 'dbg-flt',",
+  "replace": "      if (fl) this._put(fl, '' + ({ act: 'dbg-flt',",
   "suite": "board-shell",
   "only": "0.21.0 Drawers",
   "expect": "Debug.s filters are tabs"
@@ -4826,8 +4826,8 @@
  {
   "name": "debugger: always 15 minutes back (0.26.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "logbook: null, back: this._dbgBack(), only: null,",
-  "replace": "logbook: null, back: DBG_BACK, only: null,",
+  "find": "const now = Date.now(), back = this._dbgBack();",
+  "replace": "const now = Date.now(), back = 900000;",
   "suite": "board-history",
   "only": "0.26.0 the debugger",
   "expect": "24 hours picked"
@@ -6547,8 +6547,8 @@
  {
   "name": "kit: a page's lead before its name (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/kit.js",
-  "find": "${back}${title ? `<h2 class=\"pgh\">${title}</h2>` : ''}${lead ? `<p class=\"dlead\" id=\"fbpglead\">${lead}</p>` : ''}</div>",
-  "replace": "${back}${lead ? `<p class=\"dlead\" id=\"fbpglead\">${lead}</p>` : ''}${title ? `<h2 class=\"pgh\">${title}</h2>` : ''}</div>",
+  "find": "${back}${title ? `<h2 class=\"pgh\">${title}</h2>` : ''}${words ? lead(words, { phone, id: 'fbpglead' }) : ''}</div>",
+  "replace": "${back}${words ? lead(words, { phone, id: 'fbpglead' }) : ''}${title ? `<h2 class=\"pgh\">${title}</h2>` : ''}</div>",
   "suite": "kit",
   "expect": "page: a view under it has the way up first"
  },
@@ -7224,8 +7224,8 @@
  {
   "name": "timeline: an error beside finished reads as fine (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/timeline.js",
-  "find": "return errOf(r) ? 'err' : !x || x === 'finished' ? 'ok'",
-  "replace": "return !x || x === 'finished' ? 'ok' : errOf(r) ? 'err'",
+  "find": "return errOf(r) ? 'err' : !x || x === 'finished' || x === 'gone' ? 'ok'",
+  "replace": "return !x || x === 'finished' || x === 'gone' ? 'ok' : errOf(r) ? 'err'",
   "suite": "timeline",
   "expect": "how a run ended, from Home Assistant's own word for it"
  },
@@ -7642,8 +7642,8 @@
  {
   "name": "history: the earlier stored runs are left out of Runs (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "          if (!key) return;\n          // (0.37.0) a stored run from before the reach",
-  "replace": "          if (!key || t < from) return;\n          // (0.37.0) a stored run from before the reach",
+  "find": "          if (!key) return;\n          listed.add(r.run_id);\n",
+  "replace": "          if (!key || t < from) return;\n          listed.add(r.run_id);\n",
   "suite": "board-history",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 All shows what its reach holds"
@@ -11497,8 +11497,8 @@
  {
   "name": "history: runs read for a function left land in the next one's (0.37.2)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "        if (this._dbg !== g || !g.rec) return;\n        const from = g.since - g.back;",
-  "replace": "        const from = g.since - g.back;",
+  "find": "        if (this._dbg !== g || !g.rec) return;\n        const from = g.from,",
+  "replace": "        const from = g.from,",
   "suite": "board-history",
   "expect": "for a function left",
   "only": "0.37.2 on and off"
@@ -12787,7 +12787,7 @@
  {
   "name": "history: a run older than the full list holds goes in and out again (0.37.1b5)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "      if (g.entries.length >= DBG_MAX && e.t != null && g.entries.length && e.t <= g.entries[0].t) return null;\n",
+  "find": "      if (g.entries.length >= g.max && e.t != null && g.entries.length && e.t <= g.entries[0].t) return null;\n",
   "replace": "",
   "suite": "board-history",
   "only": "0\\.37\\.1b5 History",
@@ -22907,5 +22907,197 @@
   "replace": "warn: false },",
   "suite": "home",
   "expect": "0.39.0b7 a card's figures"
+ },
+ {
+  "name": "history: it stops at the first fifteen minutes",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "this._dbgHave() < g.want && (from = histOlder",
+  "replace": "this._dbgHave() < 0 && (from = histOlder",
+  "suite": "board-history",
+  "only": "0\\.39\\.0b7 History",
+  "expect": "0.39.0b7 History opens on the latest events"
+ },
+ {
+  "name": "history: it reads on past enough",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "this._dbgHave() < g.want && (from",
+  "replace": "true && (from",
+  "suite": "board-history",
+  "only": "0\\.39\\.0b7 History",
+  "expect": "0.39.0b7 ... and no further back than that takes"
+ },
+ {
+  "name": "history: Show older asks for no more",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "g.want = this._dbgHave() + HIST_LATEST;",
+  "replace": "",
+  "suite": "board-history",
+  "only": "0\\.39\\.0b7 History",
+  "expect": "0.39.0b7 Show older"
+ },
+ {
+  "name": "history: one piece is read with the whole function",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "if (key) g.reach.set(key, from); else g.from = from;",
+  "replace": "g.from = from;",
+  "suite": "board-history",
+  "only": "0\\.39\\.0b7 History",
+  "expect": "0.39.0b7 ... the whole function's list isn't given holes"
+ },
+ {
+  "name": "history: a run whose trace is gone is still running",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "Object.assign(e, { state: 'stopped', exec: r.exec, secs: r.secs, gone: true });",
+  "replace": "",
+  "suite": "board-history",
+  "only": "0\\.39\\.0b7 History",
+  "expect": "0.39.0b7 a run whose trace is gone"
+ },
+ {
+  "name": "history: the stops the integration kept aren't listed",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "      this._dbgStopsIn();\n    },\n    _dbgStopsIn() {",
+  "replace": "    },\n    _dbgStopsIn() { return;",
+  "suite": "board-history",
+  "only": "0\\.39\\.0b7 History",
+  "expect": "0.39.0b7 a time a condition stopped it"
+ },
+ {
+  "name": "history: from the edited automation, the condition is said of an old stop",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "step: edited && at < edited ? null : step",
+  "replace": "step",
+  "suite": "timeline",
+  "expect": "0.39.0b7 the stops nobody else says"
+ },
+ {
+  "name": "history: a stop its trace says is said twice",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": ".filter((x) => !(runTimes || []).some((t) => Math.abs(t - x.t) < 1500))",
+  "replace": "",
+  "suite": "timeline",
+  "expect": "0.39.0b7 the stops nobody else says"
+ },
+ {
+  "name": "history: the next stretch back is skipped",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": ".find((t) => t < from - 60000)",
+  "replace": ".find((t) => t < from - 72e5)",
+  "suite": "timeline",
+  "expect": "0.39.0b7 further back"
+ },
+ {
+  "name": "history: how an old run ended is made up",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "exec: (r && r.how) || 'gone'",
+  "replace": "exec: (r && r.how) || 'finished'",
+  "suite": "timeline",
+  "expect": "0.39.0b7 how a run ended"
+ },
+ {
+  "name": "room: a panel covers the function",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "if (ns.length && x1 * from.k + from.x > W - pad) {",
+  "replace": "if (false) {",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7 The room",
+  "expect": "0.39.0b7 a lens opened: all of the function"
+ },
+ {
+  "name": "room: the board isn't put back",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "if (!still && !beside) return;",
+  "replace": "if (!beside) return;",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7 The room",
+  "expect": "0.39.0b7 ... closed, the board is exactly as it was"
+ },
+ {
+  "name": "room: a board moved by hand is put back all the same",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "&& ['k', 'x', 'y'].every((c) => was.to[c] === v[c])",
+  "replace": "",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7 The room",
+  "expect": "0.39.0b7 ... moved by hand meanwhile"
+ },
+ {
+  "name": "room: a box's panel moves the board",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "!!this._dw.state && !this._inspBox() && !this._inspFull();",
+  "replace": "!!this._dw.state && !this._inspFull();",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7 The room",
+  "expect": "0.39.0b7 ... a box's own panel doesn't move the board"
+ },
+ {
+  "name": "fit: a function whole at half size is cut off",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "kf >= 0.5 ? 0.5 : 0.6",
+  "replace": "0.6",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7 The room",
+  "expect": "0.39.0b7 Fit shows the whole function"
+ },
+ {
+  "name": "phone: Undo takes room with nothing to undo",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .urtop button:disabled{display:none}",
+  "replace": "",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7 A phone",
+  "expect": "0.39.0b7 on a phone the header is one line"
+ },
+ {
+  "name": "phone: the list's head is always there",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "const shut = !!this._compact && secs.length > 1 && !S.find && !S.q;",
+  "replace": "const shut = false;",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7 A phone",
+  "expect": "0.39.0b7 ... and the pieces start under the jump bar"
+ },
+ {
+  "name": "phone: find closed, the list stays narrowed",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "if (!S.find) S.q = '';",
+  "replace": "",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7 A phone",
+  "expect": "0.39.0b7 ... and pressed again they go"
+ },
+ {
+  "name": "phone: a page's explanation isn't folded",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "return phone && !full ?",
+  "replace": "return false ?",
+  "suite": "kit",
+  "expect": "0.39.0b7 lead: wide"
+ },
+ {
+  "name": "phone: every control crowds the sandbox's result out",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
+  "find": "split = !!this._compact, see",
+  "replace": "split = !!this._compact && !this._sbxAllOn(), see",
+  "suite": "board-sandbox",
+  "only": "0.37.0 the sandbox on a phone",
+  "expect": "0.39.0b7 every control asked for"
+ },
+ {
+  "name": "home health: the tabs keep one order",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "[...HEALTH_TABS.filter((k) => n && n[k] > 0), ...HEALTH_TABS.filter((k) => !(n && n[k] > 0))]",
+  "replace": "[...HEALTH_TABS]",
+  "suite": "health",
+  "expect": "0.39.0b7 the tabs with something in them come first"
+ },
+ {
+  "name": "import: functions with nothing to add come first",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "fnsFirst = g.cands.some(todo);",
+  "replace": "fnsFirst = true;",
+  "suite": "board-import",
+  "only": "tick any rows and merge them",
+  "expect": "0.39.0b7 what there is to do comes first"
  }
 ]

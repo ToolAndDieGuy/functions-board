@@ -1,4 +1,4 @@
-style {186625 chars, #f9141e67}
+style {188846 chars, #b1dbe56f}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -389,7 +389,7 @@ Related, not in this function. Select it to add it."
         div.edgebar hidden
         div.zoom
           button data-act="zoomout" title="Zoom out" | −
-          button data-act="fit" title="Zoom out to show everything"
+          button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
@@ -426,6 +426,14 @@ Related, not in this function. Select it to add it."
               details.fbfold data-key="how"
                 summary | How the groups are made
                 p | Traced 9 automations and 4 scripts. Each group below is a set of automations, scripts and helpers that trigger, change or call each other, start from the same device or are named as one system (with the Node-RED flows that use them, while the board reads Node-RED), and what you filed under the same category. Where two groups may be one system, a group offers to merge them and says why; a merged group shows what it's made from and can be separated again. Rename a group, open it to untick pieces that don't belong, then import it, or tick several and import them together. Helpers that many unrelated automations use (mode flags, shared notification scripts) don't join groups.
+              div.cand.left
+                div.crow
+                  ha-icon icon="mdi:help-circle-outline"
+                  span.cname.static | Not in any function
+                  span.ccount | 1 automation · 1 script
+                  span.csrc | no wiring or category ties them to a group
+                  button.ib data-act="mgr-left" title="Show them"
+                    ha-icon icon="mdi:chevron-down"
               h4.mgh data-k="fns" | Your functions
               div.cand.done data-key="0"
                 div.crow
@@ -458,14 +466,6 @@ Related, not in this function. Select it to add it."
                   button.ib data-act="mgr-expand" data-ci="2" title="Show the pieces"
                     ha-icon icon="mdi:chevron-down"
                   span.onb | Nothing to add
-              div.cand.left
-                div.crow
-                  ha-icon icon="mdi:help-circle-outline"
-                  span.cname.static | Not in any function
-                  span.ccount | 1 automation · 1 script
-                  span.csrc | no wiring or category ties them to a group
-                  button.ib data-act="mgr-left" title="Show them"
-                    ha-icon icon="mdi:chevron-down"
             label.chk.mcats | File imported pieces under a category named after their function (pieces that already have one keep it)
               input checked data-mcats type="checkbox" ·value="on" ·checked=true
             label.chk.mboth title="A piece that is in another function moves to the one it is added to. Ticked, it is added and stays in the other as well: then both functions pause it, keep versions of it and can delete it." | Keep a piece in the function it is in, too

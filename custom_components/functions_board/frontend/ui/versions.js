@@ -1,4 +1,4 @@
-import { VER_DOMAINS, btn, canon, cleanLayout, cmpPut, cmpRun, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, platformOf, snapOn, T } from '../lib/index.js';
+import { VER_DOMAINS, btn, canon, cleanLayout, cmpPut, cmpRun, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, platformOf, snapOn, T, lead } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -143,7 +143,7 @@ export const versionsPart = {
       this._dw.open('versions');
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('versions', T('ver_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="vers"><div class="vnote">${T('ver_note')}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div><div class="vset" hidden></div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('versions', T('ver_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="vers"><div class="vleads">${lead(T('ver_note'), { phone: this._compact, cls: 'vnote' })}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div><div class="vset" hidden></div></div>`);
       this._inspBarRefresh();
       this._fitLitbar();
       await this._renderVersions();
@@ -193,6 +193,8 @@ export const versionsPart = {
         : `<div class="vrow cur on top"><div class="vh"><b>${vs.length ? T('ver_unsaved') : T('ver_now')}</b><span class="vbadge">${T('ver_active')}</span></div><div class="vm">${base ? (guess ? T('ver_unsaved_newest', { name: esc(this._verName(base)) }) : layoutOnly ? T('ver_unsaved_layout', { name: esc(this._verName(base)) }) : T('ver_unsaved_from', { name: esc(this._verName(base)) })) : T('ver_now_unsaved')}</div><div class="vb">${saveOver}${copy}</div></div>`;
       const rest = vs.slice().reverse().filter((v) => !active || v.id !== active.id);
       this._put(box, head + (rest.length ? rest.map((v) => row(v)).join('') : vs.length ? '' : `<div class="muted pad">${T('ver_none')}</div>`));
+      // (with none saved yet, what a version is is what there is to say)
+      this._put(this._$.drawer.querySelector('.vleads'), lead(T('ver_note'), { phone: this._compact, full: !vs.length, cls: 'vnote' }));
       this._verSetDraw(label, r);
       this._verDnFill(label, vs, r.now, active, r.prints);
     },

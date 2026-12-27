@@ -56,11 +56,12 @@ export const viewPart = {
         .concat(L.frames.map((f) => [f.x, f.y, f.x + f.w, f.y + f.h]))
         .concat(L.notes.map((n) => [n.x, n.y, n.x + (n.w || 240), n.y + 120]));
       if (!boxes.length) { this._view = { x: 40, y: 40, k: 1 }; this._applyView(); return; }
-      const pad = 60, MIN = opt.all ? 0.25 : 0.6;
+      const pad = 60;
       // the open Key covers the board's left side: the function is fitted in what's left
       const lg = this._$.legend.querySelector('.lg') ? this._$.legend.getBoundingClientRect() : null;
       const lw = lg && !this._compact ? Math.max(0, lg.right - r.left) : 0;
-      const W = r.width - lw;
+      // (0.39.0b7) and so does a panel beside it: what it leaves
+      const W = (this._compact ? r.width : Math.min(r.width, this._openWidth())) - lw;
       const bbox = (bs) => [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))];
       let [x0, y0, x1, y1] = bbox(boxes);
       const tooBig = (b) => (b[2] - b[0]) * 0.6 > W - pad * 2 || (b[3] - b[1]) * 0.6 > r.height - pad * 2;
@@ -70,9 +71,10 @@ export const viewPart = {
         [x0, y0, x1, y1] = bbox(boxes.slice(0, vis.size));
       }
       const kf = Math.min((W - pad * 2) / Math.max(1, x1 - x0), (r.height - pad * 2) / Math.max(1, y1 - y0));
-      const k = Math.min(1.2, Math.max(MIN, kf));
+      // (0.39.0b7: a function that is whole at half size is shown whole, not cut off at the edge for a tenth more)
+      const k = Math.min(1.2, Math.max(opt.all ? 0.25 : kf >= 0.5 ? 0.5 : 0.6, kf));
       // what the next press does: show everything when this fit cut something off, else the readable fit again
-      this._fitNext = !opt.all && tooBig(whole) ? 'all' : null;
+      this._fitNext = !opt.all && kf < 0.5 && tooBig(whole) ? 'all' : null;
       const fb = this._$.vp.querySelector('[data-act="fit"]');
       if (fb) fb.title = this._fitNext === 'all' ? T('zoom_out_to_show_everything') : opt.all ? T('back_to_a_readable_size') : T('fit_everything');
       if (opt.all) this._fitNext = 'readable';
@@ -81,6 +83,31 @@ export const viewPart = {
       this._view = { k, x, y };
       this._applyView();
       this._saveView();
+    },
+    // (0.39.0b7) a panel beside the board (a lens's, the function's) leaves less of it: the function is brought into what is
+    // left, whole when it is still readable, else from its start, or moved aside by half of what is covered. Closed again, the board is as it was,
+    // unless it was moved meanwhile: then it is the person's. (A box's own panel moves nothing: a box picked stays under the
+    // pointer.) Asked at every draw of the panel, and answered only when the room has changed.
+    _viewRoom() {
+      const vp = this._$.vp, m = this._model, beside = !!m && !this._compact && !this._page && !this._olOn() && !!this._dw.state && !this._inspBox() && !this._inspFull();
+      const W = beside ? this._openWidth() : vp.clientWidth, was = this._room, key = beside ? m.label + W : '';
+      if (key === (was ? was.key : '')) return;
+      const v = this._view, still = !!was && was.label === (m && m.label) && ['k', 'x', 'y'].every((c) => was.to[c] === v[c]), from = still ? was.from : Object.assign({}, v);
+      this._room = null;
+      let to = from;
+      if (beside && W >= 320) {
+        const ns = [...this._visibleKeys()].map((k) => m.nodes.get(k)).filter(Boolean);
+        const x0 = Math.min(...ns.map((n) => n.x)), x1 = Math.max(...ns.map((n) => n.x + n.w)), pad = 24;
+        if (ns.length && x1 * from.k + from.x > W - pad) {
+          // (no smaller than can be read: then its start, if that was in sight, else what was in the middle)
+          const kf = (W - pad * 2) / Math.max(1, x1 - x0), k = Math.min(from.k, Math.max(0.4, kf)), mid = vp.clientHeight / 2, y = mid - ((mid - from.y) / from.k) * k;
+          to = kf >= k ? { k, x: (W - (x1 - x0) * k) / 2 - x0 * k, y } : x0 * from.k + from.x >= 0 ? { k, x: pad - x0 * k, y } : { k: from.k, x: from.x - (vp.clientWidth - W) / 2, y: from.y };
+        }
+        this._room = { key, label: m.label, from, to: Object.assign({}, to) };
+      }
+      if (!still && !beside) return;
+      this._view = Object.assign({}, to);
+      this._applyView();
     },
     _onDown(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;

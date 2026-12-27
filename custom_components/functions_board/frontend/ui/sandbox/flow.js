@@ -327,7 +327,7 @@ export const sandboxPartFlow = {
       const b = this._$.litbar;
       const runPart = run && run.tr ? `<span class="lrun"><b>${esc(this._boxName(run.e.key))}</b> · ${esc(clock(run.tr.timestamp && run.tr.timestamp.start))} · ${esc((run.tr.not_triggered ? { text: T('didn_t_fire') } : OUTCOME(run.tr)).text)}</span>` : '';
       b.classList.remove('flowbar');
-      b.innerHTML = `<div class="lsteps">${steps.map((s, i) => `<span class="lstep ${i < at ? 'on' : ''}">${esc(this._stepText(s))}</span>`).join('<span class="larr">→</span>')}</div><div class="lbtns">${runPart}${steps.length > 1 ? `<button data-act="lit-replay">${T('replay')}</button>` : ''}${run && run.e && run.e.run ? `<button data-act="lit-trace">${T('open_trace')}</button>` : ''}${run && run.tr && run.tr.timestamp && run.tr.timestamp.start && !this._ver && !this._sbxOn() ? `<button data-act="lit-sbx" title="${esc(T('lit_sbx_t'))}">${T('lit_sbx')}</button>` : ''}<button data-act="lit-clear">${T('clear')}</button></div>`;
+      b.innerHTML = `<div class="lsteps">${steps.map((s, i) => `<span class="lstep ${i < at ? 'on' : ''}">${esc(this._stepText(s))}</span>`).join('<span class="larr">→</span>')}</div><div class="lbtns">${runPart}${steps.length > 1 ? `<button data-act="lit-replay">${T('replay')}</button>` : ''}${run && run.e && run.e.run && !run.e.gone ? `<button data-act="lit-trace">${T('open_trace')}</button>` : ''}${run && run.tr && run.tr.timestamp && run.tr.timestamp.start && !this._ver && !this._sbxOn() ? `<button data-act="lit-sbx" title="${esc(T('lit_sbx_t'))}">${T('lit_sbx')}</button>` : ''}<button data-act="lit-clear">${T('clear')}</button></div>`;
       b.hidden = false;
       this._litSteps = steps; this._litRun = run || null;
       this._fitLitbar();

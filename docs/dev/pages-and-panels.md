@@ -221,3 +221,35 @@ What was taken, and where it is:
   on cards, a count of them), the column's width dragged, a brand line over the column, a
   zoom percentage that resets, a button that hides the toolbar, a panel widened to the whole board, and scopes in
   Find. Favorites would need the order kept by the integration to keep them too.
+
+## History's reach (0.39.0b7)
+
+It opens on the latest `HIST_LATEST` events (`g.latest`, the choice 0), not on a stretch of time. **Nothing is stored for
+it**: Home Assistant's recorder is the rolling store, with what caused each. `_dbgFill` reads the logbook backwards from
+the first 15 minutes, a longer stretch each time (`histOlder`, `HIST_SPANS`), until there are enough.
+
+- `g.from`: everything since then was read. A row older than that is `old` (the traces and the function's own log reach
+  further back) and shows only among the runs, or when narrowed.
+- Narrowed to one piece, it is read **for that piece alone**, and `g.reach` has how far; `g.from` doesn't move, or the whole
+  function's list would have holes.
+- The integration fills the recorder's two gaps: a stop by a condition (`_dbgStops`, from `functions_board/activity` with
+  `ids`) and how a run ended whose trace is gone (`runEnded`, from the runs it keeps; `exec: 'gone'` when nobody knows).
+  Such a row has `gone: true`: no trace is asked for or offered.
+
+## The room a panel leaves (0.39.0b7)
+
+`_viewRoom` (`ui/view.js`), asked from `_inspWidth` at every draw and answered when the room changed: `_room` keeps the view
+from before and the one it made. Closed, the view goes back **only if it is still the one it made**; moved meanwhile, by a
+person or by a moment lit, it stays. A box's own panel moves nothing. The view it makes isn't saved.
+
+## A phone's own layout (0.39.0b7)
+
+The maintainer's rule: the two needn't match. Density is dealt with on a phone (`.board.compact`, or `this._compact` where
+the HTML differs); a wide board keeps its words in sight.
+
+- `lead()` (`lib/kit.js`): every page's and panel's explanation. Folded on a phone unless `full` (nothing in the list yet).
+  A dialog's lead says what it is about to change and is never folded. A page drawn whole each time wraps its HTML in
+  `leadKept`.
+- The list's head is `shut` behind the jump bar's first button. Closing it clears what was typed.
+- Undo and Redo are hidden while there is nothing to undo, not merely off.
+

@@ -147,10 +147,12 @@ test('0.39.0 Sort into functions: tick any rows and merge them, and two headings
   // (the first import opens the function it made: back to the list)
   const sort = async () => { await el(page, (b) => b._openManager('detect')); await until(() => el(page, (b) => (b._$.page.querySelector('.mgr .cand') && b._mgr.cands && !b._mgr.scanning) || null), 20000); };
   await sort();
+  const order = await el(page, (b) => [...b._$.page.querySelectorAll('.mgr .mgh,.mgr .cand.left')].map((x) => x.dataset.k || 'left').join());
+  check('0.39.0b7 what there is to do comes first: new groups, what is in no function, then the functions with nothing to add', order === 'new,left,fns', order);
   // ---- a function and a group: the group's pieces join it
   const r1 = await rowWith(page, 'automation.garage_left_open'), furnace = (await rows(page)).find((c) => !c.fn && /furnace/i.test(c.name));
   const done1 = await card(page, r1).evaluate((x) => ({ tick: !x.querySelector('input[data-csel]').disabled, says: (x.querySelector('.onb') || { textContent: '' }).textContent.trim() }));
-  check('0.39.0b4 a function is under Your functions, the rest under New groups; a function with nothing to add can be ticked too', JSON.stringify((await heads()).map((h) => h[1])) === JSON.stringify(['Your functions', 'New groups']) && r1.fn === routines && done1.tick && done1.says === 'Nothing to add' && !!furnace, { h: await heads(), done1, furnace });
+  check('0.39.0b4 a function is under Your functions, the rest under New groups; a function with nothing to add can be ticked too', JSON.stringify((await heads()).map((h) => h[1])) === JSON.stringify(['New groups', 'Your functions']) && r1.fn === routines && done1.tick && done1.says === 'Nothing to add' && !!furnace, { h: await heads(), done1, furnace });
   if (!furnace) return;
   const fid = furnace.members.find((id) => id.startsWith('automation.'));
   await tick(r1); await tick(furnace);

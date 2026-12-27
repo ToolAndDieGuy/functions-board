@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthOrder, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -195,15 +195,17 @@ export const healthPart = {
         r.res.early = this._earlyList();
         const n = healthCounts(r.res), cur = this._hhTab(n);
         this._hhSum = { at: Date.now(), n, complete: !!r.res.looked.complete, full: true };
+        // (the order is made when the home is read, not at every count that comes in: a tab doesn't move under the pointer)
+        if (r.orderOf !== r.res) { r.orderOf = r.res; r.order = healthOrder(n); }
         const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title'), park: T('hh_park_title') };
         const secs = { conf: this._hhConflictSec(), logic: this._hhLogicSec(), tpl: this._hhTplSec(), gone: this._hhGoneSec(), orph: this._hhOrphanSec(), cfg: this._hhConfigSec(), runs: this._hhRunsSec(), park: this._parkedHealthSec(r.res.parked) };
         const panel = (k) => secs[k].replace('<section class="fbsec"', `<section class="fbsec hhpanel" role="tabpanel" aria-label="${esc(unhtml(title[k]))}"${k === cur ? '' : ' hidden'}`);
         body = this._hhRunSec()
-          + tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: HEALTH_TABS.map((k) => [k, title[k], n[k]]) })
-          + `<label class="hhpick"><span class="srt">${T('hh_pick_a')}</span><select class="hhsel" aria-label="${T('hh_pick_a')}">${HEALTH_TABS.map((k) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(unhtml(title[k]))}${n[k] != null ? ` (${n[k]})` : ''}</option>`).join('')}</select></label>`
+          + tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: r.order.map((k) => [k, title[k], n[k]]) })
+          + `<label class="hhpick"><span class="srt">${T('hh_pick_a')}</span><select class="hhsel" aria-label="${T('hh_pick_a')}">${r.order.map((k) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(unhtml(title[k]))}${n[k] != null ? ` (${n[k]})` : ''}</option>`).join('')}</select></label>`
           + HEALTH_TABS.map(panel).join('');
       }
-      this._put(pg, page({ help: 'home-health', cls: 'hhdlg', lead: T('hh_lead'),
+      this._put(pg, page({ phone: this._compact, help: 'home-health', cls: 'hhdlg', lead: T('hh_lead'),
         body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + `<div class="hhbody">${body}</div>` }));
     },
     _healthChange(t) {

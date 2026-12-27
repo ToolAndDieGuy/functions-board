@@ -156,7 +156,7 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.drawer .dstep .tlbar').waitFor({ timeout: 5000 }); await page.waitForTimeout(900);
     await audit(page, 'history, a row picked', found);
     await el(page, (b) => { b._clearLit(); b._openDebug({ key: 'automation.garage_left_open', tab: 'run' }); });
-    await fbq(page, '.drawer .dtl .dbold').waitFor({ timeout: 5000 });
+    await fbq(page, '.drawer .dtl .dbend').waitFor({ timeout: 5000 });
     await audit(page, 'history, one piece and its runs', found);
     await fbq(page, '.drawer .dpause [data-act="dbg-pause"]').click(); await page.waitForTimeout(300);
     await audit(page, 'history, paused', found);

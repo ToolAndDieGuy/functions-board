@@ -71,3 +71,10 @@ const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } 
   check('page: a view under it has the way up first, then its name as a heading, then the lead; its foot after the body',
     sub.indexOf('data-act="lm-back"') > 0 && sub.indexOf('data-act="lm-back"') < sub.indexOf('<h2 class="pgh">A label</h2>') && sub.indexOf('<h2 class="pgh">') < sub.indexOf('id="fbpglead"') && /<\/div><footer class="dft">.*data-act="go".*<\/footer><\/div>$/.test(sub) && !/modal-cancel/.test(sub), sub);
 }
+
+// 0.39.0b7: a lead on a phone is one line, the rest behind a tap; with nothing in the list yet, and on a wide board, all of it
+{
+  const { lead, page } = require('./lib/board-lib');
+  check('0.39.0b7 lead: wide, a line of text as ever; on a phone it folds, and says all of it where it is all there is', lead('About <b>it</b>', { id: 'x' }) === '<p class="dlead" id="x">About <b>it</b></p>' && /^<details class="fblead"><summary><p class="vnote">About<\/p>/.test(lead('About', { phone: true, cls: 'vnote' })) && lead('About', { phone: true, full: true }) === '<p class="dlead">About</p>');
+  check('0.39.0b7 lead: a page folds its own on a phone, and is still described by it', /aria-describedby="fbpglead"/.test(page({ lead: 'L', phone: true })) && /<details class="fblead"><summary><p class="dlead" id="fbpglead">L</.test(page({ lead: 'L', phone: true })) && !/details/.test(page({ lead: 'L' })));
+}

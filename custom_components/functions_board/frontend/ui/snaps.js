@@ -176,7 +176,7 @@ export const snapsPart = {
       const take = `<div class="snaptake"><label class="srt" for="snapname">${T('snap_name')}</label>`
         + `<input id="snapname" class="snapname" maxlength="100" value="${esc(r.draft || '')}" placeholder="${esc(T('snap_name_ph'))}"${r.busy ? ' disabled' : ''}>`
         + btn({ kind: 'secondary', act: 'snap-take', text: T('snap_take_btn'), icon: 'mdi:camera-plus-outline', disabled: r.busy }) + `</div>`;
-      this._put(m, page({ help: 'snapshots#the-snapshots-page', cls: 'snapdlg', lead: T('snap_lead'),
+      this._put(m, page({ phone: this._compact, help: 'snapshots#the-snapshots-page', cls: 'snapdlg', lead: T('snap_lead'),
         body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + take + `<div class="snaplist">${list}</div>` + space }));
     },
     async _snapTake() {

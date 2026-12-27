@@ -34,7 +34,7 @@ templates to look at, what reads something that's gone, helpers and blueprints n
 
 ## Functions
 
-At the head of Home are four counts: **All**, **Worth a look** (a problem or something worth a look on its board, or a
+At the head of Home are four counts: **All**, **With problems** (a problem or something worth a look on its board, or a
 saved check that fails or can't be told), **Paused** and **No saved checks**. Each is also a filter: press one and
 only those functions' cards show, in the order you have them, with "2 of 9" beside the heading. They overlap (a paused
 function may also have no checks). A count that has come down to none says so, with **Show all**.
