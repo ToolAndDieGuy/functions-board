@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.39.0b3 (2026-12-26)
 
 ### Added
 
@@ -16,53 +16,6 @@
   it, and what you save is the function's rule.
 - **Scenarios say what they are and what they are for.** Above Explore's scenarios: what a scenario is, what **Show** does and
   what **Keep as a check** gets you. Each scenario is in lines of its own: what it runs, what it leaves, and what only it runs.
-
-### Changed
-
-- **The map is the page, as a function's board is.** It opened on its connections in words (a screenful of them on a phone)
-  with the picture under them. Now the picture has the whole page under one bar. What is said of a function, an arrow or a
-  shared setting you pick is in the drawer beside it (a sheet under it on a phone), and **List** opens every connection in
-  words, what two functions both set, and what the arrows mean.
-
-### Fixed
-
-- **In Home Assistant's phone app the board's header no longer scrolls off the top.** The app draws edge to edge and Home
-  Assistant pads the panel by the phone's safe areas; the board was as tall as the whole screen under that, so the page
-  scrolled and the toolbar was cut off at rest. The board is now as tall as what is left.
-- **A fan mode, a brightness or a setpoint set is said as that.** An action that changes an attribute and leaves the state as
-  it was (a thermostat's fan turned on) read as a change to the same state: "→ Heat" on the sandbox's timeline, "Leaves the
-  thermostat heat" in a scenario, and a suggested rule that the thermostat "must be heat within 10 s". The timeline and the
-  scenario now say what changed, and no rule is suggested of a state that never changed, or of a sensor at one exact number.
-- **Compare sees an attribute set to another value.** Changing which fan mode or brightness an automation sets was no
-  difference between the saved version and yours. It is one now.
-- **A rule that was never put to the test no longer passes.** "When the motion comes on, the light must be on within 10 s"
-  passed in a check with no motion in it. It now says *Didn't come up*, a check that expects nothing else couldn't be told
-  (and says what to add), a function's rule says in how many of its saved checks it came up, and Compare has **Didn't come
-  up** beside **Still passes**.
-- **"Must run exactly once" no longer fails while the run is still going.** A run that had begun and wasn't over when the
-  check ended wasn't counted, so "exactly once" failed and "not even once" passed. It is counted now, and the check says that
-  it wasn't over, or that it ended in an error.
-- **A conflict is no longer pinned on things the two automations don't share.** "It can happen" and "It has happened" were
-  said whenever the two told a thing opposite ways within a minute: a light turned on when motion began and off when it ended
-  counted. Now each of the two must have been set off by what they share (the logbook is asked what set each one off). What is
-  only one right after the other is listed apart, as **Close together**.
-- **Two automations that share more than one start** are one conflict that names every one, and "That's intended" is asked
-  again when they come to share another.
-- **A check's editor no longer saves over what someone else saved meanwhile.** With a check (or a function's rules) open
-  in two places, the second Save quietly dropped what the first had added to it, and said "saved". It now stops, says it was
-  changed somewhere else, keeps what you wrote, and offers **Show what is there now** or **Save mine over it**.
-- **A number typed into a rule is taken as typed, or said to be wrong.** 0.4 s was saved as 0 s, which is another rule;
-  an empty or negative number silently kept the one before, and the editor said "saved". The rule now says what is wrong under
-  the number as you type it and saves nothing until it is right. A check's wait of less than a second was shown rounded (0.5 s
-  as 1) and saved as that the next time the check was edited: it is shown and kept as it is.
-- **Two things with the same name can be told apart in a rule's list**: each is listed with its entity id.
-- **Every missed deadline is counted.** A rule asked several times in one check says how many of them it missed, not only
-  the first.
-
-## 0.39.0b2 (2026-12-26)
-
-### Added
-
 - **Which condition stops an automation, and how often.** Home Assistant keeps only an automation's last five traces, so the
   integration now looks at them each minute and keeps its own record of every stop by a condition: when, and which condition
   said no. In Edit, each condition under **Only if** says how often it stopped the automation in the past week. The count of
@@ -140,6 +93,38 @@
 
 ### Fixed
 
+- **In Home Assistant's phone app the board's header no longer scrolls off the top.** The app draws edge to edge and Home
+  Assistant pads the panel by the phone's safe areas; the board was as tall as the whole screen under that, so the page
+  scrolled and the toolbar was cut off at rest. The board is now as tall as what is left.
+- **A fan mode, a brightness or a setpoint set is said as that.** An action that changes an attribute and leaves the state as
+  it was (a thermostat's fan turned on) read as a change to the same state: "→ Heat" on the sandbox's timeline, "Leaves the
+  thermostat heat" in a scenario, and a suggested rule that the thermostat "must be heat within 10 s". The timeline and the
+  scenario now say what changed, and no rule is suggested of a state that never changed, or of a sensor at one exact number.
+- **Compare sees an attribute set to another value.** Changing which fan mode or brightness an automation sets was no
+  difference between the saved version and yours. It is one now.
+- **A rule that was never put to the test no longer passes.** "When the motion comes on, the light must be on within 10 s"
+  passed in a check with no motion in it. It now says *Didn't come up*, a check that expects nothing else couldn't be told
+  (and says what to add), a function's rule says in how many of its saved checks it came up, and Compare has **Didn't come
+  up** beside **Still passes**.
+- **"Must run exactly once" no longer fails while the run is still going.** A run that had begun and wasn't over when the
+  check ended wasn't counted, so "exactly once" failed and "not even once" passed. It is counted now, and the check says that
+  it wasn't over, or that it ended in an error.
+- **A conflict is no longer pinned on things the two automations don't share.** "It can happen" and "It has happened" were
+  said whenever the two told a thing opposite ways within a minute: a light turned on when motion began and off when it ended
+  counted. Now each of the two must have been set off by what they share (the logbook is asked what set each one off). What is
+  only one right after the other is listed apart, as **Close together**.
+- **Two automations that share more than one start** are one conflict that names every one, and "That's intended" is asked
+  again when they come to share another.
+- **A check's editor no longer saves over what someone else saved meanwhile.** With a check (or a function's rules) open
+  in two places, the second Save quietly dropped what the first had added to it, and said "saved". It now stops, says it was
+  changed somewhere else, keeps what you wrote, and offers **Show what is there now** or **Save mine over it**.
+- **A number typed into a rule is taken as typed, or said to be wrong.** 0.4 s was saved as 0 s, which is another rule;
+  an empty or negative number silently kept the one before, and the editor said "saved". The rule now says what is wrong under
+  the number as you type it and saves nothing until it is right. A check's wait of less than a second was shown rounded (0.5 s
+  as 1) and saved as that the next time the check was edited: it is shown and kept as it is.
+- **Two things with the same name can be told apart in a rule's list**: each is listed with its entity id.
+- **Every missed deadline is counted.** A rule asked several times in one check says how many of them it missed, not only
+  the first.
 - **Making a version active is no longer sometimes called an edit.** Home Assistant loads a saved automation a moment after
   it says it is saved. A look at the function in that moment still read it as it ran before, and the next look took what the
   switch had done for an edit: a false "edited" in the function's **Changes** event and its log.
@@ -152,6 +137,10 @@
 
 ### Changed
 
+- **The map is the page, as a function's board is.** It opened on its connections in words (a screenful of them on a phone)
+  with the picture under them. Now the picture has the whole page under one bar. What is said of a function, an arrow or a
+  shared setting you pick is in the drawer beside it (a sheet under it on a phone), and **List** opens every connection in
+  words, what two functions both set, and what the arrows mean.
 - **A calmer screen.** The left column keeps Home, Map, Sort into functions and Home health in sight, and **Tools** opens the rest, so
   your functions get the room. With a panel open its own main button is the only filled one. The phone's bar no longer has **Now**:
   close the panel instead. In a function's list, **Layout** offers only what applies to a list.
