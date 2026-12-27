@@ -438,12 +438,31 @@ test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars an
   } };
   await page.goto('http://fake.ha/functions');
   await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
-  const sp = await until(() => el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"] .actsp`); return c ? { words: c.getAttribute('aria-label'), bars: c.querySelectorAll('rect.ab').length, failed: c.querySelectorAll('rect.af').length, none: c.querySelectorAll('rect.a0').length, up: !!c.querySelector('.at-up') } : null; }, garage), 15000).catch(() => null);
+  const sp = await until(() => el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"] .actsp`); return c ? { words: c.getAttribute('aria-label'), bars: c.querySelectorAll('rect.ab').length, failed: c.querySelectorAll('rect.af').length, none: c.querySelectorAll('rect.a0').length, up: !!c.closest('.hcard').querySelector('.hfig[data-k=runs] .at-up') } : null; }, garage), 15000).catch(() => null);
   check('0.39.0 a card says how often its function ran in two weeks, how many runs failed, and that a condition stopped it', !!sp && sp.words === 'Ran 18 times in the past 14 days. 1 run failed. A condition stopped it 4 times, likely more.', sp);
   check('0.39.0 ... as a bar a day: a day with runs is a bar, the failed part marked in it, a day with none a baseline; and more lately is said', !!sp && sp.bars === 5 && sp.failed === 1 && sp.none === 9 && sp.up === true, sp);
   const others = await el(page, (b) => [...b._$.page.querySelectorAll('.hcard')].map((c) => [c.querySelector('.hcn').textContent, c.querySelector('.actsp') ? c.querySelector('.actsp').getAttribute('aria-label') : null]));
-  check('0.39.0 ... one that ran once says so; one nothing was kept of shows no bars at all', others.some(([n, w]) => /furnace/i.test(n) && w === 'Ran once in the past 14 days.') && others.some(([n, w]) => /morning/i.test(n) && w === null), others);
+  check('0.39.0 ... one that ran once says so; so does one that didn\'t run on any of those days', others.some(([n, w]) => /furnace/i.test(n) && w === 'Ran once in the past 14 days.') && others.some(([n, w]) => /morning/i.test(n) && w === 'No runs in the past 14 days.'), others);
+  // (0.39.0b7) a card has them as figures too, under a chart as wide as the card
+  const figs = () => el(page, (b) => Object.fromEntries([...b._$.page.querySelectorAll('.hcard')].map((c) => { const w = c.getBoundingClientRect().width, s = c.querySelector('.actsp svg'); return [c.querySelector('.hcn').textContent, { figs: [...c.querySelectorAll('.hfig')].map((f) => f.dataset.k + ' ' + f.querySelector('b').textContent + (f.classList.contains('bad') ? ' bad' : '')).join(), when: [...c.querySelectorAll('.hstw span')].map((x) => x.textContent).join(' | '), wide: !!s && s.getBoundingClientRect().width > w * 0.8, foot: c.querySelector('.hcf').textContent, said: (c.querySelector('.hstat .srt') || { textContent: '' }).textContent, hid: [...c.querySelectorAll('.hfigs,.hstw')].every((x) => x.getAttribute('aria-hidden') === 'true') }]; })));
+  const f1 = await figs();
+  check('0.39.0b7 a card has its two weeks across it and four figures: runs, failed marked, stopped by a condition, checks', !!f1.Garage && f1.Garage.figs === 'runs 18,failed 1 bad,stopped 4+,checks –' && f1.Garage.when === 'Runs a day | Past 14 days' && f1.Garage.wide, f1);
+  check('0.39.0b7 ... one that didn\'t run says 0, not failed', !!f1.Morning && f1.Morning.figs === 'runs 0,failed 0,stopped 0,checks –', f1.Morning);
+  check('0.39.0b7 ... a screen reader hears the chart\'s sentence and the checks, not loose numbers; the foot doesn\'t say the checks again', !!f1.Garage && f1.Garage.hid && f1.Garage.said === 'No checks yet' && !/check/i.test(f1.Garage.foot), f1.Garage);
+  await fbq(page, '.hvsw [data-v="rows"]').click();
+  const r1 = await until(async () => { const v = await el(page, (b) => (b._$.page.querySelector('.hrows') ? { figs: b._$.page.querySelectorAll('.hfig').length, bars: b._$.page.querySelectorAll('.hrows .actsp').length, foot: b._$.page.querySelector('.hrows .hcf').textContent } : null)); return v; }, 5000).catch(() => null);
+  check('0.39.0b7 ... a row stays short: its small bars and its checks in words, no figures', !!r1 && r1.figs === 0 && r1.bars === 2 && /No checks yet/.test(r1.foot), r1);
+  await fbq(page, '.hvsw [data-v="cards"]').click();
+  // counting only since yesterday: the figures say of how many days they are, and the days before are left empty
+  await el(page, (b, [d0, d1]) => { b._act = Object.assign({}, b._act, { days: { 'automation.garage_start_open_timer': { [d0]: [2, 0, 1, 0, 0], [d1]: [1, 0, 1, 0, 0] } }, counted: 2 }); b._pageRefresh(); }, [day(0), day(1)]);
+  const y = await until(async () => { const v = (await figs()).Garage; return v && /Past 2 days/.test(v.when) ? v : null; }, 5000).catch(() => null);
+  const ys = await el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"] .actsp`); return c ? { rects: c.querySelectorAll('rect').length, words: c.getAttribute('aria-label') } : null; }, garage);
+  check('0.39.0b7 ... counted for two days, it says so, and shows nothing for the days before', !!y && /^runs 3,/.test(y.figs) && !!ys && ys.rects === 2 && ys.words === 'Ran 3 times in the past 2 days.', { y, ys });
+  await el(page, (b) => { b._act = Object.assign({}, b._act, { days: null }); b._pageRefresh(); });
+  const old = await until(async () => { const v = (await figs()).Garage; return v && !v.figs ? v : null; }, 5000).catch(() => null);
+  check('0.39.0b7 ... where nothing keeps them, a card has no figures and says its checks in words', !!old && /No checks yet/.test(old.foot), old);
   // the whole home, in Home health's Runs
+  await el(page, (b) => { b._act = null; });
   await el(page, (b) => b._hhOpen('runs'));
   const hh = await until(() => el(page, (b) => { const x = b._$.page.querySelector('.hhdlg .hhact'); return x ? x.textContent.replace(/\s+/g, ' ').trim() : null; }), 20000).catch(() => null);
   check('0.39.0 Home health\'s Runs says it for every automation together, and in which functions runs failed', hh === 'Ran 19 times in the past 14 days. 1 run failed. A condition stopped it 4 times, likely more. Failed in: Garage (1).', hh);

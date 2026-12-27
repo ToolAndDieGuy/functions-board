@@ -28,6 +28,13 @@ export function activityOf(days, ids, today, n = 14) {
   const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
   return { rows, ran: sum('ran'), failed: sum('failed'), secs: Math.round(sum('secs') * 10) / 10, stopped: sum('stopped'), more, since };
 }
+// of the n days ending today, how many there was anything counting on: since the first day any automation of the home has a
+// row for (0: nothing was counted yet). Fewer than n, and a count is of that many days, not of n
+export function activityCounted(days, today, n = 14) {
+  let first = null;
+  Object.values(days || {}).forEach((d) => Object.entries(d || {}).forEach(([day, r]) => { if (ROW(r) && (first == null || day < first)) first = day; }));
+  return first == null ? 0 : dayList(today, n).filter((day) => day >= first).length;
+}
 // the same split in two halves, for "more than" and "fewer than": the later half's runs against the earlier's
 // → 'up' | 'down' | 'same' | null (too little to say: fewer than 8 runs in all, or kept for less than the whole time)
 export function activityTrend(a) {
@@ -36,7 +43,8 @@ export function activityTrend(a) {
   return now > was * 1.5 ? 'up' : now < was / 1.5 ? 'down' : 'same';
 }
 // the days as bars: [{ x, w, h, y, failed: height of the part that failed }] in a box w by h, the busiest day full height
-export function activityBars(rows, w, h, gap = 1) {
-  const top = Math.max(1, ...rows.map((r) => r.ran)), bw = Math.max(1, (w - gap * (rows.length - 1)) / rows.length);
+// (least: a day needs this many runs for the full height, so that one run a week doesn't look like a busy function)
+export function activityBars(rows, w, h, gap = 1, least = 1) {
+  const top = Math.max(least, ...rows.map((r) => r.ran)), bw = Math.max(1, (w - gap * (rows.length - 1)) / rows.length);
   return rows.map((r, i) => { const bh = r.ran ? Math.max(1, Math.round((r.ran / top) * h)) : 0, fh = r.failed ? Math.max(1, Math.round((r.failed / top) * h)) : 0; return { x: Math.round(i * (bw + gap) * 10) / 10, w: Math.round(bw * 10) / 10, h: bh, y: h - bh, failed: Math.min(fh, bh) }; });
 }

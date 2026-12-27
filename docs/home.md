@@ -46,11 +46,21 @@ checks or its History.
 last run and checks as its card, with the three ways in as icons at its end, so many more functions are in sight at
 once. The choice is your own and kept, one for a wide screen and one for a phone.
 
-A card for each function: its name and icon, what's in it, when it last ran, how its saved checks did in the last
-**Check every function**, and at most one tag. Between them are **the past two weeks as small bars**, a bar a day for how
-often its automations ran, the part that failed marked in red, with an arrow when it ran clearly more or less in the second
-week than in the first. Point at the bars for the numbers; a screen reader reads them. The bars appear once the integration
-has kept a day of its own (it starts keeping them when 0.39.0 is installed).
+A card for each function: its name and icon, what's in it, when it last ran, and at most one tag. Across it are **the
+past two weeks**, a bar a day for how often its automations ran, the part that failed marked in red. Under that are four
+figures for the same days:
+
+- **Runs**: how often its automations ran, with an arrow when that is clearly more or fewer in the second week than in
+  the first.
+- **Failed**: how many of those runs ended in an error, in red when any did.
+- **Stopped**: how often a trigger fired and a condition said no. A **+** means there were likely more: Home Assistant
+  keeps only the last few of these for the board to count.
+- **Checks**: how many saved checks it has. Once **Check every function** has run them, how many passed of all, as 2/3.
+
+The integration counts these itself, from when 0.39.0 is installed. Until it has two weeks, a card says how many days
+its figures are of. A dash means nothing was counted: a function with no automations, for one. Scripts aren't counted.
+
+As rows, a function has the small bars and its checks in words; point at the bars for the numbers.
 
 The tags:
 

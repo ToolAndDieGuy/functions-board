@@ -1,4 +1,4 @@
-style {185589 chars, #135c0ca7}
+style {186625 chars, #f9141e67}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -446,9 +446,28 @@ Related, not in this function. Select it to add it."
                     ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
                     span.hcn | Furnace filter
                   span.hcw | 2 automations · 1 script · 2 helpers
+                  span.hstat
+                    span.actsp.wide
+                    span.hstw aria-hidden="true"
+                      span | Runs a day
+                      span | Counted from the next run
+                    span.hfigs aria-hidden="true"
+                      span.hfig data-k="runs" title="How often its automations ran"
+                        b | –
+                        span | Runs
+                      span.hfig data-k="failed" title="Runs that ended in an error"
+                        b | –
+                        span | Failed
+                      span.hfig data-k="stopped" title="Times a condition stopped an automation before it ran"
+                        b | –
+                        span | Stopped
+                      span.hfig data-k="checks" title="Its saved checks: how many passed the last time all were run, or how many there are"
+                        b | –
+                        span | Checks
+                    span.srt | No checks yet
                   span.hcf
                     span | No runs yet
-                    span | No checks yet
+                    span
                 div.hlinks aria-label="Furnace filter" role="group"
                   button aria-label="Edit: Furnace filter" data-act="home-go" data-label="furnace_filter" data-v="edit" title="Edit: Furnace filter"
                     ha-icon aria-hidden="true" icon="mdi:tune-variant"
@@ -465,9 +484,28 @@ Related, not in this function. Select it to add it."
                     ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
                     span.hcn | Garage
                   span.hcw | 3 automations · 1 script · 2 helpers
+                  span.hstat
+                    span.actsp.wide
+                    span.hstw aria-hidden="true"
+                      span | Runs a day
+                      span | Counted from the next run
+                    span.hfigs aria-hidden="true"
+                      span.hfig data-k="runs" title="How often its automations ran"
+                        b | –
+                        span | Runs
+                      span.hfig data-k="failed" title="Runs that ended in an error"
+                        b | –
+                        span | Failed
+                      span.hfig data-k="stopped" title="Times a condition stopped an automation before it ran"
+                        b | –
+                        span | Stopped
+                      span.hfig data-k="checks" title="Its saved checks: how many passed the last time all were run, or how many there are"
+                        b | –
+                        span | Checks
+                    span.srt | No checks yet
                   span.hcf
                     span | No runs yet
-                    span | No checks yet
+                    span
                 div.hlinks aria-label="Garage" role="group"
                   button aria-label="Edit: Garage" data-act="home-go" data-label="garage" data-v="edit" title="Edit: Garage"
                     ha-icon aria-hidden="true" icon="mdi:tune-variant"
@@ -484,9 +522,28 @@ Related, not in this function. Select it to add it."
                     ha-icon icon="mdi:airplane" style="color:var(--purple-color, purple)"
                     span.hcn | Morning
                   span.hcw | 2 automations · 1 script · 2 helpers
+                  span.hstat
+                    span.actsp.wide
+                    span.hstw aria-hidden="true"
+                      span | Runs a day
+                      span | Counted from the next run
+                    span.hfigs aria-hidden="true"
+                      span.hfig data-k="runs" title="How often its automations ran"
+                        b | –
+                        span | Runs
+                      span.hfig data-k="failed" title="Runs that ended in an error"
+                        b | –
+                        span | Failed
+                      span.hfig data-k="stopped" title="Times a condition stopped an automation before it ran"
+                        b | –
+                        span | Stopped
+                      span.hfig data-k="checks" title="Its saved checks: how many passed the last time all were run, or how many there are"
+                        b | –
+                        span | Checks
+                    span.srt | No checks yet
                   span.hcf
                     span | No runs yet
-                    span | No checks yet
+                    span
                 div.hlinks aria-label="Morning" role="group"
                   button aria-label="Edit: Morning" data-act="home-go" data-label="morning" data-v="edit" title="Edit: Morning"
                     ha-icon aria-hidden="true" icon="mdi:tune-variant"

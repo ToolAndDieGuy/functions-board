@@ -197,7 +197,7 @@ export const PARTS = {
   },
   early: {
     owns: ['_early', '_earlyBusy', '_act', '_actBusy'],
-    offers: ['_actOf', '_actPrime', '_actSpark', '_actWords', '_earlyFailed', '_earlyHtml', '_earlyList', '_earlyPrime', '_earlyRead',
+    offers: ['_actCard', '_actOf', '_actPrime', '_actSpark', '_actWords', '_earlyFailed', '_earlyHtml', '_earlyList', '_earlyPrime', '_earlyRead',
       '_earlyRuns', '_earlySlow'],
   },
   map: {
@@ -480,7 +480,7 @@ export const USES = {
     core: ['_checksOf', '_closeDrawer', '_closeMenu', '_loadRegistries', '_menu', '_nameOf', '_open', '_pageRefresh',
       '_put', '_save', '_toast', '_undoLast'],
     debug: ['_openDebug'],
-    early: ['_actPrime', '_actSpark'],
+    early: ['_actCard', '_actPrime', '_actSpark'],
     functions: ['_areasOf', '_labelMany'],
     groups: ['_canLabel', '_countText', '_tagOf'],
     health: ['_hhPrime', '_hhRunLine', '_hhRunOf', '_hhStale', '_hhSummary'],

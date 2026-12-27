@@ -213,6 +213,10 @@ What was taken, and where it is:
   offers). There is one card markup: rows are the class `hrows` on each `.hcards` and the rules under it in
   `lib/styles.js` (the links' words are hidden to the eye only; a phone's row drops what the function is made of and
   its bars). A new thing on a card needs a place in the row too. Arrange keeps its own layout.
+- **A card's figures** (0.39.0b7): `cardFigures` (`lib/home.js`) from what `_actCard` (`ui/early.js`) gives; drawn as
+  cards only, where a row has the small bars. They read nothing new: the same `functions_board/activity` answer.
+  `activityCounted` says how many of the 14 days were counted, and a figure nobody worked out is a dash, never 0. The
+  figures are `aria-hidden`: the chart's label says them in a sentence, and a `.srt` span the checks.
 - **Not taken**, each a feature of its own rather than part of the look, and cheap to add on these: favorites (stars
   on cards, a count of them), the column's width dragged, a brand line over the column, a
   zoom percentage that resets, a button that hides the toolbar, a panel widened to the whole board, and scopes in

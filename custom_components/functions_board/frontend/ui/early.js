@@ -1,4 +1,4 @@
-import { activityBars, activityOf, activityTrend, analyze, btn, condText, earlyDead, earlyIn, earlyKey, earlyMeant, sharedCauses, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, T } from '../lib/index.js';
+import { activityBars, activityCounted, activityOf, activityTrend, analyze, btn, condText, earlyDead, earlyIn, earlyKey, earlyMeant, sharedCauses, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, T } from '../lib/index.js';
 
 const KEEP_MS = 600000;
 
@@ -136,8 +136,8 @@ export const earlyPart = {
       const job = async () => {
         try {
           const got = await this._ws({ type: 'functions_board/activity' }, { optional: 'without it no trend is drawn', fallback: null });
-          this._act = { at: Date.now(), days: got && got.days ? got.days : null, today: got ? got.today : '' };
-          if (this._act.days && then) then();
+          this._act = { at: Date.now(), days: got && got.days ? got.days : null, today: got ? got.today : '', counted: got ? activityCounted(got.days, got.today) : 0 };
+          if (then) then();
         } finally { this._actBusy = false; }
       };
       this._ha.quiet(job(), 'whatever is not read leaves the trend out', null);
@@ -148,17 +148,24 @@ export const earlyPart = {
       const ids = label ? this._ents.filter((e) => (e.labels || []).includes(label) && e.entity_id.startsWith('automation.')).map((e) => e.entity_id) : Object.keys(this._act.days);
       return activityOf(this._act.days, ids, this._act.today, n);
     },
+    // for a card's figures (0.39.0b7): null, nothing keeps any; { wait }, not read yet; { a, days: how many of the 14 were counted }
+    _actCard(label) {
+      if (this._storeMode !== 'shared' || (this._act && !this._act.days)) return null;
+      const a = this._actOf(label);
+      return a ? { a, days: this._act.counted, trend: activityTrend(a) } : { wait: true };
+    },
     // the days as small bars, with what they say in words for whoever can't see them. Nothing when nothing was kept yet
-    _actWords(a) {
-      const days = a.rows.length, head = a.ran ? P('act_ran', a.ran, { d: days }) : T('act_none', { d: days });
+    _actWords(a, days = a.rows.length) {
+      const head = days === 1 ? (a.ran ? P('act_ran_today', a.ran) : T('act_none_today')) : a.ran ? P('act_ran', a.ran, { d: days }) : T('act_none', { d: days });
       return [head, a.failed ? P('act_failed', a.failed) : '', a.stopped ? (a.more ? P('act_stopped_more', a.stopped) : P('act_stopped', a.stopped)) : ''].filter(Boolean).join(' ');
     },
-    _actSpark(label, n = 14, w = 84, h = 18) {
+    // (fill: as wide as its place, the days before any were counted left empty, the trend left to the figures; for a card)
+    _actSpark(label, n = 14, w = 84, h = 18, fill = 0) {
       const a = this._actOf(label, n);
-      if (!a || !a.since) return '';
-      const bars = activityBars(a.rows, w, h), trend = activityTrend(a);
-      return `<span class="actsp" role="img" aria-label="${esc(this._actWords(a))}" title="${esc(this._actWords(a))}"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">`
-        + bars.map((b) => (b.h ? `<rect class="ab" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"></rect>${b.failed ? `<rect class="af" x="${b.x}" y="${h - b.failed}" width="${b.w}" height="${b.failed}"></rect>` : ''}` : `<rect class="a0" x="${b.x}" y="${h - 1}" width="${b.w}" height="1"></rect>`)).join('')
+      if (!a || (!a.since && !fill)) return '';
+      const bars = activityBars(a.rows, w, h, 1, fill ? 4 : 1), trend = fill ? null : activityTrend(a);
+      return `<span class="actsp${fill ? ' wide' : ''}" role="img" aria-label="${esc(this._actWords(a, fill || n))}" title="${esc(this._actWords(a, fill || n))}"><svg viewBox="0 0 ${w} ${h}" ${fill ? 'preserveAspectRatio="none"' : `width="${w}" height="${h}"`} aria-hidden="true">`
+        + bars.map((b, i) => (fill && i < n - fill ? '' : b.h ? `<rect class="ab" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"></rect>${b.failed ? `<rect class="af" x="${b.x}" y="${h - b.failed}" width="${b.w}" height="${b.failed}"></rect>` : ''}` : `<rect class="a0" x="${b.x}" y="${h - 1}" width="${b.w}" height="1"></rect>`)).join('')
         + `</svg>${trend && trend !== 'same' ? `<ha-icon class="at-${trend}" icon="${trend === 'up' ? 'mdi:trending-up' : 'mdi:trending-down'}" aria-hidden="true"></ha-icon>` : ''}</span>`;
     },
     // since when an automation's runs have been failing, when that is since it was changed ('' when it isn't)

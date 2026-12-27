@@ -23,3 +23,8 @@ check('activity: too few runs, or kept for less than the days shown, is no trend
 const bars = L.activityBars(a.rows, 40, 20);
 check('activity: bars: the busiest day is full height, a day with one run still shows, a day with none is no bar', bars.length === 4 && bars[3].h === 20 && bars[3].y === 0 && bars[0].h === 4 && bars[0].y === 16 && L.activityBars(span([0, 5]).rows, 10, 10)[0].h === 0, bars);
 check('activity: ... the part that failed is drawn within its bar, and they fill the width', bars[1].failed === bars[1].h && bars[3].failed === 4 && bars[2].failed === 0 && Math.abs(bars[3].x + bars[3].w - 40) < 0.5, bars);
+
+// 0.39.0b7: how many of the days shown anything was counted on, which is what a count is a count of
+check('0.39.0b7 activity: the days counted start with the first row of any automation of the home, within the days shown', L.activityCounted(days, TODAY, 14) === 14 && L.activityCounted({ [B]: days[B] }, TODAY, 14) === 3 && L.activityCounted({ [A]: { '2026-03-02': [1, 0, 0, 0, 0] }, x: {} }, TODAY, 14) === 1);
+check('0.39.0b7 activity: a damaged row counts for no day, and nothing kept is no days', L.activityCounted({ [A]: { '2026-02-20': [1, 0] } }, TODAY, 14) === 0 && L.activityCounted({}, TODAY) === 0 && L.activityCounted(null, TODAY) === 0);
+check('0.39.0b7 activity: a day needs the least asked for to be full height, and one with more still is', L.activityBars(span([1, 0]).rows, 10, 20, 1, 4)[0].h === 5 && L.activityBars(span([1, 8]).rows, 10, 20, 1, 4)[1].h === 20);

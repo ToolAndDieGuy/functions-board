@@ -94,6 +94,18 @@ export const HOME_VIEWS = ['cards', 'rows'];
 export function homeView(ui, key) { const v = ui && ui.homeView && ui.homeView[key]; return HOME_VIEWS.includes(v) ? v : 'cards'; }
 export function homeViewSet(ui, key, v) { const was = (ui && ui.homeView) || {}; return HOME_VIEWS.includes(v) ? Object.assign({}, was, { [key]: v }) : was; }
 export function homeCounts(cards) { return Object.fromEntries(HOME_FILTERS.map((k) => [k, homeFilter(cards, k).length])); }
+// (0.39.0b7) the figures on a card: how often its automations ran, how many of those runs failed, how often a condition
+// stopped one, and its saved checks (passed of all, once Check every function has run them). A figure nobody worked out is
+// null, never 0. got: what early.js's _actCard gives (nothing read yet: { wait }; days: how many of them were counted)
+export function cardFigures(c, got) {
+  const a = got && !got.wait && got.days && c.autos + (c.na || 0) > 0 ? got.a : null;
+  return [
+    { k: 'runs', v: a ? a.ran : null, trend: a && got.trend !== 'same' ? got.trend || null : null },
+    { k: 'failed', v: a ? a.failed : null, bad: !!a && a.failed > 0 },
+    { k: 'stopped', v: a ? a.stopped : null, more: !!a && a.stopped > 0 && a.more },
+    { k: 'checks', v: c.checks ? (c.checkRan ? Math.max(0, c.checks - c.checkBad) : c.checks) : null, of: c.checks && c.checkRan ? c.checks : null, warn: !!(c.checks && c.checkBad) },
+  ];
+}
 export const ORDERS_MAX = 10;
 
 const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }) || String(a.label).localeCompare(String(b.label));

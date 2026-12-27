@@ -1,4 +1,4 @@
-import { ago, btn, cssColor, dragPlace, errText, esc, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeCounts, homeFilter, homeGroups, HOME_FILTERS, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeTag, homeView, homeViewSet, html, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, seg, T, tag, uid } from '../lib/index.js';
+import { ago, btn, cardFigures, cssColor, dragPlace, errText, esc, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeCounts, homeFilter, homeGroups, HOME_FILTERS, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeTag, homeView, homeViewSet, html, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, seg, T, tag, uid } from '../lib/index.js';
 
 /* The Home page.
 
@@ -314,9 +314,21 @@ export const homePart = {
       const vsw = seg({ act: 'home-view', value: view, label: T('home_view_a'), cls: 'hvsw', options: [vopt('cards', 'mdi:view-grid-outline', T('home_cards'), T('home_cards_t')), vopt('rows', 'mdi:view-list-outline', T('home_rows'), T('home_rows_t'))] });
       // the last word on a card: what it is in order by, when nothing else on it says so
       const last = (c) => (v.sort === 'changed' ? (c.changed ? T('home_changed', { t: ago(new Date(c.changed).toISOString()) }) : '') : v.sort === 'prob' && c.probs && c.probs.w ? P('home_worth', c.probs.w)
-        : !c.checks ? T('home_no_checks') : c.checkRan && !c.checkBad ? P('home_checks_ok', c.checks) : P('home_checks', c.checks));
+        : view !== 'rows' && this._actCard(c.label) ? '' : !c.checks ? T('home_no_checks') : c.checkRan && !c.checkBad ? P('home_checks_ok', c.checks) : P('home_checks', c.checks));
+      // (0.39.0b7) what a card has room for and a row hasn't: its two weeks across, and four figures. The chart says the first three
+      // in words for whoever can't see them, so the figures themselves are for the eye, and the checks are said beside them
+      const FIG = { runs: [T('hc_runs'), T('hc_runs_t')], failed: [T('hc_failed'), T('hc_failed_t')], stopped: [T('hc_stopped'), T('hc_stopped_t')], checks: [T('checks'), T('hc_checks_t')] };
+      const many = (x) => x.toLocaleString(this._hass.language || undefined, x > 9999 ? { notation: 'compact', maximumFractionDigits: 1 } : {});
+      const figs = (c) => {
+        const got = view === 'rows' ? null : this._actCard(c.label);
+        if (!got) return '';
+        const none = !(c.autos + (c.na || 0)), when = got.wait ? '' : none ? T('hc_no_autos') : got.days ? P('hc_days', got.days) : T('hc_none');
+        return `<span class="hstat">${!got.wait && !none && got.days ? this._actSpark(c.label, 14, 280, 36, got.days) : '<span class="actsp wide"></span>'}<span class="hstw" aria-hidden="true"><span>${T('hc_a_day')}</span><span>${when}</span></span>`
+          + `<span class="hfigs" aria-hidden="true">${cardFigures(c, got).map((f) => `<span class="hfig${f.bad ? ' bad' : f.warn ? ' warn' : ''}" data-k="${f.k}" title="${esc(FIG[f.k][1] + (f.trend ? '. ' + (f.trend === 'up' ? T('hc_up') : T('hc_down')) : ''))}"><b>${f.v == null ? '–' : many(f.v) + (f.more ? '+' : '') + (f.of ? '/' + many(f.of) : '')}${f.trend ? `<ha-icon class="at-${f.trend}" icon="${f.trend === 'up' ? 'mdi:trending-up' : 'mdi:trending-down'}"></ha-icon>` : ''}</b><span>${FIG[f.k][0]}</span></span>`).join('')}</span>`
+          + `<span class="srt">${!c.checks ? T('home_no_checks') : c.checkRan && !c.checkBad ? P('home_checks_ok', c.checks) : P('home_checks', c.checks)}</span></span>`;
+      };
       const card = (c) => html`<div class="hcardw" data-key="w|${c.label}"><button class="hcard" data-fn="${c.label}"><span class="hch"><ha-icon icon="${c.icon}" style="color:${raw(cssColor(c.color))}"></ha-icon><span class="hcn">${c.name}</span>${raw(this._homeTagHtml(c))}</span>`
-        + html`<span class="hcw">${[(v.sort === 'area' ? c.areas.slice(1) : c.areas).join(', '), c.what || T('home_empty_fn')].filter(Boolean).join(' · ')}</span><span class="hcf"><span>${c.ran == null ? T('home_never') : T('home_ran', { t: ago(new Date(c.ran).toISOString()) })}</span>${raw(this._actSpark(c.label))}<span>${last(c)}</span></span></button>` + links(c) + '</div>';
+        + html`<span class="hcw">${[(v.sort === 'area' ? c.areas.slice(1) : c.areas).join(', '), c.what || T('home_empty_fn')].filter(Boolean).join(' · ')}</span>${raw(figs(c))}<span class="hcf"><span>${c.ran == null ? T('home_never') : T('home_ran', { t: ago(new Date(c.ran).toISOString()) })}</span>${raw(figs(c) ? '' : this._actSpark(c.label))}<span>${last(c)}</span></span></button>` + links(c) + '</div>';
       // (0.39.0) what each function did in the past two weeks, read once the page shows
       this._actPrime(() => { if (this._page && this._page.page === 'home') this._pageRefresh(); });
       // a look at the whole home for the card above, a moment after Home shows (once; kept ten minutes)

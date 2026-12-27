@@ -127,3 +127,16 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
   const set = L.homeViewSet(ui, 'narrow', 'rows');
   check('0.39.0b6 choosing one keeps the other widths\' choices, in a new record; a view nobody knows changes nothing', set.narrow === 'rows' && set.wide === 'rows' && set !== ui.homeView && ui.homeView.narrow === 'table' && L.homeViewSet(ui, 'wide', 'table') === ui.homeView && JSON.stringify(L.homeViewSet(null, 'wide', 'rows')) === '{"wide":"rows"}', set);
 }
+
+// 0.39.0b7 the figures on a card: what was worked out, and nothing for what wasn't
+{
+  const L = require('./lib/board-lib');
+  const a = { ran: 18, failed: 1, stopped: 4, more: true }, say = (c, got) => L.cardFigures(c, got).map((f) => (f.v == null ? '-' : f.v) + (f.more ? '+' : '') + (f.of ? '/' + f.of : '') + (f.bad ? '!' : '') + (f.warn ? '?' : '')).join(' ');
+  const c = { autos: 2, na: 0, checks: 3, checkRan: true, checkBad: 1 };
+  check('0.39.0b7 a card\'s figures: runs, failed (marked), stopped (more than counted), checks passed of all', say(c, { a, days: 14 }) === '18 1! 4+ 2/3?', say(c, { a, days: 14 }));
+  check('0.39.0b7 ... none failed isn\'t marked, and checks never run are only counted', say({ autos: 1, checks: 3 }, { a: { ran: 0, failed: 0, stopped: 0, more: true }, days: 3 }) === '0 0 0 3', say({ autos: 1, checks: 3 }, { a: { ran: 0, failed: 0, stopped: 0, more: true }, days: 3 }));
+  const trend = (t) => L.cardFigures(c, { a, days: 14, trend: t })[0].trend;
+  check('0.39.0b7 ... and whether the runs are clearly more or fewer lately; about the same says nothing', trend('up') === 'up' && trend('down') === 'down' && trend('same') === null && trend(null) === null);
+  const no = [say({ autos: 2, checks: 0 }, { wait: true }), say({ autos: 2, checks: 0 }, { a, days: 0 }), say({ autos: 0, na: 0, checks: 0 }, { a, days: 14 })];
+  check('0.39.0b7 ... what nobody worked out is no figure, never 0: not read yet, nothing counted yet, no automations to count', no.every((x) => x === '- - - -'), no);
+}

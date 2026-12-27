@@ -1821,6 +1821,18 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .home .hch{gap:var(--fb-s3)}
 .home .hch ha-icon{width:var(--fb-h-form);height:var(--fb-h-form);--mdc-icon-size:23px}
 .home .hcf{margin-top:auto;padding-top:var(--fb-s3);border-color:var(--fb-line)}
+/* what a card has and a row hasn't: its two weeks across, and four figures */
+.hstat{display:flex;flex-direction:column;gap:var(--fb-s1);min-width:0}
+.actsp.wide{display:block;height:36px;color:var(--fb-primary-ink)}
+.actsp.wide svg{width:100%;height:100%}
+.actsp.wide .ab{fill:color-mix(in srgb,currentColor 55%,transparent)}
+.hstw{display:flex;justify-content:space-between;gap:var(--fb-s2);font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
+.hfigs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--fb-s2);padding-top:var(--fb-s2)}
+.hfig{display:flex;flex-direction:column;min-width:0;font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
+.hfig b{display:flex;align-items:center;font-size:var(--fb-t-xl);font-weight:var(--fb-w-bold);font-variant-numeric:tabular-nums;color:var(--primary-text-color);white-space:nowrap}
+.hfig ha-icon{--mdc-icon-size:16px;margin-inline-start:var(--fb-s1);color:var(--secondary-text-color)}
+.hfig.bad b{color:var(--fb-red-ink)}
+.hfig.warn b{color:var(--fb-amber-ink)}
 /* Home as rows: the same cards, one to a line, with the three ways in as icons at the end */
 .hvsw{align-self:center}
 .hvsw button{display:inline-flex;align-items:center;gap:var(--fb-s1)}
