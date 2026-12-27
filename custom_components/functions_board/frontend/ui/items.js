@@ -194,9 +194,10 @@ export const itemsPart = {
       if (a === 'add') {
         const rec = this._rec(), text = T('add_to_5', { name: n.name, fnName: this._fnName(label) });
         try {
-          await this._label(n.key, label, true, true, rec);
+          const r = await this._label(n.key, label, true, true, rec);
           this._keep(rec, { label, text });
-          this._toast(T('added_to_3', { name: n.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: this._undoLast() }]);
+          const mv = this._movedNote([{ id: n.key, from: (r && r.from) || [] }], label);
+          this._toast(T('added_to_3', { name: n.name, fnName: this._fnName(label) }) + mv.text, [{ text: T('undo'), fn: this._undoLast() }].concat(mv.acts));
         } catch (e) { this._keep(rec, { label, text }); this._toast(T('could_not_add_3', { name: n.name, noLabelWhy: this._noLabelWhy(n.key, e) })); }
       }
     },

@@ -399,10 +399,11 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
       let d = 1, i = m.index + m[0].length;
       for (; i < f.text.length && d; i++) { if (f.text[i] === '(') d++; else if (f.text[i] === ')') d--; }
       const inner = f.text.slice(m.index + m[0].length, i - 1);
-      if (args(inner) !== 5) labelCalls.push(`${f.rel}: this._label(${inner})`);
+      // (0.39.0b5: and may say that the piece stays in the function it is in too: a sixth, opt)
+      if (![5, 6].includes(args(inner))) labelCalls.push(`${f.rel}: this._label(${inner})`);
     }
   }
-  check('0.37.1b6 ... a function\'s label is given or taken off in a change set: every _label() names one (it has no default)', labelCalls.length === 0 && /async _label\(id, label, add, withCat, rec\) \{/.test(uiFiles.map((f) => f.text).join('\n')), labelCalls);
+  check('0.37.1b6 ... a function\'s label is given or taken off in a change set: every _label() names one (it has no default)', labelCalls.length === 0 && /async _label\(id, label, add, withCat, rec, opt = \{\}\) \{/.test(uiFiles.map((f) => f.text).join('\n')), labelCalls);
   // the Recorder's undo hooks: no write of the gateway's, nor an engine's, inside an onUndo, onRedo or a note's undo or redo
   const hooks = [];
   for (const f of boardFiles) {

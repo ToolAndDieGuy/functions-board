@@ -155,7 +155,8 @@ class Applying:
                 # (with the Node-RED flows it didn't switch, and the blueprints changed since: said, not refused)
                 warn = out.get("warn") or {}
                 changes.said(self.hass, label, changes.MADE_ACTIVE, by=by or None, version=name, onoff_only=onoff_only or None, context=ctx,
-                             waiting_for_resume=len(out.get("waits") or []) or None, nodered_flows=((warn.get("nodered") or {}).get("flows")) or None, blueprints_changed=warn.get("blueprints") or None)
+                             waiting_for_resume=len(out.get("waits") or []) or None, nodered_flows=((warn.get("nodered") or {}).get("flows")) or None, blueprints_changed=warn.get("blueprints") or None,
+                             also_changed=[x["name"] for x in out.get("shared") or []] or None, also_in=sorted({f for x in out.get("shared") or [] for f in x["fns"]}) or None)
             else:
                 bad = [r for r in out.get("rows") or [] if r.get("state") in ("not", "held", "unknown")]
                 changes.said(self.hass, label, changes.FAILED, by=by or None, version=name, code="partly", why="; ".join(str(r.get("why") or r.get("code")) for r in bad[:5]), count=len(bad), context=ctx)
@@ -703,6 +704,13 @@ class Applying:
             if r["state"] != "done" and any(x["vk"] == k for x in rows):
                 continue
             mine.append({"key": r["key"], "name": name(k) if k else r["name"], "state": r["state"], "code": r.get("code") or ("failed" if r["state"] == "not" else ""), "why": r["why"], "vk": k, "data": {"needs": r["needs"]}})
+        # (0.39.0b5) what was written that another function has too: said with the switch, whoever asked for it (a person
+        # was warned in the dialog; Home Assistant's own switch had nobody to warn), and the other function is told why
+        # it will be found edited
+        wrote = done_k - {r["vk"] for r in [*rows, *mine] if r.get("state") != "done"}
+        shared = [{"name": name(x["k"]), "fns": x["why"]["fns"], "labels": x["why"].get("labels") or []} for x in plan.get("writeShared") or [] if x["why"].get("code") == "also_in" and x["k"] in wrote]
+        for other in sorted({lab for x in shared for lab in x["labels"]}):
+            changes.because(self.hass, other, function=self.reader.name_of_label(label), version=(plan["version"] or {}).get("name"), pieces=[x["name"] for x in shared if other in x["labels"]])
         out = {
             "ok": not failed,
             "active": not failed and noted,
@@ -720,6 +728,7 @@ class Applying:
             "ids": new_ids,
             "skip": skip,
             "warn": plan["warn"],
+            "shared": [{"name": x["name"], "fns": x["fns"]} for x in shared],
             # (rc2, R10) all of it made, but which version it is now (and the way back) couldn't be written down
             "warning": None if failed or noted else "It was all made as the version has it, but which version the function is now couldn't be written, so Go back and the Version entity don't know it",
         }

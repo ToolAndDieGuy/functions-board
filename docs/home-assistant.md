@@ -267,13 +267,13 @@ The **Changes** event entity fires when something happens to the function, with 
 
 | Event type | When | Attributes |
 |---|---|---|
-| `version_made_active` | A version was made active, from the board or from Home Assistant. | `version`, `by`; `onoff_only` when only on and off were set; `nodered_flows`, the flows it didn't switch, and `blueprints_changed`, when there are any |
+| `version_made_active` | A version was made active, from the board or from Home Assistant. | `version`, `by`; `onoff_only` when only on and off were set; `nodered_flows`, the flows it didn't switch, and `blueprints_changed`, when there are any; `also_changed` and `also_in`, when it rewrote pieces another function has too: which pieces, and which functions |
 | `version_saved` | A version was saved. | `version`, `by`; `auto` for an auto-save |
 | `version_deleted` | A version was deleted on the board. | `version`, `by`; `count` when all of them were |
 | `switch_failed` | A switch was refused, or not all of it was made. | `version`, `by`, `code`, `why` |
 | `paused`, `resumed` | Pause or Resume, on the board or from Home Assistant. | `by`, `count` |
 | `corrected_after_start` | Automations came up otherwise than they were left when Home Assistant started, and were put right: see [After Home Assistant starts](#after-home-assistant-starts). | `count`, `why`: which were turned on or off again |
-| `edited` | The function changed, other than by a switch (an automation edited, a helper's settings). | `version`: the one it was made from |
+| `edited` | The function changed, other than by a switch of its own (an automation edited, a helper's settings). | `version`: the one it was made from; `by_function`, `by_version` and `pieces` when a version made active in another function rewrote pieces both have |
 
 `by` is the person who asked, or **Home Assistant** when an automation or script did.
 

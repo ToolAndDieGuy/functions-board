@@ -881,7 +881,7 @@ export const replacePart = {
         const entry = { lb, recAdd: null, recDel: null };
         if (lb.addNew) {
           try {
-            entry.recAdd = await this._label(lb.newKey, lb.label, true, false, rec);
+            entry.recAdd = await this._label(lb.newKey, lb.label, true, false, rec, { keep: true });
           } catch (e) {
             errs.push(`${lb.newKey}: ${errText(e)}`);
           }

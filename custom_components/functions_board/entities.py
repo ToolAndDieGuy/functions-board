@@ -503,7 +503,10 @@ class Hub:
         mine = since is not None and self.hass.loop.time() - since < SWITCH_SETTLES
         edited = moved and not mine
         if edited:
-            changes.said(self.hass, label, changes.EDITED, version=(st["source"] or {}).get("name"))
+            # (0.39.0b5) ... and by what, when a version made active in another function rewrote a piece both have
+            cause = changes.cause_of(self.hass, label)
+            changes.said(self.hass, label, changes.EDITED, version=(st["source"] or {}).get("name"),
+                         by_function=cause["function"] if cause else None, by_version=cause["version"] if cause else None, pieces=cause["pieces"] if cause else None)
         self._prints[label] = print_
         # (0.39.0) a switch is done with once its change was seen, or its time is up. Let go at the first look whatever
         # that saw (before), a look that still read the function as it ran before the switch used the switch up, and the

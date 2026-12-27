@@ -53,7 +53,8 @@ export const managerPart = {
       if (t.dataset.cmem != null) {
         const c = g.cands && g.cands[+t.dataset.cmem];
         if (!c) return true;
-        if (t.checked) { c.keep.add(t.dataset.id); g.drop.delete(t.dataset.id); } else { c.keep.delete(t.dataset.id); g.drop.add(t.dataset.id); }
+        if (t.checked) { c.keep.add(t.dataset.id); g.drop.delete(t.dataset.id); g.take.add(t.dataset.id); } else { c.keep.delete(t.dataset.id); g.drop.add(t.dataset.id); g.take.delete(t.dataset.id); }
+        this._mgrFootRefresh();
         const card = t.closest('.cand'), cc = card && card.querySelector('.ccount');
         if (cc) cc.textContent = this._countText(c.members.filter((id) => c.keep.has(id)));
         return true;
@@ -61,6 +62,8 @@ export const managerPart = {
       if (t.dataset.mstay != null) { if (this._mgrM && !this._mgrM.busy) { this._mgrM.into = t.dataset.mstay; this._mgrMergeDraw(); } return true; }
       if (t.dataset.lsel != null) { if (t.checked) g.lsel.add(t.dataset.lsel); else g.lsel.delete(t.dataset.lsel); this._mgrFootRefresh(); return true; }
       if (t.hasAttribute('data-mcats')) { g.cats = t.checked; return true; }
+      // (0.39.0b5) the deliberate choice: what is in another function is added here and kept there
+      if (t.hasAttribute('data-mboth')) { g.both = t.checked; if (g.parts) this._mgrCands(); this._renderManager(); return true; }
       if (t.hasAttribute('data-pdiag')) { g.pdiag = t.checked; g.pshow = 200; this._renderPicks(); return true; }
       if (t.hasAttribute('data-ptarget')) { g.target = t.value; this._renderManager(); return true; }
       if (t.dataset.pf) { (g.pf || (g.pf = { area: '', dc: '', int: '' }))[t.dataset.pf] = t.value; g.pshow = 200; this._renderPicks(); const s = this._$.page.querySelector(`.pfilt [data-pf="${t.dataset.pf}"]`); if (s) s.focus(); return true; }
@@ -84,7 +87,7 @@ export const managerPart = {
       // parts, offers: the import's grouping (_cluster); joins: the parts merged, as keys "i,j" (fixed: ones made because
       // the parts are one function already); names: rows renamed, by key; drop: pieces unticked
       if (!this._mgr) {
-        this._mgr = { tab: 'detect', cands: null, parts: null, offers: [], joins: new Set(), fixed: new Set(), names: new Map(), drop: new Set(),
+        this._mgr = { tab: 'detect', cands: null, parts: null, offers: [], joins: new Set(), fixed: new Set(), names: new Map(), drop: new Set(), take: new Set(), both: false,
           scanning: false, expanded: new Set(), sel: new Set(), lsel: new Set(), cats: true, busy: false, target: null, newName: '', q: '', ptype: 'all', pshow: 200, pdiag: false };
       }
       return this._mgr;
@@ -118,7 +121,8 @@ export const managerPart = {
       const tabItems = [['detect', T('detected_functions')], ['labels', T('labels')], ['pick', T('pick_items')]];
       const body = g.tab === 'detect' ? this._mgrDetect() : g.tab === 'labels' ? this._mgrLabels() : this._mgrPick();
       // filing under categories is an option of Detected functions: it sits under the list, above the footer
-      const opts = g.tab === 'detect' ? `<label class="chk mcats"><input type="checkbox" data-mcats ${g.cats ? 'checked' : ''}>${T('file_imported_pieces_under_a')}</label>` : '';
+      const both = `<label class="chk mboth" title="${esc(T('mgr_both_t'))}"><input type="checkbox" data-mboth ${g.both ? 'checked' : ''}>${T('mgr_both')}</label>`;
+      const opts = g.tab === 'detect' ? `<label class="chk mcats"><input type="checkbox" data-mcats ${g.cats ? 'checked' : ''}>${T('file_imported_pieces_under_a')}</label>${both}` : g.tab === 'pick' ? both : '';
       g.shown = g.tab;
       m.innerHTML = page({ help: 'import', cls: 'mgr', lead: T('mgr_lead'),
         body: tabs({ act: 'mgr-tab', value: g.tab, label: T('mgr_tabs_a'), items: tabItems }) + `<div class="mbody">${body}</div>${opts}`,
@@ -138,7 +142,7 @@ export const managerPart = {
       const g = this._mgr;
       if (g.tab === 'detect') {
         // (0.39.0b4) a tick is for either: Import takes the ticked rows that have something to import, Merge all of them
-        const avail = (g.cands || []).length, all = g.sel.size, n = [...g.sel].filter((i) => { const c = (g.cands || [])[i]; return c && !(c.fn && !c.missing.length); }).length;
+        const avail = (g.cands || []).length, all = g.sel.size, n = [...g.sel].filter((i) => { const c = (g.cands || [])[i]; return c && !(c.fn && !this._mgrTodo(c).length); }).length;
         return dialogFoot({
           // (Rescan is at the head of the list now: a foot has two actions on its left at most)
           left: [btn({ kind: 'text', act: 'mgr-selall', text: all && all === avail ? T('select_none') : T('select_all'), disabled: !avail || g.busy }),
@@ -153,7 +157,9 @@ export const managerPart = {
         return dialogFoot({ cancel: false, primary: { act: 'mgr-labels-add', text: n ? P('mgr_labels_n', n) : T('add_as_functions_2'), disabled: !n }, reason: n ? '' : T('mgr_why_labels') });
       }
       const n = this._pick.size, to = g.target === '__new' ? (String(g.newName || '').trim() || T('a_new_function')) : this._fnName(g.target);
-      return dialogFoot({ cancel: false, primary: { act: 'mgr-pick-add', text: n ? T('add_to_4', { n: P('n_items', n), to }) : T('add'), disabled: !n }, reason: n ? '' : T('mgr_why_pick') });
+      // (0.39.0b5) how many of the ticked are in another function: they move, or stay there too, as the tick above says
+      const tgt = g.target !== '__new' ? g.target : null, theirs = [...this._pick].filter((k) => this._ownFns(k, tgt).length).length;
+      return dialogFoot({ cancel: false, primary: { act: 'mgr-pick-add', text: n ? T('add_to_4', { n: P('n_items', n), to }) : T('add'), disabled: !n }, reason: n ? (theirs ? (g.both ? P('pick_both_n', theirs) : P('pick_move_n', theirs)) : '') : T('mgr_why_pick') });
     },
     _mgrFootRefresh() { const f = this._$.page.querySelector('.mgr .dft'); if (f && this._mgr) f.outerHTML = this._mgrFoot(); },
 
@@ -206,12 +212,12 @@ export const managerPart = {
       } catch (e) { this._toast(T('could_not_create', { message: errText(e) })); }
     },
     _candHTML(c, i) {
-      const g = this._mgr, open = g.expanded.has(i), done = c.fn && !c.missing.length, lock = !!c.fn || g.busy;
+      const g = this._mgr, open = g.expanded.has(i), done = c.fn && !this._mgrTodo(c).length, lock = !!c.fn || g.busy;
       const src = { category: T('from_a_category'), wiring: T('from_the_wiring'), both: T('category_wiring'), nodered: T('wiring_node_red'), merged: T('merged') }[c.source] || '';
-      const over = c.overlap && c.overlap.length ? c.overlap.slice(0, 2).map((o) => T('already_in_2', { n: o.n, fnName: esc(this._fnName(o.l)) })).join(' · ') : '';
+      const over = c.overlap && c.overlap.length ? c.overlap.slice(0, 2).map((o) => (g.both ? T('already_in_2', { n: o.n, fnName: esc(this._fnName(o.l)) }) : T('in_fn_2', { n: o.n, fnName: esc(this._fnName(o.l)) }))).join(' · ') : '';
       let act;
       if (done) act = `<span class="onb">${T('mgr_nothing')}</span>`;
-      else if (c.fn) act = `<button class="go" data-act="mgr-import-one" data-ci="${i}" ${g.busy ? 'disabled' : ''} title="${T('label_the_pieces_that_aren', { name: esc(c.name) })}">${T('add_missing', { count: c.missing.length })}</button>`;
+      else if (c.fn) act = `<button class="go" data-act="mgr-import-one" data-ci="${i}" ${g.busy ? 'disabled' : ''} title="${T('label_the_pieces_that_aren', { name: esc(c.name) })}">${T('add_missing', { count: this._mgrTodo(c).length })}</button>`;
       else act = `<button class="go" data-act="mgr-import-one" data-ci="${i}" ${g.busy ? 'disabled' : ''}>${T('import_2')}</button>`;
       // merged rows say what they're made from and can be separated; offers say why two rows may be one (0.11.0)
       const made = c.parts.length > 1 ? `<div class="cmade"><span>${T('made_from')}</span>${c.parts.map((p) => `<span class="ptag">${esc(g.parts[p].label)}</span>`).join('')}${c.split ? `<button class="chip" data-act="mgr-split" data-ci="${i}" ${g.busy ? 'disabled' : ''} title="${T('separate_title')}"><ha-icon icon="mdi:call-split"></ha-icon>${T('separate')}</button>` : ''}</div>` : '';
@@ -219,7 +225,7 @@ export const managerPart = {
       // with a function open, a row's pieces can go into it (0.22.1)
       const cur = this._mgrOpenFn(), toOpen = cur && c.fn !== cur ? `<button class="ib" data-act="mgr-to-open" data-ci="${i}" ${g.busy ? 'disabled' : ''} title="${esc(T('mgr_to_open', { fnName: this._fnName(cur) }))}"><ha-icon icon="mdi:tray-arrow-down"></ha-icon></button>` : '';
       const nr = open ? c.nr.map((f) => `<div class="mrow2"><span class="tag">${T('node_red')}</span><span class="mn"><b>${esc(f.name)}</b><small>${esc(f.off ? T('node_red_flow_off', { tab: f.tabLabel }) : T('node_red_flow_in', { tab: f.tabLabel }))}</small></span></div>`).join('') : '';
-      return `<div class="cand ${done ? 'done' : ''}" data-key="${esc(c.key)}"><div class="crow"><input type="checkbox" data-csel="${i}" ${g.sel.has(i) ? 'checked' : ''} ${g.busy ? 'disabled' : ''} title="${T('select_for_import_selected')}" aria-label="${esc(T('mgr_tick_a', { name: c.name }))}"><ha-icon icon="${esc(c.icon)}"></ha-icon><input class="cname" data-cname="${i}" value="${esc(c.name)}" ${lock ? 'disabled' : ''} title="${c.fn ? T('already_a_function') : T('function_name_click_to_rename')}"><span class="ccount">${esc(this._countText(c.members.filter((id) => c.keep.has(id))))}${c.fn && c.missing.length ? T('not_in_it_yet', { count: c.missing.length }) : ''}</span>${over ? `<span class="csrc">${over}</span>` : ''}${src ? `<span class="csrc">${src}</span>` : ''}${toOpen}<button class="ib" data-act="mgr-expand" data-ci="${i}" title="${T('the_pieces', { extra: open ? T('hide') : T('show') })}"><ha-icon icon="${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}"></ha-icon></button>${act}</div>${made || offers ? `<div class="cmerge">${made}${offers}</div>` : ''}${open ? `<div class="cmem">${c.members.map((id) => this._memRow(i, c, id)).join('')}${nr}</div>` : ''}</div>`;
+      return `<div class="cand ${done ? 'done' : ''}" data-key="${esc(c.key)}"><div class="crow"><input type="checkbox" data-csel="${i}" ${g.sel.has(i) ? 'checked' : ''} ${g.busy ? 'disabled' : ''} title="${T('select_for_import_selected')}" aria-label="${esc(T('mgr_tick_a', { name: c.name }))}"><ha-icon icon="${esc(c.icon)}"></ha-icon><input class="cname" data-cname="${i}" value="${esc(c.name)}" ${lock ? 'disabled' : ''} title="${c.fn ? T('already_a_function') : T('function_name_click_to_rename')}"><span class="ccount">${esc(this._countText(c.members.filter((id) => c.keep.has(id))))}${c.fn && this._mgrTodo(c).length ? T('not_in_it_yet', { count: this._mgrTodo(c).length }) : ''}</span>${over ? `<span class="csrc">${over}</span>` : ''}${src ? `<span class="csrc">${src}</span>` : ''}${toOpen}<button class="ib" data-act="mgr-expand" data-ci="${i}" title="${T('the_pieces', { extra: open ? T('hide') : T('show') })}"><ha-icon icon="${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}"></ha-icon></button>${act}</div>${made || offers ? `<div class="cmerge">${made}${offers}</div>` : ''}${open ? `<div class="cmem">${c.members.map((id) => this._memRow(i, c, id)).join('')}${nr}</div>` : ''}</div>`;
     },
 
     // every automation's and script's refs, as the import groups by them: Map(id -> Map(ref -> Set(role))). Shared with
@@ -285,7 +291,11 @@ export const managerPart = {
           else if (P.length <= 3) name = T('names_and', { list: P.slice(0, -1).map((p) => p.label).join(', '), last: P[P.length - 1].label });
         }
         const c = this._candOf(new Set(P.flatMap((p) => [...p.ids])), { fn: (P.find((p) => p.fn) || {}).fn, name, cat: (big.find((p) => p.cat) || {}).cat, icon: (P.find((p) => p.icon) || {}).icon, source: P.length > 1 ? 'merged' : P[0].source }, names);
-        c.keep = new Set([...c.keep].filter((id) => !g.drop.has(id)));
+        // (0.39.0b5) what is another function's isn't taken from it unasked: unticked, until it is ticked (it moves) or
+        // "keep in both" is on (it is added and stays there)
+        const theirs = (id) => !g.both && !g.take.has(id) && this._ownFns(id, c.fn).length > 0;
+        c.both = g.both;
+        c.keep = new Set([...c.keep].filter((id) => !g.drop.has(id) && !theirs(id)));
         c.missing = c.missing.filter((id) => !g.drop.has(id));
         const mine = (k) => k.split(',').some((p) => ps.includes(+p));
         return Object.assign(c, { key, parts: ps, nr: P.flatMap((p) => p.nr || []), split: P.some((p) => !p.fn) && [...g.joins].some((k) => !g.fixed.has(k) && mine(k)) });
@@ -302,7 +312,7 @@ export const managerPart = {
       if (again) return this._mgrCands();
       // (0.39.0b4: a function has a row however small, so any two can be ticked and merged)
       const list = rows.filter((c) => c.fn || c.members.length >= 2);
-      const order = (c) => (!c.fn ? 0 : c.missing.length ? 1 : 2);
+      const order = (c) => (!c.fn ? 0 : this._mgrTodo(c).length ? 1 : 2);
       list.sort((x, y) => order(x) - order(y) || x.parts[0] - y.parts[0]);
       // identity colours only: red, orange, amber and yellow are kept for alarm and warning states
       const SAFE = ['indigo', 'teal', 'purple', 'blue', 'green', 'cyan', 'deep-purple', 'light-blue', 'light-green', 'pink', 'brown', 'blue-grey', 'lime'];
@@ -334,6 +344,9 @@ export const managerPart = {
       g.cands = list;
       return list;
     },
+    // (0.39.0b5) what a function's row still has to add: its missing pieces that are ticked (one that is another
+    // function's isn't, until it is ticked)
+    _mgrTodo(c) { return c.missing.filter((id) => c.keep.has(id)); },
     // why an offer is made, in words: on the row it's shown on
     _mgrWhy(o) {
       const g = this._mgr, other = o.byPart == null ? '' : ((g.cands || []).find((c) => c.parts.includes(o.parts.find((p) => p !== o.byPart))) || {}).name || '';
@@ -464,7 +477,7 @@ export const managerPart = {
         const had = new Map();
         for (const f of others) { had.set(f.label, this._mgrHolders(f.label)); for (const h of had.get(f.label)) { await rec.relabel(h.reg, h.id, [into], [f.label]); moved++; } }
         // 2. the pieces of the groups ticked with them
-        for (const x of M.groups) for (const id of x.ids) { await this._label(id, into, true, g ? g.cats : true, rec); moved++; }
+        for (const x of M.groups) for (const id of x.ids) { await this._label(id, into, true, g ? g.cats : true, rec, { keep: !!(g && g.both) }); moved++; }
         // 3. the others' labels, which nothing has any more (their versions are the integration's, by the label: they
         // are there again if Undo makes it again)
         // (what this step's own Undo gives the label back to is no news to its Redo: `ours`)
@@ -498,7 +511,7 @@ export const managerPart = {
       let r = null;
       try {
         this._toast(T('adding_to', { count: P('n_pieces', ids.length), name: this._fnName(to) }));
-        r = await this._labelMany(ids, to, g.cats);
+        r = await this._labelMany(ids, to, g.cats, { keep: g.both });
       } catch (e) { this._toast(T('could_not_add', { message: errText(e) })); }
       g.busy = false;
       // a row that wasn't a function is now part of the open one: it joins that function's row
@@ -509,7 +522,8 @@ export const managerPart = {
       this._renderManager();
       if (!r) return;
       if (!r.done.length) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why })); return; }
-      this._toast(T('added_to', { count: P('n_items', r.done.length), fnName: this._fnName(to), extra: r.skipped.length ? T('skipped', { count: P('n_items', r.skipped.length), why: r.skipped[0].why }) : '' }), [{ text: T('undo'), fn: this._undoLast() }]);
+      const mv = this._movedNote(r.moved, to);
+      this._toast(T('added_to', { count: P('n_items', r.done.length), fnName: this._fnName(to), extra: r.skipped.length ? T('skipped', { count: P('n_items', r.skipped.length), why: r.skipped[0].why }) : '' }) + mv.text, [{ text: T('undo'), fn: this._undoLast() }].concat(mv.acts));
       if (this._data.ui.current === to) this._open(to, true);
     },
     _pickIcon(members) {
@@ -525,15 +539,16 @@ export const managerPart = {
       if (!g || g.busy) return;
       g.busy = true;
       this._renderManager();
-      const done = [], skipped = [], failed = [];
+      const done = [], skipped = [], failed = [], moved = [];
       for (const i of list) {
         const c = g.cands && g.cands[i];
-        if (!c || (c.fn && !c.missing.length)) continue;
+        if (!c || (c.fn && !this._mgrTodo(c).length)) continue;
         try {
           if (c.fn) {
             const ids = c.missing.filter((id) => c.keep.has(id));
             this._toast(T('adding_to', { count: P('n_pieces', ids.length), name: c.name }));
-            const r = await this._labelMany(ids, c.fn, g.cats);
+            const r = await this._labelMany(ids, c.fn, g.cats, { keep: g.both });
+            moved.push(...r.moved);
             c.missing = c.missing.filter((id) => !r.done.includes(id));
             skipped.push(...r.skipped);
             done.push(c.fn);
@@ -542,7 +557,8 @@ export const managerPart = {
             const ids = c.members.filter((id) => c.keep.has(id)), name = String(c.name || '').trim();
             if (!ids.length || !name) continue;
             this._toast(T('importing', { name }));
-            const r = await this._importGroup(name, c.icon, c.color, ids, g.cats, c.cat);
+            const r = await this._importGroup(name, c.icon, c.color, ids, g.cats, c.cat, { keep: g.both });
+            moved.push(...r.moved);
             c.fn = r.label; c.members = ids; c.keep = new Set(ids); c.missing = r.skipped.map((x) => x.id);
             c.source = 'function';
             c.parts.forEach((p) => { g.parts[p].fn = c.fn; }); c.split = false;
@@ -563,7 +579,9 @@ export const managerPart = {
         const msg = (done.length === 1 ? T('imported_2', { names: names[0] }) : T('imported', { count: P('n_functions', done.length) }))
           + (skipped.length ? T('skipped', { count: P('n_pieces', skipped.length), why: skipped[0].why }) : '')
           + (failed.length ? T('failed', { failed: failed.join(', ') }) : '');
-        this._toast(msg, [{ text: T('undo'), fn: this._undoLast() }]);
+        // (0.39.0b5: several imports are several steps, so "Keep in both" is offered for one alone)
+        const mv = this._movedNote(moved, done[0]);
+        this._toast(msg + mv.text, [{ text: T('undo'), fn: this._undoLast() }].concat(done.length === 1 ? mv.acts : []));
         if (!this._model) this._open(done[0]);
         else if (done.includes(this._data.ui.current)) this._open(this._data.ui.current, true);
       }
@@ -674,10 +692,11 @@ export const managerPart = {
       rows = rows.map((r) => ({ r, s: score(r) })).sort((x, y) => x.s - y.s || RANK[x.r.type] - RANK[y.r.type] || x.r.name.localeCompare(y.r.name)).map((x) => x.r);
       const shown = rows.slice(0, g.pshow || 200);
       g.pshownKeys = shown.filter((r) => !(target && r.labels.includes(target))).map((r) => r.key);
+      const fset = new Set(this._data.functions), fnsOf = (r) => r.labels.filter((l) => fset.has(l) && l !== target);
       const html = shown.map((r) => {
         const inFn = !!target && r.labels.includes(target);
         return `<label class="pick ${inFn ? 'infn' : ''}"><input type="checkbox" data-pick="${esc(r.key)}" ${inFn || this._pick.has(r.key) ? 'checked' : ''} ${inFn ? 'disabled' : ''}>`
-          + `<span class="tag">${esc(r.tag)}</span><span class="mn"><b>${esc(r.name)}</b><small>${inFn ? T('already_in_this_function') : ''}${esc(r.sub)}</small></span></label>`;
+          + `<span class="tag">${esc(r.tag)}</span><span class="mn"><b>${esc(r.name)}</b><small>${inFn ? T('already_in_this_function') : ''}${esc(r.sub)}${!inFn && fnsOf(r).length ? ' · ' + esc(T('pick_in', { fns: fnsOf(r).map((l) => this._fnName(l)).join(', ') })) : ''}</small></span></label>`;
       }).join('');
       const more = rows.length - shown.length;
       box.innerHTML = (html || `<div class="muted pad">${T('nothing_matches')}</div>`)
@@ -692,10 +711,10 @@ export const managerPart = {
         if (label === '__new') {
           const name = String(g.newName || '').trim();
           if (!name) { this._toast(T('give_the_new_function_a')); g.busy = false; return; }
-          res = await this._importGroup(name, 'mdi:puzzle-outline', 'indigo', ids, g.cats);
+          res = await this._importGroup(name, 'mdi:puzzle-outline', 'indigo', ids, g.cats, null, { keep: g.both });
           label = res.label;
         } else {
-          res = await this._labelMany(ids, label, true);
+          res = await this._labelMany(ids, label, true, { keep: g.both });
         }
       } catch (e) { g.busy = false; this._toast(T('could_not_add', { message: errText(e) })); return; }
       g.busy = false;
@@ -704,9 +723,10 @@ export const managerPart = {
       this._renderList();
       // (0.37.0) done on a page: to the function they were added to
       const here = label === this._data.ui.current && !!this._model;
-      const msg = T('added_to', { count: P('n_items', res.done.length), fnName: this._fnName(label), extra: res.skipped.length ? T('skipped', { count: P('n_items', res.skipped.length), why: res.skipped[0].why }) : '' });
+      const mv = this._movedNote(res.moved, label);
+      const msg = T('added_to', { count: P('n_items', res.done.length), fnName: this._fnName(label), extra: res.skipped.length ? T('skipped', { count: P('n_items', res.skipped.length), why: res.skipped[0].why }) : '' }) + mv.text;
       const acts = [];
-      if (res.done.length) acts.push({ text: T('undo'), fn: this._undoLast() });
+      if (res.done.length) acts.push({ text: T('undo'), fn: this._undoLast() }, ...mv.acts);
       if (here) { this._pageToBoard(); await this._open(label, true); } else await this._open(label);
       this._toast(msg, acts);
     },

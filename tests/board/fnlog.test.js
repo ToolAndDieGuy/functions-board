@@ -7,6 +7,27 @@ const { check, done } = suite('board-fnlog');
 const K = 'automation.fb_dawn', LIGHT = 'light.bed_light', H = 3600;
 const cfg = (at) => ({ alias: 'Dawn light', description: '', mode: 'single', triggers: [{ trigger: 'time', at }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT } }] });
 
+// 0.39.0b5 A piece two functions have is each one's to rewrite by a version. The switch says which pieces it rewrote that
+// another function has too, and the edit found in that other function says by what (tests/backend/test_switching.py,
+// test_fnlog.py: what is kept; here, its words)
+test('0.39.0 History says when a version rewrote a piece another function has too, and in that function by what', async ({ browser, fake }) => {
+  const { page } = await imported(browser), lid = await openFn(page, /garage/i), now = Date.now() / 1000;
+  fake.fnlog = { [lid]: [
+    { id: 'm1', at: now - 3 * H, kind: 'version_made_active', version: 'Winter', by: 'Home Assistant', code: 'shared', why: 'Close garage; Morning', items: ['script.close_garage'] },
+    { id: 'm2', at: now - 2.5 * H, kind: 'version_made_active', version: 'Summer', by: 'Pat' },
+    { id: 'e1', at: now - 2 * H, kind: 'edited', items: ['script.close_garage'], code: 'by_switch', why: 'Morning', version: 'Weekend' },
+    { id: 'e2', at: now - 1 * H, kind: 'edited', items: ['script.close_garage'], code: 'by_switch', why: 'Morning' },
+  ] };
+  await el(page, (b) => { b._early = null; return b._openDebug(); });
+  const rows = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.dtl .dbrow.k-edit')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+  await until(async () => ((await rows()).length === 4 ? true : null), 10000).catch(() => null);
+  const all = await rows(), has = (re) => all.find((t) => re.test(t)) || '';
+  check('0.39.0b5 a switch that rewrote a piece another function has too says which piece and whose it is as well, whoever asked', /Version made active: Winter.*Home Assistant.*It rewrote Close garage, which Morning has too/.test(has(/Winter/)) && !/rewrote/.test(has(/Summer/)), all);
+  check('0.39.0b5 an edit made by another function\'s version says which function and which version', /Edited: Close garage.*By Morning: its version "Weekend" was made active, and both functions have this/.test(has(/Weekend/)), all);
+  check('0.39.0b5 ... and with no version\'s name known, still whose', all.some((t) => /By Morning: a version of it was made active, and both functions have this/.test(t)), all);
+  done();
+});
+
 test('0.39.0 History has the edits and the checks among the runs, says what an edit changed and what followed, and puts it back', async ({ browser, fake }) => {
   const { page } = await imported(browser), lid = await openFn(page, /garage/i), now = Date.now() / 1000, iso = (t) => new Date(t * 1000).toISOString();
   await addPiece(page, fake, K, cfg('05:00:00'), [lid]);

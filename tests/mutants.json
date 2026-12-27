@@ -824,8 +824,8 @@
  {
   "name": "import manager: a merge ticks every piece again",
   "file": "custom_components/functions_board/frontend/ui/manager.js",
-  "find": "        c.keep = new Set([...c.keep].filter((id) => !g.drop.has(id)));\n",
-  "replace": "",
+  "find": "        c.keep = new Set([...c.keep].filter((id) => !g.drop.has(id) && !theirs(id)));\n",
+  "replace": "        c.keep = new Set([...c.keep].filter((id) => !theirs(id)));\n",
   "suite": "board-import",
   "only": "0.11.0",
   "expect": "a piece unticked stays unticked"
@@ -3681,8 +3681,8 @@
  {
   "name": "replace: labels not recorded, so Undo leaves them (0.22.0)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "entry.recAdd = await this._label(lb.newKey, lb.label, true, false, rec);",
-  "replace": "entry.recAdd = await this._label(lb.newKey, lb.label, true, false, this._rec());",
+  "find": "entry.recAdd = await this._label(lb.newKey, lb.label, true, false, rec, { keep: true });",
+  "replace": "entry.recAdd = await this._label(lb.newKey, lb.label, true, false, this._rec(), { keep: true });",
   "suite": "board-replace",
   "only": "0.20.0 Replace entity",
   "expect": "Undo"
@@ -3815,8 +3815,8 @@
  {
   "name": "import: a row's pieces not added to the open function (0.22.1)",
   "file": "custom_components/functions_board/frontend/ui/manager.js",
-  "find": "        r = await this._labelMany(ids, to, g.cats);",
-  "replace": "        r = await this._labelMany([], to, g.cats);",
+  "find": "        r = await this._labelMany(ids, to, g.cats, { keep: g.both });",
+  "replace": "        r = await this._labelMany([], to, g.cats, { keep: g.both });",
   "suite": "board-import",
   "only": "0.22.1 Import",
   "expect": "0.22.1 its pieces have the open function's label"
@@ -22224,7 +22224,7 @@
  {
   "name": "sort: Import counts a function with nothing to add",
   "file": "custom_components/functions_board/frontend/ui/manager.js",
-  "find": "n = [...g.sel].filter((i) => { const c = (g.cands || [])[i]; return c && !(c.fn && !c.missing.length); }).length;",
+  "find": "n = [...g.sel].filter((i) => { const c = (g.cands || [])[i]; return c && !(c.fn && !this._mgrTodo(c).length); }).length;",
   "replace": "n = all;",
   "suite": "board-import",
   "expect": "0.39.0b4 a function ticked with a group: Import counts only",
@@ -22400,5 +22400,162 @@
   "suite": "board-panel",
   "expect": "0.39.0b4 Go there opens that function with the piece picked",
   "only": "says which function it belongs to"
+ },
+ {
+  "name": "one home: a piece added stays in the function it was in",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "      const from = add && !opt.keep ? this._ownFns(id, label) : [];",
+  "replace": "      const from = [];",
+  "suite": "board-import",
+  "expect": "0.39.0b5 added: it is in the function it was added to and no longer in the other",
+  "only": "One home for a piece"
+ },
+ {
+  "name": "one home: the choice to keep in both is ignored",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "      const from = add && !opt.keep ? this._ownFns(id, label) : [];",
+  "replace": "      const from = add ? this._ownFns(id, label) : [];",
+  "suite": "board-import",
+  "expect": "0.39.0b5 ... and it is in both, with nothing said of a move",
+  "only": "One home for a piece"
+ },
+ {
+  "name": "one home: the message doesn't say it moved",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "      const mv = this._movedNote(res.moved, label);",
+  "replace": "      const mv = this._movedNote([], label);",
+  "suite": "board-import",
+  "expect": "0.39.0b5 added: it is in the function it was added to and no longer in the other",
+  "only": "One home for a piece"
+ },
+ {
+  "name": "one home: Keep in both gives nothing back",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "await rec.relabel(h[0], h[1], m.from, []); }",
+  "replace": "await rec.relabel(h[0], h[1], [], []); }",
+  "suite": "board-import",
+  "expect": "0.39.0b5 Keep in both: it is in both, as a step of its own",
+  "only": "One home for a piece"
+ },
+ {
+  "name": "one home: Pick items doesn't say what will move",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "reason: n ? (theirs ? (g.both ? P('pick_both_n', theirs) : P('pick_move_n', theirs)) : '') : T('mgr_why_pick') });",
+  "replace": "reason: n ? '' : T('mgr_why_pick') });",
+  "suite": "board-import",
+  "expect": "0.39.0b5 Pick items says which function a piece is in",
+  "only": "One home for a piece"
+ },
+ {
+  "name": "one home: the tick for keeping in both isn't passed to Pick items' add",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "          res = await this._labelMany(ids, label, true, { keep: g.both });",
+  "replace": "          res = await this._labelMany(ids, label, true);",
+  "suite": "board-import",
+  "expect": "0.39.0b5 ... and it is in both, with nothing said of a move",
+  "only": "One home for a piece"
+ },
+ {
+  "name": "one home: a related box added from the board says nothing of the move",
+  "file": "custom_components/functions_board/frontend/ui/items.js",
+  "find": "const mv = this._movedNote([{ id: n.key, from: (r && r.from) || [] }], label);",
+  "replace": "const mv = this._movedNote([], label);",
+  "suite": "board-import",
+  "expect": "0.39.0b5 a related automation added from the board leaves the function it was in",
+  "only": "One home for a piece"
+ },
+ {
+  "name": "one home: a detected group takes another function's piece unasked",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "const theirs = (id) => !g.both && !g.take.has(id) && this._ownFns(id, c.fn).length > 0;",
+  "replace": "const theirs = () => false;",
+  "suite": "board-import",
+  "expect": "0.39.0b5 a new group with a piece of another function in it",
+  "only": "One home for a piece"
+ },
+ {
+  "name": "one home: a piece's row in a group doesn't say what a tick does",
+  "file": "custom_components/functions_board/frontend/ui/groups.js",
+  "find": "${c.both ? T('also_in_keep', { other: esc(other.join(', ')) }) : T('in_fn_move', { other: esc(other.join(', ')) })}",
+  "replace": "${T('also_in_keep', { other: esc(other.join(', ')) })}",
+  "suite": "board-import",
+  "expect": "0.39.0b5 ... its row says whose it is and what a tick does",
+  "only": "One home for a piece"
+ },
+ {
+  "name": "one home: keeping in both chosen, another function's piece is still unticked",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "const theirs = (id) => !g.both && !g.take.has(id) && this._ownFns(id, c.fn).length > 0;",
+  "replace": "const theirs = (id) => !g.take.has(id) && this._ownFns(id, c.fn).length > 0;",
+  "suite": "board-import",
+  "expect": "0.39.0b5 with keeping in both chosen, it is ticked like the rest",
+  "only": "One home for a piece"
+ },
+ {
+  "name": "log: a switch that rewrote a shared piece doesn't say so",
+  "file": "custom_components/functions_board/frontend/ui/fnlog.js",
+  "find": "sh ? T('fl_shared', { what: sh[0], fns: sh[1] || '' }) : ''",
+  "replace": "''",
+  "suite": "board-fnlog",
+  "expect": "0.39.0b5 a switch that rewrote a piece another function has too says which piece",
+  "only": "rewrote a piece another function has"
+ },
+ {
+  "name": "log: an edit by another function's version reads as any edit",
+  "file": "custom_components/functions_board/frontend/ui/fnlog.js",
+  "find": "r.code === 'by_switch' ? (v ? T('fl_by_switch', { fn: r.why || '', v }) : T('fl_by_switch_0', { fn: r.why || '' })) : ''",
+  "replace": "''",
+  "suite": "board-fnlog",
+  "expect": "0.39.0b5 an edit made by another function's version says which function",
+  "only": "rewrote a piece another function has"
+ },
+ {
+  "name": "log: an edit by another function's version always names a version",
+  "file": "custom_components/functions_board/frontend/ui/fnlog.js",
+  "find": "(v ? T('fl_by_switch', { fn: r.why || '', v }) : T('fl_by_switch_0', { fn: r.why || '' }))",
+  "replace": "T('fl_by_switch', { fn: r.why || '', v })",
+  "suite": "board-fnlog",
+  "expect": "0.39.0b5 ... and with no version's name known, still whose",
+  "only": "rewrote a piece another function has"
+ },
+ {
+  "name": "switch: a shared piece it rewrote isn't in its result",
+  "file": "custom_components/functions_board/version_apply.py",
+  "find": "        wrote = done_k - {r[\"vk\"] for r in [*rows, *mine] if r.get(\"state\") != \"done\"}\n",
+  "replace": "        wrote = set()\n",
+  "suite": "backend",
+  "expect": "test_a_switch_that_rewrites_what_another_function_has_too_says_so"
+ },
+ {
+  "name": "switch: the other function isn't told why it changed",
+  "file": "custom_components/functions_board/version_apply.py",
+  "find": "            changes.because(self.hass, other, function=self.reader.name_of_label(label),",
+  "replace": "            changes.cause_of(self.hass, other) or (lambda **k: None)(function=self.reader.name_of_label(label),",
+  "suite": "backend",
+  "expect": "test_a_switch_that_rewrites_what_another_function_has_too_says_so"
+ },
+ {
+  "name": "changes: a cause is kept for good",
+  "file": "custom_components/functions_board/changes.py",
+  "find": "    return c if c and time.monotonic() - c[\"at\"] < CAUSE_FOR else None",
+  "replace": "    return c if c else None",
+  "suite": "backend",
+  "expect": "test_a_switch_that_rewrites_what_another_function_has_too_says_so|test_an_edit_made_by_another_functions_switch_says_by_what"
+ },
+ {
+  "name": "log: an edit caused by another function's switch has no cause in its row",
+  "file": "custom_components/functions_board/fnlog.py",
+  "find": "code=changes.BY_SWITCH if cause else None, why=cause[\"function\"] if cause else None, version=cause[\"version\"] if cause else None)",
+  "replace": "code=None, why=None, version=None)",
+  "suite": "backend",
+  "expect": "test_an_edit_made_by_another_functions_switch_says_by_what"
+ },
+ {
+  "name": "log: a switch's row doesn't keep what else it rewrote",
+  "file": "custom_components/functions_board/fnlog.py",
+  "find": "        also = d.get(\"also_changed\") if d[\"kind\"] == changes.MADE_ACTIVE else None\n",
+  "replace": "        also = None\n",
+  "suite": "backend",
+  "expect": "test_a_switch_that_rewrote_a_shared_piece_has_it_in_its_row"
  }
 ]

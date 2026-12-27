@@ -43,11 +43,11 @@ export const groupsPart = {
     _memRow(i, c, id) {
       const st = this._hass.states[id], e = this._entMap.get(id), can = this._canLabel(id);
       const name = (st && st.attributes.friendly_name) || (e && (e.name || e.original_name)) || id;
-      const other = ((e && e.labels) || []).filter((l) => this._data.functions.includes(l)).map((l) => this._fnName(l));
+      const other = ((e && e.labels) || []).filter((l) => this._data.functions.includes(l) && l !== c.fn).map((l) => this._fnName(l));
       const inFn = c.fn && can && !c.missing.includes(id);
       return `<label class="mrow ${can ? '' : 'nolab'}"><input type="checkbox" data-cmem="${i}" data-id="${esc(id)}" ${can && c.keep.has(id) ? 'checked' : ''} ${inFn || !can ? 'disabled' : ''}>`
         + `<span class="tag">${esc(this._tagOf(id))}</span><span class="mn"><b>${esc(name)}</b>`
-        + `<small>${esc(id)}${can ? '' : T('can_t_be_added_no')}${other.length ? ` ${T('already_in', { other: esc(other.join(', ')) })}` : ''}</small></span></label>`;
+        + `<small>${esc(id)}${can ? '' : T('can_t_be_added_no')}${other.length && !inFn ? ` ${c.both ? T('also_in_keep', { other: esc(other.join(', ')) }) : T('in_fn_move', { other: esc(other.join(', ')) })}` : other.length ? ` ${T('already_in', { other: esc(other.join(', ')) })}` : ''}</small></span></label>`;
     },
     // only items in the entity or device registry can carry a label (a YAML automation without id: can't)
     _canLabel(id) { return id.startsWith('device:') || this._entMap.has(id); },
@@ -240,9 +240,10 @@ export const groupsPart = {
     // category elsewhere since stops it), and Redo makes them again (the pieces follow the label's and categories' new
     // ids). The board's own data (the function on the list, its layout) goes with the step. Before, Undo and Redo were
     // written here: failures quieted, the label counted, Redo running the whole import again
-    async _importGroup(name, icon, color, ids, withCats, catName) {
+    // (0.39.0b5) opt.keep: a piece that is in another function stays there too; else it moves (r.moved)
+    async _importGroup(name, icon, color, ids, withCats, catName, opt = {}) {
       const rec = this._rec(), had = this._labels.find((l) => String(l.name).toLowerCase() === name.toLowerCase());
-      const done = [], skipped = [];
+      const done = [], skipped = [], moved = [];
       let lid = had ? had.label_id : null, cats = null, wasOn = false, layout = null;
       // the board's own data under the label's id as it is now (made again by Redo: another)
       const put = () => {
@@ -274,7 +275,7 @@ export const groupsPart = {
         }
         put();
         for (const id of ids) {
-          try { await this._label(id, lid, true, withCats, rec); done.push(id); }
+          try { const r = await this._label(id, lid, true, withCats, rec, opt); done.push(id); if (r && r.from && r.from.length) moved.push({ id, from: r.from }); }
           catch (e) { if (e && e.code === 'no_snapshot') throw e; skipped.push({ id, why: this._noLabelWhy(id, e) }); }
         }
       } finally {
@@ -288,7 +289,7 @@ export const groupsPart = {
           });
         }
       }
-      return { label: lid, done, skipped };
+      return { label: lid, done, skipped, moved };
     },
     _noLabelWhy(id, e) {
       if (!this._canLabel(id)) return T('no_unique_id_add_id');

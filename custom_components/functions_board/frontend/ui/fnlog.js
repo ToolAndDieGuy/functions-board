@@ -53,8 +53,10 @@ export const fnlogPart = {
       }
       const v = r.version || '';
       switch (r.kind) {
-        case 'edited': return { main: list ? T('fl_edited', { what: list }) : T('fl_edited_some'), sub: r.code === 'away' ? T('fl_away') : '' };
-        case 'version_made_active': return { main: T('fl_made', { v }), sub: [by, list].filter(Boolean).join(' · ') };
+        // (0.39.0b5) an edit made by a version of another function made active says by which; a switch that rewrote
+        // a piece another function has too says which pieces, and whose they are as well
+        case 'edited': return { main: list ? T('fl_edited', { what: list }) : T('fl_edited_some'), sub: r.code === 'away' ? T('fl_away') : r.code === 'by_switch' ? (v ? T('fl_by_switch', { fn: r.why || '', v }) : T('fl_by_switch_0', { fn: r.why || '' })) : '' };
+        case 'version_made_active': { const sh = r.code === 'shared' ? String(r.why || '').split('; ') : null; return { main: T('fl_made', { v }), sub: [by, list, sh ? T('fl_shared', { what: sh[0], fns: sh[1] || '' }) : ''].filter(Boolean).join(' · ') }; }
         case 'version_saved': return { main: T('fl_saved', { v }), sub: by };
         case 'version_deleted': return { main: T('fl_deleted', { v }), sub: by };
         case 'paused': return { main: T('fl_paused'), sub: [by, r.why].filter(Boolean).join(' · ') };

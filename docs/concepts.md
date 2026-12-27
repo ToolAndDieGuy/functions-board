@@ -26,8 +26,12 @@ every piece stays in its usual place under Settings, keeps its other labels, and
 Because a function is just a label, you can also see a function anywhere Home Assistant filters by label, and a
 label you already use can become a function (see [Import](import.md#labels)).
 
-A piece can be in more than one function. A shared notification script, say, can be in every function that calls
-it.
+A piece has one home unless you say otherwise. Added to a function, a piece that was in another one **moves**: the
+message says where from, with **Keep in both** beside Undo. A piece can be in more than one function, and nothing
+complains about that, but then each of them pauses it, keeps versions of it and may delete it, so the board never
+makes it so by accident. A script every function calls doesn't have to be in all of them: it lives in one, and
+shows on the others' boards as an outside item that says whose it is (see [In the function, outside it, and
+related](#in-the-function-outside-it-and-related)).
 
 ## Boxes
 

@@ -60,7 +60,7 @@ class Planning:
         function, something outside this one uses it, or what uses it couldn't all be read. None: it may go."""
         others = [lab for lab in (by_id.get(key) or {}).get("labels") or [] if lab != label and lab in self.reader.functions_kept()]
         if others:
-            return {"code": "also_in", "fns": [self._fn_name(lab) for lab in others]}
+            return {"code": "also_in", "fns": [self._fn_name(lab) for lab in others], "labels": others}
         users = uses.of(key, skip=mine)
         if users:
             flows = {"nr:" + str(g.get("id") or g.get("name") or ""): str(g.get("name") or g.get("id") or "") for g in (self.reader.nodered() or {}).get("groups") or []}

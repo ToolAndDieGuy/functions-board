@@ -124,6 +124,12 @@ any of its entities. **Select all shown** then ticks exactly what the filters le
 everything again with your ticks kept. This is how to make a function by context where the wiring has no group to
 offer.
 
+A row says which function a piece is in already. **Adding moves it** from there, and the foot says how many will move
+before you press Add. Tick **Keep a piece in the function it is in, too** to add it and leave it in the other as
+well. The same tick, under Detected functions, decides what an import does with a detected group's pieces that
+another function has: unticked, they are listed without a tick ("in Garage: tick it to move it here") and left where
+they are.
+
 ## Into the function that's open
 
 With a function open, each detected group has a button to **add these pieces to the function that's open** instead of

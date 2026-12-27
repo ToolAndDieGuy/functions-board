@@ -280,3 +280,15 @@ them.
   rows (`area`, `dcs`, `ints`; a device has its entities' classes and platforms). **Whose a piece is**: `_homeOf(key,
   but)` (`ui/functions.js`: its own label or its device's, other than this function) for outside and related boxes
   (tooltip, `aria-label`, the list's `.olhome` tag, the panel's "Belongs to" with `fn-goto` carrying `key`).
+- **One home for a piece unless chosen** (0.39.0b5, the soft rule; the maintainer's). `_label(id, label, add, withCat,
+  rec, opt)` (`ui/functions.js`): added, a piece loses the labels of the other functions it has itself (`_ownFns`; a
+  label on its device isn't its own to lose) unless `opt.keep`; it answers `from`. `_labelMany` and `_importGroup`
+  answer `moved`, and a message about an add takes `_movedNote(moved, label)`: its sentence and the **Keep in both**
+  action (`_keepBoth`: the labels given back, a step of its own). Replace passes `keep` (the new thing takes the old
+  one's place). The Sort page's tick is `g.both`; a row's piece that is another function's is out of `c.keep` until
+  ticked (`g.take`) or `g.both`, and what a function's row has to add is `_mgrTodo(c)`: its missing pieces that are
+  ticked. Nothing flags a piece in two functions. **A shared piece rewritten by a switch** (`version_apply.py`): the
+  result's `shared` (written, and `also_in` another function; `writeShared`'s why has the labels since b5), said with
+  `version_made_active` (`also_changed`, `also_in`; the log row's `code: shared`, `why: "pieces; functions"`), and
+  `changes.because(hass, other, …)` notes the cause for two minutes (`CAUSE_FOR`), which the entities' model puts on
+  the other's `edited` event and the log on its row (`code: by_switch`, `why`: the function, `version`).

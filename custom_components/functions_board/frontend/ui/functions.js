@@ -34,6 +34,12 @@ export const functionsPart = {
       return [...new Set([...((e && e.labels) || []), ...((d && d.labels) || [])])].filter((l) => fset.has(l) && l !== but);
     },
     _homeSay(key, but) { return this._homeOf(key, but).map((l) => this._fnName(l)).join(', '); },
+    // ... and the ones whose label it has itself (a label on its device isn't its own to lose)
+    _ownFns(key, but) {
+      const fset = new Set(this._data.functions), k = String(key || '');
+      const h = k.startsWith('device:') ? this._devMap.get(k.slice(7)) : this._entMap.get(k);
+      return ((h && h.labels) || []).filter((l) => fset.has(l) && l !== but);
+    },
     // something was created in the editor drawer: give it the function's label and keep an eye on it
     // something just made in the editor drawer, labelled and watched for a while (its id may change)
     _isWatched(id) { return this._watch.has(id); },
@@ -70,12 +76,18 @@ export const functionsPart = {
     // in the same change set, followed when Redo makes it again). Returns { id, label, add, had, cat: [scope,
     // category_id] when it filed it }. Before, the write went to the gateway and each caller wrote its own Undo
     // (_labelStep, _unlabel)
-    async _label(id, label, add, withCat, rec) {
-      const plus = add ? [label] : [], minus = add ? [] : [label];
+    // (0.39.0b5, one home for a piece unless chosen otherwise) Added to a function, a piece leaves the function it was
+    // in: `from`, the functions whose label it had itself and lost. opt.keep: it stays in those too (the person's choice:
+    // "Keep in both", or the Sort page's tick). A piece in two functions is allowed and nothing complains of one; it is
+    // only never made so by accident, because two functions that each pause, version and delete a piece get in each
+    // other's way.
+    async _label(id, label, add, withCat, rec, opt = {}) {
+      const from = add && !opt.keep ? this._ownFns(id, label) : [];
+      const plus = add ? [label] : [], minus = add ? from : [label];
       if (typeof id === 'string' && id.startsWith('device:')) {
         const r = await rec.relabel('device', id.slice(7), plus, minus);
         if (r && r.id) this._devMap.set(r.id, r);  // a second quick change starts from this one, not the cached list
-        return { id, label, add, had: r === null ? add : !add };
+        return { id, label, add, had: r === null ? add : !add, from };
       }
       const r = await rec.relabel('entity', id, plus, minus);
       const e = r && (r.entity_entry || r);
@@ -88,7 +100,7 @@ export const functionsPart = {
         const scope = eid && (this._scopeOf(eid) || (reg && HELPER_PLATFORMS.has(reg.platform) ? 'helpers' : null));
         if (scope && cats[scope] && (await rec.refile(id, scope, cats[scope]))) cat = [scope, cats[scope]];
       }
-      return { id, label, add, had: r === null ? add : !add, cat };
+      return { id, label, add, had: r === null ? add : !add, cat, from };
     },
 
     /* ---------- drawer: native editors, traces, runs ---------- */
@@ -460,16 +472,36 @@ export const functionsPart = {
       this._save();
     },
     // label several items, carrying on past ones that can't take a label; one undo step for all of them
-    async _labelMany(ids, label, withCat) {
-      const done = [], skipped = [], rec = this._rec();
+    // (0.39.0b5) moved: [{ id, from }] the ones that left another function for this one
+    async _labelMany(ids, label, withCat, opt = {}) {
+      const done = [], skipped = [], moved = [], rec = this._rec();
       try {
         for (const id of ids) {
-          try { await this._label(id, label, true, withCat, rec); done.push(id); }
+          try { const r = await this._label(id, label, true, withCat, rec, opt); done.push(id); if (r && r.from && r.from.length) moved.push({ id, from: r.from }); }
           // (0.22.2) no snapshot: every other label would be refused too
           catch (e) { if (e && e.code === 'no_snapshot') throw e; skipped.push({ id, why: this._noLabelWhy(id, e) }); }
         }
       } finally { this._keep(rec, { label, text: T('add_to', { count: P('n_items', done.length), fnName: this._fnName(label) }) }); }
-      return { done, skipped };
+      return { done, skipped, moved };
+    },
+    // (0.39.0b5) what a message about an add says of the pieces that moved, and the way to have them in both:
+    // → { text: ' Moved from Garage.', acts: [{ text: 'Keep in both', fn }] } ('' and none when nothing moved)
+    _movedNote(moved, label) {
+      const list = (moved || []).filter((m) => m && m.from && m.from.length);
+      if (!list.length) return { text: '', acts: [] };
+      const fns = [...new Set(list.flatMap((m) => m.from))].map((l) => this._fnName(l));
+      return { text: ' ' + (list.length === 1 ? T('moved_from', { fns: fns.join(', ') }) : P('moved_from_n', list.length, { fns: fns.join(', ') })), acts: [{ text: T('keep_in_both'), fn: () => this._keepBoth(list, label) }] };
+    },
+    // "Keep in both": the labels they lost, given back, as a step of its own
+    async _keepBoth(moved, label) {
+      const rec = this._rec();
+      let err = '';
+      try { for (const m of moved) { const h = m.id.startsWith('device:') ? ['device', m.id.slice(7)] : ['entity', m.id]; await rec.relabel(h[0], h[1], m.from, []); } } catch (e) { err = errText(e); }
+      const fns = [...new Set(moved.flatMap((m) => m.from))].map((l) => this._fnName(l)).join(', ');
+      const kept = this._keep(rec, { label, text: P('keep_both_step', moved.length, { fns }) });
+      await this._ha.quiet(this._loadRegistries(), 'the registries after a label; the registry event it set off reads them again', null);
+      this._renderList();
+      this._toast(err ? T('keep_both_err', { e: err }) : P('keep_both_said', moved.length, { fns }), kept ? [{ text: T('undo'), fn: this._undoLast() }] : []);
     },
 
 };

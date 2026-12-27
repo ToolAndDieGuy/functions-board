@@ -951,3 +951,60 @@ async def test_a_helper_set_up_through_a_form_is_deleted_with_a_copy_of_its_sett
     with pytest.raises(Refused) as err:
         await home.switch.restore_kept(out["kept"])
     assert err.value.code == "manual"
+
+
+async def test_a_switch_that_rewrites_what_another_function_has_too_says_so(hass: HomeAssistant, tmp_path: Path) -> None:
+    """(0.39.0b5) A piece in two functions is each one's to rewrite by a version. A person is warned in the dialog; a
+    switch Home Assistant makes has nobody to warn. Either way the switch says which pieces it rewrote that another
+    function has too, and that function is told why it will be found edited."""
+    from homeassistant.helpers.dispatcher import async_dispatcher_connect
+
+    from custom_components.functions_board import changes
+
+    home = await make_home(hass, tmp_path)
+    lr.async_get(hass).async_create("Garden")
+    home.board.data = {**home.board.data, "functions": [home.label, "garden"]}
+    home.reg.async_update_entity("automation.porch_on", labels={home.label, "garden"})
+    v = await home.switch.save(home.label, "First")
+    await edit_auto(home, "a1", mode="restart")
+    await edit_auto(home, "a2", mode="restart")
+    heard: list[dict] = []
+    async_dispatcher_connect(hass, changes.SIGNAL_CHANGE, heard.append)
+    plan = await home.switch.plan(home.label, v["id"])
+    assert [x["why"] for x in plan["writeShared"]] == [{"code": "also_in", "fns": ["Garden"], "labels": ["garden"]}]
+    # made by Home Assistant itself: nobody reviewed it
+    res = await home.switch.apply(home.label, v["id"], attended=False, by="automation")
+    await hass.async_block_till_done()
+    assert res["ok"], res["rows"]
+    name = hass.states.get("automation.porch_on").attributes["friendly_name"]
+    assert res["shared"] == [{"name": name, "fns": ["Garden"]}]
+    made = next(d for d in heard if d["kind"] == changes.MADE_ACTIVE)
+    # the piece both have, and whose it is too; the one only this function has isn't named
+    assert made["also_changed"] == [name] and made["also_in"] == ["Garden"]
+    # the other function knows why it changed, for a while; this one has no cause of its own
+    cause = changes.cause_of(hass, "garden")
+    assert cause is not None and cause["function"] == home.reader.name_of_label(home.label) and cause["version"] == "First" and cause["pieces"] == [name]
+    assert changes.cause_of(hass, home.label) is None
+    hass.data[changes.CAUSES]["garden"]["at"] -= changes.CAUSE_FOR + 1
+    assert changes.cause_of(hass, "garden") is None
+
+
+async def test_a_switch_that_rewrites_only_its_own_says_nothing_of_others(hass: HomeAssistant, tmp_path: Path) -> None:
+    """... and a piece another function has that the switch didn't have to write isn't said either."""
+    from homeassistant.helpers.dispatcher import async_dispatcher_connect
+
+    from custom_components.functions_board import changes
+
+    home = await make_home(hass, tmp_path)
+    lr.async_get(hass).async_create("Garden")
+    home.board.data = {**home.board.data, "functions": [home.label, "garden"]}
+    home.reg.async_update_entity("automation.porch_on", labels={home.label, "garden"})
+    v = await home.switch.save(home.label, "First")
+    await edit_auto(home, "a2", mode="restart")
+    heard: list[dict] = []
+    async_dispatcher_connect(hass, changes.SIGNAL_CHANGE, heard.append)
+    res = await home.switch.apply(home.label, v["id"], attended=False, by="automation")
+    await hass.async_block_till_done()
+    assert res["ok"] and res["shared"] == []
+    made = next(d for d in heard if d["kind"] == changes.MADE_ACTIVE)
+    assert "also_changed" not in made and "also_in" not in made and changes.cause_of(hass, "garden") is None

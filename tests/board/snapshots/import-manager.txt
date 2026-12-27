@@ -212,6 +212,8 @@ div.board.firstrun.m-panel.onpage
                     ha-icon icon="mdi:chevron-down"
             label.chk.mcats | File imported pieces under a category named after their function (pieces that already have one keep it)
               input checked data-mcats type="checkbox" ·value="on" ·checked=true
+            label.chk.mboth title="A piece that is in another function moves to the one it is added to. Ticked, it is added and stays in the other as well: then both functions pause it, keep versions of it and can delete it." | Keep a piece in the function it is in, too
+              input data-mboth type="checkbox" ·value="on" ·checked=false
           footer.dft
             div.dftl
               button.fbb.fbb-text data-act="mgr-selall" type="button"

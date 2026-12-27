@@ -251,6 +251,70 @@ test('0.39.0 Pick items: filters by area, device class and integration', async (
   done();
 });
 
+// 0.39.0b5 The soft rule: a piece added to a function leaves the one it was in, unless the person says to keep it in both.
+// Nothing complains of a piece in two functions; it is only never made so by accident.
+test('0.39.0 One home for a piece unless chosen: adding moves it, Keep in both is a choice, and what is another function\'s isn\'t taken unasked', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i);
+  const morning = await el(page, (b) => b._data.functions.find((l) => /morning/i.test(b._fnName(l)))), SCRIPT = 'script.close_garage';
+  const labels = async (id) => (await el(page, (b, k) => ((b._entMap.get(k) || {}).labels || []).filter((l) => b._data.functions.includes(l)).map((l) => b._fnName(l)).sort().join('+'), id));
+  const said = () => el(page, (b) => { const t = b.shadowRoot.querySelector('.toast'); return t ? { text: t.textContent.replace(/\s+/g, ' ').trim(), acts: [...t.querySelectorAll('button')].map((x) => x.textContent.trim()) } : null; });
+  const settle = async () => { await fake.idle(300); await el(page, (b) => b._loadRegistries()); };
+  const pick = async () => { await el(page, (b, m) => b._openManager('pick', m), morning); await until(() => el(page, (b) => b._$.page.querySelectorAll('.picks label.pick').length > 5 || null), 10000); await fbq(page, '.page .search').fill('close garage'); await fbq(page, `.picks input[data-pick="${SCRIPT}"]`).check(); };
+  const foot = () => el(page, (b) => (b._$.page.querySelector('.mgr .dft') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim());
+  // ---- Pick items: a piece of Garage added to Morning
+  await pick();
+  const rowSays = await el(page, (b, k) => b._$.page.querySelector(`.picks input[data-pick="${k}"]`).closest('label').textContent.replace(/\s+/g, ' ').trim(), SCRIPT);
+  check('0.39.0b5 Pick items says which function a piece is in, and before adding that it will move', /in Garage/.test(rowSays) && /1 is in another function: it moves here\./.test(await foot()) && !(await el(page, (b) => b._$.page.querySelector('[data-mboth]').checked)), { rowSays, foot: await foot() });
+  await fbq(page, '.page [data-act="mgr-pick-add"]').click();
+  await until(async () => ((await labels(SCRIPT)) === 'Morning' ? true : null), 10000).catch(() => null);
+  const t1 = await said();
+  check('0.39.0b5 added: it is in the function it was added to and no longer in the other, said with where from', (await labels(SCRIPT)) === 'Morning' && !!t1 && /It moved here from Garage\./.test(t1.text) && t1.acts.includes('Undo') && t1.acts.includes('Keep in both'), { l: await labels(SCRIPT), t1 });
+  await el(page, (b) => { const a = b._toastActs.find((x) => x.text === 'Keep in both'); return a && a.fn(); });
+  await until(async () => ((await labels(SCRIPT)) === 'Garage+Morning' ? true : null), 10000).catch(() => null);
+  check('0.39.0b5 Keep in both: it is in both, as a step of its own', (await labels(SCRIPT)) === 'Garage+Morning' && /It is in Garage too\./.test(((await said()) || {}).text || ''), { l: await labels(SCRIPT), t: await said() });
+  await el(page, (b) => b._undo()); await settle();
+  const u1 = await labels(SCRIPT);
+  await el(page, (b) => b._undo()); await settle();
+  check('0.39.0b5 Undo takes back the keeping, and Undo again the move: it is where it was', u1 === 'Morning' && (await labels(SCRIPT)) === 'Garage', { u1, now: await labels(SCRIPT) });
+  // ---- the deliberate choice, made before: ticked, it is added and stays
+  await pick();
+  await fbq(page, '.page [data-mboth]').check();
+  check('0.39.0b5 with "Keep a piece in the function it is in, too" ticked, the foot says it stays', /1 is in another function: it stays there too\./.test(await foot()), await foot());
+  await fbq(page, '.page [data-act="mgr-pick-add"]').click();
+  await until(async () => ((await labels(SCRIPT)) === 'Garage+Morning' ? true : null), 10000).catch(() => null);
+  check('0.39.0b5 ... and it is in both, with nothing said of a move', (await labels(SCRIPT)) === 'Garage+Morning' && !/moved/.test(((await said()) || {}).text || ''), { l: await labels(SCRIPT), t: await said() });
+  await el(page, (b) => b._undo()); await settle();
+  // ---- a related automation added from the board moves too
+  const BED = 'automation.fb_bedtime';
+  await addPiece(page, fake, BED, { alias: 'Bedtime', description: '', mode: 'single', triggers: [{ trigger: 'time', at: '22:30:00' }], conditions: [], actions: [{ action: 'script.close_garage' }] }, [morning]);
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k) && b._model.nodes.get(k).kind === 'suggest') || null, BED), 8000);
+  await el(page, (b, k) => { b._select(k); return b._nodeAction('add', null); }, BED).catch(() => null);
+  await until(async () => ((await labels(BED)) === 'Garage' ? true : null), 10000).catch(() => null);
+  const t2 = await said();
+  check('0.39.0b5 a related automation added from the board leaves the function it was in, said the same way', (await labels(BED)) === 'Garage' && !!t2 && /It moved here from Morning\./.test(t2.text) && t2.acts.includes('Keep in both'), { l: await labels(BED), t2 });
+  // ---- Sort into functions: a detected group doesn't take another function's piece unasked
+  await addPiece(page, fake, 'automation.fb_night_one', { alias: 'Night: lamps off', description: '', mode: 'single', triggers: [{ trigger: 'time', at: '23:00:00' }], conditions: [{ condition: 'state', entity_id: 'input_boolean.fb_night', state: 'on' }], actions: [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] });
+  await addPiece(page, fake, 'automation.fb_night_two', { alias: 'Night: flag on', description: '', mode: 'single', triggers: [{ trigger: 'time', at: '22:00:00' }], conditions: [], actions: [{ action: 'input_boolean.turn_on', target: { entity_id: 'input_boolean.fb_night' } }] }, [morning]);
+  await fake.setState('input_boolean.fb_night', 'off', { friendly_name: 'Night', editable: true });
+  await el(page, (b) => { b._store.changed('cfg:'); b._store.changed('reg'); return b._loadRegistries(); });
+  await el(page, (b) => { b._mgr.cands = null; b._mgr.both = false; return b._openManager('detect'); });
+  await until(() => el(page, (b) => (b._mgr.cands && !b._mgr.scanning && b._$.page.querySelector('.mgr .cand')) || null), 20000);
+  const night = () => el(page, (b) => { const c = b._mgr.cands.find((x) => x.members.includes('automation.fb_night_one')); return c ? { fn: c.fn, key: c.key, members: c.members, keep: [...c.keep], i: b._mgr.cands.indexOf(c) } : null; });
+  const n1 = await night();
+  const note = n1 ? await el(page, (b, k) => (b._$.page.querySelector(`.cand[data-key="${k}"] .crow`) || { textContent: '' }).textContent.replace(/\s+/g, ' '), n1.key) : '';
+  check('0.39.0b5 a new group with a piece of another function in it: that piece is not ticked, and the row says so', !!n1 && !n1.fn && n1.members.includes('automation.fb_night_two') && n1.keep.includes('automation.fb_night_one') && !n1.keep.includes('automation.fb_night_two') && /1 in Morning, not ticked/.test(note), { n1, note });
+  if (!n1) return;
+  await fbq(page, `.page .cand[data-key="${n1.key}"] [data-act="mgr-expand"]`).click();
+  const mem = await el(page, (b, k) => { const x = b._$.page.querySelector(`.cand[data-key="${k}"] input[data-id="automation.fb_night_two"]`); return x ? { on: x.checked, off: x.disabled, says: x.closest('label').textContent.replace(/\s+/g, ' ').trim() } : null; }, n1.key);
+  check('0.39.0b5 ... its row says whose it is and what a tick does', !!mem && !mem.on && !mem.off && /in Morning: tick it to move it here/.test(mem.says), mem);
+  await fbq(page, '.page [data-mboth]').check();
+  const n2 = await night();
+  check('0.39.0b5 with keeping in both chosen, it is ticked like the rest', !!n2 && n2.keep.includes('automation.fb_night_two'), n2);
+  done();
+});
+
 test('0.21.0 Import: tabs, one primary that counts and says why it is off', async ({ browser }) => {
   const { ctx, page } = await session(browser);
   await fbq(page, '.empty.wel [data-act="import"]').click();

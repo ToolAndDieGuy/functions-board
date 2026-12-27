@@ -193,7 +193,9 @@ Before anything is written:
   Assistant's device picker) and its steps are pointed at the new device. Left empty, they keep the old device. Once
   picked, the replacement is remembered for the function and used every time after, from the board or Home Assistant.
 - **What's shared**: if what it writes back is also in another function or used elsewhere, the dialog warns that it
-  changes there too.
+  changes there too. A switch Home Assistant makes has nobody to warn, so it is said afterwards as well, whoever
+  asked: the function's History says "It rewrote Close garage, which Morning has too", and in Morning's History the
+  edit says which function's version made it. Both are in the [Changes](home-assistant.md#changes) event too.
 - **A setting something changes now.** A helper's value is put back only while it is still a setting. If an
   automation, script or flow sets it by now, its value is left, and the dialog says so.
 

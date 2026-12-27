@@ -176,7 +176,10 @@ class FunctionLog:
         # (an edit is told by the look that found it, with what was changed)
         if d["kind"] == changes.EDITED:
             return
-        self._add(d["label"], d["kind"], by=d.get("by"), version=d.get("version"), why=d.get("why"), code=d.get("code"), count=d.get("count"), onoff=d.get("onoff_only"))
+        # (0.39.0b5) a switch that rewrote what another function has too: which pieces, and whose they are as well
+        also = d.get("also_changed") if d["kind"] == changes.MADE_ACTIVE else None
+        self._add(d["label"], d["kind"], by=d.get("by"), version=d.get("version"), why=d.get("why") or ("; ".join([", ".join(also), ", ".join(d.get("also_in") or [])]) if also else None),
+                  code=d.get("code") or ("shared" if also else None), count=d.get("count"), onoff=d.get("onoff_only"))
 
     async def look(self, label: str, items: dict[str, Any], edited: bool) -> None:
         """A function read again (entities.py): its pieces as they are. edited: it isn't what it was, and no switch made it so."""
@@ -198,7 +201,9 @@ class FunctionLog:
         held["last"] = now
         kept = {k: ab if all(len(canon(x)) <= MAX_PIECE for x in ab) else None for k, ab in diff.items()}
         if edited:
-            row = self._add(label, changes.EDITED, items=list(diff))
+            # (0.39.0b5) by a version made active in another function, when that is why: its name and the version's
+            cause = changes.cause_of(self.hass, label)
+            row = self._add(label, changes.EDITED, items=list(diff), code=changes.BY_SWITCH if cause else None, why=cause["function"] if cause else None, version=cause["version"] if cause else None)
         else:
             # what a switch changed is told with the switch
             row = next((r for r in reversed(self.rows.get(label, [])) if r["kind"] in (changes.MADE_ACTIVE, changes.FAILED) and time.time() - r["at"] < SAME_SWITCH), None)

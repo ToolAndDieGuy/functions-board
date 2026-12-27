@@ -222,3 +222,36 @@ async def test_a_piece_deleted_outside_the_board_is_made_again_from_the_log(hass
     while (msg := await ws.receive_json())["type"] == "event":
         pass
     assert not msg["success"] and home.board.kept.list() == []
+
+
+async def test_an_edit_made_by_another_functions_switch_says_by_what(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    """(0.39.0b5) A version made active in one function rewrote a piece this one has too: the edit found here says which
+    function's version it was. Without that, the row read like someone's hand in the editor."""
+    from custom_components.functions_board import changes
+
+    home = await _home(hass, tmp_path)
+    ws, label = await hass_ws_client(hass), home.label
+    await _look(home)
+    changes.because(hass, label, function="Garden", version="Summer", pieces=["Porch on"])
+    await edit_auto(home, "a1", description="by the other")
+    await _look(home)
+    row = (await _ask(ws, "log", label=label))["rows"][-1]
+    assert row["kind"] == "edited" and row["code"] == "by_switch" and row["why"] == "Garden" and row["version"] == "Summer" and row["items"] == ["automation.porch_on"]
+    # an edit long after it is an edit of its own
+    hass.data[changes.CAUSES][label]["at"] -= changes.CAUSE_FOR + 1
+    await edit_auto(home, "a1", description="by a hand")
+    await _look(home)
+    row = (await _ask(ws, "log", label=label))["rows"][-1]
+    assert row["kind"] == "edited" and "code" not in row and "why" not in row
+
+
+async def test_a_switch_that_rewrote_a_shared_piece_has_it_in_its_row(hass: HomeAssistant, tmp_path: Path, hass_ws_client) -> None:
+    from custom_components.functions_board import changes
+
+    home = await _home(hass, tmp_path)
+    ws, label = await hass_ws_client(hass), home.label
+    changes.said(hass, label, changes.MADE_ACTIVE, version="First", by="automation", also_changed=["Porch on"], also_in=["Garden"])
+    changes.said(hass, label, changes.MADE_ACTIVE, version="Second", by="automation")
+    await hass.async_block_till_done()
+    rows = [r for r in (await _ask(ws, "log", label=label))["rows"] if r["kind"] == "version_made_active"]
+    assert rows[0]["code"] == "shared" and rows[0]["why"] == "Porch on; Garden" and "code" not in rows[1] and "why" not in rows[1]
