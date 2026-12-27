@@ -19838,10 +19838,10 @@
  {
   "name": "activity: a function nothing was kept of shows empty bars",
   "file": "custom_components/functions_board/frontend/ui/early.js",
-  "find": "      if (!a || !a.since) return '';\n      const bars =",
-  "replace": "      if (!a) return '';\n      const bars =",
+  "find": "      if (!a || (!a.since && !fill)) return '';",
+  "replace": "      if (!a) return '';",
   "suite": "board-home",
-  "expect": "one nothing was kept of shows no bars at all",
+  "expect": "0.39.0b7 ... a row stays short: its small bars",
   "only": "0.39.0 Home: a function"
  },
  {
@@ -22758,5 +22758,154 @@
   "suite": "board-home",
   "expect": "0.39.0b6 as rows, every function has a line of its own",
   "only": "Home as rows"
+ },
+ {
+  "name": "card figures: nothing counted yet is said as 0",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "const a = got && !got.wait && got.days && c.autos",
+  "replace": "const a = got && !got.wait && c.autos",
+  "suite": "home",
+  "expect": "0.39.0b7 ... what nobody worked out is no figure, never 0"
+ },
+ {
+  "name": "card figures: a check that failed counts as passed",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "Math.max(0, c.checks - c.checkBad)",
+  "replace": "c.checks",
+  "suite": "home",
+  "expect": "0.39.0b7 a card's figures"
+ },
+ {
+  "name": "card figures: the days are counted from the first shown",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": ".filter((day) => day >= first).length;",
+  "replace": ".length;",
+  "suite": "activity",
+  "expect": "0.39.0b7 activity: the days counted start with the first row"
+ },
+ {
+  "name": "card figures: a damaged row starts the counting",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": "if (ROW(r) && (first == null || day < first)) first = day;",
+  "replace": "if (first == null || day < first) first = day;",
+  "suite": "activity",
+  "expect": "0.39.0b7 activity: a damaged row counts for no day"
+ },
+ {
+  "name": "card figures: a row has them too",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "const got = view === 'rows' ? null : this._actCard(c.label);",
+  "replace": "const got = this._actCard(c.label);",
+  "suite": "board-home",
+  "expect": "0.39.0b7 ... a row stays short",
+  "only": "what it did in two weeks"
+ },
+ {
+  "name": "card figures: the foot says the checks again",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "view !== 'rows' && this._actCard(c.label) ? '' : !c.checks ?",
+  "replace": "!c.checks ?",
+  "suite": "board-home",
+  "expect": "0.39.0b7 ... a screen reader hears the chart's sentence",
+  "only": "what it did in two weeks"
+ },
+ {
+  "name": "card figures: a failed run isn't marked",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "${f.bad ? ' bad' : f.warn ? ' warn' : ''}",
+  "replace": "${f.warn ? ' warn' : ''}",
+  "suite": "board-home",
+  "expect": "0.39.0b7 a card has its two weeks across it and four figures",
+  "only": "what it did in two weeks"
+ },
+ {
+  "name": "card figures: the days before the counting are drawn as days without runs",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "(fill && i < n - fill ? '' : b.h ?",
+  "replace": "(b.h ?",
+  "suite": "board-home",
+  "expect": "0.39.0b7 ... counted for two days, it says so",
+  "only": "what it did in two weeks"
+ },
+ {
+  "name": "card figures: they stay where nothing keeps them",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "if (this._storeMode !== 'shared' || (this._act && !this._act.days)) return null;",
+  "replace": "if (this._storeMode !== 'shared') return null;",
+  "suite": "board-home",
+  "expect": "0.39.0b7 ... where nothing keeps them",
+  "only": "what it did in two weeks"
+ },
+ {
+  "name": "card figures: one run looks like a busy day",
+  "file": "custom_components/functions_board/frontend/lib/activity.js",
+  "find": "const top = Math.max(least, ",
+  "replace": "const top = Math.max(1, ",
+  "suite": "activity",
+  "expect": "0.39.0b7 activity: a day needs the least asked for"
+ },
+ {
+  "name": "card figures: about the same is said as a trend",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "a && got.trend !== 'same' ? got.trend || null : null",
+  "replace": "a ? got.trend || null : null",
+  "suite": "home",
+  "expect": "0.39.0b7 ... and whether the runs are clearly more or fewer lately"
+ },
+ {
+  "name": "backend: what Home Assistant refers to: a target's templates are taken for ids (0.39.0b7)",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "for x in (getattr(ent, attr, None) or ()) if isinstance(x, str)})",
+  "replace": "for x in (getattr(ent, attr, None) or ())}, key=str)",
+  "suite": "backend",
+  "expect": "test_missing_with_templates_in_a_target_list"
+ },
+ {
+  "name": "backend: what Home Assistant refers to: one kind that can't be read isn't said",
+  "file": "custom_components/functions_board/uses.py",
+  "find": "refs[kind], whole = [], False",
+  "replace": "refs[kind] = []",
+  "suite": "backend",
+  "expect": "test_one_that_cant_be_read_doesnt_stop_the_others"
+ },
+ {
+  "name": "backend: the look for what's missing says one it can't read each time",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "sorted(unread - self._told)",
+  "replace": "sorted(unread)",
+  "suite": "backend",
+  "expect": "test_one_that_cant_be_read_doesnt_stop_the_others"
+ },
+ {
+  "name": "backend: a look that failed leaves the last answer standing",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "            self.found = None\n            async_dispatcher_send",
+  "replace": "            async_dispatcher_send",
+  "suite": "backend",
+  "expect": "test_a_look_that_fails_says_nothing_is_known"
+ },
+ {
+  "name": "backend: Missing references is off before anything looked",
+  "file": "custom_components/functions_board/binary_sensor.py",
+  "find": "if self.view and self.view.problems is not None else None",
+  "replace": "if self.view else None",
+  "suite": "backend",
+  "expect": "test_each_function_is_a_device_with_its_entities"
+ },
+ {
+  "name": "backend: Functions with a problem says 0 before anything looked",
+  "file": "custom_components/functions_board/sensor.py",
+  "find": "return None if names is None else len(names)",
+  "replace": "return len(names or [])",
+  "suite": "backend",
+  "expect": "test_each_function_is_a_device_with_its_entities"
+ },
+ {
+  "name": "card figures: a check that failed isn't marked",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "warn: !!(c.checks && c.checkBad) },",
+  "replace": "warn: false },",
+  "suite": "home",
+  "expect": "0.39.0b7 a card's figures"
  }
 ]

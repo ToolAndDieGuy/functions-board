@@ -317,6 +317,28 @@ def registry_data(hass: HomeAssistant) -> dict[str, Any]:
     }
 
 
+# what Home Assistant itself says an automation or script refers to, by kind
+_REFERENCED = (
+    ("entity", "referenced_entities"), ("device", "referenced_devices"), ("area", "referenced_areas"),
+    ("floor", "referenced_floors"), ("label", "referenced_labels"),
+)
+
+
+def refs_of(ent: Any) -> tuple[dict[str, list[str]], bool]:
+    """What Home Assistant says an automation or script (its entity) refers to, by kind, and whether all of it could be
+    read. The one place this is read (0.39.0b7): Home Assistant may hand back what is no id. A target that *lists* templates
+    comes back with the Template objects among the ids: what one will name isn't known until it runs, so it is left out,
+    as Home Assistant leaves out one that is the whole target. A kind that can't be read is empty, and said."""
+    refs: dict[str, list[str]] = {}
+    whole = True
+    for kind, attr in _REFERENCED:
+        try:
+            refs[kind] = sorted({x for x in (getattr(ent, attr, None) or ()) if isinstance(x, str)})
+        except Exception:  # noqa: BLE001 - one that can't say what it refers to must not stop the look at the others
+            refs[kind], whole = [], False
+    return refs, whole
+
+
 async def read_uses(hass: HomeAssistant, nodered: Callable[[], Any] | None = None, stored: Callable[[str, list[str]], Awaitable[dict[str, Any]]] | None = None) -> Uses:
     """The index of the whole home, read now. nodered(): the Node-RED flow summary the integration keeps, or None.
     stored(domain, ids): configs as Home Assistant's own files hold them, for what it doesn't load."""
@@ -326,12 +348,9 @@ async def read_uses(hass: HomeAssistant, nodered: Callable[[], Any] | None = Non
     for dom in ("automation", "script"):
         comp = comps.get(dom)
         for ent in list(comp.entities) if comp is not None else []:
-            refs: dict[str, list[str]] = {}
-            for key, attr in (("entities", "referenced_entities"), ("devices", "referenced_devices"), ("areas", "referenced_areas"), ("floors", "referenced_floors"), ("labels", "referenced_labels")):
-                try:
-                    refs[key] = sorted(getattr(ent, attr, None) or ())
-                except Exception:  # noqa: BLE001 - one that can't say what it refers to is read from its config alone
-                    refs[key] = []
+            # (one that can't say what it refers to is read from its config alone)
+            got, _whole = refs_of(ent)
+            refs = {"entities": got["entity"], "devices": got["device"], "areas": got["area"], "floors": got["floor"], "labels": got["label"]}
             try:
                 raw = ent.raw_config
                 cfg = plain(raw) if isinstance(raw, dict) else None

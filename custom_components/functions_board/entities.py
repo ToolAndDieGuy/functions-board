@@ -167,7 +167,7 @@ class View:
     unswitched: list[dict[str, Any]] = field(default_factory=list)  # (rc15) asked for, and not done by Home Assistant
     holding: bool = False
     unavailable: int = 0
-    problems: list[tuple[str, str, str]] = field(default_factory=list)
+    problems: list[tuple[str, str, str]] | None = None
     # (0.39.0) its automations that are not as usual (early.py), less those said to be intended
     unusual: list[dict[str, Any]] = field(default_factory=list)
     # (0.39.0) what its automations did today, together (days.py): { ran, failed, secs, stopped, more }
@@ -213,7 +213,7 @@ class Hub:
         self._board = board
         self.entry = entry
         self.views: dict[str, View] = {}
-        self.board_view: dict[str, Any] = {"problems": [], "parked": 0, "last_snapshot": None}
+        self.board_view: dict[str, Any] = {"problems": None, "parked": 0, "last_snapshot": None}
         self._adders: list[Callable[[list[str]], None]] = []
         self._unsubs: list[CALLBACK_TYPE] = []
         self._quick: CALLBACK_TYPE | None = None
@@ -406,7 +406,8 @@ class Hub:
         v.unavailable = sum(1 for x in now.values() if x is None)
         v.status = status_of(now, v.ref_on, v.holding)
         missing = getattr(self._board(), "missing", None)
-        v.problems = list((missing.found if missing is not None else {}).get(label) or [])
+        # (0.39.0b7) None until a look has finished: not known isn't nothing missing
+        v.problems = None if missing is None or missing.found is None else list(missing.found.get(label) or [])
         watch = getattr(self._board(), "tplwatch", None)
         v.unusual = watch.unusual(autos) if watch is not None else []
         v.today = watch.today(autos) if watch is not None else {}
@@ -437,8 +438,8 @@ class Hub:
     def _board_look(self) -> None:
         board = self._board()
         missing = getattr(board, "missing", None)
-        found = missing.found if missing is not None else {}
-        self.board_view["problems"] = [self.views[lab].name for lab in self.views if found.get(lab)]
+        found = missing.found if missing is not None else None
+        self.board_view["problems"] = None if found is None else [self.views[lab].name for lab in self.views if found.get(lab)]
         self.board_view["parked"] = sum(len(v.parked) for v in self.views.values())
 
     def _devices(self, labels: list[str]) -> None:

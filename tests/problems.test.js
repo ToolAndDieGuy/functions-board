@@ -151,3 +151,11 @@ check('events, MQTT topics and unknown names inside templates aren\'t judged', f
   const DAY = 24 * 3600 * 1000, p = [{ kind: 'e_missing', ref: 'light.a' }], d = () => [{ k: 'e_missing|light.a', gone: 1000, at: 10 }];
   check('0.38.0rc21 a problem back after more than a day away shows again (looked at late, it stayed dismissed)', splitDismissed(p, d(), 1000 + DAY).shown.length === 1 && splitDismissed(p, d(), 1000 + DAY - 1).shown.length === 0, splitDismissed(p, d(), 1000 + DAY));
 }
+
+// 0.39.0b7 a target that lists templates (what each will name isn't known until it runs): the page's own look, the same
+// shape that stopped the integration's (tests/backend/test_missing.py)
+{
+  const T = '{{ a }}', it = item('script.close_garage', { sequence: [{ action: 'light.turn_off', target: { entity_id: ["{{ 'light.' ~ a }}", "{{ 'light.' ~ b }}", 'light.gone'], device_id: [T], area_id: [T], floor_id: [T], label_id: [T] } }] });
+  const got = kinds(findProblems([it], ['script.close_garage'], ctx()));
+  check('0.39.0b7 a target that lists templates: none of them is called missing, and what is written beside them still is', got.join() === 'error e_missing light.gone', got);
+}

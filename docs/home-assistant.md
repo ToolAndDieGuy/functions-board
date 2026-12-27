@@ -21,7 +21,7 @@ Under **Settings → Devices & services → Functions Board** each function has 
 | **Pause** | switch | On while anybody pauses the function. | On pauses the function; off ends the pause, whoever holds it. |
 | **Go back** | button | | Makes active what the function was before its last switch. |
 | **Status** | sensor | All on, Paused, As saved, Partly on, All off, Some unavailable, or No automations. | |
-| **Missing references** | binary sensor | On when something its automations or scripts use is gone. (Its entity ID ends `_problem`.) | |
+| **Missing references** | binary sensor | On when something its automations or scripts use is gone; unknown until that was looked for, a few seconds after a restart. What a template will name isn't known until it runs, so it is never called missing. (Its entity ID ends `_problem`.) | |
 | **Not as usual** | binary sensor | On while one of its automations stopped running in its own rhythm, is stopped by the same condition every time, or takes far longer than it does, and nobody has said that is intended. Its attributes say which. (Its entity ID ends `_unusual`.) See [Runs](home-health.md#runs). | |
 | **Changed since saved** | binary sensor | On when it differs from the version it was last made from. | |
 | **Last run** | sensor | When an automation or script of it last ran, and which. | |
@@ -311,7 +311,7 @@ one is refused, saying so. Switches you make on the board aren't counted.
 
 | Entity | Kind | What it says or does |
 |---|---|---|
-| **Functions with a problem** | sensor | How many functions have something their automations or scripts use gone, and which. |
+| **Functions with a problem** | sensor | How many functions have something their automations or scripts use gone, and which. Unknown until that was looked for. |
 | **Parked** | sensor | How many pieces are parked, in every function. |
 | **Last snapshot** | sensor | When the newest snapshot of the whole home was taken. |
 | **Take a snapshot** | button | Takes a snapshot of the whole home, kept with those taken before a change. |

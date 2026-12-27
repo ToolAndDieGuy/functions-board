@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Home's cards have figures.** A card now shows its two weeks as a chart across it, and under that how often its
+  automations ran, how many runs failed, how often a condition stopped one, and its saved checks. Until two weeks are
+  counted, it says how many days the figures are of. Rows stay one short line each.
+
+### Fixed
+
+- **Missing references are found again when a target lists templates.** An automation or script whose target is a list
+  with a template in it stopped the look for missing entities, devices, areas, floors and labels, for every function:
+  no Repair, **Missing references** off and **Functions with a problem** at 0, whatever was gone, and an error in Home
+  Assistant's log each time. Since 0.16.2. Such a template is left out now, as one that is the whole target always was.
+- **One automation that can't be read no longer stops the look at the others.** It is named in Home Assistant's log, once.
+- **Missing references and Functions with a problem are unknown until a look has finished**, and again if one fails,
+  where they said "off" and 0. After a restart that is a few seconds.
+
 ## 0.39.0b6 (2026-12-27)
 
 ### Added

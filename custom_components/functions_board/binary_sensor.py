@@ -31,11 +31,11 @@ class ProblemSensor(FunctionEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        return bool(self.view.problems) if self.view else None
+        return bool(self.view.problems) if self.view and self.view.problems is not None else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        rows = self.view.problems if self.view else []
+        rows = (self.view.problems if self.view else None) or []
         return {"missing": [{"in": who, "kind": kind, "what": what} for who, kind, what in rows[:MAX_LISTED]], "count": len(rows)}
 
 

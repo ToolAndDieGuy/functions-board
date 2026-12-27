@@ -111,10 +111,15 @@ async def test_each_function_is_a_device_with_its_entities(hass: HomeAssistant, 
     assert all(home.label not in e.labels for e in mine.values()) and dev.labels == set()
     await _look(home)
     assert _st(hass, "sensor.porch_status").state == "all_on" and _st(hass, "switch.porch_pause").state == "off"
+    # (0.39.0b7) nothing has looked for what is missing yet: not known, which isn't "nothing"
+    count = "sensor.functions_board_functions_with_a_problem"
+    assert _st(hass, "binary_sensor.porch_problem").state == "unknown" and _st(hass, count).state == "unknown"
+    home.board.missing._check()
+    await _look(home)
     assert _st(hass, "binary_sensor.porch_problem").state == "off" and _st(hass, "sensor.porch_parked").state == "0"
     # never made active from a version: it can't say changed since; nothing to go back to
     assert _st(hass, "binary_sensor.porch_changed").state == "unknown" and _st(hass, "button.porch_go_back").state == "unavailable"
-    assert hass.states.get("sensor.functions_board_mode") is None and _st(hass, "sensor.functions_board_functions_with_a_problem").state == "0"
+    assert hass.states.get("sensor.functions_board_mode") is None and _st(hass, count).state == "0"
 
 
 async def test_a_hybrid_is_named_so_and_its_ids_stay_plain(hass: HomeAssistant, tmp_path: Path) -> None:

@@ -300,3 +300,17 @@ at once. Read it before touching anything that changes a home or the board's own
   action's select shows its words from `services.yaml` (`{ value, label }`), since the automation editor doesn't load
   an action field's `selector` translations (the Actions page does). `function` in an action's data still works (YAML,
   blueprints); the forms show only the target.
+
+## What Home Assistant says something refers to (0.39.0b7)
+
+`refs_of(entity)` in `uses.py` is the only place `referenced_entities` and its four siblings are read; `missing.py` and
+`read_uses` both go through it. Two rules, from a real home where one script silenced the missing-reference look for every
+function:
+
+- **What comes back isn't all ids.** Home Assistant leaves out a template that is a whole target, but hands back the
+  `Template` objects of a target that lists them. `refs_of` keeps strings only.
+- **One that can't be read must not stop the others**, and is said (its second answer; `missing.py` logs it once).
+
+And for any look whose answer an entity shows: **not looked yet, and a look that failed, are `None`, never "nothing".**
+`MissingRefs.found` is `None` until a look has finished, and the entities are unknown then. A look that crashes and leaves
+its start value standing reads as good news.

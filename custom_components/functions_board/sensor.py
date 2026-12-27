@@ -148,12 +148,13 @@ class ProblemsSensor(BoardEntity, SensorEntity):
         super().__init__(hub, "functions_with_a_problem")
 
     @property
-    def native_value(self) -> int:
-        return len(self.hub.board_view["problems"])
+    def native_value(self) -> int | None:
+        names = self.hub.board_view["problems"]
+        return None if names is None else len(names)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"functions": list(self.hub.board_view["problems"])}
+        return {"functions": list(self.hub.board_view["problems"] or [])}
 
 
 class AllParkedSensor(BoardEntity, SensorEntity):
