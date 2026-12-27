@@ -903,6 +903,9 @@ test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Tak
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
   // (0.39.0b6: the steps it is dragged among are in the middle of the pane, not at the edge that scrolls it)
   await el(page, (bb) => { const l = [...bb._$.drawer.querySelectorAll('.tune .tline')].filter((x) => /^\["actions"/.test(x.dataset.key)); l[1].scrollIntoView({ block: 'center' }); });
+  // (0.39.0b8: once they sit still: what is known of a value comes under it when it is read, and moves the ones below)
+  const tops = () => el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => Math.round(x.getBoundingClientRect().top)).join());
+  await until(async () => { const was = await tops(); await new Promise((r) => setTimeout(r, 600)); return (await tops()) === was ? true : null; }, 10000).catch(() => null);
   const grips = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const g = x.querySelector('.tsgrip'), r = g && g.getBoundingClientRect(), w = x.getBoundingClientRect(); return { key: x.dataset.key, grip: !!g, x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, top: w.top, bottom: w.bottom }; }));
   const ga = grips.filter((g) => /^\["actions"/.test(g.key));
   check('0.37.0 (b10) a step with others beside it has a grip; one alone in its list (the only condition) has none', ga.length === 3 && ga.every((g) => g.grip) && grips.find((g) => g.key === P(['triggers', 0])).grip && grips.find((g) => g.key === P(['conditions', 0])).grip === false, grips);

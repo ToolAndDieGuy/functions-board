@@ -183,8 +183,7 @@ test('0.39.0 Variations of a saved check: what makes it come out differently, sh
   await el(page, (b, k) => b._varyShow(k), key);
   const shown = await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng && b._$.modal.hidden && b._sbx.eng.log.some((e) => e.kind === 'state' && e.key === k) ? b._sbx.eng.get('input_boolean.fb_away').state : null), LAMP), 10000).catch(() => null);
   check('0.39.0b4 Show plays the variation in the sandbox, from what it starts from', shown === 'on', shown);
-  await el(page, (b) => { b._closeDrawer(); b._openChecks(); b._varyOpen('base'); });
-  const again = await el(page, (b) => { const x = b._$.modal.querySelector('.varysay'); return x ? x.dataset.phase : null; });
+  const again = await el(page, (b) => { const had = b._vary.list; b._closeDrawer(); b._openChecks(); b._varyOpen('base'); const x = b._$.modal.querySelector('.varysay'); return x && (b._vary.list === had ? x.dataset.phase : 'tried again'); });
   check('0.39.0b4 ... and back from there, what was found is still there', again === 'done', again);
   done();
 });
