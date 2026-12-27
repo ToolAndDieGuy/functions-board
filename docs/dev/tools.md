@@ -267,3 +267,16 @@ them.
   is refused there with `home_assistant_error` (and a line in Home Assistant's log) every time, so it isn't asked: its
   item is `{ err: 'run', run: true }` and the arrow's title says why. A refusal with `UndefinedError` (a script's own
   variable, say) is remembered in `_condBad` like `invalid_format`, so it is asked once.
+- **Merging in Sort into functions** (0.39.0b4; `lib/merge.js`, `ui/manager.js`). A tick is for Import and for Merge:
+  `mergeKind(rows)` says what the ticked rows can become. `groups` is a join of their parts (`_mgrJoin`, as an offer
+  taken); `into` is that join and then `_mgrImport` of its row; `functions` asks (`_mgrMergeAsk`, `_mgrM`, `.mgmdlg`)
+  and `_mgrMergeGo` does it in one change set: every holder of the others' labels relabelled to the one that stays, the
+  groups' pieces labelled, the others' labels deleted (`ours`: the holders its own Undo gives the label back to), then
+  the board's data (`mergeBoard`: checks, the rules record, pins under a group per function, dismissals; `put`/`back`
+  on Undo and Redo, under `rec.idOf` of each label). Versions are the integration's, by label id, and aren't touched:
+  a label made again by Undo has its id again, so they are there again. A function that is paused or has parked pieces
+  can only stay. The row model still never joins two functions: that merge is done at once, then the list is clustered
+  again. A function has a row however small. **Pick items' filters** (`g.pf`: area, dc, int) are fields of the index
+  rows (`area`, `dcs`, `ints`; a device has its entities' classes and platforms). **Whose a piece is**: `_homeOf(key,
+  but)` (`ui/functions.js`: its own label or its device's, other than this function) for outside and related boxes
+  (tooltip, `aria-label`, the list's `.olhome` tag, the panel's "Belongs to" with `fn-goto` carrying `key`).

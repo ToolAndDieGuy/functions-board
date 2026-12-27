@@ -72,10 +72,12 @@ export const outlinePart = {
       const n = r.n, V = this._ver && this._ver.diff, vd = V ? (V.changed.has(n.key) ? 'chg' : V.only.has(n.key) ? 'only' : '') : '';
       const probs = n.prob ? this._probTitle(n.key).split('\n').filter(Boolean) : [];
       const wired = this._conn && this._conn.get(n.key);
+      const home = n.kind === 'outside' || n.kind === 'suggest' ? this._homeSay(n.key, this._model.label) : '';
       return `<li class="olli" data-key="${esc(n.key)}"><div class="olrow k-${esc(n.kind)}" role="button" tabindex="${n.key === rove ? 0 : -1}" aria-pressed="${n.key === this._sel}" data-act="ol-row" data-key="${esc(n.key)}">`
         + `<ha-icon class="ic" icon="${esc(n.icon)}"></ha-icon><span class="olt"><span class="olname">${esc(n.name)}</span><span class="olsub"></span></span>`
         + '<span class="oltags">' + (vd ? `<span class="oltag vd-${vd}">${vd === 'chg' ? T('ver_changed_tag') : T('ver_only_tag')}</span>` : '')
         + (n.kind === 'outside' ? `<span class="oltag olout" title="${T('ol_outside_t')}">${T('ol_outside')}</span>` : '')
+        + (home ? `<span class="oltag olhome" title="${esc(T('ol_home_t', { fn: home }))}">${esc(T('ol_home', { fn: home }))}</span>` : '')
         + `<span class="oltag">${esc(r.text)}</span></span>`
         + (wired ? `<span class="olwire">${esc(wired)}.</span>` : '')
         + (probs.length ? `<span class="olprob p-${esc(n.prob)}"><ha-icon icon="${n.prob === 'error' ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon><span>${esc(probs[0])}${probs.length > 1 ? ' ' + esc(P('ol_more_probs', probs.length - 1)) : ''}</span></span>` : '')

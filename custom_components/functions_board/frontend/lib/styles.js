@@ -654,6 +654,12 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .pearly h5{margin:0 0 var(--fb-s2);font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
 .earlyr i{font-style:normal;color:var(--secondary-text-color)}
 /* (0.39.0b4) several under one thing that isn't there: one frame, the thing said once at its head */
+/* (0.39.0b4) Pick items: narrowed by area, device class and integration */
+.mgr .pfilt{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--fb-s2) var(--fb-s3);margin:var(--fb-s2) 0}
+.mgr .pfl{display:flex;flex-direction:column;gap:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--secondary-text-color);min-width:0}
+.mgr .pfl select{max-width:100%}
+/* (0.39.0b4) whose an outside or related piece is */
+.ovhome{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s1) var(--fb-s2)}
 /* (0.39.0b4) Sort into functions: Rescan at the head of the list; the merge dialog */
 .mgr .mintro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--fb-s1) var(--fb-s3)}
 .mgmdlg .mgmh{margin:var(--fb-s3) 0 var(--fb-s1);font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}

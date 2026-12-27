@@ -73,8 +73,8 @@ Your names, ticks and merges are kept while you work, even when you rescan.
 
 ## Merging
 
-The import groups by wiring: what triggers, changes or calls what. It can't know that a sliding door's chime, a lock
-that locks at night and a driveway alarm are all *security*, because nothing connects them but what they are for. So
+The import groups by wiring: what triggers, changes or calls what. It can't know that a leak alarm, a smoke
+alarm's siren and a freezer's door reminder are all *safety*, because nothing connects them but what they are for. So
 any rows can be made one: tick two or more, of either kind, and press **Merge**.
 
 - **New groups only** become one group. Nothing is changed in Home Assistant yet: name it and **Import** it like any
@@ -114,8 +114,15 @@ are. A [hidden function](board.md#the-function-list) comes back from here.
 ## Pick items
 
 Every automation, script, helper, entity and device, with a search (by name, entity ID, area, device or integration;
-several words narrow it down) and filters by kind (**Automations**, **Scripts**, **Helpers**, **Entities**, **Devices**,
-**Not in any function**). Tick what you want, then **Add to** an existing function or **a new function**.
+several words narrow it down) and filters by kind (**Automations**, **Scripts**, **Helpers**, **Entities**, **Devices**).
+Tick what you want, then **Add to** an existing function or **a new function**.
+
+Three more filters narrow the list by what a thing is rather than what it is called: **Area** (or **No area**),
+**Device class** (door, motion, battery…) and **Integration**. Each lists only what this home has, and they work
+together and with the search: "every door sensor", "everything in the garage", "all of Z-Wave". A device is found by
+any of its entities. **Select all shown** then ticks exactly what the filters left, and **Clear filters** shows
+everything again with your ticks kept. This is how to make a function by context where the wiring has no group to
+offer.
 
 ## Into the function that's open
 

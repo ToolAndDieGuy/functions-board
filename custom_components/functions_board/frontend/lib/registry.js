@@ -94,7 +94,7 @@ export const PARTS = {
   functions: {
     owns: ['_watch', '_fnIcon', '_fnColor', '_fnAreas'],
     offers: ['_areasOf', '_captureMatch', '_captured', '_deleteFnDialog', '_deleteGo', '_deleteItemDialog',
-      '_deleteItems', '_endCapture', '_fnModal', '_hideFunction', '_isWatched', '_label', '_labelMany',
+      '_deleteItems', '_endCapture', '_fnModal', '_hideFunction', '_homeOf', '_homeSay', '_isWatched', '_label', '_labelMany',
       '_resumeCapture', '_rewatch', '_saveFn', '_takeOff'],
   },
   manager: {
@@ -392,6 +392,7 @@ export const USES = {
       '_save', '_stOf'],
     debug: ['_dbgStates'],
     frames: ['_renderFrameOv', '_selectFrame'],
+    functions: ['_homeSay'],
     groups: ['_tagOf'],
     inspector: ['_inspBarRefresh', '_inspFollow'],
     layout: ['_bundleArrows', '_flt', '_isLong', '_lookNames', '_offOn', '_renderTrays', '_routeFor', '_routeIsBig',
@@ -494,6 +495,7 @@ export const USES = {
     debug: ['_dbgOnly', '_openDebug'],
     drawing: ['_status'],
     early: ['_earlyList'],
+    functions: ['_homeOf'],
     items: ['_nodeActs', '_nodeMoreItems'],
     list: ['_fnName'],
     model: ['_fetchConfig'],
@@ -606,6 +608,7 @@ export const USES = {
   outline: {
     core: ['_mode', '_openWidth', '_put', '_save', '_stOf'],
     drawing: ['_renderNodebar', '_select', '_status'],
+    functions: ['_homeSay'],
     groups: ['_tagOf'],
     inspector: ['_inspFocus', '_inspFollow'],
     items: ['_editOrOpen'],

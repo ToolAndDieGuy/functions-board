@@ -430,6 +430,12 @@ export const inspectorPart = {
       const rows = [], kv = (k, v) => rows.push(`<dt>${esc(k)}</dt><dd>${v}</dd>`);
       const lines = (x) => x.lines.map((l) => `<span class="ovl">${esc(l)}</span>`).join('') + (x.more ? `<span class="ovl muted">${esc(P('ov_more', x.more))}</span>` : '');
       kv(T('ov_state'), `${esc(s.text)}${n.kind === 'outside' ? ' ' + tag(T('ol_outside')) : ''}`);
+      // (0.39.0b4) what this function uses without having it, or what uses its pieces from elsewhere: whose it is
+      if (n.kind === 'outside' || n.kind === 'suggest') {
+        const homes = this._homeOf(key, label);
+        if (homes.length) kv(T('ov_home'), homes.map((l) => `<span class="ovhome">${esc(this._fnName(l))} ${btn({ kind: 'text', act: 'fn-goto', icon: 'mdi:arrow-right', text: T('ov_home_go'), label: T('ov_home_go_a', { fn: this._fnName(l) }), data: { label: l, key } })}</span>`).join(''));
+        else if (n.kind === 'outside' && (n.domain === 'automation' || n.domain === 'script' || n.domain === 'scene')) kv(T('ov_home'), `<span class="muted">${T('ov_home_none')}</span>`);
+      }
       if (kind === 'logic') {
         if (o.cfg === undefined) kv(T('ov_does'), `<span class="muted" role="status">${T('reading_configs')}</span>`);
         else if (!o.cfg) kv(T('ov_does'), `<span class="muted">${esc(o.err || T('ov_no_config'))}</span>`);

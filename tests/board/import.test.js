@@ -211,6 +211,46 @@ test('0.39.0 Sort into functions: tick any rows and merge them, and two headings
   done();
 });
 
+// 0.39.0b4 Pick items narrowed by where a thing is, what it is and where it comes from, then ticked and added as ever
+test('0.39.0 Pick items: filters by area, device class and integration', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  await el(page, (b) => b._openManager('pick', '__new'));
+  await until(() => el(page, (b) => b._$.page.querySelectorAll('.picks label.pick').length > 5 || null), 10000);
+  const filt = () => el(page, (b) => Object.fromEntries([...b._$.page.querySelectorAll('.pfilt select')].map((x) => [x.dataset.pf, { on: x.value, opts: [...x.options].map((o) => o.textContent) }])));
+  const list = () => el(page, (b) => [...b._$.page.querySelectorAll('.picks label.pick b')].map((x) => x.textContent));
+  const all = (await el(page, (b) => b._pickIndex().length)), f0 = await filt();
+  check('0.39.0b4 Pick items has three filters, each listing what this home has: areas, device classes by name, integrations', !!f0.area && !!f0.dc && !!f0.int && f0.dc.opts[0] === 'Any' && f0.dc.opts.includes('Door') && f0.dc.opts.includes('Motion') && f0.area.opts.at(-1) === 'No area' && f0.int.opts.length > 1 && !(await fbq(page, '.pfilt [data-act="mgr-pf-clear"]').count()), f0);
+  await fbq(page, '.pfilt select[data-pf="dc"]').selectOption('door');
+  const keys = () => el(page, (b) => [...b._$.page.querySelectorAll('.picks [data-pick]')].map((x) => x.dataset.pick).sort());
+  const want = (f) => el(page, (b, src) => b._pickIndex().filter((r) => !r.diag && (new Function('r', 'return ' + src))(r)).map((r) => r.key).sort(), f);
+  const doors = await keys(), isDoor = await want("r.dcs.includes('door')");
+  check('0.39.0b4 a device class chosen: only what is of it (a device by any of its entities), counted on the kinds, with a way to clear', doors.length >= 2 && JSON.stringify(doors) === JSON.stringify(isDoor) && doors.some((k) => k.startsWith('device:')) && (await el(page, (b) => b._$.page.querySelector('.pchips [data-ptype="all"] span').textContent)) === String(doors.length) && (await fbq(page, '.pfilt [data-act="mgr-pf-clear"]').count()) === 1, { doors, isDoor });
+  // (a word some door has and something that is no door has too: the search alone would list both)
+  const word = await el(page, (b) => { const rows = b._pickIndex().filter((r) => !r.diag), door = rows.filter((r) => r.dcs.includes('door')), rest = rows.filter((r) => !r.dcs.includes('door')); for (const r of door) for (const w of r.name.toLowerCase().split(/[^a-z]+/).filter((x) => x.length > 3)) if (rest.some((o) => o.hay.includes(w)) && !door.every((d) => d.hay.includes(w))) return w; for (const r of door) for (const w of r.name.toLowerCase().split(/[^a-z]+/).filter((x) => x.length > 3)) if (rest.some((o) => o.hay.includes(w))) return w; return null; });
+  await fbq(page, '.page .search').fill(word || 'door');
+  const typed = await keys(), isTyped = await want(`r.dcs.includes('door') && r.hay.includes(${JSON.stringify(word || 'door')})`);
+  check('0.39.0b4 ... narrowed further by what is typed', !!word && typed.length >= 1 && JSON.stringify(typed) === JSON.stringify(isTyped), { word, typed, isTyped });
+  await fbq(page, '.page .search').fill('');
+  await until(async () => ((await keys()).length === doors.length ? true : null), 5000).catch(() => null);
+  await fbq(page, '.page [data-act="mgr-pickall"]').click();
+  check('0.39.0b4 ... and Select all shown ticks just those', (await el(page, (b) => [...b._pick].sort().join())) === doors.join());
+  const an = f0.area.opts.find((o) => o !== 'Any' && o !== 'No area');
+  if (an) {
+    await fbq(page, '.pfilt select[data-pf="area"]').selectOption({ label: an });
+    const both = await list(), idx = await el(page, (b, a) => b._pickIndex().filter((r) => !r.diag && r.area === a && r.dcs.includes('door')).length, an);
+    check('0.39.0b4 two filters together: what is of both', both.length === idx, { an, both, idx });
+  }
+  await fbq(page, '.pfilt [data-act="mgr-pf-clear"]').click();
+  const f1 = await filt();
+  check('0.39.0b4 Clear filters: everything again, what was ticked still ticked', f1.dc.on === '' && f1.area.on === '' && (await el(page, (b) => b._pick.size)) === doors.length && +(await el(page, (b) => b._$.page.querySelector('.pchips [data-ptype="all"] span').textContent.replace(/\D/g, ''))) > 2 && all > 2, { f1, all });
+  // (from the registry, not the list's own index: an entity of a device, and the integration it comes from)
+  const intg = await el(page, (b) => { const e = b._ents.find((x) => x.device_id && x.platform && !x.disabled_by && b._devMap.has(x.device_id)); return e ? { int: e.platform, key: 'device:' + e.device_id } : null; });
+  if (intg) await fbq(page, '.pfilt select[data-pf="int"]').selectOption(intg.int).catch(() => {});
+  await fbq(page, '.pchips [data-ptype="devices"]').click();
+  check('0.39.0b4 a device is found by the integration its entities come from', !!intg && (await el(page, (b, k) => !!b._$.page.querySelector(`.picks [data-pick="${k}"]`), intg.key)), intg);
+  done();
+});
+
 test('0.21.0 Import: tabs, one primary that counts and says why it is off', async ({ browser }) => {
   const { ctx, page } = await session(browser);
   await fbq(page, '.empty.wel [data-act="import"]').click();

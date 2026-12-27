@@ -36,6 +36,7 @@ export const managerPart = {
           'mgr-labels-add': () => this._mgrLabelsAdd(),
           'mgr-pick-add': () => this._mgrPickAdd(),
           'mgr-ptype': (el) => { this._mgr.ptype = el.dataset.ptype; this._mgr.pshow = 200; this._renderPicks(); },
+          'mgr-pf-clear': () => { this._mgr.pf = { area: '', dc: '', int: '' }; this._mgr.pshow = 200; this._renderPicks(); },
           'mgr-more': () => { this._mgr.pshow = (this._mgr.pshow || 200) + 200; this._renderPicks(); },
           'mgr-pickall': () => { (this._mgr.pshownKeys || []).forEach((k) => this._pick.add(k)); this._renderPicks(); this._mgrFootRefresh(); },
         },
@@ -62,6 +63,7 @@ export const managerPart = {
       if (t.hasAttribute('data-mcats')) { g.cats = t.checked; return true; }
       if (t.hasAttribute('data-pdiag')) { g.pdiag = t.checked; g.pshow = 200; this._renderPicks(); return true; }
       if (t.hasAttribute('data-ptarget')) { g.target = t.value; this._renderManager(); return true; }
+      if (t.dataset.pf) { (g.pf || (g.pf = { area: '', dc: '', int: '' }))[t.dataset.pf] = t.value; g.pshow = 200; this._renderPicks(); const s = this._$.page.querySelector(`.pfilt [data-pf="${t.dataset.pf}"]`); if (s) s.focus(); return true; }
       if (t.dataset.pick) {
         if (t.checked) this._pick.add(t.dataset.pick); else this._pick.delete(t.dataset.pick);
         const c = this._$.page.querySelector('.chip[data-ptype="selected"] span');
@@ -358,7 +360,7 @@ export const managerPart = {
       if (to) to.focus();
     },
     // ---- (0.39.0b4) Merge: whatever is ticked becomes one. Wiring says what belongs together by how it works; only a
-    // person knows that a sliding door's chime, a lock and a driveway alarm are all "Security".
+    // person knows that a leak alarm, a siren and a door reminder are all "Safety".
     //  - groups only: one group, named and imported like any other (Separate takes it apart again)
     //  - a function and groups: the groups' pieces join the function, at once, as Add missing does
     //  - two functions or more: a dialog asks which one stays; the others' pieces move into it and they are deleted
@@ -591,14 +593,15 @@ export const managerPart = {
     _mgrPick() {
       const g = this._mgr;
       const opts = `${this._data.functions.map((f) => `<option value="${esc(f)}" ${g.target === f ? 'selected' : ''}>${esc(this._fnName(f))}</option>`).join('')}<option value="__new" ${g.target === '__new' ? 'selected' : ''}>${T('new_function')}</option>`;
-      return `<div class="ptop"><label>${T('add_to_2')}<select data-ptarget>${opts}</select></label>${g.target === '__new' ? `<label>${T('new_function_name')}<input data-pnew value="${esc(g.newName || '')}" placeholder="${T('e_g_garage_door')}"></label>` : ''}</div><input class="search" placeholder="${T('search_by_name_entity_id')}"><div class="pchips"></div><div class="picks"></div><div class="hint">${T('adding_gives_each_item_the')}</div>`;
+      return `<div class="ptop"><label>${T('add_to_2')}<select data-ptarget>${opts}</select></label>${g.target === '__new' ? `<label>${T('new_function_name')}<input data-pnew value="${esc(g.newName || '')}" placeholder="${T('e_g_garage_door')}"></label>` : ''}</div><input class="search" placeholder="${T('search_by_name_entity_id')}"><div class="pfilt"></div><div class="pchips"></div><div class="picks"></div><div class="hint">${T('adding_gives_each_item_the')}</div>`;
     },
     _pickIndex() {
       if (this._pidx && this._pidxAt === this._regAt) return this._pidx;
       const area = (id) => (id && this._areaMap && this._areaMap.get(id) ? this._areaMap.get(id).name : '');
       const devCount = new Map();
       this._ents.forEach((e) => { if (e.device_id && !e.disabled_by) devCount.set(e.device_id, (devCount.get(e.device_id) || 0) + 1); });
-      const rows = [];
+      // (0.39.0b4) what a device's entities are and where they come from: a device is found by any of them
+      const rows = [], devOf = new Map();
       for (const e of this._ents) {
         if (e.disabled_by) continue;
         const st = this._hass.states[e.entity_id], dev = e.device_id ? this._devMap.get(e.device_id) : null;
@@ -608,8 +611,10 @@ export const managerPart = {
         const sc = this._scopeOf(e.entity_id);
         const type = sc === 'automation' ? 'automation' : sc === 'script' ? 'script' : sc === 'helpers' ? 'helpers' : 'entities';
         const lbl = (e.labels || []).map((l) => (this._labelMap.get(l) || {}).name || l);
+        const dc = String((st && st.attributes.device_class) || e.device_class || e.original_device_class || '');
+        if (dev) { const x = devOf.get(dev.id) || devOf.set(dev.id, { dcs: new Set(), ints: new Set() }).get(dev.id); if (dc) x.dcs.add(dc); if (e.platform) x.ints.add(e.platform); }
         rows.push({
-          key: e.entity_id, type, tag: this._tagOf(e.entity_id), name, labels: e.labels || [], diag: !!e.entity_category,
+          key: e.entity_id, type, tag: this._tagOf(e.entity_id), name, labels: e.labels || [], diag: !!e.entity_category, area: ar, dcs: dc ? [dc] : [], ints: e.platform ? [e.platform] : [],
           sub: [e.entity_id, ar, devName && devName !== name ? devName : ''].filter(Boolean).join(' · '),
           hay: [name, e.entity_id, ar, devName, e.platform, e.original_name || '', ...lbl].join(' ').toLowerCase(),
         });
@@ -619,8 +624,9 @@ export const managerPart = {
         const name = String(d.name_by_user || d.name || T('device')), ar = area(d.area_id), n = devCount.get(d.id) || 0;
         const model = [d.manufacturer, d.model].filter(Boolean).join(' ');
         const lbl = (d.labels || []).map((l) => (this._labelMap.get(l) || {}).name || l);
+        const of = devOf.get(d.id) || { dcs: new Set(), ints: new Set() };
         rows.push({
-          key: 'device:' + d.id, type: 'devices', tag: T('device'), name, labels: d.labels || [], diag: false,
+          key: 'device:' + d.id, type: 'devices', tag: T('device'), name, labels: d.labels || [], diag: false, area: ar, dcs: [...of.dcs], ints: [...of.ints],
           sub: [ar, model, P('n_entities', n)].filter(Boolean).join(' · '),
           hay: [name, d.name || '', ar, model, ...lbl].join(' ').toLowerCase(),
         });
@@ -635,7 +641,21 @@ export const managerPart = {
       const target = g.target !== '__new' ? g.target : null;
       const terms = findWords(g.q);
       const all = this._pickIndex();
-      const match = terms.length ? all.filter((r) => findHas(terms, r.hay)) : all;
+      // (0.39.0b4) narrowed by where it is, what it is and where it comes from: "every door sensor", "everything in the
+      // garage", "all of Z-Wave", then ticked and added like anything found by name. A filter whose value is gone (a rescan,
+      // an area renamed) is let go
+      const F = g.pf || (g.pf = { area: '', dc: '', int: '' });
+      const lists = { area: [...new Set(all.map((r) => r.area).filter(Boolean))].sort((a, b) => a.localeCompare(b)), dc: [...new Set(all.flatMap((r) => r.dcs))].sort(), int: [...new Set(all.flatMap((r) => r.ints))].sort() };
+      Object.keys(F).forEach((k) => { if (F[k] && F[k] !== '-' && !lists[k].includes(F[k])) F[k] = ''; });
+      const fits = (r) => (!F.area || (F.area === '-' ? !r.area : r.area === F.area)) && (!F.dc || r.dcs.includes(F.dc)) && (!F.int || r.ints.includes(F.int));
+      const filt = m.querySelector('.pfilt'), nice = (v) => { const t = String(v).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+      if (filt) {
+        const sel = (k, label, opts) => `<label class="pfl">${label}<select data-pf="${k}"><option value="">${T('pf_any')}</option>${opts.map(([v, t]) => `<option value="${esc(v)}" ${F[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+        const on = Object.values(F).some(Boolean);
+        filt.innerHTML = sel('area', T('pf_area'), lists.area.map((v) => [v, v]).concat([['-', T('pf_no_area')]])) + sel('dc', T('pf_dc'), lists.dc.map((v) => [v, nice(v)])) + sel('int', T('pf_int'), lists.int.map((v) => [v, nice(v)]))
+          + (on ? btn({ kind: 'text', act: 'mgr-pf-clear', icon: 'mdi:filter-off-outline', text: T('pf_clear') }) : '');
+      }
+      const match = (terms.length ? all.filter((r) => findHas(terms, r.hay)) : all).filter(fits);
       const diagHidden = g.pdiag ? 0 : match.filter((r) => r.diag).length;
       const base = g.pdiag ? match : match.filter((r) => !r.diag);
       const counts = { all: base.length, automation: 0, script: 0, helpers: 0, devices: 0, entities: 0 };

@@ -1,4 +1,4 @@
-style {174462 chars, #8c400b1d}
+style {175635 chars, #3aafe978}
 div.board.firstrun.m-panel.onpage
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -165,43 +165,40 @@ div.board.firstrun.m-panel.onpage
             div.mbody
               div.hint.mintro
                 b | 8 of 9 automations and 3 of 4 scripts are in a group or a function.
+                button.fbb.fbb-text data-act="mgr-rescan" type="button"
+                  ha-icon icon="mdi:refresh"
+                  span | Rescan
               details.fbfold data-key="how"
                 summary | How the groups are made
                 p | Traced 9 automations and 4 scripts. Each group below is a set of automations, scripts and helpers that trigger, change or call each other, start from the same device or are named as one system (with the Node-RED flows that use them, while the board reads Node-RED), and what you filed under the same category. Where two groups may be one system, a group offers to merge them and says why; a merged group shows what it's made from and can be separated again. Rename a group, open it to untick pieces that don't belong, then import it, or tick several and import them together. Helpers that many unrelated automations use (mode flags, shared notification scripts) don't join groups.
               h4.mgh data-k="new" | New groups
               div.cand data-key="0"
                 div.crow
-                  input data-csel="0" title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
+                  input aria-label="Tick Garage" data-csel="0" title="Tick to import it, or to merge it with others you tick" type="checkbox" ·value="on" ·checked=false
                   ha-icon icon="mdi:garage-lock"
                   input.cname data-cname="0" title="Function name (click to rename)" value="Garage" ·value="Garage"
                   span.ccount | 3 automations · 1 script · 2 helpers
                   span.csrc | from the wiring
-                  button.ib data-act="mgr-merge-menu" data-ci="0" title="Add to another group or function…"
-                    ha-icon icon="mdi:call-merge"
                   button.ib data-act="mgr-expand" data-ci="0" title="Show the pieces"
                     ha-icon icon="mdi:chevron-down"
                   button.go data-act="mgr-import-one" data-ci="0" | Import
               div.cand data-key="1"
                 div.crow
-                  input data-csel="1" title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
+                  input aria-label="Tick Furnace filter" data-csel="1" title="Tick to import it, or to merge it with others you tick" type="checkbox" ·value="on" ·checked=false
                   ha-icon icon="mdi:calendar-clock"
                   input.cname data-cname="1" title="Function name (click to rename)" value="Furnace filter" ·value="Furnace filter"
                   span.ccount | 2 automations · 1 script · 2 helpers
                   span.csrc | from the wiring
-                  button.ib data-act="mgr-merge-menu" data-ci="1" title="Add to another group or function…"
-                    ha-icon icon="mdi:call-merge"
                   button.ib data-act="mgr-expand" data-ci="1" title="Show the pieces"
                     ha-icon icon="mdi:chevron-down"
                   button.go data-act="mgr-import-one" data-ci="1" | Import
               div.cand data-key="2"
                 div.crow
-                  input data-csel="2" title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
+                  input aria-label="Tick Morning" data-csel="2" title="Tick to import it, or to merge it with others you tick" type="checkbox" ·value="on" ·checked=false
                   ha-icon icon="mdi:airplane"
                   input.cname data-cname="2" title="Function name (click to rename)" value="Morning" ·value="Morning"
                   span.ccount | 2 automations · 1 script · 2 helpers
                   span.csrc | from the wiring
-                  button.ib data-act="mgr-merge-menu" data-ci="2" title="Add to another group or function…"
-                    ha-icon icon="mdi:call-merge"
                   button.ib data-act="mgr-expand" data-ci="2" title="Show the pieces"
                     ha-icon icon="mdi:chevron-down"
                   button.go data-act="mgr-import-one" data-ci="2" | Import
@@ -217,13 +214,13 @@ div.board.firstrun.m-panel.onpage
               input checked data-mcats type="checkbox" ·value="on" ·checked=true
           footer.dft
             div.dftl
-              button.fbb.fbb-text data-act="mgr-rescan" type="button"
-                ha-icon icon="mdi:refresh"
-                span | Rescan
               button.fbb.fbb-text data-act="mgr-selall" type="button"
                 span | Select all
+              button.fbb.fbb-secondary data-act="mgr-merge-sel" disabled title="Tick two or more, of either kind, to make them one. Groups become one group; groups ticked with a function join it; of two functions, you choose which one stays." type="button"
+                ha-icon icon="mdi:call-merge"
+                span | Merge
             div.dftr
-              span.dreason | Tick the functions to import.
+              span.dreason | Tick what to import, or two or more to merge.
               button.fbb.fbb-primary aria-describedby="fbdlgwhy" data-act="mgr-import-sel" disabled type="button"
                 span | Import selected
       div.toast aria-live="polite" hidden role="status"

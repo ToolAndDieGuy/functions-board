@@ -1,7 +1,7 @@
 // The list, a box's panel, the function's panel, and the phone's sheet.
 const { test } = require('./fixtures');
 const { ws, fbq, board, barAct, barItem, until, suite, openFn } = require('./helpers');
-const { GARAGE, imported, el, shown, rows } = require('./common');
+const { GARAGE, imported, el, shown, rows, addPiece } = require('./common');
 const { check, done } = suite('board-panel');
 
 test('0.24.0 the box\'s bar: a helper with nothing to change keeps Edit, off with the reason, and Details in More', async ({ browser }) => {
@@ -246,6 +246,34 @@ test('0.37.0 The panel: a box\'s Tune, History and Uses are tabs of that box, wi
   check('0.37.0 the tab last used is kept by kind of box', await el(page, (b) => b._insp.last.logic === 'uses' && b._insp.last.entity === 'overview' && b._insp.last.other === 'overview'), await el(page, (b) => b._insp.last));
   check('0.37.0 The panel: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
   await ctx.close();
+});
+
+// 0.39.0b4 A board shows what its function uses without having it, and what uses its pieces from elsewhere. Each says whose it
+// is: the script Bedtime runs is Garage's, one press away; and on Garage's board, Bedtime is Morning's.
+test('0.39.0 An outside or related piece says which function it belongs to, and goes there', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i);
+  const morning = await el(page, (b) => b._data.functions.find((l) => /morning/i.test(b._fnName(l))));
+  const BED = 'automation.fb_bedtime', SCRIPT = 'script.close_garage';
+  await addPiece(page, fake, BED, { alias: 'Bedtime', description: '', mode: 'single', triggers: [{ trigger: 'time', at: '22:30:00' }], conditions: [], actions: [{ action: 'script.close_garage' }, { action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] }, [morning]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  const box = (k) => until(() => el(page, (b, key) => { const n = b._model && b._model.nodes.get(key), x = n && b._$.nodes.querySelector(`.node[data-key="${key}"]`); return n && x ? { kind: n.kind, tip: x.title, aria: x.getAttribute('aria-label') } : null; }, k), 8000).catch(() => null);
+  // Garage's board: Bedtime runs its script from another function
+  const rel = await box(BED);
+  check('0.39.0b4 on the board of the function it reaches into, a related automation says whose it is', !!rel && rel.kind === 'suggest' && /\nIn Morning$/.test(rel.tip) && /, in Morning/.test(rel.aria), rel);
+  // Morning's board: the script is Garage's, the light nobody's
+  await openFn(page, /morning/i);
+  const out = await box(SCRIPT), light = await box('light.bed_light');
+  check('0.39.0b4 an outside item that is another function\'s says so on its box; one that is nobody\'s says nothing more', !!out && out.kind === 'outside' && /Outside this function\nIn Garage$/.test(out.tip) && /Outside this function, in Garage/.test(out.aria) && !!light && !/\bIn /.test(light.tip), { out, light });
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  const tags = await until(() => el(page, (b, [s, l]) => { const of = (k) => { const r = b._$.outline.querySelector(`.olrow[data-key="${k}"]`); return r ? [...r.querySelectorAll('.oltag')].map((x) => x.textContent.trim()) : null; }; return of(s) ? { script: of(s), light: of(l) } : null; }, [SCRIPT, 'light.bed_light']), 8000).catch(() => null);
+  check('0.39.0b4 ... and in the list, as a tag beside Outside', !!tags && tags.script.includes('Outside') && tags.script.includes('In Garage') && !!tags.light && !tags.light.some((t) => /^In /.test(t)), tags);
+  await fbq(page, `.outline .olrow[data-key="${SCRIPT}"]`).click();
+  const row = await until(() => el(page, (b) => { const d = b._$.drawer.querySelector('.ovkv'); if (!d) return null; const dt = [...d.querySelectorAll('dt')].find((x) => x.textContent === 'Belongs to'), dd = dt && dt.nextElementSibling; return dd ? { says: dd.textContent.replace(/\s+/g, ' ').trim(), go: !!dd.querySelector('[data-act="fn-goto"]') } : null; }), 8000).catch(() => null);
+  check('0.39.0b4 its panel says which function it belongs to, with the way there', !!row && /^Garage Go there$/.test(row.says) && row.go, row);
+  await fbq(page, '.drawer [data-act="fn-goto"]').click();
+  const there = await until(() => el(page, (b, [g, k]) => (b._model && b._model.label === g && b._sel === k ? true : null), [garage, SCRIPT]), 8000).catch(() => null);
+  check('0.39.0b4 Go there opens that function with the piece picked', there === true, await el(page, (b) => ({ fn: b._model && b._fnName(b._model.label), sel: b._sel })));
+  done();
 });
 
 test('0.37.0 The panel follows the selection: a box clicked opens its panel, the selection let go closes it, and a lens, the editor and unsaved Tune keep theirs', async ({ browser, fake }) => {

@@ -167,12 +167,14 @@ export const drawingPart = {
         const s = this._status(n);
         const sub = el.querySelector('.sub');
         if (sub && sub.textContent !== s.text) sub.textContent = s.text;
-        const tip = n.name + (s.text ? ' — ' + s.text : '') + (n.kind === 'suggest' ? T('related_not_in_this_function_3') : n.kind === 'outside' ? T('outside_this_function_2') : '');
+        // (0.39.0b4) an outside or related piece that is another function's says whose
+        const home = n.kind === 'outside' || n.kind === 'suggest' ? this._homeSay(k, this._model.label) : '';
+        const tip = n.name + (s.text ? ' — ' + s.text : '') + (n.kind === 'suggest' ? T('related_not_in_this_function_3') : n.kind === 'outside' ? T('outside_this_function_2') : '') + (home ? T('in_fn_tip', { fn: home }) : '');
         if (el.title !== tip) el.title = tip;
         // what a screen reader says: first exactly what the box shows (so a voice command naming it finds it), then
         // what kind of box it is and what it's wired to (4.8)
         const shown = [...el.querySelectorAll('.vdtag,.tag,.name,.sub,.badges .wr')].map((x) => x.textContent.trim()).filter(Boolean).join(' ');
-        const al = `${shown}${n.kind === 'suggest' ? T('related_not_in_this_function_2') : n.kind === 'outside' ? T('outside_this_function') : ''}${this._conn && this._conn.get(k) ? '. ' + this._conn.get(k) : ''}${n.prob ? '. ' + this._probTitle(k).replace(/\n/g, '. ') : ''}`;
+        const al = `${shown}${n.kind === 'suggest' ? T('related_not_in_this_function_2') : n.kind === 'outside' ? T('outside_this_function') : ''}${home ? T('in_fn_aria', { fn: home }) : ''}${this._conn && this._conn.get(k) ? '. ' + this._conn.get(k) : ''}${n.prob ? '. ' + this._probTitle(k).replace(/\n/g, '. ') : ''}`;
         if (el.getAttribute('aria-label') !== al) el.setAttribute('aria-label', al);
         const pressed = String(k === this._sel);
         if (el.getAttribute('aria-pressed') !== pressed) el.setAttribute('aria-pressed', pressed);

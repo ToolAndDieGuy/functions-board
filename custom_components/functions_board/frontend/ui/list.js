@@ -18,7 +18,8 @@ export const listPart = {
           },
           'go-home': () => { this._showPage({ page: 'home', parts: [] }); },
           'newfn': () => { this._fnModal(null); },
-          'fn-goto': (el) => { this._closeModal(); this._open(el.dataset.label); },
+          // (0.39.0b4: with a piece named, that piece is picked there: "Go there" from an outside item's panel)
+          'fn-goto': async (el) => { const l = el.dataset.label, k = el.dataset.key; this._closeModal(); await this._open(l); if (k && this._model && this._model.label === l && this._model.nodes.has(k)) this._select(k); },
           'fn-restore': (el) => this._restoreFn(el.dataset.label),
           'hamenu': () => { this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true })); },
           'tight': () => { const u = this._data.ui; u.tight = !u.tight; this._save(); this._renderList(); },

@@ -4,6 +4,17 @@
 
 ### Added
 
+- **Merge anything in Sort into functions.** The import groups by wiring, and can't know that a leak alarm, a
+  siren and a door reminder are all "safety". Tick any rows and press **Merge**: new groups become one group, groups ticked
+  with a function join it, and of two functions or more you choose which one stays. The others' pieces move into it
+  with their saved checks, rules, pinned values and dismissals, and they are deleted as functions. The dialog says
+  what can't come (saved versions, frames, notes), and what in your home uses the entities of a function that goes
+  away. One Undo puts everything back.
+- **Pick items: filters by area, device class and integration.** Narrow the list to "every door sensor" or "everything
+  in the garage", tick what is left, and add it to a function.
+- **An outside or related piece says which function it belongs to.** On its box, in the list and in its panel, with
+  **Go there** to open that function with the piece picked.
+
 - **Compare looks past the function you are in.** A change here can be what another function goes by: an automation that
   is part of two functions, a script another function runs, a timer another function starts. Compare now lists every
   function your change reaches, with how, and tries their saved checks too when you ask. A check of another function that
@@ -23,6 +34,12 @@
 - **Today's saved checks, tried on a saved version.** A version's **Compare** says what differs in its configs; it can now
   also run today's checks on the version and on now (or on another version), and say what has broken or mended between
   the two, before you make it active.
+
+### Changed
+
+- **Sort into functions has two headings**: **Your functions** and **New groups**. "Go with a function you have" and
+  "On the board" read as the same thing. A function with all its pieces says **Nothing to add**, **Rescan** is at the
+  head of the list, and the merge button on each row is gone: tick and **Merge** does all of it.
 
 ### Fixed
 

@@ -105,6 +105,12 @@ A board shows more than the function's own pieces, so you can see what they touc
   its pieces: triggers on it, checks it, changes it or calls it. Up to 20 are shown, the ones using most pieces
   first. They're suggestions: **Add to function** on a related box's **More** brings it in.
 
+An outside item or a related automation that belongs to **another function** says whose it is: on its box ("In
+Garage"), as a tag in the list, and in its panel under **Belongs to**, where **Go there** opens that function with
+the piece picked. So a morning automation that runs the garage's closing script shows the script as Garage's on its own
+board, and on Garage's board that automation shows as Morning's. What uses a piece of this function from elsewhere is
+also listed, by function, in the piece's **Uses** tab.
+
 **Layout → Show** turns **Show outside items** and **Show related suggestions** on and off, for each function and
 for you alone. Both start on.
 

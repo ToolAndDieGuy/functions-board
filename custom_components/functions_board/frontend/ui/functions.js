@@ -25,6 +25,15 @@ export const functionsPart = {
         input: (t) => this._fnInput(t),
       };
     },
+    // (0.39.0b4) The functions a piece belongs to, other than `but`: by its own label, or its device's. A board shows what
+    // its function uses without having it (an outside item) and what uses its pieces from elsewhere (related): each says
+    // whose it is, so the script Morning runs reads as Garage's script, one press away
+    _homeOf(key, but) {
+      const fset = new Set(this._data.functions), k = String(key || '');
+      const e = this._entMap.get(k), d = k.startsWith('device:') ? this._devMap.get(k.slice(7)) : e && e.device_id ? this._devMap.get(e.device_id) : null;
+      return [...new Set([...((e && e.labels) || []), ...((d && d.labels) || [])])].filter((l) => fset.has(l) && l !== but);
+    },
+    _homeSay(key, but) { return this._homeOf(key, but).map((l) => this._fnName(l)).join(', '); },
     // something was created in the editor drawer: give it the function's label and keep an eye on it
     // something just made in the editor drawer, labelled and watched for a while (its id may change)
     _isWatched(id) { return this._watch.has(id); },

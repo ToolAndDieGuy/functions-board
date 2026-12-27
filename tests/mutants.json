@@ -22310,5 +22310,95 @@
   "suite": "board-import",
   "expect": "0.39.0b4 merged: the other's pieces have the label of the one that stays",
   "only": "tick any rows"
+ },
+ {
+  "name": "pick: the device class filter lets everything through",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "(!F.dc || r.dcs.includes(F.dc)) &&",
+  "replace": "",
+  "suite": "board-import",
+  "expect": "0.39.0b4 a device class chosen: only what is of it",
+  "only": "filters by area"
+ },
+ {
+  "name": "pick: a device isn't found by its entities' class",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "if (dc) x.dcs.add(dc); if (e.platform) x.ints.add(e.platform); }",
+  "replace": "if (e.platform) x.ints.add(e.platform); }",
+  "suite": "board-import",
+  "expect": "0.39.0b4 a device class chosen: only what is of it",
+  "only": "filters by area"
+ },
+ {
+  "name": "pick: the area filter lets everything through",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "(!F.area || (F.area === '-' ? !r.area : r.area === F.area)) &&",
+  "replace": "",
+  "suite": "board-import",
+  "expect": "0.39.0b4 two filters together: what is of both",
+  "only": "filters by area"
+ },
+ {
+  "name": "pick: the search forgets the filters",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "const match = (terms.length ? all.filter((r) => findHas(terms, r.hay)) : all).filter(fits);",
+  "replace": "const match = terms.length ? all.filter((r) => findHas(terms, r.hay)) : all.filter(fits);",
+  "suite": "board-import",
+  "expect": "0.39.0b4 ... narrowed further by what is typed",
+  "only": "filters by area"
+ },
+ {
+  "name": "pick: Clear filters clears the ticks too",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "'mgr-pf-clear': () => { this._mgr.pf = { area: '', dc: '', int: '' };",
+  "replace": "'mgr-pf-clear': () => { this._pick = new Set(); this._mgr.pf = { area: '', dc: '', int: '' };",
+  "suite": "board-import",
+  "expect": "0.39.0b4 Clear filters: everything again",
+  "only": "filters by area"
+ },
+ {
+  "name": "pick: a device has no integration",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "area: ar, dcs: [...of.dcs], ints: [...of.ints],",
+  "replace": "area: ar, dcs: [...of.dcs], ints: [],",
+  "suite": "board-import",
+  "expect": "0.39.0b4 a device is found by the integration its entities come from",
+  "only": "filters by area"
+ },
+ {
+  "name": "home of a piece: a related box doesn't say whose it is",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
+  "find": "const home = n.kind === 'outside' || n.kind === 'suggest' ? this._homeSay(k, this._model.label) : '';",
+  "replace": "const home = n.kind === 'outside' ? this._homeSay(k, this._model.label) : '';",
+  "suite": "board-panel",
+  "expect": "0.39.0b4 on the board of the function it reaches into, a related automation says whose it is",
+  "only": "says which function it belongs to"
+ },
+ {
+  "name": "home of a piece: the list has no tag for it",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "        + (home ? `<span class=\"oltag olhome\"",
+  "replace": "        + (!home ? '' : '') + (false ? `<span class=\"oltag olhome\"",
+  "suite": "board-panel",
+  "expect": "0.39.0b4 ... and in the list, as a tag beside Outside",
+  "only": "says which function it belongs to"
+ },
+ {
+  "name": "home of a piece: the panel doesn't say it",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "        if (homes.length) kv(T('ov_home'),",
+  "replace": "        if (false) kv(T('ov_home'),",
+  "suite": "board-panel",
+  "expect": "0.39.0b4 its panel says which function it belongs to",
+  "only": "says which function it belongs to"
+ },
+ {
+  "name": "home of a piece: Go there doesn't pick it",
+  "file": "custom_components/functions_board/frontend/ui/list.js",
+  "find": "if (k && this._model && this._model.label === l && this._model.nodes.has(k)) this._select(k); },",
+  "replace": "},",
+  "suite": "board-panel",
+  "expect": "0.39.0b4 Go there opens that function with the piece picked",
+  "only": "says which function it belongs to"
  }
 ]
