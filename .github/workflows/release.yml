@@ -85,6 +85,14 @@ jobs:
           print("\nFull history: [CHANGELOG](https://github.com/" + "ToolAndDieGuy/functions-board/blob/main/CHANGELOG.md)")
           PY
           cat notes.md
+      # (0.39.0b8) what HACS installs: the integration's folder at this commit as a zip, attached to the release (hacs.json:
+      # zip_release, filename). GitHub counts how often it is downloaded, which is the number HACS shows; nothing in it
+      # tells anyone it was installed. A version whose zip is wrong can't be installed, so it is opened and compared first
+      - name: The zip HACS installs
+        if: steps.v.outputs.out == 'no'
+        run: |
+          python3 scripts/release_zip.py "${{ steps.v.outputs.version }}"
+      # (the zip goes up with the release, not after it: a version is never there without it)
       - name: Tag and publish
         if: steps.v.outputs.out == 'no'
         env:
@@ -92,7 +100,7 @@ jobs:
         run: |
           v="${{ steps.v.outputs.version }}"
           if [ "${{ steps.v.outputs.pre }}" = "yes" ]; then
-            gh release create "v$v" --target "$(git rev-parse HEAD)" --title "$v" --notes-file notes.md --prerelease --latest=false
+            gh release create "v$v" functions_board.zip --target "$(git rev-parse HEAD)" --title "$v" --notes-file notes.md --prerelease --latest=false
           else
-            gh release create "v$v" --target "$(git rev-parse HEAD)" --title "$v" --notes-file notes.md --latest
+            gh release create "v$v" functions_board.zip --target "$(git rev-parse HEAD)" --title "$v" --notes-file notes.md --latest
           fi

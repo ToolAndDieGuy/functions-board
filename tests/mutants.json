@@ -23108,5 +23108,29 @@
   "suite": "board-history",
   "only": "0\\.39\\.0b7 History",
   "expect": "0.39.0b7 ... with no choice to make for it"
+ },
+ {
+  "name": "release: a pre-release goes up without its zip",
+  "file": ".github/workflows/release.yml",
+  "find": "gh release create \"v$v\" functions_board.zip --target \"$(git rev-parse HEAD)\" --title \"$v\" --notes-file notes.md --prerelease",
+  "replace": "gh release create \"v$v\" --target \"$(git rev-parse HEAD)\" --title \"$v\" --notes-file notes.md --prerelease",
+  "suite": "static",
+  "expect": "release.yml: every release is published with the zip"
+ },
+ {
+  "name": "release: a zip of another version is published",
+  "file": "scripts/release_zip.py",
+  "find": "        if said != version:",
+  "replace": "        if False:",
+  "suite": "static",
+  "expect": "the zip HACS installs is the integration's folder"
+ },
+ {
+  "name": "release: the zip has its files in a folder of their own",
+  "file": "scripts/release_zip.py",
+  "find": "f\"HEAD:{FOLDER}\")",
+  "replace": "\"HEAD\", FOLDER)",
+  "suite": "static",
+  "expect": "the zip HACS installs is the integration's folder"
  }
 ]

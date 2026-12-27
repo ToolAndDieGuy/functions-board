@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **HACS shows how often a version was downloaded.** Each release now has its files as a zip, which HACS installs from,
+  and GitHub counts its downloads. The board itself still sends nothing to anyone. Going back to an older version works
+  as before.
+
 ## 0.39.0b7 (2026-12-27)
 
 ### Added

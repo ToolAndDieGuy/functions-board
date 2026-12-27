@@ -66,3 +66,10 @@ then look at what was published: the tag first in the list, the latest release, 
   one that passes then is flaky, passes, and is listed in the run's summary. A check that can't be fixed at once can
   be quarantined (suite, check, why, since): it still runs and shows, but doesn't fail the run. Fix it within 30 days;
   the weekly strict run fails after that.
+
+**The zip HACS installs** (0.39.0b8). `hacs.json` has `zip_release` and `filename`; `release.yml` makes the zip with
+`scripts/release_zip.py` (the integration's folder at that commit, its files at the top) and publishes the release with it,
+never after it: a version with no zip can't be installed. HACS reads the `hacs.json` of the version it installs, so the
+versions from before this still install from the repository's archive. The download count it shows is GitHub's, of the zip
+of the one version it would install; it isn't how many homes have the board. `hide_default_branch`: `main` has no zip, so
+HACS doesn't offer it.

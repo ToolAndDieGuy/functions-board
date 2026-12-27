@@ -996,6 +996,20 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('hacs.json\'s minimum Home Assistant is the one the weekly run tests (FB_HA_MIN), and the README and Getting started say it', !!min && hacs === min && said.length === 0, { hacs, min, said });
 }
 
+// (0.39.0b8) HACS installs a release from its zip: the one hacs.json names is the one the release job makes, and it goes up
+// with the release, whichever kind it is (a version without it can't be installed). It is made from this commit here
+{
+  const hacs = JSON.parse(fs.readFileSync(path.join(ROOT, 'hacs.json'), 'utf8')), rel = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  const made = rel.match(/gh release create "v\$v" (\S+)/g) || [];
+  check('release.yml: every release is published with the zip hacs.json names, made and compared before it', hacs.zip_release === true && made.length === 2 && made.every((x) => x.endsWith(' ' + hacs.filename)) && rel.indexOf('scripts/release_zip.py') > 0 && rel.indexOf('scripts/release_zip.py') < rel.indexOf('gh release create'), { hacs, made });
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'fbzip-')), cp = require('child_process');
+  const ver = JSON.parse(cp.execFileSync('git', ['show', 'HEAD:custom_components/functions_board/manifest.json'], { cwd: ROOT }).toString()).version;
+  const run = (v) => { try { return cp.execFileSync('python3', ['scripts/release_zip.py', v, dir], { cwd: ROOT, stdio: 'pipe' }).toString(); } catch (e) { return 'refused: ' + String(e.stderr || e).trim(); } };
+  const ok = run(ver), other = run('9.9.9');
+  check('the zip HACS installs is the integration\'s folder at this commit, and one of another version is refused', /^functions_board\.zip: \d+ entries/.test(ok) && /^refused: .*its manifest says/.test(other), { ok, other });
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 {
   // (0.38.0rc9) the Blueprints page's list is the blueprint files themselves: each file, whole, is in the module
   // (scripts/gen_blueprints.py writes it), and nothing else is
