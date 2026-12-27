@@ -48,7 +48,7 @@ jobs:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'beta'
     name: Against Home Assistant's beta
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     env:
       FB_HA: beta
     steps:
@@ -115,7 +115,7 @@ jobs:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'minimum'
     name: On the oldest Home Assistant it supports
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     env:
       FB_HA: min
     steps:
@@ -205,7 +205,7 @@ jobs:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'strict'
     name: Strict (no flaky tests)
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -304,7 +304,7 @@ jobs:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'jitter'
     name: The board under jitter
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120 # (0.39.0b8: the suites alone are half an hour, and 100 sequences with Compare in them ran past an hour together)
     env:
       FB_JITTER: ${{ github.run_id }}
       FB_RETRIES: "0"
@@ -427,7 +427,7 @@ jobs:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'pause'
     name: A pause, under random sequences of steps
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     env:
       FB_PAUSE_N: "5000"
       FB_PAUSE_SEED: ${{ github.run_id }}

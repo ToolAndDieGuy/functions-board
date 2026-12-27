@@ -196,6 +196,29 @@ async def test_one_not_finished_turned_off_in_a_pause_leaves_nothing_wanted(hass
     assert p.unfinished(h.reg.async_get(A)) and rid not in p.data["wants"]
 
 
+async def test_one_finished_in_a_pause_comes_on_after_it_a_start_in_between_too(hass, tmp_path):
+    """(0.39.0b8) Decided off while it was made only in part, then finished while its function is paused: that is the newer
+    decision, and a start of Home Assistant doesn't bring the older one back (the weekly random sequences)."""
+    h = await _home(hass, tmp_path)
+    p, key = h.board.pause, h.reg.async_get(A).unique_id
+    cfg = await h.gw.config_stored("automation", key)
+    await h.gw.action("automation", "turn_off", {"entity_id": [A]})
+    await h.gw._view_call("automation", "POST", str(key), marked(cfg, None, []))
+    await settle(hass)
+    await h.switch.pause(h.label)
+    p.decide({A: False})  # (a version's on and off, say)
+    await soon(h)
+    await h.gw._config_save("automation", key, cfg)
+    p.finished(key, False)
+    await settle(hass)
+    await soon(h)
+    assert not h.reader.is_on(A) and A in waiting(h)
+    await _started(h, {A: True, B: True})
+    assert not h.reader.is_on(A) and A in waiting(h), "held, and still to come on"
+    await h.switch.resume(h.label)
+    assert h.reader.is_on(A)
+
+
 async def test_a_pause_from_before_is_carried_over_once(hass, tmp_path):
     h = await _home(hass, tmp_path)
     p = h.board.pause

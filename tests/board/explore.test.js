@@ -65,6 +65,15 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   check('0.39.0 a scenario kept is a saved check of it: its steps, what it left changed, what ran and what its conditions stopped, and it passes as things are', !!one && one.n === 1 && one.steps.join() === `${GUEST}=on,${MOTION}=on` && JSON.stringify(one.expect) === JSON.stringify([{ k: 'state', id: LAMP, state: 'on' }, { k: 'ran', id: 'automation.fb_guest' }, { k: 'ran', id: 'automation.fb_on' }, { k: 'stopped', id: 'automation.fb_never' }]) && one.ok === true && /Set Guest mode to on, Set Hall motion to on/.test(one.name), one);
   const kept = await rowOf(page, /Runs Guest welcome/);
   check('0.39.0 ... it says Kept, and can\'t be kept twice', /Kept/.test(kept.text) && kept.acts.join() === 'sbx-ex-show:Show' && /Kept 1 check\./.test(await toastSaid(page, /Kept/) || ''), kept);
+  // (0.39.0b8) deleted under Checks, it can be kept again
+  await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click();
+  await el(page, (b, l) => b._checkDel(b._checksOf(l)[0].id), lid);
+  await until(() => el(page, (b, l) => (b._checksOf(l).length === 0 ? true : null), lid), 8000).catch(() => null);
+  await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
+  const again = await until(async () => { const r = await rowOf(page, /Runs Guest welcome/); return r && !/Kept/.test(r.text) ? r : null; }, 5000).catch(() => null);
+  check('0.39.0b8 a kept scenario whose check is deleted can be kept again', !!again && again.acts.some((x) => x.startsWith('sbx-ex-keep:')), again);
+  if (again) await press(page, /Runs Guest welcome/, 'sbx-ex-keep');
+  await until(() => el(page, (b, l) => (b._checksOf(l).length === 1 ? true : null), lid), 8000).catch(() => null);
   // all of them
   const n = await D(page, (b) => b._sbx.ex.res.scenarios.length), all = (await txt(page, '.sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]'))[0];
   await fbq(page, '.drawer .sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]').click();
@@ -90,6 +99,10 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   await press(page, /When Hall motion becomes on, Hall light must be on/, 'sbx-ex-rule');
   const r1 = await until(() => el(page, (b, l) => (b._fnRules(l).length ? b._fnRules(l) : null), lid), 8000).catch(() => null);
   check('0.39.0 one added is a rule of the function, and says Added', JSON.stringify(r1) === JSON.stringify([{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }]) && /Added/.test((await rowOf(page, /When Hall motion becomes on, Hall light must be on/)).text), r1);
+  // (0.39.0b8) deleted from the function's rules, it can be added again
+  await el(page, (b, l) => { b._setFnRules(l, []); b._save(); b._rulesChanged(); }, lid);
+  const gone = await until(async () => { const r = await rowOf(page, /When Hall motion becomes on, Hall light must be on/); return r && !/Added/.test(r.text) ? r : null; }, 5000).catch(() => null);
+  check('0.39.0b8 an added rule deleted since can be added again', !!gone && gone.acts.some((x) => x.startsWith('sbx-ex-rule:')), gone);
   await fbq(page, '.drawer .sbex [data-key="sug"] .sbxsh [data-act="sbx-ex-rule"]').click();
   const rAll = await until(() => el(page, (b, [l, m]) => (b._fnRules(l).length === m ? b._fnRules(l).length : null), [lid, rules.length]), 8000).catch(() => null);
   check('0.39.0 ... and all the others at once', rAll === rules.length && rules.length >= 3, [rAll, rules.length]);

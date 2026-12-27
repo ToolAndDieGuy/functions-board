@@ -13,6 +13,10 @@
 - **The sandbox: an automation triggered twice in the same moment.** When an automation in single mode published an MQTT
   message, or was finishing a wait, and an event of that same moment would start it again, the sandbox ran it twice. Home
   Assistant ignores the second start, because the first is still running, and now so does the sandbox.
+- **A pause: an automation that stayed off after it.** One that Put back or a version had made only in part, finished while its
+  function was paused, stayed off when the pause ended if Home Assistant had been restarted in between.
+- **Explore: a suggestion or a scenario you kept and then deleted** still said Added or Kept, and couldn't be kept again.
+- **Home: a sort picked right after opening the page** could jump back to the old order for a moment on a slow connection.
 
 ## 0.39.0b7 (2026-12-27)
 

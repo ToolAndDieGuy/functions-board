@@ -88,10 +88,9 @@ export const homePart = {
     },
     // a choice shows at once and is kept behind it; one that couldn't be kept stays for this visit, and says so
     async _homeSortSet(k) {
-      const was = this._sync.home;
-      this._sync.home = Object.assign({}, was, { sort: k });
+      const kept = this._sync.homeChange((v) => Object.assign({}, v, { sort: HOME_SORTS.includes(k) || v.orders.some((o) => o.id === k) ? k : v.sort }), { now: true });
       this._renderList();
-      try { await this._sync.homeChange((v) => Object.assign({}, v, { sort: HOME_SORTS.includes(k) || v.orders.some((o) => o.id === k) ? k : v.sort })); } catch (e) { this._toast(T('home_by_unsaved', { message: errText(e) })); return; }
+      try { await kept; } catch (e) { this._toast(T('home_by_unsaved', { message: errText(e) })); return; }
       this._renderList();
     },
     // Custom order…: every function with a grip, from the order showing now (id: an order of theirs being changed)

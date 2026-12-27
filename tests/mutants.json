@@ -1328,7 +1328,7 @@
   "find": "const x = this.cres.get(c) || { t: false, f: false }; if (r.ok) x.t = true; else x.f = true;",
   "replace": "const x = this.cres.get(c) || { t: false, f: false }; x.t = true;",
   "suite": "sandbox",
-  "expect": "never true is found"
+  "expect": "a condition that said no is seen false only"
  },
  {
   "name": "coverage: triggers never marked fired",
@@ -8981,9 +8981,9 @@
  },
  {
   "name": "tune rework: a value added doesn't get the focus (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune/setting.js",
-  "find": "      if (i) i.focus();\n    },\n",
-  "replace": "    },\n",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
+  "find": "      if (i) i.focus();\n    },\n};",
+  "replace": "    },\n};",
   "suite": "board-edit",
   "only": "0.37.0 Tune: sentences",
   "expect": "picked, the state is a control in its step"
@@ -15708,8 +15708,8 @@
  {
   "name": "rc11 pause: a newer decision doesn't replace what waited (0.38.0rc11)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "            self.data[\"wants\"][rid] = {\"on\": bool(on)}",
-  "replace": "            self.data[\"wants\"].setdefault(rid, {\"on\": bool(on)})",
+  "find": "        self.data[\"wants\"][rid] = {\"on\": on}\n        self.data[\"last\"]",
+  "replace": "        self.data[\"wants\"].setdefault(rid, {\"on\": on})\n        self.data[\"last\"]",
   "suite": "backend",
   "expect": "test_a_version_decides_for_one_unavailable"
  },
@@ -16347,8 +16347,8 @@
  {
   "name": "rc14 one made off keeps the pause's off (0.38.0rc14)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "{\"on\": not off or rid in",
-  "replace": "{\"on\": False and rid in",
+  "find": "self._decided(rid, not off or rid in",
+  "replace": "self._decided(rid, False and rid in",
   "suite": "backend",
   "expect": "test_put_back_makes_one_again_into_a_pause"
  },
@@ -17363,7 +17363,7 @@
   "replace": "",
   "suite": "board-shell",
   "only": "0.38.0rc25 The GUI looked over on a phone",
-  "expect": "0.38.0rc25 phone: History's kinds are on one line (six since 0.39.0)"
+  "expect": "0.38.0rc25 phone: History's kinds are on one line"
  },
  {
   "name": "rc25 look: a dialog's buttons at the left on a phone",
@@ -18045,7 +18045,7 @@
  {
   "name": "after a start: a decision isn't kept (0.38.2)",
   "file": "custom_components/functions_board/pause.py",
-  "find": "            self.data[\"last\"][rid] = bool(on)\n",
+  "find": "        self.data[\"last\"][rid] = on\n",
   "replace": "",
   "suite": "backend",
   "expect": "test_a_version_that_had_nothing_to_switch_still_says_how_it_is_left"
@@ -19429,7 +19429,7 @@
  {
   "name": "explore: what was kept can be kept again",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "      list.forEach((y) => x.kept.add(y.s.key));\n",
+  "find": "      list.forEach((y) => x.kept.set(y.s.key, y.c.id));\n",
   "replace": "",
   "suite": "board-explore",
   "expect": "it says Kept, and can't be kept twice",
@@ -19438,7 +19438,7 @@
  {
   "name": "explore: Keep all keeps what was kept already too",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "(key === 'all' ? x.res.scenarios.filter((s) => !x.kept.has(s.key)) :",
+  "find": "(key === 'all' ? x.res.scenarios.filter((s) => !this._sbxExKept(s.key)) :",
   "replace": "(key === 'all' ? x.res.scenarios :",
   "suite": "board-explore",
   "expect": "all at once: every scenario not kept yet becomes a check",
@@ -19465,8 +19465,8 @@
  {
   "name": "explore: a rule added doesn't say so",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "      list.forEach((s) => x.added.add(canon(s.x)));\n",
-  "replace": "",
+  "find": "added = (s) => fnr.some((h) => ruleSame(h, s.x));",
+  "replace": "added = () => false;",
   "suite": "board-explore",
   "expect": "one added is a rule of the function, and says Added",
   "only": "finds a way to run each piece"
@@ -20079,8 +20079,8 @@
  {
   "name": "map setting: a function it alone joins is still called on its own",
   "file": "custom_components/functions_board/frontend/ui/map.js",
-  "find": "lone = m.nodes.filter((n) => !on(n)).map((n) => n.label);",
-  "replace": "lone = m.nodes.filter((n) => n.lone).map((n) => n.label);",
+  "find": "const m = f.m, lone = this._fmLone(m);\n",
+  "replace": "const m = f.m, lone = m.nodes.filter((n) => n.lone).map((n) => n.label);\n",
   "suite": "board-map",
   "expect": "a function it alone joins to the others is on the picture",
   "only": "a setting several"
@@ -20981,8 +20981,8 @@
  {
   "name": "explore, board: a suggestion changed and saved is still offered",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "added = (s) => x.added.has(canon(s.x)) || fnr.some((h) => ruleSame(h, s.x));",
-  "replace": "added = (s) => x.added.has(canon(s.x));",
+  "find": "added = (s) => fnr.some((h) => ruleSame(h, s.x));",
+  "replace": "added = (s) => fnr.some((h) => canon(h) === canon(s.x));",
   "suite": "board-explore",
   "expect": "changed there and saved, it is the function.s rule as changed, and the suggestion says Added",
   "only": "0.39.0 Explore finds a way to run each piece"
@@ -23148,5 +23148,30 @@
   "replace": "    await this._dispatch(async () => hit.forEach(([it, i]) => this._soon(() => { if (this._on(it)) this._task(() => this._fire(it, i, { platform: 'event', event: ev }, lid)); })));",
   "suite": "sandbox",
   "expect": "an event fired as a change is handed out starts what listens before a wait"
+ },
+ {
+  "name": "pause: finishing one leaves the older decision about it for the next start (0.39.0b8)",
+  "file": "custom_components/functions_board/pause.py",
+  "find": "            self._decided(rid, not off or rid in self.data[\"exempt\"])\n",
+  "replace": "            self.data[\"wants\"][rid] = {\"on\": not off or rid in self.data[\"exempt\"]}\n",
+  "suite": "backend",
+  "expect": "test_one_finished_in_a_pause_comes_on_after_it_a_start_in_between_too"
+ },
+ {
+  "name": "home: an answer asked for before a choice puts the old order back (0.39.0b8)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "return (this.home = this._homeNow.reduce((a, change) => change(a) || a, v)); }); }",
+  "replace": "return (this.home = v); }); }",
+  "suite": "boardsync",
+  "expect": "a choice shows at once, and an answer to an earlier question"
+ },
+ {
+  "name": "explore: a kept scenario stays Kept when its check is deleted (0.39.0b8)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "return !!id && this._checksOf(x.label).some((c) => c.id === id); }",
+  "replace": "return !!id; }",
+  "suite": "board-explore",
+  "only": "finds a way to run each piece",
+  "expect": "a kept scenario whose check is deleted can be kept again"
  }
 ]

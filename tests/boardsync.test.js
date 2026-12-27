@@ -147,6 +147,10 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     st.fail = false;
     const after = await sync.homeChange((v) => Object.assign({}, v, { sort: 'area' })).then((v) => v, () => ({}));
     check('0.38.0 one that couldn\'t be written says so, and the next still goes', bad === 'offline' && after.sort === 'area' && st.user.functions_board_home.sort === 'area', [bad, after]);
+    // (0.39.0b8, the weekly jitter run) Home opened asks again; a choice made before that answer comes stays on the page
+    const seen = [], read = sync.homeRead().then((v) => seen.push(v.sort)), chose = sync.homeChange((v) => Object.assign({}, v, { sort: 'prob' }), { now: true });
+    seen.push(sync.home.sort); await read; seen.push(sync.home.sort); await chose; seen.push(sync.home.sort);
+    check('0.39.0b8 a choice shows at once, and an answer to an earlier question doesn\'t put the old order back', seen.join() === 'prob,prob,prob,prob' && st.user.functions_board_home.sort === 'prob' && (await sync.homeRead()).sort === 'prob', seen);
     st.changed = { garage: 5 };
     await sync.takeRemote(r.data);
     check('0.38.0 when each function changed comes with the board\'s data; an integration that doesn\'t say is null', JSON.stringify(sync.changed) === '{"garage":5}' && pretend().sync.changed === null, sync.changed);

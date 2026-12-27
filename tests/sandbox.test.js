@@ -867,6 +867,9 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const at = (id, path) => cov.find((x) => x.id === id && x.path === path) || {};
     check('0.11.2 coverage: the door trigger fired, the 23:00 one didn\'t', at('automation.door', 't/0').hit === true && at('automation.door', 't/1').hit === false, cov.filter((x) => x.id === 'automation.door'));
     check('0.11.2 ... the choose option taken, its condition seen true only, the default not taken', at('automation.door', 'a/0/choose/0').hit === true && at('automation.door', 'a/0/choose/0/if/0').t === true && at('automation.door', 'a/0/choose/0/if/0').f === false && at('automation.door', 'a/0/default').hit === false);
+    await sb.userSet('input_boolean.x', 'on');
+    const no = lib.sbxCoverage([sb], [{ id: 'automation.never', cfg: sb.items.get('automation.never').cfg }], (k) => k).find((x) => x.kind === 'cond') || {};
+    check('0.11.2 ... a condition that said no is seen false only', no.f === true && no.t === false, no);
     // the explorer (0.39.0: lib/sandbox/reach.js; tests/explore.test.js has its search): from the same start
     const mk = () => make(states, items);
     const tries = lib.sbxTries((await (async () => { const e = mk(); await e.start(); return e; })()).inputs());

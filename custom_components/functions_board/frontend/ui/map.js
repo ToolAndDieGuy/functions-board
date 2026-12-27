@@ -144,10 +144,13 @@ export const mapPart = {
       const felt = feltBy(s.id, f.o), fns = new Set(felt.all.map((x) => x.label).concat(felt.direct.flatMap((d) => d.labels))), ls = new Set(m.links.filter((l) => l.why.some((y) => y.ent === s.id || y.as === s.id)).map((l) => l.id));
       return { fns, arrows: new Set(E.filter((e) => ls.has(e.link) || e.hub === s.id).map((e) => e.id)), far: new Set(felt.all.filter((x) => x.steps > 1).map((x) => x.label)) };
     },
+    // the functions nothing joins to another (one that goes by a shared setting is joined by that)
+    _fmLone(m) {
+      const sets = new Set((m.settings || []).flatMap((s) => s.read.map((r) => r.label)));
+      return m.nodes.filter((n) => n.lone && !sets.has(n.label)).map((n) => n.label);
+    },
     _fmPicture(f) {
-      // (a function that goes by a shared setting is on the picture for that, though nothing else joins it to another)
-      const m = f.m, sets = new Set((m.settings || []).flatMap((s) => s.read.map((r) => r.label))), on = (n) => !n.lone || sets.has(n.label);
-      const every = m.nodes.filter(on).map((n) => n.label), lone = m.nodes.filter((n) => !on(n)).map((n) => n.label);
+      const m = f.m, lone = this._fmLone(m), every = m.nodes.map((n) => n.label).filter((k) => !lone.includes(k));
       if (!every.length) return `<p class="muted fmnone">${T('fm_none')}</p>`;
       // (0.39.0) a big home: one function picked is shown with only what it touches (the whole is a button away): a dozen
       // boxes can be read, fifty lines between twenty can't
@@ -192,7 +195,7 @@ export const mapPart = {
     },
     // what each kind of arrow means, and the functions nothing joins to another
     _fmKey(f) {
-      const m = f.m, sets = new Set((m.settings || []).flatMap((s) => s.read.map((r) => r.label))), lone = m.nodes.filter((n) => n.lone && !sets.has(n.label)).map((n) => n.label);
+      const m = f.m, lone = this._fmLone(m);
       const roles = new Set(mapArrows(m).map((e) => e.role)), keys = [['trigger', T('fm_key_starts')], ['call', T('fm_key_runs')], ['condition', T('fm_key_asks')], ['action', T('fm_key_sets')]].filter(([x]) => roles.has(x) || (x === 'action' && (m.settings || []).length));
       return (keys.length ? section({ key: 'key', title: T('fm_h_key'), body: `<div class="lg fmkey">${keys.map(([x, t]) => `${keyLine('role-' + x)}<span>${t}</span>`).join('')}${mapArrows(m).some((e) => e.n > 1) ? `<b class="fmcount" aria-hidden="true">3</b><span>${T('fm_key_many')}</span>` : ''}</div>` }) : '')
         + (lone.length ? `<p class="muted fmlone">${P('fm_lone', lone.length, { list: esc(lone.map((k) => this._fnName(k)).join(', ')) })}</p>` : '');

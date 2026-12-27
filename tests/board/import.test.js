@@ -261,6 +261,7 @@ test('0.39.0 One home for a piece unless chosen: adding moves it, Keep in both i
   const labels = async (id) => (await el(page, (b, k) => ((b._entMap.get(k) || {}).labels || []).filter((l) => b._data.functions.includes(l)).map((l) => b._fnName(l)).sort().join('+'), id));
   const said = () => el(page, (b) => { const t = b.shadowRoot.querySelector('.toast'); return t ? { text: t.textContent.replace(/\s+/g, ' ').trim(), acts: [...t.querySelectorAll('button')].map((x) => x.textContent.trim()) } : null; });
   const settle = async () => { await fake.idle(300); await el(page, (b) => b._loadRegistries()); };
+  const says = async (re) => (await until(async () => { const t = await said(); return t && re.test(t.text) ? t : null; }, 10000).catch(() => null)) || said();   // (the words come after the change)
   const pick = async () => { await el(page, (b, m) => b._openManager('pick', m), morning); await until(() => el(page, (b) => b._$.page.querySelectorAll('.picks label.pick').length > 5 || null), 10000); await fbq(page, '.page .search').fill('close garage'); await fbq(page, `.picks input[data-pick="${SCRIPT}"]`).check(); };
   const foot = () => el(page, (b) => (b._$.page.querySelector('.mgr .dft') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim());
   // ---- Pick items: a piece of Garage added to Morning
@@ -269,11 +270,11 @@ test('0.39.0 One home for a piece unless chosen: adding moves it, Keep in both i
   check('0.39.0b5 Pick items says which function a piece is in, and before adding that it will move', /in Garage/.test(rowSays) && /1 is in another function: it moves here\./.test(await foot()) && !(await el(page, (b) => b._$.page.querySelector('[data-mboth]').checked)), { rowSays, foot: await foot() });
   await fbq(page, '.page [data-act="mgr-pick-add"]').click();
   await until(async () => ((await labels(SCRIPT)) === 'Morning' ? true : null), 10000).catch(() => null);
-  const t1 = await said();
+  const t1 = await says(/It moved here/);
   check('0.39.0b5 added: it is in the function it was added to and no longer in the other, said with where from', (await labels(SCRIPT)) === 'Morning' && !!t1 && /It moved here from Garage\./.test(t1.text) && t1.acts.includes('Undo') && t1.acts.includes('Keep in both'), { l: await labels(SCRIPT), t1 });
   await el(page, (b) => { const a = b._toastActs.find((x) => x.text === 'Keep in both'); return a && a.fn(); });
   await until(async () => ((await labels(SCRIPT)) === 'Garage+Morning' ? true : null), 10000).catch(() => null);
-  check('0.39.0b5 Keep in both: it is in both, as a step of its own', (await labels(SCRIPT)) === 'Garage+Morning' && /It is in Garage too\./.test(((await said()) || {}).text || ''), { l: await labels(SCRIPT), t: await said() });
+  check('0.39.0b5 Keep in both: it is in both, as a step of its own', (await labels(SCRIPT)) === 'Garage+Morning' && /It is in Garage too\./.test(((await says(/It is in Garage too/)) || {}).text || ''), { l: await labels(SCRIPT), t: await said() });
   await el(page, (b) => b._undo()); await settle();
   const u1 = await labels(SCRIPT);
   await el(page, (b) => b._undo()); await settle();
@@ -294,7 +295,7 @@ test('0.39.0 One home for a piece unless chosen: adding moves it, Keep in both i
   await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k) && b._model.nodes.get(k).kind === 'suggest') || null, BED), 8000);
   await el(page, (b, k) => { b._select(k); return b._nodeAction('add', null); }, BED).catch(() => null);
   await until(async () => ((await labels(BED)) === 'Garage' ? true : null), 10000).catch(() => null);
-  const t2 = await said();
+  const t2 = await says(/It moved here/);
   check('0.39.0b5 a related automation added from the board leaves the function it was in, said the same way', (await labels(BED)) === 'Garage' && !!t2 && /It moved here from Morning\./.test(t2.text) && t2.acts.includes('Keep in both'), { l: await labels(BED), t2 });
   // ---- Sort into functions: a detected group doesn't take another function's piece unasked
   await addPiece(page, fake, 'automation.fb_night_one', { alias: 'Night: lamps off', description: '', mode: 'single', triggers: [{ trigger: 'time', at: '23:00:00' }], conditions: [{ condition: 'state', entity_id: 'input_boolean.fb_night', state: 'on' }], actions: [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] });

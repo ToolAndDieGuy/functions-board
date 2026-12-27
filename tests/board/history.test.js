@@ -148,6 +148,7 @@ test('0.37.0 History: the lenses, one list newest first, its Runs with the earli
   // one list, newest first; (0.39.0b7) what came before the time picked goes on under a line, so a quiet function isn't an empty list
   const list = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.dtl .dbrow')].map((x) => ({ id: x.dataset.id || (x.classList.contains('dbold') ? 'OLD' : 'note'), cls: x.className, key: x.dataset.key, t: x.querySelector('.rt').textContent, main: (x.querySelector('.dm b') || x.querySelector('.dm')).textContent, sub: (x.querySelector('.dm span') || {}).textContent || '' })));
   const tabN = () => el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.dflt [role="tab"]')].map((x) => [x.dataset.v, +x.querySelector('.fbn').textContent])));
+  await until(() => el(page, (b) => (b._$.drawer.querySelector('.dtl .dbold') && !b._dbg.filling) || null), 10000).catch(() => null);
   const all = await list(), n0 = await tabN();
   check('0.37.0 All shows the time picked, then (0.39.0b7) what came before it under a line', all.filter((r) => /^run:|^OLD/.test(r.id)).map((r) => r.id).join() === 'run:r10,OLD,run:r20,run:r30,run:r40,run:r50' && n0.all === 5 && n0.run === 5, { all: all.map((r) => r.id), n0 });
   await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click();

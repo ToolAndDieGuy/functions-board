@@ -66,6 +66,7 @@ export class BoardSync {
     this.mode = 'user';      // 'shared' (the integration keeps it) or 'user' (this person's own frontend data)
     this.parking = {};       // (0.38.0) the integration's parking labels, by id: whose each is
     this.changed = null;     // (0.38.0) when each function last changed (ms), by label; null: nothing keeps it
+    this._homeNow = [];      // choices of Home's that show already and aren't kept yet
     this.home = cleanHomeView(null); // (0.38.0) the order this person chose for Home, and their own orders
     this.aside = null;       // (0.39.0) what people set aside across the home, by key ({ level, sig, at (ms), note }); null: not read
     this.perLayout = false;  // the integration takes one layout per write, with revisions (v0.4)
@@ -122,16 +123,20 @@ export class BoardSync {
   }
   // (one after another with the changes: a read asked before a change never undoes it on the page)
   _homeNext(run) { const p = (this._homeQ || Promise.resolve()).then(run); this._homeQ = p.catch(() => null); return p; }
-  homeRead(o) { return this._homeNext(async () => (this.home = await this._homeStored(o))); }
+  // (0.39.0b8) one asked before, answered after a choice: the choice stays on the page (opening Home asks again, and an answer
+  // that came late put the order from before back until the choice was kept)
+  homeRead(o) { return this._homeNext(async () => { const v = await this._homeStored(o); return (this.home = this._homeNow.reduce((a, change) => change(a) || a, v)); }); }
   // change(view) -> the view to keep, or null to leave it. Returns the view kept, or null when it was left
-  homeChange(change) {
+  // now: a choice that shows at once, before it is kept (and stays, for this visit, when it couldn't be)
+  homeChange(change, { now = false } = {}) {
+    if (now) { this._homeNow.push(change); this.home = change(this.home) || this.home; }
     return this._homeNext(async () => {
       const next = change(await this._homeStored());
       if (!next) return null;
       await this.link.ask({ type: 'frontend/set_user_data', key: this.key + '_home', value: next });
       this.home = next;
       return next;
-    });
+    }).finally(() => { this._homeNow = this._homeNow.filter((x) => x !== change); });
   }
   // how many things a newer board expects of a check, where they are all this board can't read of it: it can be edited here,
   // and they go back with it (0: none, or there is more it can't read)

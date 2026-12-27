@@ -716,6 +716,11 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const ms = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'mutants.json'), 'utf8'));
   const stale = ms.filter((x) => { try { return fs.readFileSync(path.join(ROOT, x.file), 'utf8').split(x.find).length !== 2; } catch (e) { return true; } }).map((x) => x.name);
   check('every mutant in tests/mutants.json still finds its text, once', ms.length > 30 && stale.length === 0, stale);
+  // (0.39.0b8) the check a mutant names is a pattern: a name written as it is, with a ( in it, matches nothing, so the break
+  // is reported as missed however well it is caught (the weekly run found one)
+  const words = ['tests', 'tests/board', 'tests/core', 'tests/e2e', 'tests/backend'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => /\.(js|py)$/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, d, f), 'utf8'))).join('\n').replace(/\\'/g, "'");
+  const mute = ms.filter((m) => { const said = m.expect.replace(/\\(.)/g, '$1'); return !new RegExp(m.expect).test(said) && words.includes(said); }).map((m) => m.name);
+  check('no mutant names its check in a way that can\'t match it (a bracket not escaped)', mute.length === 0, mute);
   // (0.38.0rc25) ... and one of the backend's names a test that is there: with none of that name, none is run, and the
   // break goes unseen (five tests renamed left theirs so, and only the weekly run could say it)
   const py = fs.readdirSync(path.join(ROOT, 'tests', 'backend')).filter((f) => /^test_.*\.py$/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, 'tests', 'backend', f), 'utf8')).join('\n');
