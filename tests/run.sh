@@ -102,7 +102,7 @@ pages() {
 BOARD="smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit explore fnlog functions health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions"
 pages board $BOARD
 # the board on Home Assistant's own core, a new one for every test (layer 3 too: tests/core/README.md)
-CORE="compare delete pause recorded restart sequences snapshots versions"
+CORE="compare delete merge pause recorded restart saved sequences snapshots versions"
 pages core $CORE
 
 if [ -n "$HA" ]; then

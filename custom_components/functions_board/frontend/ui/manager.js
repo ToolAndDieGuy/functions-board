@@ -315,11 +315,15 @@ export const managerPart = {
       if (again) return this._mgrCands();
       // (0.39.0b4: a function has a row however small, so any two can be ticked and merged)
       const list = rows.filter((c) => c.fn || c.members.length >= 2);
-      const order = (c) => (!c.fn ? 0 : this._mgrTodo(c).length ? 1 : 2);
-      list.sort((x, y) => order(x) - order(y) || x.parts[0] - y.parts[0]);
+      // (0.39.0b9) also one whose pieces are all counted with another's by their wiring: two functions wired together are the
+      // likeliest to be merged, and the second had no row to tick. (Its parts: none of the wiring's)
+      const have = new Set(list.map((c) => c.fn));
+      this._data.functions.filter((l) => !have.has(l) && this._labelMap.has(l)).forEach((l) => list.push(Object.assign(this._candOf(new Set(this._mgrHolders(l)), { fn: l, source: 'function' }, names), { key: 'fn-' + l, parts: [], nr: [], split: false, both: g.both, missing: [] })));
+      const order = (c) => (!c.fn ? 0 : this._mgrTodo(c).length ? 1 : 2), first = (c) => (c.parts.length ? c.parts[0] : n);
+      list.sort((x, y) => order(x) - order(y) || first(x) - first(y));
       // identity colours only: red, orange, amber and yellow are kept for alarm and warning states
       const SAFE = ['indigo', 'teal', 'purple', 'blue', 'green', 'cyan', 'deep-purple', 'light-blue', 'light-green', 'pink', 'brown', 'blue-grey', 'lime'];
-      list.forEach((c) => { c.color = SAFE[c.parts[0] % SAFE.length]; });
+      list.forEach((c) => { c.color = SAFE[first(c) % SAFE.length]; });
       // the offers each row can take: to merge it with the rows of the offer's other parts (never two functions made)
       const rowOf = new Map();
       list.forEach((c, i) => c.parts.forEach((p) => rowOf.set(p, i)));
@@ -336,13 +340,13 @@ export const managerPart = {
           c.offers.push({ k, rows: others });
         });
       });
-      // what was ticked or opened before: a row with one of those parts
-      const had = (set) => { const ps = new Set(); set.forEach((i) => (((g.cands || [])[i] || {}).parts || []).forEach((p) => ps.add(p))); return ps; };
+      // what was ticked or opened before: a row with one of those parts (one with none: the same function's)
+      const had = (set) => { const ps = new Set(); set.forEach((i) => { const c = (g.cands || [])[i]; if (c) (c.parts.length ? c.parts : [c.key]).forEach((p) => ps.add(p)); }); return ps; };
       const sp = had(g.sel), ep = had(g.expanded);
       g.sel = new Set(); g.expanded = new Set();
       list.forEach((c, i) => {
-        if (c.parts.some((p) => sp.has(p))) g.sel.add(i);
-        if (c.parts.some((p) => ep.has(p))) g.expanded.add(i);
+        if (sp.has(c.key) || c.parts.some((p) => sp.has(p))) g.sel.add(i);
+        if (ep.has(c.key) || c.parts.some((p) => ep.has(p))) g.expanded.add(i);
       });
       g.cands = list;
       return list;
@@ -386,10 +390,11 @@ export const managerPart = {
       const rows = [...g.sel].sort((a, b) => a - b).map((i) => g.cands[i]).filter(Boolean), kind = mergeKind(rows);
       if (kind === 'none') return;
       if (kind === 'functions') return this._mgrMergeAsk(rows);
-      const first = rows[0].parts[0], n = rows.length;
+      const f = rows.find((r) => r.fn), first = rows[0].parts[0], n = rows.length;
       g.sel = new Set();
-      this._mgrJoin(rows.flatMap((r) => r.parts).join(','));
-      const i = g.cands.findIndex((c) => c.parts.includes(first));
+      // (a function none of the wiring's parts stands for: the groups' parts are its from here on)
+      if (f && !f.parts.length) { rows.forEach((r) => r.parts.forEach((x) => { g.parts[x].fn = f.fn; })); this._mgrCands(); } else this._mgrJoin(rows.flatMap((r) => r.parts).join(','));
+      const i = g.cands.findIndex((c) => (f ? c.fn === f.fn : c.parts.includes(first)));
       if (kind === 'groups') { this._toast(P('mgr_merged_said', n)); return; }
       if (i >= 0) this._mgrImport([i]);
     },

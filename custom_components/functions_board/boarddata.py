@@ -7,7 +7,8 @@ back, two functions merged). A change is a list of parts, each naming one thing 
   (None: it wasn't there); to: what it becomes (None: it goes); at: its place in the list
 - `move`: {label, id, on, into, as?, name?, at?} a check to another function: the row as it is stored, with what a board
   that asks can't read of it. Only its id and its name may change
-- `layout`: {label, on, to} a function's layout: on: the revision it was read at, or the mark of what it held; or {label, set}:
+- `layout`: {label, on, to} a function's layout: on: the revision it was read at, or the mark of what it held (None: it had none,
+  or one nobody made anything of); or {label, set}:
   only some places in it, each {at: [key, key ...], on: the mark of what is there, to: what comes there (left out: it goes)}
 - `function`: {label, to: "in" | "out", at?, bare?} one function on the list, or off it. bare: with all that is kept with it; checks
   or a layout this change doesn't name are something it wasn't read with
@@ -73,6 +74,11 @@ def json_len(obj: Any) -> int | None:
 def layout_mark(layout: Any) -> str:
     """The mark of a layout, by what a person made of it."""
     return mark({k: v for k, v in layout.items() if k not in _ASIDE} if isinstance(layout, dict) else layout)
+
+
+def blank(layout: Any) -> bool:
+    """A layout nobody made anything of: a board gives a function one the first time it is opened, so it counts as none."""
+    return not isinstance(layout, dict) or not any(v for k, v in layout.items() if k not in _ASIDE and (k, v) != ("dir", "right"))
 
 
 def differ(was: dict[str, Any], now: dict[str, Any], at: tuple[str, ...] = ()) -> list[dict[str, Any]]:
@@ -283,7 +289,7 @@ class _Draft:
         self.laid.add(label)
         if now == to:
             return
-        fits = on is NOTHING or (on is None and now is None) or (isinstance(on, int) and not isinstance(on, bool) and on == rev) or (isinstance(on, str) and now is not None and on == layout_mark(now))
+        fits = on is NOTHING or (on is None and blank(now)) or (isinstance(on, int) and not isinstance(on, bool) and on == rev) or (isinstance(on, str) and now is not None and on == layout_mark(now))
         if not fits and not self.force:
             self.changed.append({"op": i, "label": label, "layout": True, "now": now, "rev": rev})
             return

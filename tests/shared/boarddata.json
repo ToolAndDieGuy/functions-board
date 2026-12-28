@@ -9250,43 +9250,6 @@
      }
     ],
     "answer": {
-     "done": false,
-     "changed": [
-      {
-       "op": 2,
-       "label": "garage",
-       "layout": true,
-       "now": {
-        "nodes": {}
-       },
-       "rev": 0
-      }
-     ]
-    }
-   },
-   {
-    "parts": [
-     {
-      "op": "check",
-      "label": "garage",
-      "id": "a",
-      "on": {
-       "$mark": [
-        "garage",
-        "a"
-       ]
-      },
-      "to": null
-     },
-     {
-      "op": "function",
-      "label": "garage",
-      "to": "out",
-      "bare": true
-     }
-    ],
-    "force": true,
-    "answer": {
      "done": true,
      "undo": [
       {
@@ -9296,6 +9259,13 @@
        "to": {
         "nodes": {}
        }
+      },
+      {
+       "op": "function",
+       "label": "garage",
+       "to": "in",
+       "at": 1,
+       "bare": true
       },
       {
        "op": "check",
@@ -9323,13 +9293,6 @@
         ]
        },
        "at": 0
-      },
-      {
-       "op": "function",
-       "label": "garage",
-       "to": "in",
-       "at": 1,
-       "bare": true
       },
       {
        "op": "check",
@@ -9381,98 +9344,46 @@
     }
    },
    {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "a",
+      "on": {
+       "$mark": [
+        "garage",
+        "a"
+       ]
+      },
+      "to": null
+     },
+     {
+      "op": "function",
+      "label": "garage",
+      "to": "out",
+      "bare": true
+     }
+    ],
+    "force": true,
+    "answer": {
+     "done": true,
+     "undo": [],
+     "checks": {
+      "garage": []
+     },
+     "marks": {
+      "garage": {}
+     },
+     "check_revs": {
+      "garage": 1
+     }
+    }
+   },
+   {
     "undo": 2,
     "answer": {
      "done": true,
-     "undo": [
-      {
-       "op": "check",
-       "label": "garage",
-       "id": "a",
-       "on": "31af9d7aa0075785",
-       "to": null
-      },
-      {
-       "op": "function",
-       "label": "garage",
-       "to": "out",
-       "bare": true
-      },
-      {
-       "op": "check",
-       "label": "garage",
-       "id": "b",
-       "on": "ed2048b5505f7685",
-       "to": null
-      },
-      {
-       "op": "layout",
-       "label": "garage",
-       "on": "bee146e18822b8b9",
-       "to": null
-      }
-     ],
-     "functions": [
-      "a",
-      "garage"
-     ],
-     "fn_rev": 2,
-     "revs": {
-      "garage": 2
-     },
-     "checks": {
-      "garage": [
-       {
-        "id": "a",
-        "name": "a",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       },
-       {
-        "id": "b",
-        "name": "b",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       }
-      ]
-     },
-     "marks": {
-      "garage": {
-       "a": "31af9d7aa0075785",
-       "b": "ed2048b5505f7685"
-      }
-     },
-     "check_revs": {
-      "garage": 2
-     }
+     "undo": []
     }
    },
    {
@@ -9518,46 +9429,6 @@
      "checks": {
       "garage": [
        {
-        "id": "a",
-        "name": "a",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       },
-       {
-        "id": "b",
-        "name": "b",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       },
-       {
         "id": "c",
         "name": "c",
         "at": 1,
@@ -9581,48 +9452,19 @@
      },
      "marks": {
       "garage": {
-       "a": "31af9d7aa0075785",
-       "b": "ed2048b5505f7685",
        "c": "0475fd7715277d9d"
       }
      },
      "check_revs": {
-      "garage": 3
+      "garage": 2
      }
     }
    },
    {
     "undo": 3,
     "answer": {
-     "done": false,
-     "changed": [
-      {
-       "op": 1,
-       "label": "garage",
-       "id": "c",
-       "now": {
-        "id": "c",
-        "name": "c",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       },
-       "mark": "0475fd7715277d9d"
-      }
-     ]
+     "done": true,
+     "undo": []
     }
    },
    {
@@ -9630,243 +9472,14 @@
     "force": true,
     "answer": {
      "done": true,
-     "undo": [
-      {
-       "op": "check",
-       "label": "garage",
-       "id": "c",
-       "on": null,
-       "to": {
-        "id": "c",
-        "name": "c",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       },
-       "at": 0
-      },
-      {
-       "op": "layout",
-       "label": "garage",
-       "on": null,
-       "to": {
-        "nodes": {}
-       }
-      },
-      {
-       "op": "check",
-       "label": "garage",
-       "id": "b",
-       "on": null,
-       "to": {
-        "id": "b",
-        "name": "b",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       },
-       "at": 0
-      },
-      {
-       "op": "function",
-       "label": "garage",
-       "to": "in",
-       "at": 1,
-       "bare": true
-      },
-      {
-       "op": "check",
-       "label": "garage",
-       "id": "a",
-       "on": null,
-       "to": {
-        "id": "a",
-        "name": "a",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       },
-       "at": 0
-      }
-     ],
-     "functions": [
-      "a"
-     ],
-     "fn_rev": 3,
-     "revs": {
-      "garage": 3
-     },
-     "checks": {
-      "garage": []
-     },
-     "marks": {
-      "garage": {}
-     },
-     "check_revs": {
-      "garage": 4
-     }
+     "undo": []
     }
    },
    {
     "undo": 6,
     "answer": {
      "done": true,
-     "undo": [
-      {
-       "op": "check",
-       "label": "garage",
-       "id": "a",
-       "on": "31af9d7aa0075785",
-       "to": null
-      },
-      {
-       "op": "function",
-       "label": "garage",
-       "to": "out",
-       "bare": true
-      },
-      {
-       "op": "check",
-       "label": "garage",
-       "id": "b",
-       "on": "ed2048b5505f7685",
-       "to": null
-      },
-      {
-       "op": "layout",
-       "label": "garage",
-       "on": "bee146e18822b8b9",
-       "to": null
-      },
-      {
-       "op": "check",
-       "label": "garage",
-       "id": "c",
-       "on": "0475fd7715277d9d",
-       "to": null
-      }
-     ],
-     "functions": [
-      "a",
-      "garage"
-     ],
-     "fn_rev": 4,
-     "revs": {
-      "garage": 4
-     },
-     "checks": {
-      "garage": [
-       {
-        "id": "a",
-        "name": "a",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       },
-       {
-        "id": "b",
-        "name": "b",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       },
-       {
-        "id": "c",
-        "name": "c",
-        "at": 1,
-        "start": {},
-        "items": [],
-        "answers": [],
-        "steps": [
-         {
-          "op": "next"
-         }
-        ],
-        "expect": [
-         {
-          "k": "state",
-          "id": "light.a",
-          "state": "on"
-         }
-        ]
-       }
-      ]
-     },
-     "marks": {
-      "garage": {
-       "a": "31af9d7aa0075785",
-       "b": "ed2048b5505f7685",
-       "c": "0475fd7715277d9d"
-      }
-     },
-     "check_revs": {
-      "garage": 5
-     }
+     "undo": []
     }
    },
    {
@@ -9924,10 +9537,8 @@
        "bare": true
       }
      ],
-     "functions": [
-      "garage"
-     ],
-     "fn_rev": 5,
+     "functions": [],
+     "fn_rev": 2,
      "revs": {
       "a": 2
      },
@@ -9943,6 +9554,278 @@
      "check_revs": {
       "a": 0
      }
+    }
+   }
+  ]
+ },
+ {
+  "name": "a layout nobody made anything of counts as none",
+  "start": {
+   "functions": [
+    "garage",
+    "porch"
+   ],
+   "layouts": {
+    "garage": {
+     "nodes": {},
+     "frames": [],
+     "notes": [],
+     "view": {
+      "x": 1
+     },
+     "categories": null,
+     "dir": "right"
+    },
+    "porch": {
+     "nodes": {},
+     "frames": [],
+     "notes": [],
+     "view": {
+      "x": 1
+     },
+     "categories": null,
+     "dir": "down"
+    }
+   }
+  },
+  "steps": [
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "on": null,
+      "to": {
+       "nodes": {
+        "a.b": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      }
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "set": [
+        {
+         "at": [
+          "nodes",
+          "a.b"
+         ],
+         "on": "bede63aec750e1c0"
+        },
+        {
+         "at": [
+          "frames"
+         ],
+         "on": null,
+         "to": []
+        },
+        {
+         "at": [
+          "notes"
+         ],
+         "on": null,
+         "to": []
+        },
+        {
+         "at": [
+          "categories"
+         ],
+         "on": null,
+         "to": null
+        },
+        {
+         "at": [
+          "dir"
+         ],
+         "on": null,
+         "to": "right"
+        }
+       ]
+      }
+     ],
+     "revs": {
+      "garage": 1
+     }
+    }
+   },
+   {
+    "undo": 0,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "set": [
+        {
+         "at": [
+          "nodes",
+          "a.b"
+         ],
+         "on": null,
+         "to": {
+          "x": 1,
+          "y": 1
+         }
+        },
+        {
+         "at": [
+          "frames"
+         ],
+         "on": "97d170e1550eee4a"
+        },
+        {
+         "at": [
+          "notes"
+         ],
+         "on": "97d170e1550eee4a"
+        },
+        {
+         "at": [
+          "categories"
+         ],
+         "on": "2be88ca4242c76e8"
+        },
+        {
+         "at": [
+          "dir"
+         ],
+         "on": "f73891ffcd747614"
+        }
+       ]
+      }
+     ],
+     "revs": {
+      "garage": 2
+     },
+     "layouts": {
+      "garage": {
+       "nodes": {},
+       "frames": [],
+       "notes": [],
+       "categories": null,
+       "dir": "right"
+      }
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "function",
+      "label": "garage",
+      "to": "out",
+      "bare": true
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "on": null,
+       "to": {
+        "nodes": {},
+        "frames": [],
+        "notes": [],
+        "categories": null,
+        "dir": "right"
+       }
+      },
+      {
+       "op": "function",
+       "label": "garage",
+       "to": "in",
+       "at": 0,
+       "bare": true
+      }
+     ],
+     "functions": [
+      "porch"
+     ],
+     "fn_rev": 1,
+     "revs": {
+      "garage": 3
+     },
+     "layouts": {
+      "garage": null
+     },
+     "checks": {
+      "garage": []
+     },
+     "marks": {
+      "garage": {}
+     },
+     "check_revs": {
+      "garage": 0
+     }
+    }
+   },
+   {
+    "undo": 2,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "function",
+       "label": "garage",
+       "to": "out",
+       "bare": true
+      },
+      {
+       "op": "layout",
+       "label": "garage",
+       "on": "fbf0114b1807e215",
+       "to": null
+      }
+     ],
+     "functions": [
+      "garage",
+      "porch"
+     ],
+     "fn_rev": 2,
+     "revs": {
+      "garage": 4
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "function",
+      "label": "porch",
+      "to": "out",
+      "bare": true
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 0,
+       "label": "porch",
+       "layout": true,
+       "now": {
+        "nodes": {},
+        "frames": [],
+        "notes": [],
+        "view": {
+         "x": 1
+        },
+        "categories": null,
+        "dir": "down"
+       },
+       "rev": 0
+      }
+     ]
     }
    }
   ]

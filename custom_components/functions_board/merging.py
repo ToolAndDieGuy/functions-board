@@ -22,7 +22,7 @@ from typing import Any
 from homeassistant.core import Context
 from homeassistant.helpers import area_registry as ar, entity_registry as er, label_registry as lr
 
-from .boarddata import change, change_now, layout_mark, why_not
+from .boarddata import blank, change, change_now, layout_mark, why_not
 from .checks import RULES_ID
 from .gateway import Refused
 from .prints import canon, mark
@@ -171,7 +171,7 @@ class Merging:
                 lay[k] = v
         if groups:
             lay["panel"] = {**panel, "groups": groups}
-        if lay != was:
+        if lay != was and not blank(lay):
             # (into: taken back place by place too where the one that stays had no layout yet: the board gives its boxes one)
             parts.append({"op": "layout", "label": into, "on": layout_mark(was) if isinstance(was, dict) else None, "to": lay, "into": True})
         return {"parts": parts, "each": each}

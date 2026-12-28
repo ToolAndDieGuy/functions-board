@@ -138,7 +138,7 @@ export const savedPart = {
           continue;
         }
         // another board saved this function's layout since this one read it: its version won
-        this._toast(T('was_rearranged_on_another_board', { fnName: this._fnName(c.label) }));
+        if (c.kind !== 'taken') this._toast(T('was_rearranged_on_another_board', { fnName: this._fnName(c.label) }));
         if (this._model && this._model.label === c.label) this._placeSoon(() => { this._place(); this._render(); });
       }
       this._verOnFollow();

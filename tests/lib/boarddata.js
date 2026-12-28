@@ -10,6 +10,7 @@ const text = (v) => (Array.isArray(v) ? '[' + v.map(text).join(',') + ']' : isOb
 const same = (a, b) => text(a) === text(b), size = (v) => Buffer.byteLength(JSON.stringify(v));
 const mark = (v) => crypto.createHash('sha1').update(text(v)).digest('hex').slice(0, 16);
 const layoutMark = (L) => mark(isObj(L) ? Object.fromEntries(Object.entries(L).filter(([k]) => !ASIDE.includes(k))) : L);
+const blank = (L) => !isObj(L) || !Object.entries(L).some(([k, v]) => !ASIDE.includes(k) && !(k === 'dir' && v === 'right') && (Array.isArray(v) ? v.length : isObj(v) ? Object.keys(v).length : v));
 const marksOf = (rows) => Object.fromEntries((rows || []).map((r) => [r.id, mark(r)]));
 
 function differ(was, now, at = []) {
@@ -72,7 +73,7 @@ function change(st, parts, { dry = false, force = false, client = '' } = {}) {
       if (to && !isObj(to)) { bad.push({ op: i, why: 'a layout must be an object' }); return; }
       about.add(p.label);
       if (same(now, to)) return;
-      const fits = !('on' in p) || (p.on === null && now === undefined) || (typeof p.on === 'number' && p.on === rev) || (typeof p.on === 'string' && now !== undefined && p.on === layoutMark(now));
+      const fits = !('on' in p) || (p.on === null && blank(now)) || (typeof p.on === 'number' && p.on === rev) || (typeof p.on === 'string' && now !== undefined && p.on === layoutMark(now));
       if (!fits && !force) { changed.push({ op: i, label: p.label, layout: true, now: now === undefined ? null : now, rev }); return; }
       if (to) lays[p.label] = Object.fromEntries(Object.entries(clone(to)).filter(([k]) => !PAUSE.includes(k))); else delete lays[p.label];
       const L = lays[p.label];

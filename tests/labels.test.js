@@ -64,8 +64,9 @@ check('a holder as the manager writes it', JSON.stringify([holderOf('light.a'), 
   check('0.36.10 (S4) its label made again within 30 days: back on the list with its layout and checks, the mark gone',
     back.functions.join() === 'porch,garage' && back.layouts.garage.gone === undefined && back.layouts.garage.goneFn === undefined && back.layouts.garage.nodes.a.x === 1 && back.checks.garage.length === 1, back);
   const r3 = labelsGone(d, has('porch', 'hidden', 'x'), 3, t0 + GONE_KEEP_MS + 1);
-  check('0.36.10 (S4) gone longer than 30 days: its layout and checks go, and it\'s named for its versions to go',
-    r3.dropped.sort().join() === 'garage,old' && !d.layouts.garage && !d.checks.garage && !d.layouts.old && !d.checks.old && !!d.layouts.porch, r3);
+  // (0.39.0b9) they go together, as one change the board asks for: until that is done they are here as they were
+  check('0.36.10 (S4) gone longer than 30 days: named for its layout, checks and versions to go, and asked for again until they are gone',
+    r3.dropped.sort().join() === 'garage,old' && !!d.layouts.garage && d.checks.garage.length === 1 && labelsGone(d, has('porch', 'hidden', 'x'), 3, t0 + GONE_KEEP_MS + 9).dropped.length === 2, r3);
   const none = data(), r4 = labelsGone(none, has(), 0, t0);
   const all = data(), r5 = labelsGone(all, has('x'), 1, t0);
   check('0.36.10 (S4) no labels at all, or every function\'s gone at once: nothing changes (a registry that couldn\'t be read)',

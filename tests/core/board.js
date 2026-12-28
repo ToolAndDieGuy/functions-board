@@ -152,6 +152,38 @@ class Board {
   // (on a version's tab, from its banner)
   async sandbox() { const v = await this.$('.vban').count(); await this._click(v ? '.vban [data-act="ver-sbx-cur"]' : '.tools [data-act="lens"][data-v="sandbox"]'); if (await this.$('.modal [data-act="sbx-start"]').count()) await this._click('.modal [data-act="sbx-start"]'); return this._text('.drawer'); }
 
+  // ---- Sort into functions: rows ticked by name, and two functions merged in its dialog
+  async tickFunctions(...names) { await this.goTo('Sort into functions'); for (const n of names) await this._done(this.$('.page .cand').filter({ has: this.page.locator(`input.cname[value="${n}"], .cname.static:text-is("${n}")`) }).first().locator('input[data-csel]').check()); }
+  // → what the dialog says of the merge: which stays, what moves and comes, why it can't be, and whether its button can be pressed
+  async askMerge(...names) { await this.tickFunctions(...names); await this._click('.page [data-act="mgr-merge-sel"]'); return this.mergeSays(); }
+  async mergeSays() {
+    if (!(await this.$('.modal .mgmdlg').count())) return null;
+    return this.$('.modal .mgmdlg').evaluate((d) => { const t = (x) => x.textContent.replace(/\s+/g, ' ').trim(), go = d.querySelector('.dft .fbb-primary'); return { stays: t(d.querySelector('[data-mstay]:checked').closest('label').querySelector('.fbrt')), list: [...d.querySelectorAll('.mgmlist li')].map(t), why: [...d.querySelectorAll('.mgmwhy .dwarn')].map(t), can: !go.disabled }; });
+  }
+  async letStay(name) { await this._done(this.$('.modal .mgmstay').filter({ hasText: name }).first().locator('input').check()); return this.mergeSays(); }
+  async merge() { await this._click('.modal .mgmdlg .fbb-primary'); }
+
+  // ---- the function's saved checks (Edit's panel, its Checks): each with how it stands; its menu; the rules above them
+  async checks() { if (!(await this.$('.drawer .fchk').count())) { await this._click('.tools [data-act="fn-tune"]'); await this._click('.drawer .ibar.ifn button:has-text("Checks")'); } return this.checksShown(); }
+  async checksShown() { return this.$('.drawer .fchk .ckr').evaluateAll((l) => l.map((r) => ({ name: r.querySelector('.ckn').textContent, how: { ok: 'passes', bad: 'fails', unsure: 'can\'t say', none: 'not run' }[(/\bck-(ok|bad|unsure|none)\b/.exec(r.className) || [])[1]], says: r.querySelector('.ckhow').textContent }))); }
+  async rules() { return (await this.$('.drawer .fnrules .fnrl li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()); }
+  // the function's rules in their dialog: one added to them; saved (null), or why not (the dialog stays)
+  async addRule() { await this._click('.drawer .fnrules [data-act="rules-edit"][data-add="1"]'); const s = this.$('.modal .cked li').last().locator('select'); for (let i = 0; i < await s.count(); i++) if (!(await s.nth(i).inputValue()) && (await s.nth(i).locator('option').count()) > 1) await this._done(s.nth(i).selectOption({ index: 1 })); }
+  async saveRules() { await this._click('.modal .dft .fbb-primary'); return (await this.dialog()) ? (await this.dialogSays()) || '' : null; }
+  _check(name) { return this.$('.drawer .ckr').filter({ has: this.page.locator('.ckn').getByText(name, { exact: true }) }).first(); }
+  async checkMenu(name, item) { await this._done(this._check(name).locator('[data-act="chk-more"]').click()); await this.choose(item); }
+  async deleteCheck(name) { await this.checkMenu(name, /^Delete/); }
+  // its editor: opened, its name typed, saved; what the dialog asks when somebody else was quicker, and the answer to it
+  async editCheck(name) { await this.checkMenu(name, /^Edit/); }
+  async nameCheck(to) { await this.$('.modal input[name="ckname"]').fill(to); }
+  async saveCheck() { await this._click('.modal .dft .fbb-primary'); return this.asksNewer(); }
+  async asksNewer() { return (await this.$('.modal .cknewer').count()) ? this._text('.modal .cknewer p') : null; }
+  async answerNewer(text) { await this._done(this.$('.modal .cknewer button').filter({ hasText: text }).first().click()); }
+  dialogSays() { return this._text('.modal .dval'); }
+  // Record it again, from the check's row: its steps are played, and the dialog to save it is open
+  async recordAgain(name) { await this._done(this._check(name).locator('[data-act="chk-again"]').click()); }
+  offersRecordAgain(name) { return this._check(name).locator('[data-act="chk-again"]').count().then(Boolean); }
+
   // the boxes on the board, by entity id; one's name and the line under it
   nameOf(id) { return this._text(`.nodes .node[data-key="${id}"] .name`); }
   stateOf(id) { return this._text(`.nodes .node[data-key="${id}"] .sub`); }

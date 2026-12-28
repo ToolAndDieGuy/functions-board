@@ -43,6 +43,8 @@ const withLater = (c, raw) => {
 // with a step or an expectation left out that the stored one doesn't itself say is left out
 const lostPart = (raw, c) => !c || (c.cut || []).includes('unknown') && !(Array.isArray(raw.cut) && raw.cut.includes('unknown'));
 const json = (x) => (x ? JSON.stringify(x) : null);
+// a layout nobody made anything of (a function gets one the first time it is opened)
+const blank = (L) => !L || !Object.entries(L).some(([k, v]) => !['view', 'gone', 'goneFn'].includes(k) && !(k === 'dir' && v === 'right') && (v && typeof v === 'object' ? Object.keys(v).length : v));
 
 export class BoardSync {
   // link: the board's Link; opt: { key (the user-data key), client() (this board's id, so its own saves aren't taken
@@ -113,7 +115,7 @@ export class BoardSync {
   // by whichever page they last touched, so an order made on a phone was lost to a computer left open. Here each change
   // is made on what is stored now, one at a time.
   // (0.39.0b9) what shows is what is stored with the choices made here laid over it, in order: one that is kept goes from the
-  // choices, one that couldn't be stays for this visit, and neither takes a later one with it
+  // choices (with any before it that couldn't be), one that couldn't be stays for this visit, and neither takes a later one with it
   get home() { return this._homeNow.reduce((v, change) => change(v) || v, this._homeKept); }
   async _homeStored(o) {
     const r = await this.link.ask({ type: 'frontend/get_user_data', key: this.key + '_home' }, o);
@@ -131,7 +133,7 @@ export class BoardSync {
       if (!next) { this._homeNow = this._homeNow.filter((x) => x !== change); return null; }
       await this.link.ask({ type: 'frontend/set_user_data', key: this.key + '_home', value: next });
       this._homeKept = next;
-      this._homeNow = this._homeNow.filter((x) => x !== change);
+      this._homeNow = this._homeNow.slice(this._homeNow.indexOf(change) + 1);
       return next;
     });
   }
@@ -274,8 +276,8 @@ export class BoardSync {
   }
 
   // ---- writing what a person did on the board since the last time. Returns the layouts another board saved since this one read
-  // them: { label, layout } (its version won and is now in d; the board redraws and says so), and what was refused: { kind:
-  // 'refused', label (none: the list), res } (the numbers in it; it isn't sent again until it is another)
+  // them: { label, layout } (its version won and is now in d; the board redraws and says so; kind 'taken': this board had made
+  // nothing of its own), and what was refused: { kind: 'refused', label (none: the list), res } (the numbers in it; it isn't sent again until it is another)
   async write(d) {
     const jobs = [], told = [];
     let ownView = 0;
@@ -340,7 +342,8 @@ export class BoardSync {
       // another board saved this function's layout since this one read it: its version wins
       this.revs[label] = r.changed[0].rev;
       this.takeLayout(d, label, r.changed[0].now);
-      told.push({ label, layout: r.changed[0].now });
+      // (with nothing of this board's lost, there is nothing to say)
+      told.push(Object.assign({ label, layout: r.changed[0].now }, was == null && blank(JSON.parse(j)) ? { kind: 'taken' } : {}));
       return;
     }
     back();

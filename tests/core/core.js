@@ -213,6 +213,11 @@ class Core extends FakeHA {
       checks: by(Object.entries(checks.checks || {}).filter(([, v]) => v.length).map(([l, v]) => [name(l), v])),
     };
   }
+  // a function's saved checks and rules as they are kept, and somebody else (another board, on a phone) saving one, or taking
+  // one out: only that one, as every board does
+  async checks(fn) { const l = await this.label(fn); return l ? (await this.conn.ask({ type: 'functions_board/checks', label: l })).checks : []; }
+  async saveCheck(fn, check, at) { const label = await this.label(fn); const r = await this.conn.ask({ type: 'functions_board/change', parts: [{ op: 'check', label, id: check.id, to: check, ...(at == null ? {} : { at }) }], force: true, client: 'home' }); if (!r.done) throw new Error('not saved: ' + JSON.stringify(r)); await this.settled(); }
+  async dropCheck(fn, id) { const label = await this.label(fn); await this.conn.ask({ type: 'functions_board/change', parts: [{ op: 'check', label, id, to: null }], force: true, client: 'home' }); await this.settled(); }
   async versions(fn) { return (await this.conn.ask({ type: 'functions_board/versions', label: this.labelOf[fn] })).versions; }
   version(fn, version_id) { return this.conn.ask({ type: 'functions_board/version_get', label: this.labelOf[fn], version_id }); }
 
