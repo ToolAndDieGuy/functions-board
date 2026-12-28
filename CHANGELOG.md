@@ -310,7 +310,8 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 - A function's list kept an empty band at its top after a function with a saved version's tab open, and the strip over a version could lie
   over the first rows beside a panel. On a phone, the list's find row stayed open, and empty, in the next function.
 - **The function you have open goes, somewhere else.** Merged into another or taken off the list on another device, it left you in the
-  first function of the list without a word. You are now taken to where its pieces went, or to Home, and told why.
+  first function of the list without a word. You are now taken to where its pieces went, or to Home, and told why. A change you hadn't
+  saved yet is kept, and a button opens it there.
 - **Make active** said "The saved checks come back too" of a version from before there were any, and those you had saved since went. It now
   lists which come back, which change and which go, by name, and what becomes of the rules.
 - Under Versions, a version that differs only in the layout was "The same as now". It says "but for the layout", as **Running now** does.

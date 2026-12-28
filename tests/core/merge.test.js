@@ -2,6 +2,7 @@
 // Undo and Redo, with another board saving in between.
 const { test, suite } = require('./fixtures');
 const { garage, same, diff } = require('./home');
+const { Driver } = require('../judge/driver');
 const { check, done } = suite('core-merge');
 const LAMP = 'light.porch', AUTO = 'automation.porch_light', BOTH = 'automation.garage_left_open';
 const TWO = (more = {}) => garage({
@@ -86,6 +87,21 @@ test('Another board with the function open that goes: merged, it is where the pi
   await board.hide('Garage');
   await two.look(3);
   check('the last one: the first screen, and why', (await two.firstScreen()) && /^Garage isn't a function any more\.$/.test(((await two.said()) || '').trim()), [await two.firstScreen(), await two.title(), await two.said()]);
+});
+
+// (0.39.0b10: what was said of the change was gone as soon as where the function went was)
+test('A change not saved yet, on another board, in the function that is merged away: it is kept, that is said, and Open has it', async ({ start }) => {
+  const DAWN = 'automation.dawn_light', { home, board, another } = await start(TWO({ automations: {
+    porch: { alias: 'Porch light', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], actions: [{ action: 'light.turn_on', target: { entity_id: LAMP } }] },
+    dawn: { alias: 'Dawn light', triggers: [{ trigger: 'time', at: '05:30:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: LAMP } }] },
+  }, functions: { Porch: [AUTO, LAMP, BOTH], Attic: [DAWN] } }));
+  const { page, board: two } = await another(), d = new Driver({ home, page });
+  await two.open('Attic'); await d.openEdit(DAWN); await d.setTime('06:20');
+  await board.askMerge('Porch', 'Attic'); await board.merge();
+  await two.look(3);
+  check('why, and that the change is kept', (await two.title()) === 'Porch' && /^Attic isn't a function any more\. What was in it is in Porch\. Your changes to Dawn light aren't saved yet/.test((await two.said()) || ''), [await two.title(), await two.said()]);
+  await two.press('Open');
+  check('Open: Edit has it, as it was typed', (await d.time()) === '06:20', [await d.time(), await two.title()]);
 });
 
 test('A check that came with the merge and was changed since: Undo asks before it takes that back', async ({ start }) => {

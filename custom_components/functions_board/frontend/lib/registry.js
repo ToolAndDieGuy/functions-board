@@ -193,7 +193,7 @@ export const PARTS = {
   tune: {
     owns: ['_tune'],
     offers: ['_canTune', '_openFnTune', '_openTune', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot',
-      '_tuneHolds', '_tuneLiveCan', '_tuneLiveCtl', '_tuneNow', '_tunePins', '_tunePresetCancel', '_tunePresetOk',
+      '_tuneHolds', '_tuneInHand', '_tuneLiveCan', '_tuneLiveCtl', '_tuneNow', '_tunePins', '_tunePresetCancel', '_tunePresetOk',
       '_tuneRefresh', '_tuneReopen', '_tuneSentence', '_tuneUnsaved'],
   },
   compare: {
@@ -488,6 +488,7 @@ export const USES = {
       '_runFnDelete', '_runItemDelete', '_sharedWhy'],
     saved: ['_save'],
     tools: ['_addMenu'],
+    tune: ['_tuneInHand'],
   },
   go: {
     core: ['_closeDrawer', '_closeMenu', '_closeModal', '_open', '_pageOf', '_pageTitle', '_placeNow', '_placeOf',

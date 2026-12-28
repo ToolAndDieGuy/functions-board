@@ -485,13 +485,16 @@ export const functionsPart = {
       const at = new Map(), had = [...m.nodes.values()].filter((n) => n.kind === 'member'), name = m.name || was;
       had.forEach((n) => this._homeOf(n.key, was).forEach((l) => at.set(l, (at.get(l) || 0) + 1)));
       const into = [...at].filter(([, n]) => n * 2 > had.length).sort((a, b) => b[1] - a[1]).map(([l]) => l)[0];
+      // (a change being made in Edit is kept, and that is said with it)
+      const held = this._tuneInHand();
       this._closeDrawer();
       this._fnGone(was);
       if (into) await this._open(into, false, { replace: true });
       else if (!fns.length) none();
       else if (this._mode() === 'panel') { this._renderHeader(); this._showPage({ page: 'home', parts: [] }, { replace: true }); }
       else await this._open(fns[0]);
-      this._toast(into ? T('fn_left_into', { name, into: this._fnName(into) }) : T('fn_left', { name }));
+      const say = into ? T('fn_left_into', { name, into: this._fnName(into) }) : T('fn_left', { name });
+      this._toast(held ? `${say} ${held.say}` : say, held && into ? held.acts : undefined);
     },
     // label several items, carrying on past ones that can't take a label; one undo step for all of them
     // (0.39.0b5) moved: [{ id, from }] the ones that left another function for this one

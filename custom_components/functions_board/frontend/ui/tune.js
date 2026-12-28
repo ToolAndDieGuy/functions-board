@@ -1000,11 +1000,18 @@ export const tunePart = joinPart('tune', {
       c.items.forEach((t) => { if (!kept.includes(t)) S.drafts.delete(t.key); });
       kept.forEach((t) => S.drafts.set(t.key, { base: t.base, draft: t.draft, rekeys: t.rekeys }));
       if (!kept.length) return;
-      const back = c.mode === 'fn' ? '@fn' : c.items[0].key;
+      const { back, say, acts } = this._tuneKeptSay(c, kept);
       const own = next && ((next.mode === 'sandbox' && next.tune === back) || (next.mode === 'tune' && (next.key === back || (next.fn && back === '@fn'))));
       this._cmpLeft(next && next.mode === 'sandbox' && own);
-      if (!own) this._toast(kept.length === 1 ? T('tune_kept', { name: kept[0].name }) : T('tune_kept_n', { n: kept.length }), [{ text: T('tune_open_again'), fn: () => this._tuneReopen(back) }]);
+      if (!own) this._toast(say, acts);
     },
+    // what is said of changes that are kept as the panel shows something else, with the way back to them
+    _tuneKeptSay(c, kept) {
+      const back = c.mode === 'fn' ? '@fn' : c.items[0].key;
+      return { back, say: kept.length === 1 ? T('tune_kept', { name: kept[0].name }) : T('tune_kept_n', { n: kept.length }), acts: [{ text: T('tune_open_again'), fn: () => this._tuneReopen(back) }] };
+    },
+    // ... of those in hand now, for whoever is about to say something else over it; null: there are none
+    _tuneInHand() { const c = this._tune && this._tune.cur, kept = c ? c.items.filter((t) => this._tuneDirty(t)) : []; return kept.length ? this._tuneKeptSay(c, kept) : null; },
     // configs changed (a reload heard, an Undo): what's open is read again; with unsaved changes, marked stale if what's
     // stored moved on
     _tuneRefresh() {

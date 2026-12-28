@@ -25097,7 +25097,7 @@
  {
   "name": "functions: a board whose function was merged away says nothing (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
-  "find": "      this._toast(into ? T('fn_left_into', { name, into: this._fnName(into) }) : T('fn_left', { name }));\n",
+  "find": "      this._toast(held ? `${say} ${held.say}` : say, held && into ? held.acts : undefined);\n",
   "replace": "",
   "suite": "core-merge",
   "only": "Another board with the function open",
@@ -25201,5 +25201,14 @@
   "suite": "core-merge",
   "only": "Another board with the function open",
   "expect": "the last one: the first screen"
+ },
+ {
+  "name": "functions: a change in hand is said nothing of as its function goes (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "const held = this._tuneInHand();",
+  "replace": "const held = null;",
+  "suite": "core-merge",
+  "only": "A change not saved yet",
+  "expect": "why, and that the change is kept"
  }
 ]
