@@ -23573,7 +23573,7 @@
   "replace": "      this._cflDraw();",
   "suite": "board-home",
   "only": "a check added or changed on another board",
-  "expect": "and back in it once it is brought back there"
+  "expect": "a row dismissed on another board is out of Home's number|and back in it once it is brought back there"
  },
  {
   "name": "health, lib: what couldn't be read is nobody's (0.39.0b9)",

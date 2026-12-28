@@ -661,7 +661,7 @@ test('0.32.0 Make this a setting: a linked pair, live changes, Undo, fixed again
   // was none (a board opened on a function had none, and said nothing). Not at once: Home Assistant answers a save, and then sets what
   // was saved up again; a look begun there read its old config, or none
   await fake.idle(300);
-  const n0 = fake.calls.length, looks = () => fake.calls.slice(n0).filter((c) => c.kind === 'ws' && c.type === 'trace/list').length;
+  const n0 = fake.calls.length, looks = () => fake.calls.slice(n0).filter((c) => c.type === 'lovelace/dashboards/list').length;   // (only a look at the whole home asks for these)
   await el(page, (bb) => { bb._store._answers.delete('home'); bb._tuneDraw(); });
   await page.waitForTimeout(700);
   const soon = looks();
