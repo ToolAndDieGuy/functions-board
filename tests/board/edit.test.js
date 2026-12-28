@@ -660,15 +660,16 @@ test('0.32.0 Make this a setting: a linked pair, live changes, Undo, fixed again
   // (0.39.0b11) who else goes by it is said beside it, before it is changed for both: a look at the whole home is asked for where there
   // was none (a board opened on a function had none, and said nothing). Not at once: Home Assistant answers a save, and then sets what
   // was saved up again; a look begun there read its old config, or none
-  await fake.idle(300);
-  const n0 = fake.calls.length, looks = () => fake.calls.slice(n0).filter((c) => c.type === 'lovelace/dashboards/list').length;   // (only a look at the whole home asks for these)
-  await el(page, (bb) => { bb._store._answers.delete('home'); bb._tuneDraw(); });
-  await page.waitForTimeout(700);
-  const soon = looks();
+  await el(page, (bb) => {
+    const load = bb._hhLoad; window.__looks = [];
+    bb._hhLoad = function (...a) { window.__looks.push(Math.round(performance.now() - window.__drawn)); return load.apply(this, a); };
+    bb._store._answers.delete('home'); window.__drawn = performance.now(); bb._tuneDraw();
+  });
   const reads = () => el(page, (bb) => { const x = bb._$.drawer.querySelector('.tlink .tset'); return x ? x.textContent.replace(/\s+/g, ' ') : ''; });
   const also = await until(async () => { const x = await reads(); return /also read by/.test(x) ? x : null; }, 8000).catch(reads);
   check('0.39.0b11 ... and which other automation goes by it is said beside it', /Setting: Lights off after, also read by Hall light off/.test(also), also);
-  check('0.39.0b11 ... and the home is looked at for that a moment after a save, not in the middle of it', soon === 0 && looks() > 0, { soon, then: looks() });
+  const looks = await el(page, () => window.__looks);
+  check('0.39.0b11 ... and the home is looked at for that a moment after a save, not in the middle of it', looks.length > 0 && looks[0] >= 1000, looks);
   await el(page, (bb) => bb._undo());
   await until(() => (fake.autos[ua].triggers[0].for === '00:05:00' && !fake.states.has(eid)) || null, 8000);
   check('0.32.0 Undo of Make this a setting: both places have their values again, written as they were, and the helper is gone',
