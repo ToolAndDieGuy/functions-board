@@ -21634,7 +21634,7 @@
   "find": "const one = Object.assign(cmpPut(held, base, r), { sides });",
   "replace": "const one = cmpPut(held, base, r);",
   "suite": "board-rules",
-  "expect": "0.39.0b4 one that breaks says what was changed",
+  "expect": "0.39.0b4 one that comes out otherwise says what was changed",
   "only": "Variations of a saved check"
  },
  {
@@ -21670,7 +21670,7 @@
   "find": "(ms < 10000 && ms % 1000 ? `${Math.round(ms / 100) / 10} s` : this._cmpFor(ms, true))",
   "replace": "this._cmpFor(ms, true)",
   "suite": "board-rules",
-  "expect": "0.39.0b4 ... a step left out that it needs breaks it too",
+  "expect": "0.39.0b4 ... it depends on a step it needs too",
   "only": "Variations of a saved check"
  },
  {
