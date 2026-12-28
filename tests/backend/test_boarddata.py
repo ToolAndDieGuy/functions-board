@@ -1,0 +1,320 @@
+"""The board's own data changed in one place (boarddata.py, 0.39.0b9): all of a change or none of it, each part told what it was
+read as, how much there can be, and the way back. And how checks came out, kept with what they were run on."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+
+from custom_components.functions_board import DATA_KEY
+from custom_components.functions_board.boarddata import change, change_now, layout_mark
+from custom_components.functions_board.prints import mark
+from custom_components.functions_board.storage import WriteFailed
+
+from fb_home import edit_auto
+from test_entities import _home
+
+
+def ck(cid: str, name: str = "", **more: Any) -> dict[str, Any]:
+    return {"id": cid, "name": name or cid, "at": 1, "start": {}, "items": [], "answers": [], "steps": [{"op": "next"}], "expect": [{"k": "state", "id": "light.a", "state": "on"}], **more}
+
+
+def rules(n: int) -> dict[str, Any]:
+    return ck("fn-rules", "Rules", expect=[{"k": "atmost", "id": "light.a", "is": "on", "secs": i + 1} for i in range(n)])
+
+
+@pytest.fixture
+async def board(hass: HomeAssistant) -> Any:
+    assert await async_setup_component(hass, "functions_board", {})
+    await hass.async_block_till_done()
+    return hass.data[DATA_KEY]
+
+
+def add(hass: HomeAssistant, board: Any, label: str, *rows: dict[str, Any]) -> dict[str, Any]:
+    res = change(hass, board, [{"op": "check", "label": label, "id": r["id"], "on": None, "to": r} for r in rows])
+    assert res["done"], res
+    return res
+
+
+def ids(board: Any, label: str) -> list[str]:
+    return [r["id"] for r in board.checks.get(label)]
+
+
+async def test_one_check_made_changed_and_taken_out_and_each_taken_back(hass: HomeAssistant, board: Any) -> None:
+    made = add(hass, board, "garage", ck("a"), ck("b"), ck("c"))
+    assert made["checks"]["garage"] == [ck("a"), ck("b"), ck("c")] and set(made["marks"]["garage"]) == {"a", "b", "c"} and made["check_revs"] == {"garage": 1}
+    m = board.checks.marks("garage")
+    edit = change(hass, board, [{"op": "check", "label": "garage", "id": "b", "on": m["b"], "to": ck("b", "Other")}])
+    assert edit["done"] and [r["name"] for r in board.checks.get("garage")] == ["a", "Other", "c"]
+    gone = change(hass, board, [{"op": "check", "label": "garage", "id": "a", "on": m["a"], "to": None}])
+    assert gone["done"] and ids(board, "garage") == ["b", "c"]
+    # what each answers with takes it back, to the place it was in; and that answers with what makes it again
+    back = change(hass, board, gone["undo"])
+    assert back["done"] and ids(board, "garage") == ["a", "b", "c"]
+    assert change(hass, board, back["undo"])["done"] and ids(board, "garage") == ["b", "c"]
+    assert change(hass, board, edit["undo"])["done"] and [r["name"] for r in board.checks.get("garage")] == ["b", "c"]
+    # the first change, taken back after all of it is as it left it again
+    assert change(hass, board, [{"op": "check", "label": "garage", "id": "a", "on": None, "to": ck("a"), "at": 0}])["done"]
+    assert change(hass, board, made["undo"])["done"] and ids(board, "garage") == []
+
+
+async def test_nothing_is_written_over_what_changed_since(hass: HomeAssistant, board: Any) -> None:
+    """A2, A4: what a change was read as is named, and another there now is told, with all of the change left undone."""
+    add(hass, board, "garage", ck("a"), ck("b"))
+    m = board.checks.marks("garage")
+    assert change(hass, board, [{"op": "check", "label": "garage", "id": "a", "on": m["a"], "to": ck("a", "Theirs")}])["done"]
+    rev = board.checks.rev("garage")
+    res = change(hass, board, [{"op": "check", "label": "garage", "id": "b", "on": m["b"], "to": None}, {"op": "check", "label": "garage", "id": "a", "on": m["a"], "to": ck("a", "Mine")}])
+    assert not res["done"] and res["changed"] == [{"op": 1, "label": "garage", "id": "a", "now": ck("a", "Theirs"), "mark": board.checks.marks("garage")["a"]}]
+    assert ids(board, "garage") == ["a", "b"] and board.checks.rev("garage") == rev, "none of it"
+    # one deleted meanwhile, one made meanwhile
+    assert change(hass, board, [{"op": "check", "label": "garage", "id": "x", "on": m["a"], "to": ck("x")}])["changed"][0]["now"] is None
+    assert change(hass, board, [{"op": "check", "label": "garage", "id": "a", "on": None, "to": ck("a", "New")}])["changed"][0]["now"]["name"] == "Theirs"
+    # an edit of another check is no reason to refuse
+    assert change(hass, board, [{"op": "check", "label": "garage", "id": "b", "on": m["b"], "to": ck("b", "Mine")}])["done"]
+    # said by whoever asks that it is to go over it all the same
+    assert change(hass, board, [{"op": "check", "label": "garage", "id": "a", "on": m["a"], "to": ck("a", "Mine")}], force=True)["done"]
+    assert [r["name"] for r in board.checks.get("garage")] == ["Mine", "Mine"]
+
+
+async def test_the_key_order_of_what_was_read_is_no_change(hass: HomeAssistant, board: Any) -> None:
+    add(hass, board, "garage", ck("a"))
+    was = board.checks.marks("garage")["a"]
+    turned = dict(reversed(list(ck("a").items())))
+    res = change(hass, board, [{"op": "check", "label": "garage", "id": "a", "on": was, "to": turned}])
+    assert res["done"] and res["marks"]["garage"]["a"] == was
+
+
+async def test_as_many_as_there_can_be_and_no_more(hass: HomeAssistant, board: Any) -> None:
+    """A1, A8: 49 and one, 50 and one; the rules take no place; and too much is said in numbers, with nothing written."""
+    add(hass, board, "garage", *[ck(f"c{i}") for i in range(49)])
+    add(hass, board, "garage", ck("c49"))
+    add(hass, board, "garage", rules(3))
+    assert len(board.checks.get("garage")) == 51 and ids(board, "garage")[0] == "fn-rules", "an older board takes fifty of them: the rules first"
+    res = change(hass, board, [{"op": "check", "label": "garage", "id": "c50", "on": None, "to": ck("c50")}])
+    assert res == {"done": False, "over": [{"what": "checks", "label": "garage", "n": 51, "most": 50}]}
+    assert len(board.checks.get("garage")) == 51
+    # 101 rules, and a hundred
+    m = board.checks.marks("garage")["fn-rules"]
+    res = change(hass, board, [{"op": "check", "label": "garage", "id": "fn-rules", "on": m, "to": rules(101)}])
+    assert res["over"] == [{"what": "rules", "label": "garage", "id": "fn-rules", "n": 101, "most": 100}]
+    assert change(hass, board, [{"op": "check", "label": "garage", "id": "fn-rules", "on": m, "to": rules(100)}])["done"]
+    # too big, one function's
+    big = [ck(f"b{i}", start={"light.a": {"state": "on", "attributes": {"x": "y" * 30000}}}) for i in range(40)]
+    res = change(hass, board, [{"op": "check", "label": "porch", "id": r["id"], "on": None, "to": r} for r in big])
+    assert res["over"][0]["what"] == "checks_bytes" and res["over"][0]["most"] == 1_000_000 and board.checks.get("porch") == []
+
+
+async def test_two_big_lists_trade_places_and_all_of_them_too_much(hass: HomeAssistant, board: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from custom_components.functions_board import boarddata  # noqa: PLC0415
+
+    monkeypatch.setattr(boarddata, "MAX_CHECKS_BYTES", 800)
+    some = [ck(f"c{i}") for i in range(4)]
+    assert 400 < boarddata.json_len(some) < 800
+    add(hass, board, "a", *some)
+    parts = [*[{"op": "check", "label": "a", "id": r["id"], "on": board.checks.marks("a")[r["id"]], "to": None} for r in some], *[{"op": "check", "label": "b", "id": r["id"], "on": None, "to": r} for r in some]]
+    assert change(hass, board, parts)["done"] and ids(board, "a") == [] and len(ids(board, "b")) == 4
+    res = change(hass, board, [{"op": "check", "label": "a", "id": r["id"], "on": None, "to": r} for r in some])
+    assert res["over"][0]["what"] == "all_checks_bytes"
+    # what is too much already never stands in the way of less
+    monkeypatch.setattr(boarddata, "MAX_CHECKS_BYTES", 10)
+    assert change(hass, board, [{"op": "check", "label": "b", "id": "c0", "on": board.checks.marks("b")["c0"], "to": None}])["done"]
+
+
+async def test_a_check_moves_as_it_is_stored(hass: HomeAssistant, board: Any) -> None:
+    """A3: with what the board that asks can't read of it; its id and its name aside."""
+    later = ck("k", expect=[{"k": "state", "id": "light.a", "state": "on"}, {"k": "future", "id": "cover.garage_door", "extra": 42}], mood="new")
+    only = ck("only", expect=[{"k": "future", "id": "cover.garage_door"}])
+    add(hass, board, "filter", later, ck("z"), only)
+    add(hass, board, "garage", ck("k", "Here already"))
+    m = board.checks.marks("filter")
+    res = change(hass, board, [
+        {"op": "move", "label": "filter", "id": "k", "on": m["k"], "into": "garage", "as": "k-2", "name": "k (Furnace filter)"},
+        {"op": "move", "label": "filter", "id": "only", "on": m["only"], "into": "garage"},
+    ])
+    assert res["done"] and ids(board, "filter") == ["z"]
+    assert board.checks.get("garage")[1:] == [{**later, "id": "k-2", "name": "k (Furnace filter)"}, only]
+    assert change(hass, board, res["undo"])["done"]
+    assert board.checks.get("filter") == [later, ck("z"), only] and ids(board, "garage") == ["k"]
+    # an id that is taken there, or one that isn't here: told, nothing moved
+    assert change(hass, board, [{"op": "move", "label": "filter", "id": "k", "on": m["k"], "into": "garage"}])["changed"][0]["now"]["name"] == "Here already"
+    assert change(hass, board, [{"op": "move", "label": "filter", "id": "gone", "on": "x", "into": "garage"}])["changed"][0]["now"] is None
+
+
+async def test_a_layout_by_its_revision_and_by_what_it_holds(hass: HomeAssistant, board: Any) -> None:
+    one, two = {"nodes": {"a.b": {"x": 1, "y": 2}}, "view": {"x": 0}}, {"nodes": {"a.b": {"x": 5, "y": 2}}}
+    r = change(hass, board, [{"op": "layout", "label": "garage", "on": 0, "to": {**one, "paused": True}}, {"op": "function", "label": "garage", "to": "in"}])
+    assert r["done"] and r["revs"] == {"garage": 1} and r["functions"] == ["garage"] and board.data["layouts"]["garage"] == one, "a pause is no layout's"
+    assert change(hass, board, [{"op": "layout", "label": "garage", "on": 0, "to": two}])["changed"] == [{"op": 0, "label": "garage", "layout": True, "now": one, "rev": 1}]
+    was = change(hass, board, [{"op": "layout", "label": "garage", "on": 1, "to": two}])
+    assert was["done"] and was["undo"] == [{"op": "layout", "label": "garage", "set": [{"at": ["nodes", "a.b", "x"], "on": mark(5), "to": 1}]}]
+    # where someone was looking moves the revision on, and is no change of what it holds: taken back all the same
+    assert change(hass, board, [{"op": "layout", "label": "garage", "on": 2, "to": {**two, "view": {"x": 9}}}])["done"] and board.revs["garage"] == 3
+    assert change(hass, board, was["undo"])["done"] and board.data["layouts"]["garage"] == {**one, "view": {"x": 9}}, "where they were looking stays"
+    assert "changed" in change(hass, board, was["undo"])
+    assert change(hass, board, was["undo"], force=True)["done"]
+    # gone, and its count kept (begun again at 0, an old board's would pass for current)
+    gone = change(hass, board, [{"op": "layout", "label": "garage", "on": layout_mark(one), "to": None}])
+    assert gone["done"] and "garage" not in board.data["layouts"] and board.revs["garage"] == 5
+    back = change(hass, board, gone["undo"])
+    assert back["done"] and board.data["layouts"]["garage"]["nodes"] == one["nodes"]
+    # made again whole, it is taken off again whole, and only as it was left
+    assert change(hass, board, [{"op": "layout", "label": "garage", "on": 6, "to": two}])["done"] and "changed" in change(hass, board, back["undo"])
+    assert change(hass, board, [{"op": "layout", "label": "garage", "on": 7, "to": one}])["done"] and change(hass, board, back["undo"])["done"]
+    for bad in ({"nodes": {"a.b": {"x": "1", "y": 2}}}, {"frames": [{"id": "no good!"}]}, {"nodes": []}):
+        assert change(hass, board, [{"op": "layout", "label": "garage", "on": None, "to": bad}])["bad"], bad
+
+
+async def test_a_layout_taken_back_place_by_place(hass: HomeAssistant, board: Any) -> None:
+    """What a change did to a layout is taken back where it is still so; a box moved since is no reason to refuse."""
+    was = {"nodes": {"a.old": {"x": 1, "y": 1}, "b.b": {"x": 2, "y": 2}}, "pins": [{"k": "a.old", "sig": "1"}]}
+    change(hass, board, [{"op": "layout", "label": "garage", "on": 0, "to": was}])
+    r = change(hass, board, [{"op": "layout", "label": "garage", "on": 1, "to": {"nodes": {"a.new": {"x": 1, "y": 1}, "b.b": {"x": 2, "y": 2}}, "pins": [{"k": "a.new", "sig": "1"}]}}])
+    assert [x["at"] for x in r["undo"][0]["set"]] == [["nodes", "a.old"], ["nodes", "a.new"], ["pins"]]
+    now = board.data["layouts"]["garage"]
+    change(hass, board, [{"op": "layout", "label": "garage", "on": 2, "to": {**now, "nodes": {**now["nodes"], "b.b": {"x": 50, "y": 2}}, "dir": "down"}}])
+    held = board.data["layouts"]["garage"]
+    back = change(hass, board, r["undo"])
+    assert back["done"] and board.data["layouts"]["garage"] == {"nodes": {"b.b": {"x": 50, "y": 2}, "a.old": {"x": 1, "y": 1}}, "pins": was["pins"], "dir": "down"}
+    assert held["nodes"]["a.new"] == {"x": 1, "y": 1}, "what someone still holds of it isn't changed under them"
+    assert change(hass, board, back["undo"])["done"] and board.data["layouts"]["garage"] == held
+    # the place itself changed since: told
+    change(hass, board, [{"op": "layout", "label": "garage", "on": board.revs["garage"], "to": {**held, "pins": []}}])
+    assert change(hass, board, r["undo"])["changed"][0]["at"] == ["pins"]
+    for bad in ([{"at": []}], [{"at": ["nodes", 1]}], "x"):
+        assert change(hass, board, [{"op": "layout", "label": "garage", "set": bad}])["bad"]
+
+
+async def test_more_pins_than_a_layout_holds(hass: HomeAssistant, board: Any) -> None:
+    pins = [{"k": "automation.a", "sig": str(i)} for i in range(201)]
+    res = change(hass, board, [{"op": "layout", "label": "garage", "on": 0, "to": {"nodes": {}, "pins": pins}}])
+    assert res["over"] == [{"what": "pins", "label": "garage", "n": 201, "most": 200}]
+    assert change(hass, board, [{"op": "layout", "label": "garage", "on": 0, "to": {"nodes": {}, "pins": pins[:200], "panel": {"groups": [{"id": f"g{i}"} for i in range(50)]}}}])["done"]
+    res = change(hass, board, [{"op": "layout", "label": "garage", "on": 1, "to": {"nodes": {}, "panel": {"groups": [{"id": f"g{i}"} for i in range(51)]}}}])
+    assert res["over"][0]["what"] == "panel.groups"
+
+
+async def test_the_list_of_functions(hass: HomeAssistant, board: Any) -> None:
+    for label in ("a", "b", "c"):
+        change(hass, board, [{"op": "function", "label": label, "to": "in"}])
+    out = change(hass, board, [{"op": "function", "label": "b", "to": "out"}])
+    assert out["functions"] == ["a", "c"] and out["fn_rev"] == board.fn_rev
+    rev = board.fn_rev
+    assert change(hass, board, [{"op": "function", "label": "b", "to": "out"}])["done"] and board.fn_rev == rev, "out already: nothing to save"
+    assert change(hass, board, out["undo"])["functions"] == ["a", "b", "c"]
+    turned = change(hass, board, [{"op": "functions", "to": ["c", "b", "a", "c"], "on": board.fn_rev}])
+    assert turned["functions"] == ["c", "b", "a"]
+    assert change(hass, board, [{"op": "functions", "to": ["a"], "on": 1}])["changed"][0]["functions"] == ["c", "b", "a"]
+
+
+async def test_asked_only_how_it_would_go(hass: HomeAssistant, board: Any) -> None:
+    told: list[Any] = []
+    board.notify = lambda _h, c: told.append(c)
+    res = change(hass, board, [{"op": "check", "label": "garage", "id": "a", "on": None, "to": ck("a")}], dry=True)
+    assert res["done"] and res["dry"] and board.checks.get("garage") == [] and told == []
+    add(hass, board, "garage", ck("a"))
+    assert told == [{"what": "checks", "label": "garage", "client": ""}]
+
+
+async def test_on_the_disk_before_it_is_called_done(hass: HomeAssistant, board: Any, hass_storage: dict[str, Any]) -> None:
+    """What can't be written is taken back, both stores of it, and said."""
+    add(hass, board, "filter", ck("a"))
+    parts = [{"op": "move", "label": "filter", "id": "a", "on": board.checks.marks("filter")["a"], "into": "garage"}, {"op": "function", "label": "garage", "to": "in"}]
+    real = board.store.save_now
+
+    async def full(_data: Any) -> None:
+        raise WriteFailed("no room")
+
+    board.store.save_now = full
+    with pytest.raises(WriteFailed):
+        await change_now(hass, board, parts)
+    assert ids(board, "filter") == ["a"] and ids(board, "garage") == [] and "garage" not in (board.data.get("functions") or [])
+    board.store.save_now = real
+    res = await change_now(hass, board, [{**parts[0], "on": board.checks.marks("filter")["a"]}, parts[1]])
+    assert res["done"] and [r["id"] for r in hass_storage["functions_board.checks"]["data"]["functions"]["garage"]] == ["a"] and hass_storage["functions_board"]["data"]["functions"] == ["garage"]
+
+
+async def test_what_is_no_change_is_said(hass: HomeAssistant, board: Any, hass_ws_client: Any) -> None:
+    for part, why in (
+        ({"op": "sweep", "label": "a"}, "no such change"),
+        ({"op": "check", "id": "a", "to": None}, "no function named"),
+        ({"op": "check", "label": "a", "id": "no good!", "to": None}, "no check named"),
+        ({"op": "check", "label": "a", "id": "b", "on": None, "to": ck("c")}, "another id"),
+        ({"op": "check", "label": "a", "id": "b", "on": None, "to": ck("b", steps=[])}, "a step and something to expect"),
+        ({"op": "function", "label": "a", "to": "maybe"}, "put in the list"),
+        ({"op": "layout", "label": "a", "on": None, "to": "x"}, "an object"),
+    ):
+        res = change(hass, board, [part])
+        assert not res["done"] and why in res["bad"][0]["why"], (part, res)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/change", "parts": [{"op": "checks", "label": "a", "to": []}]})
+    assert (await ws.receive_json())["result"] == {"done": False, "bad": [{"op": 0, "why": "no such change"}]}, "a board names what it changes"
+    await ws.send_json_auto_id({"type": "functions_board/change", "parts": [{"op": "check", "label": "a", "id": "k", "on": None, "to": ck("k")}], "now": True, "client": "me"})
+    r = (await ws.receive_json())["result"]
+    assert r["done"] and r["checks"]["a"] == [ck("k")] and r["undo"] == [{"op": "check", "label": "a", "id": "k", "on": r["marks"]["a"]["k"], "to": None}]
+    await ws.send_json_auto_id({"type": "functions_board/checks"})
+    assert (await ws.receive_json())["result"]["marks"] == r["marks"]
+
+
+# ---------- how they came out
+
+
+async def _ask(ws: Any, kind: str, **data: Any) -> Any:
+    await ws.send_json_auto_id({"type": f"functions_board/{kind}", **data})
+    r = await ws.receive_json()
+    assert r["success"], r
+    return r["result"]
+
+
+async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistant, tmp_path: Path, hass_ws_client: Any, hass_storage: dict[str, Any]) -> None:
+    """A16, N1: one place for every board, and never the answer of a check, a rule or a config that is another now."""
+    home = await _home(hass, tmp_path)
+    ws, board, label = await hass_ws_client(hass), home.board, home.label
+    add(hass, board, label, ck("a", "Comes on"), ck("b", "Goes off"))
+    m = board.checks.marks(label)
+    rows = [{"id": "a", "of": m["a"], "how": "ok"}, {"id": "b", "of": m["b"], "how": "failed", "why": "it stays on"}]
+    got = await _ask(ws, "check_results", label=label, rows=rows)
+    assert got["took"] == ["a", "b"] and {k: (r["how"], r["current"]) for k, r in got["results"].items()} == {"a": ("ok", True), "b": ("failed", True)} and got["results"]["b"]["why"] == "it stays on"
+    assert (await _ask(ws, "checks"))["results"][label]["a"]["current"] is True
+    # a check that is another now: told as one from before, and an answer about it as it was isn't taken
+    assert change(hass, board, [{"op": "check", "label": label, "id": "a", "on": m["a"], "to": ck("a", "Comes on", at=2)}])["done"]
+    now = await _ask(ws, "checks", label=label)
+    assert now["results"]["a"]["current"] is False and now["results"]["b"]["current"] is True
+    assert (await _ask(ws, "check_results", label=label, rows=[rows[0]]))["took"] == []
+    # a rule more, and what each was held to is another
+    assert change(hass, board, [{"op": "check", "label": label, "id": "fn-rules", "on": None, "to": rules(1)}])["done"]
+    assert (await _ask(ws, "checks", label=label))["results"]["b"]["current"] is False
+    m = board.checks.marks(label)
+    rows = [{"id": k, "of": m[k], "how": "ok"} for k in ("a", "b")]
+    assert (await _ask(ws, "check_results", label=label, rows=rows))["took"] == [], "run without the rule there is now"
+    assert (await _ask(ws, "check_results", label=label, rows=rows, rules=m["fn-rules"]))["took"] == ["a", "b"]
+    # an automation edited: what they ran on is another, once it is looked at
+    told: list[Any] = []
+    real, board.notify = board.notify, lambda h, c: told.append(c)
+    await board.hub.async_look()
+    assert all(r["current"] for r in (await _ask(ws, "checks", label=label))["results"].values()) and not [t for t in told if t["what"] == "results"]
+    await edit_auto(home, "a1", description="edited")
+    await board.hub.async_look()
+    assert [t for t in told if t["what"] == "results"] == [{"what": "results", "label": label, "client": ""}]
+    assert not any(r["current"] for r in (await _ask(ws, "checks", label=label))["results"].values())
+    # a setting's value is no part of it: a check has its own
+    board.notify = real
+    assert (await _ask(ws, "check_results", label=label, rows=rows, rules=m["fn-rules"]))["took"] == ["a", "b"]
+    await home.gw.set_value("input_number.minutes", 9)
+    await hass.async_block_till_done()
+    await board.hub.async_look()
+    assert all(r["current"] for r in (await _ask(ws, "checks", label=label))["results"].values())
+    # one deleted takes its answer with it; the rest is kept across a restart
+    assert change(hass, board, [{"op": "check", "label": label, "id": "a", "on": m["a"], "to": None}])["done"]
+    await board.checks.save_now()
+    assert list(hass_storage["functions_board.checks"]["data"]["results"][label]) == ["b"]
+    from custom_components.functions_board.checks import Checks  # noqa: PLC0415
+
+    again = Checks(hass)
+    hass_storage["functions_board.checks"]["data"]["results"][label]["ghost"] = {"of": "x", "how": "ok", "at": 1}
+    await again.async_load()
+    assert list(again.results[label]) == ["b"] and again.said(label, None)["b"]["current"] is True

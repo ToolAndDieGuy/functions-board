@@ -39,11 +39,14 @@ SAVE_AFTER = 5.0
 # an edit looked at this long after a version was made active is part of that
 SAME_SWITCH = 900.0
 CHECKS = "checks"
+# (0.39.0b9) functions merged into this one (merging.py): `version` has their names, `count` how many pieces came; code: undone
+# (taken back), or stopped (part of it, with why)
+MERGED = "merged"
 _TEXT = ("by", "version", "why", "code")
 
 
 def _clean_row(raw: Any) -> dict[str, Any] | None:
-    if not isinstance(raw, dict) or not isinstance(raw.get("id"), str) or raw.get("kind") not in (*changes.KINDS, CHECKS):
+    if not isinstance(raw, dict) or not isinstance(raw.get("id"), str) or raw.get("kind") not in (*changes.KINDS, CHECKS, MERGED):
         return None
     at = raw.get("at")
     if not isinstance(at, int | float) or isinstance(at, bool) or at <= 0:
@@ -206,7 +209,7 @@ class FunctionLog:
             row = self._add(label, changes.EDITED, items=list(diff), code=changes.BY_SWITCH if cause else None, why=cause["function"] if cause else None, version=cause["version"] if cause else None)
         else:
             # what a switch changed is told with the switch
-            row = next((r for r in reversed(self.rows.get(label, [])) if r["kind"] in (changes.MADE_ACTIVE, changes.FAILED) and time.time() - r["at"] < SAME_SWITCH), None)
+            row = next((r for r in reversed(self.rows.get(label, [])) if r["kind"] in (changes.MADE_ACTIVE, changes.FAILED, MERGED) and time.time() - r["at"] < SAME_SWITCH), None)
             if row is not None:
                 row["items"] = list(diff)
                 self._save()
@@ -232,6 +235,11 @@ class FunctionLog:
         if last is not None and said(rows[last]) == said(new) and not any(r["kind"] in (changes.EDITED, changes.MADE_ACTIVE) for r in rows[last + 1:]):
             return None
         return self._add(label, CHECKS, by=by, **{k: new[k] for k in ("ok", "failed", "unsure")})
+
+    @callback
+    def merged(self, label: str, *, by: str | None, names: str, count: int | None = None, code: str | None = None, why: str | None = None) -> None:
+        """Functions merged into this one, that taken back, or stopped part way (why)."""
+        self._add(label, MERGED, by=by, version=names, count=count, code=code, why=why)
 
     # ---------- for the board
 

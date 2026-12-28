@@ -149,39 +149,13 @@ class BoardData:
         """Why nothing may be changed now (deleted, or turned off), or None: the one place every way in asks."""
         return "Functions Board isn't set up" if self.removed else "Functions Board is turned off in Home Assistant: nothing was changed" if self.off else None
 
-    def set_layout(self, hass: HomeAssistant, label: str, layout: dict[str, Any] | None, by: str | None = None) -> int:
-        """(0.38.0) One function's layout written by the integration itself (a version made active): saved, its
-        revision moved on, and open boards told, as when a board writes one. Its new revision."""
-        layouts = self.data.get("layouts")
-        layouts = dict(layouts) if isinstance(layouts, dict) else {}
-        if layout is None:
-            layouts.pop(label, None)
-        else:
-            layouts[label] = layout
-        self.data = {**self.data, "layouts": layouts}
-        rev = self.revs.get(label, 0) + 1
-        self.revs = {**self.revs, label: rev}
-        self.save()
-        self.notify(hass, {"what": "layout", "label": label, "rev": rev, "client": ""})
-        return rev
+    def runs(self, label: str) -> str | None:
+        """The mark of the configs a function's saved checks run on, as last looked at (None: not yet)."""
+        return self.hub.runs.get(label) if self.hub is not None else None
 
-    def set_data(self, hass: HomeAssistant, functions: list[str], layouts: dict[str, Any], by: str | None = None) -> None:
-        """(0.38.0) The functions list and every layout written by the integration itself (a snapshot put back):
-        saved, the list's revision and each changed layout's moved on, and open boards told, as when a board writes
-        them."""
-        old = self.data.get("layouts") if isinstance(self.data.get("layouts"), dict) else {}
-        layouts = dict(layouts)
-        changed = sorted(lab for lab in set(old) | set(layouts) if old.get(lab) != layouts.get(lab))
-        self.data = {**self.data, "functions": list(dict.fromkeys(functions)), "layouts": layouts}
-        self.fn_rev += 1
-        revs = dict(self.revs)
-        for lab in changed:
-            revs[lab] = revs.get(lab, 0) + 1
-        self.revs = revs
-        self.save()
-        self.notify(hass, {"what": "functions", "client": ""})
-        for lab in changed:
-            self.notify(hass, {"what": "layout", "label": lab, "rev": revs[lab], "client": ""})
+    async def runs_now(self, label: str) -> str | None:
+        """The same, read now (None: it couldn't be)."""
+        return await self.hub.look_runs(label) if self.hub is not None else None
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""

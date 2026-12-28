@@ -55,6 +55,7 @@ from homeassistant.helpers import (
     label_registry as lr,
 )
 from homeassistant.helpers.json import json_bytes
+from homeassistant.util import slugify
 
 from . import unfinished
 from .const import DOMAIN, HELPER_COLLECTIONS
@@ -693,14 +694,22 @@ class Gateway:
 
         await self._do(f"{kind}.labels", run)
 
-    async def label_create(self, fields: dict[str, Any]) -> str:
-        """A label made; its id."""
+    async def label_create(self, fields: dict[str, Any], as_id: str | None = None) -> str:
+        """A label made; its id.
+
+        as_id (0.39.0b9): the id it had, for one made again. Home Assistant makes a label's id from the name it is made with,
+        so one renamed since it was first made came back under another id, and what the board keeps by it (its versions) stayed
+        behind: it is made under its id, and named at once. Where that id can't be had, it gets one from its name."""
 
         async def run() -> str:
+            reg = lr.async_get(self.hass)
+            name = str(fields.get("name") or "")
+            first = as_id if as_id and slugify(as_id) == as_id != slugify(name) and reg.async_get_label(as_id) is None and reg.async_get_label_by_name(as_id) is None and reg.async_get_label_by_name(name) is None else None
             try:
-                return lr.async_get(self.hass).async_create(
-                    str(fields.get("name") or ""), icon=fields.get("icon"), color=fields.get("color"), description=fields.get("description")
-                ).label_id
+                made = reg.async_create(first or name, icon=fields.get("icon"), color=fields.get("color"), description=fields.get("description")).label_id
+                if first:
+                    reg.async_update(made, name=name)
+                return made
             except Exception as err:
                 raise Refused("invalid", str(err)) from err
 

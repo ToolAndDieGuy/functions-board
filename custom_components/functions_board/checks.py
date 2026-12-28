@@ -1,20 +1,29 @@
-"""Saved sandbox checks per function, stored separately from board layouts.
+"""Saved sandbox checks per function, stored separately from board layouts, and how each came out when it was last run.
 
 Saved checks carry starting entity state snapshots, steps and expectations, which can grow
 large for history-replay checks. Keeping them in their own store frees the 200 KB layout
 budget and avoids re-serialising every check whenever boxes are moved on the whiteboard.
+
+What is kept here is changed by `boarddata.change` alone. A function's own rules are one record of its list (`RULES_ID`).
+
+How a check came out (0.39.0b9) is kept beside it, with what it was run on: the check as it was (its mark), the function's
+rules, and the configs it ran (`runs`). A board runs checks, in its sandbox, and says so here; every board shows the same. When
+any of the three is another now, the result is still told, as one from before the change (`current` false), never as how the
+check stands.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
 
 from .const import DOMAIN, MAX_CHECKS_BYTES, MAX_CHECKS_FN_BYTES, MAX_CHECKS_PER_FN
+from .prints import mark
 from .storage import Kept, WriteFailed
 
 STORAGE_KEY = f"{DOMAIN}.checks"
@@ -23,45 +32,40 @@ STORAGE_VERSION = 1
 CHECK_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
-def _check_ok(item: Any, strict: bool) -> bool:
-    """One saved check is what a check is: an id, a name, its steps and what should come of them."""
+# a function's own rules, kept with its checks as one record of this id (FN_RULES_ID in the page's lib/sandbox/rules.js)
+RULES_ID = "fn-rules"
+HOW = ("ok", "failed", "unsure")
+
+
+def check_problem(item: Any, strict: bool) -> str | None:
+    """Why this can't be kept as a check, or None. One saved check is what a check is: an id, a name, its steps and what
+    should come of them.
+
+    strict (0.37.2, N27): what is written now is held to what a check is (what was kept before is read as it was)."""
     if not isinstance(item, dict):
-        return False
+        return "malformed check entry"
     cid, name, steps, expect = item.get("id"), item.get("name"), item.get("steps"), item.get("expect")
     if not isinstance(cid, str) or not CHECK_ID.match(cid):
-        return False
+        return "a check's id is letters, digits, - and _, at most 64 of them"
     if not isinstance(name, str) or not name or len(name) > 160:
-        return False
+        return "a check has a name of at most 160 characters"
     # (0.37.2, N27) a check is a scenario and what should come of it: none of either is no check (the board's own
     # cleaning drops one, so it was stored and never shown); each step and expectation names what it is
     if not isinstance(steps, list) or not isinstance(expect, list):
-        return False
-    return not strict or (
-        bool(steps)
-        and bool(expect)
+        return "malformed check entry"
+    if strict and not (
+        steps
+        and expect
         and all(isinstance(x, dict) and isinstance(x.get("op"), str) for x in steps)
         and all(isinstance(x, dict) and isinstance(x.get("k"), str) for x in expect)
-    )
+    ):
+        return "a check has a step and something to expect"
+    return None
 
 
-def clean_checks(raw: Any, strict: bool = False) -> list[dict[str, Any]] | None:
-    """Validate a function's saved checks list, or return None if malformed.
-
-    strict (0.37.2, N27): what is written now is held to what a check is (what was kept before is read as it was)."""
-    if not isinstance(raw, list) or len(raw) > MAX_CHECKS_PER_FN:
-        return None
-    out: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for item in raw:
-        if not _check_ok(item, strict):
-            return None
-        # (0.37.1, N27) one check an id: two with one id are one row to the board and two to the list, so which
-        # of them a later edit or delete reaches isn't said
-        if item["id"] in seen:
-            return None
-        seen.add(item["id"])
-        out.append(dict(item))
-    return out
+def _in_order(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A full list with the rules before the checks: a board from before 0.39.0b9 takes 50 rows of it, and puts the rest aside."""
+    return rows if len(rows) <= MAX_CHECKS_PER_FN else sorted(rows, key=lambda r: r["id"] != RULES_ID)
 
 
 def _sort_out(raw: Any) -> tuple[list[dict[str, Any]], list[Any]]:
@@ -75,7 +79,7 @@ def _sort_out(raw: Any) -> tuple[list[dict[str, Any]], list[Any]]:
     bad: list[Any] = []
     seen: set[str] = set()
     for item in raw:
-        if not _check_ok(item, False):
+        if check_problem(item, False):
             bad.append(item)
             continue
         cid, n = item["id"], 2
@@ -84,7 +88,10 @@ def _sort_out(raw: Any) -> tuple[list[dict[str, Any]], list[Any]]:
             n += 1
         seen.add(cid)
         good.append(dict(item) if cid == item["id"] else {**item, "id": cid})
-    return good[:MAX_CHECKS_PER_FN], bad + good[MAX_CHECKS_PER_FN:]
+    rules, own = [r for r in good if r["id"] == RULES_ID], [r for r in good if r["id"] != RULES_ID]
+    if len(own) <= MAX_CHECKS_PER_FN:
+        return good, bad
+    return [*rules, *own[:MAX_CHECKS_PER_FN]], bad + own[MAX_CHECKS_PER_FN:]
 
 
 def _body(check: Any) -> str:
@@ -111,6 +118,17 @@ def _new_checks(have: list[dict[str, Any]], incoming: list[dict[str, Any]]) -> l
     return out
 
 
+def _clean_results(raw: Any, by_label: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, dict[str, Any]]]:
+    out: dict[str, dict[str, dict[str, Any]]] = {}
+    for label, rows in (raw if isinstance(raw, dict) else {}).items():
+        ids = {r["id"] for r in by_label.get(label, [])}
+        for cid, r in (rows if isinstance(rows, dict) else {}).items():
+            if cid not in ids or not isinstance(r, dict) or r.get("how") not in HOW or not isinstance(r.get("of"), str) or not isinstance(r.get("at"), int | float) or isinstance(r["at"], bool):
+                continue
+            out.setdefault(label, {})[cid] = {"of": r["of"], "how": r["how"], "at": float(r["at"]), "ha": str(r.get("ha") or ""), **{k: r[k] if isinstance(r.get(k), str) else None for k in ("rules", "runs")}, **({"why": r["why"][:300]} if isinstance(r.get("why"), str) else {})}
+    return out
+
+
 class Checks:
     """Saved sandbox checks per function label: {label: [check, ...]}.
 
@@ -126,6 +144,9 @@ class Checks:
         self.revs: dict[str, int] = {}
         # (0.37.1, a third review: 21) rows that aren't checks, kept as they were for a diagnostics file to show, not used
         self.invalid: dict[str, list[Any]] = {}
+        # (0.39.0b9) how each check came out when it was last run: {label: {check id: {of, rules, runs, how, why, at, ha}}}
+        self.results: dict[str, dict[str, dict[str, Any]]] = {}
+        self._marks: dict[str, tuple[Any, dict[str, str]]] = {}
 
     async def async_load(self) -> None:
         """Read the store, one check at a time: a row that isn't a check is kept aside, and its good neighbours stay."""
@@ -149,75 +170,80 @@ class Checks:
         self.invalid = bad
         revs = raw.get("revs") if isinstance(raw, dict) else None
         self.revs = {k: v for k, v in (revs if isinstance(revs, dict) else {}).items() if isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and v >= 0}
+        self.results = _clean_results(raw.get("results") if isinstance(raw, dict) else None, out)
 
     def _data(self, by_label: dict[str, list[dict[str, Any]]] | None = None) -> dict[str, Any]:
         out: dict[str, Any] = {"functions": self.by_label if by_label is None else by_label, "revs": self.revs}
         if self.invalid:
             out["invalid"] = self.invalid
+        if self.results:
+            out["results"] = self.results
         return out
 
     def _save(self) -> None:
         self.store.save(self._data)
 
+    async def save_now(self) -> None:
+        """On the disk before this returns; WriteFailed when it couldn't be."""
+        await self.store.save_now(self._data())
+
     def rev(self, label: str) -> int:
         """How many times this function's checks have been saved."""
         return self.revs.get(label, 0)
-
-    def _total(self) -> int:
-        return sum(len(json_bytes(v)) for v in self.by_label.values())
 
     def get(self, label: str) -> list[dict[str, Any]]:
         """One function's saved checks."""
         return list(self.by_label.get(label, []))
 
-    def set(self, label: str, checks: list[dict[str, Any]], strict: bool = True) -> str | None:
-        """Replace one function's saved checks; returns error code or None."""
-        cleaned = clean_checks(checks, strict)
-        if cleaned is None:
-            return "invalid_format"
-        if not cleaned:
-            self.by_label.pop(label, None)
-            self.revs = {**self.revs, label: self.rev(label) + 1}
-            self._save()
-            return None
-        try:
-            size = len(json_bytes(cleaned))
-        except (TypeError, ValueError, RecursionError):
-            return "invalid_format"
-        if size > MAX_CHECKS_FN_BYTES:
-            return "too_large"
-        old_size = len(json_bytes(self.by_label[label])) if label in self.by_label else 0
-        if self._total() - old_size + size > MAX_CHECKS_BYTES:
-            return "full"
-        self.by_label[label] = cleaned
-        self.revs = {**self.revs, label: self.rev(label) + 1}
-        self._save()
-        return None
+    def marks(self, label: str) -> dict[str, str]:
+        """Each of a function's checks, and its rules, by the mark of what they hold (prints.mark)."""
+        rows = self.by_label.get(label)
+        if rows is None:
+            return {}
+        held = self._marks.get(label)
+        if held is None or held[0] is not rows:
+            held = self._marks[label] = (rows, {r["id"]: mark(r) for r in rows})
+        return dict(held[1])
 
-    def replace(self, by_label: dict[str, Any]) -> tuple[list[str], str | None]:
-        """(rc13, an audit: M06) Every function's checks replaced at once (a snapshot put back): all of them, or none
-        with why not. One at a time, two big lists trading places were for a moment too much together, and what came
-        before the one refused was already changed. → (the functions changed, why not)"""
-        want: dict[str, list[dict[str, Any]]] = {}
-        for label, checks in by_label.items():
-            cleaned = clean_checks(checks, False)
-            if cleaned is None:
-                return [], "invalid_format"
-            try:
-                if len(json_bytes(cleaned)) > MAX_CHECKS_FN_BYTES:
-                    return [], "too_large"
-            except (TypeError, ValueError, RecursionError):
-                return [], "invalid_format"
-            if cleaned:
-                want[label] = cleaned
-        if sum(len(json_bytes(v)) for v in want.values()) > MAX_CHECKS_BYTES:
-            return [], "full"
-        diff = sorted(label for label in {*self.by_label, *want} if self.by_label.get(label) != want.get(label))
-        if diff:
-            self.by_label = want
-            self.revs = {**self.revs, **{label: self.rev(label) + 1 for label in diff}}
+    def put(self, rows: dict[str, list[dict[str, Any]]]) -> list[str]:
+        """(boarddata.change, and nobody else) What these functions' checks are from now on. The ones that are another now."""
+        moved = sorted(lab for lab, r in rows.items() if self.by_label.get(lab, []) != r)
+        if moved:
+            self.by_label = {**{k: v for k, v in self.by_label.items() if k not in moved}, **{lab: _in_order(rows[lab]) for lab in moved if rows[lab]}}
+            self.revs = {**self.revs, **{lab: self.rev(lab) + 1 for lab in moved}}
+            for lab in moved:
+                ids = {r["id"] for r in rows[lab]}
+                if left := {k: v for k, v in self.results.get(lab, {}).items() if k in ids}:
+                    self.results[lab] = left
+                else:
+                    self.results.pop(lab, None)
             self._save()
-        return diff, None
+        return moved
+
+    # ---------- how they came out
+
+    def ran(self, label: str, rows: list[dict[str, Any]], rules: str | None, runs: str | None, ha: str) -> list[dict[str, Any]]:
+        """How a board's run of these checks came out, kept with what it was of. Only of a check that is still as it was run:
+        one saved since is another. The rows taken."""
+        marks = self.marks(label)
+        if rules != marks.get(RULES_ID):
+            return []
+        took = [r for r in rows if r["id"] != RULES_ID and r["how"] in HOW and marks.get(r["id"]) == r["of"]]
+        if took:
+            now = time.time()
+            self.results[label] = {**self.results.get(label, {}), **{r["id"]: {"of": r["of"], "rules": rules, "runs": runs, "how": r["how"], "at": now, "ha": ha, **({"why": r["why"][:300]} if r.get("why") else {})} for r in took}}
+            self._save()
+        return took
+
+    def said(self, label: str, runs: str | None) -> dict[str, dict[str, Any]]:
+        """How each check came out when it was last run: {id: {how, why?, at, ha, current}}. current: it is still of the check,
+        the rules and the configs there are now (runs: those, None when they haven't been looked at yet)."""
+        marks = self.marks(label)
+        return {
+            cid: {k: r[k] for k in ("how", "why", "at", "ha") if k in r} | {"current": r["of"] == marks.get(cid) and r.get("rules") == marks.get(RULES_ID) and (runs is None or r.get("runs") is None or r["runs"] == runs)}
+            for cid, r in self.results.get(label, {}).items()
+            if cid in marks
+        }
 
     async def async_migrate_from_layouts(self, layouts: Any) -> bool:
         """Move any legacy layout.checks into this store and strip them from layouts.
@@ -254,7 +280,7 @@ class Checks:
                 except (TypeError, ValueError, RecursionError):
                     continue
                 total = sum(len(json_bytes(v)) for k, v in by_label.items() if k != label)
-                if len(merged) > MAX_CHECKS_PER_FN or size > MAX_CHECKS_FN_BYTES or total + size > MAX_CHECKS_BYTES:
+                if sum(r["id"] != RULES_ID for r in merged) > MAX_CHECKS_PER_FN or size > MAX_CHECKS_FN_BYTES or total + size > MAX_CHECKS_BYTES:
                     continue
                 by_label[label] = merged
                 changed.add(label)
@@ -268,6 +294,8 @@ class Checks:
         data: dict[str, Any] = {"functions": by_label, "revs": revs}
         if invalid:
             data["invalid"] = invalid
+        if self.results:
+            data["results"] = self.results
         try:
             await self.store.save_now(data)
         except WriteFailed:

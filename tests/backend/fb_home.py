@@ -165,3 +165,21 @@ async def soon(home: SimpleNamespace, once: bool = False) -> None:
 def waiting(home: SimpleNamespace, label: str | None = None) -> list[str]:
     """What waits for a function's pause to end (entity ids)."""
     return home.board.pause.view(label or home.label)["waiting"]
+
+
+def put_checks(board: Any, label: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """One function's saved checks as they are to be, whatever is there (boarddata.change, the only way in)."""
+    from custom_components.functions_board.boarddata import change  # noqa: PLC0415
+
+    res = change(board.hub.hass if board.hub else board.reader.hass, board, [{"op": "checks", "label": label, "to": rows}], strict=False)
+    assert res["done"], res
+    return res
+
+
+def put_layout(board: Any, label: str, layout: dict[str, Any] | None) -> dict[str, Any]:
+    """One function's layout as it is to be, whatever is there."""
+    from custom_components.functions_board.boarddata import change  # noqa: PLC0415
+
+    res = change(board.hub.hass if board.hub else board.reader.hass, board, [{"op": "layout", "label": label, "to": layout}])
+    assert res["done"], res
+    return res

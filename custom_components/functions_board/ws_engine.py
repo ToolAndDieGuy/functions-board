@@ -330,6 +330,35 @@ async def ws_fn_onoff_back(hass: HomeAssistant, connection: Any, msg: dict[str, 
     return await board.switch.board_onoff_back(msg["op"], msg["dir"], by=_by(connection), context=connection.context(msg))
 
 
+# ---- (0.39.0b9) functions merged into one of them (merging.py)
+FUNCTIONS = vol.All([LABEL], vol.Length(min=1, max=100))
+WAY = vol.In(("undo", "redo"))
+
+
+@engine_command({vol.Required("type"): "functions_board/fn_merge_plan", vol.Required("into"): LABEL, vol.Required("from"): FUNCTIONS})
+async def ws_fn_merge_plan(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """What merging these functions into one comes to: what comes, what can't, what doesn't fit, what stands in the way."""
+    return await board.switch.merge_plan(msg["into"], msg["from"])
+
+
+@engine_command({vol.Required("type"): "functions_board/fn_merge", vol.Required("into"): LABEL, vol.Required("from"): FUNCTIONS, vol.Required("sig"): vol.All(str, vol.Length(max=64)), vol.Optional("client"): CLIENT}, changes=True)
+async def ws_fn_merge(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """Merge them as reviewed (the plan's sig). Anything another since: nothing changed, and the plan as it is now."""
+    return await board.switch.merge(msg["into"], msg["from"], msg["sig"], by=_by(connection), context=connection.context(msg))
+
+
+@engine_command({vol.Required("type"): "functions_board/fn_merge_check", vol.Required("op"): OP, vol.Required("dir"): WAY})
+async def ws_fn_merge_check(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """Whether everything is still as a merge left it (undo), or as its Undo did (redo). Nothing changes."""
+    return board.switch.merge_check(msg["op"], msg["dir"])
+
+
+@engine_command({vol.Required("type"): "functions_board/fn_merge_back", vol.Required("op"): OP, vol.Required("dir"): WAY, vol.Optional("force"): bool}, changes=True)
+async def ws_fn_merge_back(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
+    """A merge taken back, or made again."""
+    return await board.switch.merge_back(msg["op"], msg["dir"], force=msg.get("force", False), by=_by(connection), context=connection.context(msg))
+
+
 @engine_command({vol.Required("type"): "functions_board/pause_state"})
 async def ws_pause_state(hass: HomeAssistant, connection: Any, msg: dict[str, Any], board: Any) -> dict[str, Any]:
     """(rc11) Every function's pause, as the integration keeps it (pause.py): whether it is paused, who holds it (by
@@ -344,6 +373,10 @@ COMMANDS = (
     ws_fn_onoff,
     ws_fn_onoff_check,
     ws_fn_onoff_back,
+    ws_fn_merge_plan,
+    ws_fn_merge,
+    ws_fn_merge_check,
+    ws_fn_merge_back,
     ws_version_now,
     ws_version_save,
     ws_version_overwrite,

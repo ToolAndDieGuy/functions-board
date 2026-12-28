@@ -18,6 +18,7 @@ Held to the board's answers by tests/shared/prints.json (tests/backend/test_prin
 from __future__ import annotations
 
 from decimal import Decimal
+import hashlib
 import json
 import math
 from typing import Any
@@ -110,6 +111,12 @@ def short_hash(text: str) -> str:
         h1 = ((h1 ^ c) * 16777619) & 0xFFFFFFFF
         h2 = ((h2 ^ c) * 2246822519) & 0xFFFFFFFF
     return f"{h1:08x}{h2:08x}{len(raw) // 2:x}"
+
+
+def mark(row: Any) -> str:
+    """(0.39.0b9) A short mark of what something of the board's own holds (a saved check, a layout): the same whatever order
+    its keys are in, another when anything of it is. The integration alone works it out; a board hands it back as it got it."""
+    return hashlib.sha1(json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 def ver_print(snapshot: dict[str, Any], fmt: int = 1) -> str:

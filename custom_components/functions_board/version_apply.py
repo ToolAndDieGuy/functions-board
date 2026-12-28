@@ -16,6 +16,7 @@ from homeassistant.core import Context, CoreState, callback
 from homeassistant.helpers import device_registry as dr
 
 from . import changes, engine
+from .boarddata import change, why_not
 from .const import EXTRA_CHOICES, EXTRA_DELETE, EXTRA_LEAVE, EXTRA_PARK, LAYOUT_ASIDE, PAUSE_KEYS
 from .gateway import Refused
 from .identity import domain_of, identify, names_id, platform_of
@@ -659,10 +660,10 @@ class Applying:
             # (looked at and written with nothing awaited between: no other save can come in between the two)
             if board.checks.rev(label) != plan.get("_checks_rev"):
                 fail("checks_left", None, why="The saved checks were changed since this was reviewed, so they were left as they are now")
-            elif problem := board.checks.set(label, snap.get("checks") or [], False):
-                fail("checks_fail", None, why=problem)
             else:
-                self._notify({"what": "checks", "label": label})
+                kept = change(self.hass, board, [{"op": "checks", "label": label, "to": snap.get("checks") or []}], strict=False)
+                if not kept["done"]:
+                    fail("checks_fail", None, why=why_not(kept))
         if snap.get("layout"):
             layouts = (board.data or {}).get("layouts") or {}
             live = plain(layouts[label]) if isinstance(layouts.get(label), dict) else None
@@ -671,7 +672,9 @@ class Applying:
                 fail("layout_left", None)
             else:
                 # (a version from before rc9 may keep a pause in its layout: never taken from it)
-                board.set_layout(self.hass, label, {**{k: v for k, v in plain(snap["layout"]).items() if k not in (*LAYOUT_ASIDE, *PAUSE_KEYS)}, **aside}, by)
+                laid = change(self.hass, board, [{"op": "layout", "label": label, "to": {**{k: v for k, v in plain(snap["layout"]).items() if k not in (*LAYOUT_ASIDE, *PAUSE_KEYS)}, **aside}}])
+                if not laid["done"]:
+                    fail("layout_left", None, why=why_not(laid))
         # is the function what the version is, now? Every piece it meant to put back is looked for by who it is and
         # read again; one that never came back, or isn't as the version has it, means it isn't active
         skip = {"yaml": plan["yaml"], "held": plan["held"], "lost": plan["lost"], "entry_gone": plan["entry_gone"], "value_left": plan["value_left"], "waits": waits}

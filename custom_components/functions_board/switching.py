@@ -27,7 +27,8 @@ nothing. From the board a person reviews the plan, picks replacement devices, an
 
 `Switch` is here: what it holds, saving, and parking. The rest of it is in files of its own, one job each: what a version
 would change (version_plan.py), making it active (version_apply.py), checking afterwards (version_check.py), one piece
-deleted and made again (deletes.py), Pause and on and off (onoff.py). version_rules.py has what they compare by.
+deleted and made again (deletes.py), Pause and on and off (onoff.py), functions merged (merging.py). version_rules.py has
+what they compare by.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ from .deletes import Deletes
 from .gateway import Gateway, Refused
 from .identity import domain_of, ids_named
 from .kept import KeptItems
+from .merging import Merging
 from .onoff import OnOff
 from .pause import Pause
 from .prints import ver_print
@@ -68,7 +70,7 @@ NAME_TAKEN = 'This function has a version named "{name}" already: give this one 
 NAME_LIKE_ID = "A version can't be named with 32 letters and digits the way a version's id is written: give it another name"
 
 
-class Switch(Planning, Applying, Deletes, Checking, OnOff):
+class Switch(Planning, Applying, Deletes, Checking, OnOff, Merging):
     """Versions, made and made active by the integration."""
 
     def __init__(self, hass: HomeAssistant, board: Any, gateway: Gateway, reader: Reader, kept: KeptItems) -> None:
@@ -87,6 +89,8 @@ class Switch(Planning, Applying, Deletes, Checking, OnOff):
         # label → what the last switch came to, for whoever asks afterwards (the entities)
         self.last: dict[str, dict[str, Any]] = {}
         self._unsubs: list[Any] = []
+        # what each merge did, for its Undo (merging.py)
+        self._merges: dict[str, dict[str, Any]] = {}
         # (rc11) the pause facts and the one reconciler (pause.py)
         self.pauses = Pause(hass, board, gateway, reader)
         self.pauses.seen = self._pause_seen

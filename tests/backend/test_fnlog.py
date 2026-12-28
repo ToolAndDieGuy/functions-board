@@ -14,7 +14,7 @@ from homeassistant.helpers import label_registry as lr
 from custom_components.functions_board import version_check
 from custom_components.functions_board.fnlog import FunctionLog, differ
 
-from fb_home import edit_auto
+from fb_home import edit_auto, put_checks
 from test_entities import _home, _look
 
 
@@ -129,16 +129,21 @@ async def test_checks_are_kept_when_they_say_something_new(hass: HomeAssistant, 
     home = await _home(hass, tmp_path)
     ws, label = await hass_ws_client(hass), home.label
     await _look(home)
-    ok, bad = {"ok": [{"id": "c1", "name": "Comes on"}]}, {"failed": [{"id": "c1", "name": "Comes on", "why": "it stays off"}]}
-    assert (await _ask(ws, "log_checks", label=label, **ok))["kept"] is True
-    assert (await _ask(ws, "log_checks", label=label, **ok))["kept"] is False
-    assert (await _ask(ws, "log_checks", label=label, **bad))["kept"] is True
+    put_checks(home.board, label, [{"id": "c1", "name": "Comes on", "steps": [{"op": "next"}], "expect": [{"k": "state"}]}])
+    of = home.board.checks.marks(label)["c1"]
+    ok, bad = [{"id": "c1", "of": of, "how": "ok"}], [{"id": "c1", "of": of, "how": "failed", "why": "it stays off"}]
+
+    async def kept(rows: list[dict[str, Any]]) -> int:
+        await _ask(ws, "check_results", label=label, rows=rows)
+        return len([r for r in (await _ask(ws, "log", label=label))["rows"] if r["kind"] == "checks"])
+
+    assert [await kept(ok), await kept(ok), await kept(bad)] == [1, 1, 2]
     await edit_auto(home, "a1", description="edited")
     await _look(home)
     # the same answer, but of what it is now
-    assert (await _ask(ws, "log_checks", label=label, **bad))["kept"] is True
+    assert await kept(bad) == 3
     rows = (await _ask(ws, "log", label=label))["rows"]
-    assert [r["kind"] for r in rows] == ["checks", "checks", "edited", "checks"] and rows[1]["failed"][0]["why"] == "it stays off"
+    assert [r["kind"] for r in rows] == ["checks", "checks", "edited", "checks"] and rows[1]["failed"][0]["why"] == "it stays off" and rows[1]["failed"][0]["name"] == "Comes on"
 
 
 async def test_kept_across_a_restart_for_as_long_as_asked(hass: HomeAssistant, tmp_path: Path, hass_ws_client, hass_storage, freezer) -> None:

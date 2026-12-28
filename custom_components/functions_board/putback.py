@@ -22,6 +22,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import engine
+from .boarddata import change, why_not
 from .const import PAUSE_KEYS
 from .gateway import Gateway, Refused
 from .prints import canon, same, short_hash
@@ -218,19 +219,18 @@ class PutBack:
 
     # ---------- the board's own data
 
+    def _change(self, parts: list[dict[str, Any]], what: str) -> None:
+        """The board's own data changed (boarddata.py): what was kept is taken as it was kept. All of it, or refused."""
+        if parts and not (res := change(self.hass, self._board(), parts, strict=False))["done"]:
+            raise Refused("write_failed", f"{what} couldn't be put back ({why_not(res)})")
+
     async def _set_board(self, d: dict[str, Any], by: str = "") -> None:
-        self._board().set_data(self.hass, d.get("functions") or [], d.get("layouts") or {}, by)
+        lays, now = d.get("layouts") or {}, self._board().data.get("layouts") or {}
+        self._change([{"op": "functions", "to": list(d.get("functions") or [])}, *({"op": "layout", "label": lab, "to": lays.get(lab)} for lab in sorted({*lays, *now}) if lays.get(lab) != now.get(lab))], "The board's data")
 
     async def _set_checks(self, by_label: dict[str, Any]) -> None:
-        board = self._board()
-        checks = board.checks
-        if checks is None:
-            return
-        changed, problem = checks.replace(by_label)
-        if problem:
-            raise Refused("write_failed", f"The saved checks couldn't be put back ({problem})")
-        for label in changed:
-            board.notify(self.hass, {"what": "checks", "label": label, "client": ""})
+        if (checks := self._board().checks) is not None:
+            self._change([{"op": "checks", "label": lab, "to": by_label.get(lab) or []} for lab in sorted({*by_label, *checks.by_label}) if (by_label.get(lab) or []) != checks.get(lab)], "The saved checks")
 
     async def _relabel_board(self, remap: dict[str, str], which: str) -> dict[str, Any]:
         """A label back under a new id: the board's data or checks kept under the old one move to the new one, as
@@ -243,7 +243,7 @@ class PutBack:
             fns0 = list(board.data.get("functions") or [])
             moves, taken = engine.label_moves([*fns0, *was], remap)
             layouts = {moves.get(k, k): v for k, v in was.items()}
-            board.set_data(self.hass, list(dict.fromkeys(moves.get(lab, lab) for lab in fns0)), layouts)
+            await self._set_board({"functions": list(dict.fromkeys(moves.get(lab, lab) for lab in fns0)), "layouts": layouts})
         elif board.checks is not None:
             by = {k: v for k, v in board.checks.by_label.items() if v}
             moves, taken = engine.label_moves(list(by), remap)

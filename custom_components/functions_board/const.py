@@ -26,10 +26,16 @@ MAX_LABEL_LEN: Final = 100
 MAX_CLIENT_LEN: Final = 64
 MAX_SOURCES: Final = 500
 MAX_NODERED_BYTES: Final = 1_000_000
-# saved sandbox checks (checks.py): decoupled from the 200 KB layout limit
+# saved sandbox checks (checks.py): decoupled from the 200 KB layout limit. (0.39.0b9) A function's own rules, kept with its
+# checks as one record, take none of their places
 MAX_CHECKS_PER_FN: Final = 50
 MAX_CHECKS_FN_BYTES: Final = 1_000_000
 MAX_CHECKS_BYTES: Final = 10_000_000
+# (0.39.0b9) the most a check, and a layout, may hold of each of its lists: what the page keeps of them when it reads one
+# (CHECK_MAX in lib/sandbox/checks.js, LAYOUT_MAX in lib/tune.js; a static rule holds them equal). More is refused when it is
+# written, with the numbers, where it was stored whole and cut short at the next read
+CHECK_PARTS_MAX: Final = {"start": 300, "steps": 100, "answers": 50, "expect": 100, "items": 300}
+LAYOUT_PARTS_MAX: Final = {"pins": 200, "panel.groups": 50, "panel.presets": 30, "dismissed": 500, "tools": 100}
 # saved versions of functions (versions.py): one snapshot, how many per function, all of them together
 # (0.38.0) 2.5 MB: a version keeps the function's saved checks too (themselves up to 1 MB)
 MAX_VERSION_BYTES: Final = 2_500_000

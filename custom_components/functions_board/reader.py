@@ -26,7 +26,7 @@ or flows change), a blueprint's own file, Node-RED flows, hand-written YAML.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 import json
 from typing import Any
 
@@ -48,7 +48,7 @@ from . import unfinished
 from .const import HELPER_COLLECTIONS, LAYOUT_ASIDE, PAUSE_KEYS
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import ids_named, names_id
-from .prints import canon, device_ids_in, short_hash
+from .prints import canon, device_ids_in, mark, short_hash
 from .uses import Uses, read_uses
 
 CONFIG_DOMAINS = ("automation", "script", "scene")
@@ -601,6 +601,22 @@ class Reader:
         }
 
     # ---- the home, as a snapshot keeps it
+
+    async def runs(self, label: str, named: Iterable[str] = (), items: dict[str, Any] | None = None, reads: Reads | None = None) -> str:
+        """(0.39.0b9) A mark of what the function's saved checks run on: the config of each of its pieces, and of the
+        automations and scripts a check names besides (`named`). A setting's value and a piece's name aren't in it: a check
+        has its own. items: the function as it was just read. Unread when any of it couldn't be read."""
+        reads = reads or self.reads()
+        if items is None:
+            # (who uses what isn't asked: it only says whose values a version keeps)
+            unasked = Uses()
+            unasked.complete = False
+            items = (await self.function(label, unasked, reads))["items"]
+        out = [[k, it["cfg"], it.get("bp")] for k, it in items.items() if isinstance(it, dict) and it.get("cfg") is not None]
+        for k in sorted(set(named) - set(items)):
+            if (dom := k.split(".", 1)[0]) in ("automation", "script"):
+                out.append([k, await self.config_now(dom, k, reads), None])
+        return mark(sorted(out, key=lambda x: str(x[0])))
 
     async def home(self) -> tuple[dict[str, Any], list[str]]:
         """Everything the board can change, read now, keyed as snapshots key it; and what couldn't be read (a

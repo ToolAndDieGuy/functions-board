@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 import functools
-import math
-import re
 import time
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
+from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
-from homeassistant.helpers.json import json_bytes
 
+from . import boarddata, changes, tplparse, ws_engine
+from .boarddata import json_len, layout_problem
+from .checks import HOW, RULES_ID
 from .const import (
     MAX_CLIENT_LEN,
     MAX_DATA_BYTES,
@@ -27,7 +28,6 @@ from .const import (
     MAX_VERSION_TEXT,
     MIN_SNAP_KEEP,
     SIGNAL_UPDATED,
-    PAUSE_KEYS,
 )
 from .diagnostics import async_build as async_build_diagnostics
 from .fnlog import DAYS as LOG_DAYS
@@ -38,7 +38,7 @@ from .reader import Unread
 from .setaside import LEVELS, MAX_NOTE
 from .snapshots import Snapshots
 from .sources import async_sources
-from . import changes, tplparse, ws_engine
+from .storage import WriteFailed
 from .versions import meta as version_meta
 from .zwave import zwave_values
 
@@ -47,7 +47,6 @@ if TYPE_CHECKING:
     from .checks import Checks
     from .versions import Versions
 
-ITEM_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 CLIENT = vol.All(str, vol.Length(max=MAX_CLIENT_LEN))
 LABEL = vol.All(str, vol.Length(min=1, max=MAX_LABEL_LEN))
 
@@ -57,6 +56,7 @@ def async_register(hass: HomeAssistant) -> None:
     for handler in (
         ws_get,
         ws_set,
+        ws_change,
         ws_set_functions,
         ws_set_layout,
         ws_subscribe,
@@ -86,7 +86,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_activity,
         ws_log,
         ws_log_change,
-        ws_log_checks,
+        ws_check_results,
         ws_log_keep,
         ws_set_aside,
         ws_template_watch_marks,
@@ -114,48 +114,6 @@ def _board(hass: HomeAssistant) -> BoardData:
     from . import DATA_KEY  # noqa: PLC0415 - avoids an import cycle
 
     return hass.data[DATA_KEY]
-
-
-def _json_len(obj: Any) -> int | None:
-    """Serialized UTF-8 byte length, or None when unserialisable (e.g. >128-deep nesting)."""
-    try:
-        return len(json_bytes(obj))
-    except (TypeError, ValueError, RecursionError):
-        return None
-
-
-def _no_pause(layout: Any) -> Any:
-    """(rc11) A layout without the pause older boards kept in it (pause.py keeps it now)."""
-    return {k: v for k, v in layout.items() if k not in PAUSE_KEYS} if isinstance(layout, dict) else layout
-
-
-def _layout_problem(layout: dict[str, Any]) -> str | None:
-    """Why a layout can't be stored, or None. Positions must be numbers, ids short and plain."""
-    size = _json_len(layout)
-    if size is None:
-        return "unserialisable layout"
-    if size > MAX_LAYOUT_BYTES:
-        return "too_large"
-    nodes = layout.get("nodes", {})
-    if not isinstance(nodes, dict):
-        return "nodes must be an object"
-    for key, pos in nodes.items():
-        if not isinstance(key, str) or len(key) > 300 or not isinstance(pos, dict):
-            return "bad node"
-        for axis in ("x", "y"):
-            val = pos.get(axis)
-            if isinstance(val, bool) or not isinstance(val, int | float) or not math.isfinite(val):
-                return f"node position {axis} must be a number"
-    # frames, notes, and the test buttons and monitor boxes of v0.5 (tools)
-    for kind in ("frames", "notes", "tools"):
-        items = layout.get(kind, [])
-        if not isinstance(items, list):
-            return f"{kind} must be a list"
-        for item in items:
-            iid = item.get("id") if isinstance(item, dict) else None
-            if not isinstance(iid, str) or not ITEM_ID.match(iid):
-                return f"bad {kind[:-1]} id"
-    return None
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/get"})
@@ -213,7 +171,7 @@ async def ws_set(
     data = dict(msg["data"])
     data.pop("revs", None)
     data.pop("fn_rev", None)
-    size = _json_len(data)
+    size = json_len(data)
     if size is None:
         connection.send_error(msg["id"], "invalid_format", "Board data is not valid JSON")
         return
@@ -234,7 +192,7 @@ async def ws_set(
             if not isinstance(label, str) or not label or len(label) > MAX_LABEL_LEN or not isinstance(layout, dict):
                 connection.send_error(msg["id"], "invalid_format", "Layout not stored: bad layout entry")
                 return
-            if problem := _layout_problem(layout):
+            if problem := layout_problem(layout) or ("too_large" if (json_len(layout) or 0) > MAX_LAYOUT_BYTES else None):
                 code = "too_large" if problem == "too_large" else "invalid_format"
                 connection.send_error(msg["id"], code, f"Layout not stored: {problem}")
                 return
@@ -249,20 +207,54 @@ async def ws_set(
     if taken():
         connection.send_result(msg["id"], {"taken": True})
         return
-    if isinstance(raw_layouts, dict):
-        raw_layouts = data["layouts"] = {label: _no_pause(lay) for label, lay in raw_layouts.items()}
-    board.data = data
-    layouts = raw_layouts if isinstance(raw_layouts, dict) else {}
-    # (0.37.1, N42) everything this replaces counts as saved again: every layout there was or is (one that's gone
-    # keeps its count: dropped, a layout made again under that label would start at 0 and an old board's count would
-    # pass for current), and the functions list
-    board.revs = {label: board.revs.get(label, 0) + 1 for label in {*board.revs, *layouts}}
-    board.fn_rev += 1
-    board.save()
-    board.notify(hass, {"what": "all", "client": msg.get("client", "")})
+    boarddata.fill(hass, board, data, client=msg.get("client", ""))
     connection.send_result(msg["id"])
 
 
+# ---- (0.39.0b9) the one way a board changes the data it keeps here (boarddata.py): its saved checks and rules, its layouts,
+# its list of functions
+_PARTS = vol.All([dict], vol.Length(min=1, max=1000))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/change",
+        vol.Required("parts"): _PARTS,
+        vol.Optional("dry"): bool,
+        vol.Optional("force"): bool,
+        vol.Optional("now"): bool,
+        vol.Optional("client"): CLIENT,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_change(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Change the board's own data: every part of it, or nothing with why not (boarddata.change).
+
+    dry: say how it would go. force: over what is there now. now: on the disk before the answer."""
+    board, parts, client = _board(hass), msg["parts"], msg.get("client", "")
+    # (all of a function's checks at once is the engine's: a board names what it changes)
+    if any(p.get("op") == "checks" for p in parts):
+        connection.send_result(msg["id"], {"done": False, "bad": [{"op": i, "why": "no such change"} for i, p in enumerate(parts) if p.get("op") == "checks"]})
+        return
+    if msg.get("now") and not msg.get("dry"):
+        try:
+            res = await boarddata.change_now(hass, board, parts, client=client, force=msg.get("force", False))
+        except WriteFailed as err:
+            connection.send_error(msg["id"], "write_failed", str(err))
+            return
+    else:
+        res = boarddata.change(hass, board, parts, client=client, dry=msg.get("dry", False), force=msg.get("force", False))
+    connection.send_result(msg["id"], res)
+
+
+def _refused(res: dict[str, Any]) -> tuple[str, str]:
+    """Why a change wasn't made, as the commands from before 0.39.0b9 say it: a code and a sentence."""
+    code = "invalid_format" if not res.get("over") else "full" if res["over"][0]["what"] == "all_checks_bytes" else "too_large"
+    return code, f"Not stored: {boarddata.why_not(res)}"
+
+
+# (0.39.0b9: set_functions, set_layout and set_checks are for a page still open from before it, which writes whole lists)
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "functions_board/set_functions",
@@ -284,20 +276,13 @@ def ws_set_functions(
     {"conflict": true} with the stored list and revision, and the board puts its changes on it and writes again.
     """
     board = _board(hass)
-    if msg.get("rev") is not None and msg["rev"] != board.fn_rev:
+    res = boarddata.change(hass, board, [{"op": "functions", "to": msg["functions"], "on": msg.get("rev")}], client=msg.get("client", ""))
+    if res["done"]:
+        connection.send_result(msg["id"], {"rev": board.fn_rev})
+    elif res.get("changed"):
         connection.send_result(msg["id"], {"conflict": True, "rev": board.fn_rev, "functions": list(board.data.get("functions") or [])})
-        return
-    functions = list(dict.fromkeys(msg["functions"]))
-    trial = {**board.data, "functions": functions}
-    tsize = _json_len(trial)
-    if tsize is None or tsize > MAX_DATA_BYTES:
-        connection.send_error(msg["id"], "too_large" if tsize is not None else "invalid_format", "Board data is larger than 2 MB")
-        return
-    board.data = trial
-    board.fn_rev += 1
-    board.save()
-    board.notify(hass, {"what": "functions", "client": msg.get("client", "")})
-    connection.send_result(msg["id"], {"rev": board.fn_rev})
+    else:
+        connection.send_error(msg["id"], *_refused(res))
 
 
 @websocket_api.websocket_command(
@@ -321,39 +306,15 @@ def ws_set_layout(
     With rev, the write only lands if nobody saved this layout since that revision;
     otherwise the reply is {"conflict": true} with the stored layout and revision.
     """
-    board = _board(hass)
-    label, layout = msg["label"], msg["layout"]
-    layouts = board.data.get("layouts")
-    if not isinstance(layouts, dict):
-        layouts = {}
-    current = board.revs.get(label, 0)
-    if msg.get("rev") is not None and msg["rev"] != current:
-        connection.send_result(
-            msg["id"],
-            {"conflict": True, "rev": current, "layout": layouts.get(label)},
-        )
-        return
-    if layout is not None:
-        if problem := _layout_problem(layout):
-            code = "too_large" if problem == "too_large" else "invalid_format"
-            connection.send_error(msg["id"], code, f"Layout not stored: {problem}")
-            return
-        layouts = {**layouts, label: _no_pause(layout)}
+    board, label = _board(hass), msg["label"]
+    on = {"on": msg["rev"]} if msg.get("rev") is not None else {}
+    res = boarddata.change(hass, board, [{"op": "layout", "label": label, "to": msg["layout"], **on}], client=msg.get("client", ""))
+    if res["done"]:
+        connection.send_result(msg["id"], {"rev": board.revs.get(label, 0)})
+    elif gone := res.get("changed"):
+        connection.send_result(msg["id"], {"conflict": True, "rev": gone[0]["rev"], "layout": gone[0]["now"]})
     else:
-        layouts = {k: v for k, v in layouts.items() if k != label}
-    trial = {**board.data, "layouts": layouts}
-    tsize = _json_len(trial)
-    if tsize is None or tsize > MAX_DATA_BYTES:
-        connection.send_error(msg["id"], "too_large" if tsize is not None else "invalid_format", "Board data is larger than 2 MB")
-        return
-    board.data = trial
-    board.revs = {**board.revs, label: current + 1}
-    board.save()
-    board.notify(
-        hass,
-        {"what": "layout", "label": label, "rev": current + 1, "client": msg.get("client", "")},
-    )
-    connection.send_result(msg["id"], {"rev": current + 1})
+        connection.send_error(msg["id"], *_refused(res))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/subscribe"})
@@ -473,13 +434,16 @@ def _checks_or_error(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @websocket_api.require_admin
 @callback
 def ws_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Saved sandbox checks: one function's list (with label) or every function's map."""
+    """Saved sandbox checks: one function's list (with label) or every function's map. (0.39.0b9) Each with its mark, which a
+    change to it names, and how it came out when it was last run."""
     if (ch := _checks_or_error(hass, connection, msg["id"])) is None:
         return
+    board = _board(hass)
     if "label" in msg:
-        connection.send_result(msg["id"], {"checks": ch.get(msg["label"]), "rev": ch.rev(msg["label"])})
+        label = msg["label"]
+        connection.send_result(msg["id"], {"checks": ch.get(label), "rev": ch.rev(label), "marks": ch.marks(label), "results": ch.said(label, board.runs(label))})
     else:
-        connection.send_result(msg["id"], {"checks": dict(ch.by_label), "revs": dict(ch.revs)})
+        connection.send_result(msg["id"], {"checks": dict(ch.by_label), "revs": dict(ch.revs), "marks": {lab: ch.marks(lab) for lab in ch.by_label}, "results": {lab: ch.said(lab, board.runs(lab)) for lab in ch.results}})
 
 
 @websocket_api.websocket_command(
@@ -502,22 +466,14 @@ def ws_set_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     """
     if (ch := _checks_or_error(hass, connection, msg["id"])) is None:
         return
-    board = _board(hass)
     label = msg["label"]
-    current = ch.rev(label)
-    if msg.get("rev") is not None and msg["rev"] != current:
-        connection.send_result(msg["id"], {"conflict": True, "rev": current, "checks": ch.get(label)})
-        return
-    if problem := ch.set(label, msg["checks"]):
-        text = {
-            "invalid_format": "Checks not stored: malformed check entry",
-            "too_large": "A function's saved checks can be at most 1 MB",
-            "full": "Saved checks can take at most 10 MB in all",
-        }
-        connection.send_error(msg["id"], problem, text.get(problem, "Checks not stored"))
-        return
-    board.notify(hass, {"what": "checks", "label": label, "client": msg.get("client", "")})
-    connection.send_result(msg["id"], {"rev": ch.rev(label)})
+    res = boarddata.change(hass, _board(hass), [{"op": "checks", "label": label, "to": msg["checks"], "on": msg.get("rev")}], client=msg.get("client", ""))
+    if res["done"]:
+        connection.send_result(msg["id"], {"rev": ch.rev(label)})
+    elif res.get("changed"):
+        connection.send_result(msg["id"], {"conflict": True, "rev": ch.rev(label), "checks": ch.get(label)})
+    else:
+        connection.send_error(msg["id"], *_refused(res))
 
 
 # ---- saved versions of a function (versions.py). The board makes the snapshot from Home Assistant's own APIs and
@@ -657,7 +613,7 @@ async def ws_diagnostics(hass: HomeAssistant, connection: websocket_api.ActiveCo
         connection.send_error(msg["id"], "invalid_format", "A snapshot or versions need the function's label")
         return
     if "snapshot" in msg:
-        ssize = _json_len(msg["snapshot"])
+        ssize = json_len(msg["snapshot"])
         if ssize is None:
             connection.send_error(msg["id"], "invalid_format", "Snapshot is not valid JSON")
             return
@@ -953,7 +909,10 @@ async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveCo
 
 
 _LABEL = vol.All(str, vol.Length(min=1, max=255))
-_CHECK_ROWS = vol.All([{vol.Required("id"): vol.All(str, vol.Length(max=64)), vol.Optional("name", default=""): vol.All(str, vol.Length(max=200)), vol.Optional("why"): vol.All(str, vol.Length(max=2000))}], vol.Length(max=50))
+_CHECK_ROWS = vol.All(
+    [{vol.Required("id"): vol.All(str, vol.Length(max=64)), vol.Required("of"): vol.All(str, vol.Length(max=64)), vol.Required("how"): vol.In(HOW), vol.Optional("why"): vol.All(str, vol.Length(max=2000))}],
+    vol.Length(min=1, max=100),
+)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/log", vol.Required("label"): _LABEL})
@@ -976,20 +935,32 @@ async def ws_log_change(hass: HomeAssistant, connection: websocket_api.ActiveCon
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "functions_board/log_checks",
+        vol.Required("type"): "functions_board/check_results",
         vol.Required("label"): _LABEL,
-        vol.Optional("ok", default=list): _CHECK_ROWS,
-        vol.Optional("failed", default=list): _CHECK_ROWS,
-        vol.Optional("unsure", default=list): _CHECK_ROWS,
+        vol.Required("rows"): _CHECK_ROWS,
+        vol.Optional("rules"): vol.Any(None, vol.All(str, vol.Length(max=64))),
+        vol.Optional("client"): CLIENT,
     }
 )
 @websocket_api.require_admin
-@callback
-def ws_log_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """How a function's checks came out in a board's sandbox. Kept only when it says something new."""
-    log = _board(hass).log
-    row = log.checks(msg["label"], {k: msg[k] for k in ("ok", "failed", "unsure")}) if log else None
-    connection.send_result(msg["id"], {"kept": row is not None})
+@websocket_api.async_response
+async def ws_check_results(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """How a function's checks came out in a board's sandbox (0.39.0b9): kept beside the checks, for every board, each with
+    what it was run on (`of` and `rules`: the marks the board had them by); and in the function's list of changes when it says
+    something new. One changed since it was run is left out."""
+    if (ch := _checks_or_error(hass, connection, msg["id"])) is None:
+        return
+    board, label = _board(hass), msg["label"]
+    runs = await board.runs_now(label)
+    took = ch.ran(label, msg["rows"], msg.get("rules"), runs, HA_VERSION)
+    if took:
+        names = {r["id"]: str(r.get("name") or "")[:200] for r in ch.get(label)}
+        said = ch.said(label, runs)
+        # (the list says how all of them stand, once each has been run as it is now)
+        if board.log is not None and all(cid in said and said[cid]["current"] for cid in names if cid != RULES_ID):
+            board.log.checks(label, {how: [{"id": cid, "name": names[cid], **({"why": r["why"]} if r.get("why") else {})} for cid, r in said.items() if r["how"] == how] for how in HOW})
+        board.notify(hass, {"what": "results", "label": label, "client": msg.get("client", "")})
+    connection.send_result(msg["id"], {"took": [r["id"] for r in took], "results": ch.said(label, runs)})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/log_keep", vol.Required("days"): vol.In(LOG_DAYS)})
@@ -1036,11 +1007,12 @@ def ws_aside(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
 _CHANGES = frozenset(
     (
         ws_set,
+        ws_change,
         ws_set_functions,
         ws_set_layout,
         ws_nodered_keep,
         ws_set_checks,
-        ws_log_checks,
+        ws_check_results,
         ws_log_keep,
         ws_version_edit,
         ws_version_delete,

@@ -20,7 +20,7 @@ from custom_components.functions_board import version_check
 from custom_components.functions_board.gateway import Refused
 from custom_components.functions_board.reader import Unread
 
-from fb_home import auto_cfg, edit_auto, make_home
+from fb_home import auto_cfg, edit_auto, make_home, put_checks, put_layout
 
 NEW_AUTO = {"alias": "Porch late", "triggers": [{"trigger": "event", "event_type": "porch_late"}], "actions": [{"action": "light.turn_off", "target": {"entity_id": "light.porch"}}]}
 
@@ -57,7 +57,7 @@ async def _add_auto(home, key: str = "a3", cfg: dict | None = None, label: bool 
 async def test_a_function_read_as_a_version_keeps_everything_it_is(hass: HomeAssistant, tmp_path: Path) -> None:
     home = await make_home(hass, tmp_path)
     home.reg.async_update_entity("script.chime", icon="mdi:bell", name="Door chime")
-    home.board.checks.set(home.label, [{"id": "c1", "name": "Lights", "steps": [{"at": 0, "set": {"entity_id": "binary_sensor.motion", "state": "on"}}], "expect": []}], False)
+    put_checks(home.board, home.label, [{"id": "c1", "name": "Lights", "steps": [{"at": 0, "set": {"entity_id": "binary_sensor.motion", "state": "on"}}], "expect": []}])
     snap = await home.switch.now(home.label)
     items = snap["items"]
     assert snap["fmt"] == 2 and snap["members"][:2] == ["light.porch", "binary_sensor.motion"]
@@ -295,7 +295,7 @@ async def test_made_active_everything_is_as_the_version_has_it(hass: HomeAssista
     home.reg.async_update_entity("script.chime", icon=None, name="Renamed")
     home.reg.async_update_entity("scene.evening", labels=set())
     await home.gw.config_save("scene", "s1", {"id": "s1", "name": "Evening", "entities": {"light.porch": {"state": "off"}}})
-    home.board.set_layout(hass, home.label, {"nodes": {"automation.porch_on": {"x": 99, "y": 99}}, "view": {"z": 2}, "area_id": ["garden"]})
+    put_layout(home.board, home.label, {"nodes": {"automation.porch_on": {"x": 99, "y": 99}}, "view": {"z": 2}, "area_id": ["garden"]})
     await hass.async_block_till_done()
     plan = await home.switch.plan(home.label, v["id"])
     assert sorted(plan["write"]) == ["automation.porch_on", "input_number.minutes", "scene.evening"]
