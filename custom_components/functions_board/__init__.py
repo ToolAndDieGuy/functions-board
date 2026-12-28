@@ -74,7 +74,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 # the files given a gzipped copy in the cache folder (0.37.1b3)
-COMPRESS = (".js", ".css", ".json", ".svg")
+COMPRESS = (".js", ".css", ".json", ".svg", ".map")
 
 
 async def _migrate_board(old_major_version: int, old_minor_version: int, old_data: Any) -> dict[str, Any]:
@@ -309,6 +309,9 @@ def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
     h.update(Path(joined.__file__).read_bytes())
     try:
         files.update(joined.joined(files))
+    except joined.MissingFile as err:
+        # (0.39.0b11) one that isn't there is missing however they are served
+        _LOGGER.error("Functions Board isn't installed whole, so its page can't open (%s). Download it again (in HACS: Functions Board > Redownload), then restart Home Assistant", err)
     except joined.JoinError as err:
         _LOGGER.warning("The page's files are served one by one, which is slower to open the first time: %s", err)
     digest = h.hexdigest()[:8]

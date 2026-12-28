@@ -221,9 +221,12 @@ jobs:
         run: |
           sh tests/setup.sh all
           npx playwright install --with-deps chromium
-      - name: Everything and the size test, with retries, failing on any flaky test
+      # (0.39.0b11) FB_JOINED: here the board's suites run on the page as the integration sends it, one file; on every pull
+      # request they run on the modules as they are written
+      - name: Everything and the size test, with retries, on the joined page, failing on any flaky test
         env:
           FB_STRICT: "1"
+          FB_JOINED: "1"
         run: sh tests/run.sh --ha --size
       - name: Reports
         if: failure()

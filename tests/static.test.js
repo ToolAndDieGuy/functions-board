@@ -799,6 +799,12 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     [fb + 'manifest.json']: 'all', 'package-lock.json': 'all', 'tests/run.sh': 'all', 'tests/affected.js': 'all', 'tests/lib/report.js': 'all', '.github/workflows/validate.yml': 'all', 'something/new.txt': 'all' };
   const wrong = Object.keys(want).filter((f) => got(f) !== want[f]).map((f) => `${f}: ${got(f)}`);
   check('what a change needs run: the layers that look at it, one test file by itself, and everything for what it can\'t tell', wrong.length === 0, wrong);
+  // (0.39.0b11, W02) the page is written as modules and sent as one file: once a week its whole suite runs on the one file
+  const weekly = fs.readFileSync(path.join(__dirname, '..', '.github/workflows/weekly.yml'), 'utf8'), strictJob = weekly.split(/\n(?= {2}\w+:\n)/).find((b) => /^ {2}strict:/.test(b)) || '';
+  check('the board\'s suites run on the joined page once a week, all of them', /FB_JOINED: "1"\n\s+run: sh tests\/run\.sh --ha --size/.test(strictJob) && /process\.env\.FB_JOINED && joinedPage\(\)/.test(fs.readFileSync(path.join(__dirname, 'board/fake-ha.js'), 'utf8')));
+  // (0.39.0b11, W04) whatever the sandbox is made of is held to Home Assistant's core, read from its imports
+  const { SANDBOX } = require('./affected'), made = ['times', 'limits', 'runtime', 'builders', 'constants', 'states', 'sandbox/rules', 'sandbox/gone'].map((x) => `${fb}frontend/lib/${x}.js`);
+  check('a change to anything the sandbox imports runs the differential test, its words aside', SANDBOX.size > 25 && made.every((f) => affected([f]).suites.includes('diff')) && !affected([fb + 'frontend/lib/i18n.js']).suites.includes('diff'), { n: SANDBOX.size, missed: made.filter((f) => !affected([f]).suites.includes('diff')) });
   const fake = affected(['tests/board/fake-ha.js']).suites, eng = affected([fb + 'frontend/lib/sandbox/engine.js']).suites;
   check('the fake is held to the real one when it changes, and the sandbox to Home Assistant\'s core', ['e2e-contract', 'core-pause', 'board-home'].every((s) => fake.includes(s)) && ['diff', 'board-sandbox', 'e2e-sandbox'].every((s) => eng.includes(s)), { fake, eng });
   const jobs = Object.fromEntries(wf.split(/^jobs:$/m)[1].split(/\n(?= {2}\w+:\n)/).map((b) => [(b.match(/^\s*(\w+):/) || [])[1], b]));

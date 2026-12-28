@@ -32,6 +32,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   out = await run({ 'a.js': "import { a, B, c } from './b.js';\nc().then((x) => __out.push(x));\n__out.push(a.k, new B().k);", 'b.js': "export const a = { k: 1 };\nexport class B { constructor() { this.k = 2; } }\nexport async function c() { return 3; }" });
   await new Promise((r) => setTimeout(r));
   check('a const, a class and an async function', same(out, [1, 2, 3]), out);
+  out = await run({ 'a.js': "import { X, set } from './index.js';\nimport { x } from './d.js';\n__out.push(X, x);\nset(2);\n__out.push(X, x);", 'index.js': "export * from './c.js';", 'c.js': 'export let X = 1;\nexport function set(v) { X = v; }', 'd.js': 'const X = 7;\nexport const x = X;' });
+  check('a changing name passed on by another module, and a module\'s own of that name', same(out, [1, 7, 2, 7]), out);
   for (const [what, files, why] of [
     ['a name taken under another', { 'a.js': "import { b as c } from './b.js';", 'b.js': 'export const b = 1;' }, "isn't an export"],
     ['a name that isn\'t exported (or is the second of one const)', { 'a.js': "import { c } from './b.js';", 'b.js': 'export const b = 1, c = 2;' }, "isn't an export"],
@@ -39,6 +41,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     ['a list of exports', { 'a.js': 'const b = 1;\nexport { b };' }, "can't be joined"],
     ['a whole module under a name', { 'a.js': "import * as b from './b.js';", 'b.js': '' }, "can't be joined"],
     ['two that import each other', { 'a.js': "import { b } from './b.js';", 'b.js': "import { c } from './c.js';\nexport const b = 1;", 'c.js': "import { b } from './b.js';\nexport const c = 1;" }, 'import each other'],
+    ['a changing name from a module that hasn\'t got it, though another has', { 'a.js': "import { X } from './b.js';", 'b.js': "import { y } from './c.js';\nexport const z = y;", 'c.js': 'export let X = 1;\nexport const y = 1;' }, "'X' isn't an export of b.js"],
+    ['the first one isn\'t there', { 'b.js': '' }, 'there is no a.js'],
     ['one that isn\'t there', { 'a.js': "import { b } from './b.js';" }, 'there is no b.js'],
     ['the same name from two modules', { 'a.js': "export * from './b.js';\nexport * from './c.js';", 'b.js': 'export const x = 1;', 'c.js': 'export const x = 2;' }, 'twice'],
     ['the same changing name in two', { 'a.js': "import { X } from './b.js';\nimport { y } from './c.js';", 'b.js': 'export let X = 1;', 'c.js': 'export let X = 2;\nexport const y = 1;' }, 'changes'],

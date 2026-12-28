@@ -18011,7 +18011,7 @@
  {
   "name": "joined: a changing name is copied, not shared",
   "file": "custom_components/functions_board/joined.py",
-  "find": "            own = [n for n in names if n not in lets]",
+  "find": "            own = [n for n in names if n not in changes[of]]",
   "replace": "            own = names",
   "suite": "joined",
   "expect": "an exported let that changes is seen changed"
@@ -18035,7 +18035,7 @@
  {
   "name": "joined: a name nobody exports is taken",
   "file": "custom_components/functions_board/joined.py",
-  "find": " or (n not in gives[of] and n not in lets):",
+  "find": " or (n not in gives[of] and n not in changes[of]):",
   "replace": ":",
   "suite": "joined",
   "expect": "refused, not guessed: a name that isn't exported"
@@ -25294,5 +25294,61 @@
   "suite": "board-shell",
   "only": "A function this board takes off itself",
   "expect": "0.39.0b10 this board is in the middle of it"
+ },
+ {
+  "name": "joined: a changing name is taken from a module that hasn't got it (0.39.0b11, W01)",
+  "file": "custom_components/functions_board/joined.py",
+  "find": " and n not in changes[of]):",
+  "replace": " and n not in lets):",
+  "suite": "joined",
+  "expect": "refused, not guessed: a changing name from a module that hasn't got it"
+ },
+ {
+  "name": "joined: a changing name passed on by another module isn't known (0.39.0b11, W01)",
+  "file": "custom_components/functions_board/joined.py",
+  "find": "            changes[rel] |= changes[star]\n",
+  "replace": "",
+  "suite": "joined",
+  "expect": "a changing name passed on by another module"
+ },
+ {
+  "name": "joined: the first file missing ends in an error nobody catches (0.39.0b11, W05)",
+  "file": "custom_components/functions_board/joined.py",
+  "find": "raise MissingFile(f\"{going[-1]}: there is no {rel}\" if going else f\"there is no {rel}\")",
+  "replace": "raise MissingFile(f\"{going[-1]}: there is no {rel}\")",
+  "suite": "joined",
+  "expect": "refused, not guessed: the first one isn't there"
+ },
+ {
+  "name": "backend: files that aren't there are called slow, not missing (0.39.0b11, W05)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    except joined.MissingFile as err:",
+  "replace": "    except ZeroDivisionError as err:",
+  "suite": "backend",
+  "expect": "test_page_is_sent_as_one_file"
+ },
+ {
+  "name": "backend: the source maps go out unzipped (0.39.0b11, W06)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "\".svg\", \".map\")",
+  "replace": "\".svg\")",
+  "suite": "backend",
+  "expect": "test_static_files_sent_gzipped"
+ },
+ {
+  "name": "static: what the sandbox imports doesn't start the differential test (0.39.0b11, W04)",
+  "file": "tests/affected.js",
+  "find": "{ test: (f) => SANDBOX.has(f) || ",
+  "replace": "{ test: (f) => ",
+  "suite": "static",
+  "expect": "a change to anything the sandbox imports runs the differential test"
+ },
+ {
+  "name": "static: the joined page's own suite doesn't run any more (0.39.0b11, W02)",
+  "file": ".github/workflows/weekly.yml",
+  "find": "          FB_JOINED: \"1\"\n",
+  "replace": "",
+  "suite": "static",
+  "expect": "the board's suites run on the joined page once a week"
  }
 ]

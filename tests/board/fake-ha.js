@@ -46,6 +46,14 @@ const BLUEPRINTS = {
   } },
 };
 
+// what custom_components/functions_board/joined.py makes of the page's files, once a process
+let joinedOnce = null;
+function joinedPage() {
+  if (joinedOnce) return joinedOnce;
+  const py = 'import json, pathlib, sys\nsys.path.insert(0, sys.argv[1])\nimport joined\nroot = pathlib.Path(sys.argv[1]) / "frontend"\nfiles = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*.js")}\nprint(json.dumps({k: v.decode() for k, v in joined.joined(files).items() if k.endswith(".js")}))';
+  joinedOnce = JSON.parse(require('child_process').execFileSync('python3', ['-B', '-c', py, path.dirname(FRONTEND_DIR)], { encoding: 'utf8', maxBuffer: 1 << 28 }));
+  return joinedOnce;
+}
 class FakeHA {
   // opts: { admin: true, store: {data, revs} }
   constructor(opts = {}) {
@@ -138,7 +146,9 @@ class FakeHA {
   // page clock at), route ('/functions' path), reducedMotion, init (a script run in the page before anything
   // else, as a test's own instruments) }. Returns { ctx, page }.
   // a file of the page's: as it is on the disk (tests/core/core.js: as Home Assistant sends it)
-  _file(rel, full) { return fs.readFileSync(full, 'utf8'); }
+  // the page's files: as they are on the disk, a module each; with FB_JOINED=1 the page and its worker as the integration sends them,
+  // one file each (0.39.0b11, W02: the whole layer runs that way every week, so what either does the other does)
+  _file(rel, full) { return (process.env.FB_JOINED && joinedPage()[rel]) || fs.readFileSync(full, 'utf8'); }
   async open(browser, opts = {}) {
     const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1400, height: 860 }, colorScheme: opts.light ? 'light' : 'dark', reducedMotion: opts.reducedMotion || 'no-preference' });
     const page = await ctx.newPage();
