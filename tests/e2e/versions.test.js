@@ -72,7 +72,7 @@ test('versions', async ({ browser }) => {
     tabs: [...b._$.vtabs.querySelectorAll('.vtab')].map((t) => t.textContent.trim()), banner: (b._$.vtabs.querySelector('.vban') || {}).textContent || '',
     chg: [...b._$.nodes.querySelectorAll('.node.vd-chg')].map((n) => n.dataset.key), added: b._model.nodes.has('automation.garage_added_later'), name: b._model.nodes.get(k).name,
   }), [LEFT, hEnt]);
-  check('the version opens in a tab beside "Now" (active), with a banner saying it\'s not active', tab.tabs.length === 2 && /Now/.test(tab.tabs[0]) && /active/.test(tab.tabs[0]) && /Original/.test(tab.tabs[1]) && /not active/.test(tab.banner), tab);
+  check('the version opens in a tab beside "Now", with a banner saying it\'s not active', tab.tabs.length === 2 && tab.tabs[0] === 'Now' && /Original/.test(tab.tabs[1]) && /not active/.test(tab.banner), tab);
   check('... the boxes changed since are marked, and what was added since isn\'t on it', tab.chg.includes(LEFT) && tab.chg.includes(hEnt) && !tab.added && /Added since: 1/.test(tab.banner), tab);
   check('... its board is drawn from the saved configs', (await el(page, (b, k) => b._fetchConfig(k).then((c) => c.alias), LEFT)) === original.alias);
   await fbq(page, '[data-act="add-menu"]').click();
