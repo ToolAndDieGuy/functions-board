@@ -66,7 +66,14 @@ export function sbxHistory(hist, o) {
     steps.push(x.step || { op: 'set', id: x.id, state: x.state, attrs: x.attributes, whole: true });
   });
   if (!over && until > tAt) steps.push({ op: 'advance', ms: until - tAt });
-  return { start, steps, real, runs, known, n: changes.length, cut, until };
+  // (0.39.0b11) what the record has of each input, for whoever wants to know what the replay went by: { id, known, first: when its
+  // record begins (ms; null: it has none), n: how many of its changes were played }; and of each automation how many of its starts were
+  // taken as recorded: { id, n }
+  const played = new Map(), begun = new Map();
+  changes.slice(0, max).forEach((x) => { if (x.id) played.set(x.id, (played.get(x.id) || 0) + 1); });
+  (o.starts || []).forEach((x) => { if (x.t > o.from && x.t <= until) begun.set(x.id, (begun.get(x.id) || 0) + 1); });
+  const cover = [...ins].map((id) => ({ id, known: known[id], first: rows(id).length ? histT(rows(id)[0]) : null, n: played.get(id) || 0 })), startsOf = [...begun].map(([id, n]) => ({ id, n }));
+  return { start, steps, real, runs, known, n: changes.length, cut, until, cover, startsOf };
 }
 // what the sandbox did against what the home did: per output, its states in order (each within slack ms of the
 // real one); per automation, its runs. [{ id, kind: 'state' | 'runs', real, here, same, first: the first that

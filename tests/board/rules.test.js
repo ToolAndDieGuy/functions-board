@@ -68,7 +68,7 @@ test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', a
   const row = (await saw(page, 'drawer', '.ckr'))[0], lines = await saw(page, 'drawer', '.ckrule');
   // (0.39.0b11) what it starts from: when, and the states its run went by, what stays as it is first
   const from = (await saw(page, 'drawer', '.ckr .ckfrom1'))[0] || '';
-  check('0.39.0b11 a check opened says what it starts from: when, and what its run went by', /^Starts \w{3}, \w{3} \d+(, \d{4})?, \d\d:\d\d with Away: off · Bed Light: off$/.test(from), from);
+  check('0.39.0b11 a check opened says what it starts from: when, and what its run went by', /^Starts \w{3}, \w{3} \d+(, \d{4})?, \d\d:\d\d with Sun: below_horizon · Away: off · Bed Light: off$/.test(from), from);
   check('0.39.0 ... each is said under its check, in words', lines.length === 4 && lines[0] === 'Bed Light must not stay on for longer than 30 min' && /^When Hall motion becomes .+, Bed Light must be on within 10 s/.test(lines[1]) && /^Evening light must run exactly once/.test(lines[2]) && /^Nothing here may change Bed Light while Hall motion is/.test(lines[3]), lines);
   // (0.39.0b3) ... and each that isn't broken says what its answer rests on: how often it came up, what was counted
   check('0.39.0 ... one that held says how often it came up; a count says what was counted; a broken one says only how', lines[0] === 'Bed Light must not stay on for longer than 30 min' && / within 10 s Came up once, and held\.$/.test(lines[1]) && lines[2] === 'Evening light must run exactly once It happened once.', lines);
@@ -568,7 +568,7 @@ test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, an
   const over = () => until(() => el(page, (b) => { const p = b._$.modal.querySelector('.cflsay'); return p && !/Looking whether/.test(p.textContent) && b._cflRes(b._cfl.c).busy === 0 ? true : null; }), 15000);
   await over();
   const a = { say: (await saw(page, 'modal', '.cflsay'))[0], why: await saw(page, 'modal', '.fbsec[data-key="why"] .fbrow') };
-  check('0.39.0 ... it can happen: the sandbox made it, and what it takes, who does what, how much later and how it is left are said', /^It can happen/.test(a.say) && /Set Away to on → Set Hall motion to on/.test(a.why[1]) && /Evening light turns it on, and 3 s later Night light off turns it off/.test(a.why[1]) && /left off/.test(a.why[1]), a);
+  check('0.39.0 ... it can happen: the sandbox made it, and what it takes, who does what, how much later and how it is left are said', /^It can happen/.test(a.say) && /Set Away to on → Set Hall motion to on/.test(a.why[1]) && /\d\d:\d\d(:\d\d)? ?Evening light turns it on \(set off by Hall motion changes to on\) ?3 s later ?Night light off turns it off \(set off by Hall motion changes to on\)/.test(a.why[1]) && /left off/.test(a.why[1]), a);
   check('0.39.0 ... what they share and that the logbook has none of it are said beside it', /Both start when Hall motion changes/.test(a.why[0]) && /hasn't happened here in the last 10 days/.test(a.why[2]), a.why);
   const wrote = fake.calls.slice(mark).map((c) => c.type || '').filter((t) => /set_|call_service|save|put/.test(t));
   check('0.39.0 ... looking changes nothing', wrote.length === 0, wrote);
@@ -586,7 +586,7 @@ test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, an
   await el(page, (b) => { b._cflGot.clear(); });
   await fbq(page, `${row} [data-act="cfl-open"]`).click(); await over();
   const nr = { say: (await saw(page, 'modal', '.cflsay'))[0], hist: (await saw(page, 'modal', '.fbsec[data-key="why"] .fbrow'))[2], asked: fake.calls.filter((c) => c.type === 'logbook/get_events').pop() };
-  check('0.39.0 one right after the other in the logbook, from starts they don\'t share: it hasn\'t happened, and that is said beside it as close together', /^It can happen/.test(nr.say) && /hasn't happened here in the last 10 days/.test(nr.hist) && /Close together: one right after the other once in the last 10 days, from starts they don't share/.test(nr.hist) && /Evening light set it to on, and 2 s later Night light off set it to off/i.test(nr.hist), nr);
+  check('0.39.0 one right after the other in the logbook, from starts they don\'t share: it hasn\'t happened, and that is said beside it as close together', /^It can happen/.test(nr.say) && /hasn't happened here in the last 10 days/.test(nr.hist) && /Close together: one right after the other once in the last 10 days, from starts they don't share/.test(nr.hist) && /Last time: ?\w{3} \d+, \d{4}, \d\d:\d\d ?Evening light set it to on \(set off by Hall motion\) ?2 s later ?Night light off set it to off \(set off by /.test(nr.hist), nr);
   check('0.39.0 ... the logbook is asked for the two automations\' own rows too: they say when and by what each was set off', !!nr.asked && JSON.stringify((nr.asked.msg.entity_ids || []).slice().sort()) === JSON.stringify([LAMP, EV, NI].sort()), nr.asked && nr.asked.msg.entity_ids);
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   // seen in the logbook: surer than the sandbox. (Its answer is kept until a config changes)
@@ -594,7 +594,15 @@ test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, an
   await el(page, (b) => { b._cflGot.clear(); });
   await fbq(page, `${row} [data-act="cfl-open"]`).click(); await over();
   const s = { say: (await saw(page, 'modal', '.cflsay'))[0], hist: (await saw(page, 'modal', '.fbsec[data-key="why"] .fbrow'))[2] };
-  check('0.39.0 seen in the logbook: how often, and the last time: who, what and how much later', /^It has happened/.test(s.say) && /happened 2 times here/.test(s.hist) && /Evening light set it to on, and 3 s later Night light off set it to off/i.test(s.hist), s);
+  check('0.39.0 seen in the logbook: how often, and the last time: who, what and how much later', /^It has happened/.test(s.say) && /happened 2 times here/.test(s.hist) && /Evening light set it to on \(set off by Hall motion\) ?3 s later ?Night light off set it to off \(set off by Hall motion\)/.test(s.hist), s);
+  // (0.39.0b11) the scenario kept as a check, with the ending wanted: it fails until that one wins
+  const win = await saw(page, 'modal', '.fbsec[data-key="win"] button');
+  check('0.39.0b11 it asks which of the two should win, each with how it leaves the lamp', win.join('|') === 'Evening light (on)|Night light off (off)', win);
+  await fbq(page, `.modal .fbsec[data-key="win"] [data-act="cfl-keep"][data-who="${EV}"]`).click();
+  const ck = await until(() => el(page, (b, l) => { const c = b._checksOf(l)[0]; return c ? { name: c.name, expect: c.expect, steps: c.steps.filter((x) => x.op === 'set').map((x) => x.id + '=' + x.state), items: c.items } : null; }, lid), 8000).catch(() => null);
+  check('0.39.0b11 ... kept as a check: the scenario that makes it happen, expecting the ending wanted', !!ck && ck.name === 'Bed Light: Evening light wins' && JSON.stringify(ck.expect) === JSON.stringify([{ k: 'state', id: LAMP, state: 'on' }]) && ck.steps.join() === `${AWAY}=on,${MOTION}=on` && ck.items.includes(EV) && ck.items.includes(NI), ck);
+  const ckr = await el(page, async (b, l) => { await b._runChecks(l, null, true); const r = b._checkResOf(l).get(b._checksOf(l)[0].id); return r ? { ok: r.ok, unsure: r.unsure } : null; }, lid);
+  check('0.39.0b11 ... which fails while the other one wins, and could tell', !!ckr && ckr.ok === false && !ckr.unsure && /Kept as a check: Evening light wins\./.test((await saw(page, 'modal', '.fbsec[data-key="win"]'))[0] || ''), ckr);
 
   // meant, with a reason
   await fbq(page, '.modal input[name="cflnote"]').fill('the night one wins <b>');

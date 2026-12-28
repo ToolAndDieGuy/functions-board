@@ -1,4 +1,4 @@
-import { analyze, btn, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictNear, conflictPast, conflictRecorded, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxDoStep, sbxSeek, sbxSeekOf, section, T, tag, unhtml, dateText, dayText } from '../lib/index.js';
+import { analyze, btn, checkStart, conflictEnds, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictNear, conflictPast, conflictRecorded, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxDoStep, sbxSeek, sbxSeekOf, section, sourceEntity, T, tag, uid, unhtml, dateText, dayText } from '../lib/index.js';
 
 const DAYS = 10;
 
@@ -12,7 +12,8 @@ export const conflictPart = {
        _cflGot, _cflAsked (PARTS):
          _cfl     the dialog open: { c, from: the row it was opened from, for the sandbox's ← }
          _cflAll  every conflict drawn somewhere, by its key, for its buttons
-         _cflGot  what a look came to, by key and what it is about: { busy, hit, tried, off, cant, seen, unread, days }
+         _cflGot  what a look came to, by key and what it is about: { busy, hit, tried, off, cant, seen, unread, days }, and of the
+                  one the sandbox made happen what a check of it starts from: { at, states, reads }
          _cflAsked what is meant has been asked for
        ====================================================================================================== */
     plug() {
@@ -23,6 +24,7 @@ export const conflictPart = {
           'cfl-open': (el) => { const c = of(el); if (c) this._cflOpen(c, this._goFromHere(el)); },
           'cfl-meant': (el) => { const c = of(el); if (c) { const n = this._cflOn() && this._$.modal.querySelector('input[name="cflnote"]'); this._ha.quiet(this._cflSay(c, true, n ? n.value : ''), 'it says so if it can\'t', null); } },
           'cfl-back': (el) => { const c = of(el); if (c) this._ha.quiet(this._cflSay(c, false), 'it says so if it can\'t', null); },
+          'cfl-keep': (el) => { this._ha.quiet(this._cflKeep(el.dataset.who), 'it says so if it can\'t', null); },
           'cfl-show': () => { this._ha.quiet(this._cflShow(), 'the sandbox says what it couldn\'t do', null); },
         },
       };
@@ -95,7 +97,15 @@ export const conflictPart = {
       const nearOf = conflictNear(c), onRun = (x) => { if (!near && !x.hit) { const n = nearOf(x.eng); if (n) near = { hit: n, steps: x.steps.slice() }; } };
       const got = await sbxSeek(mk, conflictGoal(c), Object.assign({ max: 400, budget: 5000, breathe: () => this._clock.sleep(0), onRun }, sbxSeekOf(cfgs, o.tz)));
       r.tried = got.tried;
-      if (got.found) { r.hit = got.found.hit; r.steps = got.found.steps; r.extra = items; } else if (near) r.near = near;
+      if (got.found) {
+        r.hit = got.found.hit; r.steps = got.found.steps; r.extra = items;
+        // (played once more: what it goes by, for a check of it)
+        const eng = mk();
+        await eng.start();
+        for (const s of r.steps) await sbxDoStep(eng, s);
+        await eng.settle();
+        Object.assign(r, { at: now, states, reads: [...eng.reads] });
+      } else if (near) r.near = near;
     },
     // (0.39.0) made to happen by Explore, in the whole function: what its own look goes by too, when that one found nothing
     async _cflFound(c, found, tried) {
@@ -129,7 +139,9 @@ export const conflictPart = {
       const nm = (x) => esc(this._boxName(x)), does = (x) => (c.how === 'values' ? T('conf_sets', { v: esc(this._fmtState(c.entity, x.value)) }) : esc(this._svcWord(x.svc))), of = (who) => (who === c.a.who ? c.a : c.b), gap = (ms) => esc(this._cmpFor(ms));
       const when = (t) => esc(dateText(t));
       const icon = (i, cls = '') => `<ha-icon icon="${i}" class="${cls}" aria-hidden="true"></ha-icon>`, wait = icon('mdi:progress-clock', 'muted');
-      const pair = (x, y) => { const v = [nm(x.who), does(of(x.who)), nm(y.who), does(of(y.who))]; return y.t - x.t >= 1000 ? T('cfl_pair', { a: v[0], da: v[1], b: v[2], db: v[3], gap: gap(y.t - x.t) }) : T('cfl_pair_0', { a: v[0], da: v[1], b: v[2], db: v[3] }); };
+      // (0.39.0b11) the two commands on a line each: when, who, what, and what set it off
+      const two = (t0, ms, l) => `<span class="cfltwo">${l.map(([who, what, by], i) => `<span class="cflone"><span class="cflt">${i ? (ms >= 1000 ? T('cfl_later', { gap: gap(ms) }) : T('cfl_same_t')) : t0}</span><span><b title="${esc(who)}">${nm(who)}</b> ${what}${by ? ` <span class="muted">${T('cfl_by', { by: esc(by) })}</span>` : ''}</span></span>`).join('')}</span>`;
+      const pair = (x, y) => two(esc(this._cmpWhen(x.t)), y.t - x.t, [x, y].map((z) => [z.who, does(of(z.who)), z.trig ? this._causeText(z.trig.key, z.trig.to) : '']));
       const trying = r.tried == null && !r.cant, looking = !r.seen && !r.unread && !r.nohist;
       const stepsOf = (steps) => steps.filter((s, i, all) => s.op !== 'advance' || i < all.length - 1).map((s) => this._chkStepText(s)).join(' → ');
       const sand = trying ? { lead: wait, title: T('cfl_s_run') }
@@ -139,21 +151,27 @@ export const conflictPart = {
             : r.near ? { lead: icon('mdi:flask-empty-outline'), title: T('cfl_s_none'), sub: `<span>${P('cfl_s_none_n', r.tried)}</span><span class="cflnear"><b>${T('cfl_near')}</b> ${T('cfl_s_near')}</span><span class="cflsteps">${stepsOf(r.near.steps)}</span><span>${pair(r.near.hit.first, r.near.hit.then)}</span>` }
               : { lead: icon('mdi:flask-empty-outline'), title: T('cfl_s_none'), sub: P('cfl_s_none_n', r.tried) };
       if (sand.sub && !trying && r.off && r.off.length) sand.sub += ` <span>${T('cfl_s_off', { name: r.off.map(nm).join(', ') })}</span>`;
-      const last = r.seen && r.seen[0], lastNear = r.nearSeen && r.nearSeen[0], state = (x) => T('cfl_to', { name: nm(x.who), state: esc(this._fmtState(c.entity, x.state)) });
+      const last = r.seen && r.seen[0], lastNear = r.nearSeen && r.nearSeen[0], said = (src) => { const e = sourceEntity(src); return e ? this._nameOf(e) : src || ''; };
+      const lastOf = (x) => two(when(x.t), x.gap, [x.first, x.then].map((z) => [z.who, T('cfl_set', { state: esc(String(this._fmtState(c.entity, z.state)).toLowerCase()) }), said(z.by)]));
       const past = looking ? { lead: wait, title: T('cfl_h_run') }
         : r.unread ? { lead: icon('mdi:help-circle-outline'), title: T('cfl_h_unread'), sub: esc(r.unread) }
           : r.nohist ? { lead: icon('mdi:help-circle-outline'), title: T('cfl_h_cant'), sub: T('cfl_h_cant_t') }
-            : last ? { lead: icon('mdi:history'), title: P('cfl_h_seen', r.seen.length, { d: r.days }), sub: T('cfl_h_last', { t: when(last.t), a: state(last.first), b: state(last.then), gap: gap(Math.max(1000, last.gap)) }) }
+            : last ? { lead: icon('mdi:history'), title: P('cfl_h_seen', r.seen.length, { d: r.days }), sub: T('cfl_h_last_h') + lastOf(last) }
               : { lead: icon('mdi:history'), title: T('cfl_h_none', { d: r.days }), sub: (r.rows ? P('cfl_h_none_n', r.rows, { name: nm(c.entity) }) : T('cfl_h_none_0', { name: nm(c.entity) }))
                 // (one right after the other, from starts they don't share or that the logbook doesn't tell: said as that)
-                + (lastNear ? ` <span class="cflnear"><b>${T('cfl_near')}</b> ${P('cfl_h_near', r.nearSeen.length, { d: r.days })} ${T('cfl_h_last', { t: when(lastNear.t), a: state(lastNear.first), b: state(lastNear.then), gap: gap(Math.max(1000, lastNear.gap)) })}</span>` : '') };
+                + (lastNear ? ` <span class="cflnear"><b>${T('cfl_near')}</b> ${P('cfl_h_near', r.nearSeen.length, { d: r.days })} ${T('cfl_h_last_h')}${lastOf(lastNear)}</span>` : '') };
       const level = conflictLevel(r), done = !trying && !looking;
       const say = `<p class="cflsay" role="status">${done || level !== 'maybe' ? this._cflLevel(r) + ' ' + (level === 'seen' ? T('cfl_v_seen') : level === 'sandbox' ? T('cfl_v_sandbox') : r.near || lastNear ? T('cfl_v_near') : T('cfl_v_maybe')) : T('cfl_v_run')}</p>`;
+      // (0.39.0b11) which of the two is to win, kept as a check of the scenario it was made to happen by
+      const ends = r.hit && r.reads && !(r.off || []).length && this._cflWhere() ? conflictEnds(c, r.hit) : [], kept = r.kept && this._checksOf(r.kept.label).some((x) => x.id === r.kept.id);
+      const win = !ends.length ? '' : section({ key: 'win', title: T('cfl_h_win'), body: kept ? `<p>${icon('mdi:clipboard-check-outline')} ${esc(T('cfl_win_kept', { who: this._boxName(r.kept.who) }))}</p>`
+        : `<p class="muted">${esc(T('cfl_win_lead', { fnName: this._fnName(this._cflWhere()) }))}</p><div class="cflwin">${ends.map((e) => btn({ act: 'cfl-keep', icon: 'mdi:clipboard-check-outline', text: T('cfl_win_b', { who: this._boxName(e.who), state: String(this._subjVal(c.entity, e.x.attr, e.x.state)).toLowerCase() }), data: { who: e.who } })).join('')}</div>` });
       const auto = (x) => row({ key: 'au-' + x.who, title: `<b title="${esc(x.who)}">${nm(x.who)}</b>`, sub: does(x), actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { key: x.who }, label: T('prob_edit', { name: this._boxName(x.who) }) })] });
       this._put(m, dialog({ help: 'home-health#conflicts', cls: 'cfldlg', icon: 'mdi:call-split', title: T('cfl_title', { name: nm(c.entity) }), wide: true,
         body: say
           + section({ key: 'why', title: T('cfl_h_why'), body: row({ key: 'sh', lead: icon('mdi:source-branch'), title: T('cfl_shared'), sub: T('cfl_shared_t', { cause: esc(this._causesText(c)) }) }) + row(Object.assign({ key: 'sa' }, sand)) + row(Object.assign({ key: 'hi' }, past)) })
           + section({ key: 'two', title: T('cfl_h_two', { name: nm(c.entity) }), body: auto(c.a) + auto(c.b) })
+          + win
           + (this._storeMode !== 'shared' ? '' : section({ key: 'meant', title: T('cfl_h_meant'), body: meant ? `<p>${icon('mdi:check-decagram')} ${esc(this._cflMeantText(meant))}</p>${btn({ act: 'cfl-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k } })}`
             : `<p class="muted">${T('cfl_meant_lead')}</p>${field({ label: T('cfl_note'), control: '<input name="cflnote" maxlength="200" autocomplete="off">' })}${btn({ act: 'cfl-meant', icon: 'mdi:check-decagram-outline', text: T('cfl_meant_btn'), data: { k } })}` })),
         foot: dialogFoot({ cancel: 'close' }) }));
@@ -165,6 +183,19 @@ export const conflictPart = {
       if (!c) return null;
       const fns = [c.a.who, c.b.who].flatMap((k) => ((this._entMap.get(k) || {}).labels || []).filter((l) => fset.has(l)));
       return fns.includes(cur) && !this._page ? cur : fns[0] || null;
+    },
+    // the scenario found, kept as a check of the function with the ending wanted: it fails until that one wins, and says so when it stops
+    async _cflKeep(who) {
+      const c = this._cfl && this._cfl.c, r = c && this._cflRes(c), label = this._cflWhere(), end = r && r.hit && r.reads && conflictEnds(c, r.hit).find((x) => x.who === who);
+      if (!end || !label) return;
+      const id = uid(), name = T('cfl_check_name', { name: this._boxName(c.entity), who: this._boxName(who) }).slice(0, 160);
+      const ck = this._checkMade({ id, name, at: r.at, start: checkStart(r.states, { need: r.reads.concat(c.entity) }).start, items: r.extra.map((x) => x.id), steps: r.steps, answers: [], expect: [end.x] }, (w) => this._toast(w));
+      if (!ck) return;
+      const out = await this._boardChange([{ op: 'check', label, id, on: null, to: ck }], { label, text: T('chk_u_save', { name }) });
+      if (!out.ok) { this._toast(out.said); return; }
+      r.kept = { label, id, who };
+      this._toast(P('sbx_ex_kept_n', 1), [{ text: T('sbx_ex_kept_see'), fn: () => this._go({ fn: label, panel: 'checks', item: id }) }, { text: T('undo'), fn: this._undoLast() }]);
+      this._cflDraw();
     },
     // the scenario found, played on the board
     async _cflShow() {

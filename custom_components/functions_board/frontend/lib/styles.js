@@ -760,6 +760,10 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .cflm{display:block}
 .dlg.cfldlg .cflsay{margin:0 0 var(--fb-s3)}
 .dlg.cfldlg .fbrs>span{display:block}
+/* (the two commands, a line each: when, who, what, and what set it off) */
+.cfltwo .cflone{display:flex;gap:var(--fb-s2)}
+.cfltwo .cflt{flex:none;min-width:6em;color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
+.cflwin{display:flex;flex-wrap:wrap;gap:var(--fb-s2)}
 .sbexh{margin:var(--fb-s3) 0 0;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
 .sbcv{border-bottom:1px solid var(--divider-color);font-size:var(--fb-t-md)}.sbcv summary{padding:var(--fb-s2) var(--fb-s3);cursor:pointer}
 .sbcv ul{list-style:none;margin:0;padding:0 var(--fb-s3) var(--fb-s2)}.sbcv li{padding:2px 0 2px var(--fb-s4);position:relative;font-size:var(--fb-t-sm)}
@@ -1774,7 +1778,7 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .varydlg .varybody .fbsec>h4{margin:0 0 var(--fb-s2)}
 .varydlg .varyr{align-items:flex-start}
 .varydlg .varyshort{display:block;margin-top:var(--fb-s1);color:var(--secondary-text-color);font-size:var(--fb-t-sm)}
-.varydlg .varysame{margin:0;padding-inline-start:var(--fb-s4)}
+.varydlg .varysame,.sbxcov{margin:0;padding-inline-start:var(--fb-s4)}
 .sbcmp{flex:none;display:flex;flex-direction:column;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s4);border-bottom:1px solid var(--divider-color);background:color-mix(in srgb,var(--fb-blue) 8%,transparent);font-size:var(--fb-t-md);line-height:var(--fb-lh)}
 .sbcmp[hidden]{display:none}
 .sbcmp p{margin:0}

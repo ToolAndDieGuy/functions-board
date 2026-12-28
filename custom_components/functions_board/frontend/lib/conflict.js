@@ -39,8 +39,16 @@ const firedBy = (e, k, tz) => {
   return e.ent === key && (!(k.to || []).length || e.to == null || k.to.map(String).includes(String(e.to)));
 };
 
-// in a run of the sandbox: each time one of the two told it → [{ who, t, lid, from, shared }], in order. from: the one
-// occurrence its run came of (cmpBy); shared: one of the shared causes set that run off
+// ... and as one is written
+const trigOf = (e, tz) => {
+  const tr = (e.vars && e.vars.trigger) || {};
+  if (tr.platform === 'time') return { key: 'time@' + hms(e.t, tz), to: null };
+  if (tr.platform === 'event' && tr.event) return { key: 'event:' + tr.event.event_type, to: null };
+  return e.ent ? { key: e.ent, to: e.to == null ? null : [String(e.to)] } : null;
+};
+// in a run of the sandbox: each time one of the two told it → [{ who, t, lid, from, shared, trig }], in order. from: the one
+// occurrence its run came of (cmpBy); shared: one of the shared causes set that run off; trig (0.39.0b11): what did, as a
+// shared cause is written ({ key, to }), or null
 const VALUE = ['value', 'temperature', 'option', 'position', 'percentage', 'hvac_mode', 'preset_mode'];
 function toldIn(c, eng) {
   const told = [], at = new Map(eng.log.map((e) => [e.id, e])), tz = eng.tz || (eng.o && eng.o.tz) || 'UTC';
@@ -49,15 +57,16 @@ function toldIn(c, eng) {
     const svc = String(e.svc || '').split('.')[1], d = e.data || {}, of = (x) => svc === x.svc && (x.value == null || VALUE.some((k) => d[k] != null && String(d[k]) === String(x.value)));
     if (!of(c.a) && !of(c.b)) return;
     const { root, from, trig } = cmpBy(eng.log, e.id), tg = trig != null ? at.get(trig) : null;
-    if ((root === c.a.who && of(c.a)) || (root === c.b.who && of(c.b))) told.push({ who: root, t: e.t, lid: e.id, from, shared: !!tg && causesIn(c).some((k) => firedBy(tg, k, tz)) });
+    if ((root === c.a.who && of(c.a)) || (root === c.b.who && of(c.b))) told.push({ who: root, t: e.t, lid: e.id, from, shared: !!tg && causesIn(c).some((k) => firedBy(tg, k, tz)), trig: tg ? trigOf(tg, tz) : null });
   });
   return told;
 }
-// → { t, until, first, then: { who, t }, left: what it was left as, was: what it was before, same: one occurrence set both off }
+// → { t, until, first, then: { who, t }, mid, left: what it was after the first of them, and what it was left as, was: what it was
+// before, same: one occurrence set both off }
 const hitOf = (c, eng, told, i, first) => {
   const then = told[i], lane = seekLanes(eng)(c.entity), at = (lid) => lane.filter((s) => s.lid == null || s.lid < lid).pop().s;
   const next = told[i + 1], end = lane.filter((s) => s.t <= then.t && (s.lid == null || !next || s.lid < next.lid)).pop();
-  return { t: first.t, until: then.t, first, then, was: at(first.lid), left: end ? end.s : null, same: first.from != null && first.from === then.from };
+  return { t: first.t, until: then.t, first, then, was: at(first.lid), mid: at(then.lid), left: end ? end.s : null, same: first.from != null && first.from === then.from };
 };
 const ours = (x, y) => (x.from != null && x.from === y.from) || (x.shared && y.shared);
 const pairIn = (c, eng, want) => {
@@ -118,5 +127,14 @@ export function conflictPast(c, rows, tz) {
   return { seen: seen.reverse(), near: near.reverse() };
 }
 export const conflictSeen = (c, rows, tz) => conflictPast(c, rows, tz).seen;
+// (0.39.0b11) the two endings of one that was made to happen, each as what a check would expect: [{ who, x }], whoever told it first
+// first; [] where nothing tells them apart (the state is the same after both). hit: conflictGoal's
+const VALUE_ATTR = { set_temperature: 'temperature', set_cover_position: 'current_position', set_valve_position: 'current_position', set_percentage: 'percentage', set_preset_mode: 'preset_mode' };
+export function conflictEnds(c, hit) {
+  const of = (who) => (who === c.a.who ? c.a : c.b), attr = c.how === 'values' && !conflictRecorded(c) ? VALUE_ATTR[c.a.svc] : null;
+  if (c.how === 'values' && !conflictRecorded(c) && !attr) return [];
+  const ends = [[hit.first.who, hit.mid], [hit.then.who, hit.left]].map(([who, s]) => ({ who, x: attr ? { k: 'attr', id: c.entity, attr, state: String(of(who).value) } : { k: 'state', id: c.entity, state: s == null ? null : String(s) } }));
+  return ends.some((e) => e.x.state == null) || ends[0].x.state === ends[1].x.state ? [] : ends;
+}
 // how sure it is: seen here, made to happen in the sandbox, or only possible
 export const conflictLevel = (r) => (r && r.seen && r.seen.length ? 'seen' : r && r.hit ? 'sandbox' : 'maybe');

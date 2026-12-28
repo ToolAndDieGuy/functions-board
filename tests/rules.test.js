@@ -67,11 +67,11 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     // (0.39.0b11) what one came to: a rule broken is a fault, what the check expects coming out otherwise is what it hangs on; and what
     // it expects when it is kept
     {
-      const st = { k: 'state', id: LAMP, state: 'on' }, rl = { k: 'atmost', id: LAMP, is: 'on', secs: 5 }, O = (...l) => L.varyOutcome({ outcome: 'broken', rows: l.map(([x, outcome]) => ({ x, outcome })) });
+      const st = { k: 'state', id: HEAT, state: 'on' }, rl = { k: 'atmost', id: HEAT, is: 'on', secs: 5 }, O = (...l) => L.varyOutcome({ outcome: 'broken', rows: l.map(([x, outcome]) => ({ x, outcome })) });
       check('vary: a rule broken is a fault; what the check expects coming out otherwise is what it hangs on', O([st, 'broken'], [rl, 'same']) === 'hangs' && O([st, 'broken'], [rl, 'broken']) === 'rule' && O([st, 'same'], [rl, 'broken']) === 'rule' && L.varyOutcome({ outcome: 'fixed', rows: [{ x: st, outcome: 'fixed' }] }) === 'fixed', [O([st, 'broken']), O([rl, 'broken'])]);
       const E = (x, res) => JSON.stringify(L.varyExpect([x], [res])[0]), bad = (got) => ({ ok: false, got });
-      const kept = [E(st, bad('off')), E({ k: 'attr', id: LAMP, attr: 'brightness', state: '40' }, bad('220')), E({ k: 'ran', id: 'automation.a' }, bad('none')), E({ k: 'ran', id: 'automation.a' }, bad('stopped')), E({ k: 'notran', id: 'automation.a' }, bad('stopped, finished')), E(rl, { ok: false, at: 1 }), E(st, { ok: false, got: 'off', unsure: [{ id: LAMP }] })];
-      check('vary: kept, it expects what came of it there; a rule stays a rule, and what couldn\'t be told stays as it was', kept.join('|') === [{ k: 'state', id: LAMP, state: 'off' }, { k: 'attr', id: LAMP, attr: 'brightness', state: '220' }, { k: 'notran', id: 'automation.a' }, { k: 'stopped', id: 'automation.a' }, { k: 'ran', id: 'automation.a' }, rl, st].map((x) => JSON.stringify(x)).join('|'), kept);
+      const kept = [E(st, bad('off')), E({ k: 'attr', id: HEAT, attr: 'brightness', state: '40' }, bad('220')), E({ k: 'ran', id: 'automation.a' }, bad('none')), E({ k: 'ran', id: 'automation.a' }, bad('stopped')), E({ k: 'notran', id: 'automation.a' }, bad('stopped, finished')), E(rl, { ok: false, at: 1 }), E(st, { ok: false, got: 'off', unsure: [{ id: HEAT }] })];
+      check('vary: kept, it expects what came of it there; a rule stays a rule, and what couldn\'t be told stays as it was', kept.join('|') === [{ k: 'state', id: HEAT, state: 'off' }, { k: 'attr', id: HEAT, attr: 'brightness', state: '220' }, { k: 'notran', id: 'automation.a' }, { k: 'stopped', id: 'automation.a' }, { k: 'ran', id: 'automation.a' }, rl, st].map((x) => JSON.stringify(x)).join('|'), kept);
     }
     check('vary: from a run\'s own sandbox: what its conditions ask about is something it starts from, and that way round breaks it', base3.ok && !!away && away.what.to === 'on' && ra.res[0].ok === false, v3.list.map((x) => x.what));
     const sh = await L.shrinkVariation(c3, away, 0, go);
@@ -218,6 +218,14 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
   const vals = { entity: 'input_number.x', a: { who: 'automation.a', svc: 'set_value', value: '20' }, b: { who: 'automation.b', svc: 'set_value', value: '25' }, cause: MOTION, to: ['on'], how: 'values' };
   const sv = (v) => ({ action: 'input_number.set_value', target: { entity_id: 'input_number.x' }, data: { value: v } }), num = { [MOTION]: S('off'), 'input_number.x': S('10', { min: 0, max: 100 }) };
   const hv = await seek(num, [auto('a', { triggers: [on(MOTION, 'on')], actions: [sv(20)] }), auto('b', { triggers: [on(MOTION, 'on')], actions: [sv(25)] })], L.conflictGoal(vals), { max: 30 });
+  // (0.39.0b11) what set each off, and the two endings, each as what a check would expect
+  {
+    const H = h1.found.hit, ends = L.conflictEnds(cf, H), num2 = hv.found && L.conflictEnds(vals, hv.found.hit), E = JSON.stringify;
+    check('conflict: each of the two commands says what set it off, as a shared cause is written', E(H.first.trig) === E({ key: MOTION, to: ['on'] }) && E(H.then.trig) === E({ key: MOTION, to: ['on'] }) && H.mid === 'on', H);
+    check('conflict: the two endings are what a check of it would expect, for the one that is to win', E(ends) === E([{ who: 'automation.evening', x: { k: 'state', id: cf.entity, state: 'on' } }, { who: H.then.who, x: { k: 'state', id: cf.entity, state: 'off' } }]) && !!num2 && num2.map((x) => parseFloat(x.x.state)).join() === '20,25', { ends, num2 });
+    const heat = { entity: 'climate.a', how: 'values', a: { who: 'automation.a', svc: 'set_temperature', value: 19 }, b: { who: 'automation.b', svc: 'set_temperature', value: 21 } }, two2 = { first: { who: 'automation.b' }, then: { who: 'automation.a' }, mid: 'heat', left: 'heat' };
+    check('conflict: ... a value beside the state by that value, and none where nothing tells the two apart', E(L.conflictEnds(heat, two2)) === E([{ who: 'automation.b', x: { k: 'attr', id: 'climate.a', attr: 'temperature', state: '21' } }, { who: 'automation.a', x: { k: 'attr', id: 'climate.a', attr: 'temperature', state: '19' } }]) && L.conflictEnds(cf, Object.assign({}, H, { mid: 'off' })).length === 0 && L.conflictEnds(cf, Object.assign({}, H, { mid: null })).length === 0, L.conflictEnds(heat, two2));
+  }
   check('conflict: two values: by each one\'s own value', !!hv.found && parseFloat(hv.found.hit.left) === 25, hv.found && hv.found.hit);
   // ---- (0.39.0b3) what an answer rests on: how often the rule came up; never is "didn't come up", and no pass
   {

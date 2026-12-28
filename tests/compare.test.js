@@ -190,6 +190,11 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
   const played = async (items, rec, edited) => {
     const hs = L.sbxHears(items.concat(edited || [])), pe = L.sbxPast(rec, hs, items, edited || []), hist = { [LAMP]: [{ s: 'off', lu: EV0 / 1000 - 10 }] };
     const h = L.sbxHistory(hist, { inputs: [LAMP], outputs: [], autos: [], from: EV0, to: EV0 + 600e3, events: pe.events, starts: pe.starts });
+    // (0.39.0b11) what the record has of each input, and how many starts were only known to have been
+    {
+      const cv = L.sbxHistory({ [LAMP]: [{ s: 'off', a: {}, lu: EV0 / 1000 }, { s: 'on', lu: EV0 / 1000 + 60 }, { s: 'off', lu: EV0 / 1000 + 90 }], 'binary_sensor.m': [{ s: 'on', a: {}, lu: EV0 / 1000 + 30 }] }, { inputs: [LAMP, 'binary_sensor.m', 'sensor.gone'], outputs: [], autos: [], from: EV0, to: EV0 + 600e3, starts: [{ t: EV0 + 5e3, id: 'automation.a', ti: 0 }, { t: EV0 + 6e3, id: 'automation.a', ti: 0 }, { t: EV0 + 700e3, id: 'automation.b', ti: 0 }] });
+      check('history: what the record has of each input is told: from when, how many of its changes were played, or nothing', JSON.stringify(cv.cover) === JSON.stringify([{ id: LAMP, known: 'yes', first: EV0, n: 2 }, { id: 'binary_sensor.m', known: 'late', first: EV0 + 30e3, n: 1 }, { id: 'sensor.gone', known: 'none', first: null, n: 0 }]) && JSON.stringify(cv.startsOf) === '[{"id":"automation.a","n":2}]', { cover: cv.cover, startsOf: cv.startsOf });
+    }
     const on = Object.fromEntries(items.map((x) => [x.id, S('on')])), o = opts(Object.assign({ [LAMP]: S('off') }, on));
     const c = await L.cmpOwnOut({ id: 'h', name: '', at: EV0, start: h.start, items: items.map((x) => x.id), steps: h.steps, answers: [], expect: [] }, Object.assign({}, o, { items }), new Set([LAMP]));
     const [a, b] = [await L.cmpRun(c, o, { items }), await L.cmpRun(c, o, { items: edited || items })];

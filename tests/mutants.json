@@ -11275,8 +11275,8 @@
  {
   "name": "sandbox: a replay says nothing of what it went on (0.37.2, N44)",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "        + cover\n",
-  "replace": "",
+  "find": "        + cover + this._sbxCovFold(H)\n",
+  "replace": "        + this._sbxCovFold(H)\n",
   "suite": "board-sandbox",
   "only": "0.37.2 replay",
   "expect": "0.37.2 ... and the pane says what was recorded only later"
@@ -26027,5 +26027,74 @@
   "suite": "board-rules",
   "only": "Variations of a saved check",
   "expect": "0.39.0b4 one that comes out otherwise says what was changed"
+ },
+ {
+  "name": "replay: what the record has of each input isn't told (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "        + cover + this._sbxCovFold(H)\n",
+  "replace": "        + cover\n",
+  "suite": "board-sandbox",
+  "only": "0.37.2 replay",
+  "expect": "0.39.0b11 ... and one by one, under a fold"
+ },
+ {
+  "name": "replay: every change is counted, played or not (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
+  "find": "  changes.slice(0, max).forEach((x) => { if (x.id) played",
+  "replace": "  changes.slice(1, max).forEach((x) => { if (x.id) played",
+  "suite": "compare",
+  "expect": "history: what the record has of each input is told"
+ },
+ {
+  "name": "conflict: what set each off isn't said (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "does(of(z.who)), z.trig ? this._causeText(z.trig.key, z.trig.to) : '']",
+  "replace": "does(of(z.who)), '']",
+  "suite": "board-rules",
+  "only": "A conflict looked into",
+  "expect": "0.39.0 ... it can happen: the sandbox made it"
+ },
+ {
+  "name": "conflict: the logbook's cause isn't said (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": ", said(z.by)]))",
+  "replace": ", '']))",
+  "suite": "board-rules",
+  "only": "A conflict looked into",
+  "expect": "0.39.0 seen in the logbook: how often"
+ },
+ {
+  "name": "conflict: kept with the ending of the other one (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "conflictEnds(c, r.hit).find((x) => x.who === who);",
+  "replace": "conflictEnds(c, r.hit).find((x) => x.who !== who);",
+  "suite": "board-rules",
+  "only": "A conflict looked into",
+  "expect": "0.39.0b11 ... kept as a check: the scenario that makes it happen"
+ },
+ {
+  "name": "conflict: kept without what it starts from (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "start: checkStart(r.states, { need: r.reads.concat(c.entity) }).start",
+  "replace": "start: {}",
+  "suite": "board-rules",
+  "only": "A conflict looked into",
+  "expect": "0.39.0b11 ... which fails while the other one wins, and could tell"
+ },
+ {
+  "name": "conflict: two endings that are the same are told apart (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "|| ends[0].x.state === ends[1].x.state ? [] : ends;",
+  "replace": "? [] : ends;",
+  "suite": "rules",
+  "expect": "conflict: ... a value beside the state by that value"
+ },
+ {
+  "name": "conflict: a time that set one off is written as an entity (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "  return e.ent ? { key: e.ent, to: e.to == null ? null : [String(e.to)] } : null;",
+  "replace": "  return e.ent ? { key: e.ent, to: null } : null;",
+  "suite": "rules",
+  "expect": "conflict: each of the two commands says what set it off"
  }
 ]

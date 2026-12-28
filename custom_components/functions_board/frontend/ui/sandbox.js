@@ -1,4 +1,4 @@
-import { humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart, attrOnly } from '../lib/index.js';
+import { dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
@@ -479,7 +479,7 @@ export const sandboxPart = joinPart('sandbox', {
       const taken = new Set();
       await this._sbxDo(async (e) => { for (const st of h.steps) { if (sbxOwn(e, st, taken)) continue; this._sbxRec(st); await sbxDoStep(e, st); } }, true);
       if (this._sbx !== g2) return;
-      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, past: pe.unknown, starts: pe.starts.length, capped, cmp: sbxCompare(h, g2.eng.log) };
+      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, cover: h.cover, startsOf: h.startsOf, since: (past && past.heard && past.heard.since) || {}, past: pe.unknown, starts: pe.starts.length, capped, cmp: sbxCompare(h, g2.eng.log) };
       g2.tab = 'tl';
       this._renderSbxCtl();
       this._renderSbx();
@@ -530,6 +530,16 @@ export const sandboxPart = joinPart('sandbox', {
       return { inputs, outputs, writes, autos, capped: ins.length > 300 || outs.length > 300,
         read: async (from, to) => { const [a, b] = await Promise.all([ask(inputs.concat(autos), from, to), ask(outputs, from, to)]); return Object.assign({}, a, b); } };
     },
+    // (0.39.0b11) under a fold, what the record has of each thing the replay went by: from when, how many changes; and of each
+    // automation how many of its starts were only known to have been, and from when what sets it off is kept. h: { from, cover,
+    // startsOf, since }; for the sandbox's own replay and for Compare's
+    _sbxCovFold(h) {
+      const o = { tz: this._hass.config && this._hass.config.time_zone }, t = (ms) => esc(`${dayText(ms, Object.assign({ weekday: true }, o))}, ${timeText(ms, Object.assign({ secs: 'if' }, o))}`), li = (id, w) => `<li data-key="${esc(id)}"><b title="${esc(id)}">${esc(this._boxName(id))}</b>: ${w}</li>`, ORDER = ['none', 'late', 'yes'];
+      const ins = (h.cover || []).filter((x) => x.id !== 'sun.sun').sort((a, b) => ORDER.indexOf(a.known) - ORDER.indexOf(b.known) || this._boxName(a.id).localeCompare(this._boxName(b.id)));
+      const n = (x) => (x.n ? P('sbx_rec_n', x.n) : T('sbx_rec_0')), late = Object.entries(h.since || {}).filter(([, s]) => s * 1000 > h.from), autos = [...new Set((h.startsOf || []).map((x) => x.id).concat(late.map(([id]) => id)))];
+      const of = (id) => { const s = (h.startsOf || []).find((x) => x.id === id), l = late.find(([k]) => k === id); return [s ? P('sbx_rec_starts', s.n) : '', l ? T('sbx_rec_since', { t: t(l[1] * 1000) }) : ''].filter(Boolean).join(' '); };
+      return ins.length || autos.length ? fold({ key: 'hist-cover', title: T('sbx_rec_h'), body: `<ul class="sbxcov">${ins.map((x) => li(x.id, x.known === 'none' ? T('sbx_rec_none') : x.known === 'late' ? T('sbx_rec_late', { t: t(x.first), what: n(x) }) : n(x))).join('')}${autos.map((id) => li(id, of(id))).join('')}</ul>` }) : '';
+    },
     // how the replay compares, over the timeline
     _sbxHistPane() {
       const g = this._sbx, H = g && g.hist;
@@ -549,7 +559,7 @@ export const sandboxPart = joinPart('sandbox', {
         return `<li class="bad">${T('sbx_hist_state_diff', { name: nm(x.id), real: f.real ? esc(this._fmtState(x.id, f.real.s)) + ' ' + t(f.real.t) : T('sbx_hist_nothing'), here: f.here ? esc(this._fmtState(x.id, f.here.s)) + ' ' + t(f.here.t) : T('sbx_hist_nothing') })}</li>`;
       };
       return `<div class="sbhistp" role="status"><b>${P('sbx_hist_done', H.n, { from: t(H.from), to: t(H.to) })}</b>${H.cut ? ` <span class="warn">${T('sbx_hist_cut', { t: t(H.until) })}</span>` : ''}`
-        + cover
+        + cover + this._sbxCovFold(H)
         + (H.cmp.length ? (diff.length ? `<ul>${diff.map(row).join('')}</ul>` : unrec.length || partly.length ? '' : `<p>${T('sbx_hist_same')}</p>`) + (unrec.length ? `<p class="warn">${P('sbx_hist_unrec_cmp', unrec.length, { list: names(unrec.map((x) => x.id)) })}</p>` : '') + (partly.length ? `<p class="warn">${P('sbx_hist_partly_cmp', partly.length, { list: names(partly.map((x) => x.id)) })}</p>` : '') + (same.length ? `<p class="muted">${T('sbx_hist_same_list', { list: same.map((x) => nm(x.id)).join(', ') })}</p>` : '') : `<p class="muted">${T('sbx_hist_nothing_to')}</p>`)
         + '</div>';
     },
