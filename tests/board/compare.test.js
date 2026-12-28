@@ -381,7 +381,8 @@ test('0.39.0b11 A morning light changes without failing: said all the same, then
   await edit(40, 220);
   const p1 = await pre();
   await open(page); await over(page);
-  const v1 = (await say(page, '.cmpv'))[0] || '', f1 = await far();
+  // (which other functions it reaches is read after the answer, and said with it once it is known)
+  const f1 = await far(), v1 = (await say(page, '.cmpv'))[0] || '';
   check('0.39.0b11 the light comes on brighter and the check passes: both are said, in Edit and in Compare', /Still passes\. Bed Light has brightness 220 instead of 40\.$/.test(p1 || '') && /^Still passes ?Bed Light has brightness 220 instead of 40\./.test(v1) && /It reaches 2 other functions, and nothing was tried there\./.test(v1), { p1, v1 });
   check('0.39.0b11 ... and what it reaches, through the script it calls to a third function, though nothing was tried there', !!f1 && f1.ways.length === 2 && f1.ways.some((w) => /^Morning.*Say up/.test(w)) && f1.ways.some((w) => /^Furnace filter: .*Say up → Up → Fan on/.test(w)) && /none has a saved check/.test(f1.lead), f1);
   // what the check couldn't say: held to from now on

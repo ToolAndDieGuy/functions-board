@@ -55,6 +55,8 @@ class Conn {
 // the page's own waits (a redraw a moment after a change, a save a moment after an edit) kept by when they are due, so that
 // catching up runs them now, in the order they would have come, instead of a test waiting for them. A wait of SOON or less
 // is the board catching up; a longer one is a message left to be read or a look now and then, and keeps its real time.
+// (0.39.0b11) So does what waits for the person: with a field in hand, another device's change is put off and looked at again until the
+// field is let go of (_onShared, the wait "remote"). Run as catching up, it never ended: a dialog open, and "the board didn't settle".
 const SOON = 2000;
 const WAITS = `(() => {
   const set = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window), waits = new Map();
@@ -62,7 +64,9 @@ const WAITS = `(() => {
   window.clearTimeout = (id) => { waits.delete(id); clear(id); };
   window.__fbWaits = (ms) => [...waits.values()].filter((w) => w.ms === ms).length;
   window.__fbCatchUp = async (upto = ${SOON}) => {
-    let n = 0; const ready = () => [...waits].filter(([, w]) => w.ms <= upto).sort((a, b) => a[1].due - b[1].due);
+    let n = 0; const b = document.querySelector('functions-board');
+    const inHand = () => { const at = b && b.shadowRoot && b.shadowRoot.activeElement, w = at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) && b._clock._w.get('remote'); return w ? w.id : null; };
+    const ready = () => { const not = inHand(); return [...waits].filter(([id, w]) => w.ms <= upto && id !== not).sort((a, b) => a[1].due - b[1].due); };
     for (let l; (l = ready()).length && n < 50; n++) { const [id, w] = l[0]; clear(id); w.run(); await null; }
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     return n + ready().length;
