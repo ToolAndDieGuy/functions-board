@@ -2,6 +2,7 @@
 // checkDialog(page) looks at the open dialog and returns what's wrong with it, [] when nothing is:
 //  - a ✕ at the top, named, that closes it (data-act="modal-cancel")
 //  - a title the dialog is named by, and its lead line read as its description when it has one
+//  - on a phone, that line under the title with the dialog's whole width (0.39.0b11)
 //  - at most one primary button; a primary that's off says why beside it
 //  - the footer's buttons on one row (call it at 412 px too: a phone)
 //  - no text faded with opacity
@@ -18,6 +19,10 @@ async function checkDialog(page) {
     if (!t || !t.textContent.trim()) bad.push('not named by its title');
     const lead = d.querySelector('.dlead');
     if (lead && d.getAttribute('aria-describedby') !== lead.id) bad.push('its lead line isn\'t its description');
+    if (lead && b._$.board.classList.contains('compact')) {
+      const head = d.querySelector('.dhd'), cs = getComputedStyle(head), room = head.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), l = lead.getBoundingClientRect();
+      if (l.width < room - 2 || l.top < t.getBoundingClientRect().bottom - 1) bad.push(`its lead line has ${Math.round(l.width)} of ${Math.round(room)} px on a phone`);
+    }
     const prim = [...d.querySelectorAll('.fbb-primary, button.primary')];
     if (prim.length > 1) bad.push(`${prim.length} primary buttons`);
     prim.filter((p) => p.disabled).forEach((p) => {

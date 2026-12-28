@@ -26373,5 +26373,14 @@
   "suite": "core-saved",
   "only": "0.39.0b11 A configuration changed",
   "expect": "changed three times in a row"
+ },
+ {
+  "name": "dialog: on a phone its lead is a narrow column again (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .fbdlg .dtt{display:contents}\n",
+  "replace": "",
+  "suite": "board-gallery",
+  "only": "dialog checker",
+  "expect": "0.21.0 dialog checker .412 px.: save a version"
  }
 ]

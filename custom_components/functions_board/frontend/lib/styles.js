@@ -528,6 +528,12 @@ button.hlk{cursor:pointer;text-decoration:underline;text-underline-offset:3px;te
 .fbdlg .dftl{display:flex;gap:var(--fb-s1);margin-right:auto}
 .fbdlg .dftr{display:flex;align-items:center;gap:var(--fb-s2);margin-left:auto}
 .fbdlg .dreason{font-size:var(--fb-t-sm);color:var(--secondary-text-color);text-align:right}
+/* (0.39.0b11) on a phone what a dialog says of itself is under its title, the whole width of it: beside the icon and the two buttons it was a
+   column of three words a line */
+.board.compact .fbdlg .dhd{flex-wrap:wrap;row-gap:0}
+.board.compact .fbdlg .dtt{display:contents}
+.board.compact .fbdlg .dtt h3{flex:1 1 0;min-width:0}
+.board.compact .fbdlg .dlead{order:9;flex:1 0 100%}
 .board.compact .fbdlg .dft{flex-wrap:wrap;justify-content:flex-end}
 .fbdlg>.snapfirst{margin:0;padding:0 var(--fb-s5) var(--fb-s3)}
 .board.compact .fbdlg .dreason{order:-1;flex-basis:100%;text-align:left}
@@ -760,7 +766,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .cflm{display:block}
 .dlg.cfldlg .cflsay{margin:0 0 var(--fb-s3)}
 .dlg.cfldlg .fbrs>span{display:block}
-.dlg.cfldlg .fbrm{flex-basis:min(16em,calc(100% - 3em))}
+.dlg.cfldlg .fbrow:has(.cfltwo) .fbrm{flex-basis:min(16em,calc(100% - 3em))}
 /* (the two commands, a line each: when, who, what, and what set it off) */
 .cfltwo .cflone{display:flex;gap:var(--fb-s2)}
 .cfltwo .cflt{flex:none;min-width:6em;color:var(--secondary-text-color);font-variant-numeric:tabular-nums}

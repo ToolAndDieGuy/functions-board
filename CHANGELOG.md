@@ -49,6 +49,8 @@ the tools are in everyday use and one of the whole repository.
 - **Dismiss** says how far it reaches: in this function or everywhere, and always on every board.
 - What **Undo** goes by is [written down](docs/troubleshooting.md#undo-says-changed-since-somewhere-else): how things are now,
   not who touched them in between.
+- On a phone, what a dialog says of itself has the dialog's whole width, under its title. It was a narrow column beside the icon and the
+  buttons.
 
 ### Fixed
 

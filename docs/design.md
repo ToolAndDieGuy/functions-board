@@ -36,7 +36,8 @@ One of each, used everywhere. They're made by `lib/kit.js` (`btn`, `dialog`, `di
 `row`, `tag`, `section`, `toggle`, and since 0.39.0b10 `result`, `evid`, `acts` and `sign`) and styled in the "components" block of `lib/styles.js`; a new view uses them rather than
 markup of its own.
 
-1. **Dialog.** Header: an optional icon, the title (`--fb-t-xl`, 500), one lead line (`--fb-t-sm`, secondary color)
+1. **Dialog.** Header: an optional icon, the title (`--fb-t-xl`, 500), one lead line (`--fb-t-sm`, secondary color; on
+   a phone under the title, the dialog's whole width)
    and a ✕ at the top right, always. Body: sections, each with a sentence-case title (`--fb-t-lg`, 500). Footer: on
    the left, at most two secondary *text* buttons (Explain, Try in sandbox); on the right, Cancel (or Close when
    nothing is pending) and at most **one** primary. On a phone the footer is one row that stays in sight; more
