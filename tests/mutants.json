@@ -24652,5 +24652,14 @@
   "replace": "if (d) { this._closeModal(); return; }",
   "suite": "board-a11y",
   "expect": "0.39.0b10 K5 Escape in a field of a dialog closes it"
+ },
+ {
+  "name": "snapshots: a file says it was taken today (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "{ when: meta ? dateText(meta.at * 1000) : '' }",
+  "replace": "{ when: meta ? this._snapWhen(meta.at) : '' }",
+  "suite": "board-snaps",
+  "only": "three groups",
+  "expect": "0.39.0b10 ... the file says by its date when it was taken"
  }
 ]

@@ -1,4 +1,4 @@
-import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag, dayOf, dayText, sameYear, timeText } from '../lib/index.js';
+import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag, dateText, dayKey, dayOf, dayText, sameYear, timeText } from '../lib/index.js';
 
 // nothing, an empty list and an empty map are the same setting; a list in any order is the same list
 const norm0 = (v) => (v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : Array.isArray(v) ? v.slice().sort() : v);
@@ -277,8 +277,9 @@ export const snapsPart = {
       const meta = (r.list || []).find((s) => s.id === id);
       try {
         const got = await this._snaps.get(id);
-        const text = homeYaml(got.items || {}, { when: meta ? this._snapWhen(meta.at) : '' });
-        const day = meta ? new Date(meta.at * 1000).toISOString().slice(0, 10) : 'snapshot', a = document.createElement('a');
+        // (by its date, in the file and in its name: a file read another day can't say "today")
+        const text = homeYaml(got.items || {}, { when: meta ? dateText(meta.at * 1000) : '' });
+        const day = meta ? dayKey(meta.at * 1000) : 'snapshot', a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([text], { type: 'text/yaml' }));
         a.download = `functions_board_snapshot_${day}.yaml`;
         document.body.appendChild(a); a.click(); a.remove();

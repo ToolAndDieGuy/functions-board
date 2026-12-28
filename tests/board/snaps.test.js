@@ -136,6 +136,10 @@ test('0.23.0 Snapshots (laid out again in 0.23.1): three groups, Delete asked in
   await fbq(page, '.snapdlg [data-act="snap-plan"][data-id="sw2"]').click();
   await fbq(page, '.snapdlg [data-act="snap-yaml"]').waitFor({ timeout: 5000 });
   check('0.23.1 Download as YAML is in a snapshot\'s Put back view', (await fbq(page, '.snapdlg [data-act="snap-yaml"][data-id="sw2"]').count()) === 1);
+  const saves = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+  await fbq(page, '.snapdlg [data-act="snap-yaml"]').click();
+  const file = await saves, taken = file ? (require('fs').readFileSync(await file.path(), 'utf8').match(/^# Taken .*$/m) || [''])[0] : '', on = taken.match(/^# Taken (\w{3} \d{1,2}, \d{4}), \d/);
+  check('0.39.0b10 ... the file says by its date when it was taken, the day in its name, and not "today"', !!on && file.suggestedFilename() === `functions_board_snapshot_${new Date(on[1] + ' 12:00').toISOString().slice(0, 10)}.yaml`, { taken, name: file && file.suggestedFilename() });
 
   await el(page, (b) => b._closeModal());
   check('0.23.0 Snapshots retention & delete: no unhandled errors', !page.logs.some((l) => /TypeError|Unhandled|Uncaught/i.test(l)), page.logs);
