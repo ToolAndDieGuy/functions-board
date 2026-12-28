@@ -851,6 +851,8 @@ test('0.37.0 the sandbox: a tab picked while it is still starting is the one it 
   const tab = await until(() => el(page, (b) => (b._sbxOn() && b._sbx.tab) || null), 15000).catch(() => null);
   await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbchk'); return (p && !p.hidden) || null; }), 5000).catch(() => null);
   check('0.37.0 a tab picked while the sandbox was still starting is the one it opens on (the click was dropped)', early && tab === 'chk' && (await el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.sbtabs [data-tab="chk"]'); return !d.querySelector('.sbchk').hidden && t.getAttribute('aria-selected') === 'true'; })), { early, tab });
+  const yet = await el(page, (b) => [...b.shadowRoot.querySelectorAll('.nodes .node[data-key^="script."] .sub, .nodes .node[data-key^="automation."] .sub')].map((x) => x.textContent.trim()));
+  check('0.39.0b10 what hasn\'t run there yet says so, a script\'s line (with no "On" before it) as a sentence too', yet.includes('Not run in the sandbox yet') && yet.some((t) => /^On · not run in the sandbox yet$/.test(t)), yet);
   // ... and only that start: started again, it opens on the timeline as ever
   await el(page, (b) => b._sbxReset());
   check('0.37.0 ... and started again it opens on the timeline', (await until(() => el(page, (b) => (b._sbxOn() && b._sbx.tab) || null), 10000).catch(() => null)) === 'tl');

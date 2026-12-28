@@ -209,12 +209,12 @@ div.board.m-panel.pc.sbx
               title | Garage: restart timer when reopened changes Garage open timer (start)
           svg.flowx aria-hidden="true"
           div.nodes aria-label="Boxes: arrow keys follow the arrows, Enter opens, Space shows the actions" role="group"
-            div.d-script.member.node aria-label="Script Close garage not run in the sandbox yet. Run by Garage: left open. Changes Garage Door, persistent_notification.create" aria-pressed="false" data-key="script.close_garage" role="button" style="left:1348px;top:32px;width:240px;height:62px" tabindex="0" title="Close garage — not run in the sandbox yet"
+            div.d-script.member.node aria-label="Script Close garage Not run in the sandbox yet. Run by Garage: left open. Changes Garage Door, persistent_notification.create" aria-pressed="false" data-key="script.close_garage" role="button" style="left:1348px;top:32px;width:240px;height:62px" tabindex="0" title="Close garage — Not run in the sandbox yet"
               span.tag | Script
               ha-icon.ic icon="mdi:garage"
               div.txt
                 div.name | Close garage
-                div.sub | not run in the sandbox yet
+                div.sub | Not run in the sandbox yet
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"

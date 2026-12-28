@@ -596,7 +596,8 @@ test('0.23.2 click away closes the drawer; Node-RED\'s page; an unchanged snapsh
   check('0.23.2 an On opening snapshot of an unchanged home isn\'t kept twice, but is marked checked', two.a.stored && !two.b.stored && two.b.snapshot.id === two.a.snapshot.id && two.b.snapshot.checked >= two.a.snapshot.at, two);
   await el(page, (bb) => bb._snapOpen());
   const rowText = await until(() => el(page, (bb, id) => { const r = bb._$.page.querySelector(`.snapdlg [data-key="${id}"]`); return (r && r.textContent) || null; }, two.a.snapshot.id), 5000).catch(() => '');
-  check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /nothing had changed by/.test(rowText || ''), rowText);
+  check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /nothing had changed by/i.test(rowText || ''), rowText);
+  check('0.39.0b10 ... its second line begins as a sentence does', /Nothing had changed by/.test(rowText || ''), rowText);
   check('0.23.2 click away, Node-RED, checked: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

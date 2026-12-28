@@ -24695,5 +24695,23 @@
   "suite": "board-fnlog",
   "only": "the edits and the checks among the runs",
   "expect": "0.39.0b10 ... and one that can't tell why, as a sentence of its own"
+ },
+ {
+  "name": "sandbox: a script that hasn't run there begins in the middle of a sentence (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
+  "find": "r.text = cap(on + (r.run",
+  "replace": "r.text = (on + (r.run",
+  "suite": "board-sandbox",
+  "only": "a tab picked while it is still starting",
+  "expect": "0.39.0b10 what hasn't run there yet says so"
+ },
+ {
+  "name": "snapshots: a row's second line begins in the middle of a sentence (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "      const sub = cap([s.reason",
+  "replace": "      const sub = String([s.reason",
+  "suite": "board-shell",
+  "only": "0.23.2",
+  "expect": "0.39.0b10 ... its second line begins as a sentence does"
  }
 ]

@@ -1,4 +1,4 @@
-import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag, dateText, dayKey, dayOf, dayText, sameYear, timeText } from '../lib/index.js';
+import { P, T, btn, canon, cap, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag, dateText, dayKey, dayOf, dayText, sameYear, timeText } from '../lib/index.js';
 
 // nothing, an empty list and an empty map are the same setting; a list in any order is the same list
 const norm0 = (v) => (v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : Array.isArray(v) ? v.slice().sort() : v);
@@ -128,7 +128,7 @@ export const snapsPart = {
       // (0.24.0) an automatic one looked at again since, with nothing changed: said so (none is kept twice)
       const checked = s.reason !== 'named' && s.checked && s.checked - s.at > 60 ? T('snap_checked', { when: this._snapWhen(s.checked) }) : '';
       // (0.37.0rc3) ... and where: the function that was open when the change was made
-      const sub = [s.reason === 'named' ? this._snapWhen(s.at, true) : s.reason === 'write' ? this._snapCause(s.cause) + (s.desc ? ' ' + T('snap_in_fn', { name: s.desc }) : '') : '', checked, this._snapHolds(s)].filter(Boolean).join(' · ');
+      const sub = cap([s.reason === 'named' ? this._snapWhen(s.at, true) : s.reason === 'write' ? this._snapCause(s.cause) + (s.desc ? ' ' + T('snap_in_fn', { name: s.desc }) : '') : '', checked, this._snapHolds(s)].filter(Boolean).join(' · '));
       return row({
         key: s.id, title: esc(this._snapLabel(s)), sub: esc(sub),
         actions: [

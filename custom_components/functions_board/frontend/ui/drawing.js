@@ -1,4 +1,4 @@
-import { arrowGeo, arrowLook, backMarks, BADGES, countMark, cssColor, DEFS, docUrl, errText, esc, focusSet, isSection, jobKey, keyLine, lessMotion, orthoSides, P, portMarks, PROTO, routeApply, routePack, routeRun, setCurved, shapeCurved, shapeRoutes, sides, splitDots, T, TGT_RE, TYPE } from '../lib/index.js';
+import { arrowGeo, arrowLook, backMarks, BADGES, cap, countMark, cssColor, DEFS, docUrl, errText, esc, focusSet, isSection, jobKey, keyLine, lessMotion, orthoSides, P, portMarks, PROTO, routeApply, routePack, routeRun, setCurved, shapeCurved, shapeRoutes, sides, splitDots, T, TGT_RE, TYPE } from '../lib/index.js';
 
 export const drawingPart = {
     /* ======================================================================================================
@@ -136,7 +136,7 @@ export const drawingPart = {
           r.run = eng.running(n.key);
           const runs = eng.log.filter((e) => e.kind === 'run' && e.key === n.key).length, st = this._stOf(n.key);
           const on = n.domain === 'automation' ? (st && st.state === 'off' ? T('off') : T('on')) + ' · ' : '';
-          r.text = on + (r.run ? T('sbx_running') : runs ? P('sbx_ran_n', runs) : T('sbx_not_run'));
+          r.text = cap(on + (r.run ? T('sbx_running') : runs ? P('sbx_ran_n', runs) : T('sbx_not_run')));
           r.off = n.domain === 'automation' && !!st && st.state === 'off';
         }
         const was = this._hass.states[n.key], now = eng.changed.get(n.key);
