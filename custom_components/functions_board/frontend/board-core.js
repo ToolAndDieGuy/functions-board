@@ -420,6 +420,15 @@ export class FunctionsBoard extends HTMLElement {
       this._toast(T('stale_page', { v: this._staleV, mine: VERSION }), [{ text: T('stale_reload'), fn: () => location.reload() }], 'stale');
     }
     _toastOff(keep) { if (this._toastKeep === keep) { this._toastKeep = null; this._$.toast.hidden = true; this._staleShow(); } }
+    // a file made here, saved on this device by the browser: a link to it, clicked, then let go. Nothing is sent anywhere. (One way to:
+    // four parts each had their own, 0.39.0b10; a name with a day in it: dayKey(), the day as it is where the person is)
+    _saveFile(name, text) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: name.endsWith('.json') ? 'application/json' : 'text/yaml' }));
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
+    }
     // the write gateway's hook (0.22.1): the first write waits for a snapshot of the home; if that takes a moment, the
     // board says so until it's done
     async _beforeWrite(what) {

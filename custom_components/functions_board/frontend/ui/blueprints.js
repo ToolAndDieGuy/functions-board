@@ -58,11 +58,7 @@ export const blueprintsPart = {
     _bpSave(file) {
       const b = this._bpOf(file);
       if (!b) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([b.text], { type: 'text/yaml' }));
-      a.download = `functions_board_${b.file}`;
-      document.body.appendChild(a); a.click(); a.remove();
-      this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
+      this._saveFile(`functions_board_${b.file}`, b.text);
       this._toast(T('bp_saved', { name: b.name }));
     },
     // Home Assistant's own import, in a new tab, of the file as it is at the version installed (the page my.home-

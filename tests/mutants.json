@@ -24661,5 +24661,21 @@
   "suite": "board-snaps",
   "only": "three groups",
   "expect": "0.39.0b10 ... the file says by its date when it was taken"
+ },
+ {
+  "name": "diagnostics: its file has the day it is in Greenwich (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/diagnostics.js",
+  "find": "${dayKey(Date.now())}",
+  "replace": "${new Date().toISOString().slice(0, 10)}",
+  "suite": "static",
+  "expect": "0.39.0b10 no day is cut out of a time in UTC"
+ },
+ {
+  "name": "files: a part saves one in a way of its own (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/blueprints.js",
+  "find": "      this._saveFile(`functions_board_${b.file}`, b.text);",
+  "replace": "      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b.text])); a.download = b.file; a.click();",
+  "suite": "static",
+  "expect": "0.39.0b10 a file is saved on this device in one way"
  }
 ]

@@ -54,6 +54,8 @@ The parts of the board's class and their registry, the actions, drawing, and the
   `inSight(el)` (`lib/draw.js`) brings something into sight in the list it is in and moves nothing around that list (the browser's own way
   scrolls the board under a panel too).
   Another panel or function open, it isn't shown. A new panel that can be gone to is a line in its part's `places`.
+  **A file saved on this device** is core's `_saveFile(name, text)` (0.39.0b10: four parts each had the same five lines). A day in its
+  name is `dayKey(ms)` (`lib/times.js`), the person's own; one cut out of `toISOString()` is Greenwich's. Static rules hold both.
   **The parts beside core** (after 0.38.2: `board-core.js` had grown to 5,000 lines): `pages`, `model`, `layout`, `drawing`,
   `frames`, `onoff`, `view`, `items`, `undo`, `removal`, `groups` have no `plug()`. They are core's old work, each on what
   it does, on core's shared state; what only one of them uses is its own (`owns`), made where it is first set. Core keeps

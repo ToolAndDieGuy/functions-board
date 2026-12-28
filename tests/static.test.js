@@ -1104,4 +1104,11 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   // which day it is: lib/times.js (the sandbox has its home's own clock: lib/sandbox/values.js)
   const days = mainFiles.filter((f) => !['lib/times.js', 'lib/sandbox/values.js'].includes(f.rel) && /\.get(?:Date|Day|Month|FullYear|Hours)\(\)|toLocale(?:Date|Time)String\(/.test(f.text)).map((f) => f.rel);
   check('0.39.0b9 what day it is, today and yesterday are worked out in lib/times.js alone, in the zone they are written in', days.length === 0, days);
+  // ... and none is cut out of a time's UTC text, which is another day in the evening: a snapshot's file and the diagnostics had tomorrow
+  // in their names (dayList adds days to one it is given)
+  const cut = mainFiles.filter((f) => !['lib/times.js', 'lib/activity.js'].includes(f.rel) && /toISOString\(\)\s*\.(?:slice|substr|split|replace)/.test(f.text)).map((f) => f.rel);
+  check('0.39.0b10 no day is cut out of a time in UTC', cut.length === 0, cut);
+  // a file saved on this device: four parts each had the same five lines
+  const saves = mainFiles.filter((f) => /createObjectURL|\.download = /.test(f.text)).map((f) => f.rel);
+  check('0.39.0b10 a file is saved on this device in one way, core\'s _saveFile', saves.join() === 'board-core.js', saves);
 }

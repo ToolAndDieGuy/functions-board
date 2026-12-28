@@ -281,7 +281,7 @@ export const CORE = {
     '_lensOf', '_listen', '_liveLayout', '_liveOf', '_loadRegistries', '_menu', '_menuAt', '_mode', '_nameClash',
     '_nameOf', '_open', '_openDrawer', '_openHeight', '_openWidth', '_pageDraw', '_pageLeft', '_pageOf',
     '_pageRefresh', '_pageSync', '_pageTitle', '_placeMenu', '_placeNow', '_placeOf', '_promise', '_put', '_ranGot', '_ranText',
-    '_rec', '_regNow', '_renderRaw', '_snapFresh', '_snapFreshNote', '_stLow', '_stOf', '_staleCheck', '_stepText',
+    '_rec', '_regNow', '_renderRaw', '_saveFile', '_snapFresh', '_snapFreshNote', '_stLow', '_stOf', '_staleCheck', '_stepText',
     '_svcWords', '_toast', '_toastPlace', '_twoStep', '_undoLast', '_undoThis', '_viewFor', '_viewKey', '_ws'],
 };
 
@@ -307,7 +307,7 @@ export const USES = {
     tools: ['_buttonEvent', '_fieldHTML', '_mountFields', '_scriptFields', '_stateHints'],
   },
   blueprints: {
-    core: ['_put', '_toast'],
+    core: ['_put', '_saveFile', '_toast'],
     pages: ['_showPage'],
   },
   builders: {
@@ -412,7 +412,7 @@ export const USES = {
     tools: ['_monitorDlg', '_renderWhy', '_testsSince'],
   },
   diagnostics: {
-    core: ['_closeModal', '_promise', '_toast', '_ws'],
+    core: ['_closeModal', '_promise', '_saveFile', '_toast', '_ws'],
     list: ['_fnName'],
     versions: ['_verList', '_verNow', '_verWhen'],
   },
@@ -693,7 +693,7 @@ export const USES = {
     versions: ['_verOK'],
   },
   parked: {
-    core: ['_client', '_nameOf', '_put', '_toast', '_ws'],
+    core: ['_client', '_nameOf', '_put', '_saveFile', '_toast', '_ws'],
     health: ['_hhDraw'],
     list: ['_fnName'],
     onoff: ['_isOn'],
@@ -808,7 +808,7 @@ export const USES = {
     view: ['_applyView', '_centerOn', '_fit'],
   },
   snaps: {
-    core: ['_boxName', '_open', '_put', '_regNow', '_toast', '_ws'],
+    core: ['_boxName', '_open', '_put', '_regNow', '_saveFile', '_toast', '_ws'],
     list: ['_renderList'],
     pages: ['_showPage'],
     versions: ['_engWhy'],

@@ -172,11 +172,8 @@ export const parkedPart = {
     async _keptSave(kid) {
       let rec = null;
       try { rec = await this._ws({ type: 'functions_board/kept_get', kept_id: kid }); } catch (e) { this._toast(T('park_failed', { e: this._engWhy(e) })); return; }
-      const it = rec.item || {}, a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ integration: it.domain, title: it.title, settings: Object.assign({}, it.data, it.options), entities: it.entities }, null, 2)], { type: 'application/json' }));
-      a.download = `${String(it.title || it.domain || 'helper').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.json`;
-      document.body.appendChild(a); a.click(); a.remove();
-      this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
+      const it = rec.item || {}, name = String(it.title || it.domain || 'helper').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      this._saveFile(`${name}.json`, JSON.stringify({ integration: it.domain, title: it.title, settings: Object.assign({}, it.data, it.options), entities: it.entities }, null, 2));
     },
     _keptDrop(kid) {
       const k = (this._pk.kept || []).find((x) => x.id === kid), name = (k && (k.name || k.entity_id)) || '';

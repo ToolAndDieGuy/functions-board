@@ -278,12 +278,7 @@ export const snapsPart = {
       try {
         const got = await this._snaps.get(id);
         // (by its date, in the file and in its name: a file read another day can't say "today")
-        const text = homeYaml(got.items || {}, { when: meta ? dateText(meta.at * 1000) : '' });
-        const day = meta ? dayKey(meta.at * 1000) : 'snapshot', a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([text], { type: 'text/yaml' }));
-        a.download = `functions_board_snapshot_${day}.yaml`;
-        document.body.appendChild(a); a.click(); a.remove();
-        this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
+        this._saveFile(`functions_board_snapshot${meta ? '_' + dayKey(meta.at * 1000) : ''}.yaml`, homeYaml(got.items || {}, { when: meta ? dateText(meta.at * 1000) : '' }));
         this._toast(T('snap_yaml_saved'));
       } catch (e) { r.err = errText(e); this._snapDraw(); }
     },

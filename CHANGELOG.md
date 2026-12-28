@@ -298,7 +298,9 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 
 ### Fixed
 
-- A snapshot downloaded as YAML said "Taken Today" in the file, and could have the next day in its name. Both are the date it was taken.
+- A snapshot downloaded as YAML said "Taken Today" in the file. It gives its date now.
+- The files of a snapshot and of the diagnostics had the day it was in Greenwich in their names: tomorrow's, for one saved on an American
+  evening. They have yours.
 - Escape did nothing in a dialog while the keyboard was in a field of it, which is where it is as most of them open. It closes the
   dialog. When you have typed in the field, the first press leaves the field and the next one closes.
 - Closing a dialog put the keyboard on a box of the board when what it was opened from had been drawn again. It goes to that button as it is
