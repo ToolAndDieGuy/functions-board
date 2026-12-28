@@ -364,8 +364,9 @@ test('0.21.0 Problems: two actions in sight, the rest in a ⋯ menu that closes 
   await until(() => el(page, (b) => ((b._model && b._model.problems) || []).some((p) => p.kind === 'e_missing') || null), 15000);
   await fbq(page, '.pchip').click();
   await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
-  const r = await el(page, (b) => { const x = b._$.drawer.querySelector('.prow'); return { inSight: [...x.querySelectorAll('.fbra > .fbb:not(.fbb-icon)')].map((y) => y.dataset.act), more: !!x.querySelector('.fbra > [data-act="prob-more"][aria-label]'), k: (x.querySelector('[data-act="prob-more"]') || { dataset: {} }).dataset.k }; });
+  const r = await el(page, (b) => { const x = b._$.drawer.querySelector('.prow'); return { inSight: [...x.querySelectorAll('.racts .fbb')].map((y) => y.dataset.act), apart: !!x.querySelector('.racts .rap > [data-act="pdis"]'), more: !!x.querySelector('.rsx > [data-act="prob-more"][aria-label]'), k: (x.querySelector('[data-act="prob-more"]') || { dataset: {} }).dataset.k }; });
   check('0.21.0 Problems: a missing entity\'s row has Replace… and Dismiss in sight, and a named ⋯', r.inSight.join() === 'prob-replace,pdis' && r.more, r);
+  check('0.39.0b10 ... what fixes it first, and what sets it aside apart from it, at the other end', r.apart, r);
   if (!r.more) { await ctx.close(); return; }
   await fbq(page, `.drawer [data-act="prob-more"][data-k="${r.k}"]`).click();
   const items = await el(page, (b) => [...b._menuEl.querySelectorAll('[data-act]')].map((y) => y.dataset.act));
@@ -396,8 +397,8 @@ test('0.25.0 Problems: a conflict inside the function is worth a look there, wit
   check('0.25.0 Problems: the conflict is the door\'s, by both automations, worth a look (not an error)', p.ref === 'cover.garage_door' && p.by.length === 2 && p.sev === 'warn', p);
   await el(page, (b) => b._openProblems());
   await fbq(page, '.drawer .probs').waitFor();
-  const row = await el(page, (b) => [...b._$.drawer.querySelectorAll('.prow')].map((x) => x.textContent.replace(/\s+/g, ' ')).find((x) => /pulled two ways/.test(x)) || '');
-  check('0.25.0 ... in words, with what both start from', /Garage Door \(cover\.garage_door\) may be pulled two ways/i.test(row) && /opens it/.test(row) && /closes it/.test(row) && /HH person changes to/.test(row), row);
+  const row = await el(page, (b) => [...b._$.drawer.querySelectorAll('.prow')].map((x) => x.textContent.replace(/\s+/g, ' ')).find((x) => /opposite commands/.test(x)) || '');
+  check('0.25.0 ... in words, with what both start from', /Garage Door gets opposite commands when HH person changes to/i.test(row) && /HH open on arrival opens it/i.test(row) && /HH close on arrival closes it/i.test(row), row);
   check('0.25.0 ... and Problems links to Home health', await el(page, (b) => !!b._$.drawer.querySelector('[data-act="hh-open"]')));
   // Where used looks through dashboards too (0.25.0, the uses engine)
   fake.dashboards = [{ url_path: 'dashboard-wall', title: 'Wall tablet', mode: 'storage' }];

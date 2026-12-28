@@ -152,6 +152,8 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   and takes out what that version just did itself, so its own changes aren't played at the edited one; `cmpStart` begins a
   period where none of the times being changed lies around it; `cmpSun` gives the sun its next rising and setting, which the
   recorder leaves out. What a run turns out to read besides is asked for, and it is run again.
+  `cmpMoved(one)` (0.39.0b10): whether the first difference is the same thing done at another time (earlier, later), only in one version,
+  or each version's own; `cmpBreak(one, side, outs)`: the first moment a rule that came to one of those outcomes breaks, and until when.
 - **What isn't there** (`absent`): a condition or a rule that reads what neither the check nor the home has makes the check unsure.
 
 **A dialog that edits a kept record saves over what it opened on** (0.39.0b3, from an outside audit: with a check open in
@@ -235,6 +237,10 @@ for a rule) and to the check `stored: every step and expectation this board keep
 `tests/rules.test.js`, which fails when a part this board writes is one it doesn't know. An older board from this version
 on then keeps it and doesn't judge it. A new part of the check itself (beside `steps` and `expect`) is not covered: older
 boards drop it, so it must be one they can do without.
+
+**A replay is to look at** (0.39.0b10): `_sbxNew` with a check (a replay, a comparison's moment) sets `g.split`, so on any width one side
+shows at a time and it begins on See (`_renderSbx`: `.split`, `.v-see`, `.v-do`); a sandbox opened to do something has both on a wide
+board. **Explore's Keep all** is `_sbxExKeepDlg`: the checks as they would be made (`_sbxExCheck`), each with a tick, saved as one change.
 
 **Compare beyond the function** (0.39.0b4). One run and one way to put two runs side by side (`cmpRun`, `cmpPut`,
 `_cmpChecks`, `_cmpRowHtml`), with other things as the two sides:

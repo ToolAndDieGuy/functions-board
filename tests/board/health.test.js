@@ -41,10 +41,10 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
   const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const conf = await text('conf');
-  check('0.25.0 Home health: two automations starting from the same motion and pulling the lamp two ways are a conflict', /HH lamp \(light\.hh_lamp\) may be pulled two ways/.test(conf) && /HH lamp on turns it on/.test(conf) && /HH night turns it off/.test(conf) && /HH motion changes to/.test(conf), conf);
+  check('0.25.0 Home health: two automations starting from the same motion and pulling the lamp two ways are a conflict', /HH lamp gets opposite commands when HH motion changes to on/.test(conf) && /HH lamp on turns it on/.test(conf) && /HH night turns it off/.test(conf), conf);
   check('0.25.0 ... the usual on and off from different causes isn\'t', !/HH lamp off/.test(conf), conf);
   const orph = await text('orph');
-  check('0.25.0 a helper nothing uses is listed, saying what was looked through', /HH forgotten/.test(orph) && /dashboard/.test(orph) && /You may still use one by hand/.test(orph), orph);
+  check('0.25.0 a helper nothing uses is listed, saying what was looked through', /HH forgotten/.test(orph) && /dashboard/.test(orph) && /you may still use it by hand/.test(orph), orph);
   check('0.25.0 ... one a dashboard shows isn\'t', !/HH on a dashboard/.test(orph), orph);
   check('0.25.0 ... and nothing in it says safe to remove', !/safe to remove/i.test(orph), orph);
   const cfg = await text('cfg');
@@ -61,25 +61,30 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   const stored = await until(async () => { const x = await fake.ws({ type: 'functions_board/checks', label: garage }); return x.results && x.results.hhbad ? x.results : null; }, 5000).catch(() => null);
   check('0.39.0 what each check came to is kept by the integration, for every board, with the Home Assistant version it ran on', !!stored && stored.hhbad.how === 'failed' && stored.hhok.how === 'ok' && !!stored.hhok.ha && !(await el(page, (b) => 'healthRun' in b._data.ui)), stored);
   check('0.25.0 ... and the failure is on the garage\'s Problems too', await el(page, (b, l) => b._checkProblems(l).some((p) => p.kind === 'c_failed'), garage));
-  await fbq(page, '.page [data-act="hh-fn"]').click();
-  check('0.25.0 ... its Problems open from there', await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'problems') || null), 5000).catch(() => false));
+  // (0.39.0b10) the row says which check and why, and leads to it: open and in sight among the function's checks, with the way back
+  const runTop = await el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="run"]'), r = x.querySelector('.rsr'); return { first: r ? r.textContent.replace(/\s+/g, ' ').trim() : '', act: r ? r.querySelector('.rst').dataset : {} }; });
+  check('0.39.0b10 the failed check is named on its function\'s row, with what came of it', /^Garage ?1 check failed: Expects the wrong thing\. Garage open timer should end idle; it ended active\./.test(runTop.first) && runTop.act.item === 'hhbad', runTop);
+  await fbq(page, '.page .fbsec[data-key="run"] [data-act="go"]').click();
+  const into = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.ckr[data-key="ck-hhbad"], .rsr[data-key="ck-hhbad"]'), d = b._$.drawer.getBoundingClientRect(), q = x && x.getBoundingClientRect(); return x && b._dw.is('checks') && !b._page ? { open: x.classList.contains('open'), seen: q.top >= d.top && q.bottom <= d.bottom + 1, back: (b._$.drawer.querySelector('.dhead [data-act="go-back"]') || { getAttribute: () => '' }).getAttribute('aria-label') } : null; }), 8000).catch(() => null);
+  check('0.25.0 ... and it opens from there: on the function\'s checks, that one open and in sight, with the way back named', !!into && into.open && into.seen && into.back === 'Back to Home health', into);
 
   // (0.37.0) Home says it too: the garage's card with its check to look at, and Home health's counts as ways in
   check('0.37.0 leaving the page for the function ended its look', await el(page, (b) => !b._hh && !b._page));
   await fbq(page, '.lnav [data-act="go-home"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home' && b._$.page.querySelector('.hlook')) || null), 5000);
-  const hm = await el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"]`); return { first: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent, said: (c.querySelector('.hstat .srt') || {}).textContent, fig: (c.querySelector('.hfig.warn[data-k=checks] b') || {}).textContent,
+  const hm = await el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"]`), n = c.closest('.hcardw').querySelector('.hneed'); return { first: c.querySelector('.hcn').textContent, need: n ? n.querySelector('span').textContent : '', red: !!n && n.classList.contains('t-red'),
     look: b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' '), tags: [...b._$.page.querySelectorAll('.hlook .hlk')].map((x) => [x.dataset.v, x.textContent]) }; }, garage);
-  check('0.37.0 Home: the function whose check failed is tagged (a failed check is one of its problems), its checks not called passed', /Garage/.test(hm.first) && hm.tag === '1 problem' && hm.said === '1 of 2 checks failed' && hm.fig === '1/2', hm);
-  check('0.37.0 the last run\'s time is said as a time of this year (it read milliseconds as seconds: the year 58924)', /Last checked/.test(hm.look) && !/\d{5}/.test(hm.look), hm.look);
-  check('0.37.0 Home: Worth a look has Home health\'s counts from the look just made, each a way into its section, and the last run',
-    hm.tags.some(([k, t]) => k === 'conf' && /^\d+ conflicts?$/.test(t)) && /1 function had a check fail/.test(hm.look) && !/also reads every template/.test(hm.look), hm);
+  check('0.37.0 Home: the function whose check failed says so on its card (0.39.0b10: as a failed check, not as a problem)', /Garage/.test(hm.first) && hm.need === '1 of 2 checks failed' && hm.red, hm);
+  check('0.37.0 the last run\'s time is said as a time of this year (it read milliseconds as seconds: the year 58924)', !/\d{5}/.test(run) && /[Cc]hecked/.test(run), run);
+  check('0.37.0 Home: its line across the home has Home health\'s counts from the look just made, each a way into its section',
+    hm.tags.some(([k, t]) => k === 'conf' && /^\d+ conflicts?$/.test(t)) && !/without the templates/.test(hm.look), hm);
   await fbq(page, '.page .hlook .hlk[data-v="runs"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'health' && b._hh && b._hh.res) || null), 20000);
   const tab = await el(page, (b) => ({ at: location.pathname, sel: (b._$.page.querySelector('.hhtabs [aria-selected="true"]') || {}).dataset, shown: [...b._$.page.querySelectorAll('.hhpanel:not([hidden])')].map((x) => x.dataset.key),
-    title: b._$.title.textContent.trim(), tabs: b._$.page.querySelectorAll('.hhtabs [role="tab"]').length }));
+    title: b._$.title.textContent.trim(), tabs: b._$.page.querySelectorAll('.hhtabs [role="tab"]').length, last: [...b._$.page.querySelectorAll('.hhtabs [role="tab"]')].pop().textContent.trim(), fits: b._$.page.querySelector('.hhtabs').scrollWidth <= b._$.page.querySelector('.hhtabs').clientWidth + 1 }));
   check('0.37.0 a count on Home opens Home health on that section: its address, its tab chosen, only its section in sight',
-    tab.at === '/functions/-/health/runs' && tab.sel && tab.sel.v === 'runs' && tab.shown.join() === 'runs' && tab.title === 'Home health' && tab.tabs === 8, tab);
+    tab.at === '/functions/-/health/runs' && tab.sel && tab.sel.v === 'runs' && tab.shown.join() === 'runs' && tab.title === 'Home health', tab);
+  check('0.39.0b10 the sections with something in them are tabs, and the rest are one tab at the end, by how many', tab.tabs > 1 && tab.tabs < 9 && /^Nothing found in \d more$/.test(tab.last) && tab.fits, tab);
   const hist = await page.evaluate(() => history.length);
   await fbq(page, '.page .hhtabs [data-v="orph"]').click();
   await until(() => el(page, (b) => (b._page.parts[0] === 'unused') || null), 5000);
@@ -157,10 +162,10 @@ test('0.39.0 Home health: a row dismissed counts nowhere, on every board; and th
   await until(() => el(page, (b) => b._compact || null), 5000);
   await el(page, (b) => b._hhOpen());
   await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr && b._hh.res.truth) || null), 20000);
-  const ph = await el(page, (b) => { const box = b._$.page.querySelector('.hhbody'), seen = [...box.children].filter((x) => x.classList.contains('fbsec')), f = box.querySelector('.hhclear'); return { tabs: !!b._$.page.querySelector('.hhtabs'), shown: seen.map((x) => [x.dataset.key, x.offsetHeight > 0, !!x.querySelector('h4').offsetHeight]), n: b._hhSummary().n, says: f ? f.querySelector('summary').textContent : '', in: f ? [...f.querySelectorAll('.fbsec')].filter((x) => x.parentElement === f).map((x) => x.dataset.key) : [], open: !!f && f.open }; });
+  const ph = await el(page, (b) => { const box = b._$.page.querySelector('.hhbody'), seen = [...box.children].filter((x) => x.classList.contains('fbsec')), f = box.querySelector('.hhclear'); return { tabs: !!b._$.page.querySelector('.hhtabs'), shown: seen.map((x) => [x.dataset.key, x.offsetHeight > 0, !!x.querySelector('h4').offsetHeight]), n: b._hhSummary().n, says: f ? f.querySelector('summary').textContent : '', in: f ? [...f.querySelectorAll(':scope > .hhempty > .fbsec')].map((x) => x.dataset.key) : [], open: !!f && f.open }; });
   const has = ['conf', 'logic', 'tpl', 'gone', 'orph', 'cfg', 'runs', 'park'].filter((k) => ph.n[k] !== 0), not = ['conf', 'logic', 'tpl', 'gone', 'orph', 'cfg', 'runs', 'park'].filter((k) => ph.n[k] === 0);
   check('0.39.0b8 on a phone every section with something in it is there, under its name, with no tabs', !ph.tabs && has.length >= 2 && ph.shown.filter(([k]) => k !== 'run').map(([k]) => k).sort().join() === has.slice().sort().join() && ph.shown.every(([, a, h]) => a && h), ph);
-  check('0.39.0b8 ... and those looked at with nothing in them are named in one line, closed, and are inside it', /^Nothing to look at in: /.test(ph.says) && !ph.open && ph.in.slice().sort().join() === not.slice().sort().join() && not.length >= 2, ph);
+  check('0.39.0b8 ... and those looked at with nothing in them are named in one line, closed, and are inside it', /^Nothing found in \d+ more/.test(ph.says) && !ph.open && ph.in.slice().sort().join() === not.slice().sort().join() && not.length >= 2, ph);
   // an address of a section that has nothing opens that line on it
   await el(page, (b, k) => b._hhOpen(k), not[0]);
   const to = await until(() => el(page, (b, k) => { const f = b._$.page.querySelector('.hhclear'), x = f && f.querySelector(`.fbsec[data-key="${k}"]`); return x && f.open ? { h: x.offsetHeight, top: x.getBoundingClientRect().top } : null; }, not[0]), 20000).catch(() => null);
@@ -649,7 +654,7 @@ test('0.39.0 Home health: what couldn\'t be read is said where it matters, and i
   check('0.39.0b9 traces that couldn\'t be read: said, and not "nothing"', runs.warn.some((x) => /traces couldn.t be read/.test(x)) && /Nothing found in what could be read/.test(runs.says) && !/Every kept run/.test(runs.says), runs);
   check('0.39.0b9 ... and the blueprints', orph.warn.some((x) => /Not every blueprint could be looked at/.test(x)), orph);
   const tabs = await el(page, (b) => Object.fromEntries([...b._$.page.querySelectorAll('.hhtabs [role=tab]')].map((x) => [x.dataset.v, (x.querySelector('.fbn') || { textContent: '' }).textContent])));
-  check('0.39.0b9 ... on its tab too: no 0 for what wasn\'t looked at', tabs.runs === '?' && tabs.gone === '0', tabs);
+  check('0.39.0b9 ... on its tab too: no 0 for what wasn\'t looked at', tabs.runs === '?' && !('gone' in tabs) && 'clear' in tabs, tabs);
   // a phone: in sight, not behind "Nothing to look at"
   await page.setViewportSize({ width: 412, height: 900 });
   await until(() => el(page, (b) => b._compact || null), 5000);
@@ -659,6 +664,6 @@ test('0.39.0 Home health: what couldn\'t be read is said where it matters, and i
   check('0.39.0b9 ... with a ? in its heading, not a 0', ph.n === '?', ph);
   await el(page, (b) => { b._showPage({ page: 'home', parts: [] }); });
   const home = await until(() => el(page, (b) => { const x = b._$.page.querySelector('.hlook .hlpart'); return x ? { h: x.offsetHeight, t: x.textContent } : null; }), 8000).catch(() => null);
-  check('0.39.0b9 ... and Home says not everything could be read', !!home && home.h > 0 && /Not everything could be read/.test(home.t), home);
+  check('0.39.0b9 ... and Home says not everything could be read', !!home && home.h > 0 && /not everything could be read/.test(home.t), home);
   fake.ws = ws;
 });

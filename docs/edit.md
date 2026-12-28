@@ -239,11 +239,12 @@ and helpers, in one place. Change what you need, try it in the sandbox, save. It
   its first inputs; for a helper, a timer's duration or a counter's start.
 - **All of it** beside a part's name opens that part's own Edit.
 
-With nothing pinned, it shows each part's main values and says so. A part set up in YAML has nothing to change here, so
+With nothing pinned, it shows each part's main values and says so. In a function with no numbers and no times, it shows one step of
+each part instead, with a pin, so there is something to begin with. A part set up in YAML has nothing to change here, so
 it's left to its own Edit, where it's shown read only.
 
 The suggestions are the board's guess at what matters, made without knowing what the function is for. **Hide
-suggestions** beside their heading (on a phone, under **⋮** beside **Arrange**) leaves only what you pinned (and Find, to pin more); **Show** brings them back. It
+suggestions** beside their heading (on a phone, under **⋮** at the top) leaves only what you pinned (and Find, to pin more); **Show** brings them back. It
 is kept for you, for that function, and changes nothing for anyone else.
 
 ### Find
@@ -260,7 +261,7 @@ the same, for the keyboard.
 
 ### Arrange
 
-**Arrange** at the top lays out what's pinned, steps and values alike. The layout belongs to the function, so everyone using the board sees the
+**Arrange** at the top, there once something is pinned, lays out what's pinned, steps and values alike. The layout belongs to the function, so everyone using the board sees the
 same, and every change is a step for the toolbar's **Undo**.
 
 - **Groups**: **Add a group** and name it (Evenings, Away, Safety…), move groups up and down, delete one (its values

@@ -92,6 +92,10 @@ function first, with **Other…** for anything else.
 being played, stay in sight above it (drag the grip up for the whole screen, down to close). It has two views: **Do**
 (the controls) and **See** (the timeline and the other tabs). Doing something shows See; Do goes back.
 
+**A replay is to look at**, so on any screen a saved check, or a moment of a [comparison](compare.md), opens on **See**, with the
+timeline in front of you and the controls one tab away under **Do**. Its way back, at the top, goes to where it was opened from:
+the check, the problem, or the comparison as you left it.
+
 **Start over** and closing end a session, but its steps are kept: the next sandbox of the same function offers **Do the
 last session's steps again** in its empty timeline.
 
@@ -291,15 +295,16 @@ It then says, most important first (**No trouble found** when there is nothing w
   every time, with the condition that was never true), a way to break one of the function's [rules](rules.md), a way to make
   two automations [pull one thing two ways](home-health.md#conflicts), and a loop. Each has **Show**, which plays the scenario in
   the sandbox. "No way found" is said with how many scenarios were tried: it is a search, not a proof. When the automation
-  did run for real lately, it says that instead. **That's intended** sets one aside, for every administrator, until that
+  did run for real lately, it says that instead. **That's intended**, apart at the end of the row, sets one aside, for every administrator, until that
   automation is changed.
 - **Scenarios** ("2 scenarios run every piece"): a scenario is something that can happen here (a thing set, time passing) and what the function then
   does. These are the fewest that between them run every piece. Each says, on lines of their own, what it **runs**, what it
   **leaves** changed, what it **sets** of a thing whose state stays as it was (a thermostat's fan mode, a light's
   brightness), and what **only this one runs**. **Show** plays it in the sandbox, step by step on the board, so you can watch
   what happens and why. **Keep as a check** saves one as a [saved check](testing.md) expecting what came of it: it is played
-  again whenever the function changes, and you are told when it no longer ends that way. **Keep all** saves every one: a
-  function with no checks has a set to hold every later change to. The function's **Checks** tab offers this when it is empty
+  again whenever the function changes, and you are told when it no longer ends that way. **Keep all** asks first: each by the name
+  it will have, with what must run and what must be so then, and a tick to leave one out. So a function with no checks has a
+  set to hold every later change to, and **See the results** goes to them. The function's **Checks** tab offers this when it is empty
   (**Find scenarios with Explore**).
 - **What it takes to run each piece**, by piece.
 - **Rules it seems to keep**: what answered what in every scenario ("When Hall motion becomes on, Hall light must be on within
@@ -316,7 +321,7 @@ and **Start over**. On a phone, where one side of the sandbox shows at a time, i
 gone back to **Do** or to another tab meanwhile you stay there, and a message says it is done, with **See it**. A rule added
 since it looked is said not to have been looked for, with a way to look again.
 With something done in the sandbox first, it asks whether to start
-from the home as it is or from what you did (a saved check's ⋯ menu has **Explore from here**, which plays the check
+from the home as it is or from what you did (a saved check's **⋮** menu has **Explore from here**, which plays the check
 first). With a box picked on the board, **Only *name*** looks for that one alone. What
 was found stays until a config changes, also after the sandbox is closed.
 
@@ -365,12 +370,11 @@ something nothing listens to is the check's own, and can pass.
 A check that stops passing becomes a red **problem** saying what happened instead. It's a regression test for a part of
 your home, and like the sandbox it never touches your devices.
 
-The sandbox's **Checks** tab lists the function's checks, each with how it does on the configs as they are now. Each
-has **Run**, **Replay** (play it in the sandbox, step by step) and, in its **⋮** menu, **Edit** (its name, the order
-and values of its steps, and what it expects), **Share** (as text to copy) and **Delete**. **Import**, at the top of
-the tab beside **Save as a check** and **Run all**, adds one someone
-pasted, keeping only what a check can hold. A shared check names the entities it uses and the states it starts from,
-so share it only where those names are fine to show.
+The sandbox's **Checks** tab lists the function's checks as [the function's own Checks](testing.md#saved-checks) does: what they came
+to together, then each with how it does on the configs as they are now, one that failed open with **Replay** and **Run again**, and
+the rest in its **⋮**. **Save as a check** is at the top. **Import**, under the list, adds one someone pasted, keeping only what
+a check can hold. A shared check names the entities it uses and the states it starts from, so share it only where those names are
+fine to show.
 
 [Home health](home-health.md#check-every-function) can run every function's checks at once, and [Testing](testing.md)
 has more on using checks well.

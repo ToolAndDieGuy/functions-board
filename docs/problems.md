@@ -29,6 +29,9 @@ It only reads.
 
 Problems is about one function. What's worth a look across the whole home is [Home health](home-health.md).
 
+[Home](home.md#functions) says of each function what is most pressing, in a line under its name, and pressing that line opens it: the
+function's Problems, or the check or the runs it is about.
+
 ## Red and amber
 
 - **Red** stops something working.
@@ -65,10 +68,14 @@ open · trigger 1"), with:
 - **Show**: select the box on the board;
 - **Edit {automation}**: open it in Home Assistant's editor;
 - **Replace…**: for something that's broken or gone, replace it everywhere ([Replace](replace.md));
-- **Replay in the sandbox**: for a failing check;
-- **Dismiss**, and in its **More** menu, **Ignore for good**;
-- for two automations that may pull one thing two ways, **Look into it** and **It's meant** in place of those
+- **Replay**: for a failing check, in the sandbox. Its row leads with what is wrong ("Garage open timer should end idle; it ended
+  active") and then says in which check. The way back at the top of the sandbox comes back to the row;
+- **Dismiss**, apart at the end of the row, and in its **⋮**, **Ignore for good**;
+- for two automations that may pull one thing two ways, **Look into it** and **That's intended** in place of those
   ([Conflicts](home-health.md#conflicts)).
+
+What would fix it is the first button of a row, and the rest is in its **⋮**. With nothing wrong it says so, and what was looked at:
+what the function's automations and scripts point at, its saved checks, and whether two of them pull one thing two ways.
 
 ## Dismissing a problem
 

@@ -3,8 +3,12 @@ import { attrName, attrsOffered, attrValText, attrValues, CHECK_WAIT_MAX, EXACT_
 // how long, as a number and its unit: the largest one it is whole in (0: seconds)
 const UNITS = [3600, 60, 1];
 const unitOf = (secs) => UNITS.find((u) => secs > 0 && secs % u === 0) || 1;
-// the kinds, in the order they are offered, by name
-const NAMES = [['apart', () => T('chk_rk_apart')], ['atmost', () => T('chk_rk_atmost')], ['within', () => T('chk_rk_within')], ['times', () => T('chk_rk_times')], ['hold', () => T('chk_rk_hold')]];
+// the kinds by name, under what a person wants of them (0.39.0b10)
+const GROUPS = [
+  [() => T('chk_rg_never'), [['apart', () => T('chk_rk_apart')], ['atmost', () => T('chk_rk_atmost')], ['hold', () => T('chk_rk_hold')]]],
+  [() => T('chk_rg_time'), [['within', () => T('chk_rk_within')]]],
+  [() => T('chk_rg_often'), [['times', () => T('chk_rk_times')]]],
+];
 const HOW = [['eq', () => T('chk_rh_eq')], ['most', () => T('chk_rh_most')], ['least', () => T('chk_rh_least')]];
 
 export const rulesPart = {
@@ -168,7 +172,7 @@ export const rulesPart = {
       const what = x.k === 'times' ? ruleCounts(x.id) : '';
       const says = { apart: () => T('chk_rule_edit', { id, is, other, otherIs, n }), atmost: () => T('chk_rule_edit_atmost', { id, is, n }), within: () => T('chk_rule_edit_within', { id, is, other, otherIs, n }), hold: () => T('chk_rule_edit_hold', { id, other, otherIs }),
         times: () => (what === 'run' ? T('chk_rule_edit_run', { id, how, n }) : what === 'sent' ? T('chk_rule_edit_sent', { id, how, n }) : T('chk_rule_edit_times', { id, is, how, n })) }[x.k]();
-      return `<li class="ckeo ckrl" data-key="r${i}" data-rule="${i}"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><div class="ckrb">${pick('k', T('chk_rule_kind'), NAMES.filter(([k]) => !fn || k !== 'times' || x.k === 'times').map(([k, l]) => opt(k, l(), k === x.k)).join(''))}<span class="cket">${says}</span><span class="ckbad" role="alert">${esc(this._ruleBadText(bad))}</span></div>`
+      return `<li class="ckeo ckrl" data-key="r${i}" data-rule="${i}"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><div class="ckrb">${pick('k', T('chk_rule_kind'), GROUPS.map(([g, l]) => [g, l.filter(([k]) => !fn || k !== 'times' || x.k === 'times')]).filter(([, l]) => l.length).map(([g, l]) => `<optgroup label="${esc(g())}">${l.map(([k, w]) => opt(k, w(), k === x.k)).join('')}</optgroup>`).join(''))}<span class="cket">${says}</span><span class="ckedge">${bad ? '' : esc(this._ruleEdge(x))}</span><span class="ckbad" role="alert">${esc(this._ruleBadText(bad))}</span></div>`
         + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_rule_drop'))}"${only ? ' disabled' : ''}><ha-icon icon="mdi:close"></ha-icon></button></li>`;
     },
     // what its controls say, into the rule. el: the dialog. → null, or what is wrong with a number typed into it:
@@ -194,6 +198,12 @@ export const rulesPart = {
       if (why === 'neg') return T('num_bad_neg');
       if (why === 'max') return kind === 'n' ? T('num_bad_max_n', { n: ruleMax('n').toLocaleString('en-US') }) : T('num_bad_max', { dur: fmtDiffDur(kind === 'wait' ? CHECK_WAIT_MAX / 1000 : ruleMax('secs')) });
       return kind === 'n' ? T('num_bad_part_n') : kind === 'wait' ? T('num_bad_part_wait') : T('num_bad_part');
+    },
+    // (0.39.0b10) what its time comes to exactly at the edge, under its sentence: is five seconds allowed, or already too long?
+    _ruleEdge(x) {
+      if (x.secs == null || this._ruleUnsaid(x)) return '';
+      const dur = fmtDiffDur(x.secs);
+      return x.k === 'within' ? (x.secs ? T('chk_edge_within', { dur }) : T('chk_edge_within_0')) : x.secs ? T('chk_edge', { dur }) : T('chk_edge_0');
     },
     _ruleBadText(bad) { const p = bad && (bad.secs ? 'secs' : bad.n ? 'n' : null); return p ? this._numBadText(bad[p].why, p) : ''; },
     // one of its controls changed: what goes with it follows (another entity: its own states, the likeliest first; another

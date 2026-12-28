@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { btn, canon, condText, conflictGoal, conflictKey, errText, esc, fold, outcomeExpect, P, reachNew, reachResult, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, shakeCombos, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText } from '../../lib/index.js';
+import { btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeExpect, P, reachNew, reachResult, result, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, shakeCombos, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000;
 const asideKey = (id) => 'nostart|' + id;
@@ -153,14 +153,50 @@ export const sandboxPartExplore = {
     async _sbxExKeep(key) {
       const g = this._sbx, x = g && g.ex;
       if (!x || !x.res || this._ver) return;
+      if (key === 'all') { this._sbxExKeepDlg(); return; }
       let why = '';
-      const list = (key === 'all' ? x.res.scenarios.filter((s) => !this._sbxExKept(s.key)) : [this._sbxExSc(key)].filter(Boolean)).map((s) => ({ s, c: this._sbxExCheck(s, (w) => { why = w; }) })).filter((y) => y.c);
-      if (!list.length) { this._toast(why || T('chk_cant')); return; }
-      const r = await this._boardChange(list.map((y) => ({ op: 'check', label: g.label, id: y.c.id, on: null, to: y.c })), { label: g.label, text: list.length > 1 ? P('chk_u_save_n', list.length) : T('chk_u_save', { name: list[0].c.name }) });
-      if (!r.ok) { this._toast(r.said); return; }
+      const s = this._sbxExSc(key), c = s && this._sbxExCheck(s, (w) => { why = w; });
+      if (!c) { this._toast(why || T('chk_cant')); return; }
+      const r = await this._sbxExKeepSave(g, [{ s, c }]);
+      if (!r.ok) this._toast(r.said);
+    },
+    async _sbxExKeepSave(g, list) {
+      const x = g.ex, fn = x.label;
+      const r = await this._boardChange(list.map((y) => ({ op: 'check', label: fn, id: y.c.id, on: null, to: y.c })), { label: fn, text: list.length > 1 ? P('chk_u_save_n', list.length) : T('chk_u_save', { name: list[0].c.name }) });
+      if (!r.ok) return r;
       list.forEach((y) => x.kept.set(y.s.key, y.c.id));
-      this._toast(P('sbx_ex_kept_n', list.length), [{ text: T('undo'), fn: this._undoLast() }]);
+      this._toast(P('sbx_ex_kept_n', list.length), [{ text: T('sbx_ex_kept_see'), fn: () => this._go({ fn, panel: 'checks', item: list[0].c.id }, { word: T('go_back_explore'), at: { fn, panel: 'explore' } }) }, { text: T('undo'), fn: this._undoLast() }]);
       if (this._sbx === g) this._sbxExPane();
+      return r;
+    },
+    // (0.39.0b10) several kept at once: first what each is called, what it runs and what it will hold to, each with a tick
+    _sbxExKeepDlg() {
+      const g = this._sbx, x = g.ex;
+      g.exKeep = x.res.scenarios.filter((s) => !this._sbxExKept(s.key)).map((s) => { let why = ''; const c = this._sbxExCheck(s, (w) => { why = w; }); return { s, c, why, on: !!c }; });
+      this._$.modal.innerHTML = '';
+      this._sbxExKeepDraw();
+      const b = this._$.modal.querySelector('input[name="exkeep"]'); if (b) b.focus();
+    },
+    _sbxExKeepDraw() {
+      const g = this._sbx, list = g && g.exKeep, m = this._$.modal;
+      if (!list) return;
+      const n = list.filter((y) => y.on).length, names = (ids) => ids.map((k) => `<span title="${esc(k)}">${esc(this._boxName(k))}</span>`).join(' \u00b7 '), line = (k, v) => `<span class="sbxol"><span class="sbxk">${esc(k)}</span> ${v}</span>`;
+      // (what it is held to: which pieces must run to the end, and what must be so then)
+      const holds = (xs) => { const ran = xs.filter((e) => e.k === 'ran'), ends = xs.filter((e) => e.k === 'state' || e.k === 'attr'), rest = xs.filter((e) => !ran.includes(e) && !ends.includes(e));
+        return (ran.length ? line(T('sbx_ex_keep_run'), names(ran.map((e) => e.id))) : '') + (ends.length ? line(T('sbx_ex_keep_ends'), ends.map((e) => this._expText(e)).join(' \u00b7 ')) : '') + (rest.length ? line(T('sbx_ex_keep_holds'), rest.map((e) => this._expText(e)).join('; ')) : ''); };
+      const rows = list.map((y, i) => row({ key: 'k-' + y.s.key, label: !!y.c, lead: y.c ? `<input type="checkbox" name="exkeep" value="${i}"${y.on ? ' checked' : ''}>` : '<ha-icon icon="mdi:cancel"></ha-icon>',
+        title: y.c ? esc(y.c.name) : this._sbxExStepsHtml(y.s.steps),
+        sub: !y.c ? esc(y.why || T('chk_cant')) : holds(y.c.expect) })).join('');
+      m.hidden = false;
+      this._put(m, dialog({ help: 'sandbox#timeline-states-explore-and-coverage', cls: 'exkdlg', icon: 'mdi:clipboard-check-multiple-outline', title: T('sbx_ex_keep_h', { fnName: esc(this._fnName(g.label)) }), lead: T('sbx_ex_keep_lead'), wide: true,
+        body: rows + '<div class="dval" role="status"></div>', foot: dialogFoot({ cancel: 'cancel', primary: { act: 'sbx-ex-keep-go', text: P('sbx_ex_keep_go', n), disabled: !n }, reason: n ? '' : T('sbx_ex_keep_none') }) }));
+    },
+    _sbxExKeepPick(t) { const g = this._sbx, y = g && g.exKeep && g.exKeep[+t.value]; if (!y) return; y.on = t.checked; this._sbxExKeepDraw(); },
+    async _sbxExKeepGo() {
+      const g = this._sbx, list = g && g.exKeep ? g.exKeep.filter((y) => y.on) : [];
+      if (!list.length) return;
+      const r = await this._dlgSaves(() => this._sbxExKeepSave(g, list));
+      if (r.ok) { g.exKeep = null; this._closeModal(); }
     },
     async _sbxExRule(i) {
       const g = this._sbx, x = g && g.ex;
@@ -226,6 +262,7 @@ export const sandboxPartExplore = {
         return;
       }
       const r = x.res, show = (key) => btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_ex_show'), data: { k: key } });
+      const show1 = (key) => btn({ kind: 'secondary', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_ex_show'), data: { k: key } });
       const keep = (key) => (!can ? null : this._sbxExKept(key) ? null : btn({ kind: 'text', act: 'sbx-ex-keep', icon: 'mdi:clipboard-check-outline', text: T('sbx_ex_keep'), data: { k: key } }));
       const keptTag = (key) => (this._sbxExKept(key) ? ' ' + tag(T('sbx_ex_kept'), 'green') : '');
       const acts = (...b) => b.filter(Boolean).slice(0, 2);
@@ -239,8 +276,8 @@ export const sandboxPartExplore = {
       // worth a look
       const look = [], aside = [];
       goals.filter((gl) => gl.found).forEach((gl) => {
-        if (gl.kind === 'rule') look.push(row({ key: 'g-' + gl.key, cls: 'sbxf k-rule', lead: '<ha-icon icon="mdi:ruler"></ha-icon>', title: esc(T('sbx_ex_rule', { rule: this._ruleSays(gl.x), how: unhtml(this._ruleBroke(gl.x, gl.found.hit.r, { at: gl.found.at, end: gl.found.hit.until })) })) + keptTag(gl.key), sub: this._sbxExStepsHtml(gl.found.steps), actions: acts(show(gl.key), keep(gl.key)) }));
-        else look.push(row({ key: 'g-' + gl.key, cls: 'sbxf k-fight', lead: '<ha-icon icon="mdi:call-split"></ha-icon>', title: this._conflictText(gl.x), sub: this._sbxExStepsHtml(gl.found.steps), actions: acts(show(gl.key), this._cflActs(gl.x)[0]) }));
+        if (gl.kind === 'rule') look.push(result({ key: 'g-' + gl.key, how: 'bad', cls: 'sbxf k-rule', title: esc(T('sbx_ex_rule', { rule: this._ruleSays(gl.x), how: unhtml(this._ruleBroke(gl.x, gl.found.hit.r, { at: gl.found.at, end: gl.found.hit.until })) })) + keptTag(gl.key), say: this._sbxExStepsHtml(gl.found.steps), actions: [show1(gl.key), keep(gl.key)] }));
+        else look.push(result({ key: 'g-' + gl.key, how: 'look', cls: 'sbxf k-fight', title: this._conflictText(gl.x), say: this._sbxExStepsHtml(gl.found.steps), actions: [show1(gl.key), this._cflActs(gl.x)[0]] }));
       });
       r.pieces.filter((p) => p.level < 2).forEach((p) => {
         const meant = this._sbxExMeant(p.id), live = (this._hass.states[p.id] || {}).attributes || {}, ran = p.level === 0 && live.last_triggered ? Date.parse(live.last_triggered) : NaN;
@@ -248,15 +285,15 @@ export const sandboxPartExplore = {
         const title = p.level ? T('sbx_ex_blocked', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` }) : T('sbx_ex_nostart', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` });
         const sub = p.level ? (never.length ? T('sbx_ex_blocked_c', { c: never.map((c) => `<i>${c}</i>`).join('; ') }) : T('sbx_ex_blocked_n')) + ' ' + esc(P('sbx_ex_in_n', r.tried))
           : isFinite(ran) ? T('sbx_ex_nostart_ran', { t: esc(dayText(ran, { year: true })) }) : esc(P('sbx_ex_in_n', r.tried));
-        const line = row({ key: 'p-' + p.id, cls: 'sbxf k-never', lead: `<ha-icon icon="${p.level ? 'mdi:gate-alert' : 'mdi:sleep'}"></ha-icon>`, title, sub,
-          actions: meant ? acts(btn({ kind: 'text', act: 'sbx-ex-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k: p.id }, label: T('cfl_back_a', { what: this._boxName(p.id) }) })) : acts(p.key ? show(p.key) : null, meantBtn(p.id)) });
+        const line = result({ key: 'p-' + p.id, how: 'look', cls: 'sbxf k-never', title, say: sub, actions: [!meant && p.key ? show1(p.key) : null],
+          apart: [meant ? btn({ kind: 'text', act: 'sbx-ex-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k: p.id }, label: T('cfl_back_a', { what: this._boxName(p.id) }) }) : meantBtn(p.id)] });
         (meant ? aside : look).push(line);
       });
-      r.loops.forEach((s, i) => look.push(row({ key: 'l-' + i, cls: 'sbxf k-loop', lead: '<ha-icon icon="mdi:alert-outline"></ha-icon>', title: esc(T('sbx_ex_loop_2')), sub: this._sbxExStepsHtml(s.steps), actions: acts(show(s.key)) })));
+      r.loops.forEach((s, i) => look.push(result({ key: 'l-' + i, how: 'look', cls: 'sbxf k-loop', title: esc(T('sbx_ex_loop_2')), say: this._sbxExStepsHtml(s.steps), actions: [show1(s.key)] })));
       const started = r.pieces.filter((p) => p.level === 2).length, held = goals.filter((gl) => gl.kind === 'rule' && !gl.found), rules = goals.filter((gl) => gl.kind === 'rule').length + since;
       const head = `<p class="sbxhead" role="status"><b>${esc(this._sbxExHead(r))}</b> ${esc(P('sbx_ex_tried', r.tried, { d: this._cmpFor(Math.max(1000, Math.round(r.ms / 1000) * 1000)) }))}${x.stopped ? ' ' + esc(T('sbx_ex_stopped')) : ''}${r.singles && !r.singles.all ? ' ' + esc(T('sbx_ex_cut')) : ''}</p>`;
       const more = `<div class="sbxgo">${btn({ act: 'sbx-ex-ways', icon: 'mdi:magnify-plus-outline', text: T('sbx_ex_more') }).replace('<button ', '<button aria-haspopup="menu" ')}${one}</div>`;
-      const lookHtml = look.length ? `<h4 class="sbexh">${esc(P('sbx_ex_flags', look.length))}</h4>${look.join('')}` : `<p class="muted sbxclean">${T('sbx_ex_clean')}</p>`;
+      const lookHtml = look.length ? `<h4 class="sbexh">${esc(P('sbx_ex_flags', look.length))}</h4><div class="sbxlook">${look.join('')}</div>` : `<p class="muted sbxclean">${T('sbx_ex_clean')}</p>`;
       const heldHtml = held.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
       const sinceHtml = since ? `<p class="sbxsince">${esc(P('sbx_ex_rules_since', since))} ${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_way_again') })}</p>` : '';
       // scenarios to keep

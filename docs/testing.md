@@ -48,8 +48,8 @@ scripts or helpers changes, and when you open the function. It runs in the sandb
 That answer is of the check, the function's rules and its automations as they were then. Change any of them, here or
 somewhere else, and it is no answer any more: the check counts as not run, never as passed, until it is run again.
 
-**When one fails**, it becomes a red [problem](problems.md) on the function ("Door left open closes it after 15 min:
-the door ended open"), and the list's count goes up. **Replay** plays it in the sandbox, step by step, so you can see
+**When one fails**, it becomes a red [problem](problems.md) on the function ("Garage Door should end closed; it ended
+open"), the list's count goes up, and [Home](home.md) says so under the function's name. **Replay** plays it in the sandbox, step by step, so you can see
 where it went differently.
 
 **A check that can't tell** is an amber problem, never a pass. That's when:
@@ -88,19 +88,27 @@ with no steps or no expectations isn't stored at all.
 
 **Managing checks.** The function's own panel has a **Checks** tab, beside Edit and Problems
 ([the function's panel](board.md#the-functions-own-panel)): open it with **Edit** in the toolbar or the problems chip,
-then **Checks**. It lists the function's checks, each with how it did on the configs as they are now (passes, fails
-with what it expected and found, or couldn't be told with why), and:
+then **Checks**.
 
-- **Run**: run it now.
-- **Replay**: play it in the sandbox, step by step.
-- **Record it again**, in place of Replay, on a check that can't say because your automations, or a rule, now go by
+At its top is what the checks came to together, and when they ran: **1 of 2 failed**, **All 5 pass**, or how many couldn't tell or
+weren't run since they changed. Press it to go to the first that failed. **Run all** is beside it.
+
+Under that is each check, on the configs as they are now. One that failed or couldn't tell is open: what it expected and what
+came ("Garage open timer should end idle; it ended active"), its steps, the rules it is held to, and:
+
+- **Replay**: play it in the sandbox, step by step. The way back at the top of the sandbox comes back to the check.
+- **Run again**: run it now.
+- **Record it again**, first of the three, on a check that can't say because your automations, or a rule, now go by
   something it didn't capture: the same steps are played and saved over the check, with that in it, as it is in your home
   now. What the check started from already stays as it was.
-- in its **⋮** menu: **Edit** (its name, the order and values of its steps, and what it expects), **Share** (the check
-  as text, to copy) and **Delete**.
 
-Above the list: **Run all**, **Record one in the sandbox** (opens the sandbox, where a check is made), and **Import**.
-The sandbox has the same list as its own **Checks** tab, beside the timeline, with **Save as a check** at its top.
+One that passes is a line; press its name to open it. If its pass rests on less than it seems (a rule that didn't come up, something
+still running when it ended), the line says that too. A check's **⋮** has **Edit** (its name, the order and values of its steps, and
+what it expects), **Add a rule**, **Explore from here**, **Try variations**, **Share** (the check as text, to copy) and **Delete**.
+
+Under the checks are the function's [rules](rules.md), and the ways to more checks: **Find scenarios with Explore**, **Record a
+check** (opens the sandbox, where one is made) and **Import**. The sandbox has the same list as its own **Checks** tab, beside the
+timeline, with **Save as a check** at its top.
 
 **Import** adds a check someone shared, keeping only what a check can hold. A shared check
 names the entities it uses and the states it starts from: share it only where those names are fine to show.
@@ -122,7 +130,7 @@ each once; moving them again adds nothing.
 A saved check that isn't a check any more (damaged, or written by hand) is set aside, and the others of its function
 stay; it never stops the integration starting.
 
-**From a check into Explore.** A check's ⋯ menu has **Explore from here**: the check's steps are played in the sandbox and
+**From a check into Explore.** A check's **⋮** menu has **Explore from here**: the check's steps are played in the sandbox and
 [Explore](sandbox.md#timeline-states-explore-and-coverage) starts from where they leave the home, so what it finds is found
 from a scenario you already know, not from the home as it happens to be now.
 
@@ -198,9 +206,9 @@ home:
 
 The dialog says what will happen before it does, and has two ways to do it:
 
-- **Try in the sandbox**, its main button, opens the [sandbox](sandbox.md) and does it there, on a copy of the
+- **Try in sandbox**, its main button, opens the [sandbox](sandbox.md) and does it there, on a copy of the
   function's states. You see what it would set off, and nothing reaches your home.
-- **Run for real** does it in Home Assistant. **A test run for real changes your home**: whatever reacts to the change
+- **Run at home** does it in Home Assistant. **A test run at home changes your home**: whatever reacts to the change
   runs, and it can't be undone. Each one is written to the logbook (so [History](debugging.md#history) and
   [Why?](debugging.md#why-is-it-on) show "by a test").
 
@@ -216,8 +224,8 @@ what it tests. Test buttons belong to the function's layout, so everyone sees th
 Click a button's ▶ to run its test:
 
 - **Under the Sandbox lens** it acts on the sandbox, at once.
-- **Anywhere else it asks first**, every time: **Try in the sandbox** (which opens the sandbox and does it there) or
-  **Run for real**.
+- **Anywhere else it asks first**, every time: **Try in sandbox** (which opens the sandbox and does it there) or
+  **Run at home**.
 
 ![A test button "Garage Door → open (simulated)" wired to the garage door, and a monitor box listing a timer.finished event](images/tools.png)
 

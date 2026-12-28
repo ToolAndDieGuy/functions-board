@@ -144,7 +144,7 @@ export const tunePartSetting = {
       const extras = [...this._tuneMkConfigs(eid)].map(([k, cfg]) => { const t = this._tuneItemOf(k); return { id: k, cfg: t.dom === 'automation' && cfg.id == null && t.id ? Object.assign({ id: t.id }, cfg) : cfg }; });
       extras.push({ id: eid, state: { entity_id: eid, state: String(hv), attributes: attrs, last_changed: at, last_updated: at, context: {} } });
       S.keepMk = true;
-      await this._openSandbox({ extra: extras, tune: c.mode === 'fn' ? '@fn' : c.items[0].key });
+      await this._openSandbox(Object.assign({ extra: extras }, this._tuneSbx(c)));
     },
     // Make it a setting: the helper made, given its value and the function's label, then each place reads it; one Undo step
     async _tuneMkApply() {

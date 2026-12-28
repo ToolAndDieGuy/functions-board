@@ -265,4 +265,25 @@ test('A layout saved with the list open: the list is read again, with nothing in
   check('... and the open list read again after it', await until(() => asked(/version_now$/) > 0), fake.calls.slice(from).map((c) => c.type));
 });
 
+// 0.39.0b10 what runs now and is no version of its own was called "active" beside a green edge: it is said by how far it is from the
+// version it came from; and looking at a version stands apart from making it active, which opens a review
+test('0.39.0 Versions: what runs now is said by how many pieces it differs, never as active; looking is apart from activating', async ({ browser, fake }) => {
+  const { page, LEFT, edit, fresh } = await verSetup(browser, fake);
+  const save = async (name) => { await el(page, (b) => b._openVersions()); await fbq(page, '.drawer [data-act="ver-new"]').first().click(); await fbq(page, '.modal input[name="vname"]').fill(name); await fbq(page, '.modal [data-act="ver-save"]').click(); await until(() => el(page, (b, n) => [...b._$.drawer.querySelectorAll('.vlist .vrow b')].some((x) => x.textContent === n) || null, name), 8000); };
+  await save('Winter'); await save('Summer');
+  const rows = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.vlist .vrow')].map((r) => ({ name: r.querySelector('.vh b').textContent, tag: (r.querySelector('.fbtag') || { textContent: '' }).textContent, says: [...r.querySelectorAll('.vm,.vdn')].map((x) => x.textContent.trim()).join(' | '), acts: [...r.querySelectorAll('.vb > *')].map((x) => (x.matches('.vlook') ? '(' + [...x.children].map((y) => y.dataset.act).join() + ')' : x.dataset.act)).join(), more: !!r.querySelector('.vh [data-act="ver-more"]'), first: (r.querySelector('.vb [data-act]') || { textContent: '' }).textContent.trim() })));
+  const same = await rows();
+  check('0.39.0b10 as saved: the version is the active one, by a tag beside its name, and Save stands where Make active would', same[0].name === 'Summer' && same[0].tag === 'Running now' && same[0].acts === 'ver-new,ver-over,(ver-compare,ver-open,ver-sbx)', same);
+  edit(LEFT, { mode: 'restart' }); await fresh();
+  await el(page, async (b) => { b._closeDrawer(); await b._reload(); b._openVersions(); });
+  const now = await until(async () => { const r = await rows(); return r.length === 3 && /differ/.test(r[0].says) ? r : null; }, 10000).catch(() => null) || await rows();
+  check('0.39.0b10 a piece changed since: what is running now, and by how many pieces it differs from the version it came from; nothing else is called that', now[0].name === 'Running now' && now[0].says === '1 piece differs from "Summer".' && now.every((r) => r.tag === ''), now);
+  check('0.39.0b10 ... each version: Make active… first, for the review it opens, and the three ways to look at it together after it; the rest is under its ⋮', now.slice(1).every((r) => r.first === 'Make active…' && r.acts === 'ver-restore,(ver-compare,ver-open,ver-sbx)' && r.more), now);
+  const gap = await el(page, (b) => { const vb = b._$.drawer.querySelectorAll('.vlist .vrow')[1].querySelector('.vb'), r = (x) => x.getBoundingClientRect(), a = r(vb.querySelector('[data-act="ver-restore"]')), l = vb.querySelector('.vlook'), k = [...l.children].map(r); return { apart: Math.round(k[0].top > a.bottom ? 99 : k[0].left - a.right), within: Math.round(k[1].top > k[0].bottom ? 0 : k[1].left - k[0].right) }; });
+  check('0.39.0b10 ... and there is more room before that group than in it', gap.apart > gap.within, gap);
+  const auto = await el(page, (b) => { const f = b._$.drawer.querySelector('.vset details[data-key="vset"]'); return f ? { shut: !f.open, says: f.querySelector('summary').textContent, in: !!f.querySelector('select[name="vextra-fn"]') } : null; });
+  check('0.39.0b10 what Home Assistant does with nobody there is under a fold of that name', !!auto && auto.shut && auto.says === 'What Home Assistant does with nobody there' && auto.in, auto);
+  check('0.39.0b10 Versions: no errors', page.logs.length === 0, page.logs);
+});
+
 test.afterAll(() => done());

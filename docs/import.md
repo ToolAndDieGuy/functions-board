@@ -112,6 +112,8 @@ that.
 
 - **Import** on a group imports that one.
 - Tick several (or **Select all**) and **Import selected** ("Import 3 functions").
+- Beside the button is what it will write, as it is ticked now: *11 pieces into 2 functions: each gets its function's label, and its
+  category if it has none.*
 
 Leave **File imported pieces under a category named after their function** ticked to give each piece without a category
 one with the function's name; pieces that already have a category keep it.

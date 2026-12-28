@@ -61,18 +61,21 @@ It is on the map as a node of its own with a dotted edge, "A setting · 3 read i
 reads it. A function that nothing else joins to the others is on the picture for that reason alone. **Shared settings** in
 **List** has them in words, whether or not any function depends on another.
 
-Pick it. A number or a date and time has a control there (**Change … here**), with the helper's own limits and unit: it is set
-right away, for every function that reads it, as one step you can undo. A switch, a choice or a text says what it is now and
+Pick it. A number or a date and time has a control there, under how many functions it is for (**Live setting · 3 functions**), with
+the helper's own limits and unit: it is set right away, for every function that reads it, as one step you can undo. A switch, a choice or a text says what it is now and
 where it is changed: in Home Assistant, or from a dashboard. One that is unavailable, or isn't there any more, says so, and has
-no control until it is back. Under it are the functions a change would reach, and each automation that names it.
+no control until it is back. Under it is **What uses it**, function by function, with what each automation does with it: *Heat down
+checks it*.
 
 To turn a fixed value into such a setting, use [Make this a setting](edit.md#make-this-a-setting) in Edit on each value
 that should follow it.
 
 ## What a change reaches
 
-**See what a change reaches**, at the top of **List**, takes an entity and shows every function that would notice if it changed, failed or was removed: those
-that read it, those that read what those change, and so on, each with the way there. Under it is everything that names the entity.
+**See what a change reaches**, at the top of **List**, takes an entity and shows every function that would notice if it changed, failed or
+was removed. **What uses it** is what names it, by function, with a word for each: *is triggered by it*, *checks it*, *changes it*.
+**Reached through something else** is apart: the functions that go by what those change, and so on, each with the way there. That is what
+a change could lead to, as your automations are written. It is not what has happened; [History](debugging.md#history) is.
 
 ## What it reads
 

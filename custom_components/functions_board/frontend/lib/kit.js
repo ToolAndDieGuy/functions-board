@@ -134,6 +134,31 @@ export function toggle({ on, act, label, data, disabled = false, cls = '' }) {
     + (act ? ` data-act="${esc(act)}"` : '') + dataAttrs(data) + (disabled ? ' disabled' : '') + '><span class="fbswk"></span></button>';
 }
 
+// What came of something (0.39.0b10): one sign for each outcome wherever one is shown (Home, Checks, Compare, Home health), a shape as
+// well as a color, so it is told without the color too. broken: something is wrong; bad: it was run, and failed; unsure: it can't be
+// told; look: worth a look; ok: run, and as it should be; was: wrong before this too; idle: it didn't come up; none: not run
+export const SIGNS = { broken: 'mdi:alert-circle', was: 'mdi:alert-circle-outline', bad: 'mdi:close-circle', unsure: 'mdi:help-circle-outline', look: 'mdi:alert-outline', ok: 'mdi:check-circle', idle: 'mdi:minus-circle-outline', none: 'mdi:circle-outline' };
+export const sign = (how) => `<ha-icon class="sg sg-${esc(how)}" icon="${SIGNS[how]}" aria-hidden="true"></ha-icon>`;
+
+// A result, as a line of a flat list (no box of its own: a line between them, and a tint on one that failed): its sign, what it is
+// (`title`), what is said of it (`say`), what that rests on (`body`: evid() lines) and what can be done (`actions`, see acts; `apart`: what
+// sets it aside), its menu (`more`). With `act` its title opens and closes it: `open` false leaves the body and the buttons out. `go`: it leads there instead,
+// the whole line of it.
+export function result({ key, how = 'none', title, say = '', body = '', actions = [], apart = [], more = '', act, data, open = true, go = false, cls = '' }) {
+  if (go) { open = false; more = '<ha-icon icon="mdi:chevron-right" aria-hidden="true"></ha-icon>'; }
+  return `<div class="rsr rs-${esc(how)}${open ? ' open' : ''}${cls ? ' ' + cls : ''}"${key != null ? ` data-key="${esc(key)}"` : ''}>${sign(how)}<div class="rsm">`
+    + (act ? `<button type="button" class="rst" data-act="${esc(act)}"${dataAttrs(data)}${go ? '' : ` aria-expanded="${!!open}"`}>${title}</button>` : `<span class="rst">${title}</span>`)
+    + `${say ? `<div class="rss">${say}</div>` : ''}${open ? body + acts(actions, apart) : ''}</div>${more ? `<span class="rsx">${more}</span>` : ''}</div>`;
+}
+// what something rests on: where it was read, how far back, what it didn't look at. tone: amber for what weakens it
+export function evid(text, { icon, tone = '', cls = '' } = {}) { return `<p class="evid${tone ? ' t-' + tone : ''}${cls ? ' ' + cls : ''}">${icon ? `<ha-icon icon="${esc(icon)}" aria-hidden="true"></ha-icon>` : ''}<span>${text}</span></p>`; }
+// the buttons under a result, the next step first (the one filled or outlined, the rest text). apart: those that set it aside
+// (Dismiss, That's intended), at the other end of the line from the ones that look into it
+export function acts(list, apart) {
+  const l = (list || []).filter(Boolean).join(''), a = (apart || []).filter(Boolean).join('');
+  return l || a ? `<div class="racts">${l}${a ? `<span class="rap">${a}</span>` : ''}</div>` : '';
+}
+
 // A tag: a few words on a status tint, sentence case. tone: neutral, red, amber, blue, green.
 export function tag(text, tone = 'neutral') {
   return `<span class="fbtag fbtag-${esc(tone)}">${text}</span>`;

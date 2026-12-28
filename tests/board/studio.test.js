@@ -679,8 +679,8 @@ test('0.37.0 Template Studio, mended: the template Explain was on is the one rep
   check('0.37.0 (rc2) the page is as tall as its frame: the marks for answered questions don\'t stretch it', flat.done > 1 && flat.sh <= flat.ch + 1, flat);
   await fbq(page, '.twdlg [data-act="tw-sandbox"]').click();
   await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng) || null), 10000);
-  const inSbx = await el(page, (b) => ({ page: !!b._page, back: !!b._$.drawer.querySelector('.dhead [data-act="tw-back"]'), held: !!b._twHeld }));
-  if (inSbx.back) await fbq(page, '.drawer .dhead [data-act="tw-back"]').click(); else await el(page, (b) => { b._closeDrawer(); b._showPage({ page: 'studio', parts: [] }); });
+  const inSbx = await el(page, (b) => ({ page: !!b._page, back: !!b._$.drawer.querySelector('.dhead [data-act="go-back"]'), held: !!b._twHeld }));
+  if (inSbx.back) await fbq(page, '.drawer .dhead [data-act="go-back"]').click(); else await el(page, (b) => { b._closeDrawer(); b._showPage({ page: 'studio', parts: [] }); });
   await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   const backAt = await el(page, (b) => ({ name: b._tsw.name, id: b._tsw.spec && b._tsw.spec.src.id, combine: b._tsw.spec && b._tsw.spec.combine, sbx: b._sbxOn() }));
   check('0.37.0 (rc2) Try in sandbox keeps the template: the sandbox has a way back, and the studio is as it was left',

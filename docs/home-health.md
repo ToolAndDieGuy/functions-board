@@ -20,15 +20,16 @@ shows one function. [Home](home.md) shows its counts. None of it is an error by 
 
 ## Opening it
 
-**Home health** in the left column opens its page (its address ends `/-/health`). Its sections are tabs, each with its
-count and an address of its own (`/-/health/conflicts`, `/-/health/templates`), so a link or a bookmark can point at
-one. On a phone the sections are under one another, those with something in them first; the ones with nothing are named in
-one line at the end, which opens them. It reads everything once when it opens ("Looking through every automation, script, helper, flow and
+**Home health** in the left column opens its page (its address ends `/-/health`). Each section with
+something in it is a tab with its count. The others are together in the last tab, **Nothing found in 6 more**: each one by its
+name, and opened, what it looked at. A section has an address of its own (`/-/health/conflicts`, `/-/health/templates`), so a
+link or a bookmark can point at one. On a phone the sections with something in them are under one another, with a button for each at
+the top that goes there, and the rest are behind one line at the end. It reads everything once when it opens ("Looking through every automation, script, helper, flow and
 dashboard…") and changes nothing. Pressing **Home health** again while it shows looks again.
 
 **A section that couldn't read everything says so** at its top: what it missed (the runs Home Assistant keeps, three
-templates, a dashboard), and that what is listed is only of the rest. With nothing found in the rest its tab has a **?**, not a
-0, and on a phone it is not among the sections with nothing in them.
+templates, a dashboard), and that what is listed is only of the rest. With nothing found in the rest its tab has a **?**, and it
+is not among the sections with nothing found.
 
 Each line has:
 
@@ -55,8 +56,9 @@ sent to your devices. It is at the top of the page once a function has a saved c
 
 - **Check N functions** starts it. It says which function it's on ("Checking 3 of 12: Garage…") and has **Cancel**,
   which stops after the function in hand; what was checked is kept on each function's Problems.
-- When it's done, it lists the functions with a check that failed (or couldn't tell), each with **Problems**, or says
-  every check passed.
+- When it's done, it lists the functions with a check that failed (or couldn't tell), each with that check's name and what was
+  wrong ("Garage open timer should end idle; it ended active"), or says every check passed. Press one to go to that check, open
+  among the function's [Checks](testing.md#saved-checks); the arrow there comes back.
 - Between runs it says how every function's checks **stand**: what each came to when it was last run, wherever that was (the
   function opened on your phone counts), with when the oldest of those answers is from. A check that was made or changed since
   it was last run, or whose function's rules or automations were, has no answer: it is counted apart, as not run since, and
@@ -83,7 +85,9 @@ cover and another closes it, both at 07:00.
 - A trigger or step turned off (in Home Assistant's editor, or a sequence or branch it is in) does nothing, so it is no
   conflict. What it names still counts when you delete something.
 
-Within one function, the same conflict is one of its [problems](problems.md#what-it-finds).
+A row says what happens to what, and when ("Porch light gets opposite commands when Porch motion changes to on"), and under it
+each of the two automations with what it does. Within one function, the same conflict is one of its
+[problems](problems.md#what-it-finds).
 
 ### Looking into one
 
@@ -110,9 +114,9 @@ Looking changes nothing.
 
 ### When it's meant
 
-Some are on purpose: the night automation is supposed to win. **It's meant**, with a reason if you like, takes a conflict off
-this list and out of the function's problems, on every board. It is kept under **that are meant** below the list, where **It
-isn't meant** brings it back.
+Some are on purpose: the night automation is supposed to win. **That's intended**, with a reason if you like, takes a conflict off
+this list and out of the function's problems, on every board. It is kept under **marked as intended** below the list, where **Not
+intended** brings it back.
 
 What you say is about what the two do now. If either is changed in what it does to that device, or in what they both start
 from, the conflict is listed again. Renaming any of them changes nothing: the device, the two automations and what they

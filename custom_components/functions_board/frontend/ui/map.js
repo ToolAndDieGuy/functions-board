@@ -31,7 +31,6 @@ export const mapPart = {
           'fm-zoom': (el) => { const f = this._fm; if (!f) return; f.zoom = el.dataset.v === 'fit' ? null : Math.max(0.3, Math.min(1.6, (f.zNow || 1) * (el.dataset.v === 'in' ? 1.25 : 0.8))); this._fmDraw(); },
           'fm-near': (el) => { const f = this._fm; if (!f) return; f.near = el.dataset.v === 'near'; f.zoom = null; this._fmDraw(); },
           'fm-again': () => { this._fm = null; this._fmPage(); },
-          'fm-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
           'fm-into': (el) => { this._open(el.dataset.id); },
         },
         change: (t) => { if (!t.classList || !t.classList.contains('fment')) return false; this._fmPick(t.value ? 'ent' : null, t.value); return true; },
@@ -206,7 +205,7 @@ export const mapPart = {
       return `${this._fnName(e.from)} → ${this._fnName(e.to)}: ${e.role === 'trigger' ? T('fm_key_starts') : e.role === 'call' ? T('fm_key_runs') : T('fm_key_asks')}${e.n > 1 ? ` (${e.n})` : ''}`; },
     _fmLinkName(l) { return `${this._fnName(l.from)} → ${this._fnName(l.to)}`; },
     /* ---------- in words */
-    _fmWho(id, label) { return `<button class="lnk" data-act="fm-go" data-key="${esc(id)}" data-label="${esc(label || '')}" title="${esc(id)}">${esc(this._boxName(id))}</button>`; },
+    _fmWho(id, label) { return `<button class="lnk" data-act="go" data-key="${esc(id)}" data-label="${esc(label || '')}" title="${esc(id)}">${esc(this._boxName(id))}</button>`; },
     // one thing that makes a connection: what it is, who sets it, who goes by it and how
     _fmWhy(l, y) {
       const who = (ids, lab) => ids.map((id) => this._fmWho(id, lab)).join(', '), of = (how) => y.read.filter((r) => r.how === how).map((r) => r.id), ev = y.ent.startsWith('event:'), runs = of('runs');
@@ -227,7 +226,7 @@ export const mapPart = {
       // (0.39.0b8) "Change X here" only over a control that does; (0.39.0b9) and only while it can: title, text and control are one answer
       const name = esc(this._boxName(ent)), can = this._tuneLiveCan(ent), state = esc(this._stLow(ent, st.state)), n = s.read.length;
       if (can !== 'yes') return section({ key: 'live', title: name, body: `<p>${can === 'other' ? T('fm_live_other', { state, n }) : T('fm_live_cant', { state, n })}</p>` });
-      return section({ key: 'live', title: T('fm_h_live', { name }), body: `<p class="muted">${T('fm_live_lead', { n })}</p><span class="fbfld tlivew fmlive">${this._tuneLiveCtl(ent, name, `data-eid="${esc(ent)}"`)}</span>` });
+      return section({ key: 'live', title: P('fm_h_live', n), body: `<span class="fbfld tlivew fmlive">${this._tuneLiveCtl(ent, name, `data-eid="${esc(ent)}"`)}</span><p class="muted">${T('fm_live_lead')}</p>` });
     },
     // what is missing of it, said over whatever the drawer lists: on a phone it is all there is to see (0.39.0b9: it was over the picture
     // alone). And none found is then none of what could be read
@@ -243,9 +242,16 @@ export const mapPart = {
         return `<div class="fmhead">${back}${btn({ act: 'fm-into', icon: 'mdi:sitemap-outline', text: T('fm_into'), data: { id: s.id }, label: T('fm_into_a', { name: this._fnName(s.id) }) })}</div>` + part('into', T('fm_h_into'), into, T('fm_into_none')) + part('out', T('fm_h_out'), out, T('fm_out_none'));
       }
       if (s && s.kind === 'ent') {
-        const felt = feltBy(s.id, f.o), nm = esc(this._boxName(s.id)), way = (x) => x.path.slice(1).map((k) => esc(this._boxName(k))).join(' → '), HOW = { starts: T('fm_d_starts'), asks: T('fm_d_asks'), sets: T('fm_d_sets') };
-        return back + this._fmLive(m, s.id) + section({ key: 'felt', title: T('fm_h_felt', { name: nm }), body: felt.all.length ? felt.all.map((x) => row({ key: 'ft-' + x.label, act: 'fm-fn', data: { id: x.label }, title: esc(this._fnName(x.label)), sub: `${x.steps > 1 ? P('fm_far', x.steps - 1) + ' ' : ''}${way(x)}` })).join('') : `<p class="muted">${this._fmNone(f, T('fm_felt_none'))}</p>` })
-          + section({ key: 'direct', title: T('fm_h_direct'), body: `<ul class="fmdir">${felt.direct.map((d) => `<li>${this._fmWho(d.id, d.labels[0])} ${HOW[d.how]}${d.labels.length ? ` · ${esc(d.labels.map((l) => this._fnName(l)).join(', '))}` : ''}</li>`).join('')}</ul>` });
+        const felt = feltBy(s.id, f.o), way = (x) => x.path.slice(1).map((k) => esc(this._boxName(k))).join(' → '), HOW = { starts: T('fm_d_starts'), asks: T('fm_d_asks'), sets: T('fm_d_sets') };
+        // (0.39.0b10) who uses it is one list, by function, with what each does with it; what is only reached through something else is
+        // apart, and says what it is: what could follow, not what did
+        const use = (d) => `<li>${this._fmWho(d.id, d.labels[0])} ${HOW[d.how]}</li>`, goes = new Set(felt.direct.filter((d) => d.how !== 'sets').flatMap((d) => d.labels));
+        const fns = [...new Set(felt.direct.flatMap((d) => d.labels))].sort((a, b) => this._fnName(a).localeCompare(this._fnName(b))), loose = felt.direct.filter((d) => !d.labels.length);
+        const uses = fns.map((l) => `<div class="fmuse" data-key="u-${esc(l)}"><button class="lnk fmlh" data-act="fm-fn" data-id="${esc(l)}">${esc(this._fnName(l))}</button><ul class="fmdir">${felt.direct.filter((d) => d.labels.includes(l)).map(use).join('')}</ul></div>`).join('')
+          + (loose.length ? `<div class="fmuse" data-key="u-"><span class="muted">${T('fm_no_fn')}</span><ul class="fmdir">${loose.map(use).join('')}</ul></div>` : '');
+        const far = felt.all.filter((x) => x.steps > 1 || !goes.has(x.label));
+        return back + this._fmLive(m, s.id) + section({ key: 'direct', title: T('fm_h_direct'), body: uses || `<p class="muted">${this._fmNone(f, T('fm_felt_none'))}</p>` })
+          + (far.length ? section({ key: 'felt', title: T('fm_h_felt'), body: `<p class="muted">${T('fm_felt_lead')}</p>` + far.map((x) => row({ key: 'ft-' + x.label, act: 'fm-fn', data: { id: x.label }, title: esc(this._fnName(x.label)), sub: `${x.steps > 1 ? P('fm_far', x.steps - 1) + ' ' : ''}${way(x)}` })).join('') }) : '');
       }
       const ents = mapEnts(m), names = ents.map((k) => [k, this._boxName(k)]).sort((a, b) => a[1].localeCompare(b[1]));
       const pick = ents.length ? `<label class="fmpick"><span>${T('fm_pick')}</span><select class="fment"><option value="">${T('fm_pick_none')}</option>${names.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select></label>` : '';

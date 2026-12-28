@@ -34,12 +34,23 @@ The parts of the board's class and their registry, the actions, drawing, and the
   of another part's method is that method added to the other's `offers` (think: is it meant for others?) and the
   generator run.
   **Plugs** (0.37.0): each part's file has a `plug()` (not a method of the board: `ui/mix.js` collects them as
-  `FunctionsBoard.plugs`) returning `{ state, actions, change, input, leave, pages }`: `state()` makes the part's own
+  `FunctionsBoard.plugs`) returning `{ state, actions, change, input, leave, pages, places }`: `state()` makes the part's own
   state when the board starts; `actions` is its action table; `change(t)`/`input(t)` hear a field (true: it was mine);
   `leave: { <mode>: (st, next) => … }` is what it ends when the drawer leaves one of its modes; `pages: { <name>: {
-  draw, title, left } }` are its pages. Core's `_plugs()` asks them (`_pageOf(name)` finds a page) and names no part:
+  draw, title, left } }` are its pages; `places: { <name>: { mode, open(at), find(item) } }` (0.39.0b10) its panels that can be
+  gone to, see Going somewhere. Core's `_plugs()` asks them (`_pageOf(name)` finds a page) and names no part:
   `_init`, `_actionTables()` (core's own `canvas`, `drawer` and `dialogs`, then each plug's `actions` under its part's
   name), `_onChange`/`_onInput`, the drawer's modes and `_pageDraw`/`_pageTitle`/`_pageLeft`.
+  **Going somewhere, and back** (0.39.0b10, `ui/go.js`, part `go`, owns `_came`, `_goWant`). Every screen that led somewhere did it in
+  steps of its own, and stopped at the function, or at a panel with what was meant far under the fold. Now a place is plain data
+  (`{ page, parts, item }`, or `{ fn, key, panel, item, … }`) and `_go(at, from)` goes there: the function opened, the piece picked,
+  the panel opened (`places` of the part whose panel it is), and `item` found (`find`), its folds opened, in sight, with the focus
+  on it (`_goSee`: it may still be read, so it is looked for a while, until the person does something). A button that leads somewhere is
+  `data-act="go"` with `data-label`, `data-key`, `data-panel`, `data-item`, never an action of its own. **The way back** is a note
+  (`_came`: a word and a place) that belongs to the panel arrived at: `_goBackBtn()` in its head, `_goBackWords()` where words are wanted.
+  `go` leaves one for whatever is pressed on a page (`_goFromPage`: the page, the row, the button); a panel that leads on makes its own
+  (`from`: Why? from a run, a replay from a check, a trace). A note keeps the one before it (`prev`), so there can be two steps back.
+  Another panel or function open, it isn't shown. A new panel that can be gone to is a line in its part's `places`.
   **The parts beside core** (after 0.38.2: `board-core.js` had grown to 5,000 lines): `pages`, `model`, `layout`, `drawing`,
   `frames`, `onoff`, `view`, `items`, `undo`, `removal`, `groups` have no `plug()`. They are core's old work, each on what
   it does, on core's shared state; what only one of them uses is its own (`owns`), made where it is first set. Core keeps

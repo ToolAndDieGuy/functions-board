@@ -1,4 +1,4 @@
-import { btn, canon, clock, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, row, section, T, tabs, tag, toList, unhtml, lead } from '../lib/index.js';
+import { acts, ago, btn, canon, clock, errText, esc, evid, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, result, section, sign, T, tabs, tag, toList, unhtml, ended } from '../lib/index.js';
 
 // how many triggers, checks or steps Overview says in words before "and N more"
 const OV_FEW = 4;
@@ -21,8 +21,11 @@ export const inspectorPart = {
         actions: {
           'insp-tab': (el) => { if (el.closest('.ifn')) this._inspFnGo(el.dataset.v); else this._inspGo(el.dataset.v); },
           'chk-more': (el) => { this._chkMoreMenu(el); },
+          'chk-fold': (el) => { this._chkFold(el.dataset.id); },
+          'chk-first': (el) => { const id = el.dataset.id; this._chkFold(id, true); const r = [...this._$.drawer.querySelectorAll('.ckr')].find((x) => x.dataset.key === 'ck-' + id); if (r) this._goMark(r); },
           'sheet-size': () => { this._sheetToggle(); },
         },
+        places: { checks: { mode: 'checks', open: (at) => { if (at.item) { const S = this._inspState(); (S.chk || (S.chk = new Map())).set(at.item, true); } return this._openChecks(); }, find: (id) => [...this._$.drawer.querySelectorAll('.fchk .ckr')].find((x) => x.dataset.key === 'ck-' + id) || null } },
       };
     },
     _inspState() { return this._insp || (this._insp = { key: null, last: {}, seq: 0, ov: null, asked: false }); },
@@ -49,9 +52,11 @@ export const inspectorPart = {
       // (0.37.0) with the board's own Edit a tab away, Home Assistant's editor is one more action, not the main one
       const tab = this._inspTabsOf(n).includes('tune'), ha = (x) => tab && (x.act === 'open' || x.act === 'edit') && n.domain !== 'device' && n.kind !== 'nodered';
       const b = (x, i) => `<button type="button" class="fbb ${i === 0 && !sbx && n.kind !== 'tool' && !ha(x) ? 'fbb-primary' : 'fbb-secondary'}${ha(x) ? ' fbb-ha' : ''}"${ha(x) && !x.off ? ` title="${esc(T('open_in_ha'))}" aria-label="${esc(T('open_in_ha'))}"` : ''} data-act="${esc(x.act)}" ${x.attrs}${x.off ? ` disabled${x.off.trim() ? ` title="${esc(x.off)}"` : ''}` : ''}><ha-icon icon="${esc(x.icon)}"></ha-icon><span>${esc(x.text)}</span></button>`;
-      return `<div class="iacts" role="group" aria-label="${esc(T('insp_acts_a', { name: n.name }))}">${a.main.map(b).join('')}`
+      // (0.39.0b10) Turn off (or on) changes the home at once: it stands apart from what opens something
+      const now = a.main.filter((x) => x.act === 'toggle'), opens = a.main.filter((x) => x.act !== 'toggle');
+      return `<div class="iacts" role="group" aria-label="${esc(T('insp_acts_a', { name: n.name }))}">${opens.map(b).join('')}`
         + (a.more.length ? `<button type="button" class="fbb fbb-icon" data-act="node-more" aria-haspopup="menu" aria-label="${esc(T('more_btn'))}" title="${esc(T('more_btn'))}"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button>` : '')
-        + (sbx ? `<span class="nbsbx">${T('sbx_bar_note')}</span>` : '') + '</div>';
+        + (sbx ? `<span class="nbsbx">${T('sbx_bar_note')}</span>` : '') + (now.length ? `<span class="iapart">${now.map((x) => b(x, 1)).join('')}</span>` : '') + '</div>';
     },
     // the row of tabs for the box a view is about, with `tab` the one showing; '' for what has the one view
     _inspTabsHtml(key, tab) {
@@ -101,7 +106,7 @@ export const inspectorPart = {
       this._dw.open('checks', { fn: label });
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(this._fnName(label))}</span>${helpBtn('testing#saved-checks', T('insp_checks'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(this._fnName(label))}</span>${helpBtn('testing#saved-checks', T('insp_checks'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + this._inspFnBarHtml('checks') + '<div class="fchk"></div>');
       this._checksDraw();
       // how each does now (kept for the configs as they are; asked again only when they've changed)
@@ -114,54 +119,79 @@ export const inspectorPart = {
       this._put(box, this._checksHtml(label));
       this._inspFnRefresh();
     },
-    // a function's saved checks as rows, with what can be done above them. o.sandbox: listed in the sandbox's own
-    // Checks tab, where one is saved (o.can: something was done there to save)
+    // (0.39.0b10) A function's saved checks: first what they came to, in a line that leads to the first that failed; then the checks, in
+    // their own order, each a line, with what is wrong and what to do under one that failed or can't tell (a tap opens any other);
+    // then the function's rules; and how to get more of them. It opened on the rules, two introductions and four buttons, and the
+    // check that failed was below the screen. o.sandbox: listed in the sandbox's own Checks tab, where one is saved (o.can: something
+    // was done there to save)
     _checksHtml(label, o = {}) {
-      const list = this._checksOf(label), res = this._checkResOf(label);
+      const list = this._checksOf(label);
       this._chkMore = new Map();
-      const one = (c) => {
-        const r = res.get(c.id), how = !r ? 'none' : r.unsure ? 'unsure' : r.ok ? 'ok' : 'bad';
-        const WORD = { none: T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, ICON = { none: 'mdi:circle-outline', unsure: 'mdi:help-circle-outline', ok: 'mdi:check-circle', bad: 'mdi:close-circle' };
-        const i = how === 'bad' && r.res ? r.res.findIndex((x) => !x.ok) : -1;
-        const why = how === 'unsure' ? esc(r.unsure) : i >= 0 ? this._expText((r.exp || c.expect)[i], r.res[i].got, r.res[i]) : '';
-        this._chkMore.set(c.id, [
-          { act: 'chk-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { id: c.id } },
-          { act: 'chk-rule', icon: 'mdi:ruler', text: T('chk_rule_add'), data: { id: c.id } },
-          { act: 'chk-explore-from', icon: 'mdi:compass-outline', text: T('chk_explore_from'), data: { id: c.id } },
-          { act: 'chk-vary', icon: 'mdi:vector-difference', text: T('chk_vary'), data: { id: c.id } },
-          { act: 'chk-export', icon: 'mdi:export-variant', text: T('chk_share'), data: { id: c.id } },
-          { sep: true },
-          { act: 'chk-del', icon: 'mdi:delete-outline', text: T('delete_3'), data: { id: c.id } },
-        ]);
-        // (a rule it is held to, said: the outcomes are what a run came to, a rule is the person's own)
-        // (0.39.0b3) ... with what its answer rests on in the last run: it didn't come up, how often it did, what was counted
-        const rests = (x, i) => { const rr = r && r.res && canon((r.exp || c.expect)[i]) === canon(x) ? r.res[i] : null, w = rr ? this._ruleRests(x, rr) : ''; return w ? ` <span class="ckrest${rr.idle ? ' idle' : ''}">${esc(w)}</span>` : ''; };
-        const rules = c.expect.map((x, i) => (isRule(x) ? `<span class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}${rests(x, i)}</span></span>` : '')).join('');
-        // (0.39.0b4) a run that wasn't over as the check ended: what the check says is of the time before that
-        const going = r && how !== 'unsure' && r.going && r.going.length ? `<span class="ckrule ckgo"><ha-icon icon="mdi:timer-sand" aria-hidden="true"></ha-icon><span>${esc(T('chk_going_note', { what: r.going.map((k) => this._checkName(k)).join(', ') }))}</span></span>` : '';
-        return row({
-          key: 'ck-' + c.id, cls: `ckr ck-${how}`, lead: `<ha-icon icon="${ICON[how]}" aria-hidden="true"></ha-icon>`,
-          title: `<span class="ckn">${esc(c.name)}</span>`,
-          sub: `<span class="ckhow">${esc(WORD[how])}${why ? `: ${why}` : ''}</span><span class="cksteps1">${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}</span>` + going + rules,
-          actions: [btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-circle-outline', text: T('run_2'), data: { id: c.id }, title: T('chk_run_t'), label: T('chk_run_a', { name: c.name }) }),
-            how === 'unsure' && r.uncap ? btn({ kind: 'text', act: 'chk-again', icon: 'mdi:record-circle-outline', text: T('chk_again'), data: { id: c.id }, title: T('chk_again_t'), label: T('chk_again_a', { name: c.name }) }) : btn({ kind: 'text', act: 'chk-replay', icon: 'mdi:movie-open-play-outline', text: T('replay'), data: { id: c.id }, title: T('chk_replay_t'), label: T('chk_replay_a', { name: c.name }) })],
-          more: btn({ kind: 'icon', act: 'chk-more', icon: 'mdi:dots-vertical', data: { id: c.id }, label: T('chk_more_a', { name: c.name }) }),
-        });
-      };
-      const head = `<div class="fchead">${lead(o.sandbox ? T('sbx_checks_lead') : T('insp_checks_lead'), { phone: this._compact, full: !list.length, cls: 'fclead' })}<div class="fcbtns">`
-        + (o.sandbox ? btn({ kind: 'text', act: 'chk-save', icon: 'mdi:content-save-check-outline', text: T('chk_save'), disabled: !o.can, title: o.can ? T('chk_save_t') : T('chk_save_none') }) : '')
-        + (list.length ? btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-box-multiple-outline', text: T('chk_run_all'), title: T('chk_run_all_t') }) : '')
-        + (o.sandbox ? '' : btn({ kind: 'text', act: 'lens', icon: 'mdi:flask-outline', text: T('insp_checks_rec'), data: { v: 'sandbox' }, title: T('insp_checks_rec_t') }))
-        + btn({ kind: 'text', act: 'chk-import', icon: 'mdi:import', text: T('chk_import_b'), title: T('chk_import_t') }) + '</div></div>';
-      // (rc21) stored checks this board can't read at all (a newer board's, say): kept as they are, and said
-      // (0.39.0) the function's rules: said once, above the checks they are held on
-      const fr = this._fnRules(label), inChecks = o.sandbox ? 0 : this._checkRules(label).filter((x) => x.k !== 'times').length;
-      const rulesSec = o.sandbox ? '' : `<section class="fnrules" data-key="fnrules"><div class="frhead">${lead(`<b>${T('chk_rules_h')}</b> ${T('rules_tab_lead')}`, { phone: this._compact, full: !fr.length, cls: 'fclead' })}<div class="fcbtns">${fr.length ? btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:pencil-outline', text: T('rules_edit') }) : ''}${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add') })}</div></div>`
-        + (fr.length ? `<ul class="fnrl">${fr.map((x) => { const cv = x.k === 'times' ? null : this._ruleCover(label, x); return `<li class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}${cv ? ` <span class="ckrest${cv.came ? '' : ' idle'}">${esc(this._ruleCoverSays(cv))}</span>` : ''}</span></li>`; }).join('')}</ul>` : `<p class="muted pad">${T('rules_tab_none')}</p>`) + (inChecks ? `<p class="muted pad">${P('rules_in_checks', inChecks)}</p>` : '') + '</section>';
-      const kept = this._sync.hidden(label), more = kept ? `<p class="muted pad ckkept">${P('chk_kept_unread', kept)}</p>` : '';
       // (0.39.0b9) not read: said, with a way to try again, never as none
       if (this._sync.unread) return `<p class="pad ckunread" role="alert">${T('chk_unread')} ${btn({ kind: 'text', act: 'chk-read', icon: 'mdi:refresh', text: T('try_again') })}</p>`;
-      return rulesSec + head + (list.length ? list.map(one).join('') : `<p class="muted pad">${o.sandbox ? T('sbx_checks_none') : T('insp_checks_none')}</p>${this._ver ? '' : `<p class="pad fcfind">${btn({ act: 'chk-explore', icon: 'mdi:compass-outline', text: T('chk_explore'), title: T('chk_explore_t') })}</p>`}`) + more;
+      const kept = this._sync.hidden(label), save = o.sandbox ? btn({ kind: 'secondary', act: 'chk-save', icon: 'mdi:content-save-check-outline', text: T('chk_save'), disabled: !o.can, title: o.can ? T('chk_save_t') : T('chk_save_none') }) : '';
+      const record = o.sandbox ? '' : btn({ kind: 'text', act: 'lens', icon: 'mdi:record-circle-outline', text: T('insp_checks_rec'), data: { v: 'sandbox' }, title: T('insp_checks_rec_t') });
+      const find = (kind) => (this._ver ? '' : btn({ kind, act: 'chk-explore', icon: 'mdi:compass-outline', text: T('chk_explore'), title: T('chk_explore_t') })), imp = btn({ kind: 'text', act: 'chk-import', icon: 'mdi:import', text: T('chk_import_b'), title: T('chk_import_t') });
+      const rules = o.sandbox ? '' : this._chkRulesHtml(label);
+      // (rc21) stored checks this board can't read at all (a newer board's, say): kept as they are, and said
+      const more = kept ? evid(P('chk_kept_unread', kept), { cls: 'ckkept' }) : '';
+      if (!list.length) return `<div class="ckempty"><p>${o.sandbox ? T('sbx_checks_none') : T('insp_checks_none')}</p>${acts([save, find('secondary'), record, imp])}</div>${more}${rules}`;
+      return (save ? acts([save]) : '') + this._chkSumHtml(label, list) + `<div class="cklist">${list.map((c) => this._chkRowHtml(label, c)).join('')}</div>${more}${rules}<div class="ckmore">${acts([find('text'), record, imp])}</div>`;
+    },
+    // what they came to, all together, and when; pressed, the first that failed (or can't tell) is opened, in sight
+    _chkSumHtml(label, list) {
+      const st = this._checkStand(label), n = list.length, bad = this._checkFirstBad(label), ran = n - st.old;
+      const [how, words] = st.failed ? ['bad', P('cks_failed', n, { k: st.failed })] : st.unsure ? ['unsure', P('cks_unsure', n, { k: st.unsure })] : !ran ? ['none', P('cks_none', n)] : ['ok', st.old ? P('cks_some', n, { k: st.ok }) : P('cks_ok', n)];
+      const sub = [ran ? T('cks_when', { t: ago(new Date(st.at).toISOString()) }) : '', ran && st.old ? P('cks_old', st.old) : ''].filter(Boolean).join(' ');
+      return `<div class="cksum rs-${how}" role="status">${sign(how)}<div class="rsm">${bad ? `<button type="button" class="cksumb" data-act="chk-first" data-id="${esc(bad)}" title="${T('cks_go_t')}">${words}</button>` : `<b>${words}</b>`}${sub ? `<div class="rss">${sub}</div>` : ''}</div>`
+        + btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-box-multiple-outline', text: n > 1 ? T('chk_run_all') : T('chk_run_again'), title: T('chk_run_all_t') }) + '</div>';
+    },
+    // one check. Open: one that failed or can't tell, until it is closed; one that passes once it is asked for
+    _chkOpen(id, how) { const m = this._inspState().chk; return m && m.has(id) ? m.get(id) : how === 'bad' || how === 'unsure'; },
+    _chkFold(id, to) {
+      const S = this._inspState(), d = this._$.drawer, r = [...d.querySelectorAll('.ckr')].find((x) => x.dataset.key === 'ck-' + id);
+      (S.chk || (S.chk = new Map())).set(id, to == null ? !(r && r.classList.contains('open')) : to);
+      this._renderChecks();
+    },
+    _chkRowHtml(label, c) {
+      const r = this._checkResOf(label).get(c.id), how = !r ? 'none' : r.unsure ? 'unsure' : r.ok ? 'ok' : 'bad', open = this._chkOpen(c.id, how);
+      const WORD = { none: T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, i = how === 'bad' && r.res ? r.res.findIndex((x) => !x.ok) : -1;
+      const why = how === 'unsure' ? esc(r.unsure) : i >= 0 ? this._expText((r.exp || c.expect)[i], r.res[i].got, r.res[i]) : how === 'bad' && r.why ? esc(r.why) : '';
+      this._chkMore.set(c.id, [
+        { act: 'chk-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { id: c.id } },
+        { act: 'chk-rule', icon: 'mdi:ruler', text: T('chk_rule_add'), data: { id: c.id } },
+        { act: 'chk-explore-from', icon: 'mdi:compass-outline', text: T('chk_explore_from'), data: { id: c.id } },
+        { act: 'chk-vary', icon: 'mdi:vector-difference', text: T('chk_vary'), data: { id: c.id } },
+        { act: 'chk-export', icon: 'mdi:export-variant', text: T('chk_share'), data: { id: c.id } },
+        { sep: true },
+        { act: 'chk-del', icon: 'mdi:delete-outline', text: T('delete_3'), data: { id: c.id } },
+      ]);
+      // (a rule it is held to, said: the outcomes are what a run came to, a rule is the person's own)
+      // (0.39.0b3) ... with what its answer rests on in the last run: it didn't come up, how often it did, what was counted
+      const of = (x, i) => (r && r.res && canon((r.exp || c.expect)[i]) === canon(x) ? r.res[i] : null), held = c.expect.map((x, i) => (isRule(x) ? { x, rr: of(x, i) } : null)).filter(Boolean);
+      const rests = ({ x, rr }) => { const w = rr ? this._ruleRests(x, rr) : ''; return w ? ` <span class="ckrest${rr.idle ? ' idle' : ''}">${esc(w)}</span>` : ''; };
+      const ruleLines = held.map((h) => evid(this._expText(h.x) + rests(h), { icon: 'mdi:ruler', cls: 'ckrule' })).join(''), idle = held.filter((h) => h.rr && h.rr.idle).length;
+      // (0.39.0b4) a run that wasn't over as the check ended: what the check says is of the time before that
+      const going = r && how !== 'unsure' && r.going && r.going.length ? r.going.map((k) => this._checkName(k)).join(', ') : '';
+      // (closed, what weakens a pass is still said: a word, and the rest on a tap)
+      const weak = how === 'ok' && !open ? [idle ? P('chk_idle_n', idle) : '', going ? T('chk_going_w') : ''].filter(Boolean).join(', ') : '';
+      const whole = ended(why), say = `<span class="ckhow">${why ? (how === 'bad' ? `<span class="srt">${esc(WORD.bad)}: </span>${whole}` : `${esc(WORD[how])}: ${whole}`) : esc(WORD[how])}</span>${weak ? `<span class="ckweak">${esc(weak)}</span>` : ''}`;
+      const first = this._checkFirstBad(label) === c.id, again = how === 'unsure' && r.uncap ? btn({ kind: first ? 'primary' : 'secondary', act: 'chk-again', icon: 'mdi:record-circle-outline', text: T('chk_again'), data: { id: c.id }, title: T('chk_again_t'), label: T('chk_again_a', { name: c.name }) }) : '';
+      return result({
+        key: 'ck-' + c.id, how, cls: `ckr ck-${how}`, act: 'chk-fold', data: { id: c.id }, open, title: `<span class="ckn">${esc(c.name)}</span>`, say,
+        body: evid(esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → ')), { cls: 'cksteps1' }) + (going ? evid(esc(T('chk_going_note', { what: going })), { icon: 'mdi:timer-sand', cls: 'ckgo' }) : '') + ruleLines,
+        // (the next step for one that failed is to see it happen)
+        actions: [again, btn({ kind: how === 'bad' && first ? 'primary' : again ? 'text' : 'secondary', act: 'chk-replay', icon: 'mdi:movie-open-play-outline', text: T('replay'), data: { id: c.id }, title: T('chk_replay_t'), label: T('chk_replay_a', { name: c.name }) }),
+          btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-circle-outline', text: r ? T('chk_run_again') : T('run_2'), data: { id: c.id }, title: T('chk_run_t'), label: r ? T('chk_run_again_a', { name: c.name }) : T('chk_run_a', { name: c.name }) })],
+        more: btn({ kind: 'icon', act: 'chk-more', icon: 'mdi:dots-vertical', data: { id: c.id }, label: T('chk_more_a', { name: c.name }) }),
+      });
+    },
+    // the function's own rules (0.39.0), under the checks they are held on: with none yet, one line
+    _chkRulesHtml(label) {
+      const fr = this._fnRules(label), own = this._checkRules(label).filter((x) => x.k !== 'times').length, add = btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add') });
+      const line = (x) => { const cv = x.k === 'times' ? null : this._ruleCover(label, x); return `<li class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}${cv ? ` <span class="ckrest${cv.came ? '' : ' idle'}">${esc(this._ruleCoverSays(cv))}</span>` : ''}</span></li>`; };
+      return `<section class="fnrules" data-key="fnrules" aria-labelledby="fbckrules"><div class="frhead"><h4 id="fbckrules">${T('chk_rules_h')}${fr.length ? '' : ` <span class="muted">${T('rules_tab_none')}</span>`}</h4>${fr.length ? btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:pencil-outline', text: T('rules_edit') }) : ''}${add}</div>`
+        + (fr.length ? `<ul class="fnrl">${fr.map(line).join('')}</ul>` : '') + (own ? evid(P('rules_in_checks', own)) : '') + '</section>';
     },
     _chkMoreMenu(el) {
       const items = (this._chkMore && this._chkMore.get(el.dataset.id)) || [];
@@ -215,6 +245,8 @@ export const inspectorPart = {
       const st = this._dw.state, mode = st && st.mode;
       return mode === 'overview' || mode === 'impact' || (mode === 'tune' && !!st.key) || (mode === 'debug' && !!this._dbgOnly());
     },
+    // whose panel it is (null: not a box's)
+    _inspKey() { return this._inspBox() ? this._inspState().key || null : null; },
     // ... and it is the selected box's
     _inspOn() { return this._inspBox() && this._inspState().key === this._sel; },
     // a box's panel is narrower than a lens or Home Assistant's editor: it opens on every box picked, and the board
@@ -235,21 +267,22 @@ export const inspectorPart = {
       // The width is kept for each kind of panel, for the person
       const side = open && !this._compact, kept = side && (this._data.ui.pw || {})[this._sideKind()];
       if (!sheet && !side) S.full = false;
-      const w = !side ? '' : S.full ? '100%' : kept ? `clamp(320px,${Math.round(kept)}px,calc(100% - 200px))` : '', st = this._$.stage.style;
+      if (!this._cmpOn()) S.low = false;
+      const all = (sheet || side) && this._inspFull(), w = !side ? '' : all ? '100%' : kept ? `clamp(320px,${Math.round(kept)}px,calc(100% - 200px))` : '', st = this._$.stage.style;
       if (st.getPropertyValue('--fb-dw') !== w) { if (w) st.setProperty('--fb-dw', w); else st.removeProperty('--fb-dw'); }
       const was = d.classList.contains('sheet');
       d.classList.toggle('sheet', sheet);
-      d.classList.toggle('full', (sheet || side) && !!S.full);
+      d.classList.toggle('full', all);
       if (!sheet) d.style.height = '';
       const g = this._$.shgrip;
       g.hidden = !sheet && !side;
       g.classList.toggle('side', side);
-      g.classList.toggle('full', (sheet || side) && !!S.full);
-      g.setAttribute('aria-expanded', String((sheet || side) && !!S.full));
-      const word = side ? (S.full ? T('side_small') : T('side_full_t')) : S.full ? T('sheet_small') : T('sheet_full');
+      g.classList.toggle('full', all);
+      g.setAttribute('aria-expanded', String(all));
+      const word = side ? (all ? T('side_small') : T('side_full_t')) : all ? T('sheet_small') : T('sheet_full');
       if (g.getAttribute('aria-label') !== word) { g.setAttribute('aria-label', word); g.title = word; }
       if (sheet !== was) { this._olFit(); if (sheet) this._sheetSee(); }
-      this._clock.frame('view-room', () => this._viewRoom());
+      this._clock.frame('view-room', () => { this._viewRoom(); this._toastPlace(); });
     },
     // the row (or box) picked stays in sight above the sheet
     _sheetSee() {
@@ -267,13 +300,16 @@ export const inspectorPart = {
     _sheetToggle() {
       const S = this._inspState();
       if (S.dragged) return;
-      S.full = !S.full;
+      this._inspFullSet(!this._inspFull());
       this._inspWidth();
       this._fitLitbar();
-      if (!S.full) this._sheetSee();
+      if (!this._inspFull()) this._sheetSee();
     },
     _gripOn(e) { if (e.type === 'pointerdown') this._sheetDown(e); else this._sideKey(e); },
-    _inspFull() { return !!this._inspState().full; },
+    // as high (or as wide) as it goes: by hand; and, on a phone, by itself for a comparison (0.39.0b10): its answer, both moments and the
+    // bars are read together. Made smaller there it stays so while that comparison is open, and what is opened next is as it was
+    _inspFull() { const S = this._inspState(); return this._compact && this._cmpOn() ? !S.low : !!S.full; },
+    _inspFullSet(on) { const S = this._inspState(); if (this._compact && this._cmpOn()) S.low = !on; else S.full = on; },
     // which width the panel goes by: a box's, the sandbox's, or a lens's and the function's
     _sideKind() { return this._inspBox() ? 'box' : this._dw.state && this._dw.state.mode === 'sandbox' ? 'sandbox' : 'wide'; },
     // a width kept for this kind of panel (px; null: as it comes)
@@ -344,10 +380,10 @@ export const inspectorPart = {
         this._clock.after('sheet-drag', 0, () => { S.dragged = false; });
         const part = ev.type === 'pointercancel' ? h0 / box.height : at(ev) / box.height;
         if (part < 0.4) { this._closeDrawer(); return; }
-        S.full = part > 0.82;
+        this._inspFullSet(part > 0.82);
         this._inspWidth();
         this._fitLitbar();
-        if (!S.full) this._sheetSee();
+        if (!this._inspFull()) this._sheetSee();
       };
       try { g.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that's gone: the drag just doesn't follow */ }
       g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
@@ -360,8 +396,8 @@ export const inspectorPart = {
       const S = this._inspState(), st = this._dw.state, mode = st && st.mode;
       S.asked = false;
       delete S.own;
-      // (Home Assistant's editor is held; a trace or another of its pages isn't an edit to lose)
-      if (this._lensOf() !== 'now' || (mode === 'frame' && !!st.edKey) || (mode === 'tune' && (asked ? this._tuneHolds() : this._tuneUnsaved()))) { this._inspBarRefresh(); return; }
+      // (Home Assistant's editor is held; a trace or another of its pages isn't an edit to lose, wherever it was opened from)
+      if ((this._lensOf() !== 'now' && mode !== 'frame') || (mode === 'frame' && !!st.edKey) || (mode === 'tune' && (asked ? this._tuneHolds() : this._tuneUnsaved()))) { this._inspBarRefresh(); return; }
       const box = this._inspBox();
       const n = this._sel && this._model.nodes.get(this._sel);
       // only the selection's own panel is closed or moved by the selection changing (own: it was, when it changed):
@@ -376,7 +412,8 @@ export const inspectorPart = {
       this._inspGo(inspTab(this._inspTabsOf(n), null, S.last[inspKind(n)]));
       this._clock.after('insp-nf', 0, () => { this._drawerNoFocus = false; });
       // the box picked stays in sight beside its panel
-      if (!this._olOn()) this._clock.frame('insp-see', () => { if (this._sel === n.key) this._showBox(n.key); });
+      // (0.39.0b10: with what it is joined to, a moment later: _viewRoom)
+      if (!this._olOn() && this._compact) this._clock.frame('insp-see', () => { if (this._sel === n.key) this._showBox(n.key); });
     },
     // a view saying which box and tab it is: the tabs' buttons act on that box, and the tab is the one last used on
     // its kind
@@ -434,7 +471,7 @@ export const inspectorPart = {
       // (0.39.0b4) what this function uses without having it, or what uses its pieces from elsewhere: whose it is
       if (n.kind === 'outside' || n.kind === 'suggest') {
         const homes = this._homeOf(key, label);
-        if (homes.length) kv(T('ov_home'), homes.map((l) => `<span class="ovhome">${esc(this._fnName(l))} ${btn({ kind: 'text', act: 'fn-goto', icon: 'mdi:arrow-right', text: T('ov_home_go'), label: T('ov_home_go_a', { fn: this._fnName(l) }), data: { label: l, key } })}</span>`).join(''));
+        if (homes.length) kv(T('ov_home'), homes.map((l) => `<span class="ovhome">${esc(this._fnName(l))} ${btn({ kind: 'text', act: 'go', icon: 'mdi:arrow-right', text: T('ov_home_go'), label: T('ov_home_go_a', { fn: this._fnName(l) }), data: { label: l, key } })}</span>`).join(''));
         else if (n.kind === 'outside' && (n.domain === 'automation' || n.domain === 'script' || n.domain === 'scene')) kv(T('ov_home'), `<span class="muted">${T('ov_home_none')}</span>`);
       }
       if (kind === 'logic') {
@@ -457,7 +494,7 @@ export const inspectorPart = {
       if (pins && this._canTune(n)) kv(T('ov_pinned'), `${esc(P('ov_pins', pins))} ${btn({ kind: 'text', act: 'insp-tab', text: T('tune_btn'), data: { v: 'tune' } })}`);
       const probs = n.prob ? this._probTitle(key).split('\n').filter(Boolean) : [];
       const probBox = probs.length ? section({ key: 'ovprob', title: P('ov_probs', probs.length), body: `<ul class="ovprobs p-${esc(n.prob)}">${probs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>${btn({ kind: 'text', act: 'problems', icon: 'mdi:alert-outline', text: T('ov_probs_open') })}` }) : '';
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(n.name)}</span>${helpBtn('board#the-panel', T('insp_help'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(n.name)}</span>${helpBtn('board#the-panel', T('insp_help'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + this._inspBarHtml(key, 'overview')
         + `<div class="ovw"><dl class="ovkv">${rows.join('')}</dl>${probBox}</div>`);
     },

@@ -269,9 +269,10 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     b._litRun = { e: { key: 'automation.garage_auto_close', run: { domain: 'automation', item_id: 'garage_auto_close', run_id: 'r1' } }, tr: null };
     b._openLitTrace();
   });
-  check('0.13.2 Trace opened from Debug has a way back (0.37.0: the frame says so itself) while keeping _drawerFocusBack as DOM element',
-    await el(page, (b) => b._dw.state.mode === 'frame' && b._dw.state.back === true && b._lensOf() === 'history' && b._drawerFocusBack instanceof Element));
-  await fbq(page, '.drawer [data-act="back"]').click();
+  check('0.13.2 Trace opened from Debug has a way back, by name (0.39.0b10: the one way back every panel has) while keeping _drawerFocusBack as DOM element',
+    await el(page, (b) => { const x = b._$.drawer.querySelector('.dhead [data-act="go-back"]'); return b._dw.state.mode === 'frame' && !!x && /^Back to /.test(x.getAttribute('aria-label')) && b._lensOf() === 'history' && b._drawerFocusBack instanceof Element; }));
+  await fbq(page, '.drawer .dhead [data-act="go-back"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'debug') || null), 5000).catch(() => null);
   check('0.13.2 Trace Back button returns to Debug drawer', await el(page, (b) => b._dw.state && b._dw.state.mode === 'debug'));
   await fbq(page, '.drawer [data-act="close"]').click();
   check('0.13.2 closing drawer restores focus to the button that opened it',
@@ -899,8 +900,8 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   const tl = await until(() => el(page, (b) => { const d = b._$.drawer, s = d.querySelector('.sbrec [data-act="chk-save"]'), t = d.querySelector('.sbtl').getBoundingClientRect(), dr = d.getBoundingClientRect(); return s ? { save: !s.disabled, part: Math.round(100 * t.height / dr.height) } : null; }), 8000);
   check('0.37.0 something done: Save as a check is beside Undo, and the timeline has a good part of the screen', !!tl && tl.save && tl.part >= 30, tl);
   await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click();
-  const cks = await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbchk'), r = p.querySelector('.ckr'); return r && !r.classList.contains('ck-none') ? { shown: !p.hidden, cls: r.className, words: Math.round(r.querySelector('.fbrm').getBoundingClientRect().width), btns: [...p.querySelectorAll('.fchead button')].map((x) => x.dataset.act + (x.disabled ? '-' : '')).join(), acts: [...r.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join() } : null; }), 15000);
-  check('0.37.0 the Checks tab lists each check with how it does now, Run and Replay, and Save as a check, Run all and Import above', !!cks && cks.shown && /ck-ok/.test(cks.cls) && cks.btns === 'chk-save,chk-run,chk-import' && cks.acts === 'chk-run,chk-replay,chk-more', cks);
+  const cks = await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbchk'), r = p.querySelector('.ckr'); return r && !r.classList.contains('ck-none') ? { shown: !p.hidden, cls: r.className, words: Math.round(r.querySelector('.rsm').getBoundingClientRect().width), btns: [...p.querySelectorAll('.fbb')].filter((x) => !x.closest('.ckr')).map((x) => x.dataset.act + (x.disabled ? '-' : '')).join(), acts: [...r.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join() } : null; }), 15000);
+  check('0.37.0 the Checks tab lists each check with how it does now; over them Save as a check and Run, under them the ways to more', !!cks && cks.shown && /ck-ok/.test(cks.cls) && cks.btns === 'chk-save,chk-run,chk-explore,chk-import' && cks.acts === 'chk-fold,chk-more', cks);
   check('0.37.0 ... a check\'s words keep their room on a phone: its buttons go under them', !!cks && cks.words >= 220, cks);
   // what stays put has a solid ground and casts an edge onto what scrolls under it
   const pin = await el(page, (b) => { const cs = (q) => { const x = b._$.drawer.querySelector(q); return x ? getComputedStyle(x) : null; }; const t = cs('.sbtabs'), h = cs('.dhead'); return { tabs: t && t.boxShadow !== 'none' && t.position === 'relative', head: h && h.boxShadow !== 'none', pane: cs('.sbchk').boxShadow }; });
@@ -1178,6 +1179,10 @@ test('0.38.0rc25 The GUI looked over on a phone: buttons at the right, tabs on o
   await until(() => el(page, (b) => { const t = b._$.drawer.querySelector('.tune'); return (t && t.scrollHeight > t.clientHeight + 40) || null; }), 8000);
   const find = await el(page, (b) => Math.round(b._$.drawer.querySelector('.tfind').getBoundingClientRect().height));
   check('0.38.0rc25 phone: the search box in a function\'s Edit isn\'t squeezed by what is under it', find >= 38, find);
+  await el(page, (b) => b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')));
+  await fbq(page, '.drawer .tune .tjump').waitFor({ timeout: 8000 }).catch(() => null);
+  const jump = await until(() => el(page, (b) => { const t = b._$.drawer.querySelector('.tune'), j = t && t.querySelector('.tjump'); return j && t.scrollHeight > t.clientHeight + 40 ? Math.round(j.getBoundingClientRect().height) : null; }), 8000);
+  check('0.39.0b10 phone: ... nor the ways to its parts, in the Edit of an automation', jump >= 38, jump);
   check('0.38.0rc25 looked over on a phone: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -1293,6 +1298,32 @@ test('0.38.0rc25 Another language picked while the board is reading: it starts a
   }
   check('0.38.0rc25 another language: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
+});
+
+// 0.39.0b10 a message stood in the middle at the bottom: over Edit's Save, the sandbox's step buttons, a panel's last row
+test('0.39.0 A message stands clear of what is at the bottom, and of a panel, on a wide screen and on a phone', async ({ browser }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const over = (what) => el(page, (b, sels) => { const t = b._$.toast, r = t.getBoundingClientRect(), hit = (x) => { const q = x.getBoundingClientRect(); return q.width > 1 && q.height > 1 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }; return { shown: !t.hidden && r.height > 10, on: sels.filter((s) => [...b.shadowRoot.querySelectorAll(s)].some(hit)), in: r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, w: Math.round(r.width) }; }, what);
+  const say = async () => { await el(page, (b) => b._toast('Something was saved', [{ text: 'Undo', fn: () => {} }])); await page.waitForTimeout(400); };
+  const BOTTOM = ['.drawer .tfoot', '.zoom', '.tools', '.drawer .sbstep', '.litbar'];
+  await el(page, (b) => { b._select('automation.garage_left_open'); b._inspShow(); });
+  await until(() => el(page, (b) => b._inspBox() || null), 5000);
+  await say();
+  const a = await over(BOTTOM.concat('.drawer'));
+  check('0.39.0b10 beside a panel: in the part of the board it leaves, over nothing that can be pressed', a.shown && a.in && a.on.length === 0, a);
+  await el(page, (b) => { b._select(null); b._closeDrawer(); return b._openFnTune(); });
+  await fbq(page, '.drawer .tfoot').waitFor();
+  await say();
+  const c = await over(BOTTOM);
+  check('0.39.0b10 over Edit: clear of its foot, where Save is', c.shown && c.in && c.on.length === 0, c);
+  await page.setViewportSize({ width: 412, height: 880 });
+  await until(() => el(page, (b) => b._compact || null), 5000);
+  await say();
+  const d = await over(BOTTOM);
+  check('0.39.0b10 ... on a phone too, and over the bar at the bottom', d.shown && d.in && d.on.length === 0, d);
+  check('0.39.0b10 a message’s place: no errors', page.logs.length === 0, page.logs);
+  await page.context().close();
 });
 
 test.afterAll(() => done());

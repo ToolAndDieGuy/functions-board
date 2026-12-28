@@ -1,4 +1,4 @@
-style {190033 chars, #3df1332d}
+style {197173 chars, #ffc5bf6}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -352,18 +352,27 @@ Related, not in this function. Select it to add it."
         div.outline data-act="ol-bg" hidden
         div.empty hidden
           div.welcome
-            ha-icon icon="mdi:sitemap-outline"
             h2 | Welcome to Functions
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
-            ol
-              li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Sort into functions
-              li | Or start a and build it with Home Assistant's own editors.
-                b | new function
-              li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
+            div.wex aria-label="An example: the motion sensor in the hall starts an automation, which turns on the light there" role="img"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:motion-sensor"
+                b | Hall motion
+                small | starts it
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:robot-outline"
+                b | Hall light on motion
+                small | decides
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:lightbulb-on-outline"
+                b | Hall light
+                small | is turned on
             div.wbtns
               button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
+            p.muted | Sort into functions finds the ones already in your setup, and shows them before anything is written.
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
@@ -381,6 +390,8 @@ Related, not in this function. Select it to add it."
           button data-act="zoomout" title="Zoom out" | −
           button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
+          button data-act="fit-sel" hidden title="Fit the box picked and what it is joined to"
+            ha-icon icon="mdi:image-filter-center-focus"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
           button.lgt data-act="legend" | Hide key
@@ -452,7 +463,7 @@ Related, not in this function. Select it to add it."
       button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" hidden title="Make the panel the whole screen" type="button"
         i
       div.page hidden
-      div.toast aria-live="polite" hidden role="status"
+      div.toast aria-live="polite" hidden role="status" style="left: #; max-width: #; bottom: #;"
         span | Imported 3 functions
         button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

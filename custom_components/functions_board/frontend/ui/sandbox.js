@@ -74,6 +74,7 @@ export const sandboxPart = joinPart('sandbox', {
           'sbx-ex-more': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-shake': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-keep': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-keep-go': () => this._sbxExKeepGo(),
           'sbx-ex-rule': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-meant': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-back': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
@@ -99,7 +100,9 @@ export const sandboxPart = joinPart('sandbox', {
           'sbx-runbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-firebox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
         },
-        change: (t) => this._sbxChange(t),
+        change: (t) => { if (t.name === 'exkeep') { this._sbxExKeepPick(t); return true; } return this._sbxChange(t); },
+        // (0.39.0b10) Explore, to come back to: what it found is there again (_sbxExBack)
+        places: { explore: { mode: 'sandbox', open: () => this._sbxExOpen() } },
         input: (t) => { if (t.classList && t.classList.contains('sbentf')) { this._sbxFind(t.value); return true; } return false; },
         leave: { sandbox: () => { this._sbxEnd(); this._testCondsSoon(0); } },
       };
@@ -125,12 +128,13 @@ export const sandboxPart = joinPart('sandbox', {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
       this._capture = null;
-      // tune: opened from a Tune panel's Try in sandbox; its ← goes back to the changes (0.24.0)
+      // tune: on what is changed in Edit, which keeps it (0.24.0). from: the place it was opened from, for its ←
+      this._goFrom(opt.from, 'sandbox');
       const dw = this._dw.open('sandbox', opt.tune ? { tune: opt.tune } : opt.studio ? { studio: true } : {});
       this._clearLit(true);
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead">${opt.tune ? btn({ kind: 'icon', act: 'tune-back', icon: 'mdi:arrow-left', label: T('tune_back') }) : opt.studio ? btn({ kind: 'icon', act: 'tw-back', icon: 'mdi:arrow-left', label: T('tw_back_studio') }) : ''}<span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="sbcmp" hidden></div><div class="dbg sbx"><div class="sbviews" role="tablist" aria-label="${T('sbx_views')}"><button role="tab" data-act="sbx-view" data-v="do" aria-selected="true">${T('sbx_view_do')}</button><button role="tab" data-act="sbx-view" data-v="see" aria-selected="false">${T('sbx_view_see')}</button></div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="sbcmp" hidden></div><div class="dbg sbx"><div class="sbviews" role="tablist" aria-label="${T('sbx_views')}"><button role="tab" data-act="sbx-view" data-v="do" aria-selected="true">${T('sbx_view_do')}</button><button role="tab" data-act="sbx-view" data-v="see" aria-selected="false">${T('sbx_view_see')}</button></div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
       this._$.board.classList.add('sbx');
       this._$.sbxpill.hidden = false;
       this._fitLitbar();
@@ -211,6 +215,7 @@ export const sandboxPart = joinPart('sandbox', {
       g.eng = new Sandbox(g.opts);
       g.tab = (dw && dw.tab0) || 'tl';
       if (dw && dw.tab0) { g.view = 'see'; delete dw.tab0; }
+      if (check) { g.split = true; g.view = 'see'; }
       this._sbx = g;
       await g.eng.start();
     },

@@ -16,12 +16,12 @@ CSS variables on `:host` in `lib/styles.js`. Styles use these, not numbers of th
 
 | Token | Values |
 |---|---|
-| Type | `--fb-t-xs` 11 px (tags, badges, the phone toolbar's words) · `--fb-t-sm` 12 px (secondary text, hints) · `--fb-t-md` 13 px (body, controls) · `--fb-t-lg` 15 px (section titles) · `--fb-t-xl` 18 px (dialog titles) · `--fb-t-2xl` 24 px (a page's title and a count on Home). Code uses the same sizes in the theme's code font. |
+| Type | `--fb-t-xs` 11 px (tags, badges, the phone toolbar's words) · `--fb-t-sm` 12 px (secondary text, hints) · `--fb-t-md` 13 px (body, controls) · `--fb-t-lg` 15 px (section titles) · `--fb-t-xl` 18 px (dialog titles) · `--fb-t-2xl` 24 px (a page's title and a count on Home). Code uses the same sizes in the theme's code font. A cause, a limit, a time or what follows from something is body text (13 px or more); 11 and 12 px are for tags and details. Times under each other are in figures of one width (0.39.0b10). |
 | Weight | 400; `--fb-w-strong` (500) for labels and buttons; `--fb-w-bold` (600, Home Assistant's bold where its theme has one) for the name of a thing and the title of a section (0.39.0b6: with one weight for everything, a heading read like a row). No 700. |
 | Line height | `--fb-lh` 1.45 for text; 1.2 for one-line controls |
-| Space | `--fb-s1` 4 · `--fb-s2` 8 · `--fb-s3` 12 · `--fb-s4` 16 · `--fb-s5` 24 px: Home Assistant's own `--ha-space-*` where its theme has them |
+| Space | `--fb-s1` 4 · `--fb-s2` 8 · `--fb-s3` 12 · `--fb-s4` 16 · `--fb-s5` 24 px: Home Assistant's own `--ha-space-*` where its theme has them. **Four uses** (0.39.0b10), so space says what belongs together: 4 inside one thing (an icon and its word), 8 between things of one group (a row's buttons, a title and its line), 16 between groups, 24 between the parts of a page. |
 | Corners | `--fb-r0` 4 px (small marks) · `--fb-r1` 8 px (fields) · `--fb-r2` 12 px (cards, rows) · `--fb-r3` 24 px (dialogs, as Home Assistant's) · `--fb-r-pill` (buttons, segmented controls, tags): Home Assistant's `--ha-border-radius-*` where its theme has them |
-| Control height | `--fb-h-dense` 32 px (in drawers and toolbars) · `--fb-h-form` 40 px (in dialogs and forms), as Home Assistant's buttons |
+| Control height | `--fb-h-dense` 32 px (in drawers and toolbars) · `--fb-h-form` 40 px (in dialogs and forms), as Home Assistant's buttons · `--fb-h-touch` 44 px (what a thumb presses in a phone's lists: a card's line, its ⋮) |
 | Shadow | `--fb-e1` (menus, toasts) · `--fb-e2` (dialogs, drawers) |
 | Surface (0.39.0b6) | `--fb-paper` (a page, the list, the canvas) · `--fb-rail` (what stands beside it: the column, a panel's head, a card's foot) · `--fb-line` (a line between them) · `--fb-tint` (what is chosen or pointed at) · `--fb-chip` (the square an icon sits in, a wash of the icon's own color). All mixed from the theme's own colors, never a palette of the board's. |
 | Marker (0.39.0b6) | A section's heading has a bar of its kind's color at its start, the same in the list and in Edit: what starts it (primary), what decides (amber), what it does (blue), what stands between or apart (secondary text). The color is never the only sign: the heading says it. |
@@ -33,7 +33,7 @@ hold, not style.
 ## Components
 
 One of each, used everywhere. They're made by `lib/kit.js` (`btn`, `dialog`, `dialogFoot`, `seg`, `tabs`, `field`,
-`row`, `tag`, `section`, `toggle`) and styled in the "components" block of `lib/styles.js`; a new view uses them rather than
+`row`, `tag`, `section`, `toggle`, and since 0.39.0b10 `result`, `evid`, `acts` and `sign`) and styled in the "components" block of `lib/styles.js`; a new view uses them rather than
 markup of its own.
 
 1. **Dialog.** Header: an optional icon, the title (`--fb-t-xl`, 500), one lead line (`--fb-t-sm`, secondary color)
@@ -82,6 +82,17 @@ markup of its own.
     `aria-checked`, always named (spoken and as its tooltip), filled with the primary color when on. In a menu, an
     on/off item is a `menuitemcheckbox` with a check (Layout → Show).
 
+14. **Result** (0.39.0b10): what came of something, wherever it is said (Home health, Problems, Checks, Compare, Explore). A line of
+    a flat list, never a box of its own: a line between two, and a tint on one that failed. In this order: its **sign**, what it
+    is, what is said of it, what that rests on, its buttons. One that failed is open; one that passed is a line until it is
+    pressed. One that only leads somewhere is pressed as a whole, with a › at its end.
+    - **Sign**: a shape for each outcome, so it is told without its color, and never the only sign (the words say it): wrong,
+      failed, can't tell, worth a look, passed, wrong before this too, didn't come up, not run.
+    - **Evidence** (`evid`): one line, secondary text, of what the answer rests on: where it was read, how far back, what was not
+      looked at. Amber only where that weakens it.
+    - **Its buttons** (`acts`): the next step first, the one filled or outlined, the rest text. What **sets it aside** (Dismiss,
+      That's intended) stands apart at the other end, never beside what looks into it.
+
 ## Where things live (0.24.0)
 
 The board has grown capable; the hard part now is keeping it calm. Every action has one obvious home, chosen by what it
@@ -99,9 +110,11 @@ acts on and how often it's used.
   (`_impactHtml`). It names what will be affected and never says something is safe.
 - **Compare** (after 0.38.2): a view of Edit, not a tool beside it. Its button is beside Save, there only once something is
   changed, and Save never moves out of reach for it. The answer comes first and says what, when and in which check; words
-  before the bars, which only show what the words say. The values changed are on it with their own controls, and an answer
+  before the bars, which only show what the words say. (0.39.0b10) Then the moments, each with a way to see it: the first
+  difference, and where a rule is broken from. On a phone it has the whole height by itself. The values changed are on it with their own controls, and an answer
   that isn't for what they are now is taken away at once, never left standing. Its colors are the outcomes': red newly broken,
-  amber can't tell, green passes or fixed, gray already broken (not this change's doing).
+  amber can't tell, green passes or fixed, gray already broken (not this change's doing). What is saved from it (the function's rules) is said
+  in it, with what isn't saved yet, and not in a message over it.
 - **Why?** (0.26.0) is the first item of a box's More (understand): "Why is it {state}?", or "What started it?" on an
   automation or script. It's a drawer (mode `cause`), as Where used is: a question about one box, answered beside it.
 - **The function** (the toolbar): Add, Undo and Redo, Layout (what goes where, and **Show**: what the board shows),
@@ -109,7 +122,7 @@ acts on and how often it's used.
   function's pinned values), Pause. The toolbar keeps its words.
 - **One box** (the panel, when it's selected; 0.37.0): nothing floats over the board. Selecting a box opens the panel
   beside the board on it (a sheet on a phone). At its top, the box's actions: **Edit** (Home Assistant's own editor or
-  settings) first, then at most two more (**Turn off**, **Test**), then **⋯ More**. More holds the rest in groups
+  settings) first, then at most two more (**Test**, and **Turn off** apart at the end, as it changes the home now), then **⋯ More**. More holds the rest in groups
   (understand it, try it, change it, its place on the board, delete it) and only what applies to that box; a template
   action only where there's a template. Under the actions, the box's tabs, only those that fit it: **Overview**,
   **Edit**, **History**, **Uses**. A new box action goes in More; a new view of a box is a tab.
@@ -163,6 +176,8 @@ acts on and how often it's used.
 - **Sentence case everywhere**, section titles and tags included.
 - **Buttons start with a verb**, 1–3 words: "Replace in 6 places", "Save helper", "Try in sandbox". An ellipsis
   only when the button opens something that asks more ("Replace…").
+  One with a name in it ("Save rules for Garage") takes `cls: 'named'`: it stays one line, a long name is cut, and the
+  whole of it is its tooltip.
 - **Every dialog's lead line says what it changes in the home**, or that it changes nothing.
 
 ## Accessibility
@@ -211,3 +226,23 @@ A walk through ten tasks as someone who has never seen the board, at a phone's w
 - **On a phone, the content before the head**: one line of words, one row of tools. A picture whose names can't be read there
   opens as its list.
 - **Every row that says something is worth a look can be finished with**: by fixing it, or by Dismiss.
+
+## Rules from the review of the screens (0.39.0b10)
+
+An outside designer's review of every screen, at both widths. What was taken from it, as rules:
+
+- **A color says one thing.** Red: known to be wrong. Amber: worth a look, or can't be told. Green: run, and passed. A count of none,
+  something half done and something that is just running are neutral, and in words: no red dot for a list that follows live, no
+  green edge for a function that is on. A function's own color and the wires' key are drawing, not status.
+- **One strong surface a screen.** What the screen answers stands out (one tint, one filled button); everything else is lines and
+  alignment on the same paper. No box in a box.
+- **The answer, then what it rests on, then the rest.** A list to choose from comes after the answer it was chosen for.
+- **Say what is next to the button.** What a press writes, and to how many, is beside the button that does it.
+- **What changes the home now stands apart** from what only opens or looks at something.
+- **A line that names a thing leads to that thing**, open and in sight, with the focus on it; the way back says where it goes, and
+  goes to what was pressed (`ui/go.js`; `docs/dev/structure.md`). The browser's own Back does the same.
+- **Every part of a screen that can be empty has its one line**: what would be there, and the way to it. An empty chart or three dashes
+  look like something still coming.
+- **A message never covers what can be pressed**: it stands in the part of the board a panel leaves, over whatever is at the bottom.
+- **Where a line hasn't room for all of it, what matters stays whole and the lesser gives way**: what is wrong with a function before
+  when it ran. Look at it at 360 px too, with larger text (`--fb-t-*` a third up) and long names.

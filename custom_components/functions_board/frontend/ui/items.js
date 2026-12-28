@@ -111,20 +111,21 @@ export const itemsPart = {
       return false;
     },
     // ha: Home Assistant's own editor, also for an item a recipe made (which otherwise opens in its recipe)
-    _openItem(n, ha) {
+    // from: the place it was opened from, for the panel's ← (ui/go.js)
+    _openItem(n, ha, from) {
       if (n.kind === 'nodered') { this._openNodeRed(n.nr.sub, T('node_red_2', { tabLabel: n.nr.tabLabel })); return; }
       if (!ha && this._bldHas(n.key)) { this._bldEdit(n); return; }
       if (n.domain === 'automation' || n.domain === 'script') {
         const id = this._itemId(n);
-        if (id) { this._openDrawer(`/config/${n.domain}/edit/${encodeURIComponent(id)}`, n.name); return; }
+        if (id) { this._openDrawer(`/config/${n.domain}/edit/${encodeURIComponent(id)}`, n.name, { from }); return; }
         this._moreInfo(n.key); return;
       }
       if (n.domain === 'device') { this._openDrawer(`/config/devices/device/${n.key.slice(7)}`, n.name); return; }
       if (!n.key.includes(':')) this._moreInfo(n.key);
     },
-    _openTraces(n) {
+    _openTraces(n, from) {
       const id = this._itemId(n);
-      if (id) this._openDrawer(`/config/${n.domain}/trace/${encodeURIComponent(id)}`, T('traces', { name: n.name }));
+      if (id) this._openDrawer(`/config/${n.domain}/trace/${encodeURIComponent(id)}`, T('traces', { name: n.name }), { from });
     },
     _moreInfo(entityId, view) {
       this.dispatchEvent(new CustomEvent('hass-more-info', { detail: view ? { entityId, view } : { entityId }, bubbles: true, composed: true }));

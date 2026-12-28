@@ -7,7 +7,7 @@ and Undo puts it all back. [All the documentation](README.md).
 - [Opening it](#opening-it)
 - [1. What's being replaced](#1-whats-being-replaced)
 - [2. Replace with](#2-replace-with)
-- [3. Where](#3-where)
+- [3. Where to replace it](#3-where-to-replace-it)
 - [4. What changes](#4-what-changes)
 - [Replacing](#replacing)
 - [What it can't change](#what-it-cant-change)
@@ -47,7 +47,7 @@ for one. If the old device has no entities left, its device triggers, conditions
 If the old and new are different kinds (a `switch` replaced by a `light`), it warns that actions on the old kind may
 need adjusting.
 
-## 3. Where
+## 3. Where to replace it
 
 **In {function}** (only that function's automations, scripts, scenes and helpers) or **Whole home**.
 

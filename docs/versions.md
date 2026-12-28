@@ -66,18 +66,19 @@ contents and all.
 ## The active version, and changes since
 
 The **active** version is the one the function is right now: its automations, scripts, helpers and layout all the same.
-It's pinned at the top of the drawer, marked **active**, with **Save as a new version**. If only which automations are on
+It's pinned at the top of the drawer, marked **Running now**, with **Save as a new version**. If only which automations are on
 differs from it, the row says so, with **As this version has them** to switch them back, and **Save over…** to keep how they
 are now.
 
 Every other row says how it differs from now ("2 pieces differ from now", or "The same as now"), worked out for the
-newest twelve. Each row has **Make active**, **Show on the board**, **Compare** and **Try in sandbox**; **⋮** holds
-Rename or describe, Download for debugging and Delete.
+newest twelve. Each row has **Make active…** first, which opens a review of what it would change before anything is done. Apart
+from it are the three ways to look at a version, which change nothing: **Compare**, **Show on the board** and **Try in sandbox**. The
+**⋮** beside its name holds Rename or describe, Download for debugging and Delete.
 
-Once you change something (boxes moved included), the top row says **Changed since it was saved** instead, and how. (What you
-changed is saved in Home Assistant, as always: it is only no longer what a version has.)
+Once you change something (boxes moved included), no version is what is running: the top row is **Running now** by itself, with
+how it differs. (What you changed is saved in Home Assistant, as always: it is only no longer what a version has.)
 
-- "Changed since *Winter timings* was made active or saved",
+- "2 pieces differ from *Winter timings*", the version it came from,
 - "The same as *Winter timings* but for the layout",
 - or "Not the same as any version".
 
@@ -198,8 +199,8 @@ Before anything is written:
 
   Other things added since (a sensor, a light, a device) are just taken out of the function. What's shared with
   another function or used elsewhere is only ever taken out of this function, never parked, turned off or deleted.
-  Under the list, once there is a version, the Versions drawer has the function's own setting for this, **When Home Assistant makes a version
-  active**: what is done when nobody is there to choose, and what the dialog picks first.
+  Under the list, once there is a version, the Versions drawer has the function's own setting for this, under **What Home Assistant does
+  with nobody there**: what is done when an automation makes a version active, and what the dialog picks first.
 - **Devices that were replaced**: if a device the version's steps used is gone, pick the one that replaced it (Home
   Assistant's device picker) and its steps are pointed at the new device. Left empty, they keep the old device. Once
   picked, the replacement is remembered for the function and used every time after, from the board or Home Assistant.

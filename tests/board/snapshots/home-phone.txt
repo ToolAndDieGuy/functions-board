@@ -1,4 +1,4 @@
-style {190033 chars, #3df1332d}
+style {197173 chars, #ffc5bf6}
 div.board.compact.m-panel.nolist.onpage.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -498,18 +498,27 @@ Related, not in this function. Select it to add it."
                     span.olwire | Checks Garage open timer. Changes Garage open timer.
         div.empty hidden
           div.welcome
-            ha-icon icon="mdi:sitemap-outline"
             h2 | Welcome to Functions
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
-            ol
-              li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Sort into functions
-              li | Or start a and build it with Home Assistant's own editors.
-                b | new function
-              li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
+            div.wex aria-label="An example: the motion sensor in the hall starts an automation, which turns on the light there" role="img"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:motion-sensor"
+                b | Hall motion
+                small | starts it
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:robot-outline"
+                b | Hall light on motion
+                small | decides
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:lightbulb-on-outline"
+                b | Hall light
+                small | is turned on
             div.wbtns
               button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
+            p.muted | Sort into functions finds the ones already in your setup, and shows them before anything is written.
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
@@ -527,6 +536,8 @@ Related, not in this function. Select it to add it."
           button data-act="zoomout" title="Zoom out" | −
           button data-act="fit" title="Zoom out to show everything"
             ha-icon icon="mdi:fit-to-screen-outline"
+          button data-act="fit-sel" hidden title="Fit the box picked and what it is joined to"
+            ha-icon icon="mdi:image-filter-center-focus"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
           button.lgt data-act="legend" | Key
@@ -546,20 +557,16 @@ Related, not in this function. Select it to add it."
           header.hmhd
             div
               h2.hmt | Your functions
-              details.fblead
-                summary
-                  p.pglead | Every function in this home, and what's worth a look across all of it.
-                  ha-icon aria-hidden="true" icon="mdi:chevron-down"
             a.dhelp.fbb.fbb-icon aria-label="Help: this page (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/home.md" title="Help: this page (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
           div.hmets aria-label="Show only" role="group"
-            button.hmet aria-pressed="true" data-act="home-flt" data-v="all"
+            button.has.hmet aria-pressed="true" data-act="home-flt" data-v="all"
               ha-icon aria-hidden="true" icon="mdi:view-grid-outline"
               span | All
               strong | 3
             button.hmet aria-pressed="false" data-act="home-flt" data-v="review" title="Functions with a problem, an automation whose last run failed, a saved check that fails or can't say, or something worth a look"
               ha-icon aria-hidden="true" icon="mdi:alert-circle-outline"
-              span | With problems
+              span | Need a look
               strong | 0
             button.hmet aria-pressed="false" data-act="home-flt" data-v="paused"
               ha-icon aria-hidden="true" icon="mdi:pause-circle-outline"
@@ -567,13 +574,11 @@ Related, not in this function. Select it to add it."
               strong | 0
           section.hlook aria-labelledby="fbhomelook"
             div.hlt
-              h2 | Worth a look
-              span.muted | Home health found nothing worth a look.
-              span.hlnote.muted | As of <dur>.
-            div.hla
-              button.fbb.fbb-primary data-act="hh-open" type="button"
-                ha-icon icon="mdi:heart-pulse"
-                span | Open Home health
+              h2 | Across the home
+              p.hlw role="status" | Nothing foundread <dur>, without the templates
+                span aria-hidden="true" | ·
+            button.hlgo aria-label="Open Home health" data-act="hh-open"
+              ha-icon aria-hidden="true" icon="mdi:chevron-right"
           section.hsec aria-labelledby="fbhomefns"
             div.hsh
               h2 | Functions
@@ -598,6 +603,8 @@ Related, not in this function. Select it to add it."
                   span.hcf
                     span | No runs yet
                     span
+                button.fbb.fbb-icon.hmore aria-haspopup="menu" aria-label="More for Furnace filter" data-act="home-more" data-label="furnace_filter" title="More for Furnace filter" type="button"
+                  ha-icon icon="mdi:dots-vertical"
               div.hcardw data-key="w|garage"
                 button.hcard data-fn="garage"
                   span.hch
@@ -607,6 +614,8 @@ Related, not in this function. Select it to add it."
                   span.hcf
                     span | No runs yet
                     span
+                button.fbb.fbb-icon.hmore aria-haspopup="menu" aria-label="More for Garage" data-act="home-more" data-label="garage" title="More for Garage" type="button"
+                  ha-icon icon="mdi:dots-vertical"
               div.hcardw data-key="w|morning"
                 button.hcard data-fn="morning"
                   span.hch
@@ -616,6 +625,8 @@ Related, not in this function. Select it to add it."
                   span.hcf
                     span | No runs yet
                     span
+                button.fbb.fbb-icon.hmore aria-haspopup="menu" aria-label="More for Morning" data-act="home-more" data-label="morning" title="More for Morning" type="button"
+                  ha-icon icon="mdi:dots-vertical"
           section.hloose.hsec aria-labelledby="fbhomeloose"
             div.hsh
               h2 | Not in any function yet
@@ -626,7 +637,7 @@ Related, not in this function. Select it to add it."
               button.fbb.fbb-secondary data-act="home-sort" title="Groups the import finds in your automations and scripts, to make functions of many at once" type="button"
                 ha-icon icon="mdi:import"
                 span | Sort them into functions
-      div.toast aria-live="polite" hidden role="status"
+      div.toast aria-live="polite" hidden role="status" style="left: #; max-width: #; bottom: #;"
         span | Imported 3 functions
         button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

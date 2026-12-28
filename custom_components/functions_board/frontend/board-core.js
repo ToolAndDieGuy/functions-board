@@ -110,11 +110,16 @@ export class FunctionsBoard extends HTMLElement {
     //   actions  what its buttons do: a data-act name to its handler (see _actionTables)
     //   change, input  (t) => a field changed, or was typed into: true when it was this part's
     //   leave    { mode: (state, next) => … } what ends when the drawer leaves a mode
-    //   pages    { name: { draw, title, left, drawer } } its pages (left: what stops when it's left; drawer: it uses the drawer)
+    //   pages    { name: { draw, title, left, drawer, find } } its pages (left: what stops when it's left; drawer: it uses the drawer;
+    //            find(item): the row of it that is meant, for whoever goes there; left out, the row with that data-key)
+    //   places   { name: { mode, open, find } } its panels, for whoever goes to one (ui/go.js): the drawer's mode, open(place), and
+    //            find(item): what in it is meant, an element, or null
     // Core asks these and never names a part for them, so a new part is its own file, its line where the parts are
     // mixed in (functions-board.js) and its entry in the map (lib/registry.js).
     _plugs() { return this._plugList || (this._plugList = (this.constructor.plugs || []).map(([part, make]) => Object.assign({ part }, make.call(this)))); }
     _pageOf(name) { const g = this._plugs().find((x) => x.pages && x.pages[name]); return g ? g.pages[name] : null; }
+    // a panel somebody can go to, by its name (ui/go.js)
+    _placeOf(name) { const g = this._plugs().find((x) => x.places && x.places[name]); return g ? g.places[name] : null; }
     // what draws a page into the page host, by its name; none: the board has no such page (yet)
     _pageDraw(name) { const pg = this._pageOf(name); return pg ? pg.draw : null; }
     _pageTitle(name) { const pg = this._pageOf(name); return pg ? pg.title() : null; }
@@ -386,8 +391,20 @@ export class FunctionsBoard extends HTMLElement {
       this._toastKeep = keep || null;
       t.innerHTML = `<span>${esc(msg)}</span>` + this._toastActs.map((a, i) => `<button data-act="toast-act" data-i="${i}">${esc(a.text)}</button>`).join('');
       t.hidden = false;
+      this._toastPlace();
       if (keep) this._clock.cancel('toast');
       else this._clock.after('toast', this._toastActs.length ? 9000 : 4500, () => { t.hidden = true; this._toastActs = []; this._staleShow(); });
+    }
+    // (0.39.0b10) one place for what is said: over what a panel leaves of the board (over the panel where that is all there is), above
+    // whatever is at the bottom there: a panel's foot, the bar of a run's steps, the zoom's buttons. It lay over the foot and the bar
+    _toastPlace() {
+      const t = this._$ && this._$.toast, d = this._$ && this._$.drawer;
+      if (!t || t.hidden) return;
+      const R = this._$.stage.getBoundingClientRect(), open = !d.hidden && !!this._dw.state, side = open && !this._compact && d.offsetWidth < R.width - 320 ? d.offsetWidth : 0, room = R.width - side;
+      t.style.left = room / 2 + 'px'; t.style.maxWidth = Math.min(560, room - 24) + 'px';
+      const T0 = t.getBoundingClientRect(), under = (open && !side ? [d.querySelector('.dft')] : this._page ? [this._$.page.querySelector('.dft')] : [this._$.litbar, this._$.vp.querySelector('.zoom'), this._$.legend.querySelector('.lg') ? null : this._$.legend])
+        .map((e) => (e && !e.hidden ? e.getBoundingClientRect() : null)).filter((r) => r && r.width && r.height && r.left < T0.right && r.right > T0.left);
+      t.style.bottom = Math.round(R.bottom - Math.min(R.bottom, ...under.map((r) => r.top)) + 12) + 'px';
     }
     // (0.36.9, S1) a page older than the integration (left open across an update and restart): said until it's
     // reloaded, and back after any other message. Before, only the console said so, and only for an old dashboard card
@@ -470,7 +487,7 @@ export class FunctionsBoard extends HTMLElement {
       <div class="framebar" role="toolbar" aria-label="${T('frame_actions')}" hidden></div>
       <div class="lh" hidden title="${T('drag_onto_another_box_to')}"></div>
       <div class="edgebar" hidden></div>
-      <div class="zoom"><button data-act="zoomout" title="${T('zoom_out')}">&minus;</button><button data-act="fit" title="${T('fit_everything')}"><ha-icon icon="mdi:fit-to-screen-outline"></ha-icon></button><button data-act="zoomin" title="${T('zoom_in')}">+</button></div>
+      <div class="zoom"><button data-act="zoomout" title="${T('zoom_out')}">&minus;</button><button data-act="fit" title="${T('fit_everything')}"><ha-icon icon="mdi:fit-to-screen-outline"></ha-icon></button><button data-act="fit-sel" title="${T('fit_sel')}" hidden><ha-icon icon="mdi:image-filter-center-focus"></ha-icon></button><button data-act="zoomin" title="${T('zoom_in')}">+</button></div>
       <div class="legend"></div>
       <div class="loading" hidden>${T('reading_configs')}</div>
       <div class="vtabs" hidden></div>
@@ -809,8 +826,6 @@ export class FunctionsBoard extends HTMLElement {
       this._place();
       this._render();
       if (!keep && !this._viewFor(label)) this._fit();
-      if (this._pendingSelect && model.nodes.has(this._pendingSelect)) { this._select(this._pendingSelect); this._centerOn(this._pendingSelect); }
-      this._pendingSelect = null;
       this._loadRuns();
       this._afterOpen(label);
       this._renderVtabs();
@@ -912,6 +927,7 @@ export class FunctionsBoard extends HTMLElement {
           'zoomin': () => { this._zoomCenter(1.2); },
           'zoomout': () => { this._zoomCenter(1 / 1.2); },
           'fit': () => { this._fitPress(); },
+          'fit-sel': () => { this._fitSel(); },
           'legend': () => {
             if (this._compact) this._legendOpen = !this._legendOpen;
             else { this._data.ui.legend = !this._data.ui.legend; this._save(); }
@@ -951,7 +967,6 @@ export class FunctionsBoard extends HTMLElement {
               window.open(this._dw.state.url, '_blank', 'noopener');
             }
           },
-          'back': () => { this._openDebug({ keep: true }); },
         },
         // dialogs, the toast, undo
         dialogs: {
@@ -1076,10 +1091,11 @@ export class FunctionsBoard extends HTMLElement {
       const ed = this._watchEditor(url, title, inApp);
       if (inApp) { this._goTo(url, opt.capture); return; }
       if (!opt.capture) this._capture = null;
-      this._dw.open('frame', { url, title, edKey: ed ? ed.key : null, back: !!opt.back });
+      this._goFrom(opt.from, 'frame');
+      this._dw.open('frame', { url, title, edKey: ed ? ed.key : null });
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead">${opt.back ? `${btn({ kind: 'icon', act: 'back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}` : ''}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${helpBtn('building#editing-in-home-assistants-editor', T('help_editor'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${helpBtn('building#editing-in-home-assistants-editor', T('help_editor'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
       this._fitLitbar();
     }
     _closeDrawer() {
@@ -1162,7 +1178,7 @@ export class FunctionsBoard extends HTMLElement {
     _lensOf() {
       const st = this._dw.state, m = st && st.mode;
       // (History narrowed to one box is that box's History tab, not the lens)
-      return m === 'sandbox' ? 'sandbox' : m === 'versions' ? 'versions' : (m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';
+      return m === 'sandbox' ? 'sandbox' : m === 'versions' ? 'versions' : (m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && ['history', 'why'].includes(this._goSince())) ? 'history' : 'now';
     }
     // a lens pressed: the one showing pressed again, or Now, is back to the board as it is
     _lensGo(v) {
@@ -1203,6 +1219,7 @@ export class FunctionsBoard extends HTMLElement {
       if (vt) { vt.style.right = r; vt.classList.toggle('covered', covered); }
       if (this._selFrame) this._positionFrame();
       this._olFit();
+      this._toastPlace();
     }
     // bring boxes into the visible part of the board, zooming out only when they don't fit
     _frameKeys(keys, extra) {
@@ -1251,7 +1268,7 @@ export class FunctionsBoard extends HTMLElement {
       box.className = 'clash';
       const onBoard = this._data.functions.includes(l.label_id);
       box.innerHTML = onBoard
-        ? `<b>${esc(l.name)}</b> ${T('is_already_a_function_on')}<div class="cbtns">${btn({ act: 'fn-goto', data: { label: l.label_id }, text: T('open_it') })}</div>`
+        ? `<b>${esc(l.name)}</b> ${T('is_already_a_function_on')}<div class="cbtns">${btn({ act: 'go', data: { label: l.label_id }, text: T('open_it') })}</div>`
         : `${T('a_home_assistant_label_called')} <b>${esc(l.name)}</b> ${T('already_exists_so_this_name')}<div class="cbtns">${btn({ act: 'fn-restore', data: { label: l.label_id }, text: T('put_it_back_on_the') })}${btn({ kind: 'text', act: 'fn-rename', text: T('choose_another_name') })}</div>`;
       // at the end of the dialog's body (0.21.0: the shared dialog has no .btns to go before)
       const body = m.querySelector('.dbd'), btns = m.querySelector('.btns');
@@ -1288,12 +1305,16 @@ export class FunctionsBoard extends HTMLElement {
     }
     // (r: how it went, for a rule: when it was broken, and for how long)
     _expText(x, got, r) {
-      const nm = esc(this._checkName(x.id)), g = got == null ? '' : ' ' + T('chk_got', { got: esc(got) });
       if (isRule(x)) return this._ruleText(x) + (r && r.at != null ? ` (${esc(this._ruleBroke(x, r))})` : '');
-      if (x.k === 'state' || x.k === 'attr') return T('chk_x_state', { name: x.k === 'attr' ? esc(this._subjName(x.id, x.attr)) : nm, state: esc(x.state) }) + g;
-      if (x.k === 'ran') return T('chk_x_ran', { name: nm }) + g;
-      if (x.k === 'stopped') return T('chk_x_stopped', { name: nm }) + g;
-      return T('chk_x_notran', { name: nm }) + g;
+      const state = x.k === 'state' || x.k === 'attr', name = `<b>${esc(state ? this._subjName(x.id, x.k === 'attr' ? x.attr : null) : this._checkName(x.id))}</b>`, say = (s) => esc(String(this._subjVal(x.id, x.k === 'attr' ? x.attr : null, s)).toLowerCase());
+      if (got == null) return state ? T('chk_x_state', { name, state: say(x.state) }) : x.k === 'ran' ? T('chk_x_ran', { name }) : x.k === 'stopped' ? T('chk_x_stopped', { name }) : T('chk_x_notran', { name });
+      // (0.39.0b10: "Garage open timer should end idle; it ended active", where it read "ends idle (got active)")
+      return `${state ? T('chk_w_state', { name, state: say(x.state) }) : x.k === 'ran' ? T('chk_w_ran', { name }) : x.k === 'stopped' ? T('chk_w_stopped', { name }) : T('chk_w_notran', { name })}; ${state ? (x.k === 'attr' && got === 'none' ? T('chk_g_noattr') : T('chk_g_state', { state: say(got) })) : this._ranGot(got)}`;
+    }
+    // what the runs of an automation came to, as a check found them ('stopped', 'error, running', 'none')
+    _ranGot(got) {
+      const W = { none: T('chk_g_none'), finished: T('chk_g_finished'), stopped: T('chk_g_stopped'), error: T('chk_g_error'), cancelled: T('chk_g_cancelled'), running: T('chk_g_running') };
+      return [...new Set(String(got).split(', '))].map((g) => W[g] || esc(g)).join(', ');
     }
     // the function's own layout, not a version's open in a tab
     _liveLayout(label) { return this._data.layouts[label] || this._layout(label); }

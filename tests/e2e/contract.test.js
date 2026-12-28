@@ -144,8 +144,9 @@ test('the fake answers like the real Home Assistant', async () => {
   // run tried again (CI tries a failed test once more) would start where the first left the real one
   const CFN = 'contract_fn_' + Date.now().toString(36);
   const [s1f, s1r] = await both({ type: 'functions_board/set_layout', label: CFN, layout: lay, rev: 0, client: 'c1' });
-  const [s2f, s2r] = await both({ type: 'functions_board/set_layout', label: CFN, layout: lay, rev: 0, client: 'c2' });
-  check('contract: a layout saved at its revision, then one saved at a stale revision: the same answers', JSON.stringify([s1f, s2f]) === JSON.stringify([s1r, s2r]), { fake: [s1f, s2f], real: [s1r, s2r] });
+  // (another layout than what is there: the same one over again is no conflict, 0.39.0b9)
+  const [s2f, s2r] = await both({ type: 'functions_board/set_layout', label: CFN, layout: Object.assign({}, lay, { nodes: { 'cover.garage_door': { x: 7, y: 2 } } }), rev: 0, client: 'c2' });
+  check('contract: a layout saved at its revision, then one saved at a stale revision: the same answers', s2f.conflict === true && JSON.stringify([s1f, s2f]) === JSON.stringify([s1r, s2r]), { fake: [s1f, s2f], real: [s1r, s2r] });
   const [gf, gr] = await both({ type: 'functions_board/get' });
   check('contract: ... and the same store after it', JSON.stringify(gf.data.layouts[CFN]) === JSON.stringify(gr.data.layouts[CFN]) && gf.revs[CFN] === gr.revs[CFN], { fake: gf.revs, real: gr.revs });
   const [vf, vr] = await both({ type: 'functions_board/version_save', label: CFN, name: 'Contract v1', desc: 'd' });

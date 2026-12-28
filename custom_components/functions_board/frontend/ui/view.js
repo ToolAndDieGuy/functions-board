@@ -85,30 +85,64 @@ export const viewPart = {
       this._saveView();
     },
     // (0.39.0b7) a panel beside the board (a lens's, the function's) leaves less of it: the function is brought into what is
-    // left, whole when it is still readable, else from its start, or moved aside by half of what is covered. Closed again, the board is as it was,
-    // unless it was moved meanwhile: then it is the person's. (A box's own panel moves nothing: a box picked stays under the
-    // pointer.) Asked at every draw of the panel, and answered only when the room has changed.
-    _viewRoom() {
-      const vp = this._$.vp, m = this._model, beside = !!m && !this._compact && !this._page && !this._olOn() && !!this._dw.state && !this._inspBox() && !this._inspFull();
-      const W = beside ? this._openWidth() : vp.clientWidth, was = this._room, key = beside ? m.label + W : '';
+    // left, whole when it is still readable, else from its start, or moved aside by half of what is covered. (0.39.0b10) A box's own
+    // panel: the box and what it is joined to (_selRoom). Closed again, the board is as it was, unless it was moved meanwhile: then it
+    // is the person's. Asked at every draw of the panel, and answered only when the room, or the box, has changed.
+    // due: a box's panel moves the board a moment after it opens, so the second press of a double one still finds its box
+    _viewRoom(due) {
+      const vp = this._$.vp, m = this._model, beside = !!m && !this._compact && !this._page && !this._olOn() && !!this._dw.state && !this._inspFull(), box = beside ? this._inspKey() : null;
+      const W = beside ? this._openWidth() : vp.clientWidth, was = this._room, key = beside ? [m.label, W, box || ''].join('|') : '', z = vp.querySelector('.zoom'), zr = beside ? 12 + vp.clientWidth - W + 'px' : '';
+      // (its own buttons stay beside the panel too: they were under it)
+      if (z && z.style.right !== zr) z.style.right = zr;
       if (key === (was ? was.key : '')) return;
+      if (box && !due) { this._clock.after('sel-room', 320, () => this._viewRoom(true)); return; }
       const v = this._view, still = !!was && was.label === (m && m.label) && ['k', 'x', 'y'].every((c) => was.to[c] === v[c]), from = still ? was.from : Object.assign({}, v);
       this._room = null;
       let to = from;
       if (beside && W >= 320) {
-        const ns = [...this._visibleKeys()].map((k) => m.nodes.get(k)).filter(Boolean);
-        const x0 = Math.min(...ns.map((n) => n.x)), x1 = Math.max(...ns.map((n) => n.x + n.w)), pad = 24;
-        if (ns.length && x1 * from.k + from.x > W - pad) {
-          // (no smaller than can be read, half size (0.39.0b8: it went to 40%): then its start, if that was in sight, else what
-          // was in the middle)
-          const kf = (W - pad * 2) / Math.max(1, x1 - x0), k = Math.min(from.k, Math.max(0.5, kf)), mid = vp.clientHeight / 2, y = mid - ((mid - from.y) / from.k) * k;
-          to = kf >= k ? { k, x: (W - (x1 - x0) * k) / 2 - x0 * k, y } : x0 * from.k + from.x >= 0 ? { k, x: pad - x0 * k, y } : { k: from.k, x: from.x - (vp.clientWidth - W) / 2, y: from.y };
+        if (box) to = this._selRoom(box, v, W);
+        else {
+          const ns = [...this._visibleKeys()].map((k) => m.nodes.get(k)).filter(Boolean);
+          const x0 = Math.min(...ns.map((n) => n.x)), x1 = Math.max(...ns.map((n) => n.x + n.w)), pad = 24;
+          if (ns.length && x1 * from.k + from.x > W - pad) {
+            // (no smaller than can be read, half size (0.39.0b8: it went to 40%): then its start, if that was in sight, else what
+            // was in the middle)
+            const kf = (W - pad * 2) / Math.max(1, x1 - x0), k = Math.min(from.k, Math.max(0.5, kf)), mid = vp.clientHeight / 2, y = mid - ((mid - from.y) / from.k) * k;
+            to = kf >= k ? { k, x: (W - (x1 - x0) * k) / 2 - x0 * k, y } : x0 * from.k + from.x >= 0 ? { k, x: pad - x0 * k, y } : { k: from.k, x: from.x - (vp.clientWidth - W) / 2, y: from.y };
+          }
         }
         this._room = { key, label: m.label, from, to: Object.assign({}, to) };
       }
       if (!still && !beside) return;
       this._view = Object.assign({}, to);
       this._applyView();
+    },
+    // (0.39.0b10) a box and those an arrow joins it to, as far as they are on the board: [box, ...]
+    _selNear(key) {
+      const m = this._model, vis = this._visibleKeys(), n = m && m.nodes.get(key);
+      if (!n || !vis.has(key)) return [];
+      return [n, ...[...new Set(m.edges.flatMap((e) => (e.from === key ? [e.to] : e.to === key ? [e.from] : [])))].filter((k) => k !== key && vis.has(k)).map((k) => m.nodes.get(k)).filter(Boolean)];
+    },
+    // the view in which they are in the room W leaves, from the view v: v itself where they are in sight already, else moved, and drawn
+    // smaller, no further than that takes. The nearest first, and no more of them than can be read together (half size): the box is always
+    // there. max: nearer than v too, up to that, and in the middle
+    _selRoom(key, v, W, max) {
+      const near = this._selNear(key), n = near.shift(), H = this._$.vp.clientHeight - 60, pad = 24, most = max || v.k;
+      if (!n) return v;
+      const add = (b, x) => [Math.min(b[0], x.x), Math.min(b[1], x.y), Math.max(b[2], x.x + x.w), Math.max(b[3], x.y + x.h)], fit = (b) => Math.min((W - pad * 2) / Math.max(1, b[2] - b[0]), (H - pad * 2) / Math.max(1, b[3] - b[1]));
+      const far = (x) => Math.hypot(x.x + x.w / 2 - n.x - n.w / 2, x.y + x.h / 2 - n.y - n.h / 2);
+      const b = near.sort((p, q) => far(p) - far(q)).reduce((c, x) => { const w = add(c, x); return fit(w) >= Math.min(most, 0.5) ? w : c; }, [n.x, n.y, n.x + n.w, n.y + n.h]);
+      if (!max && b[0] * v.k + v.x >= 8 && b[1] * v.k + v.y >= 8 && b[2] * v.k + v.x <= W - 8 && b[3] * v.k + v.y <= H - 8) return v;
+      const k = Math.min(most, fit(b));
+      const at = (lo, hi, off, room) => { const mid = (lo + hi) / 2, o = max ? room / 2 - mid * k : mid * v.k + off - mid * k; return Math.max(Math.min(o, room - pad - hi * k), pad - lo * k); };
+      return { k, x: at(b[0], b[2], v.x, W), y: at(b[1], b[3], v.y, H) };
+    },
+    // Fit selection: the same as large as the room allows. Asked for, so it is the person's view from here on
+    _fitSel() {
+      if (!this._sel || !this._selNear(this._sel).length) return;
+      this._view = Object.assign({}, this._selRoom(this._sel, this._view, this._openWidth(), 1.2));
+      this._applyView();
+      this._saveView();
     },
     _onDown(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;

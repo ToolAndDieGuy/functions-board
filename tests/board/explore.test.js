@@ -40,8 +40,8 @@ const shakeIt = async (page) => {
   await fbq(page, '.drawer .sbex [data-act="sbx-ex-ways"]').click();
   await fbq(page, '.menu [data-act="sbx-shake"]').click();
 };
-const rowOf = (page, re) => el(page, (b, src) => { const r = [...b._$.drawer.querySelectorAll('.sbex .fbrow')].find((x) => new RegExp(src).test(x.textContent.replace(/\s+/g, ' '))); return r ? { key: r.dataset.key, text: r.textContent.replace(/\s+/g, ' ').trim(), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act + ':' + x.textContent.trim()) } : null; }, re.source);
-const press = (page, re, act) => el(page, (b, [src, a]) => { const r = [...b._$.drawer.querySelectorAll('.sbex .fbrow')].find((x) => new RegExp(src).test(x.textContent.replace(/\s+/g, ' '))); r.querySelector(`[data-act="${a}"]`).click(); }, [re.source, act]);
+const rowOf = (page, re) => el(page, (b, src) => { const r = [...b._$.drawer.querySelectorAll('.sbex .fbrow, .sbex .rsr')].find((x) => new RegExp(src).test(x.textContent.replace(/\s+/g, ' '))); return r ? { key: r.dataset.key, text: r.textContent.replace(/\s+/g, ' ').trim(), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act + ':' + x.textContent.trim()) } : null; }, re.source);
+const press = (page, re, act) => el(page, (b, [src, a]) => { const r = [...b._$.drawer.querySelectorAll('.sbex .fbrow, .sbex .rsr')].find((x) => new RegExp(src).test(x.textContent.replace(/\s+/g, ' '))); r.querySelector(`[data-act="${a}"]`).click(); }, [re.source, act]);
 
 test('0.39.0 Explore finds a way to run each piece, says what it found no way to, and what it found can be kept', async ({ browser, fake }) => {
   test.setTimeout(240000);
@@ -91,6 +91,15 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   // all of them
   const n = await D(page, (b) => b._sbx.ex.res.scenarios.length), all = (await txt(page, '.sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]'))[0];
   await fbq(page, '.drawer .sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]').click();
+  // (0.39.0b10) first what each will be called and hold to, with a tick each; one left out isn't kept
+  const kd = () => el(page, (b) => { const m = b._$.modal, d = m.querySelector('.exkdlg'); return d && !m.hidden ? { title: d.querySelector('.dtt').textContent, rows: [...d.querySelectorAll('.fbrow')].map((r) => ({ on: r.querySelector('input').checked, says: r.textContent.replace(/\s+/g, ' ').trim() })), go: d.querySelector('[data-act="sbx-ex-keep-go"]').textContent, off: d.querySelector('[data-act="sbx-ex-keep-go"]').disabled, focus: (b.shadowRoot.activeElement || {}).name || '' } : null; });
+  const k0 = await until(kd, 5000).catch(() => null) || { rows: [] };
+  check('0.39.0b10 keeping several asks first: each by its name, with what it runs and must end as, all ticked, the focus on the first', k0.rows.length === n - 1 && k0.rows.every((x) => x.on) && k0.rows.some((x) => /^Set .*Must run to the end: .*Must be so then: /.test(x.says)) && k0.go === `Keep ${n - 1} checks` && k0.focus === 'exkeep' && (await el(page, (b, l) => b._checksOf(l).length, lid)) === 1, k0);
+  await fbq(page, '.modal .exkdlg input[name="exkeep"]').first().uncheck();
+  const k1 = await kd() || { rows: [] };
+  await fbq(page, '.modal .exkdlg input[name="exkeep"]').first().check();
+  check('0.39.0b10 ... one unticked is left out, and the button says how many are kept', k1.rows.length === n - 1 && !k1.rows[0].on && k1.go === `Keep ${n - 2} checks`, k1);
+  await fbq(page, '.modal [data-act="sbx-ex-keep-go"]').click();
   const every = await until(() => el(page, (b, [l, m]) => { const cs = b._checksOf(l), rs = cs.map((c) => b._checkResOf(l).get(c.id)); return cs.length === m && rs.every(Boolean) ? rs.map((r) => r.ok) : null; }, [lid, n]), 20000).catch(() => null);
   check('0.39.0 all at once: every scenario not kept yet becomes a check, each passes, and the button is gone', all === `Keep all ${n - 1} as checks` && !!every && every.every((x) => x === true) && (await fbq(page, '.drawer .sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]').count()) === 0, { all, every });
   // rules it seems to keep
@@ -221,6 +230,8 @@ test('0.39.0 Shake it: every combination of what the function reads that changed
   fake.history = { [MOTION]: rows('off', 'on', 'off', 'on', 'off'), [GUEST]: rows('off', 'on', 'off'), [DOOR]: rows('closed', 'open', 'closed', 'unavailable', 'closed'), [LAMP]: rows('off', 'on', 'off') };
   await D(page, (b) => b._closeDrawer());
   await openEx(page);
+  // (as where Explore found nothing it could try: one is played to see how long it takes, and is none of the shake's)
+  await D(page, (b) => { b._sbx.ex.ex.tried = 0; });
   await shakeIt(page);
   await found(page, 'shake');
   const sh = await D(page, (b) => { const s = b._sbx.ex.shake, r = b._sbx.ex.res; return { vars: s.vars.map((v) => v.id + ':' + v.vals.join('/')), total: s.total, whole: s.whole, orders: s.orders, played: s.played, sum: r.outcomes.reduce((a, o) => a + o.n, 0), ways: r.outcomes.length, sets: [...new Set(r.outcomes.flatMap((o) => r.all.get(o.key).steps.filter((e) => e.op === 'set').map((e) => e.id)))].sort() }; });

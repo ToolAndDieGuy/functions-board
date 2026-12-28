@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, shorten, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber, attrOnly, attrStr, lead } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber, attrOnly, attrStr, lead } from '../lib/index.js';
 
 // how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
 const TOLD_MS = 6 * 3600e3;
@@ -13,6 +13,8 @@ export const problemsPart = {
       return {
         // a rule's entity picked: its own states to choose from
         change: (t) => { if (t.name === 'ckxk' || t.name === 'ckxid') { this._checkAddSync(); return true; } if (!t.dataset || (t.dataset.ckr == null && !(t.dataset.ckst != null && t.type === 'number'))) return false; if (t.dataset.ckr == null) this._checkNumMarks(true); else this._checkRulePick(t); return true; },
+        // (0.39.0b10) as a rule's time is typed: what it comes to exactly at its edge, under it (what is wrong with it is said once it's left)
+        input: (t) => { if (!t.dataset || t.dataset.ckr == null || t.dataset.f !== 'secs') return false; this._checkEdge(t); return true; },
         state: () => { this._probs = new Map(); this._checkRes = new Map(); this._chkEdit = null; this._chkDraft = null; this._chkImport = null; },
         // problems and saved checks
         actions: {
@@ -56,6 +58,7 @@ export const problemsPart = {
           'pquiet-days': (el) => { this._setQuietDays(+el.dataset.v); },
           'pquiet-off': (el) => this._quietTurnOff(el.dataset.key),
         },
+        places: { problems: { mode: 'problems', open: () => this._openProblems(), find: (k) => [...this._$.drawer.querySelectorAll('.probs .prow')].find((x) => x.dataset.key === 'p-' + k) || null } },
       };
     },
     _checkCompact() {
@@ -76,6 +79,9 @@ export const problemsPart = {
       // what is lit keeps to the board the drawer leaves, at this width too
       this._clock.frame('litfit', () => this._fitLitbar());
       this._renderList(); this._renderLegend();
+      // (0.39.0b10) what shows is drawn for this width: a page, and the sandbox, which has one side at a time on a narrow board
+      this._pageRefresh();
+      if (this._sbx) this._renderSbx();
       if (this._model && this._data) {
         // the board changed size class (window resized, phone rotated): use that size's own view
         const v = this._viewFor(this._model.label);
@@ -253,6 +259,11 @@ export const problemsPart = {
       const n = this._checksOf(label).length, xs = n ? [...this._checkResOf(label).values()] : [], many = (f) => xs.filter(f).length;
       return { n, ok: many((x) => x.ok), failed: many((x) => !x.ok && !x.unsure), unsure: many((x) => !x.ok && x.unsure), old: n - xs.length, at: xs.length ? Math.min(...xs.map((x) => x.at)) : null };
     },
+    // the first of its checks, in their order, that failed; else that can't tell: the one meant where a function is said to have one
+    _checkFirstBad(label) {
+      const res = this._checkResOf(label), of = (is) => this._checksOf(label).find((c) => { const x = res.get(c.id); return x && !x.ok && is(x); }), c = of((x) => !x.unsure) || of(() => true);
+      return c ? c.id : null;
+    },
     _checkCovered(label, k) {
       if (!k.startsWith('c_')) return true;
       const ci = k.indexOf('|check:'), cid = ci > 0 ? k.slice(ci + 7) : '';
@@ -366,7 +377,8 @@ export const problemsPart = {
       if (read) this._checkEditRead();
       const mark = (inp, on) => { if (on) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid'); };
       m.querySelectorAll('li[data-rule]').forEach((li) => {
-        const i = +li.dataset.rule, b = d.bad.get(d.c.expect[i]), say = li.querySelector('.ckbad'), text = this._ruleBadText(b);
+        const i = +li.dataset.rule, b = d.bad.get(d.c.expect[i]), say = li.querySelector('.ckbad'), text = this._ruleBadText(b), edge = li.querySelector('.ckedge');
+        if (edge) edge.textContent = b ? '' : this._ruleEdge(d.c.expect[i]);
         li.querySelectorAll('input[data-ckr]').forEach((inp) => mark(inp, !!(b && b[inp.dataset.f])));
         if (say && say.textContent !== text) say.textContent = text;
       });
@@ -377,6 +389,12 @@ export const problemsPart = {
         // (its reason goes under the step, on a line of its own: beside the field it squeezed the row on a phone)
         inp.parentNode.classList.toggle('ckwrong', !!b);
       });
+    },
+    _checkEdge(t) {
+      const d = this._chkEdit, li = t.closest('li'), x = d && li && d.c.expect[+t.dataset.ckr], el = li && li.querySelector('.ckedge'), u = li && li.querySelector('select[data-f="unit"]');
+      if (!x || !el) return;
+      const r = typedNumber(t.value, { unit: +(u && u.value) || 1 });
+      el.textContent = r.bad ? '' : this._ruleEdge(Object.assign({}, x, { secs: r.v }));
     },
     _checkEditDraw() {
       const d = this._chkEdit, m = this._$.modal, c = d.c, unsaid = c.expect.some((x) => this._ruleUnsaid(x));
@@ -399,7 +417,7 @@ export const problemsPart = {
         m.innerHTML = dialog({ help: 'testing#rules',
           cls: 'ckdlg ckfn', icon: 'mdi:ruler', title: T('rules_h', { fnName: esc(this._fnName(d.label)) }), lead: T('rules_lead'), wide: true,
           body: `${rules ? `<ul class="cksteps cked">${rules}</ul>` : `<p class="muted">${T('rules_none')}</p>`}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}${held ? `<p class="muted">${P('rules_in_checks', held)}</p>` : ''}${newer}<div class="dval" role="status"></div>`,
-          foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save'), disabled: unsaid }, reason: unsaid ? T('chk_rule_unsaid') : '' }),
+          foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', cls: 'named', text: T('rules_save', { fnName: this._fnName(d.label) }), title: T('rules_save', { fnName: this._fnName(d.label) }), disabled: unsaid }, reason: unsaid ? T('chk_rule_unsaid') : '' }),
         });
         return;
       }
@@ -493,6 +511,8 @@ export const problemsPart = {
       this._chkEdit = null;
       this._closeModal();
       const undo = [{ text: T('undo'), fn: this._undoLast() }];
+      // (0.39.0b10) from a comparison: said on it, with what wasn't saved by this (the change being tried)
+      if (d.fn && this._cmpRulesSaved(undo[0].fn)) return;
       this._toast(d.fn ? P('rules_saved', this._fnRules(d.label).length) : T('chk_edited', { name: c.name }), undo);
     },
     // ---- sharing one (0.11.2): as text to copy, and back in from text (cleanCheck takes what's safe of it)
@@ -642,12 +662,12 @@ export const problemsPart = {
     // a check played in the sandbox, step by step on the board: its states, its clock, its steps, its answers
     // a check's steps played in the sandbox, one after the other. pause: with a moment between them, to be watched.
     // → the check, or null when the sandbox was left before the end
-    // (id: a saved check's, or a check itself that isn't saved: a variation of one)
-    async _checkPlay(id, pause) {
+    // (id: a saved check's, or a check itself that isn't saved: a variation of one; from: where its ← goes back to)
+    async _checkPlay(id, pause, from) {
       const label = this._data.ui.current, c = id && typeof id === 'object' ? id : this._checksOf(label).find((x) => x.id === id);
       if (!c || !this._model) return null;
       if (this._sbxOn()) this._closeDrawer();
-      await this._openSandbox({ check: c });
+      await this._openSandbox({ check: c, from });
       for (const s of c.steps) {
         if (!this._sbxOn()) return null;
         const g = this._sbx;
@@ -666,7 +686,8 @@ export const problemsPart = {
       if (c && this._sbxOn()) this._checkSaveDlg({ label, id, on, c });
     },
     async _checkReplay(id) {
-      const c = await this._checkPlay(id, 300);
+      const fn = this._data.ui.current, from = this._dw.is('checks') ? { word: T('go_back_checks'), at: { fn, panel: 'checks', item: id } } : this._dw.is('problems') ? { word: T('go_back_probs'), at: { fn, panel: 'problems', item: 'c_failed|check:' + id } } : null;
+      const c = await this._checkPlay(id, 300, from);
       if (c) this._toast(T('chk_replayed', { name: c.name }));
     },
     // (0.39.0b3) from a check into Explore: its steps are played, and the look starts from where they leave the home
@@ -729,18 +750,19 @@ export const problemsPart = {
     _probSig(m, states) {
       return [...m.nodes.keys()].filter((k) => !k.includes(':')).map((k) => { const st = states[k]; return !st ? k + '=-' : st.state === 'unavailable' ? k + '=u' : k.startsWith('automation.') && st.state === 'off' ? k + '=o' : ''; }).filter(Boolean).join('|');
     },
-    // the list's count for a function: { e, w } (errors, warnings), once counted
+    // the list's count for a function: { e, w } (errors, warnings), once counted; ce, cw: how many of each are saved checks that
+    // failed, or can't tell
     // (0.39.0) what is not as usual counts with what is worth a look, wherever a function's problems are counted
     _probCount(label) {
       const p = this._probs.get(label), l = this._earlyList(label).length;
-      return p || l ? { e: p ? p.e : 0, w: (p ? p.w : 0) + l } : null;
+      return p || l ? Object.assign({ ce: 0, cw: 0 }, p, { e: p ? p.e : 0, w: (p ? p.w : 0) + l }) : null;
     },
     _noteProblems(label, problems) {
       // (0.39.0) what is not as usual counts with them: asked for when a function's problems are first known (one question, kept)
       this._earlyPrime();
-      const e = problems.filter((p) => p.sev === 'error').length, w = problems.length - e, was = this._probs.get(label);
-      this._probs.set(label, { e, w });
-      if (!was || was.e !== e || was.w !== w) this._renderList();
+      const n = (is) => problems.filter(is).length, e = n((p) => p.sev === 'error'), now = { e, w: problems.length - e, ce: n((p) => p.kind === 'c_failed'), cw: n((p) => p.kind === 'c_unsure') }, was = this._probs.get(label);
+      this._probs.set(label, now);
+      if (!was || Object.keys(now).some((k) => was[k] !== now[k])) this._renderList();
     },
     // every function on the board, in the background: the counts on the list (configs come from the cache)
     async _scanProblems() {
@@ -839,6 +861,12 @@ export const problemsPart = {
       const does = (x) => (c.how === 'values' ? T('conf_sets', { v: esc(this._fmtState(c.entity, x.value)) }) : esc(this._svcWord(x.svc)));
       return T('prob_x_conflict', { what, a: nm(c.a.who), b: nm(c.b.who), da: does(c.a), db: does(c.b), cause: esc(this._causesText(c)) });
     },
+    // ... in lines, for a row (0.39.0b10): what happens to what, and when; then each automation with what it does. (One sentence had
+    // the two names, the two actions and the start in it, and was read twice)
+    _conflictHead(c) { const what = `<b title="${esc(c.entity)}">${esc(this._nameOf(c.entity))}</b>`, cause = esc(this._causesText(c)); return c.how === 'values' ? T('conf_head_values', { what, cause }) : T('conf_head', { what, cause }); },
+    _conflictWho(c, where) {
+      return [c.a, c.b].map((x) => { const w = where ? where(x.who) : ''; return `<span class="cflw"><b title="${esc(x.who)}">${esc(this._nameOf(x.who))}</b> ${c.how === 'values' ? T('conf_sets', { v: esc(this._fmtState(c.entity, x.value)) }) : esc(this._svcWord(x.svc))}${w ? ` <span class="muted">· ${esc(w)}</span>` : ''}</span>`; }).join('');
+    },
     // everything two automations both start from, said together (0.39.0b3: a pair can share more than one start)
     _causesText(c) { return (c.causes && c.causes.length ? c.causes : [{ key: c.cause, to: c.to }]).map((x) => this._causeText(x.key, x.to)).join(T('conf_and_when')); },
     // what two automations both start from: "Motion changes to Detected", "the door_bell event", "07:00"
@@ -884,7 +912,7 @@ export const problemsPart = {
         if (!this._ver && canReplace(p)) all.push(mk({ act: 'prob-replace' }, 'mdi:swap-horizontal-bold', T('rep_btn'), { ref: p.ref }, { title: T('rep_prob_t') }));
         p.by.filter((b) => /^(automation|script)\./.test(b)).forEach((b) => all.push(mk({ act: 'prob-open' }, 'mdi:pencil-outline', T('prob_edit', { name: plain(b) }), { key: b })));
         if (p.uncap) all.push(mk({ act: 'chk-again' }, 'mdi:record-circle-outline', T('chk_again'), { id: p.ref.slice(6) }, { title: T('chk_again_t') }));
-        if (/^c_/.test(p.kind)) all.push(mk({ act: 'chk-replay' }, 'mdi:flask-outline', T('chk_replay'), { id: p.ref.slice(6) }));
+        if (/^c_/.test(p.kind)) all.push(mk({ act: 'chk-replay' }, 'mdi:flask-outline', T('replay'), { id: p.ref.slice(6) }, { title: T('chk_replay_t'), label: T('chk_replay_a', { name: p.name }) }));
         if (!p.by.length && /^(automation|script)\./.test(p.ref)) all.push(mk({ act: 'prob-open' }, 'mdi:pencil-outline', T('prob_edit', { name: plain(p.ref) }), { key: p.ref }));
         const show = showKey ? mk({ act: 'prob-go' }, 'mdi:crosshairs-gps', T('prob_show'), { key: showKey }) : null;
         const first = p.conf ? null : all.length ? all.shift() : show;
@@ -893,12 +921,15 @@ export const problemsPart = {
           : mk({ act: 'pdis' }, 'mdi:eye-off-outline', T('prob_dismiss'), { k }, { title: T('prob_dismiss_t'), label: T('prob_dismiss_a', { what }) });
         if (!this._ver && !p.conf) all.push(mk({ act: 'pdis-ever' }, 'mdi:cancel', T('prob_ignore'), { k }, { title: T('prob_ignore_t') }));
         this._probMore.set(k, all);
-        return row({
-          key: 'p-' + k, cls: `prow p-${p.sev}`, lead: `<ha-icon icon="${p.sev === 'error' ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>`,
-          title: `<span class="ptxt">${p.conf ? this._cflTag(p.conf) + ' ' : ''}${this._probText(p)}</span>`,
-          sub: (p.conf && this._cflMeant(p.conf) ? `<span class="cflm">${esc(this._cflMeantText(this._cflMeant(p.conf)))}</span> ` : '') + (p.by.length ? `<span class="pby">${T('prob_in')} ${p.by.map((b) => `<button class="lnk" data-act="prob-go" data-key="${esc(b)}">${nm(b)}</button>`).join(', ')}</span>` : ''),
+        // (0.39.0b10) a failed check leads with what is wrong, and then says in which check
+        const chk = /^c_/.test(p.kind), cfl = p.conf && !this._ver && (!dismissed || this._cflMeant(p.conf)) ? this._cflActs(p.conf) : null;
+        const acts1 = cfl ? cfl.slice(0, 1) : [first && btn({ kind: 'secondary', act: first.act, icon: first.icon, text: first.text, data: first.data, title: first.title, label: first.label })];
+        return result({
+          key: 'p-' + k, how: p.kind === 'c_failed' ? 'bad' : p.kind === 'c_unsure' ? 'unsure' : p.sev === 'error' ? 'broken' : 'look', cls: `prow p-${p.sev}`,
+          title: `<span class="ptxt">${p.conf ? this._cflTag(p.conf) + ' ' + this._conflictHead(p.conf) : chk ? esc(p.detail) : this._probText(p)}</span>`,
+          say: (chk ? T('prob_c_in', { name: esc(p.name) }) : '') + (p.conf && this._cflMeant(p.conf) ? `<span class="cflm">${esc(this._cflMeantText(this._cflMeant(p.conf)))}</span> ` : '') + (p.conf ? this._conflictWho(p.conf) : '') + (p.by.length ? `<span class="pby">${T('prob_in')} ${p.by.map((b) => `<button class="lnk" data-act="prob-go" data-key="${esc(b)}">${nm(b)}</button>`).join(', ')}</span>` : ''),
           // (one dismissed here before there was a word for the home is still brought back here)
-          actions: p.conf && !this._ver && (!dismissed || this._cflMeant(p.conf)) ? this._cflActs(p.conf) : [first, dis].filter(Boolean).map(b2), more: moreBtn(k, what, all),
+          actions: acts1, apart: cfl ? cfl.slice(1) : [dis && b2(dis)], more: moreBtn(k, what, all),
         });
       };
       const nev = this._ver ? 0 : (this._layout(label).dismissed || []).filter((x) => x.ever).length;
@@ -915,12 +946,13 @@ export const problemsPart = {
       // (0.38.0) its parked pieces: what its active version doesn't have (the integration's list, read in the background)
       const parkSec = !dismissed && !this._ver ? this._parkedProbHtml(label) : '';
       if (!dismissed && !this._ver) this._parkedPrime();
-      const emptyMsg = dismissed ? `<div class="muted pad">${T('prob_none_dismissed')}</div>` : `<div class="muted pad">${earlySec ? T('prob_none_but') : T('prob_none')}</div>`;
+      // (nothing found: what was looked at is said with it)
+      const emptyMsg = dismissed ? `<p class="muted pad">${T('prob_none_dismissed')}</p>` : `<div class="pnone"><p>${sign(earlySec ? 'look' : 'ok')}<span>${earlySec ? T('prob_none_but') : T('prob_none')}</span></p>${evid(T('prob_none_what'))}</div>`;
       const home = !dismissed && !this._ver ? `<div class="pother"><button class="lnk" data-act="hh-open"><ha-icon icon="mdi:heart-pulse"></ha-icon>${T('prob_home_health')}</button></div>` : '';
       // (0.37.0) Problems is a tab of the function's own panel, under the function's name
-      this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : esc(this._fnName(label))}</span>${helpBtn('problems', T('prob_chip_h'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : esc(this._fnName(label))}</span>${helpBtn('problems', T('prob_chip_h'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + this._inspFnBarHtml('problems')
-        + `<div class="probs">${lead(dismissed ? T('prob_dismissed_note') : T('prob_note'), { phone: this._compact, full: !ps.length, cls: 'vnote' })}${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${earlySec}${trueSec}${parkSec}${home}</div>`);
+        + `<div class="probs">${dismissed ? lead(T('prob_dismissed_note'), { phone: this._compact, full: !ps.length, cls: 'vnote' }) : ps.some((p) => canReplace(p)) ? lead(T('prob_note'), { phone: this._compact, cls: 'vnote' }) : ''}${ps.length ? `<div class="plist">${ps.map(probRow).join('')}</div>` : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${earlySec}${trueSec}${parkSec}${home}</div>`);
       this._fitLitbar && this._fitLitbar();
     },
 

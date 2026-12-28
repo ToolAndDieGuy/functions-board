@@ -17,7 +17,7 @@ export const debugPart = {
         actions: {
           'dbg-pause': () => { this._dbgPause(); },
           'dbg-all': () => { this._dbgAll(); },
-          'dbg-why': () => { this._dbgWhy(); },
+          'dbg-why': () => this._dbgWhy(),
           'dbg-mon': () => { this._monitorDlg(); },
           'dbg-clear': () => { if (this._dbg) { this._dbg.entries = []; this._dbg.byId = new Map(); this._dbg.cleared = Date.now(); this._dbg.chain = null; this._dbgSel = null; this._renderDbg(); } },
           'dbg-flt': (el) => { this._dbgFlt = el.dataset.v; this._renderDbg(); const tl = this._$.drawer.querySelector('.dtl'); if (tl) tl.scrollTop = 0; },
@@ -33,6 +33,8 @@ export const debugPart = {
           'lit-trace': () => { this._openLitTrace(); },
         },
         leave: { debug: () => this._dbgStop() },
+        // (keep: as it was left)
+        places: { history: { mode: 'debug', open: (at) => this._openDebug(at.keep ? { keep: true } : { key: at.key, tab: at.tab }), find: (id) => [...this._$.drawer.querySelectorAll('.dtl .dbrow')].find((x) => x.dataset.id === id) || null } },
       };
     },
     // the stored runs of the function's automations and scripts (the boxes' "its last run failed" marks read them)
@@ -85,7 +87,7 @@ export const debugPart = {
       this._dw.open('debug');
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('hist_title', { fnName: esc(this._fnName(label)) })}</span><span class="rec" role="status"><i></i><span class="rect"></span></span><span class="dpause"></span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${helpBtn('debugging#history', T('lens_history'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="itabsh"></div><div class="dbg"><div class="donly" hidden></div><div class="dflt"></div><div class="dwhy" hidden></div><div class="dstep" hidden></div><div class="dtl"><div class="muted pad">${T('dbg_reading')}</div></div></div>`);
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${T('hist_title', { fnName: esc(this._fnName(label)) })}</span><span class="rec" role="status"><ha-icon icon="mdi:clock-outline" aria-hidden="true"></ha-icon><span class="rect"></span></span><span class="dpause"></span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${helpBtn('debugging#history', T('lens_history'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="itabsh"></div><div class="dbg"><div class="donly" hidden></div><div class="dflt"></div><div class="dwhy" hidden></div><div class="dstep" hidden></div><div class="dtl"><div class="muted pad">${T('dbg_reading')}</div></div></div>`);
       this._fitLitbar();
       if (!this._dbg || this._dbg.label !== label) this._dbg = this._dbgNew(label);
       const g = this._dbg;
@@ -483,9 +485,9 @@ export const debugPart = {
       const ask = this._dbgAsk(e);
       // (0.37.2, N33) a step found only a moment after what it led to is said as probably that
       const main = this._dbgWords(e).main, guess = (g.guess || []).includes(e.id);
-      const html = this._tlBarHtml('dbg', tlStep(chain, e.id), guess ? T('hist_probably', { what: main }) : main)
+      // (0.39.0b10) the list follows what happens now; the moment looked at has a label of its own
+      const html = `<span class="dsat">${T('hist_moment', { t: `<b>${esc(clock(new Date(e.t).toISOString()))}</b>` })}</span>` + this._tlBarHtml('dbg', tlStep(chain, e.id), guess ? T('hist_probably', { what: main }) : main)
         + (!ask ? '' : btn({ kind: 'text', act: 'dbg-why', icon: 'mdi:help-circle-outline', text: ask.key === e.key ? T('hist_why') : ask.state == null ? T('hist_why_ent', { name: this._boxName(ask.key) }) : T('hist_why_was', { name: this._boxName(ask.key), state: this._stLow(ask.key, ask.state) }) }));
-      bar.hidden = !html;
       this._put(bar, html);
     },
     // what Why? is asked about for a row: the change or the run itself; for a run a condition stopped, what that condition went
@@ -515,7 +517,9 @@ export const debugPart = {
     _dbgWhy() {
       const g = this._dbg, e = g && this._dbgSel && g.byId.get(this._dbgSel);
       const ask = e && this._dbgAsk(e);
-      if (ask) this._openCause(ask.key, { at: ask.at || e.t, back: true, so: ask.so, state: ask.state });
+      if (!ask) return null;
+      const from = { word: e.kind === 'run' ? T('go_back_run') : T('go_back_hist'), at: { fn: g.label, panel: 'history', keep: true, item: e.id } };
+      return this._go({ fn: g.label, key: ask.key, panel: 'why', of: { at: ask.at || e.t, so: ask.so, state: ask.state, q: ask.so ? { t: e.t, main: this._dbgWords(e).main, sub: e.why || '' } : null } }, from);
     },
     // an entry in words
     _dbgWords(e) {

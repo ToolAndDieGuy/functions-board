@@ -45,8 +45,8 @@ was). Press a lens to open it; press it again, or **Now**, to go back to the boa
 - **What Home Assistant doesn't record** comes from the integration, which counts it: the times a condition stopped an
   automation (Home Assistant logs nothing for those), and how a run ended whose trace is gone (it keeps the last five of
   each). A run nobody knows the end of says **ran**. What your recorder leaves out isn't there.
-- **Following live**: while it's open it adds what happens as it happens: state changes of the function's pieces, runs,
-  actions called and tests. **Pause** (beside it) stops adding, so the list holds still while you read; **Follow live
+- **Following live** (the clock beside it): while it's open it adds what happens as it happens: state changes of the function's pieces, runs,
+  actions called and tests. **Pause** (beside it; on a phone it alone is there, and **Paused** once it is) stops adding, so the list holds still while you read; **Follow live
   again** reads what happened meanwhile and carries on. Closing History stops it.
 - **Each row** says when, what happened and what caused it: "Garage: left open · finished", "triggered by Garage Door
   changing to open", "started by you", "by a test (simulated)", "by another board", "by its device or integration". A
@@ -58,7 +58,8 @@ was). Press a lens to open it; press it again, or **Now**, to go back to the boa
 - **Step back** and **Step forward** (the arrows that appear over the list) go along what led to the row you picked,
   showing each moment on the board at once. A cause is the newest one at or before what it led to. Only when there is
   none is one logged a moment after taken (two sources' clocks can differ slightly), and that step says **probably**.
-  With one step there are no arrows.
+  With one step there are no arrows. **Looking at** says which moment the board shows, apart from the list, which goes on
+  following live.
 - **Why did it run?** (or **Why was Garage Door open?**) on the bar opens [Why?](#why-is-it-on) for that row, which follows
   it across functions and as far back as the logbook goes. On a run its conditions stopped, the question is about what
   stopped it: **Why was Vacation mode on?** Home Assistant writes no logbook entry for a run its conditions stop, so there
@@ -132,19 +133,23 @@ or try it in the [sandbox](sandbox.md).
 **More → Why is it on?** (or open, home, 21 °C, whatever its state is) on any box with a state, or **More → What started
 it?** on an automation or script, opens **Why?** in the drawer.
 
-1. It lists the box's changes (or runs) of the last 24 hours, from Home Assistant's logbook, newest first. With none in a
-   day it looks back 7 days, then 30, and says how far it looked. Opened from a row in History, it reads up to that moment
-   and starts from it; if the logbook has nothing at that moment, it says that, and lists what it does have. Asked why
-   something **was** as it was (from a run its conditions stopped), it never answers with a change that came after.
-   If the logbook's last change isn't what the run saw, it says both: something between them isn't in the logbook.
-2. **Pick one**, and it follows that change back through what caused it, newest first: the hall lamp turned on, by the
-   run of "Lamp follows motion", started by the hall motion sensor changing to detected, which its own device did.
-3. The chain ends at what started it all:
+1. **The answer comes first**: the newest change (or run), and under it what caused it, newest first: the hall lamp turned on, by the
+   run of "Lamp follows motion", started by the hall motion sensor changing to detected, which the sensor itself reported.
+2. The chain ends at what started it all:
    - **a person** ("Alex did it, with `cover.open_cover`"), from the app or a dashboard;
-   - **a device or integration** ("the motion sensor's own device or integration: a switch pressed, a sensor
-     reporting");
+   - **a device or integration** ("Reported by the motion sensor itself. Who or what changed it isn't recorded.": a switch pressed on
+     the wall and a sensor reporting look the same to Home Assistant);
    - **a time** (a time trigger), or **an event**;
    - **an action from outside an automation** (a dashboard card, an integration or another program).
+3. A line under it says what it rests on: *From Home Assistant's logbook, its changes in the last 24 hours*. With none in a day it
+   looks back 7 days, then 30.
+4. **Its last changes** (or runs) are listed after that. Pick another to have that one explained.
+
+**Asked of a run its conditions stopped**, the run is at the top with what it needed and what it saw, and the answer under it is the
+change that made it so, with how long before: *06:54 Garage Door changed to closed. 8 h earlier: the last change before that*. It
+never answers with a change that came after. If the logbook's last change isn't what the run saw, it says both: something
+between them isn't in the logbook. If the logbook has nothing at that moment, it says that, and lists what it does have. **Back to
+the run** goes back to that run in History, in sight in its list.
 
 It goes across functions and as far back as the logbook keeps. A long chain stops after a while with **Follow it
 further**.

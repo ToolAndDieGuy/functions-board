@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthOrder, healthTabOf, foundDismissed, foundKey, lastFailed, setFound, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, healthMissed, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, looked, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_ADDR, healthOrder, healthTabOf, foundDismissed, foundKey, lastFailed, setFound, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, healthMissed, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, evid, fold, inputsOnly, looked, result, row, section, sign, tplFields, tplPlace, tplTraps, ended } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -36,13 +36,13 @@ export const healthPart = {
       return {
         actions: {
           'hh-open': () => { this._hhOpen(); },
-          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },
+          'hh-tab': (el) => { const v = el.dataset.v; if (this._hh) this._hh.went = null; this._showPage({ page: 'health', parts: [HEALTH_ADDR[v] || v] }, { replace: true }); },
           'home-look': (el) => { this._hhOpen(el.dataset.v); },
           'home-run': () => { this._hhOpen(); this._hhRun(); },
           'hh-run': () => { this._hhRun(); },
           'hh-run-stop': () => { this._hhRunStop(); },
-          'hh-edit': (el) => { this._hhEdit(el.dataset.key, false); },
-          'hh-traces': (el) => { this._hhEdit(el.dataset.key, true); },
+          'hh-edit': (el) => { this._hhEdit(el, false); },
+          'hh-traces': (el) => { this._hhEdit(el, true); },
           'hh-settings': (el) => { this._hhSettings(el.dataset.key); },
           'hh-explain': (el) => { this._hhExplain(el.dataset.i); },
           'tt-explain': (el) => { this._hhTrueExplain(el.dataset.k); },
@@ -50,8 +50,6 @@ export const healthPart = {
           'tt-back': (el) => this._hhTrueDismiss(el.dataset.k, true),
           'hh-dash': (el) => { this._hhDash(el.dataset.path); },
           'hh-bps': () => { this._hhBlueprints(); },
-          'hh-go': (el) => { this._hhGo(el.dataset.key, el.dataset.label); },
-          'hh-fn': (el) => { this._hhFn(el.dataset.label); },
           'hh-more': (el) => { this._hhMoreMenu(el); },
           'hh-dis': (el) => this._hhDismiss(el.dataset.k, false),
           'hh-undis': (el) => this._hhDismiss(el.dataset.k, true),
@@ -63,9 +61,13 @@ export const healthPart = {
     // (asked for again while it shows, it looks again: what closing and opening the dialog did)
     _hhOpen(tab) { if (this._page && this._page.page === 'health') this._hhClosed(); this._showPage({ page: 'health', parts: HEALTH_ADDR[tab] ? [HEALTH_ADDR[tab]] : [] }); },
     // the page drawn: a look starts when it's shown, and is kept while it shows (a tab is only what's in sight)
+    // (0.39.0b10) come back to from what a row led to: the list as it was read, at once, at that row; and looked at again behind it only
+    // when something it is of has changed since. It began anew, at its top, for each row of a list somebody works through
     _hhPage() {
       if (this._hh) { this._hhDraw(); return; }
-      const r = this._hh = { busy: true, err: '', res: null, run: null };
+      const was = this._goReturn('health') && this._store.answer('home');
+      const r = this._hh = { busy: true, err: '', res: was ? was.value : null, was: was ? was.value : null, run: null };
+      if (was && r.res.tpl && r.res.attr && !this._store.movedOn('home')) { r.busy = false; this._hhDraw(); return; }
       this._hhDraw();
       const look = async () => {
         try { await this._hhLoad(r); } catch (e) { if (this._hh === r) r.err = errText(e); }
@@ -79,12 +81,8 @@ export const healthPart = {
       if (this._hh && this._hh.run) this._hh.run.stop = true;
       this._hh = null;
     },
-    // the tab in sight: the one the address names, else the first with something to say
-    _hhTab(n) {
-      const want = healthTabOf(this._page && this._page.page === 'health' && this._page.parts[0]);
-      if (want) return want;
-      return HEALTH_TABS.find((k) => n && n[k] > 0) || HEALTH_TABS[0];
-    },
+    // the section the address names, or null (the first with something to say is in sight then)
+    _hhTab() { return this._page && this._page.page === 'health' && this._page.parts[0] === 'clear' ? 'clear' : healthTabOf(this._page && this._page.page === 'health' && this._page.parts[0]); },
     // (0.37.0) what Home says of the whole home, from the newest look this session (the page's own, or a light one made for Home:
     // no template traps, no attributes): { at: when it was read, n: healthCounts, missed: healthMissed, full }; null until there
     // is one. Counted now, so what somebody set aside or parked since is in it
@@ -123,8 +121,8 @@ export const healthPart = {
       const a = this._store.answer('home');
       return a ? Math.max(0, a.read + (this._store.movedOn('home') ? LOOK_AGAIN_MS : LOOK_KEEP_MS) - Date.now()) : 0;
     },
-    // how many of these automations' last run failed (none known before the first look)
-    _hhFailed(ids) { const a = this._store.answer('home'), bad = new Set(a ? lastFailed(a.value) : []); return ids.filter((id) => bad.has(id)).length; },
+    // of these automations, those whose last run failed (none known before the first look)
+    _hhFailed(ids) { const a = this._store.answer('home'), bad = new Set(a ? lastFailed(a.value) : []); return ids.filter((id) => bad.has(id)); },
     // ---- every function's saved checks as they stand (0.39.0b9: from what each came to when it was last run, on whichever board, kept
     // by the integration. It was this person's own last run of them all, whatever had changed since)
     _hhStands() { return this._data.functions.map((l) => Object.assign({ label: l }, this._checkStand(l))).filter((x) => x.n); },
@@ -184,6 +182,8 @@ export const healthPart = {
       if (!this._sync.aside && this._storeMode === 'shared') await this._ha.quiet(this._sync.asideRead(), 'without it, what is meant is listed with the rest', null);
       if (!live()) return;
       r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), earlyMissed: !!early && !!early.missed, logicIssues, gone, blueprints, bpMissed, gen: this._cfgGen || 0, tpl: null, attr: null, truth: null, looked: read.looked };
+      // (what the slow reads found holds until they are read again, as long as no config was saved since)
+      if (r.was && r.was.gen === r.res.gen) Object.assign(r.res, { tpl: r.was.tpl, attr: r.was.attr, truth: r.was.truth });
       this._hhMeant(r.res);
       // (0.38.0) what is parked and what is kept: the integration's own lists (a section of their own)
       await this._ha.quiet(this._parkedRead(), 'without it the section says it could not be read', null);
@@ -226,37 +226,47 @@ export const healthPart = {
         // (0.37.0) Check every function above; then the sections as tabs, one in sight. Every section is drawn (a tab
         // only shows it), so switching is at once and a count never disagrees with its list.
         this._hhNow(r.res);
-        const n = healthCounts(r.res), cur = this._hhTab(n), miss = healthMissed(r.res);
+        const n = healthCounts(r.res), miss = healthMissed(r.res);
         // (the order is made when the home is read, not at every count that comes in: a tab doesn't move under the pointer)
         if (r.orderOf !== r.res) { r.orderOf = r.res; r.order = healthOrder(n, miss); }
         const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title'), park: T('hh_park_title') };
         const secs = { conf: this._hhConflictSec(), logic: this._hhLogicSec(), tpl: this._hhTplSec(), gone: this._hhGoneSec(), orph: this._hhOrphanSec(), cfg: this._hhConfigSec(), runs: this._hhRunsSec(), park: this._parkedHealthSec(r.res.parked) };
-        const panel = (k) => secs[k].replace('<section class="fbsec"', `<section class="fbsec hhpanel" role="tabpanel" aria-label="${esc(unhtml(title[k]))}"${k === cur ? '' : ' hidden'}`);
         // (0.39.0b8) Check every function leads once there are checks to run; until then it is the last thing here
         const run = this._hhRunSec(), first = this._data.functions.some((l) => this._checksOf(l).length);
-        body = (first ? run : '') + (this._compact ? this._hhStack(n, miss, secs, title) : tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: r.order.map((k) => [k, title[k], n[k] === 0 && miss[k] ? '?' : n[k]]) })
-          + HEALTH_TABS.map(panel).join('')) + (first ? '' : run);
+        body = (first ? run : '') + this._hhSections(n, miss, secs, title) + (first ? '' : run);
       }
       this._put(pg, page({ phone: this._compact, help: 'home-health', cls: 'hhdlg', lead: T('hh_lead'),
         body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + `<div class="hhbody">${body}</div>` }));
       this._hhToSec();
     },
-    // (0.39.0b8) on a phone, the sections under one another, those with something to say; the ones that were looked at and have
-    // nothing are named in one line, which opens (what was dismissed and what is kept is in them). One still being read is shown:
-    // it says so itself. (0.39.0b9) So is one that couldn't look at all there is: it stood among those with "nothing to look at"
-    _hhStack(n, miss, secs, title) {
-      const none = this._hh.order.filter((k) => n[k] === 0 && !miss[k]);
-      return this._hh.order.filter((k) => !none.includes(k)).map((k) => secs[k]).join('')
-        + (none.length ? fold({ key: 'clear', cls: 'hhclear', title: T('hh_clear', { list: none.map((k) => esc(unhtml(title[k]))).join(', ') }), body: none.map((k) => secs[k]).join('') }) : '');
+    // (0.39.0b10) the sections with something in them, or that couldn't look at all there is, or are still read: a tab each, one in sight;
+    // on a phone under one another, with a button for each that goes there. Those that were looked at and have nothing are together
+    // behind the last, by how many (what was dismissed and what is kept is in them). Eight tabs of which six said 0 didn't fit
+    // beside each other
+    _hhSections(n, miss, secs, title) {
+      const order = this._hh.order, none = order.filter((k) => n[k] === 0 && !miss[k]), some = order.filter((k) => !none.includes(k)), count = (k) => (n[k] === 0 && miss[k] ? '?' : n[k]);
+      const rest = none.length ? P('hh_clear_n', none.length) : '', names = none.map((k) => esc(unhtml(title[k]))).join(', ');
+      // (each a fold of its own: its name says it is empty, what it looked at is in it)
+      const empties = () => none.map((k) => fold({ key: 'e-' + k, cls: 'hhempty', title: title[k], body: secs[k] })).join('');
+      if (!some.length) return `<section class="hhpanel hhclear" data-key="clear"><p class="hhnone">${sign('ok')} ${T('hh_clear_all', { n: none.length })}</p>${empties()}</section>`;
+      if (this._compact) {
+        const jumps = some.length > 1 ? `<nav class="hhjumps" aria-label="${T('hh_title')}">${some.map((k) => btn({ kind: 'secondary', act: 'hh-tab', data: { v: k }, html: `${title[k]} <span class="fbn">${count(k) == null ? '…' : count(k)}</span>` })).join('')}</nav>` : '';
+        return jumps + some.map((k) => secs[k]).join('') + (none.length ? fold({ key: 'clear', cls: 'hhclear', title: `${rest} <span class="muted">${names}</span>`, body: empties() }) : '');
+      }
+      const want = this._hhTab(), cur = some.includes(want) ? want : want || !some.length ? 'clear' : some[0];
+      const panel = (k) => secs[k].replace('<section class="fbsec"', `<section class="fbsec hhpanel" role="tabpanel" aria-label="${esc(unhtml(title[k]))}"${k === cur ? '' : ' hidden'}`);
+      return tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: some.map((k) => [k, title[k], count(k)]).concat(none.length ? [['clear', rest]] : []) })
+        + some.map(panel).join('') + (none.length ? `<section class="hhpanel hhclear" role="tabpanel" data-key="clear" aria-label="${esc(rest)}"${cur === 'clear' ? '' : ' hidden'}>${empties()}</section>` : '');
     },
-    // ... and to the one the address names, once it is there
+    // ... and to the one the address names, once it is there: on a phone they are under one another, and one with nothing in it is in a
+    // fold on both
     _hhToSec() {
-      const r = this._hh, want = healthTabOf(this._page.parts[0]);
-      if (!this._compact || !want || !r.res || r.went === want) return;
+      const r = this._hh, want = this._hhTab();
+      if (!want || !r.res || r.went === want) return;
       r.went = want;
-      const el = this._$.page.querySelector(`.hhbody .fbsec[data-key="${want}"]`), f = el && el.closest('.hhclear');
-      if (f) f.open = true;
-      if (el) el.scrollIntoView({ block: 'start' });
+      const el = this._$.page.querySelector(want === 'clear' ? '.hhbody .hhclear' : `.hhbody .fbsec[data-key="${want}"]`);
+      for (let f = el && el.closest('details'); f; f = f.parentElement && f.parentElement.closest('details')) f.open = true;
+      if (el && this._compact) el.scrollIntoView({ block: 'start' });
     },
     // a row's ⋮: the rest of its actions, kept until the dialog is drawn again (as Problems keeps its rows')
     _hhMoreBtn(k, items, what) {
@@ -305,27 +315,25 @@ export const healthPart = {
     _hhMissLogic() { const k = this._hh.res.looked; return k.read < k.logic ? T('hh_part', { what: P('hh_missed_logic', k.logic - k.read) }) : ''; },
     // ---- check every function
     // what came of it is how the checks stand (0.39.0b9), whoever ran them last: run is only how far this run is
+    // (0.39.0b10) first the checks that failed, each with why, as the way to it; under them when they were run, and the way to run them all
     _hhRunSec() {
-      const run = this._hh.run, going = !!run && !run.end, all = this._hhStands(), was = this._hhStale(), line = this._hhRunLine();
-      let body = `<p class="vnote">${T('hh_run_note')}</p>`;
-      if (!all.length) return section({ key: 'run', title: T('hh_run_title'), body: body + this._hhNone(T('hh_run_none')) });
-      if (going) {
-        body += `<div class="hhprog" role="status">${T('hh_run_progress', { i: run.i + 1, n: run.n, name: esc(this._fnName(run.label)) })}</div>`
-          + btn({ kind: 'secondary', act: 'hh-run-stop', icon: 'mdi:stop', text: run.stop ? T('hh_run_stopping') : T('hh_run_stop'), disabled: run.stop });
-      } else {
-        if (was) body += `<p class="hhnew">${T('hh_run_updated', { was: esc(was), now: esc(this._hass.config.version) })}</p>`;
-        if (run && run.cancelled) body += `<p class="hhbad">${T('hh_run_cancelled', { done: run.i, n: run.n })}</p>`;
-        if (line) body += `<p class="muted" role="status">${line}</p>`;
-        body += btn({ kind: 'primary', act: 'hh-run', icon: 'mdi:flask-outline', text: P('hh_run_btn', all.length) });
-        // (one with no answer right after a run is one that couldn't be replayed)
-        const over = !!run && !run.cancelled, bad = all.filter((x) => x.failed || x.unsure || (over && x.old));
-        body += bad.map((x) => row({
-          key: 'run-' + x.label, cls: 'hhrow', lead: `<ha-icon icon="${x.failed ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>`,
-          title: `<b>${esc(this._fnName(x.label))}</b>`, sub: [x.failed ? P('hh_run_fn_failed', x.failed) : '', x.unsure ? P('hh_run_fn_unsure', x.unsure) : '', over && x.old ? P('hh_run_fn_notrun', x.old) : ''].filter(Boolean).join(' · '),
-          actions: [btn({ kind: 'text', act: 'hh-fn', icon: 'mdi:alert-circle-outline', text: T('hh_open_problems'), data: { label: x.label } })],
-        })).join('');
-      }
-      return section({ key: 'run', title: T('hh_run_title'), body });
+      const run = this._hh.run, going = !!run && !run.end, all = this._hhStands(), was = this._hhStale(), line = this._hhRunLine(), sec = (body) => section({ key: 'run', title: T('hh_run_title'), body });
+      const note = `<p class="vnote">${T('hh_run_note')}</p>`;
+      if (!all.length) return sec(note + this._hhNone(T('hh_run_none')));
+      if (going) return sec(`<div class="hhprog" role="status">${T('hh_run_progress', { i: run.i + 1, n: run.n, name: esc(this._fnName(run.label)) })}</div>`
+        + btn({ kind: 'secondary', act: 'hh-run-stop', icon: 'mdi:stop', text: run.stop ? T('hh_run_stopping') : T('hh_run_stop'), disabled: run.stop }));
+      // (one with no answer right after a run is one that couldn't be replayed)
+      const over = !!run && !run.cancelled, bad = all.filter((x) => x.failed || x.unsure || (over && x.old));
+      const rows = bad.map((x) => {
+        const id = this._checkFirstBad(x.label), c = id && this._checksOf(x.label).find((y) => y.id === id), r = c && this._checkResOf(x.label).get(id), n = x.failed + x.unsure;
+        const say = [x.failed ? P('hh_run_fn_failed', x.failed) : '', x.unsure ? P('hh_run_fn_unsure', x.unsure) : '', over && x.old ? P('hh_run_fn_notrun', x.old) : ''].filter(Boolean).join(' · ');
+        return result({ key: 'run-' + x.label, how: x.failed ? 'bad' : 'unsure', go: true, act: 'go', data: { label: x.label, panel: 'checks', item: id || '' }, title: esc(this._fnName(x.label)),
+          say: say + (r ? `${n > 1 ? '. ' + T('hh_run_first') : ': '}<b>${esc(c.name)}</b>. ${ended(esc(this._checkWhy(c, r)))}` : '') });
+      }).join('');
+      const said = (was ? `<p class="hhnew">${T('hh_run_updated', { was: esc(was), now: esc(this._hass.config.version) })}</p>` : '')
+        + (run && run.cancelled ? `<p class="hhbad">${T('hh_run_cancelled', { done: run.i, n: run.n })}</p>` : '') + (line ? `<p class="muted" role="status">${line}</p>` : note);
+      // (filled when it is what wants doing: none run yet, or Home Assistant is another since)
+      return sec(`${rows}<div class="hhrun"><div>${said}</div>${btn({ kind: was || !line ? 'primary' : 'secondary', act: 'hh-run', icon: 'mdi:flask-outline', text: P('hh_run_btn', all.length), title: T('hh_run_note') })}</div>`);
     },
     // every function with saved checks, one after another in the one sandbox engine (never a second: 0.16.1); a
     // Cancel (or closing) stops after the function in hand, and what's done is kept
@@ -375,8 +383,8 @@ export const healthPart = {
       const { conflicts: list, meant = [] } = this._hh.res;
       // (0.39.0) each can be looked into (does it happen, has it), and said to be meant: those are under a fold
       const line = (c, i, was) => row({
-        key: 'conf-' + conflictKey(c), cls: 'hhrow', lead: '<ha-icon icon="mdi:call-split"></ha-icon>', title: this._cflTag(c) + ' ' + this._conflictText(c),
-        sub: (was ? `<span class="cflm">${esc(this._cflMeantText(this._cflMeant(c)))}</span> ` : '') + esc(`${this._nameOf(c.a.who)}: ${this._hhWhere(c.a.who)} · ${this._nameOf(c.b.who)}: ${this._hhWhere(c.b.who)}`),
+        key: 'conf-' + conflictKey(c), cls: 'hhrow', lead: '<ha-icon icon="mdi:call-split"></ha-icon>', title: this._cflTag(c) + ' ' + this._conflictHead(c),
+        sub: (was ? `<span class="cflm">${esc(this._cflMeantText(this._cflMeant(c)))}</span> ` : '') + this._conflictWho(c, (k) => this._hhWhere(k)),
         actions: this._cflActs(c),
         more: this._hhMoreBtn((was ? 'meant-' : 'conf-') + i, [c.a.who, c.b.who].map((k) => ({ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })), T('hh_conf_title')),
       });
@@ -644,7 +652,7 @@ export const healthPart = {
         actions: [btn({ kind: 'text', act: 'hh-explain', icon: 'mdi:code-braces', text: T('hh_tpl_explain'), data: { i: this._hh.tplRows.indexOf(x) } }), ...this._hhDisBtn('tpl', x, T('hh_tpl_row', { name: nm(x.id), place: esc(tplPlace(x.path)) }), was)],
         more: this._hhMoreBtn('tpl-' + i, [{ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(x.id) }), data: { key: x.id } }], T('hh_tpl_title')),
       });
-      const body = `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` + this._hhRows(t.list.map((x, i) => line(x, i)), T('hh_tpl_none'), missed)
+      const body = (t.n ? `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` : '') + this._hhRows(t.list.map((x, i) => line(x, i)), t.n ? T('hh_tpl_none') : T('hh_tpl_zero'), missed)
         + this._hhDisFold(['tpl', line]);
       // (0.37.0) and, under them, the templates that haven't been true in a while
       return section({ key: 'tpl', title: this._hhHead(T('hh_tpl_title'), t.list.length, 'tpl'), body: body + this._hhTrueSec() });
@@ -680,10 +688,10 @@ export const healthPart = {
       // (0.36.4, B08) what couldn't be read: no helper is called unused then
       const missed = this._lookedMissed(looked);
       const line = (id, i, was) => row({
-        key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(this._hhWhere(id)),
-        actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'hh-go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : [], this._hhDisBtn('orphans', id, esc(this._nameOf(id)), was)),
+        key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(T('hh_orphan_sub', { where: this._hhWhere(id) })),
+        actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : [], this._hhDisBtn('orphans', id, esc(this._nameOf(id)), was)),
       });
-      const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? `<h4 class="hhsub">${P('hh_orphan_n', orphans.length)}</h4>` + orphans.map((id, i) => line(id, i)).join('') : this._hhNone(T('hh_orphan_none')));
+      const body = (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? `<h4 class="hhsub">${P('hh_orphan_n', orphans.length)}</h4>` + orphans.map((id, i) => line(id, i)).join('') : this._hhNone(T('hh_orphan_none')));
       // (0.34.0) blueprints nothing uses
       const bp = this._hh.res.blueprints || [];
       const bpLine = (b, i, was) => row({
@@ -692,7 +700,7 @@ export const healthPart = {
         actions: [btn({ kind: 'text', act: 'hh-bps', icon: 'mdi:open-in-new', text: T('hh_bp_open') }), ...this._hhDisBtn('blueprints', b, esc(b.name), was)],
       });
       const bpBody = (this._hh.res.bpMissed ? `<p class="hhbad" role="status">${T('hh_bp_missed')}</p>` : '') + (bp.length ? `<h4 class="hhsub">${P('hh_bp_title', bp.length)}</h4>` + bp.map((b, i) => bpLine(b, i)).join('') : '');
-      return section({ key: 'orph', title: this._hhHead(T('hh_orphan_title'), orphans.length + bp.length, 'orph'), body: body + bpBody + this._hhDisFold(['orphans', line], ['blueprints', bpLine]) });
+      return section({ key: 'orph', title: this._hhHead(T('hh_orphan_title'), orphans.length + bp.length, 'orph'), body: body + bpBody + fold({ key: 'orph-how', title: T('hh_what_checked'), body: evid(T('hh_orphan_note', { what: esc(what) })) }) + this._hhDisFold(['orphans', line], ['blueprints', bpLine]) });
     },
     // ---- configuration
     _hhConfigSec() {
@@ -740,14 +748,14 @@ export const healthPart = {
       const body = `<p class="vnote">${T('hh_runs_note')}</p>${this._hhActHtml()}` + this._hhRows((early ? [early] : []).concat(list.map((x, i) => line(x, i))), T('hh_runs_none'), missed) + this._hhDisFold(['runs', line]);
       return section({ key: 'runs', title: this._hhHead(T('hh_runs_title'), list.length + nE, 'runs'), body });
     },
-    // ---- actions: Home Assistant's own pages, or the function (the page gives way first)
-    _hhEdit(key, traces) {
-      const n = (this._model && this._model.nodes.get(key)) || this._mkNode(key, 'outside');
+    // ---- actions: Home Assistant's own pages, or the function (the page gives way first), each with the way back to its row
+    _hhEdit(el, traces) {
+      const key = el.dataset.key, from = this._goFromPage(el), n = (this._model && this._model.nodes.get(key)) || this._mkNode(key, 'outside');
       this._closeModal();
       // (0.37.0) Home Assistant's editor opens beside the function's board: the page gives way to it
       if (this._model) this._pageToBoard();
       if (!this._model) { const id = this._itemId(n); if (id) { this._goTo(`/config/${n.domain}/${traces ? 'trace' : 'edit'}/${encodeURIComponent(id)}`); return; } }
-      if (traces) this._openTraces(n); else this._openItem(n, true);
+      if (traces) this._openTraces(n, from); else this._openItem(n, true, from);
     },
     _hhDash(path) {
       this._closeModal();
@@ -760,14 +768,5 @@ export const healthPart = {
     _hhSettings(key) {
       this._closeModal();
       this._moreInfo(key, 'settings');
-    },
-    _hhGo(key, label) {
-      this._closeModal();
-      this._findGo(key, label);
-    },
-    async _hhFn(label) {
-      this._closeModal();
-      if (this._data.ui.current !== label || !this._model) await this._open(label); else this._pageToBoard();
-      this._openProblems();
     },
 };

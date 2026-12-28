@@ -59,7 +59,7 @@ export const managerPart = {
         return true;
       }
       if (t.dataset.lsel != null) { if (t.checked) g.lsel.add(t.dataset.lsel); else g.lsel.delete(t.dataset.lsel); this._mgrFootRefresh(); return true; }
-      if (t.hasAttribute('data-mcats')) { g.cats = t.checked; return true; }
+      if (t.hasAttribute('data-mcats')) { g.cats = t.checked; this._mgrFootRefresh(); return true; }
       // (0.39.0b5) the deliberate choice: what is in another function is added here and kept there
       if (t.hasAttribute('data-mboth')) { g.both = t.checked; if (g.parts) this._mgrCands(); this._renderManager(); return true; }
       if (t.hasAttribute('data-pdiag')) { g.pdiag = t.checked; g.pshow = 200; this._renderPicks(); return true; }
@@ -147,7 +147,8 @@ export const managerPart = {
             btn({ act: 'mgr-merge-sel', icon: 'mdi:call-merge', text: all > 1 ? P('mgr_merge_n', all) : T('mgr_merge'), disabled: all < 2 || g.busy, title: T('mgr_merge_t') })],
           cancel: false,
           primary: { act: 'mgr-import-sel', text: g.busy ? T('importing_2') : n ? P('mgr_import_n', n) : T('import_selected'), disabled: !n || g.busy },
-          reason: !g.busy && !n ? (all > 1 ? T('mgr_why_merge') : T('mgr_why_detect')) : '',
+          // (0.39.0b10) what Import writes, said as it is ticked: how many pieces, into how many functions, and what each gets
+          reason: g.busy ? '' : !n ? (all > 1 ? T('mgr_why_merge') : T('mgr_why_detect')) : this._mgrSays(n),
         });
       }
       if (g.tab === 'labels') {
@@ -158,6 +159,10 @@ export const managerPart = {
       // (0.39.0b5) how many of the ticked are in another function: they move, or stay there too, as the tick above says
       const tgt = g.target !== '__new' ? g.target : null, theirs = [...this._pick].filter((k) => this._ownFns(k, tgt).length).length;
       return dialogFoot({ cancel: false, primary: { act: 'mgr-pick-add', text: n ? T('add_to_4', { n: P('n_items', n), to }) : T('add'), disabled: !n }, reason: n ? (theirs ? (g.both ? P('pick_both_n', theirs) : P('pick_move_n', theirs)) : '') : T('mgr_why_pick') });
+    },
+    _mgrSays(n) {
+      const g = this._mgr, k = new Set([...g.sel].flatMap((i) => ((g.cands || [])[i] ? this._mgrIn(g.cands[i]) : []))).size, fns = P('n_functions', n);
+      return !k ? '' : g.cats ? P('mgr_sel_say_cat', k, { fns }) : P('mgr_sel_say', k, { fns });
     },
     _mgrFootRefresh() { const f = this._$.page.querySelector('.mgr .dft'); if (f && this._mgr) f.outerHTML = this._mgrFoot(); },
 
@@ -354,6 +359,8 @@ export const managerPart = {
     // (0.39.0b5) what a function's row still has to add: its missing pieces that are ticked (one that is another
     // function's isn't, until it is ticked)
     _mgrTodo(c) { return c.missing.filter((id) => c.keep.has(id)); },
+    // ... and of a row of either kind: what importing it takes in
+    _mgrIn(c) { return c.fn ? this._mgrTodo(c) : c.members.filter((id) => c.keep.has(id)); },
     // why an offer is made, in words: on the row it's shown on
     _mgrWhy(o) {
       const g = this._mgr, other = o.byPart == null ? '' : ((g.cands || []).find((c) => c.parts.includes(o.parts.find((p) => p !== o.byPart))) || {}).name || '';
@@ -459,7 +466,7 @@ export const managerPart = {
         if (!c || (c.fn && !this._mgrTodo(c).length)) continue;
         try {
           if (c.fn) {
-            const ids = c.missing.filter((id) => c.keep.has(id));
+            const ids = this._mgrIn(c);
             this._toast(T('adding_to', { count: P('n_pieces', ids.length), name: c.name }));
             const r = await this._labelMany(ids, c.fn, g.cats, { keep: g.both });
             moved.push(...r.moved);
@@ -468,7 +475,7 @@ export const managerPart = {
             done.push(c.fn);
             c.parts.forEach((p) => { g.parts[p].fn = c.fn; }); c.split = false;
           } else {
-            const ids = c.members.filter((id) => c.keep.has(id)), name = String(c.name || '').trim();
+            const ids = this._mgrIn(c), name = String(c.name || '').trim();
             if (!ids.length || !name) continue;
             this._toast(T('importing', { name }));
             const r = await this._importGroup(name, c.icon, c.color, ids, g.cats, c.cat, { keep: g.both });

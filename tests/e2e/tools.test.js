@@ -390,7 +390,7 @@ test('4.5 a run in History lights its path, with its trace a click away', async 
   check('4.5 the bar shows when and how it ended', /Finished/.test(await fbq(page, '.litbar').textContent()));
   await fbq(page, '.litbar [data-act="lit-trace"]').click();
   check('4.5 Open trace opens Home Assistant\'s trace in the drawer', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'frame' && /\/trace\/2002\?run_id=/.test(b._dw.state.url)), 3000));
-  await fbq(page, '.drawer [data-act="back"]').click();
+  await fbq(page, '.drawer .dhead [data-act="go-back"]').click();
   check('4.5 Back returns to History as it was', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'debug' && b._dbgFlt === 'run'), 3000));
   // 0.39.0b7 the latest events come from Home Assistant's own record: the list emptied and read backwards from now, with
   // nothing live, has the door and the run again, and the run knows what led to it

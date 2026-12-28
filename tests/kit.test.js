@@ -78,3 +78,19 @@ const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } 
   check('0.39.0b7 lead: wide, a line of text as ever; on a phone it folds, and says all of it where it is all there is', lead('About <b>it</b>', { id: 'x' }) === '<p class="dlead" id="x">About <b>it</b></p>' && /^<details class="fblead"><summary><p class="vnote">About<\/p>/.test(lead('About', { phone: true, cls: 'vnote' })) && lead('About', { phone: true, full: true }) === '<p class="dlead">About</p>');
   check('0.39.0b7 lead: a page folds its own on a phone, and is still described by it', /aria-describedby="fbpglead"/.test(page({ lead: 'L', phone: true })) && /<details class="fblead"><summary><p class="dlead" id="fbpglead">L</.test(page({ lead: 'L', phone: true })) && !/details/.test(page({ lead: 'L' })));
 }
+
+// 0.39.0b10: what came of something, one way everywhere: a sign with a shape of its own, a line of a flat list, and its buttons
+{
+  const { SIGNS, sign, result, evid, acts } = require('./lib/board-lib');
+  check('0.39.0b10 sign: every outcome has a shape of its own, so it is told without its color; it is not read out (the words say it)', new Set(Object.values(SIGNS)).size === Object.keys(SIGNS).length && Object.keys(SIGNS).every((k) => sign(k) === `<ha-icon class="sg sg-${k}" icon="${SIGNS[k]}" aria-hidden="true"></ha-icon>`), SIGNS);
+  const open = result({ key: 'k"1', how: 'bad', title: 'T', say: 'why', body: '<i>b</i>', actions: ['A', null], apart: ['Z'], more: 'M', act: 'x', data: { id: '1' } });
+  check('0.39.0b10 result: open, its title closes it, and it has what is said, what that rests on, and its buttons, the one that sets it aside apart',
+    open === `<div class="rsr rs-bad open" data-key="k&quot;1">${sign('bad')}<div class="rsm"><button type="button" class="rst" data-act="x" data-id="1" aria-expanded="true">T</button><div class="rss">why</div><i>b</i><div class="racts">A<span class="rap">Z</span></div></div><span class="rsx">M</span></div>`, open);
+  const shut = result({ how: 'ok', title: 'T', say: 'why', body: '<i>b</i>', actions: ['A'], act: 'x', open: false });
+  check('0.39.0b10 ... closed, the body and the buttons aren\'t there, and what is said is', /aria-expanded="false"/.test(shut) && /why/.test(shut) && !/<i>|racts/.test(shut), shut);
+  const go = result({ title: 'T', act: 'go', go: true, body: 'b', actions: ['A'] });
+  check('0.39.0b10 ... one that leads somewhere is a way there, not something to open', !/aria-expanded|racts/.test(go) && /mdi:chevron-right/.test(go), go);
+  check('0.39.0b10 ... one with nothing to press is words', /<span class="rst">T<\/span>/.test(result({ title: 'T' })) && !/<button/.test(result({ title: 'T' })));
+  check('0.39.0b10 acts: no buttons, no line; one to set it aside alone is still at its end', acts([null, false]) === '' && acts(null, ['Z']) === '<div class="racts"><span class="rap">Z</span></div>' && acts(['A']) === '<div class="racts">A</div>');
+  check('0.39.0b10 evid: what it rests on, marked where that is weak', evid('from the logbook') === '<p class="evid"><span>from the logbook</span></p>' && /class="evid t-amber"/.test(evid('x', { tone: 'amber' })));
+}

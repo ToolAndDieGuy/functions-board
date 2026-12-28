@@ -1,4 +1,4 @@
-import { VER_DOMAINS, btn, canon, cleanLayout, cmpPut, cmpRun, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, fold, helpBtn, P, platformOf, snapOn, T, dateText } from '../lib/index.js';
+import { VER_DOMAINS, btn, canon, cleanLayout, cmpPut, cmpRun, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, fold, helpBtn, P, platformOf, snapOn, T, tag, dateText } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -169,13 +169,12 @@ export const versionsPart = {
       if (gone()) return;
       const { vs, active, base, guess, layoutOnly } = r, viewing = this._ver && this._ver.label === label ? this._ver.id : null;
       this._verCache = { label, vs, active: active ? active.id : null, base: base ? base.id : null, print: r.prints['2'] || '', fn: r.fn, keeps: this._verKeeps(r.now) };
-      const row = (v, top, mine) => `<div class="vrow${active && active.id === v.id ? ' on' : ''}${top ? ' top' : ''}${viewing === v.id ? ' view' : ''}" data-id="${esc(v.id)}"><div class="vh"><b>${esc(this._verName(v))}</b>${active && active.id === v.id ? `<span class="vbadge">${T('ver_active')}</span>` : ''}${v.auto ? `<span class="vauto">${T('ver_auto')}</span>` : ''}</div>${v.desc ? `<div class="vdesc">${esc(v.desc)}</div>` : ''}<div class="vm">${esc(this._verWhen(v.at))}${v.by ? ' · ' + esc(v.by) : ''}</div><div class="vdn" data-key="dn" data-id="${esc(v.id)}">${esc(this._verDnText(label, v))}</div>${active && active.id === v.id ? onNote : ''}`
-        // (0.38.0rc25) what a row is mostly opened for comes first: Make active (on the active one, Save)
-        + '<div class="vb">'
-        + (mine || `<button data-act="ver-restore" data-id="${esc(v.id)}"${active && active.id === v.id ? ' disabled' : ''} title="${active && active.id === v.id ? T('ver_is_active') : T('ver_restore_t')}"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${T('ver_restore')}</button>`)
-        + `<button data-act="ver-open" data-id="${esc(v.id)}"><ha-icon icon="mdi:tab"></ha-icon>${T('ver_open')}</button><button data-act="ver-compare" data-id="${esc(v.id)}" title="${T('ver_cmp_t')}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx" data-id="${esc(v.id)}"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button>`
-        // (0.37.0rc3) what is used less (rename, download, delete) is under one menu: a row is one line of buttons
-        + `<button class="ib" data-act="ver-more" data-id="${esc(v.id)}" aria-haspopup="menu" aria-label="${esc(T('ver_more_t', { name: this._verName(v) }))}" title="${esc(T('ver_more_t', { name: this._verName(v) }))}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button></div></div>`;
+      // (0.39.0b10) looking at a version (Compare, on the board, in the sandbox) is one group; Make active…, which opens a review of what
+      // it would change, stands apart, and first (0.38.0rc25). What is used less is under the ⋮
+      const data = (v) => ({ id: v.id }), isOn = (v) => !!active && active.id === v.id;
+      const look = (v) => `<span class="vlook">${btn({ kind: 'text', act: 'ver-compare', icon: 'mdi:compare-horizontal', text: T('ver_cmp_btn'), title: T('ver_cmp_t'), data: data(v) })}${btn({ kind: 'text', act: 'ver-open', icon: 'mdi:tab', text: T('ver_open'), data: data(v) })}${btn({ kind: 'text', act: 'ver-sbx', icon: 'mdi:flask-outline', text: T('ver_try'), data: data(v) })}</span>`;
+      const row = (v, top, mine) => `<div class="vrow${isOn(v) ? ' on' : ''}${top ? ' top' : ''}${viewing === v.id ? ' view' : ''}" data-id="${esc(v.id)}" data-key="v-${esc(v.id)}"><div class="vh"><b>${esc(this._verName(v))}</b>${isOn(v) ? tag(T('ver_active'), 'blue') : ''}${v.auto ? `<span class="vauto">${T('ver_auto')}</span>` : ''}${btn({ kind: 'icon', act: 'ver-more', icon: 'mdi:dots-vertical', label: T('ver_more_t', { name: this._verName(v) }), data: data(v), cls: 'vmore' }).replace('<button ', '<button aria-haspopup="menu" ')}</div>${v.desc ? `<div class="vdesc">${esc(v.desc)}</div>` : ''}<div class="vm">${esc(this._verWhen(v.at))}${v.by ? ' · ' + esc(v.by) : ''}</div><div class="vdn" data-key="dn" data-id="${esc(v.id)}">${esc(this._verDnText(label, v))}</div>${isOn(v) ? onNote : ''}`
+        + `<div class="vb">${mine || btn({ kind: 'secondary', act: 'ver-restore', icon: 'mdi:check-circle-outline', text: T('ver_restore_b'), title: isOn(v) ? T('ver_is_active') : T('ver_restore_t'), data: data(v), disabled: isOn(v) })}${look(v)}</div></div>`;
       // Save as a new version, and Save over… (the active version, or the one the changes came from: what's there now, its
       // layout too); on the active version's row they stand in for Make active
       // (0.37.0rc3) on the active version there is something to save only when which automations are on differs from
@@ -186,15 +185,17 @@ export const versionsPart = {
       const refOn = snap ? snapOn(snap, (k, it) => this._liveOf(k, it)) : null, nowOn = snapOn(r.now);
       const onDiffers = !!active && !!refOn && canon(refOn) !== canon(nowOn || {});
       const canSave = !active || !refOn || onDiffers;
-      const saveOver = base ? `<button${canSave ? '' : ' disabled'} data-act="ver-over" title="${esc(canSave ? T('ver_over_t', { name: this._verName(base) }) : T('ver_over_same'))}"><ha-icon icon="mdi:content-save-outline"></ha-icon>${T('ver_over_b')}</button>` : '';
+      const saveOver = base ? btn({ kind: canSave ? 'secondary' : 'text', act: 'ver-over', icon: 'mdi:content-save-outline', text: T('ver_over_b'), title: canSave ? T('ver_over_t', { name: this._verName(base) }) : T('ver_over_same'), disabled: !canSave }) : '';
       if (gone()) return;
       // ... and the panel says so, with the way back to how the version has them
       const ids = Object.keys(refOn || {}).filter((id) => nowOn && id in nowOn), to = { on: ids.filter((id) => refOn[id] && !nowOn[id]), off: ids.filter((id) => !refOn[id] && nowOn[id]) };
       const onNote = onDiffers ? `<div class="vonoff" data-key="onoff"><ha-icon icon="mdi:power"></ha-icon><span>${esc(T('ver_onoff_differs'))}</span>${to.on.length || to.off.length ? btn({ kind: 'text', act: 'ver-onoff-back', data: { id: active.id }, text: T('ver_onoff_back') }) : ''}</div>` : '';
-      const asNew = `<button${canSave ? ' class="primary"' : ''} data-act="ver-new"><ha-icon icon="mdi:content-copy"></ha-icon>${vs.length ? T('ver_copy_b') : T('ver_save_b')}</button>`;
+      const asNew = btn({ kind: canSave ? 'primary' : 'secondary', act: 'ver-new', icon: 'mdi:content-copy', text: vs.length ? T('ver_copy_b') : T('ver_save_b') });
+      // (0.39.0b10) what runs now and is no version of its own: how many pieces it is from the one it came from (_verDnFill), never "active"
+      const from = !base ? T('ver_now_unsaved') : guess ? T('ver_unsaved_newest', { name: this._verName(base) }) : layoutOnly ? T('ver_unsaved_layout', { name: this._verName(base) }) : this._verNowText(label, base) || T('ver_unsaved_from', { name: this._verName(base) });
       const head = active
         ? row(active, true, asNew + saveOver)
-        : `<div class="vrow cur on top"><div class="vh"><b>${vs.length ? T('ver_unsaved') : T('ver_now')}</b><span class="vbadge">${T('ver_active')}</span></div><div class="vm">${base ? (guess ? T('ver_unsaved_newest', { name: esc(this._verName(base)) }) : layoutOnly ? T('ver_unsaved_layout', { name: esc(this._verName(base)) }) : T('ver_unsaved_from', { name: esc(this._verName(base)) })) : T('ver_now_unsaved')}</div><div class="vb">${asNew}${saveOver}</div></div>`;
+        : `<div class="vrow cur top" data-key="v-now"><div class="vh"><b>${T('ver_now')}</b></div><div class="vm"${base && !guess && !layoutOnly ? ` data-from="${esc(base.id)}"` : ''}>${esc(from)}</div><div class="vb">${asNew}${saveOver}</div></div>`;
       const rest = vs.slice().reverse().filter((v) => !active || v.id !== active.id);
       this._put(box, head + (rest.length ? rest.map((v) => row(v)).join('') : vs.length ? '' : `<div class="muted pad">${T('ver_none')}</div>`));
       this._verSetDraw(label, r);
@@ -210,7 +211,7 @@ export const versionsPart = {
       // (0.39.0b8) what Home Assistant does with a version is asked once there is one
       box.hidden = !flows.length && !r.vs.length;
       this._put(box, (flows.length ? `<div class="dwarn vnr" data-key="nr"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(T('ver_warn_nodered', { flows: flows.join(', ') }))}</span></div>` : '')
-        + (!r.vs.length ? '' : field({ cls: 'vextrafn', label: T('vset_extra'), hint: T('vset_extra_hint'), control: `<select name="vextra-fn">${opt('park', T('vset_park'))}${opt('leave', T('vset_leave'))}${opt('delete', T('vset_delete'))}</select>` })));
+        + (!r.vs.length ? '' : fold({ key: 'vset', title: T('vset_h'), body: field({ cls: 'vextrafn', label: T('vset_extra'), hint: T('vset_extra_hint'), control: `<select name="vextra-fn">${opt('park', T('vset_park'))}${opt('leave', T('vset_leave'))}${opt('delete', T('vset_delete'))}</select>` }) })));
     },
     // (0.38.0) what a version of this function can't keep or change, from what the integration read of it: its Node-RED
     // flows, the blueprints its automations are made from, what is set up in YAML (said where a version is saved)
@@ -230,23 +231,24 @@ export const versionsPart = {
     },
     // (0.37.0rc3) How each version differs from what's there now, said on its row: worked out after the list is drawn,
     // the newest twelve (each needs its snapshot read), and kept while the version and the function are as they were
-    _verDnText(label, v) { const d = this._verDn && this._verDn.get(label + '|' + v.id + '|' + v.at + '|' + (this._verDnGen || '')); return d == null ? '' : d; },
+    _verDnOf(label, v) { const n = this._verDn && this._verDn.get(label + '|' + v.id + '|' + v.at + '|' + (this._verDnGen || '')); return n == null ? null : n; },
+    _verDnText(label, v) { const n = this._verDnOf(label, v), a = this._verCache && this._verCache.active === v.id; return n == null ? '' : n ? P('ver_dn', n) : a ? '' : T('ver_dn_same'); },
+    // ... and of what runs now, from the version it came from
+    _verNowText(label, v) { const n = this._verDnOf(label, v); return n ? P('ver_now_dn', n, { name: this._verName(v) }) : ''; },
     async _verDnFill(label, vs, now, active, prints) {
       const gen = this._verDnGen = ((prints && prints['2']) || canon(now.members || [])) + '|' + canon(snapOn(now) || {});
       this._verDn = this._verDn || new Map();
       for (const v of vs.slice().reverse().slice(0, 12)) {
         const key = label + '|' + v.id + '|' + v.at + '|' + gen;
         if (!this._verDn.has(key)) {
-          let text = '';
-          try {
-            const d = diffSnapshots(await this._verSnapOf(label, v), now, { name: (k) => this._boxName(k) });
-            text = active && active.id === v.id && !d.items.length ? '' : d.items.length ? P('ver_dn', d.items.length) : T('ver_dn_same');
-          } catch (e) { text = ''; }
-          this._verDn.set(key, text);
+          let n = null;
+          try { n = diffSnapshots(await this._verSnapOf(label, v), now, { name: (k) => this._boxName(k) }).items.length; } catch (e) { n = null; }
+          this._verDn.set(key, n);
         }
         if (!this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current || gen !== this._verDnGen) return;
-        const el = [...this._$.drawer.querySelectorAll('.vlist .vdn')].find((x) => x.dataset.id === v.id);
-        if (el && el.textContent !== this._verDn.get(key)) el.textContent = this._verDn.get(key);
+        const put = (el, text) => { if (el && text && el.textContent !== text) el.textContent = text; }, d = this._$.drawer;
+        put([...d.querySelectorAll('.vlist .vdn')].find((x) => x.dataset.id === v.id), this._verDnText(label, v));
+        put([...d.querySelectorAll('.vlist .vm[data-from]')].find((x) => x.dataset.from === v.id), this._verNowText(label, v));
       }
     },
     _verMore(el) {
@@ -541,7 +543,7 @@ export const versionsPart = {
       el.hidden = false;
       this._fitLitbar();
       const d = V && V.diff;
-      el.innerHTML = `<div class="vtrow"><button class="vtab${V ? '' : ' on'}" data-act="vtab" data-id=""><span class="vdot"></span>${T('ver_current_tab')}<span class="vact">${T('ver_active')}</span></button>`
+      el.innerHTML = `<div class="vtrow"><button class="vtab${V ? '' : ' on'}" data-act="vtab" data-id=""><span class="vdot"></span>${T('ver_current_tab')}</button>`
         + tabs.map((t) => `<span class="vtab${V && V.id === t.id ? ' on' : ''}"><button data-act="vtab" data-id="${esc(t.id)}"><ha-icon icon="mdi:history"></ha-icon>${esc(t.name)}</button><button class="ib" data-act="vtab-win" data-id="${esc(t.id)}" title="${T('ver_new_window')}"><ha-icon icon="mdi:open-in-new"></ha-icon></button><button class="ib" data-act="vtab-x" data-id="${esc(t.id)}" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></span>`).join('') + '</div>'
         + (V ? `<div class="vban"><ha-icon icon="mdi:history"></ha-icon><span>${V.active ? T('ver_banner_on', { name: esc(V.name), when: esc(this._verWhen(V.at)) }) : T('ver_banner', { name: esc(V.name), when: esc(this._verWhen(V.at)) })}${d && !V.active ? ' ' + T('ver_diff', { changed: d.changed.size, only: d.only.size, added: d.added.length }) : ''}</span><button data-act="ver-compare" data-id="${esc(V.id)}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx-cur"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button><button data-act="ver-restore" data-id="${esc(V.id)}"${V.active ? ` disabled title="${esc(T('ver_is_active'))}"` : ''}><ha-icon icon="mdi:backup-restore"></ha-icon>${T('ver_restore')}</button></div>` : '');
     },

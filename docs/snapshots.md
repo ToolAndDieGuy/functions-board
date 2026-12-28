@@ -160,7 +160,8 @@ groups, newest first:
   in Garage", "Before deleting a helper", "Before turning automations on or off").
 - **On opening**.
 
-Each row has its time, its size, **Put back…**, and a delete button, which asks in the row itself ("Delete *Before
+Each row has its time, what it holds and can put back, by kind (*Holds 9 automations, 2 scripts, 1 scene, 4 helpers, names, areas and
+labels, the board's own layouts, checks and rules*), **Put back…**, and a delete button, which asks in the row itself ("Delete *Before
 rewiring the garage*? It can't be undone. Nothing in Home Assistant changes."). An automatic snapshot that would be the
 same as one already kept in its group isn't kept again: that row says *unchanged when checked* with the time instead,
 and counts as that new when older ones make room (it was just the home as it is).

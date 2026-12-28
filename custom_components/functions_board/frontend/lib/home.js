@@ -1,17 +1,19 @@
 // The Home page's rules (0.37.0), as pure functions: what one tag a function's card wears, and the order of the cards
 // (0.38.0: the person's choice, one of HOME_SORTS or an order of their own, kept by BoardSync).
 //
-// A card: { label, name, probs: { e, w } | null (Problems' counts: errors, worth a look), checks: n (its saved checks),
+// A card: { label, name, probs: { e, w, ce, cw } | null (Problems' counts: errors, worth a look; and how many of each are its saved
+// checks: a failed one is listed there too), checks: n (its saved checks),
 // checkOk, checkFailed, checkUnsure: n (those that pass, fail and can't say, as they and what they run on are now; the rest have
 // no answer: made or changed since they were last run), runBad: n (its automations whose last run failed: Home
 // health's own list of them), paused: bool, ran: ms | null (its newest run),
 // size: n (its pieces and devices), changed: ms | null (last edited, or a version made active), areas: [names] }.
 //
-// homeNeeds(card) -> [{ k: 'problem' | 'run' | 'check' | 'look', n }], the most pressing first: why the function needs a
+// homeNeeds(card) -> [{ k: 'problem' | 'run' | 'check' | 'look', n, tone }], the most pressing first: why the function needs a
 // look, and the one answer to that question on Home (0.39.0b8). The count at the head, its filter, the order "Problems,
-// most first", the card's tag and the red of its Failed figure all ask it, so none of them can say another thing.
+// most first", the line on its card and the red of its Failed figure all ask it, so none of them can say another thing.
+// (0.39.0b10) A failed check is said as one and leads to it: it was counted as a problem, and Home said "1 problem" of it.
+// tone: red for what is known to be wrong, amber for what can't be told or is worth a look.
 // homeTag(card) -> the first of those, else 'paused' | 'off' (some of its automations: card.off of card.autos) | null.
-// One tag at most; every function the count has wears its reason.
 // homeOrder(cards, by, order) -> a sorted copy: by one of HOME_SORTS, or by `order` (a list of label ids; what it
 // doesn't have comes after, by name). What is alike is by name.
 import { P, T } from './i18n.js';
@@ -71,8 +73,9 @@ export function onState(now, pause, ref) {
 
 // something broken, an automation whose last run failed, a saved check that fails or can't say, a thing worth a look
 export function homeNeeds(c) {
-  const p = (c && c.probs) || {};
-  return [{ k: 'problem', n: p.e }, { k: 'run', n: c && c.runBad }, { k: 'check', n: c && (c.checkFailed || 0) + (c.checkUnsure || 0) }, { k: 'look', n: p.w }].filter((x) => x.n > 0);
+  const p = (c && c.probs) || {}, less = (a, b) => (a || 0) - (b || 0);
+  return [{ k: 'problem', n: less(p.e, p.ce), tone: 'red' }, { k: 'run', n: c && c.runBad, tone: 'red' }, { k: 'check', n: c && (c.checkFailed || 0) + (c.checkUnsure || 0), tone: c && c.checkFailed ? 'red' : 'amber' },
+    { k: 'look', n: less(p.w, p.cw), tone: 'amber' }].filter((x) => x.n > 0);
 }
 export function homeTag(c) {
   const first = homeNeeds(c)[0];
@@ -113,16 +116,17 @@ export function checkWords(c) {
   const n = c.checks || 0, old = checksOld(c);
   if (!n) return '';
   if (old === n) return P('home_checks', n);
-  const main = c.checkFailed ? P('home_checks_failed', n, { k: c.checkFailed }) : c.checkUnsure ? P('home_checks_unsure', n, { k: c.checkUnsure }) : old ? P('home_checks_some', n, { k: c.checkOk }) : P('home_checks_ok', n);
-  return main + (old ? ', ' + P('home_checks_old', old) : '');
+  return (checkBad(c) || (old ? P('home_checks_some', n, { k: c.checkOk }) : P('home_checks_ok', n))) + (old ? ', ' + P('home_checks_old', old) : '');
 }
+// ... what failed or couldn't tell alone, of how many: "1 of 2 checks failed" ('' where none did)
+export function checkBad(c) { const n = c.checks || 0; return c.checkFailed ? P('home_checks_failed', n, { k: c.checkFailed }) : c.checkUnsure ? P('home_checks_unsure', n, { k: c.checkUnsure }) : ''; }
 export function cardFigures(c, got) {
   const a = got && !got.wait && got.days && c.autos + (c.na || 0) > 0 ? got.a : null, old = checksOld(c);
   return [
     { k: 'runs', v: a ? a.ran : null, trend: a && got.trend !== 'same' ? got.trend || null : null },
     { k: 'failed', v: a ? a.failed : null, bad: !!a && a.failed > 0 && c.runBad > 0 },
     { k: 'stopped', v: a ? a.stopped : null, more: !!a && a.stopped > 0 && a.more },
-    ...(c.checks ? [{ k: 'checks', v: old === c.checks ? c.checks : c.checkOk || 0, of: old === c.checks ? null : c.checks, warn: (c.checkFailed || 0) + (c.checkUnsure || 0) > 0 }] : []),
+    ...(c.checks ? [{ k: 'checks', v: old === c.checks ? c.checks : c.checkOk || 0, of: old === c.checks ? null : c.checks, bad: c.checkFailed > 0, warn: !c.checkFailed && c.checkUnsure > 0 }] : []),
   ];
 }
 export const ORDERS_MAX = 10;

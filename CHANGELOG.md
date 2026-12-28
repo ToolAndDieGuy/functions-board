@@ -1,5 +1,71 @@
 # Changelog
 
+## Unreleased
+
+0.39.0b10 is about the screens: what needs you comes first, a line that names something leads to it, and there is one way back. It
+comes from an outside review of how the board looks and reads, at a phone's width and a wide one.
+
+### Added
+
+- **One way back, everywhere.** Go somewhere from Home, Home health, Problems, Checks, History or a comparison, and the panel you arrive at
+  has a way back that says where to ("Back to Home health"). It goes to the very line you pressed. From a page, the browser's Back
+  does the same.
+- **Both moments of a comparison.** Compare shows the first difference and the moment a rule is broken from, each with **Show**, which
+  opens the sandbox right there. Over the sandbox you can go between the two moments and between your change and what is saved.
+- **Fit the selection**, beside Fit: the box you picked and what it is joined to, in the room there is. Opening a box's panel does it by
+  itself when the panel would cover some of them, and closing it puts the board back as it was.
+- **Keep all asks first.** Before Explore's scenarios are kept as checks, each is listed by the name it will have, with what must run and
+  what must be so at the end, and a tick to leave one out. **See the results** goes to them.
+- **An example on the first screen**: one function, drawn, with the two ways to start right under it.
+
+### Changed
+
+- **Home says which and why.** A function that needs a look says so in a line under its name, and the line opens it at that check, that
+  automation's runs or its problems. What Home health found is one line, **Across the home**, that says "Nothing found" when nothing was.
+  On a phone the list of functions starts in the top half of the screen. A function that hasn't run lately says that in place of
+  an empty chart.
+- **Checks answers first.** At the top: "1 of 2 failed", and when they ran. One that failed is open, with what was expected, what came
+  and **Replay**; one that passes is a line until you press it.
+- **Problems leads with what is wrong**: "Garage open timer should end idle; it ended active", then in which check. What fixes it is the
+  first button, and Dismiss stands apart. With nothing wrong it says what was looked at.
+- **Compare reads from the top**: your change, the answer with when it breaks and what the rule allows, both moments, the bars, then every
+  scenario tried. On a phone it has the whole height. What still passes but behaves differently says how: "Bed Light is on for 30 min
+  longer".
+- **The rules' dialog says whose rules they are** ("Rules for every check of Garage") and what a time comes to exactly ("Exactly 5 s
+  is still allowed", "0 s: not even for a moment"). Saved from a comparison, it says there that your change is still a draft, with an
+  Undo for the rules.
+- **A replay opens on what came of it**, on a wide screen too, with the controls one tab away.
+- **Home health has a tab for each section with something in it**, and one for the rest: "Nothing found in 6 more". A conflict says what
+  gets opposite commands and when, then each automation with what it does.
+- **Why? puts the answer first**, under the run you asked about, with how long before it was and what it rests on. The other changes are
+  listed after it.
+- **History**: a clock beside Following live, where a red dot looked like a fault, and **Looking at** says which moment the board shows.
+- **The Map says who uses a setting**: "Live setting · 3 functions" over its value, and under it each function with what its automations do
+  with it. What is only reached through something else is apart, and said to be what could follow.
+- **Versions**: **Running now**, with how many pieces differ from the version it came from. **Make active…** stands apart from the three
+  ways to look at a version. What Home Assistant does with nobody there is under a fold of that name.
+- **Turn off stands apart** at the end of a box's actions, as it changes your home now. A test's two ways say where they happen: **Try in
+  sandbox**, **Run at home**.
+- **Edit with nothing pinned** gives you one step of each part to pin when the function has no numbers or times. **Arrange** comes with the
+  first pin.
+- **Sort into functions says what it will write** beside its button: "11 pieces into 2 functions: each gets its function's label, and its
+  category if it has none".
+- **Snapshots says what each one holds**, by kind, where it said "60 items".
+- **On a phone's list**, what a piece is wired to is one line until you pick the piece.
+- **Messages keep clear** of a panel, of Save and of the bar at the bottom.
+- **What came of something looks the same everywhere**: a sign with a shape of its own for each outcome, so it can be told without its
+  color, what it rests on in one line under it, and its buttons.
+
+### Fixed
+
+- Closing a dialog put the keyboard on a box of the board when what it was opened from had been drawn again. It goes to that button as it is
+  now, or to where the dialog's own action put it.
+- A page stayed laid out for a phone, or for a wide screen, when the window was resized across the two, until something else changed.
+- On a phone, a check's editor laid a step's value over its words, and a list with a long name in it was wider than its dialog.
+- With a 12-hour clock, what Edit and Compare say of a time you changed was still in 24 hours.
+- On a phone, a panel's name was cut to a few letters by the buttons beside it in History.
+- A box picked while a run's trace was open from History did nothing. Its panel takes the trace's place.
+
 ## 0.39.0b9 (2026-12-28)
 
 0.39.0b9 is about what you can rely on: that what you saved is kept, and that what the board says is of how things are now. It
@@ -21,8 +87,9 @@ comes from an outside review of b8. Nothing looks very different yet; that is th
   back**.
 - **Record it again**, on a saved check that can't say because your automations now read something it didn't capture: one
   press plays the same steps from your home as it is now and saves them over the check.
-- **What Home counts, a card says.** "With problems" now also counts a function whose automation's last run failed, and
-  every card in it wears the reason: problems, last run failed, checks to look at, or something worth a look.
+- **What Home counts, a card says, and leads to.** **Need a look** also counts a function whose automation's last run failed, a
+  saved check that failed or can't tell, and something worth a look. Each says why in a line under its name ("1 of 2 checks
+  failed"), and that line opens it: that check, that automation's runs, the function's problems.
 - **Merge anything in Sort into functions.** The import groups by wiring, and can't know that a leak alarm, a
   siren and a door reminder are all "safety". Tick any rows and press **Merge**: new groups become one group, groups ticked
   with a function join it, and of two functions or more you choose which one stays. The others' pieces move into it
@@ -59,7 +126,7 @@ comes from an outside review of b8. Nothing looks very different yet; that is th
   values the entity says it can take. A check can expect an attribute at its end (**ends with its**). Explore suggests
   such rules ("When Stove becomes on, Thermostat fan mode must be on within 10 s"), and a scenario kept as a check, or a
   run saved as one, expects the attribute the automation set.
-- **Explore from a saved check.** A check's ⋯ menu has **Explore from here**: its steps are played in the sandbox, and Explore
+- **Explore from a saved check.** A check's ⋮ menu has **Explore from here**: its steps are played in the sandbox, and Explore
   starts from where they leave the home.
 - **Edit a suggested rule before adding it.** Each rule Explore offers has **Edit** beside **Add**: the rules' editor opens on
   it, and what you save is the function's rule.
@@ -137,8 +204,8 @@ comes from an outside review of b8. Nothing looks very different yet; that is th
   change to it, near and far. See [Map](docs/map.md).
 - **Look into a conflict.** Two automations that start from the same thing and pull one device two ways may never do it
   together. **Look into it**, in Problems and Home health, says whether the sandbox can make it happen and whether your home's
-  logbook has it happening, and what it takes. When it's on purpose, **It's meant** takes it off the list on every board, until
-  what either automation does there changes. See [Conflicts](docs/home-health.md#conflicts).
+  logbook has it happening, and what it takes. When it's on purpose, **That's intended** takes it off the list on every
+  board, until what either automation does there changes. See [Conflicts](docs/home-health.md#conflicts).
 
 ### Changed
 
@@ -164,23 +231,23 @@ comes from an outside review of b8. Nothing looks very different yet; that is th
   longer the dimmest row, and a single step has no step buttons over it.
 - **Compare leads with what is different.** The line about rules is one sentence under it, and Edit has one leading way to
   try a change, **See what it would have done**, with the sandbox beside it.
-- **Home on a phone opens in Rows**: the name, its tag and when it last ran, and a tap opens the function. Cards are one press
-  away, and what you choose is kept.
+- **Home on a phone opens in Rows**: the name, when it last ran and why it needs a look, and a tap opens the function. Edit, Checks
+  and History are behind a row's **⋮**. Cards are one press away, and what you choose is kept.
 - **Home no longer points at functions without saved checks.** The tile, the dash and the "No checks yet" are gone; a function
   that has checks shows them. **Check every function** is at the end of Home health until there is a check to run.
-- **Home health on a phone** shows its sections under one another, those with something in them first, and names the ones with
-  nothing in one line.
+- **Home health on a phone** shows the sections with something in them under one another, with a button for each at the top, and puts
+  the others behind one line.
 - **Home doesn't count an automation in YAML without an `id`.** Home health still lists it: nothing is wrong with it, and only
   a text editor can change it.
-- **Versions says "Changed since it was saved"** where it said "Unsaved changes", which read as if your edit hadn't been saved.
-  The filled button is now **Save as a new version**, which loses nothing; **Save over…** is beside it. What a version keeps is
+- **Versions says what is running now**, and by how many pieces it differs from the version it came from, where it said "Unsaved
+  changes", which read as if your edit hadn't been saved. The filled button is now **Save as a new version**, which loses nothing; **Save over…** is beside it. What a version keeps is
   under a fold, and the setting for what Home Assistant does with one appears once there is one.
 - **The sandbox's first dialog is short**: what it is, the one thing to keep in mind, and what it can't show you under a fold.
 - **Explore says what it is for before how it looks**, with one button to start and one to go on (**Keep looking**, which has
   Shake it and Start over). "No trouble found" and "2 scenarios run every piece" replace two lines that argued with each other,
   and the rules it suggests start with those about states.
 - **The Map uses the board's words** (triggers, checks, changes), and on a phone it opens on its List.
-- **On a phone, Edit's first value is near the top**: one line of words, then Find, Arrange and ⋮ in one row.
+- **On a phone, Edit's first value is near the top**: one line of words, then Find and ⋮ in one row.
 - **Beside a panel the board is larger**, at half size or more unless you zoomed out further yourself, and the panel starts a
   little narrower.
 - **Clearer names**: **Only if** for a box's conditions (as in Edit), **Remove from this function** and **Delete from Home
@@ -213,7 +280,7 @@ comes from an outside review of b8. Nothing looks very different yet; that is th
   starts it, what decides, what it does.
 - **Jump to a section.** The list has a button for each of its headings, with how many pieces it has, and Edit has one
   for each of an automation's sections (When, Only if, Then, Settings).
-- **Home starts with counts that filter.** All, With problems and Paused: press one to see just those
+- **Home starts with counts that filter.** All, Need a look and Paused: press one to see just those
   functions. Under each card, **Edit**, **Checks** and **History** open that function at that place.
 - **Home as rows.** **Cards | Rows** shows the functions one to a line, for a home with many of them. It is your own
   choice, kept separately for a wide screen and a phone.

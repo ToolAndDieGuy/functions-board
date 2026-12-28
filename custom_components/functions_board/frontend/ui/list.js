@@ -3,7 +3,7 @@ import { cssColor, esc, html, P, T, VERSION } from '../lib/index.js';
 export const listPart = {
     /* ======================================================================================================
        part: list: the left column: where to go (Home, the whole home's tools), the list of functions and its menus. Finding
-       anything is the palette's (ui/palette.js, 0.39.0); going to what was found, or putting it in a function, is here. Owns
+       anything is the palette's (ui/palette.js, 0.39.0); putting what was found in a function is here. Owns
        nothing.
        ====================================================================================================== */
     // what this part plugs into the board (core's _plugs() says what each piece is for)
@@ -18,8 +18,6 @@ export const listPart = {
           },
           'go-home': () => { this._showPage({ page: 'home', parts: [] }); },
           'newfn': () => { this._fnModal(null); },
-          // (0.39.0b4: with a piece named, that piece is picked there: "Go there" from an outside item's panel)
-          'fn-goto': async (el) => { const l = el.dataset.label, k = el.dataset.key; this._closeModal(); await this._open(l); if (k && this._model && this._model.label === l && this._model.nodes.has(k)) this._select(k); },
           'fn-restore': (el) => this._restoreFn(el.dataset.label),
           'hamenu': () => { this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true })); },
           'tight': () => { const u = this._data.ui; u.tight = !u.tight; this._save(); this._renderList(); },
@@ -82,19 +80,6 @@ export const listPart = {
         + `<button class="lfind" data-act="pal-open" aria-haspopup="dialog" title="${T('pal_t')}"><ha-icon icon="mdi:magnify"></ha-icon><span>${T('pal_ph')}</span><kbd aria-hidden="true">/</kbd></button><div class="fns">${items || `<div class="muted pad">${T('no_functions_yet_press_import')}</div>`}</div><div class="lfoot"><button class="lbtn" data-act="about" title="${T('about_and_what_the_board')}"><ha-icon icon="mdi:lifebuoy"></ha-icon><span class="lbt">${T('help_diag')}</span></button><div class="ver"><span>${T('functions_board_v', { version: VERSION })}</span></div></div>`);
       this._pageRefresh();
     },
-    // go to a thing in one of its functions: the one named, else the open one, else its first
-    _findGo(key, label) {
-      const r = this._pickIndex().find((x) => x.key === key);
-      const fns = r ? r.labels.filter((l) => this._data.functions.includes(l)) : [];
-      const to = label || (fns.includes(this._data.ui.current) ? this._data.ui.current : fns[0]);
-      if (!to) return false;
-      if (this._compact) this._listOpen = false;
-      this._closeDrawer();
-      if (to === this._data.ui.current && this._model && this._model.nodes.has(key)) { this._pageToBoard(); this._select(key); this._inspFollow(true); this._centerOn(key); this._renderList(); return true; }
-      this._pendingSelect = key;
-      this._open(to);
-      return true;
-    },
     async _findTo(key, label) {
       this._closeMenu();
       const r = await this._labelMany([key], label, true);
@@ -103,7 +88,7 @@ export const listPart = {
       this._pidx = null;
       const mv = this._movedNote(r.moved, label);
       this._toast(T('added_to_4', { fnName: this._fnName(label) }) + mv.text, [{ text: T('undo'), fn: this._undoLast() }].concat(mv.acts));
-      this._findGo(key, label);
+      await this._go({ key, fn: label });
     },
 
     /* ---------- hide and delete (8.2): kept visibly apart, each with its own words ---------- */

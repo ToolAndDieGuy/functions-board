@@ -377,15 +377,18 @@ test('0.21.0 Replace: the job in order, one primary that says why it is off, no 
       sections: [...d.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent),
       mode: d.querySelector('.repmode [role="radiogroup"] [aria-checked="true"]').textContent,
       preview: !!d.querySelector('[data-act="rep-scan"]'), off: go.disabled, why: d.querySelector('#fbdlgwhy').textContent,
+      // (0.39.0b10) what the list to pick from shows is named as that: its two choices read like where the replacing is done
+      pool: [...d.querySelectorAll('.replab')].map((x) => x.textContent + ' ' + [...x.nextElementSibling.querySelectorAll('[role="radio"]')].map((y) => y.textContent).join(' / ')),
     };
   });
   check('0.21.0 Replace: the sections in the order of the job (What changes only once both are picked), Entity chosen, no Preview button',
-    first.sections.join('|') === "What's being replaced|Replace with|Where" && first.mode === 'Entity' && !first.preview, first);
+    first.sections.join('|') === "What's being replaced|Replace with|Where to replace it" && first.mode === 'Entity' && !first.preview, first);
+  check('0.39.0b10 Replace: what the list to pick from shows is said to be about the list, not about where it is replaced', first.pool.length === 1 && /^In the list: /.test(first.pool[0]), first.pool);
   check('0.21.0 Replace: Replace is off and says why until both are picked', first.off && /Pick both/.test(first.why), first);
   await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
   await repScanned(page);
   const order = await el(page, (b) => [...b._$.page.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent).join('|'));
-  check('0.21.0 Replace: What changes comes last, once both are picked', order === "What's being replaced|Replace with|Where|What changes", order);
+  check('0.21.0 Replace: What changes comes last, once both are picked', order === "What's being replaced|Replace with|Where to replace it|What changes", order);
   const after = await el(page, (b) => {
     const d = b._$.page.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
     return { off: go.disabled, text: go.textContent, why: d.querySelector('#fbdlgwhy').textContent, pair: (d.querySelector('.reppair') || {}).textContent || '', rows: d.querySelectorAll('.repsec label.fbrow input[name="rep_item_chk"]').length };

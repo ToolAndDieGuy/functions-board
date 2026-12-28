@@ -874,6 +874,21 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('the board\'s styles are on the design scale: no size, space, corner, weight, shadow or color written by hand outside the tokens and the board\'s drawing', byHand.length === 0, byHand.slice(0, 20));
 }
 
+// 0.39.0b10 every class in the board's styles is one something draws: by its whole name, or built from its start (`d${depth}` in a class,
+// `cmpr-${outcome}` anywhere). What a screen that was made over leaves behind stays in the styles for good otherwise. (A class only named in
+// a :not() is one to opt out with.)
+{
+  const names = new Set([...css.replace(/:not\([^)]*\)/g, '').matchAll(/\.([a-zA-Z_][\w-]*)/g)].map((m) => m[1]));
+  const drawn = allFiles.filter((f) => f.rel !== 'lib/styles.js').map((f) => f.text).join('\n'), words = new Set(drawn.match(/[a-zA-Z_][\w-]*/g));
+  const starts = new Set([...drawn.matchAll(/['"` ]([a-zA-Z_]\w*-)(?:\$\{|['"] ?\+)/g)].map((m) => m[1]));
+  for (const m of drawn.matchAll(/(?:class="|cls: ?[`'"]|className = [`'"])((?:[^"`$]|\$\{(?:[^{}]|\{[^{}]*\})*\})*)/g)) for (const x of m[1].matchAll(/(?:^|[\s}])([a-zA-Z_][\w-]*)\$\{/g)) starts.add(x[1]);
+  const built = (c) => { for (let i = 1; i < c.length; i++) if (starts.has(c.slice(0, i))) return true; return false; };
+  const left = [...names].filter((c) => !words.has(c) && !built(c));
+  // (and no movement that nothing makes)
+  left.push(...[...css.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]).filter((k) => !new RegExp('animation[^;}]*[ :,]' + k + '\\b').test(css)).map((k) => '@keyframes ' + k));
+  check('0.39.0b10 every class in the board\'s styles is one something draws', names.size > 500 && left.length === 0, left);
+}
+
 // 0.21.0 a name the components module gives (lib/kit.js) is never also a local name in a file that imports it: the edit
 // check dialog's own `field` helper hid the shared one, and the dialog didn't open
 {

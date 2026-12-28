@@ -37,8 +37,9 @@ export const sandboxPartPanes = {
       if (!g || !this._sbxOn()) return;
       this._cmpStrip();
       const eng = g.eng, box = d.querySelector('.sbtl');
-      // (0.37.0rc3) on a phone, one thing at a time is two views: what to do, and what came of it
-      const sx = d.querySelector('.sbx'), split = !!this._compact, see = split && g.view === 'see';
+      // (0.37.0rc3) on a phone, one thing at a time is two views: what to do, and what came of it. (0.39.0b10) A replay is to look at: on
+      // any width it opens on what came of it, and what can be done from there is the other tab
+      const sx = d.querySelector('.sbx'), split = !!this._compact || !!g.split, see = split && g.view === 'see';
       if (sx) { sx.classList.toggle('split', split); sx.classList.toggle('v-see', see); sx.classList.toggle('v-do', split && !see); }
       d.querySelectorAll('.sbviews [role="tab"]').forEach((b) => { const on = (b.dataset.v === 'see') === see; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
       const ck = d.querySelector('.sbclock');

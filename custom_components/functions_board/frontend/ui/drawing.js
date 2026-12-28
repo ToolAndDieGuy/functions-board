@@ -422,6 +422,8 @@ export const drawingPart = {
     },
     _applyFocus() {
       this._computeFocus();
+      const fs = this._$.vp.querySelector('[data-act="fit-sel"]');
+      if (fs) fs.hidden = !this._sel;
       const F = this._focus, into = this._secInto();
       this._els.forEach((el, k) => {
         el.classList.toggle('infold', into.has(k));
@@ -480,7 +482,10 @@ export const drawingPart = {
         if (this._dw.state) this._closeDrawer();
         e.hidden = false;
         e.classList.add('wel');
-        e.innerHTML = `<div class="welcome"><ha-icon icon="mdi:sitemap-outline"></ha-icon><h2>${T('welcome_to_functions')}</h2><p>${T('a_function_is_everything_that')}</p><ol><li><b>${T('sort_title')}</b> ${T('finds_the_functions_already_in')}</li><li>${T('or_start_a')} <b>${T('new_function_3')}</b> ${T('and_build_it_with_home')}</li><li>${T('open_a_function_to_see')}</li></ol><div class="wbtns"><button class="primary" data-act="import">${T('sort_title')}</button><button data-act="newfn">${T('new_function_2')}</button></div><p class="wdocs"><a class="lnk" href="${esc(docUrl('getting-started'))}" target="_blank" rel="noopener">${T('help_welcome')}</a></p><p class="safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${T('a_function_is_a_home')}</span></p></div>`;
+        // (0.39.0b10) one function as an example, then the two ways to start, right under it
+        const box = (icon, name, what) => `<span class="wexb"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><b>${name}</b><small>${what}</small></span>`, to = '<ha-icon class="wexto" icon="mdi:arrow-right" aria-hidden="true"></ha-icon>';
+        e.innerHTML = `<div class="welcome"><h2>${T('welcome_to_functions')}</h2><p>${T('a_function_is_everything_that')}</p><div class="wex" role="img" aria-label="${T('wel_ex_a')}">${box('mdi:motion-sensor', T('wel_ex_1'), T('wel_ex_1s'))}${to}${box('mdi:robot-outline', T('wel_ex_2'), T('wel_ex_2s'))}${to}${box('mdi:lightbulb-on-outline', T('wel_ex_3'), T('wel_ex_3s'))}</div>`
+          + `<div class="wbtns"><button class="primary" data-act="import">${T('sort_title')}</button><button data-act="newfn">${T('new_function_2')}</button></div><p class="muted">${T('wel_sort')}</p><p class="wdocs"><a class="lnk" href="${esc(docUrl('getting-started'))}" target="_blank" rel="noopener">${T('help_welcome')}</a></p><p class="safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${T('a_function_is_a_home')}</span></p></div>`;
         return;
       }
       if (this._model && !this._visibleKeys().size) {

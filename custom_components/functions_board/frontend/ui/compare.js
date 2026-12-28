@@ -1,4 +1,4 @@
-import { analyze, btn, canon, dayText, fold, reachOf, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
+import { analyze, attrOnly, btn, canon, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpLane, cmpMoved, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -6,7 +6,11 @@ const OUT = {
   fixed: [() => T('cmp_o_fixed'), 'green', 'mdi:check-circle'], same: [() => T('cmp_o_same'), 'green', 'mdi:check-circle'],
   idle: [() => T('cmp_o_idle'), 'neutral', 'mdi:minus-circle-outline'],
 };
+// ... and as what came of something (lib/kit.js)
+const HOW = { broken: 'bad', cant: 'unsure', already: 'was', fixed: 'ok', same: 'ok', idle: 'idle' };
 const DAYS = [1, 3, 7];
+// how many entities' bars are shown
+const SHOWN = 4;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const comparePart = {
@@ -35,9 +39,12 @@ export const comparePart = {
           'cmp-days': (el) => { this._cmpSet({ days: +el.dataset.v }); },
           'cmp-sel': (el) => { const c = this._cmp; if (c) { c.sel = el.dataset.id; c.whole = false; this._cmpDraw(); const h = this._$.drawer.querySelector('.cmpwhat'); if (h) { h.scrollIntoView({ block: 'nearest' }); h.focus({ preventScroll: true }); } } },
           'cmp-zoom': (el) => { if (this._cmp) { this._cmp.whole = el.dataset.v === 'all'; this._cmpDraw(); } },
-          'cmp-show': (el) => this._cmpShow(el.dataset.v || 'edited'),
+          'cmp-show': (el) => this._cmpShow(el.dataset.v || 'edited', el.dataset.at || 'first'),
+          'cmp-unsay': () => { const s = this._cmp && this._cmp.said; return s && s.undo(); },
           'cmp-far': () => this._cmpFarGo(),
         },
+        // (come back to from its sandbox. One that is over: Edit, which has the draft)
+        places: { compare: { mode: 'tune', open: (at) => { const c = this._cmp; if (c && c.key === at.key && c.away) { c.away = false; c.refocus = true; } else this._cmpEnd(); return this._tuneReopen(at.key); } } },
       };
     },
     // it is what Edit shows now
@@ -55,7 +62,6 @@ export const comparePart = {
     _cmpEnd() { if (this._cmp) this._cmp.seq++; this._cmp = null; },
     // Edit gave way to something else: its own sandbox (the comparison waits for its ←), or anything (it is over)
     _cmpLeft(own) { const c = this._cmp; if (!own) this._cmpPre = null; if (!c) return; if (own && c.away) return; this._cmpEnd(); },
-    _cmpBack(key) { const c = this._cmp; if (!c) return; if (c.key === key && c.away) { c.away = false; c.refocus = true; } else this._cmpEnd(); },
     _cmpFocus(sel) { const el = this._$.drawer.querySelector(sel); if (el) el.focus(); },
     _cmpHist() { return ((this._hass.config && this._hass.config.components) || []).includes('history'); },
     _cmpSet(o) { const c = this._cmp; if (!c) return; Object.assign(c, o, { sel: null, whole: false }); this._cmpChanged(); },
@@ -329,24 +335,49 @@ export const comparePart = {
     // a value of each version: "As saved: … With your change: …"
     // (sides: what the two are called where they aren't what is saved and the edit: a saved version and now)
     _cmpTwo(a, b, sides) { const [x, y] = sides || [T('cmp_saved'), T('cmp_edited')]; return `<span class="cmpsv"><b>${esc(x)}:</b> ${a}</span> <span class="cmped"><b>${esc(y)}:</b> ${b}</span>`; },
-    // the headline's own sentence: "Den light is on while Vacation is on, from 05:10 for 10 min (Short trip)."
-    _cmpAbout(one, r, at, many) {
-      const x = r.x, name = `<b>${esc(this._boxName(x.id))}</b>`, st = (k, s) => esc(this._fmtState(k, s).toLowerCase());
-      const what = x.k === 'apart' && at && at.at != null ? T('cmp_ab_rule', { name, is: st(x.id, x.is), other: `<b>${esc(this._boxName(x.other))}</b>`, otherIs: st(x.other, x.otherIs), t: `<b>${esc(this._cmpWhen(at.at, one))}</b>`, d: esc(this._cmpFor(at.to - at.at)) })
-        : isRule(x) && at && at.at != null ? T('cmp_ab_broke', { rule: this._ruleText(x), how: `<b>${esc(this._ruleBroke(x, at, one))}</b>` })
-        : x.k === 'state' && at ? T('cmp_ab_state', { name, got: at.got == null ? T('cmp_nothing') : st(x.id, at.got), want: st(x.id, x.state) }) : this._expText(x);
-      return what + (many ? ` (${esc(one.name)})` : '');
+    // what the answer is about, in a sentence: "Den light and Vacation are on together for 10 min. The rule allows 5 s."
+    _cmpAbout(one, r, at) {
+      const x = r.x, bold = (k, a) => `<b>${esc(this._subjName(k, a))}</b>`, name = bold(x.id, x.attr), st = (k, s, a) => esc(String(this._subjVal(k, a, s)).toLowerCase());
+      if (!isRule(x)) return x.k === 'state' && at ? T('cmp_ab_state', { name, got: at.got == null ? T('cmp_nothing') : st(x.id, at.got), want: st(x.id, x.state) }) : at && at.got != null ? this._expText(x, at.got, at) + '.' : this._expText(x) + '.';
+      if (!at || at.at == null) return this._ruleText(x) + '.';
+      const d = `<b>${esc(this._cmpFor(at.to - at.at))}</b>`, may = x.secs ? T('cmp_ab_may', { dur: `<span class="cmpt">${esc(fmtDiffDur(x.secs))}</span>` }) : T('cmp_ab_may_0');
+      if (x.k === 'apart') {
+        const is = st(x.id, x.is, x.attr), otherIs = st(x.other, x.otherIs, x.otherAttr), other = bold(x.other, x.otherAttr);
+        return (is === otherIs ? T('cmp_ab_apart', { name, other, is, d }) : T('cmp_ab_apart_2', { name, is, other, otherIs, d })) + ' ' + may;
+      }
+      return T('cmp_ab_broke', { rule: this._ruleText(x), how: `<b>${esc(this._ruleBroke(x, at, one))}</b>` });
+    },
+    // one thing done, as a person says it: "Dawn light turns Den light on"
+    _cmpDoes(root, x) {
+      const who = root ? `<span class="cmpby" title="${esc(root)}">${esc(this._boxName(root))}</span>` : '', e = x.e, on = e.kind === 'state' && (e.to === 'on' || e.to === 'off') && !attrOnly(e);
+      const ent = `<span class="cmpen" title="${esc(x.key)}">${esc(this._boxName(x.key))}</span>`;
+      if (who && on) return e.to === 'on' ? T('cmp_turns_on', { who, what: ent }) : T('cmp_turns_off', { who, what: ent });
+      const what = e.kind === 'state' ? ent + esc(this._fmtChange(e)) : this._cmpOther(e);
+      return who ? T('cmp_did', { who, what }) : what;
+    },
+    // the first difference in words, with what became of it: earlier, later, new, or not any more
+    _cmpFirstSays(one) {
+      const f = one.first, m = cmpMoved(one);
+      if (m.side === 'both') return this._cmpTwo(this._cmpNames(f, 'saved'), this._cmpNames(f, 'edited'), one.sides);
+      const what = this._cmpDoes(f.root, m.x), more = f[m.side].length > 1 ? ' ' + P('cmp_m_more', f[m.side].length - 1) : '';
+      if (m.twin != null) { const d = `<b>${esc(this._cmpFor(Math.abs(m.twin - f.t)))}</b>`; return (m.side === 'edited' ? T('cmp_m_earlier', { what, d }) : T('cmp_m_later', { what, d })) + more; }
+      return (m.side === 'edited' ? T('cmp_m_new', { what }) : T('cmp_m_gone', { what })) + more;
+    },
+    // what it is broken by, as it begins: "Vacation turns on"
+    _cmpBreakSays(one, side, b) {
+      const hit = ruleEnts(b.x).map((k) => ({ k, s: cmpLane(one, side, k).find((l, i) => i > 0 && l.t === b.t) })).find((y) => y.s);
+      return hit ? `<span class="cmpen" title="${esc(hit.k)}">${esc(this._boxName(hit.k))}</span> → ${esc(this._fmtState(hit.k, hit.s.s))}` : '';
     },
     // one expectation: its outcome, what it is, and when it was broken in which version
     _cmpRowHtml(one, r) {
-      const [word, tone, icon] = OUT[r.outcome], x = r.x, rule = isRule(x);
+      const [word, tone] = OUT[r.outcome], x = r.x, rule = isRule(x);
       const at = (v) => (v && v.at != null ? esc(this._ruleBroke(x, v, one)) : T('cmp_holds'));
-      const got = (v) => (v && v.got != null ? (x.k === 'state' ? T('cmp_ends', { state: esc(this._fmtState(x.id, v.got)) }) : T('chk_got', { got: esc(v.got) })) : '');
+      const got = (v) => (v && v.got != null ? (x.k === 'state' ? T('cmp_ends', { state: esc(this._fmtState(x.id, v.got)) }) : this._ranGot(v.got)) : '');
       const unk = one.unknown.slice(0, 3).map((u) => this._boxName(u.id)).join(', ');
       // (can't be told, though what one version did is known: that is said)
       const half = r.outcome === 'cant' && rule && r.told && r.told.some((x) => x === false) ? this._cmpTwo(...['saved', 'edited'].map((v, i) => (r.told[i] == null ? T('cmp_unknown') : at(r[v]))), one.sides) : '';
       const sub = r.outcome === 'cant' ? half + esc(unk ? T('cmp_cant_of', { what: unk }) : cap(one.unsure || T('cmp_cant_row'))) : r.outcome === 'same' || r.outcome === 'idle' ? '' : rule ? this._cmpTwo(at(r.saved), at(r.edited), one.sides) : this._cmpTwo(r.saved.ok ? T('cmp_holds') : got(r.saved), r.edited.ok ? T('cmp_holds') : got(r.edited), one.sides);
-      return row({ key: `${one.id}|${r.i}`, cls: `cmpr cmpr-${r.outcome}`, lead: `<ha-icon icon="${icon}" aria-hidden="true"></ha-icon>`, title: `${tag(word(), tone)} <span class="cmpx">${this._expText(x)}</span>`, sub });
+      return result({ key: `${one.id}|${r.i}`, how: HOW[r.outcome], cls: `cmpr cmpr-${r.outcome}`, title: `${tag(word(), tone)} <span class="cmpx">${this._expText(x)}</span>`, say: sub });
     },
 
     // an outcome as its tag, and the outcomes of many counted (for whoever lists comparisons: a version's dialog)
@@ -358,11 +389,14 @@ export const comparePart = {
       const c = this._cmp, d = this._$.drawer;
       if (!this._cmpOn()) return;
       this._cmpAsk(now);
+      // (a phone: as high as it goes, so that the answer, both moments and the bars are in sight together: _inspFull)
+      this._inspWidth();
       const n = this._tuneNow(), ch = this._tuneChangeRows(c.seen), hist = this._cmpHist(), checks = this._checksOf(c.label).length;
+      // (0.39.0b10) the change itself, then what it is tried on: a line each, their headings for a screen reader
       const val = (v) => `<div class="cmpval" data-key="${esc(v.key)}"><span class="cmpvn"><b>${esc(v.name)}</b><span class="cmpvt">${esc(v.what)}: ${v.same ? esc(T('cmp_as_saved', { v: v.was })) : `${esc(v.was)} → ${esc(v.now)}`}</span></span>${v.knob}</div>`;
-      const change = `<section class="fbsec cmpch" data-key="ch"><h4>${T('cmp_h_change')}</h4>${ch.vals.length ? `<div class="cmpvals">${ch.vals.map(val).join('')}</div>` : ''}${ch.more.length ? `<ul class="cmpmore">${ch.more.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`;
-      const src = `<section class="fbsec cmpsrc" data-key="src"><h4>${T('cmp_h_on')}</h4><div class="cmpsrcs">${seg({ act: 'cmp-src', value: c.src, label: T('cmp_h_on'), options: [['checks', esc(checks ? P('cmp_src_checks', checks) : T('cmp_src_checks_0'))], ['history', T('cmp_src_hist')]] })}`
-        + `${c.src === 'history' && hist ? seg({ act: 'cmp-days', value: String(c.days), label: T('cmp_days_a'), options: DAYS.map((x) => [String(x), P('cmp_days', x)]) }) : ''}</div></section>`;
+      const change = `<section class="cmpch" data-key="ch" aria-label="${T('cmp_h_change')}">${ch.vals.map(val).join('')}${ch.more.length ? `<ul class="cmpmore">${ch.more.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`;
+      const src = `<div class="cmpsrcs" data-key="src">${seg({ act: 'cmp-src', value: c.src, label: T('cmp_h_on'), options: [['checks', esc(checks ? P('cmp_src_checks', checks) : T('cmp_src_checks_0'))], ['history', T('cmp_src_hist')]] })}`
+        + `${c.src === 'history' && hist ? seg({ act: 'cmp-days', value: String(c.days), label: T('cmp_days_a'), options: DAYS.map((x) => [String(x), P('cmp_days', x)]) }) : ''}</div>`;
       const foot = `<footer class="dft tfoot cmpf"><div class="tfrow"><div class="dftl">${btn({ kind: 'text', act: 'cmp-back', icon: 'mdi:arrow-left', text: c.phase === 'run' ? T('cancel') : T('cmp_to_edit') })}</div><div class="dftr">${c.phase === 'clean' ? `<span class="dreason" id="tunewhy">${T('tune_why_none')}</span>` : n.stale ? `<span class="dreason" id="tunewhy">${T('tune_why_stale')}</span>` : ''}${btn({ kind: 'primary', act: 'tune-save', text: T('tune_save'), disabled: c.phase === 'clean' || n.stale, describedby: c.phase === 'clean' || n.stale ? 'tunewhy' : undefined })}</div></div></footer>`;
       this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'cmp-back', icon: 'mdi:arrow-left', label: T('cmp_back_a') })}<span class="dtitle">${T('cmp_title', { name: esc(n.name) })}</span>${helpBtn('compare', T('cmp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="tune cmp" data-phase="${c.phase}">${change}${src}<div class="cmpans" data-key="ans">${this._cmpAnswer(c)}</div></div>${foot}`);
@@ -371,20 +405,18 @@ export const comparePart = {
         c.refocus = false;
         this._clock.cancel('follow');
         if (c.was) { this._view = c.was.view; this._applyView(); this._sel = this._model.nodes.has(c.was.sel) ? c.was.sel : null; this._applyFocus(); }
-        this._cmpFocus('[data-act="cmp-show"]');
+        this._cmpFocus(`[data-act="cmp-show"][data-at="${c.shown || 'first'}"]`);
       }
     },
     _cmpAnswer(c) {
       const say = (cls, icon, head, more = '') => `<div class="cmpv ${cls}" role="status" data-key="v"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><div><p class="cmpvh">${head}</p>${more}</div></div>`;
       if (c.phase === 'clean') return say('v-none', 'mdi:equal', T('cmp_clean'));
-      if (c.phase === 'run') return say('v-run', 'mdi:progress-clock', c.n > 1 ? T('cmp_run_n', { i: c.i, n: c.n }) : T('cmp_run'));
+      if (c.phase === 'run') return say('v-run', 'mdi:progress-clock', c.n > 1 ? T('cmp_run_n', { i: c.i, n: c.n }) : T('cmp_run')) + this._cmpSaidHtml(c);
       if (c.phase === 'err') return say('v-cant', OUT.cant[2], T('cmp_err', { e: esc(c.err) }));
       if (c.phase === 'none') return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_o_none')}</b> ${c.src === 'history' ? T('cmp_none_hist') : this._cmpHist() ? T('cmp_none_checks') : T('cmp_none')}`, `<p class="cmpvs">${T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
       const ones = c.ones, one = ones.find((x) => x.id === c.sel) || ones[0], worst = cmpWorst(ones.map((x) => x.outcome).filter(Boolean)), h = one.history, diff = ones.some((x) => x.first);
       // the whole, never better than its worst part
-      const rows = ones.flatMap((x) => x.rows), nOf = (o) => rows.filter((r) => r.outcome === o).length;
-      const tail = diff ? T('cmp_s_diff') : T('cmp_s_nodiff'), text = { broken: T('cmp_s_broken'), cant: T('cmp_s_cant'), already: T('cmp_s_already'), fixed: T('cmp_s_fixed'), same: `${T('cmp_s_same')} ${tail}`, idle: `${T('cmp_s_idle')} ${tail}` };
-      const counts = rows.length > 1 ? `<p class="cmpcounts">${CMP_ORDER.filter(nOf).map((o) => tag(`${OUT[o][0]()}: ${nOf(o)}`, OUT[o][1])).join('')}</p>` : '';
+      const rows = ones.flatMap((x) => x.rows), many = ones.length > 1;
       // (0.39.0b8) a stretch with nothing in it to try the change on isn't "exactly the same" (lib/looked.js). (0.39.0b9) A rule that
       // could be judged is an answer whatever was recorded: a light that was on the whole time was on for too long
       const events = h ? h.n + h.starts + h.ran : 0, judged = rows.some((r) => r.outcome !== 'idle' && r.outcome !== 'cant');
@@ -396,22 +428,45 @@ export const comparePart = {
       const none = h && !rows.length && diff ? `<div class="cmpnr" data-key="norules"><p class="muted">${T('cmp_no_rules')}</p>${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</div>` : '';
       // (what it is about, said: the first of the worst, when it is, and in which check)
       const wOne = ones.find((x) => x.outcome === worst), wRow = wOne && (wOne.rows.find((r) => r.outcome === worst && r.told && r.told[1] === false) || wOne.rows.find((r) => r.outcome === worst)), wAt = wRow && (worst === 'fixed' ? wRow.saved : wRow.edited);
+      const inCheck = (x) => (many && x && !x.history ? `<p class="cmpvin">${T('cmp_in', { name: esc(x.name) })}</p>` : ''), line = (t) => (t ? `<p class="cmpvs">${t}</p>` : '');
       // (can't be told, and nothing by name to say: why, as the sandbox says it)
-      const sure = worst === 'cant' && wRow && isRule(wRow.x) && wRow.told && wRow.told[1] === false ? `<p class="cmpvs cmpabout">${T('cmp_cant_but')} ${this._cmpAbout(wOne, wRow, wRow.edited, ones.length > 1)}</p>` : '';
-      const why = worst === 'cant' && !wOne.unknown.length && wOne.unsure ? `<p class="cmpvs">${esc(cap(wOne.unsure))}</p>` : '';
-      const about = !wRow || worst === 'same' || worst === 'idle' || worst === 'cant' ? '' : `<p class="cmpvs cmpabout">${this._cmpAbout(wOne, wRow, wAt, ones.length > 1)}</p>`;
-      const head = worst ? say('v-' + worst, OUT[worst][2], `<b class="cmpw">${OUT[worst][0]()}.</b> ${text[worst]}`, sure + why + about + counts) : say('v-diff', diff ? 'mdi:swap-horizontal' : 'mdi:equal', diff ? T('cmp_hs_diff') : T('cmp_hs_same'));
+      const sure = worst === 'cant' && wRow && isRule(wRow.x) && wRow.told && wRow.told[1] === false ? `<p class="cmpvs cmpabout">${T('cmp_cant_but', { t: `<span class="cmpt">${esc(this._cmpWhen(wRow.edited.at, wOne))}</span>` })} ${this._cmpAbout(wOne, wRow, wRow.edited)}</p>${inCheck(wOne)}` : '';
+      const why = worst === 'cant' && !wOne.unknown.length && wOne.unsure ? line(esc(cap(wOne.unsure))) : '';
+      // (nothing broken, and something happens differently all the same: how much, where that can be said, before the bars)
+      const tail = diff ? this._cmpLonger(one) || T('cmp_s_diff') : T('cmp_s_nodiff');
+      const about = !wRow || worst === 'cant' ? '' : worst === 'same' ? line(tail) : worst === 'idle' ? line(`${T('cmp_s_idle')} ${tail}`) : `<p class="cmpvs cmpabout">${this._cmpAbout(wOne, wRow, wAt)}</p>${worst === 'already' ? line(T('cmp_s_already')) : ''}${inCheck(wOne)}`;
+      const t = wAt && wAt.at != null && (worst === 'broken' || worst === 'already') ? `<span class="cmpt">${esc(this._cmpWhen(wAt.at, wOne))}</span>` : '', word = worst ? `<b class="cmpw">${OUT[worst][0]()}</b>` : '';
+      const head = worst ? say('v-' + worst, SIGNS[HOW[worst]], (t ? (wOne.end - wOne.at < 25 * 36e5 ? T('cmp_v_at', { what: word, t }) : `${word}: ${t}`) : word) + (worst === 'cant' ? ` ${T('cmp_s_cant')}` : ''), sure + why + about)
+        : say('v-diff', diff ? 'mdi:swap-horizontal' : 'mdi:equal', diff ? T('cmp_hs_diff') : T('cmp_hs_same'), diff ? line(this._cmpLonger(one)) : '');
       if (empty) return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_hs_nothing')}</b> ${P('cmp_hs_quiet', c.days)}`, `<p class="cmpvs">${more || T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
       const at = (x) => (x.outcome ? CMP_ORDER.indexOf(x.outcome) : 9);
       // (0.39.0) with many checks, the ones nothing changed for are folded away: what is broken, fixed or can't be told stays in sight
       const calm = ones.filter((x) => !x.history).length > 3 ? ones.filter((x) => (x.outcome === 'same' || x.outcome === 'idle') && x !== one && !x.history && !x.first) : [], card = (x) => {
         const rules = x.rows.length ? `<div class="cmprows">${x.rows.map((r) => this._cmpRowHtml(x, r)).join('')}</div>` : '', on = x === one;
-        if (x.history) return rules ? `<section class="fbsec cmpone" data-key="${esc(x.id)}"><div class="cmponeh"><h4>${T('cmp_h_rules')}</h4>${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', text: T('rules_edit') })}</div>${rules}</section>` : '';
-        return `<section class="fbsec cmpone${on && ones.length > 1 ? ' on' : ''}" data-key="${esc(x.id)}" data-check="${esc(x.id)}"><div class="cmponeh"><h4>${esc(x.name)}</h4>${ones.length > 1 ? btn({ kind: 'text', act: 'cmp-sel', icon: 'mdi:chart-gantt', data: { id: x.id }, text: on ? T('cmp_shown') : T('cmp_look'), disabled: on, label: on ? T('cmp_shown_a', { name: x.name }) : T('cmp_look_a', { name: x.name }) }) : ''}${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add'), title: T('rules_add_t') })}</div>${rules}</section>`;
+        if (x.history) return rules;
+        return `<div class="cmpone${on && many ? ' on' : ''}" data-key="${esc(x.id)}" data-check="${esc(x.id)}"><div class="cmponeh"><h5>${esc(x.name)}</h5>${many ? btn({ kind: 'text', act: 'cmp-sel', icon: 'mdi:chart-gantt', data: { id: x.id }, text: on ? T('cmp_shown') : T('cmp_look'), disabled: on, label: on ? T('cmp_shown_a', { name: x.name }) : T('cmp_look_a', { name: x.name }) }) : ''}</div>${rules}</div>`;
       };
       const sorted = ones.slice().sort((a, b) => at(a) - at(b)), cards = sorted.filter((x) => !calm.includes(x)).map(card).join('') + (calm.length > 1 ? fold({ key: 'cmp-calm', title: P('cmp_more_same', calm.length), body: sorted.filter((x) => calm.includes(x)).map(card).join('') }) : calm.map(card).join(''));
-      const unk = this._cmpUnknown(ones), what = this._cmpWhat(c, one, ones.length > 1);
-      return head + this._cmpFarNote(c, worst) + still + (worst === 'cant' ? unk + what : what + unk) + none + cards + this._cmpFarHtml(c);
+      // (0.39.0b10) what it was tried on, by its number, each with its own results under its name; the rules are the function's, so the
+      // way to them is once here
+      const ruleBtns = (this._rulesOf(c.label).length ? btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', text: T('rules_edit') }) : '') + btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add'), title: T('rules_add_t') });
+      const tried = cards ? `<section class="fbsec cmpscn" data-key="scn"><div class="cmponeh"><h4>${h ? T('cmp_h_rules') : P('cmp_tried', ones.length)}</h4>${ruleBtns}</div>${cards}</section>` : '';
+      const unk = this._cmpUnknown(ones), what = this._cmpWhat(c, one, many);
+      return head + this._cmpSaidHtml(c) + this._cmpFarNote(c, worst) + still + (worst === 'cant' ? unk + what : what + unk) + none + tried + this._cmpFarHtml(c);
+    },
+    // (0.39.0b10) the function's rules saved from here: said here, and that the change itself wasn't. It goes with the next change to either
+    _cmpRulesSaved(undo) {
+      const c = this._cmp;
+      if (!c || !this._cmpOn()) return false;
+      c.said = { undo, of: this._cmpSaidOf() };
+      this._cmpDraw();
+      this._cmpFocus('.cmpsaid button');
+      return true;
+    },
+    _cmpSaidOf() { const c = this._cmp, n = this._tuneNow(); return canon([n ? n.dirty.map((t) => [t.key, t.draft]) : [], this._fnRules(c.label)]); },
+    _cmpSaidHtml(c) {
+      if (!c.said || c.said.of !== this._cmpSaidOf()) return '';
+      return `<p class="cmpsaid" role="status" data-key="said">${sign('ok')}<span>${T('cmp_rules_saved', { fnName: esc(this._fnName(c.label)), name: esc(this._tuneNow().name) })}</span>${btn({ kind: 'text', act: 'cmp-unsay', text: T('undo') })}</p>`;
     },
     // (0.39.0b4) under the head, when another function's checks say worse than this one's: nobody saves on "still passes" without it
     _cmpFarNote(c, worst) {
@@ -430,24 +485,37 @@ export const comparePart = {
           : x.history ? T('cmp_u_never', { name: nm }) : T('cmp_u_check', { name: nm, check: esc(x.name) })}</li>`; }).join('');
       return `<section class="fbsec cmpunk" data-key="unk"><h4>${T('cmp_h_unknown')}</h4><ul>${li}${by.size > 8 ? `<li>${esc(T('and_more', { n: by.size - 8 }))}</li>` : ''}</ul></section>`;
     },
-    // what it does differently: the first thing, for how long things were on, and the bars
+    // what it does differently (0.39.0b10): the moments worth going to, for how long things were on, and the bars
+    _cmpShown(one) { return [...new Set(one.diffs.map((x) => x.key))].filter((k) => !k.includes(':') && this._hass.states[k]); },
+    // for how long something was on in the two versions: [{ k, state, s, e }], those that differ
+    _cmpOns(one) {
+      return this._cmpShown(one).slice(0, SHOWN).map((k) => { const a = cmpActive(k); if (!a) return null; const [s, e] = ['saved', 'edited'].map((v) => cmpTimeIn(cmpLane(one, v, k), a, one.end)); return s === e ? null : { k, state: a[0], s, e }; }).filter(Boolean);
+    },
+    // the first of them as a difference: "Den light is on 30 min longer." ('' where there is none)
+    _cmpLonger(one) {
+      const o = one && one.saved ? this._cmpOns(one)[0] : null;
+      if (!o) return '';
+      const name = `<b>${esc(this._boxName(o.k))}</b>`, state = esc(this._fmtState(o.k, o.state).toLowerCase()), ms = Math.abs(o.e - o.s), d = esc(this._cmpFor(ms, ms < 6e4));
+      return o.e > o.s ? T('cmp_on_longer', { name, state, d }) : T('cmp_on_shorter', { name, state, d });
+    },
+    // the moments: the first thing done differently, and where what is broken with the change breaks. One moment that is both is one
+    _cmpMoments(one) {
+      const f = one.first, b = cmpBreak(one, 'edited', ['broken']) || cmpBreak(one, 'edited', ['already']), out = [];
+      if (f) out.push({ at: 'first', t: f.t, says: this._cmpFirstSays(one), notes: [T('cmp_n_first')], word: T('cmp_k_first'), log: one[f.edited.length ? 'edited' : 'saved'].log, lid: (f.edited[0] || f.saved[0]).lid });
+      if (b && f && b.t === f.t) { out[0].notes.push(T('cmp_n_broken')); out[0].bad = true; out[0].word = T('cmp_k_bad'); }
+      else if (b) { const log = one.edited.log, e = log.filter((x) => x.kind === 'state' && x.t === b.t && ruleEnts(b.x).includes(x.key)).pop(); out.push({ at: 'break', t: b.t, says: this._cmpBreakSays(one, 'edited', b), notes: [T('cmp_n_broken')], word: T('cmp_k_bad'), bad: true, log, lid: e ? e.id : null }); }
+      return out.sort((x, y) => x.t - y.t);
+    },
     _cmpWhat(c, one, many) {
       const f = one.first, h = one.history;
-      const cover = h ? `<p class="cmpcover">${P('cmp_cover', h.n, { from: esc(this._cmpWhen(h.from, one)), to: esc(this._cmpWhen(h.to - (h.to % 6e4), one)) })}${h.cut ? ' ' + T('cmp_cover_cut') : ''}${h.capped ? ' ' + T('sbx_hist_capped') : ''}${h.starts ? ' ' + P('past_starts', h.starts) : ''}</p>` : '';
-      const head = `<h4 class="cmpwhat" tabindex="-1">${many ? T('cmp_h_what_in', { name: esc(one.name) }) : T('cmp_h_what')}</h4>${cover}`;
+      const cover = h ? evid(`${P('cmp_cover', h.n, { from: esc(this._cmpWhen(h.from, one)), to: esc(this._cmpWhen(h.to - (h.to % 6e4), one)) })}${h.cut ? ' ' + T('cmp_cover_cut') : ''}${h.capped ? ' ' + T('sbx_hist_capped') : ''}${h.starts ? ' ' + P('past_starts', h.starts) : ''}`, { cls: 'cmpcover' }) : '';
+      const head = `<h4 class="cmpwhat" tabindex="-1">${many ? T('cmp_h_what_in', { name: esc(one.name) }) : T('cmp_h_what')}</h4>`;
       if (!one.saved) return '';
-      if (!f) return `<section class="fbsec cmpw1" data-key="what">${head}<p class="cmpno">${T('cmp_no_diff')}</p></section>`;
-      const first = `<div class="cmpfirst" data-key="first" data-at="${f.t}"><p class="cmpft"><b>${T('cmp_first', { t: `<span class="cmpt">${esc(this._cmpWhen(f.t, one))}</span>` })}</b></p><p>${this._cmpTwo(this._cmpNames(f, 'saved'), this._cmpNames(f, 'edited'))}</p>${btn({ act: 'cmp-show', icon: 'mdi:flask-outline', text: T('cmp_show') })}</div>`;
-      const ids = [...new Set(one.diffs.map((x) => x.key))].filter((k) => !k.includes(':') && this._hass.states[k]), shown = ids.slice(0, 4);
-      const on = shown.map((k) => {
-        const a = cmpActive(k);
-        if (!a) return '';
-        const [s, e] = ['saved', 'edited'].map((v) => cmpTimeIn(cmpLane(one, v, k), a, one.end));
-        if (s === e) return '';
-        const near = Math.abs(s - e) < 6e4;
-        return `<p class="cmpon" data-key="on-${esc(k)}">${T('cmp_on', { name: `<b title="${esc(k)}">${esc(this._boxName(k))}</b>`, state: esc(this._fmtState(k, a[0]).toLowerCase()), a: esc(this._cmpFor(s, near)), b: esc(this._cmpFor(e, near)) })}</p>`;
-      }).join('');
-      return `<section class="fbsec cmpw1" data-key="what">${head}${first}${on}${this._cmpChart(c, one, shown)}${ids.length > 4 ? `<p class="muted">${esc(P('cmp_more_ents', ids.length - 4))}</p>` : ''}</section>`;
+      const ms = this._cmpMoments(one), li = ms.map((m) => { const t = this._cmpWhen(m.t, one); return `<li class="cmpm${m.bad ? ' bad' : ''}" data-key="m-${m.at}" data-t="${m.t}"><span class="cmpt">${esc(t)}</span><div class="cmpmw">${m.says}${m.says ? ' ' : ''}<span class="cmpmn">${m.notes.join('. ')}</span></div>${btn({ kind: 'text', act: 'cmp-show', data: { v: 'edited', at: m.at }, text: T('cmp_show_b'), label: T('cmp_show_a', { t }), title: T('cmp_show_t') })}</li>`; }).join('');
+      if (!f) return `<section class="fbsec cmpw1" data-key="what">${head}${li ? `<ul class="cmpms">${li}</ul>` : ''}<p class="cmpno">${T('cmp_no_diff')}</p>${cover}</section>`;
+      const ids = this._cmpShown(one), shown = ids.slice(0, SHOWN);
+      const on = this._cmpOns(one).map((o) => { const near = Math.abs(o.s - o.e) < 6e4; return `<p class="cmpon" data-key="on-${esc(o.k)}">${T('cmp_on', { name: `<b title="${esc(o.k)}">${esc(this._boxName(o.k))}</b>`, state: esc(this._fmtState(o.k, o.state).toLowerCase()), a: esc(this._cmpFor(o.s, near)), b: esc(this._cmpFor(o.e, near)) })}</p>`; }).join('');
+      return `<section class="fbsec cmpw1" data-key="what">${head}<ul class="cmpms">${li}</ul>${on}${this._cmpChart(c, one, shown)}${ids.length > SHOWN ? `<p class="muted">${esc(P('cmp_more_ents', ids.length - SHOWN))}</p>` : ''}${cover}</section>`;
     },
     // (the names are whole here, their ids a tooltip away)
     _cmpNames(f, side) {
@@ -482,29 +550,29 @@ export const comparePart = {
       return `<div class="cmpchart" data-key="chart"><div class="cmpch0">${zoom}<span class="cmpkey" aria-hidden="true"><i class="cb-key"></i>${T('cmp_k_first')}${broken ? `<i class="cb-kbad"></i>${T('cmp_k_bad')}` : ''}</span></div><div class="cmplanes" role="img" aria-label="${esc(T('cmp_chart_a', { from: this._cmpWhen(win.from, one), to: this._cmpWhen(win.to, one) }))}">${lanes}<div class="cmpla cmpax"><span class="cmplb"></span><div class="cmptk">${ticks}</div></div></div></div>`;
     },
 
-    /* ---------- the first difference in the sandbox */
-    // the scenario played in the sandbox up to it, on the edited version (or the saved one): its clock stops there, with what
-    // happened then the last thing done. ← comes back to the comparison
-    async _cmpShow(side) {
-      const c = this._cmp, one = c && c.ones.find((x) => x.id === c.sel), f = one && one.first;
-      if (!f) return;
+    /* ---------- a moment of it in the sandbox */
+    // the scenario played in the sandbox up to the moment (the first difference, or where the rule breaks), on the edited version (or
+    // the saved one): its clock stops there, with what happened then the last thing done. ← comes back to the comparison
+    async _cmpShow(side, at) {
+      const c = this._cmp, one = c && c.ones.find((x) => x.id === c.sel), ms = one ? this._cmpMoments(one) : [], m = ms.find((x) => x.at === at) || ms[0];
+      if (!m) return;
       const extra = this._cmpOn() ? await this._tuneExtras(this._tuneNow().dirty) : c.extra;
       if (this._cmp !== c) return;
       if (!c.away) c.was = { view: Object.assign({}, this._view), sel: this._sel };
-      c.away = true; c.extra = extra;
-      const log = one[f.edited.length ? 'edited' : 'saved'].log, top = (id) => { let e = log.find((x) => x.id === id); for (let i = 0; e && e.cause && i < 200; i++) { const up = log.find((x) => x.id === e.cause); if (!up) break; e = up; } return e; };
-      const yours = (top((f.edited[0] || f.saved[0]).lid) || {}).by === 'you';
-      await this._openSandbox({ check: one.c, extra: side === 'saved' ? [] : extra, tune: c.key });
+      c.away = true; c.extra = extra; c.shown = m.at;
+      const top = (id) => { let e = m.log.find((x) => x.id === id); for (let i = 0; e && e.cause && i < 200; i++) { const up = m.log.find((x) => x.id === e.cause); if (!up) break; e = up; } return e; };
+      const yours = (top(m.lid) || {}).by === 'you', until = m.t;
+      await this._openSandbox({ check: one.c, extra: side === 'saved' ? [] : extra, tune: c.key, from: { word: T('cmp_back'), at: { fn: c.label, panel: 'compare', key: c.key } } });
       const g = this._sbx;
       if (!g || this._cmp !== c || !this._sbxOn()) return;
-      g.cmp = { side, one, f };
+      g.cmp = { side, one, m, ms };
       // up to just before it, then it by itself: what is lit on the board and said is what happened then
       const before = [], then = [];
       let t = one.at;
       for (const s of one.c.steps) {
         if (then.length) { if (s.op === 'advance' || s.op === 'next' || !yours) break; then.push(s); continue; }
-        if (s.op === 'advance' && t + s.ms >= f.t) { const ms = f.t - t; if (yours) { if (ms) before.push({ op: 'advance', ms }); t = f.t; continue; } if (ms > 1) before.push({ op: 'advance', ms: ms - 1 }); then.push({ op: 'advance', ms: Math.min(1, ms) }); break; }
-        if (yours && t >= f.t) { then.push(s); continue; }
+        if (s.op === 'advance' && t + s.ms >= until) { const ms0 = until - t; if (yours) { if (ms0) before.push({ op: 'advance', ms: ms0 }); t = until; continue; } if (ms0 > 1) before.push({ op: 'advance', ms: ms0 - 1 }); then.push({ op: 'advance', ms: Math.min(1, ms0) }); break; }
+        if (yours && t >= until) { then.push(s); continue; }
         before.push(s);
         if (s.op === 'advance') t += s.ms;
       }
@@ -515,15 +583,18 @@ export const comparePart = {
       if (this._sbx !== g || !this._sbxOn()) return;
       g.cmp.there = true;
       this._renderSbx();
-      this._cmpFocus('.sbcmp .on');
+      this._cmpFocus('.sbcmp .cmpstm[aria-pressed="true"]');
     },
-    // over the sandbox while it shows a comparison's first difference: what it is, and the same moment on the other version
+    // over the sandbox while it shows a comparison's moment (0.39.0b10): the way back in words, in which check, on which version, and
+    // both moments; what happened at the one it is at
     _cmpStrip() {
       const box = this._$.drawer.querySelector('.sbcmp'), g = this._sbx, s = g && g.cmp && g.cmp.there ? g.cmp : null;
       if (!box) return;
-      const at = s && g.eng && g.eng.now === s.f.t;
+      const now = s && g.eng ? g.eng.now : null, on = s && s.ms.find((m) => m.t === now);
       box.hidden = !s;
-      this._put(box, !s ? '' : `<p><b>${at ? T('cmp_sbx_at', { t: `<span class="cmpt">${esc(this._cmpWhen(s.f.t, s.one))}</span>` }) : T('cmp_sbx_past', { t: esc(this._cmpWhen(s.f.t, s.one)) })}</b> ${this._cmpTwo(this._cmpNames(s.f, 'saved'), this._cmpNames(s.f, 'edited'))}</p>`
-        + seg({ act: 'cmp-show', value: s.side, label: T('cmp_sbx_side'), options: [['edited', T('cmp_edited')], ['saved', T('cmp_saved')]] }));
+      this._put(box, !s ? '' : `<div class="cmpst0">${this._goBackWords()}${s.one.name ? `<span class="cmpstn">${T('cmp_in', { name: esc(s.one.name) })}</span>` : ''}</div>`
+        + `<div class="cmpst1">${seg({ act: 'cmp-show', value: s.side, label: T('cmp_sbx_side'), data: { at: (on || s.m).at }, options: [['edited', T('cmp_edited')], ['saved', T('cmp_saved')]] })}</div>`
+        + `<div class="cmpst2" role="group" aria-label="${T('cmp_sbx_at')}">${s.ms.map((m) => btn({ kind: 'secondary', act: 'cmp-show', cls: 'cmpstm' + (m.bad ? ' bad' : ''), data: { v: s.side, at: m.at }, pressed: m === on, html: `<span class="cmpt">${esc(this._cmpWhen(m.t, s.one))}</span> ${m.word}`, title: m.notes.join('. ') })).join('')}</div>`
+        + `<p class="cmpst3">${on ? on.says : T('cmp_sbx_past')}</p>`);
     },
 };

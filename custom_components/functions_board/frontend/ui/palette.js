@@ -62,6 +62,7 @@ export const palettePart = {
           a('add-menu', 'mdi:plus', T('pal_add'), T('add_menu_t')),
           this._olOn() ? a('ol-view', 'mdi:sitemap-outline', T('pal_board'), T('ol_board_t'), { v: 'board' }) : a('ol-view', 'mdi:view-list-outline', T('pal_list'), T('ol_list_t'), { v: 'list' }),
           this._$.pause.hidden ? null : a('pause', 'mdi:pause-circle-outline', T('pal_pause', { what: this._$.pause.textContent.trim() }), this._$.pause.title || '')].filter((x) => x && !(x.act === 'lens' && x.data.v === lens))));
+        if (this._sel && !this._olOn()) out.push(a('fit-sel', 'mdi:image-filter-center-focus', T('fit_sel')));
         if (this._dw.state && !this._compact) out.push(a('sheet-size', 'mdi:arrow-expand-horizontal', this._inspFull() ? T('side_small') : T('side_full')));
       }
       out.push(a('newfn', 'mdi:plus-box-outline', T('new_empty_function')));
@@ -136,7 +137,7 @@ export const palettePart = {
       }
       this._palClose();
       if (r.kind === 'fn') { this._closeDrawer(); await this._open(r.id); return; }
-      if (r.kind === 'thing') { this._findGo(r.key, r.label); return; }
+      if (r.kind === 'thing') { await this._go({ key: r.key, fn: r.label }); return; }
       this._doAct(r.act, r.data);
     },
 };

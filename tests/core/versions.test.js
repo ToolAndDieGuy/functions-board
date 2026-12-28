@@ -12,14 +12,14 @@ test('Save as a new version, Save over and Make active: a version is written ove
   await board.saveAs('Good');
   await alias(home, LEFT, 'Garage: left open (broken)', { actions: [] });
   let l = await board.versions();
-  check('a change made in Home Assistant shows in the open list: Changed since it was saved first, over Good', names(l) === 'Changed since it was saved*, Good' && /Good/.test(l[0].note) && l[0].can.includes('Save over…'), l);
+  check('a change made in Home Assistant shows in the open list: Running now first, over Good, and what it is from', names(l) === 'Running now, Good' && /Good/.test(l[0].note) && l[0].can.includes('Save over…'), l);
   await board.saveAs('Throwaway');
   l = await board.versions();
-  check('Save as a new version makes one, first and active, with no Make active on it', names(l) === 'Throwaway*, Good' && l[0].can.includes('Save as a new version') && l[0].off.includes('Save over…') && !l[0].can.includes('Make active') && l[1].can.includes('Make active'), l);
+  check('Save as a new version makes one, first and active, with no Make active on it', names(l) === 'Throwaway*, Good' && l[0].can.includes('Save as a new version') && l[0].off.includes('Save over…') && !l[0].can.includes('Make active…') && l[1].can.includes('Make active…'), l);
 
   await board.layoutMenu('Top to bottom');
   l = await board.versions();
-  check('only the layout changed: said so, and Save over is there', names(l) === 'Changed since it was saved*, Throwaway, Good' && /but for the layout/.test(l[0].note) && l[0].can.includes('Save over…'), l);
+  check('only the layout changed: said so, and Save over is there', names(l) === 'Running now, Throwaway, Good' && /but for the layout/.test(l[0].note) && l[0].can.includes('Save over…'), l);
   const asks = await board.save();
   l = await board.versions();
   check('Save over asks, naming what it replaces and offering a new version instead', /Save over "Throwaway"\?/.test(asks) && /Save as a new version/.test(asks), asks);
@@ -57,7 +57,7 @@ test('The version it was made from deleted: Save over goes over the newest versi
   await board.deleteVersion('Tried');   // (the one it was made from: gone)
   await alias(home, LEFT, 'Garage: left open (rewired)');
   const l = await board.versions();
-  check('Changed since it was saved, with Save over for Old', names(l) === 'Changed since it was saved*, Old' && l[0].can.includes('Save over…') && /Old/.test(l[0].note), l);
+  check('Running now is no version, with Save over for Old', names(l) === 'Running now, Old' && l[0].can.includes('Save over…') && /Old/.test(l[0].note), l);
 });
 
 test('A name is one version\'s: a save or a rename to one that is taken is refused where it was typed', async ({ start }) => {
@@ -98,8 +98,11 @@ test('What a version doesn\'t have is parked, and can be put back or deleted fro
   await board.open('Garage');
   await board.saveAs('Winter');
   for (const id of [AUTO, SCRIPT]) await home.edit(id, { labels: [home.labelOf.Garage] });
+  // (in a window with less room than the dialog takes: the list isn't what gives way)
+  await board.window(1280, 420);
   await board.review('Winter');
   check('each piece it doesn\'t have is there to choose for, in sight', (await board.listHeight()) >= 60, await board.listHeight());
+  await board.window(1440, 900);
   await board.go();
   const labels = async () => [await home.labels(AUTO), await home.labels(SCRIPT)].join(' | ');
   check('nothing chosen: both are parked, the automation off, and off the board', (await labels()) === 'Garage (parked) | Garage (parked)' && !home.isOn(AUTO) && !(await board.boxes()).some((x) => x === AUTO || x === SCRIPT), await labels());

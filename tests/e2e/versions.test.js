@@ -34,7 +34,7 @@ test('versions', async ({ browser }) => {
   // the drawer: nothing saved yet
   await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vlist .vrow.cur').waitFor({ timeout: 10000 });
-  check('Versions opens a drawer: what\'s there now, active, not saved yet', /not saved as a version/.test(await fbq(page, '.drawer .vlist .vrow.cur').textContent()) && (await vlist(page)).length === 0);
+  check('Versions opens a drawer: what\'s there now, active, not saved yet', /Not saved as a version/.test(await fbq(page, '.drawer .vlist .vrow.cur').textContent()) && (await vlist(page)).length === 0);
 
   // save one
   await fbq(page, '.drawer [data-act="ver-new"]').click();
@@ -62,7 +62,7 @@ test('versions', async ({ browser }) => {
   await page.waitForTimeout(1500);
   await el(page, (b) => b._renderVersions());
   await until(async () => (await vlist(page)).every((x) => !x.on) || null, 10000);
-  check('once things change, no version is marked active; "Changed since it was saved" is, from Original', /Changed since it was saved[\s\S]*Original/.test(await fbq(page, '.drawer .vlist .vrow.cur').textContent()));
+  check('once things change, no version is marked as the one running; Running now says how far it is from Original', /Running now[\s\S]*(differs? from|Changed since) .Original/.test(await fbq(page, '.drawer .vlist .vrow.cur').textContent()));
 
   // a version's tab
   await fbq(page, `.drawer [data-act="ver-open"][data-id="${vid}"]`).click();

@@ -26,8 +26,8 @@ test('0.37.0 the board opens on Home: a card per function, each with its tag; ad
   check('0.37.0 ... the canvas under the page can\'t be reached, and no function was read to draw one', home.inert && !home.model, home);
   check('0.37.0 ... the address is the panel\'s own', (await at()) === '/functions', await at());
   // a light look at the whole home for the card, a moment after Home shows: counted, and said to be the light one
-  const look = await until(() => el(page, (b) => (b._hhSummary() && b._$.page.querySelector('.hlook .hlnote') && b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' ')) || null), 15000).catch(() => null);
-  check('0.37.0 Home looks at the whole home by itself: Worth a look says as of when, and that templates and attributes wait for the page', !!look && /As of/.test(look) && /also reads every template/.test(look) && /Open Home health/.test(look), look);
+  const look = await until(() => el(page, (b) => (b._hhSummary() && b._$.page.querySelector('.hlook .hlw') && b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' ')) || null), 15000).catch(() => null);
+  check('0.37.0 Home looks at the whole home by itself: its line says what it is of, when it was read, and that the templates wait for the page', !!look && /^Across the home/.test(look) && /read just now, without the templates/.test(look) && /Open Home health/.test(look), look);
   check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSummary().full === false && b._hhSummary().n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
   // a paused function wears its tag, where the order it is in has it (0.38.0: nothing pressing goes ahead of the rest)
   const last = home.cards[home.cards.length - 1];
@@ -163,7 +163,7 @@ test('0.37.0 Home: Not in any function yet, a function suggested only by wiring,
   for (const n of ['FB37 A', 'FB37 B', 'FB37 C']) await ws(page, { type: 'config/label_registry/create', name: n });
   await until(() => el(page, (b) => b._labels.filter((l) => /^FB37 /.test(l.name)).length === 3 || null), 10000);
   await el(page, (b) => { b._labels.filter((l) => /^FB37 /.test(l.name)).forEach((l) => { if (!b._data.functions.includes(l.label_id)) b._data.functions.push(l.label_id); }); });
-  await page.setViewportSize({ width: 412, height: 844 });
+  await page.setViewportSize({ width: 412, height: 600 });
   await el(page, (b) => b._showPage({ page: 'home', parts: [] }));
   const ph = await until(() => el(page, (b) => { const o = b._$.page.querySelector('[data-act="home-loose-open"]'); const pg = b._$.page, last = [...pg.querySelectorAll('.hcard')].pop(); return o ? { cards: pg.querySelectorAll('.hcard').length, more: pg.querySelectorAll('.hsec .hlfoot button, [data-act="home-fns-all"]').length - pg.querySelectorAll('.hloose .hlfoot button').length, rows: pg.querySelectorAll('.hloose .fbrow').length, n: b._data.functions.length, scrolls: pg.scrollHeight > pg.clientHeight + 40, below: last.getBoundingClientRect().top > pg.getBoundingClientRect().bottom } : null; }), 15000).catch(() => null);
   check('0.37.0 on a narrow board Home shows every function\'s card, with no button to ask for the rest: the page scrolls to them; what no function has is one row that opens the list', !!ph && ph.n > 4 && ph.cards === ph.n && ph.more === 0 && ph.scrolls && ph.below && ph.rows === 0, ph);
@@ -178,6 +178,11 @@ test('0.37.0 with no functions yet there is no Home: the welcome, as before', as
   const { ctx, page } = await session(browser);
   const st = await el(page, (b) => ({ page: !!b._page, hidden: b._$.page.hidden, wel: !!b._$.empty.querySelector('.welcome'), nav: !!b._$.list.querySelector('.lnav [data-act="go-home"]') }));
   check('0.37.0 a board with no functions shows the welcome, not Home, and the column offers no Home', !st.page && st.hidden && st.wel && !st.nav, st);
+  // (0.39.0b10) one function as an example, and the ways to start right under it, all of it on a phone's first screen
+  await page.setViewportSize({ width: 390, height: 700 });
+  await until(() => el(page, (b) => b._compact || null), 5000);
+  const w = await el(page, (b) => { const e = b._$.empty, r = (x) => x.getBoundingClientRect(), x = e.querySelector('.wex'), bs = [...e.querySelectorAll('button')]; return { boxes: [...x.querySelectorAll('.wexb')].map((q) => q.textContent).join(' > '), said: x.getAttribute('role') + ': ' + x.getAttribute('aria-label'), btns: bs.map((q) => q.textContent.trim()), under: bs.every((q) => r(q).top >= r(x).bottom), inSight: bs.every((q) => r(q).bottom <= innerHeight && r(q).height >= 40), wide: e.scrollWidth <= e.clientWidth, sort: /shows them before anything is written/.test(e.textContent) }; });
+  check('0.39.0b10 the first screen: one function as an example, and Sort into functions and New function under it, in sight on a phone', w.boxes === 'Hall motionstarts it > Hall light on motiondecides > Hall lightis turned on' && /^img: An example/.test(w.said) && w.btns.join() === 'Sort into functions,New function' && w.under && w.inSight && w.wide && w.sort, w);
   check('0.37.0 nothing unknown asked (no functions)', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
 });
@@ -441,14 +446,14 @@ test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars an
   const sp = await until(() => el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"] .actsp`); return c && c.getAttribute('aria-label') ? { words: c.getAttribute('aria-label'), bars: c.querySelectorAll('rect.ab').length, failed: c.querySelectorAll('rect.af').length, none: c.querySelectorAll('rect.a0').length, up: !!c.closest('.hcard').querySelector('.hfig[data-k=runs] .at-up') } : null; }, garage), 15000).catch(() => null);
   check('0.39.0 a card says how often its function ran in two weeks, how many runs failed, and that a condition stopped it', !!sp && sp.words === 'Ran 18 times in the past 14 days. 1 run failed. A condition stopped it 4 times, likely more.', sp);
   check('0.39.0 ... as a bar a day: a day with runs is a bar, the failed part marked in it, a day with none a baseline; and more lately is said', !!sp && sp.bars === 5 && sp.failed === 1 && sp.none === 9 && sp.up === true, sp);
-  const others = await el(page, (b) => [...b._$.page.querySelectorAll('.hcard')].map((c) => [c.querySelector('.hcn').textContent, c.querySelector('.actsp') ? c.querySelector('.actsp').getAttribute('aria-label') : null]));
-  check('0.39.0 ... one that ran once says so; so does one that didn\'t run on any of those days', others.some(([n, w]) => /furnace/i.test(n) && w === 'Ran once in the past 14 days.') && others.some(([n, w]) => /morning/i.test(n) && w === 'No runs in the past 14 days.'), others);
+  const others = await el(page, (b) => [...b._$.page.querySelectorAll('.hcard')].map((c) => [c.querySelector('.hcn').textContent, c.querySelector('.actsp') ? c.querySelector('.actsp').getAttribute('aria-label') : (c.querySelector('.hstn') || { textContent: '' }).textContent]));
+  check('0.39.0 ... one that ran once says so; so does one that didn\'t run on any of those days', others.some(([n, w]) => /furnace/i.test(n) && w === 'Ran once in the past 14 days.') && others.some(([n, w]) => /morning/i.test(n) && w === 'No runs recorded in the past 14 days'), others);
   // (0.39.0b7) a card has them as figures too, under a chart as wide as the card
-  const figs = () => el(page, (b) => Object.fromEntries([...b._$.page.querySelectorAll('.hcard')].map((c) => { const w = c.getBoundingClientRect().width, s = c.querySelector('.actsp svg'); return [c.querySelector('.hcn').textContent, { figs: [...c.querySelectorAll('.hfig')].map((f) => f.dataset.k + ' ' + f.querySelector('b').textContent + (f.classList.contains('bad') ? ' bad' : '')).join(), when: [...c.querySelectorAll('.hstw span')].map((x) => x.textContent).join(' | '), wide: !!s && s.getBoundingClientRect().width > w * 0.8, foot: c.querySelector('.hcf').textContent, said: (c.querySelector('.hstat .srt') || { textContent: '' }).textContent, hid: [...c.querySelectorAll('.hfigs,.hstw')].every((x) => x.getAttribute('aria-hidden') === 'true') }]; })));
+  const figs = () => el(page, (b) => Object.fromEntries([...b._$.page.querySelectorAll('.hcard')].map((c) => { const w = c.getBoundingClientRect().width, s = c.querySelector('.actsp svg'); return [c.querySelector('.hcn').textContent, { figs: [...c.querySelectorAll('.hfig')].map((f) => f.dataset.k + ' ' + f.querySelector('b').textContent + (f.classList.contains('bad') ? ' bad' : '')).join(), when: [...c.querySelectorAll('.hstw span')].map((x) => x.textContent).join(' | '), wide: !!s && s.getBoundingClientRect().width > w * 0.8, foot: c.querySelector('.hcf').textContent, quiet: (c.querySelector('.hstn') || { textContent: '' }).textContent, said: (c.querySelector('.hstat .srt') || { textContent: '' }).textContent, hid: [...c.querySelectorAll('.hfigs,.hstw')].every((x) => x.getAttribute('aria-hidden') === 'true') }]; })));
   const f1 = await figs();
   // (0.39.0b8: one of its runs failed, and it has run since: a number like the others; and no figure for checks it hasn't)
   check('0.39.0b7 a card has its two weeks across it and its figures: runs, failed, stopped by a condition', !!f1.Garage && f1.Garage.figs === 'runs 18,failed 1,stopped 4+' && f1.Garage.when === 'Runs a day | Past 14 days' && f1.Garage.wide, f1);
-  check('0.39.0b7 ... one that didn\'t run says 0, not failed', !!f1.Morning && f1.Morning.figs === 'runs 0,failed 0,stopped 0', f1.Morning);
+  check('0.39.0b7 ... one that didn\'t run says so in a line: no empty chart, and no figures of none', !!f1.Morning && f1.Morning.figs === '' && f1.Morning.quiet === 'No runs recorded in the past 14 days', f1.Morning);
   check('0.39.0b7 ... a screen reader hears the chart\'s sentence, not loose numbers; (0.39.0b8) nobody is told a function has no saved checks', !!f1.Garage && f1.Garage.hid && f1.Garage.said === '' && Object.values(f1).every((x) => !/check/i.test(x.foot + x.said)), f1);
   await el(page, async (b, l) => { await fbSeed(b, l, [{ id: 'c1', name: 'c', at: 1, items: [], start: {}, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'notran', id: 'automation.garage_left_open' }] }]); b._pageRefresh(); }, garage);
   const f2 = await until(async () => { const v = await figs(); return /checks/.test(v.Garage.figs) ? v : null; }, 5000).catch(() => null) || await figs();
@@ -495,10 +500,10 @@ test('0.39.0 Home: counts that filter the cards, and a card\'s links to its Edit
   await fbq(page, '.hnone [data-act="home-flt"]').click();
   check('0.39.0b6 Show all: every function again', (await cards()).length === total && (await mets()).all.on);
   // ---- a card's links
-  const links = await el(page, (b, l) => [...b._$.page.querySelectorAll(`.hlinks [data-label="${l}"]`)].map((x) => [x.dataset.v, x.textContent.trim(), x.getAttribute('aria-label')]), garage);
+  const links = await el(page, (b, l) => [...b._$.page.querySelectorAll(`.hlinks [data-label="${l}"]`)].map((x) => [x.dataset.panel, x.textContent.trim(), x.getAttribute('aria-label')]), garage);
   check('0.39.0b6 each card has three ways in, named for the function to a screen reader', JSON.stringify(links) === JSON.stringify([['edit', 'Edit', 'Edit: Garage'], ['checks', 'Checks', 'Checks: Garage'], ['history', 'History', 'History: Garage']]), links);
   const at = () => el(page, (b) => ({ fn: b._model && b._fnName(b._model.label), page: !!b._page, mode: b._dw.state ? b._dw.state.mode : null, fnp: !!(b._dw.state && b._dw.state.fn), tab: (b._$.drawer.querySelector('.itabs [role="tab"][aria-selected="true"]') || { dataset: {} }).dataset.v || null }));
-  const go = async (v) => { await el(page, (b) => { b._closeDrawer(); return b._showPage({ page: 'home', parts: [] }); }); await fbq(page, `.hlinks [data-label="${garage}"][data-v="${v}"]`).click(); return (await until(async () => { const a = await at(); return a.fn === 'Garage' && !a.page && a.mode ? a : null; }, 4000).catch(() => null)) || at(); };
+  const go = async (v) => { await el(page, (b) => { b._closeDrawer(); return b._showPage({ page: 'home', parts: [] }); }); await fbq(page, `.hlinks [data-label="${garage}"][data-panel="${v}"]`).click(); return (await until(async () => { const a = await at(); return a.fn === 'Garage' && !a.page && a.mode ? a : null; }, 4000).catch(() => null)) || at(); };
   const e = await go('edit');
   check('0.39.0b6 Edit: the function opens with its own Edit', e.fn === 'Garage' && !e.page && e.mode === 'tune' && e.fnp, e);
   const c = await go('checks');
@@ -523,7 +528,7 @@ test('0.39.0 Home as rows: one function to a line with its three ways in, kept f
   check('0.39.0b6 ... with its three ways in at the end as icons, each still named for screen readers and pointers', r1.ws.every((w) => w.links.length === 3 && w.wide && w.said.every((x) => !x) && /^Edit/.test(w.links[0]) && w.links.every((l) => l.includes(w.name))), r1.ws[0]);
   check('0.39.0b6 ... the switch says Rows and keeps the focus', JSON.stringify(r1.sw) === '[["cards","false"],["rows","true"]]' && r1.focus === 'rows', { sw: r1.sw, focus: r1.focus });
   check('0.39.0b6 the choice is the person\'s own, kept with their view of the board', await until(async () => { const d = await ws(page, { type: 'frontend/get_user_data', key: 'functions_board_ui' }).catch(() => null); const o = d && d.value && d.value.ui && d.value.ui.homeView; return o && o.wide === 'rows' ? true : null; }, 8000).catch(() => false), r1.kept);
-  await fbq(page, `.hrows .hlinks button[data-label="${garage}"][data-v="history"]`).click();
+  await fbq(page, `.hrows .hlinks button[data-label="${garage}"][data-panel="history"]`).click();
   const went = await until(() => el(page, (b, l) => (b._data.ui.current === l && !b._page && b._dw.is('debug')) || null, garage), 6000).catch(() => null);
   check('0.39.0b6 a row\'s icon opens that function there, as a card\'s link does', !!went, went);
   await el(page, (b) => { b._closeDrawer(); return b._showPage({ page: 'home', parts: [] }); });
@@ -532,6 +537,11 @@ test('0.39.0 Home as rows: one function to a line with its three ways in, kept f
   const n0 = await until(async () => { const v = await see(); return v.ws.length ? v : null; }, 5000).catch(() => null) || await see();
   check('0.39.0b8 a phone starts with rows, whatever the wide board has, and each opens its function: its name, its tag and one line, with no buttons in it',
     n0.rows && JSON.stringify(n0.sw) === '[["cards","false"],["rows","true"]]' && !n0.kept.narrow && oneToALine(n0) && n0.ws.every((w) => !w.links.length && w.h >= 44 && w.h <= 96), n0);
+  // (0.39.0b10) on a narrower one: the way into Home health stays at the end of its line, not on one of its own
+  await page.setViewportSize({ width: 360, height: 800 });
+  const nr = await el(page, (b) => { const w = b._$.page.querySelector('.hlt').getBoundingClientRect(), g = b._$.page.querySelector('.hlgo').getBoundingClientRect(); return { beside: g.left >= w.right - 1 && g.top < w.bottom && g.bottom > w.top, w: [Math.round(w.left), Math.round(w.right)], g: [Math.round(g.left), Math.round(g.right)] }; });
+  check('0.39.0b10 on a phone 360 wide the way into Home health is at the end of its line', nr.beside && nr.g[1] <= 360, nr);
+  await page.setViewportSize({ width: 412, height: 900 });
   await fbq(page, '.hvsw [data-v="cards"]').click();
   const n1 = await until(async () => { const v = await see(); return !v.rows ? v : null; }, 5000).catch(() => null) || await see();
   check('0.39.0b8 ... cards are a press away there, taller, with the three ways in; the choice is kept for a phone alone', !n1.rows && n1.ws.every((w, i) => w.h > n0.ws[i].h && w.links.length === 3) && n1.kept.narrow === 'cards' && n1.kept.wide === 'rows', n1);
@@ -550,9 +560,9 @@ test('0.39.0 Home: a function whose last run failed needs a look, by every place
   fake.autoByEntity['automation.hy_yaml'] = { alias: 'HY from YAML', triggers: [], actions: [] };
   await el(page, (b) => { b._store._answers.delete('home'); b._act = null; return b._showPage({ page: 'home', parts: [] }); });
   await el(page, (b) => b._hhPrime());
-  const see = () => el(page, (b, l) => { const pg = b._$.page, c = pg.querySelector(`.hcard[data-fn="${l}"]`), f = c && c.querySelector('.hfig[data-k=failed]'); return { n: +(pg.querySelector('.hmet[data-v=review] strong') || { textContent: '-1' }).textContent, tag: c && c.querySelector('.fbtag') ? c.querySelector('.fbtag').textContent : '', red: !!f && f.classList.contains('bad'), look: [...pg.querySelectorAll('.hlook .hlk')].map((x) => x.dataset.v + ':' + x.textContent), first: (pg.querySelector('.hcard .hcn') || {}).textContent, cards: pg.querySelectorAll('.hcards .hcard').length, cfg: b._hhSummary() && b._hhSummary().n.cfg }; }, garage);
+  const see = () => el(page, (b, l) => { const pg = b._$.page, c = pg.querySelector(`.hcard[data-fn="${l}"]`), f = c && c.querySelector('.hfig[data-k=failed]'); return { n: +(pg.querySelector('.hmet[data-v=review] strong') || { textContent: '-1' }).textContent, tag: c && c.closest('.hcardw').querySelector('.hneed') ? c.closest('.hcardw').querySelector('.hneed').textContent.trim() : '', red: !!f && f.classList.contains('bad'), look: [...pg.querySelectorAll('.hlook .hlk')].map((x) => x.dataset.v + ':' + x.textContent), first: (pg.querySelector('.hcard .hcn') || {}).textContent, cards: pg.querySelectorAll('.hcards .hcard').length, cfg: b._hhSummary() && b._hhSummary().n.cfg }; }, garage);
   const s1 = await until(async () => { const v = await see(); return v.tag && v.red ? v : null; }, 15000).catch(() => null) || await see();
-  check('0.39.0b8 its last run failed: the count at the head has it, its card says so, and its Failed figure is red', s1.n === 1 && s1.tag === 'Last run failed' && s1.red, s1);
+  check('0.39.0b8 its last run failed: the count at the head has it, its card says so, and its Failed figure is red', s1.n === 1 && /^Last run failed/.test(s1.tag) && s1.red, s1);
   check('0.39.0b8 ... an automation in YAML without an id is found, and Home doesn\'t count it as worth a look', s1.cfg >= 1 && !s1.look.some((x) => /^cfg/.test(x)) && s1.look.some((x) => /^runs:/.test(x)), s1);
   await fbq(page, '.hmet[data-v="review"]').click();
   const s2 = await see();
@@ -578,19 +588,20 @@ test('0.39.0 Home: a check added or changed on another board, a row dismissed th
   const door = (id, name, state) => ({ id, name, at: Date.now(), start: { 'sun.sun': { state: 'above_horizon', attributes: {} }, 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state }] });
   await el(page, (b, [l, c]) => fbSeed(b, l, [c]), [garage, door('hz1', 'Door starts the timer', 'active')]);
   await el(page, async (b, l) => { await b._runChecks(l, null, true); b._store._answers.delete('home'); await b._showPage({ page: 'home', parts: [] }); }, garage);
-  const see = () => el(page, (b, l) => { const pg = b._$.page, c = pg.querySelector(`.hcard[data-fn="${l}"]`); if (!c) return {}; const f = c.querySelector('.hfig[data-k=checks]'), s = b._hhSummary();
-    return { says: (c.querySelector('.hstat .srt') || {}).textContent, fig: f ? f.querySelector('b').textContent : '', warn: !!f && f.classList.contains('warn'), tag: c.querySelector('.fbtag') ? c.querySelector('.fbtag').textContent : '', look: (pg.querySelector('.hlook') || { textContent: '' }).textContent.replace(/\s+/g, ' '),
+  // (what a card says of its checks: the line of why it needs a look, else the last word at its foot)
+  const see = () => el(page, (b, l) => { const pg = b._$.page, c = pg.querySelector(`.hcard[data-fn="${l}"]`); if (!c) return {}; const need = c.closest('.hcardw').querySelector('.hneed'), s = b._hhSummary();
+    return { says: need ? need.querySelector('span').textContent : [...c.querySelectorAll('.hcf > span')].pop().textContent, need: !!need, red: !!need && need.classList.contains('t-red'), look: (pg.querySelector('.hlook') || { textContent: '' }).textContent.replace(/\s+/g, ' '),
       orph: (pg.querySelector('.hlk[data-v=orph]') || { textContent: '' }).textContent, at: s && s.at, due: b._hhSumDue() }; }, garage);
   const h1 = await until(async () => { const v = await see(); return v.at && /passed/.test(v.says || '') ? v : null; }, 15000).catch(() => null) || await see();
-  check('0.39.0b9 one check, run: it passed', h1.says === '1 check passed' && h1.fig === '1/1' && !h1.tag, h1);
+  check('0.39.0b9 one check, run: it passed', h1.says === '1 check passed' && !h1.need, h1);
   // (A16) another board adds one that fails; this board hasn't run it yet
   await el(page, (b) => { b._fbRun = b._runChecks; b._runChecks = async () => ({ n: 0, done: 0, failed: 0, unsure: 0 }); });
   await fake.boardChange([{ op: 'check', label: garage, id: 'hz2', on: null, to: door('hz2', 'Expects the wrong thing', 'idle') }]);
   const h2 = await until(async () => { const v = await see(); return /not run/.test(v.says || '') ? v : null; }, 8000).catch(() => null) || await see();
-  check('0.39.0b9 a second one added on another board isn\'t called passed: it hasn\'t been run', h2.says === '1 of 2 checks passed, 1 not run since it changed' && h2.fig === '1/2' && !h2.warn && /1 check hasn.t been run since it changed/.test(h2.look), h2);
+  check('0.39.0b9 a second one added on another board isn\'t called passed: it hasn\'t been run', h2.says === '1 of 2 checks passed, 1 not run since it changed' && !h2.red, h2);
   await el(page, (b, l) => { b._runChecks = b._fbRun; return b._runChecks(l, null, true); }, garage);
   const h3 = await until(async () => { const v = await see(); return /failed/.test(v.says || '') ? v : null; }, 8000).catch(() => null) || await see();
-  check('0.39.0b9 ... once it is run, wherever that was asked for, its card says it failed', h3.says === '1 of 2 checks failed' && h3.fig === '1/2' && h3.warn && /1 function had a check fail/.test(h3.look), h3);
+  check('0.39.0b9 ... once it is run, wherever that was asked for, its card says it failed', h3.says === '1 of 2 checks failed' && h3.need && h3.red, h3);
   // (A10) dismissed on another board: one less here, of the same look
   const key = require('../lib/board-lib').foundKey('orphans', 'input_boolean.hz_a');
   const say = (off) => fake.ws({ type: 'functions_board/set_aside', key: key.key, ...(off ? { off: true } : { level: 'meant', sig: key.sig }), client: 'other' });

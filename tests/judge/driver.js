@@ -82,9 +82,9 @@ class Driver {
       // (checks nothing changed for are folded away when there are many: read as a person who opens the fold reads them)
       d.querySelectorAll('details').forEach((x) => { x.open = true; });
       const t = (e) => (e ? e.innerText.replace(/\s+/g, ' ').trim() : ''), q = (e, s) => e && e.querySelector(s), all = (s) => [...d.querySelectorAll(s)], tip = (e) => (e ? e.title : null);
-      const f = q(d, '.cmpfirst');
+      const f = q(d, '.cmpm[data-key="m-first"]');
       return { phase: d.dataset.phase, head: t(q(d, '.cmpv .cmpw')), v: t(q(d, '.cmpv')),
-        rows: all('.cmpr').map((r) => ({ check: t(q(r.closest('.cmpone'), 'h4')), says: t(q(r, '.fbrm')), word: t(q(r, '.fbtag')), end: /\bends\b/.test(t(q(r, '.cmpx'))), rule: /must not be/.test(t(q(r, '.cmpx'))), saved: t(q(r, '.cmpsv')), edited: t(q(r, '.cmped')) })),
+        rows: all('.cmpr').map((r) => ({ check: t(q(r.closest('.cmpone'), 'h5')), says: t(q(r, '.rsm')), word: t(q(r, '.fbtag')), end: /\bends\b/.test(t(q(r, '.cmpx'))), rule: /must not be/.test(t(q(r, '.cmpx'))), saved: t(q(r, '.cmpsv')), edited: t(q(r, '.cmped')) })),
         first: f && { says: t(f), at: t(q(f, '.cmpt')), automation: tip(q(f, '.cmpby')), entity: tip(q(f, '.cmpen')) },
         moved: all('.cmpval').map((x) => ({ says: t(q(x, '.cmpvn')), id: q(x, '[data-k]') && q(x, '[data-k]').dataset.k })),
         on: all('.cmpon').map((x) => ({ says: t(x), id: tip(q(x, 'b')) })), unknown: all('.cmpunk li').map((x) => ({ says: t(x), entity: tip(q(x, 'b')) })) };
@@ -101,13 +101,13 @@ class Driver {
   }
   // the first difference seen in the sandbox: { at: 'HH:MM' the sandbox's clock, says }; and back to Edit
   async showFirst() {
-    await this._do('.drawer .cmpfirst [data-act="cmp-show"]');
+    await this._do('.drawer .cmpm[data-key="m-first"] [data-act="cmp-show"]');
     await this.board.$('.drawer .sbcmp .cmpt').first().waitFor({ state: 'visible', timeout: 15000 }); await this.home.settled();
     const t = async (s) => ((await this.board.$(s).first().innerText()) || '').replace(/\s+/g, ' ').trim();
-    return { at: (times(await t('.drawer .sbclock'))[0] || {}).v || null, says: await t('.drawer .sbcmp p') };
+    return { at: (times(await t('.drawer .sbclock'))[0] || {}).v || null, says: await t('.drawer .sbcmp .cmpst3') };
   }
-  // (the sandbox's arrow goes back to the comparison, as it was; the comparison's to Edit)
-  async backToEdit() { await this._do('.drawer .dhead [data-act="tune-back"]'); await this.board.$('.drawer .cmp').first().waitFor({ state: 'visible', timeout: 15000 }); await this._do('.drawer .dhead [data-act="cmp-back"]'); await this.home.settled(); }
+  // (the way back over the sandbox goes back to the comparison, as it was; the comparison's to Edit)
+  async backToEdit() { await this._do('.drawer .sbcmp [data-act="go-back"]'); await this.board.$('.drawer .cmp').first().waitFor({ state: 'visible', timeout: 15000 }); await this._do('.drawer .dhead [data-act="cmp-back"]'); await this.home.settled(); }
 
   // ---- rules and checks, in the interface, saved
   // a rule added to a saved check, by the check's name. light, whileOn: entity ids. Its seconds are left as your editor has them

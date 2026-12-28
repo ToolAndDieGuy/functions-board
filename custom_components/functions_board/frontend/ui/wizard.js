@@ -87,7 +87,6 @@ export const wizardPart = joinPart('wizard', {
           'tw-better': (el) => { window.open('/config/helpers/add?domain=' + encodeURIComponent(el.dataset.v), '_blank', 'noopener'); },
           'tw-from-box': () => { if (this._sel) this._twFromBox(this._sel); },
           // (0.37.0) from the sandbox back to the template being made
-          'tw-back': () => { this._closeDrawer(); this._showPage({ page: 'studio', parts: [] }); },
         },
         change: (t) => this._twChange(t),
         input: (t) => this._twInput(t),
@@ -712,7 +711,7 @@ export const wizardPart = joinPart('wizard', {
       };
       await this._twPreviewStop();
       this._pageToBoard();
-      await this._openSandbox({ extra, studio: true });
+      await this._openSandbox({ extra, studio: true, from: { word: T('tw_back_studio'), at: { page: 'studio' } } });
       this._toast(T('tw_sbx_started', { name }));
     },
     _twYamlText() { return this._twHelper().yaml; },

@@ -60,11 +60,11 @@ test('0.39.0 Map: an arrow where one function goes by what another does, and exa
   check('0.39.0 ... and with its drawer closed (Escape) the arrow is let go', marked === 1 && !!let1 && let2.sel === null && let2.marked === 0, { marked, let1, let2 });
   await list(page);
   await fbq(page, '.drawer .fment').selectOption(AWAY);
-  const ent = { felt: await text(page, '.fmside [data-key="felt"] .fbrow'), direct: await text(page, '.fmside [data-key="direct"] li') };
-  check('0.39.0 an entity picked: every function that feels a change to it, with the way, and what names it', ent.felt.length === 1 && /^Morning ?Heat down$/.test(ent.felt[0]) && ent.direct.length === 2 && ent.direct.some((x) => /Leaving changes it/.test(x)) && ent.direct.some((x) => /Heat down is triggered by it/.test(x)), ent);
+  const ent = { felt: await text(page, '.fmside [data-key="felt"]'), direct: await text(page, '.fmside [data-key="direct"] .fmuse') };
+  check('0.39.0 an entity picked: what uses it is one list by function (0.39.0b10), with what each does with it; nothing is said to be reached further', ent.felt.length === 0 && ent.direct.length === 2 && ent.direct.some((x) => /^Garage ?Leaving changes it$/.test(x)) && ent.direct.some((x) => /^Morning ?Heat down is triggered by it$/.test(x)), ent);
   const wrote = fake.calls.slice(mark).map((c) => c.type || '').filter((t) => /functions_board\/(change|set|fn_)|call_service|_registry\/(update|create|delete)/.test(t));
   check('0.39.0 ... and it changes nothing', wrote.length === 0, wrote);
-  await fbq(page, '.fmside [data-act="fm-go"]').filter({ hasText: 'Heat down' }).first().click();
+  await fbq(page, '.fmside [data-act="go"]').filter({ hasText: 'Heat down' }).first().click();
   const at = await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k) && !b._page ? b._data.ui.current : null), HT), 8000).catch(() => null);
   check('0.39.0 an automation named there opens in its function', at === morning, at);
   done();
@@ -117,6 +117,10 @@ test('0.39.0 Map: the arrows keep a board\'s rules: one for each way in, square 
   await el(page, (b) => { b._data.ui.hl = null; b._fmPick('link', 'qA>qB'); });
   const l3 = Object.entries((await look()).e).map(([k, [c]]) => [k, /esel/.test(c), /dim/.test(c)]);
   check('0.39.0 an arrow picked is marked, and nothing fades', l3.filter((x) => x[1]).map((x) => x[0]).join() === 'A>B|trigger' && !l3.some((x) => x[2]), l3);
+  // (0.39.0b10) what uses it, by function, apart from what is only reached through something else: what could follow, not what did
+  await el(page, (b) => b._fmPick('ent', 'input_boolean.x'));
+  const u = await until(async () => { const v = { uses: await text(page, '.fmside [data-key="direct"] .fmuse'), far: await text(page, '.fmside [data-key="felt"] .fbrow'), lead: (await text(page, '.fmside [data-key="felt"] > .muted'))[0] || '' }; return v.uses.length ? v : null; }, 5000).catch(() => null) || {};
+  check('0.39.0b10 what uses something is by function with a verb each; what it only reaches through another is apart, and said to be what could follow', (u.uses || []).length === 2 && /^A ?.* changes it$/.test(u.uses[0]) && /^B ?.* is triggered by it$/.test(u.uses[1]) && u.far.some((x) => /^C ?By way of 1 other automation:/.test(x)) && !u.far.some((x) => /^B/.test(x)) && /could lead to.*Not what has happened\.$/.test(u.lead), u);
   await el(page, (b) => { b._data.ui.curved = true; b._fmDraw(); });
   check('0.39.0 curved arrows chosen: the map\'s are too', Object.values((await look()).e).every((x) => /C/.test(x[1])));
   done();
@@ -149,9 +153,9 @@ test('0.39.0 Map: a setting several functions go by is a node of its own, and it
   check('0.39.0b8 ... and List has the shared settings, each with who reads it', /^Shared settings \(2\)/.test(setsSec) && /Comfort temperature/.test(setsSec) && /House mode/.test(setsSec), setsSec);
 
   await fbq(page, '.page .fmn.fmset').filter({ hasText: 'Comfort temperature' }).first().click();
-  const live = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.fmside [data-key="live"]'), i = s && s.querySelector('input.tlive'); return s ? { title: s.querySelector('h4, h3, .fbsech, summary') ? s.textContent.replace(/\s+/g, ' ').trim() : s.textContent.replace(/\s+/g, ' ').trim(), value: i && i.value, min: i && i.min, max: i && i.max, step: i && i.step, eid: i && i.dataset.eid, unit: (s.querySelector('.tu') || {}).textContent, lit: b._$.page.querySelectorAll('.edges path.e.hi').length, felt: b._$.drawer.querySelectorAll('.fmside [data-key="felt"] .fbrow').length } : null; }), 5000).catch(() => null);
-  check('0.39.0 picked, its value is there to change: the number with its limits and unit, and how many go by it', !!live && /Change Comfort temperature here/.test(live.title) && /3 functions read/.test(live.title) && live.value === '21' && live.min === '5' && live.max === '30' && live.step === '0.5' && live.eid === COMFORT && live.unit === '°C', live);
-  check('0.39.0 ... its arrows are lit, and the functions that feel it are listed under it', !!live && live.lit === 3 && live.felt === 3, live);
+  const live = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.fmside [data-key="live"]'), i = s && s.querySelector('input.tlive'); return s ? { title: s.querySelector('h4, h3, .fbsech, summary') ? s.textContent.replace(/\s+/g, ' ').trim() : s.textContent.replace(/\s+/g, ' ').trim(), value: i && i.value, min: i && i.min, max: i && i.max, step: i && i.step, eid: i && i.dataset.eid, unit: (s.querySelector('.tu') || {}).textContent, lit: b._$.page.querySelectorAll('.edges path.e.hi').length, uses: [...b._$.drawer.querySelectorAll('.fmside [data-key="direct"] .fmuse')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()) } : null; }), 5000).catch(() => null);
+  check('0.39.0 picked, its value is there to change: the number with its limits and unit, and how many go by it', !!live && /^Live setting · 3 functions/.test(live.title) && /takes effect right away, for every function that reads it/.test(live.title) && live.value === '21' && live.min === '5' && live.max === '30' && live.step === '0.5' && live.eid === COMFORT && live.unit === '°C', live);
+  check('0.39.0 ... its arrows are lit, and the functions that read it are listed under it, each by what it does with it', !!live && live.lit === 3 && live.uses.length === 3 && live.uses.every((x) => / (checks|is triggered by) it$/.test(x)), live);
   const mark = fake.calls.length, undo0 = await el(page, (b) => b._undoStack.length);
   await el(page, (b) => { const i = b._$.drawer.querySelector('.fmside [data-key="live"] input.tlive'); i.value = '22.5'; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); });
   const set = await until(() => el(page, (b, [e, n]) => (b._hass.states[e].state === '22.5' && b._undoStack.length === n + 1 ? { step: b._undoStack[b._undoStack.length - 1].text, toast: (b.shadowRoot.querySelector('.toast') || {}).textContent || '' } : null), [COMFORT, undo0]), 5000).catch(() => null);
@@ -170,12 +174,12 @@ test('0.39.0 Map: a setting several functions go by is a node of its own, and it
   }
   await fake.setState(COMFORT, '20', { friendly_name: 'Comfort temperature', min: 5, max: 30, step: 0.5, unit_of_measurement: '°C', editable: true });
   const again = await until(async () => { const v = await liveNow(); return v && v.inputs ? v : null; }, 5000).catch(liveNow);
-  check('0.39.0b9 ... and back again, both are there', !!again && again.inputs === 1 && /^Change Comfort temperature here/.test(again.text), again);
+  check('0.39.0b9 ... and back again, both are there', !!again && again.inputs === 1 && /^Live setting · 3 functions/.test(again.text), again);
   await el(page, (b, e) => b._fmPick('ent', e), MODE);
   const other = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.fmside [data-key="live"]'); return s && /House mode/.test(s.textContent) ? { text: s.textContent.replace(/\s+/g, ' ').trim(), inputs: s.querySelectorAll('input, select').length } : null; }), 5000).catch(() => null);
   check('0.39.0 a shared setting that isn\'t a number or a time says what it is and where it is changed, with no control', !!other && /^House mode ?It is Home now, and 2 functions read it\. It is changed in Home Assistant/.test(other.text) && other.inputs === 0, other);
   await el(page, (b, e) => b._fmPick('ent', e), AWAY);
-  check('0.39.0 something an automation sets is no setting: nothing to change there', await el(page, (b) => !b._$.drawer.querySelector('.fmside [data-key="live"]') && !!b._$.drawer.querySelector('.fmside [data-key="felt"]')));
+  check('0.39.0 something an automation sets is no setting: nothing to change there', await el(page, (b) => !b._$.drawer.querySelector('.fmside [data-key="live"]') && !!b._$.drawer.querySelector('.fmside [data-key="direct"] .fmuse')));
   done();
 });
 

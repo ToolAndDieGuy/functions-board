@@ -420,7 +420,7 @@ export const replacePart = {
       let what = '', withHtml = '';
       if (r.mode === 'entity') {
         const fnEnts = r.fn ? this._repFnEntities(r.fn) : [];
-        const pool = fnEnts.length && !r.manualFrom ? seg({ act: 'rep-pool', data: { which: 'from' }, value: r.fromPool, label: T('rep_pool_a'), options: [['fn', T('rep_pool_fn', { fn: esc(this._fnName(r.fn)) })], ['all', T('rep_pool_all')]] }) : '';
+        const pool = fnEnts.length && !r.manualFrom ? `<span class="replab">${T('rep_pool_shows')}</span>` + seg({ act: 'rep-pool', data: { which: 'from' }, value: r.fromPool, label: T('rep_pool_a'), options: [['fn', T('rep_pool_fn', { fn: esc(this._fnName(r.fn)) })], ['all', T('rep_pool_all')]] }) : '';
         const fromBox = r.manualFrom
           ? field({ label: T('rep_from_id'), control: `<input name="rep_from_ent" value="${esc(r.fromEnt)}" placeholder="sensor.kitchen_temperature" spellcheck="false">` })
           : field({ label: T('rep_from_ent'), control: this._repSlot('rep_from_ent', 'entity', r.fromEnt, T('rep_from_ent')) });

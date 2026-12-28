@@ -108,6 +108,21 @@ export function cmpPut(c, saved, edited) {
     diffs, first: first && Object.assign({}, first, cmpBy(first.edited.length ? edited.log : saved.log, (first.edited[0] || first.saved[0]).lid)),
     outcome: cmpWorst(rows.map((r) => r.outcome)), saved, edited, c };
 }
+// (0.39.0b10) the first thing done differently, and what became of it: { side: which version does it then ('both': each something
+// else), x: what it does, twin: when the other does that same thing (ms), or null when it doesn't }. "Bed Light comes on, 30 min
+// earlier", where it said what one did at 05:00 and that the other did nothing then
+export function cmpMoved(one) {
+  const f = one.first;
+  if (!f) return null;
+  if (f.saved.length && f.edited.length) return { side: 'both', x: null, twin: null };
+  const side = f.edited.length ? 'edited' : 'saved', other = side === 'edited' ? 'saved' : 'edited', x = f[side][0], has = (l) => l.some((y) => y.sig === x.sig);
+  const twin = one.diffs.filter((d) => d.key === f.key && d.t !== f.t && has(d[other]) && !has(d[side])).sort((a, b) => a.t - b.t)[0];
+  return { side, x, twin: twin ? twin.t : null };
+}
+// where a version of it breaks what it is held to, the first of these outcomes' rows that says when: { x: what is broken, t, to, r }
+export function cmpBreak(one, side, outs) {
+  return one.rows.filter((r) => outs.includes(r.outcome) && r[side] && r[side].at != null).map((r) => ({ x: r.x, t: r[side].at, to: r[side].to, r: r[side] })).sort((a, b) => a.t - b.t)[0] || null;
+}
 // what an entity did in one version of a scenario
 // (attr: of that attribute of it)
 export const cmpLane = (one, side, id, attr) => ruleLanes(one[side].log, one.at, (k) => (one.c.start || {})[k] || (one[side].startOf ? one[side].startOf(k) : null))(id, attr || null);

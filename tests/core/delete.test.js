@@ -162,6 +162,7 @@ test('A function with parked pieces deleted: they stay in Home Assistant, and ar
   check('the dialog says what is parked for it, and that it stays', /1 piece is parked for this function: Extra automation/.test(says) && /isn't deleted/.test(says), says);
   await board.yes();
   check('it stays, in no function, still off, and the parking label is gone', same(await home.labels(AUTO), []) && !home.isOn(AUTO) && !(await home.label('Garage (parked)')) && !(await home.functions()).length, await home.labels(AUTO));
+  check('no function left: nothing stays open beside the first screen', !(await board.panelOpen()));
   await board.undo();
   check('Undo: the function back, and it parked again', same(await home.labels(AUTO), ['Garage (parked)']) && same(await home.functions(), ['Garage']), await home.labels(AUTO));
 });

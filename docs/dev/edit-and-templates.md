@@ -11,9 +11,14 @@
   **An answer has one question**: `_cmpSig()` is the drafts, the checks, the configs' generation and the scenario;
   `_cmpChanged()` (an input, a check saved, `_tuneRefresh`) clears the answer the moment it differs and asks again 350 ms
   after the last change; `seq` drops a run that is no longer the newest. What changes an answer has to be in `_cmpSig`.
-  **See it in the sandbox** (`_cmpShow`) plays the scenario to just before the first difference, then the difference as an act
-  of its own (so it is what is lit and said), with `g.cmp` on the sandbox for the strip over it (`_cmpStrip`); `c.away` keeps
-  the comparison while it is open, and ← (`tune-back`, `_cmpBack`) puts back the answer, the view and the selection. It
+  **The page, top to bottom** (0.39.0b10): the change with its controls, what it is tried on, the answer (`_cmpAnswer`: the worst outcome,
+  when, and what the rule allows, `_cmpAbout`), the moments (`_cmpMoments`: the first difference, `cmpMoved`; where a rule breaks,
+  `cmpBreak`), how long things are on, the bars, and a card for each scenario tried. On a phone it has the whole height.
+  **Show** (`cmp-show`, `data-at` first or break; `_cmpShow(side, at)`) plays the scenario to just before that moment, then the moment as an
+  act of its own (so it is what is lit and said), with `g.cmp` on the sandbox for the strip over it (`_cmpStrip`: the way back in words,
+  the check, the side, the moments, what happens there); `c.away` keeps the comparison while it is open, and the way back (the place
+  `compare`) puts back the answer, the view and the selection. **Rules saved from it** are said on it (`_cmpRulesSaved(undo)`, from
+  the rules' dialog), with what isn't saved. It
   saves nothing, a followed flow's view of the board included (`_flowFollow`).
 - **Builders** (0.11.3, the `builders` part; the toolbar's **Recipes** menu, `_bldMenu`, a new builder goes there): a
   builder writes an ordinary Home Assistant script; no runtime or format of the board's own. What the person picked

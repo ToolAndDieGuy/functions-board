@@ -1,4 +1,4 @@
-style {190033 chars, #3df1332d}
+style {197173 chars, #ffc5bf6}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -398,18 +398,27 @@ Related, not in this function. Select it to add it."
         div.outline data-act="ol-bg" hidden style="right: #;"
         div.empty hidden
           div.welcome
-            ha-icon icon="mdi:sitemap-outline"
             h2 | Welcome to Functions
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
-            ol
-              li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Sort into functions
-              li | Or start a and build it with Home Assistant's own editors.
-                b | new function
-              li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
+            div.wex aria-label="An example: the motion sensor in the hall starts an automation, which turns on the light there" role="img"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:motion-sensor"
+                b | Hall motion
+                small | starts it
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:robot-outline"
+                b | Hall light on motion
+                small | decides
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:lightbulb-on-outline"
+                b | Hall light
+                small | is turned on
             div.wbtns
               button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
+            p.muted | Sort into functions finds the ones already in your setup, and shows them before anything is written.
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
@@ -423,10 +432,12 @@ Related, not in this function. Select it to add it."
         div.framebar aria-label="Selected frame actions" hidden role="toolbar"
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
-        div.zoom
+        div.zoom style="right: #;"
           button data-act="zoomout" title="Zoom out" | −
           button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
+          button data-act="fit-sel" hidden title="Fit the box picked and what it is joined to"
+            ha-icon icon="mdi:image-filter-center-focus"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
           button.lgt data-act="legend" | Key
@@ -454,67 +465,68 @@ Related, not in this function. Select it to add it."
               button.on aria-selected="true" data-act="insp-tab" data-v="checks" role="tab" type="button" | Checks
                 span.fbn | 2
         div.fchk
-          section.fnrules data-key="fnrules"
+          div.cksum.rs-bad role="status"
+            ha-icon.sg.sg-bad aria-hidden="true" icon="mdi:close-circle"
+            div.rsm
+              button.cksumb data-act="chk-first" data-id="snbad" title="Go to the first one" type="button" | 1 of 2 failed
+              div.rss | Run <dur>, on what is saved.
+            button.fbb.fbb-text data-act="chk-run" title="Run every saved check on the current configs" type="button"
+              ha-icon icon="mdi:play-box-multiple-outline"
+              span | Run all
+          div.cklist
+            div.ck-ok.ckr.rs-ok.rsr data-key="ck-snok"
+              ha-icon.sg.sg-ok aria-hidden="true" icon="mdi:check-circle"
+              div.rsm
+                button.rst aria-expanded="false" data-act="chk-fold" data-id="snok" type="button"
+                  span.ckn | Door left open starts the timer
+                div.rss
+                  span.ckhow | Passes
+              span.rsx
+                button.fbb.fbb-icon aria-label="More for the check Door left open starts the timer" data-act="chk-more" data-id="snok" title="More for the check Door left open starts the timer" type="button"
+                  ha-icon icon="mdi:dots-vertical"
+            div.ck-bad.ckr.open.rs-bad.rsr data-key="ck-snbad"
+              ha-icon.sg.sg-bad aria-hidden="true" icon="mdi:close-circle"
+              div.rsm
+                button.rst aria-expanded="true" data-act="chk-fold" data-id="snbad" type="button"
+                  span.ckn | Expects the wrong thing
+                div.rss
+                  span.ckhow | should end idle; it ended active.
+                    span.srt | Fails:
+                    b | Garage open timer
+                p.cksteps1.evid
+                  span | Set Garage Door to open
+                div.racts
+                  button.fbb.fbb-primary aria-label="Replay the check Expects the wrong thing in the sandbox" data-act="chk-replay" data-id="snbad" title="Play it in the sandbox, step by step on the board" type="button"
+                    ha-icon icon="mdi:movie-open-play-outline"
+                    span | Replay
+                  button.fbb.fbb-text aria-label="Run again the check Expects the wrong thing" data-act="chk-run" data-id="snbad" title="Run this check on the current configs" type="button"
+                    ha-icon icon="mdi:play-circle-outline"
+                    span | Run again
+              span.rsx
+                button.fbb.fbb-icon aria-label="More for the check Expects the wrong thing" data-act="chk-more" data-id="snbad" title="More for the check Expects the wrong thing" type="button"
+                  ha-icon icon="mdi:dots-vertical"
+          section.fnrules aria-labelledby="fbckrules" data-key="fnrules"
             div.frhead
-              p.fclead | What must always hold here. Tried on every check, on recorded history and in Explore.
-                b | Rules
-              div.fcbtns
-                button.fbb.fbb-text data-act="rules-edit" data-add="1" type="button"
-                  ha-icon icon="mdi:plus"
-                  span | Add a rule
-            p.muted.pad | No rules yet. A rule needs no saved check: add one, and a change you try is held to it.
-          div.fchead
-            p.fclead | What you did in the sandbox and what came of it, kept and replayed on this function whenever it changes. A check that fails joins Problems.
-            div.fcbtns
-              button.fbb.fbb-text data-act="chk-run" title="Run every saved check on the current configs" type="button"
-                ha-icon icon="mdi:play-box-multiple-outline"
-                span | Run all
+              h4 | Rules
+                span.muted | none yet. What must always hold here, whatever is tried
+              button.fbb.fbb-text data-act="rules-edit" data-add="1" type="button"
+                ha-icon icon="mdi:plus"
+                span | Add a rule
+          div.ckmore
+            div.racts
+              button.fbb.fbb-text data-act="chk-explore" title="Opens the sandbox and looks for a way to run each automation and script here. Keep what it finds as checks." type="button"
+                ha-icon icon="mdi:compass-outline"
+                span | Find scenarios with Explore
               button.fbb.fbb-text data-act="lens" data-v="sandbox" title="Open the sandbox: what you do there, and what comes of it, can be saved as a check" type="button"
-                ha-icon icon="mdi:flask-outline"
-                span | Record one in the sandbox
+                ha-icon icon="mdi:record-circle-outline"
+                span | Record a check
               button.fbb.fbb-text data-act="chk-import" title="Import a check someone shared (pasted as text)" type="button"
                 ha-icon icon="mdi:import"
                 span | Import
-          div.ck-ok.ckr.fbrow data-key="ck-snok"
-            span.fbrl
-              ha-icon aria-hidden="true" icon="mdi:check-circle"
-            span.fbrm
-              span.fbrt
-                span.ckn | Door left open starts the timer
-              span.fbrs
-                span.ckhow | Passes on the current configs
-                span.cksteps1 | Clock +<time> → Set Garage Door to open
-            span.fbra
-              button.fbb.fbb-text aria-label="Run the check Door left open starts the timer" data-act="chk-run" data-id="snok" title="Run this check on the current configs" type="button"
-                ha-icon icon="mdi:play-circle-outline"
-                span | Run
-              button.fbb.fbb-text aria-label="Replay the check Door left open starts the timer in the sandbox" data-act="chk-replay" data-id="snok" title="Play it in the sandbox, step by step on the board" type="button"
-                ha-icon icon="mdi:movie-open-play-outline"
-                span | Replay
-              button.fbb.fbb-icon aria-label="More for the check Door left open starts the timer" data-act="chk-more" data-id="snok" title="More for the check Door left open starts the timer" type="button"
-                ha-icon icon="mdi:dots-vertical"
-          div.ck-bad.ckr.fbrow data-key="ck-snbad"
-            span.fbrl
-              ha-icon aria-hidden="true" icon="mdi:close-circle"
-            span.fbrm
-              span.fbrt
-                span.ckn | Expects the wrong thing
-              span.fbrs
-                span.ckhow | Fails on the current configs: Garage open timer ends idle (got active)
-                span.cksteps1 | Set Garage Door to open
-            span.fbra
-              button.fbb.fbb-text aria-label="Run the check Expects the wrong thing" data-act="chk-run" data-id="snbad" title="Run this check on the current configs" type="button"
-                ha-icon icon="mdi:play-circle-outline"
-                span | Run
-              button.fbb.fbb-text aria-label="Replay the check Expects the wrong thing in the sandbox" data-act="chk-replay" data-id="snbad" title="Play it in the sandbox, step by step on the board" type="button"
-                ha-icon icon="mdi:movie-open-play-outline"
-                span | Replay
-              button.fbb.fbb-icon aria-label="More for the check Expects the wrong thing" data-act="chk-more" data-id="snbad" title="More for the check Expects the wrong thing" type="button"
-                ha-icon icon="mdi:dots-vertical"
       button.shgrip.side aria-expanded="false" aria-label="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" data-act="sheet-size" title="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" type="button"
         i
       div.page hidden
-      div.toast aria-live="polite" hidden role="status"
+      div.toast aria-live="polite" hidden role="status" style="left: #; max-width: #; bottom: #;"
         span | Imported 3 functions
         button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

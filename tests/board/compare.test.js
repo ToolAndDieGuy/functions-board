@@ -44,12 +44,12 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   const pre = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.tfoot .tpre[data-phase="done"]'); return x ? { say: x.querySelector('.tprew').textContent.replace(/\s+/g, ' ').trim(), btn: x.querySelector('[data-act="cmp-open"]').textContent.trim() } : null; }), 8000).catch(() => null);
   check('0.39.0 Edit says by itself what came of the change on the saved checks, with the way to all of it', !!pre && pre.say === 'Tried on 2 saved checks: Still passes. What happens is different.' && pre.btn === 'See what changes', pre);
   await open(page); await over(page);
-  const first = { v: await say(page, '.cmpv'), first: await say(page, '.cmpfirst'), rows: await say(page, '.cmpr .fbtag'), names: await say(page, '.cmpone h4'), chg: await say(page, '.cmpvt') };
-  check('0.39.0 ... both checks still pass, and what is different is said all the same: when, what and by which automation', /Still passes/.test(first.v[0]) && /different/.test(first.v[0]) && /First difference: 05:00/.test(first.first[0]) && /by Dawn light/.test(first.first[0]) && first.rows.join() === 'Still passes,Still passes' && first.names.length === 2, first);
+  const first = { v: await say(page, '.cmpv'), first: await say(page, '.cmpm'), rows: await say(page, '.cmpr .fbtag'), names: await say(page, '.cmpone h5'), chg: await say(page, '.cmpvt') };
+  check('0.39.0 ... both checks still pass, and what is different is said all the same: when, what and by which automation', /^Still passes ?Bed Light is on for 30 min longer\.$/.test(first.v[0]) && first.first.length === 1 && /^05:00 ?Dawn light turns Bed Light on, 30 min earlier than as saved\. The first difference ?Show$/.test(first.first[0]) && first.rows.join() === 'Still passes,Still passes' && first.names.length === 2, first);
   check('0.39.0 ... your change is at the top, with what it was and is', first.chg.join() === 'At: 05:30 → 05:00', first.chg);
 
   // a rule added from here: the answer is held to it at once
-  await fbq(page, '.drawer .cmpone[data-check="trip"] [data-act="rules-edit"]').click();
+  await fbq(page, '.drawer .cmpscn [data-act="rules-edit"]').click();
   const line = fbq(page, '.modal .ckrl').last();
   await line.locator('select[data-f="k"]').selectOption('apart');
   await line.locator('select[data-f="id"]').selectOption(LIGHT);
@@ -58,10 +58,25 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   await line.locator('select[data-f="otherIs"]').selectOption('on');
   const sel = await line.locator('select').evaluateAll((l) => l.map((x) => x.value)), secs = await line.locator('input').inputValue();
   check('0.39.0 a rule added from a comparison is the function\'s: two things, five seconds allowed, and only what has a state offered', sel.join() === ['apart', LIGHT, 'on', AWAY, 'on', '1'].join() && secs === '5', { sel, secs });
+  const dlg = await el(page, (b) => ({ title: b._$.modal.querySelector('.dtt').textContent, go: b._$.modal.querySelector('[data-act="chk-edit-go"]').textContent, edge: b._$.modal.querySelector('.ckrl:last-of-type .ckedge').textContent, kinds: [...b._$.modal.querySelectorAll('.ckrl:last-of-type select[data-f="k"] optgroup')].map((g) => [g.label, g.children.length]) }));
+  check('0.39.0b10 the dialog says whose rules these are, what five seconds come to exactly, and has the kinds under what one wants of them', dlg.title.startsWith('Rules for every check of Garage') && dlg.go === 'Save rules for Garage' && dlg.edge === 'Exactly 5 s is still allowed.' && JSON.stringify(dlg.kinds) === JSON.stringify([['What must never be', 3], ['What must happen, and by when', 1]]), dlg);
+  await line.locator('input').fill('0');
+  const edge0 = await el(page, (b) => b._$.modal.querySelector('.ckrl:last-of-type .ckedge').textContent);
+  await line.locator('input').fill('5');
+  check('0.39.0b10 ... as it is typed: nought is not even for a moment', edge0 === '0 s: not even for a moment.', edge0);
   await fbq(page, '.modal [data-act="chk-edit-go"]').click();
   await until(async () => /Newly broken/.test((await say(page, '.cmpv')).join()) || null, 8000).catch(() => null); await over(page);
-  const broke = { v: (await say(page, '.cmpv'))[0], one: (await say(page, '.cmpone[data-check="trip"]'))[0], order: await say(page, '.cmpone h4') };
-  check('0.39.0 ... newly broken: what, from when, for how long and in which check, in the first lines', /Newly broken/.test(broke.v) && /Away/.test(broke.v) && /05:10/.test(broke.v) && /10 min/.test(broke.v) && /Short trip/.test(broke.v), broke.v);
+  const broke = { v: (await say(page, '.cmpv'))[0], one: (await say(page, '.cmpone[data-check="trip"]'))[0], order: await say(page, '.cmpone h5') };
+  const after = { said: (await say(page, '.cmpsaid'))[0] || '', f: await el(page, (b) => (b.shadowRoot.activeElement || { dataset: {} }).dataset.act || ''), ms: await say(page, '.cmpm'), h: (await say(page, '.cmpscn h4'))[0] };
+  check('0.39.0b10 the rule saved from here is said here, and that the change isn\'t saved by it, with its Undo', after.said === 'The rules of Garage are saved. Your change to Dawn light is still a draft. Undo' || after.said === 'The rules of Garage are saved. Your change to Dawn light is still a draft.Undo', after);
+  check('0.39.0b10 ... the focus is on that Undo, not lost with the dialog', after.f === 'cmp-unsay', after.f);
+  check('0.39.0b10 both moments are there to go to: the first difference, and where the rule is broken from', after.ms.length === 2 && /^05:00 ?.*The first difference ?Show$/.test(after.ms[0]) && /^05:10 ?Away → on The rule is broken from here ?Show$/.test(after.ms[1]), after.ms);
+  check('0.39.0b10 the scenarios are counted, not the results', after.h === '2 scenarios tried', after.h);
+  check('0.39.0 ... newly broken: what, from when, for how long and in which check, in the first lines', /^Newly broken at 05:10 ?Bed Light and Away are on together for 10 min\. The rule allows 5 s\. ?In "Short trip"$/.test(broke.v), broke.v);
+  // (0.39.0b10) with a 12-hour clock the values changed are written as the moments are, not as the config has them
+  const clocked = async (f) => { await el(page, (b, tf) => { b.hass = Object.assign({}, b._hass, { locale: Object.assign({}, b._hass.locale, { time_format: tf }) }); b._cmpDraw(); }, f); return { change: (await say(page, '.cmpch .cmpvt'))[0], first: (await say(page, '.cmpm .cmpt'))[0] }; };
+  const c12 = await clocked('12'), c24 = await clocked('24');
+  check('0.39.0b10 a time that was changed is written as the profile writes every other', c12.change === 'At: 5:30 AM → 5:00 AM' && c12.first === '5:00 AM' && c24.change === 'At: 05:30 → 05:00' && c24.first === '05:00', { c12, c24 });
   // (0.39.0b3) in the check where nobody was away, the rule about being away didn't come up: said as that, not as a pass
   const quiet = await say(page, '.cmpone[data-check="quiet"] .cmpr .fbtag');
   check('0.39.0 ... in the other check the rule didn\'t come up, and is said as that beside what does still pass', quiet.join() === 'Still passes,Didn\u2019t come up', quiet);
@@ -71,9 +86,9 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   await time(page, '05:21');
   const at0 = { p: await phase(page), rows: (await say(page, '.cmpr')).length };
   await over(page);
-  const again = { v: (await say(page, '.cmpv'))[0], chg: await say(page, '.cmpvt'), f: (await say(page, '.cmpft'))[0] };
+  const again = { v: (await say(page, '.cmpv'))[0], chg: await say(page, '.cmpvt'), f: (await say(page, '.cmpm .cmpt'))[0], said: (await say(page, '.cmpsaid')).length };
   check('0.39.0 changed again beside its answer: the old one goes at once', at0.p === 'run' && at0.rows === 0, at0);
-  check('0.39.0 ... and the new one is for what is there now', /Still passes/.test(again.v) && again.chg.join() === 'At: 05:30 → 05:21' && /05:21/.test(again.f), again);
+  check('0.39.0 ... and the new one is for what is there now', /Still passes/.test(again.v) && again.chg.join() === 'At: 05:30 → 05:21' && /05:21/.test(again.f) && again.said === 0, again);
   await time(page, '05:30'); await over(page);
   const back = { p: await phase(page), v: (await say(page, '.cmpv'))[0], save: await fbq(page, '.drawer [data-act="tune-save"]').isDisabled(), knob: await fbq(page, '.drawer input[type="time"]').count() };
   check('0.39.0 ... put back as it was: nothing to compare or save, and its control is still there to change', back.p === 'clean' && /Nothing is changed/.test(back.v) && back.save && back.knob === 1, back);
@@ -94,23 +109,33 @@ test('0.39.0 Compare: the first difference in the sandbox and back where you wer
   await page.waitForTimeout(1700); // (the view a selection moved the board to is kept a moment later: that is the selection's)
   const was = await el(page, (b) => ({ v: JSON.stringify(b._view), sel: b._sel })), mark = fake.calls.length;
   await open(page); await over(page);
-  await fbq(page, '.drawer [data-act="cmp-show"]').click();
-  await fbq(page, '.drawer .sbcmp .cmpt').waitFor();
+  await fbq(page, '.drawer .cmpm [data-act="cmp-show"][data-at="first"]').click();
+  await fbq(page, '.drawer .sbcmp .cmpt').first().waitFor();
   await until(() => el(page, (b) => (!b._sbx.busy) || null), 5000);
   const there = await el(page, (b) => ({ clock: b._$.drawer.querySelector('.sbclock').textContent, strip: b._$.drawer.querySelector('.sbcmp').textContent, light: b._sbx.eng.get('light.bed_light').state, on: document.activeElement && b.shadowRoot.activeElement && b.shadowRoot.activeElement.textContent }));
-  check('0.39.0 the sandbox opens at the first difference, with the change running and what it is said over it', /05:00:00/.test(there.clock) && /First difference, 05:00/.test(there.strip) && there.light === 'on' && /With your change/.test(there.on), there);
-  await fbq(page, '.drawer .sbcmp [data-act="cmp-show"][data-v="saved"]').click();
+  check('0.39.0 the sandbox opens at the first difference, with the change running and what it is said over it', /05:00:00/.test(there.clock) && /05:00 First difference/.test(there.strip) && /Dawn light turns Bed Light on, 30 min earlier/.test(there.strip) && there.light === 'on' && there.on === '05:00 First difference', there);
+  // (0.39.0b10) the other moment is one press away too: where the rule breaks, with what was changed there done
+  await fbq(page, '.drawer .sbcmp .cmpst2 [data-at="break"]').click();
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy && b._sbx.cmp && b._sbx.cmp.there && b._sbx.cmp.m.at === 'break') || null), 8000);
+  const brk = await el(page, (b) => ({ clock: b._$.drawer.querySelector('.sbclock').textContent, light: b._sbx.eng.get('light.bed_light').state, away: b._sbx.eng.get('input_boolean.fb_away').state, on: (b._$.drawer.querySelector('.cmpstm[aria-pressed="true"]') || { textContent: '' }).textContent, name: (b._$.drawer.querySelector('.cmpstn') || { textContent: '' }).textContent,
+    room: b._$.drawer.querySelector('.sbx').className.includes('v-see') && getComputedStyle(b._$.drawer.querySelector('.sbctl')).display === 'none', back: b._$.drawer.querySelector('.cmpst0 [data-act="go-back"]').textContent.trim() }));
+  check('0.39.0b10 ... and where the rule breaks: both on, at ten past; the strip says in which check and has the way back in words', /05:10:00/.test(brk.clock) && brk.light === 'on' && brk.away === 'on' && brk.on === '05:10 Breaks a rule' && brk.name === 'In "Short trip"' && brk.back === 'Back to comparison', brk);
+  check('0.39.0b10 a replay opens on what came of it, on a wide screen too: what can be done from there is the other tab', brk.room, brk);
+  await fbq(page, '.drawer .sbcmp .cmpst2 [data-at="first"]').click();
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy && b._sbx.cmp && b._sbx.cmp.there && b._sbx.cmp.m.at === 'first') || null), 8000);
+  await fbq(page, '.drawer .sbcmp .cmpst1 [data-act="cmp-show"][data-v="saved"]').click();
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy && b._sbx.cmp && b._sbx.cmp.there && b._sbx.cmp.side === 'saved') || null), 8000);
   const saved = await el(page, (b) => ({ light: b._sbx.eng.get('light.bed_light').state, clock: b._$.drawer.querySelector('.sbclock').textContent, at: b._sbx.opts.items.find((x) => x.id === 'automation.fb_dawn').cfg.triggers[0].at }));
   check('0.39.0 ... the same moment on the saved version, one press away', saved.light === 'off' && /05:00:00/.test(saved.clock) && saved.at === '05:30:00', saved);
-  await fbq(page, '.drawer [data-act="tune-back"]').click(); await over(page);
+  await fbq(page, '.drawer .sbcmp [data-act="go-back"]').click(); await over(page);
   await page.waitForTimeout(1700);
-  const back = await el(page, (b) => ({ v: JSON.stringify(b._view), sel: b._sel, now: b.shadowRoot.querySelectorAll('.node.now').length, first: (b._$.drawer.querySelector('.cmpft') || {}).textContent, f: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act }));
-  check('0.39.0 back: the same answer, the button that led there, and the board where it was', /05:00/.test(back.first || '') && back.f === 'cmp-show' && back.v === was.v && back.sel === was.sel && back.now === 0, { was, back });
+  const back = await el(page, (b) => ({ v: JSON.stringify(b._view), sel: b._sel, now: b.shadowRoot.querySelectorAll('.node.now').length, first: (b._$.drawer.querySelector('.cmpm .cmpt') || {}).textContent, f: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act + ' ' + b.shadowRoot.activeElement.dataset.at }));
+  check('0.39.0 back: the same answer, the button that led there, and the board where it was', /05:00/.test(back.first || '') && back.f === 'cmp-show first' && back.v === was.v && back.sel === was.sel && back.now === 0, { was, back });
   check('0.39.0 ... and nothing was written, your view of the board included', wrote(fake, mark).length === 0, wrote(fake, mark));
   await page.keyboard.press('Escape');
-  const esc = await el(page, (b) => ({ cmp: !!b._$.drawer.querySelector('.cmp'), t: (b._$.drawer.querySelector('input[type="time"]') || {}).value, f: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act }));
+  const esc = await el(page, (b) => ({ cmp: !!b._$.drawer.querySelector('.cmp'), t: (b._$.drawer.querySelector('input[type="time"]') || {}).value, f: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act, ways: b._$.drawer.querySelectorAll('.dhead [data-act="go-back"]').length }));
   check('0.39.0 Escape goes back to Edit, the draft as it was, on Compare', !esc.cmp && esc.t === '05:00' && esc.f === 'cmp-open', esc);
+  check('0.39.0b10 ... with no way back left over from the moments gone through in the sandbox: they were one step', esc.ways === 0, esc);
 
   // another automation of the function changed elsewhere while an answer is up: it is for what was, and is asked again
   await open(page); await over(page);
@@ -136,29 +161,29 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   let asked = { ids: [] };
   fake.history = (from, to, ids) => { asked = { from, to, ids: asked.ids.concat(ids) }; return { [LIGHT]: [{ s: 'off', a: {}, lu: from / 1000 }, { s: 'on', a: {}, lu: day(5.5) }, { s: 'off', a: {}, lu: day(9) }], [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] }; };
   await open(page); await over(page);
-  const h = { v: (await say(page, '.cmpv'))[0], f: (await say(page, '.cmpfirst'))[0], cover: (await say(page, '.cmpcover'))[0], src: await fbq(page, '.cmpsrc [aria-checked="true"]').allTextContents() };
+  const h = { v: (await say(page, '.cmpv'))[0], f: (await say(page, '.cmpm'))[0], cover: (await say(page, '.cmpcover'))[0], src: await fbq(page, '.cmpsrcs [aria-checked="true"]').allTextContents() };
   check('0.39.0 with no checks it starts on history, and asks for what the function reads and changes', h.src.some((x) => /history/i.test(x)) && asked.ids.includes(AWAY) && asked.ids.includes(LIGHT) && Math.abs(asked.from / 1000 - day(0)) < 3700, { asked, h });
-  check('0.39.0 ... the first difference is five in the morning, by the automation; that nothing is held to a rule is said', /05:00/.test(h.f || '') && /by Dawn light/.test(h.f || '') && /^It would have been different\.$/.test(h.v) && !/Can.t tell/.test(h.v), h);
+  check('0.39.0 ... the first difference is five in the morning, by the automation; that nothing is held to a rule is said', /05:00 ?Dawn light turns Bed Light on, 30 min earlier/.test(h.f || '') && /^It would have been different\. ?Bed Light is on for 30 min longer\.$/.test(h.v), h);
   // (0.39.0b8) the answer first, and that no rule says whether it is good or bad in a line under it
-  const nr = await el(page, (b) => { const d = b._$.drawer, r = d.querySelector('[data-key="norules"]'), f = d.querySelector('.cmpfirst'); return r && f ? { after: !!(f.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING), says: r.textContent, box: !!r.closest('.cmpv') } : null; });
+  const nr = await el(page, (b) => { const d = b._$.drawer, r = d.querySelector('[data-key="norules"]'), f = d.querySelector('.cmpms'); return r && f ? { after: !!(f.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING), says: r.textContent, box: !!r.closest('.cmpv') } : null; });
   check('0.39.0b8 ... with no rule to judge it by, what is different comes first and that is a line under it, with Add a rule', !!nr && nr.after && !nr.box && /Whether that is good or bad is yours to say/.test(nr.says) && /Add a rule/.test(nr.says), nr);
   // the hand that turned it off at nine happens to both: from there on nothing differs
   const diffs = await el(page, (b) => b._cmp.ones[0].diffs.filter((d) => d.t < b._cmp.ones[0].at + 864e5).length), sets = await el(page, (b) => b._cmp.ones[0].c.steps.filter((s) => s.op === 'set').map((s) => s.id + ' ' + s.state));
   check('0.39.0 ... what the automation did itself isn\'t played back at it; what a hand did is', sets.join() === LIGHT + ' off' && diffs === 2, { sets, diffs });
   const all = fake.history;
   fake.history = (from, to, ids) => ({ ...all(from, to, ids), [AWAY]: [{ s: 'off', a: {}, lu: day(20) }] });
-  await fbq(page, '.cmpsrc [data-act="cmp-days"][data-v="3"]').click(); await over(page);
+  await fbq(page, '.cmpsrcs [data-act="cmp-days"][data-v="3"]').click(); await over(page);
   const u = { v: (await say(page, '.cmpv'))[0], u: (await say(page, '.cmpunk'))[0] };
   check('0.39.0 recorded only from later on: can\'t tell, of what and until when', /Can.t tell/.test(u.v) && /Away/.test(u.u) && /20:00/.test(u.u), u);
   // recorded all along, but unavailable for an hour with the light on: the rule breaks for sure with the change, and whether
   // it did before isn't known. Both are said
   fake.history = (from, to, ids) => ({ ...all(from, to, ids), [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }, { s: 'on', a: {}, lu: day(5.2) }, { s: 'off', a: {}, lu: day(5.3) }, { s: 'unavailable', a: {}, lu: day(6) }, { s: 'off', a: {}, lu: day(7) }] });
   await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, c); b._cmpChanged(); }, [checkOf('trip', 'Short trip', true, [RULE])]);
-  await fbq(page, '.cmpsrc [data-act="cmp-days"][data-v="1"]').click(); await until(async () => /Can.t tell/.test((await say(page, '.cmpv')).join()) || null, 8000).catch(() => null); await over(page);
+  await fbq(page, '.cmpsrcs [data-act="cmp-days"][data-v="1"]').click(); await until(async () => /Can.t tell/.test((await say(page, '.cmpv')).join()) || null, 8000).catch(() => null); await over(page);
   const part = { v: (await say(page, '.cmpv'))[0], u: (await say(page, '.cmpunk'))[0], row: (await say(page, '.cmpr'))[0] };
-  check('0.39.0 unavailable for an hour: from when until when, and what is known all the same is said', /with your change, Bed Light is on while Away is on, from .*05:12/.test(part.v) && /from .*06:00 to .*07:00/.test(part.u) && /As saved: not known With your change: broken from .*05:12/.test(part.row), part);
+  check('0.39.0 unavailable for an hour: from when until when, and what is known all the same is said', /What is known, with your change and from .*05:12: Bed Light and Away are on together for 6 min\./.test(part.v) && /from .*06:00 to .*07:00/.test(part.u) && /As saved: not known With your change: broken from .*05:12/.test(part.row), part);
   fake.history = () => { throw new Error('no recorder'); };
-  await fbq(page, '.cmpsrc [data-act="cmp-days"][data-v="7"]').click(); await over(page);
+  await fbq(page, '.cmpsrcs [data-act="cmp-days"][data-v="7"]').click(); await over(page);
   check('0.39.0 history that can\'t be read is said, and Save still works', /couldn.t/.test((await say(page, '.cmpv'))[0]) && await fbq(page, '.drawer [data-act="tune-save"]').isEnabled(), await say(page, '.cmpv'));
 });
 
@@ -190,8 +215,8 @@ test('0.39.0 Compare on history knows the button presses the recorder kept, and 
   fake.history = (from) => ({ [LIGHT]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
   fake.past = { events: [{ t: at(5.5), type: 'remote_pressed', data: { button: 'a' } }, { t: at(5.2), type: 'remote_pressed', data: { button: 'b' } }] };
   await time(page, '05:00'); await open(page); await over(page);
-  const first = (await say(page, '.cmpfirst'))[0] || '', asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events').pop();
-  check('0.39.0 a press that its condition stopped starts it once the change lets it: found on history, at its time', /05:30/.test(first) && /by Dawn light/.test(first), first);
+  const first = (await say(page, '.cmpm'))[0] || '', asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events').pop();
+  check('0.39.0 a press that its condition stopped starts it once the change lets it: found on history, at its time', /05:30/.test(first) && /Dawn light turns Bed Light on\. As saved, that doesn.t happen\./.test(first), first);
   check('0.39.0 ... only the kinds its automations listen for are asked for', !!asked && asked.event_types.includes('remote_pressed') && asked.event_types.every((x) => /^(remote_pressed|timer\.finished)$/.test(x)), asked);
   await fbq(page, '.drawer [data-act="cmp-back"]').first().click();
   fake.pastOff = true;
@@ -320,6 +345,23 @@ test('0.39.0 Compare on a phone: everything fits, and Save is in sight', async (
   await time(page, '05:00'); await open(page); await over(page);
   const f = await el(page, (b) => { const d = b._$.drawer, r = d.getBoundingClientRect(), wide = [...d.querySelectorAll('.cmp *')].filter((x) => { const y = x.getBoundingClientRect(); return y.width && (y.right > r.right + 1 || y.left < r.left - 1) && !x.closest('.cmptr'); }).map((x) => x.className), s = d.querySelector('[data-act="tune-save"]').getBoundingClientRect(), v = d.querySelector('.cmpv').getBoundingClientRect(); return { wide, save: s.bottom <= innerHeight && s.right <= r.right, seen: v.top < d.querySelector('.cmpf').getBoundingClientRect().top, side: d.querySelector('.cmp').scrollWidth <= d.querySelector('.cmp').clientWidth }; });
   check('0.39.0 nothing is wider than the panel, the answer is in sight without scrolling, and so is Save', f.wide.length === 0 && f.save && f.seen && f.side, f);
+  // (0.39.0b10) it has the whole height by itself, with the answer, both moments and the bars read together; lowered, it stays so
+  // while it is open, and Edit under it is as high as it was
+  const at = () => el(page, (b) => { const d = b._$.drawer, r = d.getBoundingClientRect(), g = b._$.shgrip, foot = (d.querySelector('.cmpf') || d.querySelector('.tfoot')).getBoundingClientRect().top; return { share: Math.round(100 * r.height / b._$.stage.getBoundingClientRect().height), grip: g.getAttribute('aria-label'), bars: d.querySelector('.cmpchart') ? d.querySelector('.cmpchart').getBoundingClientRect().top < foot : null, moments: [...d.querySelectorAll('.cmpm')].every((x) => x.getBoundingClientRect().bottom < foot) }; });
+  const got = async (is) => (await until(async () => { const v = await at(); return is(v) ? v : null; }, 3000)) || at(), whole = (v) => v.share >= 95, part = (v) => v.share < 80;
+  const p0 = await got(whole);
+  check('0.39.0b10 on a phone a comparison has the whole height: the answer, both moments and the first bars before scrolling', p0.share >= 95 && p0.bars === true && p0.moments, p0);
+  await el(page, (b) => b._sheetToggle());
+  const p1 = await got(part);
+  await time(page, '05:10').catch(() => {}); await over(page);
+  const p2 = await at();
+  check('0.39.0b10 ... made lower it stays lower while it is open, whatever is tried', p1.share < 80 && p2.share < 80, [p1, p2]);
+  await fbq(page, '.drawer .cmpf [data-act="cmp-back"]').click();
+  await fbq(page, '.drawer .tfoot').waitFor();
+  const p3 = await got(part);
+  await open(page); await over(page);
+  const p4 = await got(whole);
+  check('0.39.0b10 ... Edit is as high as it was before, and the next comparison has the whole height again', p3.share < 80 && p4.share >= 95, [p3, p4]);
 });
 
 test.afterAll(() => done());
@@ -369,7 +411,8 @@ test('0.39.0 Compare: another function it reaches is changed on another board wh
   await other(morning, 'm1', at(LATE, 'on'));
   await until(() => page.evaluate(() => (window.fbHeld ? true : null)), 8000).catch(() => null);
   await other(morning, 'm1', at(EARLY, 'on'));
-  await until(async () => ((await far()).want === 'on' ? true : null), 5000).catch(() => null);
+  // (both say "on": the second is told by its step)
+  await until(() => el(page, (b, m) => (b._checksOf(m).some((x) => x.id === 'm1' && x.steps[0].ms === 25 * 6e4) || null), morning), 8000);
   await page.evaluate(() => window.fbGo());
   const f6 = await settled((f) => f.tag === 'Newly fixed' || f.tag === 'Fixed' || /broken/i.test(f.tag));
   check('0.39.0b9 changed again while it was being tried: the answer is of the last one', f6.tag !== 'Still passes' && f6.phase === 'done', f6);
@@ -382,13 +425,13 @@ test('0.39.0 Compare: another function it reaches is changed on another board wh
   check('0.39.0b9 a check of a function it doesn\'t reach is changed: the comparison starts nothing', still.heard === 1 && still.seq === runs && !still.runs.length && still.phase === 'done', still);
   // and with the sandbox open on it: back at the comparison, the old answer is gone
   await other(morning, 'fn-rules', null); await other(morning, 'm1', at(LATE, 'on')); await settled((f) => f.tag === 'Still passes' && !f.rules);
-  await fbq(page, '.drawer [data-act="cmp-show"]').click();
-  await fbq(page, '.drawer .sbcmp .cmpt').waitFor();
+  await fbq(page, '.drawer .cmpm [data-act="cmp-show"][data-at="first"]').click();
+  await fbq(page, '.drawer .sbcmp .cmpt').first().waitFor();
   await until(() => el(page, (b) => (!b._sbx.busy) || null), 8000);
   await other(morning, 'm1', at(EARLY, 'off'));
   await until(() => el(page, (b, m) => (b._checksOf(m)[0].expect[0].state === 'off') || null, morning), 8000);
   await page.evaluate(() => { window.fbBad = []; const look = () => { const f = window.fbFar(); if (f.want === 'off' && f.tag === 'Still passes') window.fbBad.push(f); window.fbRaf = requestAnimationFrame(look); }; look(); });
-  await fbq(page, '.drawer [data-act="tune-back"]').click(); await over(page);
+  await fbq(page, '.drawer .sbcmp [data-act="go-back"]').click(); await over(page);
   const f7 = await settled((f) => f.tag === 'Newly broken');
   check('0.39.0b9 changed while the sandbox was open on it: back at the comparison the old pass is gone, and the draft is as it was', f7.tag === 'Newly broken' && !(await page.evaluate(() => { cancelAnimationFrame(window.fbRaf); return window.fbBad; })).length && (await fbq(page, '.drawer input[type="time"]').first().inputValue()) === '05:00', f7);
   check('0.39.0b9 another function changed elsewhere: no errors', page.logs.length === 0, page.logs);

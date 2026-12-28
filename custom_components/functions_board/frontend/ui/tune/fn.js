@@ -61,6 +61,14 @@ export const tunePartFn = {
     // the function's control panel (0.37.0: never empty): presets and what's pinned, in its groups (or a heading per
     // component), each value once (a linked set as one control, where its first pin is); then, from each part with
     // nothing pinned, its main values, each with a pin and the way to the rest
+    // (0.39.0b10) nothing pinned, and nothing here has a number or a time: each part with one of its steps, to pin, and its own Edit
+    _tuneStartsHtml(c) {
+      return c.items.filter((t) => t.base && t.ro !== 'yaml').map((t) => {
+        const m = this._tuneModel(t), of = (k) => ((m.st && m.st.groups) || []).filter((g) => !k || g.key === k).flatMap((g) => g.rows).find((r) => !r.head), r = of('actions') || of();
+        const line = r && !(m.st && m.st.bp) ? `<div class="tvals">${this._tuneLineHtml(t, r, { shown: () => false, off: !!t.ro, pins: !t.ro, label: c.label })}</div>` : '';
+        return `<section class="fbsec tfn tpart" data-key="${esc('start|' + t.key)}"><div class="tsech tfnh"><h4>${esc(t.name)}</h4>${btn({ kind: 'text', act: 'tune-open', data: { k: t.key }, text: T('tune_open_all') })}</div>${line}</section>`;
+      }).join('');
+    },
     _tuneDrawFn() {
       const S = this._tuneState(), c = S.cur, d = this._$.drawer, pins = this._tunePins(c.label);
       if (S.cfg) { this._tuneDrawFnCfg(); return; }
@@ -117,7 +125,8 @@ export const tunePartFn = {
       }).filter(Boolean);
       // with groups, what can't be saved is said once at the top, by name
       const notes = buckets.some((b) => b.k) ? '' : c.items.filter((t) => mine.has(t.key)).map((t) => this._tuneNotes(t, true)).join('');
-      const cfg = btn({ kind: 'text', act: 'tune-cfg', icon: 'mdi:tune-variant', text: T('tune_cfg'), title: T('tune_fn_cfg_t') });
+      // (0.39.0b10) Arrange is about what is pinned: it comes with the first pin (or with groups made before)
+      const cfg = pins.length || (this._tunePanel(c.label).groups || []).length ? btn({ kind: 'text', act: 'tune-cfg', icon: 'mdi:tune-variant', text: T('tune_cfg'), title: T('tune_fn_cfg_t') }) : '';
       const rest = sug ? restAll : [];
       const sugBtn = btn({ kind: 'text', act: 'tune-sug', icon: sug ? 'mdi:eye-off-outline' : 'mdi:eye-outline', text: sug ? T('tune_sug_hide') : T('tune_sug_show'), title: T('tune_sug_t') }).replace('<button ', `<button aria-pressed="${!sug}" `);
       // (0.39.0b8) on a phone the head is a line of words and a line of tools, and the values come right after: hiding the
@@ -128,10 +137,10 @@ export const tunePartFn = {
       const [find, found] = this._tuneFindHtml(c, ents, steps), say = !sug ? (pins.length ? T('tune_fn_lead_hid') : T('tune_fn_lead_none_hid')) : pins.length ? T('tune_fn_lead') : T('tune_fn_lead_none');
       const body = secs.length || restAll.length
         ? (secs.length && restAll.length ? `<h3 class="tsup">${T('tune_fn_yours')}</h3>` : '') + secs.join('') + sugHead + rest.join('')
-        : `<p class="muted">${T('tune_fn_none')}</p>`;
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(this._fnName(c.label))}</span>${helpBtn('edit#the-functions-edit', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+        : `<p class="muted">${T('tune_fn_none')}</p>` + this._tuneStartsHtml(c);
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(this._fnName(c.label))}</span>${helpBtn('edit#the-functions-edit', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + this._inspFnBarHtml('tune')
-        + `<div class="tune">${lead(say, { phone: this._compact, cls: 'tlead' })}<div class="tfindr">${find}${tools}</div>${found}${pins.length ? this._tunePresetsHtml(c, ents) : ''}${notes}${body}</div><footer class="dft tfoot"></footer>`);
+        + `<div class="tune">${secs.length || restAll.length ? lead(say, { phone: this._compact, cls: 'tlead' }) : ''}<div class="tfindr">${find}${tools}</div>${found}${pins.length ? this._tunePresetsHtml(c, ents) : ''}${notes}${body}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       this._tuneMount();
       this._tuneDragOn();
@@ -321,7 +330,7 @@ export const tunePartFn = {
         });
         return `<div class="tcgrp" data-key="${esc('b|' + b.id)}"><h5 class="tsubh">${head}</h5><div class="tcrows">${rows.join('')}</div></div>`;
       }).join('');
-      const vsec = section({ key: 'cv', title: T('tune_cfg_pinned', { n: pins.length }), body: pins.length ? vrows : `<p class="muted">${T('tune_fn_none')}</p>` });
+      const vsec = section({ key: 'cv', title: T('tune_cfg_pinned', { n: pins.length }), body: pins.length ? vrows : `<p class="muted">${T('tune_cfg_none')}</p>` });
       // Add values: one of the function's components, then its values not pinned yet
       const nodes = this._model ? [...this._model.nodes.values()].filter((n) => this._canTune(n)) : [];
       const pick = `<label class="tpsel"><span>${T('tune_add_from')}</span><select class="tpadd"><option value="">${esc(T('tune_add_pick'))}</option>${nodes.map((n) => `<option value="${esc(n.key)}"${S.add === n.key ? ' selected' : ''}>${esc(n.name)}</option>`).join('')}</select></label>`;

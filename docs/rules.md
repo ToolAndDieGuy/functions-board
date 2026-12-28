@@ -12,9 +12,12 @@ A saved check looks at how things end. A **rule** says what must always hold: *t
 
 ## Adding one
 
-On the function's **Checks** tab, **Rules** are listed above the checks: choose **Add a rule**. The same button is where a
-rule is missed: in [Compare](compare.md) when there is none to hold a change to, and in the sandbox's Explore. The rule is a
-sentence with a control where each part of it is. The first control picks the kind. **Edit rules** changes or removes them.
+On the function's **Checks** tab, **Rules** are listed under the checks: choose **Add a rule**. The same button is where a
+rule is missed: in [Compare](compare.md) when there is none to hold a change to, and in the sandbox's Explore. The dialog, **Rules for
+every check of** your function, says where they are held. The rule is a sentence with a control where each part of it is. The first
+control picks the kind, under what you want of it: something that must never be, or something that must happen, and by when.
+**Edit rules** changes or removes them. Under a time is what it comes to exactly: *Exactly 5 s is still allowed*, or, with 0, *not even
+for a moment*.
 
 A time is whole seconds, minutes or hours (half a minute is fine: 0.5 min is 30 s), a count a whole number. A number that
 can't be taken as typed (nothing, less than 0, 0.4 s) is said under the rule as you type it, and nothing is saved until it is
@@ -32,7 +35,7 @@ limits, a sensor's unit), and the lists of what it can be set to.
 A rule about something a saved check never recorded can't be told on that check: it says so, and it is told on recorded
 history and on checks that have it.
 
-*How many times something happens* is said of one scenario, so it is a check's own: add it in that check's editor (⋯, then
+*How many times something happens* is said of one scenario, so it is a check's own: add it in that check's editor (**⋮**, then
 **Edit**, under Rules). A rule made in a check before rules were the function's stays there and is held everywhere too.
 
 ## The five kinds
@@ -41,9 +44,9 @@ history and on checks that have it.
 |---|---|
 | **Never together** | Heating must not be on while Cooling is on, for longer than 5 s |
 | **Not for too long** | Porch light must not stay on for longer than 16 h |
-| **In time** | When High water becomes wet, Pump must be on within 10 s |
-| **How many times** | The phone message must be sent exactly once |
 | **Left alone** | Nothing here may change Den light while Manual override is on |
+| **Answered in time** | When High water becomes wet, Pump must be on within 10 s |
+| **How many times** | The phone message must be sent exactly once |
 
 **How many times** can count a state (each time it is come to), an automation or script (each run that did something: not one
 its conditions stopped), or a message sent. It can be exactly, at most or at least.
@@ -55,18 +58,18 @@ its conditions stopped), or a message sent. It can be exactly, at most or at lea
 - Exactly the time you allow is fine. A moment longer breaks the rule.
 - Each stretch counts by itself. Short ones aren't added up. One still going when the check ends counts for as long as it has
   lasted.
-- With **0**, not even a moment is allowed. For **In time**, 0 means at once.
-- **In time**: being so already counts, and so does being so for a moment.
+- With **0**, not even a moment is allowed. For **Answered in time**, 0 means at once.
+- **Answered in time**: being so already counts, and so does being so for a moment.
 - Something unavailable or unknown might have been anything. Where that could have broken the rule, the check says it can't
   tell, and names it. It doesn't pass.
 - A run that ends before the time a rule allows is up can't be told either. Let the check run on for longer.
 - **A rule that had nothing to say didn't come up.** "When the motion comes on, the light must be on within 10 s" has nothing
   to say in a check where there is no motion. That breaks nothing, and it shows nothing: under the check its line says
   *Didn't come up in this check*, and a check that expects nothing else is **no pass**: it couldn't be told, and it says to add
-  the step that sets the rule off. A rule comes up each time the other thing becomes so (In time), each time it is so (Not for
+  the step that sets the rule off. A rule comes up each time the other thing becomes so (Answered in time), each time it is so (Not for
   too long), and each time the *while* holds (Never together, Left alone).
 - One that held says how often it came up: *Came up 2 times, and held each time*. One that was broken says how many of the
-  times it was due it missed. **In time** also says each time it was met, with how long that took: *due from 12:00:06, and it
+  times it was due it missed. **Answered in time** also says each time it was met, with how long that took: *due from 12:00:06, and it
   took 3 s (1 of the 3 times it was due); at 12:00:00 it was so already; from 12:00:08 it took 1 s*.
 - A function's own rule says **in how many of its saved checks it came up**. *Didn't come up in any of the 4 saved checks*
   means nothing here tests it yet. A rule that was broken did come up. Where a check never recorded what the rule is about,

@@ -116,7 +116,8 @@ class Board {
   // the Now lens: the drawer closed
   async now() { await this._click('.tools [data-act="lens"][data-v="now"]'); }
   // what is done with a piece a version doesn't have: the function's setting, and the choice for one piece in a review
-  async extraIs(text) { await this.versions(); await this._done(this.$('.drawer select[name="vextra-fn"]').selectOption({ label: text })); }
+  // (under the fold "What Home Assistant does with nobody there")
+  async extraIs(text) { await this.versions(); if (!(await this.$('.drawer .vset details[open]').count())) await this._click('.drawer .vset details summary'); await this._done(this.$('.drawer select[name="vextra-fn"]').selectOption({ label: text })); }
   extraChoice(name) { return this.$('.modal .vaddrow').filter({ hasText: name }).locator('select').evaluate((s) => s.selectedOptions[0].textContent); }
   extraChoices(name) { return this.$('.modal .vaddrow').filter({ hasText: name }).locator('select option').allTextContents(); }
   async pickExtra(name, text) { const l = await this.extraChoices(name); await this._done(this.$('.modal .vaddrow').filter({ hasText: name }).locator('select').selectOption({ index: l.findIndex((x) => text.test(x)) })); }
@@ -126,6 +127,10 @@ class Board {
   canMakeFromCopy() { return this.$('.modal [data-act="yaml-make"]').isEnabled(); }
   async makeFromCopy() { await this._click('.modal [data-act="yaml-make"]'); }
   // how tall a list to choose from is, in a dialog long enough to scroll
+  // the window, as large as this
+  async window(width, height) { await this._done(this.page.setViewportSize({ width, height })); }
+  // a panel is open beside the board (or over it)
+  panelOpen() { return this.page.locator('functions-board').evaluate((b) => !!b._dw.state); }
   async listHeight() { const x = this.$('.modal .vaddlist'); return (await x.count()) ? (await x.boundingBox()).height : -1; }
   // the review of making one active: what it says; then go()
   async review(name) { await this.versions(); await this._done(this._row(name).locator('[data-act="ver-restore"]').click()); return this.dialog(); }

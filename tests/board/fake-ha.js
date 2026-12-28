@@ -714,7 +714,7 @@ class FakeHA {
           throw new HAError('too_many', 'At most 25 named snapshots are kept — delete one to make room');
         }
         const seq = ++this._snapSeq || (this._snapSeq = 1);
-        const meta = { id: 's' + seq, at: Date.now() / 1000, reason: m.reason, name: m.name || '', desc: m.desc || '', by: 'Test', print: String(seq), count: Object.keys(items).length, kinds: {}, cause: m.what || '' };
+        const meta = { id: 's' + seq, at: Date.now() / 1000, reason: m.reason, name: m.name || '', desc: m.desc || '', by: 'Test', print: String(seq), count: Object.keys(items).length, kinds: Object.keys(items).reduce((o, k) => { const x = k.split(':')[0]; if (x !== 'named') o[x] = (o[x] || 0) + 1; return o; }, {}), cause: m.what || '' };
         this.snaps.push({ meta, items, print });
         this._snapPrune();
         return { snapshot: clone(meta), stored: true };

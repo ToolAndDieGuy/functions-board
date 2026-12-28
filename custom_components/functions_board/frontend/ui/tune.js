@@ -1,4 +1,4 @@
-import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
+import { actSummary, applyChanges, btn, canon, clockText, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
 import { tunePartSteps } from './tune/steps.js';
 import { tunePartFn } from './tune/fn.js';
 import { tunePartSetting } from './tune/setting.js';
@@ -81,7 +81,6 @@ export const tunePart = joinPart('tune', {
           'tune-try': () => this._tuneTry(),
           'tune-discard': () => { this._tuneDiscard(); },
           'tune-save': () => this._tuneSave(),
-          'tune-back': () => { const k = this._dw.state && this._dw.state.tune; this._cmpBack(k); this._tuneReopen(k); },
           'tune-cfg': () => { this._tuneCfg(true); },
           'tune-more': (el) => { this._menu(el, [{ act: 'tune-sug', icon: 'mdi:eye-off-outline', text: T('tune_sug_hide') }], T('tune_more_a')); },
           'tune-sug': () => { const c = this._tune.cur; if (c && c.mode === 'fn') { this._setFlt(c.label, 'tunesug', !this._flt(c.label).tunesug); this._tuneDraw(); const b = this._$.drawer.querySelector('[data-act="tune-sug"]'); if (b) b.focus(); } },
@@ -125,6 +124,8 @@ export const tunePart = joinPart('tune', {
         change: (t) => this._tuneChange(t),
         input: (t) => this._tuneInput(t),
         leave: { tune: (st, next) => this._tuneLeave(st, next) },
+        // (key: a piece, or '@fn', the function's, as it is without one)
+        places: { edit: { mode: 'tune', open: (at) => this._tuneReopen(at.key || '@fn') } },
       };
     },
     _tuneState() { return this._tune; },
@@ -245,7 +246,7 @@ export const tunePart = joinPart('tune', {
     _tuneLoading(title, key) {
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(title)}</span>${helpBtn('edit', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${key ? this._inspBarHtml(key, 'tune') : this._inspFnBarHtml('tune')}<div class="tune"><div class="muted pad">${T('reading_configs')}</div></div>`);
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(title)}</span>${helpBtn('edit', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${key ? this._inspBarHtml(key, 'tune') : this._inspFnBarHtml('tune')}<div class="tune"><div class="muted pad">${T('reading_configs')}</div></div>`);
       this._fitLitbar();
     },
     // ---- words
@@ -422,11 +423,7 @@ export const tunePart = joinPart('tune', {
       const low = (s) => { const w = String(s); return w.charAt(0).toLowerCase() + w.slice(1); };
       return { say: (r) => this._tuneSentence(r), name: (k) => this._boxName(k), label: (f) => low(this._tuneLabel(t, f)), text: (f) => this._tuneValText(t, f) };
     },
-    // a value in words, as short as it reads: a time to the minute unless it's set to the second
-    _tuneValText(t, f) {
-      const v = tuneGet(t.draft, f.path), s = this._tuneVal(f, v);
-      return f.kind === 'time' ? String(s).replace(/^(\d{1,2}:\d{2}):00$/, '$1') : s;
-    },
+    _tuneValText(t, f) { return this._tuneVal(f, tuneGet(t.draft, f.path)); },
     // a value where it is, in plain words, with what it is now marked: "Porch motion has been off for [3 min]",
     // "Between 17:30 and [23:30]" (for a list of values to choose from)
     _tuneSay(t, x) {
@@ -442,12 +439,14 @@ export const tunePart = joinPart('tune', {
       if (!c || !this._dw.is('tune')) return;
       if (S.mk) { this._tuneDrawMk(); return; }
       if (this._cmpOn()) { this._cmpDraw(); return; }
+      // (0.39.0b10) a comparison that was here had the whole of a phone's height: this is as high as it was before it
+      this._inspWidth();
       // (0.39.0) what the past days show for its steps, read by itself
       this._tuneEvAsk();
       if (c.mode === 'fn') { this._tuneDrawFn(); return; }
       const t = c.items[0], close = btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') });
       if (!t.base) {
-        this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${helpBtn('edit', T('tune_btn'))}${close}</div>${this._inspBarHtml(t.key, 'tune')}<div class="tune"><p class="tnote">${t.why === 'pages' ? T('tune_entry_pages') : T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
+        this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(t.name)}</span>${helpBtn('edit', T('tune_btn'))}${close}</div>${this._inspBarHtml(t.key, 'tune')}<div class="tune"><p class="tnote">${t.why === 'pages' ? T('tune_entry_pages') : T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
         return;
       }
       const off = !!t.ro, m = this._tuneModel(t), shows = this._tuneShows(t, c.label);
@@ -490,7 +489,7 @@ export const tunePart = joinPart('tune', {
       const lost = gone.length ? `<div class="tcrows tgone">${gone.map((p) => row({ key: 'g|' + p.sig, title: T('tune_pin_gone'), actions: [btn({ kind: 'text', act: 'tune-pin', data: { k: p.k, sig: p.sig }, text: T('tune_unpin') })] })).join('')}</div>` : '';
       // (0.39.0b6) When, Only if, Then, Settings: a button each, for a long automation
       const jump = heads.length > 1 ? `<nav class="jump tjump" aria-label="${T('jump_a')}">${heads.map(([k, h]) => `<button data-act="tune-jump" data-v="${k}">${h}</button>`).join('')}</nav>` : '';
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${status}${helpBtn('edit', T('tune_btn'))}${close}</div>`
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(t.name)}</span>${status}${helpBtn('edit', T('tune_btn'))}${close}</div>`
         + this._inspBarHtml(t.key, 'tune')
         + `<div class="tune tone1">${this._tuneNotes(t)}${top}${jump}${secs.join('')}${lost}${add}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
@@ -686,6 +685,8 @@ export const tunePart = joinPart('tune', {
     _tuneVal(f, v) {
       if (v === undefined || v === null || v === '') return T('tune_rv_none');
       if (f.kind === 'duration') return fmtDiffDur(v);
+      // (as every other time is written, 0.39.0b10; to the minute unless it's set to the second)
+      if (f.kind === 'time') return clockText(String(v).replace(/^(\d{1,2}:\d{2}):00$/, '$1'));
       if (f.kind === 'bool') return v ? T('tune_rv_yes') : T('tune_rv_no');
       if (f.kind === 'mode') return MODES[v] ? MODES[v][0]() : String(v);
       if (Array.isArray(v)) return v.join(', ');
@@ -888,9 +889,9 @@ export const tunePart = joinPart('tune', {
       if (t.kind === 'helper') this._editItem(n); else this._openItem(n, true);
     },
     _tuneReopen(key) {
-      if (key === '@fn') { this._openFnTune(); return; }
+      if (key === '@fn') return this._openFnTune();
       const n = key && this._model && this._model.nodes.get(key);
-      if (n) this._openTune(n);
+      return n ? this._openTune(n) : null;
     },
     // Try in sandbox: the unsaved values run in place of what's saved (a blueprint's inputs filled in by Home Assistant,
     // a helper's settings as its state's attributes); the sandbox's ← comes back here, with the changes as they were
@@ -899,8 +900,10 @@ export const tunePart = joinPart('tune', {
       if (!c) return;
       let extras;
       try { extras = await this._tuneExtras(c.items.filter((t) => t.base && !t.ro && (c.mode === 'one' || this._tuneDirty(t)))); } catch (e) { this._toast(errText(e)); return; }
-      await this._openSandbox({ extra: extras, tune: c.mode === 'fn' ? '@fn' : c.items[0].key });
+      await this._openSandbox(Object.assign({ extra: extras }, this._tuneSbx(c)));
     },
+    // the sandbox as Edit's own: what it is on is kept, and its ← comes back to it
+    _tuneSbx(c) { const key = c.mode === 'fn' ? '@fn' : c.items[0].key; return { tune: key, from: { word: T('tune_back'), at: { fn: c.label, panel: 'edit', key } } }; },
     // the draft of these items as the sandbox takes it: [{ id, cfg }] a config (a blueprint filled in), [{ id, state,
     // attrs }] a helper with its settings as they would be. One a blueprint can't be filled in for throws, saying so
     async _tuneExtras(items) {
@@ -939,10 +942,10 @@ export const tunePart = joinPart('tune', {
         if (t.kind === 'entry') { if (this._tuneDirty(t)) more.push(T('cmp_not_entry', { name: t.name })); return; }
         const m = this._tuneModel(t), mine = m.fields.filter((x) => { const k = t.key + '|' + pathKey(x.f.path); if (!this._tuneEdited(t, x.f) && !seen.has(k)) return false; seen.add(k); return true; });
         mine.forEach((x) => {
-          const short = (v) => (x.f.kind === 'time' ? String(this._tuneVal(x.f, v)).replace(/^(\d{1,2}:\d{2}):00$/, '$1') : this._tuneVal(x.f, v)), old = tuneGet(t.base, x.f.path), now = tuneGet(t.draft, x.f.path);
+          const old = tuneGet(t.base, x.f.path), now = tuneGet(t.draft, x.f.path);
           if (x.f.kind === 'time' && this._tuneEdited(t, x.f)) times.push([String(old), String(now)]);
           const knob = ['duration', 'number', 'time', 'text', 'alias'].includes(x.f.kind) ? this._tuneKnob(t, x.f, x.r) : '';
-          vals.push({ key: t.key + '|' + pathKey(x.f.path), name: t.name, id: t.key, what: this._tuneLabel(t, x.f), was: short(old), now: short(now), same: !this._tuneEdited(t, x.f), knob });
+          vals.push({ key: t.key + '|' + pathKey(x.f.path), name: t.name, id: t.key, what: this._tuneLabel(t, x.f), was: this._tuneVal(x.f, old), now: this._tuneVal(x.f, now), same: !this._tuneEdited(t, x.f), knob });
         });
         // (what the values don't say: steps put in, taken out or moved, and anything Home Assistant's own editor changed)
         const rest = mine.reduce((d, x) => tunePut(d, t.base, x.f.path, tuneGet(t.base, x.f.path), x.f.dflt), t.draft);

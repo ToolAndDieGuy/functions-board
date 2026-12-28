@@ -357,7 +357,7 @@ test('0.21.0 Import: tabs, one primary that counts and says why it is off', asyn
   check('0.21.0 Import: nothing ticked, its one primary is off and says why', a.prim === 1 && a.off && /Tick what to import, or two or more to merge/.test(a.why), a);
   await fbq(page, '.page input[data-csel]').first().check();
   const b = await look();
-  check('0.21.0 Import: one ticked, the primary says how many', b.prim === 1 && !b.off && b.text === 'Import 1 function' && b.why === '', b);
+  check('0.21.0 Import: one ticked, the primary says how many', b.prim === 1 && !b.off && b.text === 'Import 1 function' && /^\d+ pieces into 1 function: /.test(b.why), b);
   check('0.21.0 Import: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -430,6 +430,22 @@ test('0.37.1b6 an import undone and redone: exactly what it did, under the new i
   check('0.37.1b6 ... redone: the same pieces under the new label, filed under the new category as before, and on the list', !!lid2 && cat2 !== cat && ids.every((id) => has(id, lid2)) && (filedBefore['automation.garage_left_open'] ? true : filed('automation.garage_left_open') === cat2) && (await el(page, (b, l) => b._data.functions.includes(l), lid2)), { lid2, cat2 });
   check('0.37.1b6 an import, undone and redone: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
+});
+
+// 0.39.0b10 what one press writes is said beside it: how many pieces, into how many functions, and what each piece gets
+test('0.39.0 Sort says beside its button how many pieces go into how many functions, and that each gets its label, and its category', async ({ browser }) => {
+  const { page } = await session(browser);
+  await openImport(page);
+  for (const i of [0, 1]) await fbq(page, '.page .mgr input[data-csel]').nth(i).click();
+  const foot = () => el(page, (b) => { const f = b._$.page.querySelector('.mgr .dft'), g = b._mgr, ids = new Set([...g.sel].flatMap((i) => (g.cands[i].fn ? [] : g.cands[i].members.filter((id) => g.cands[i].keep.has(id))))); return { says: f.textContent.replace(/\s+/g, ' ').trim(), n: ids.size, fns: g.sel.size }; });
+  const a = await foot();
+  check('0.39.0b10 the pieces and the functions are counted, and what each gets is said: its function\'s label, and its category if it has none', a.n > 3 && a.fns > 1 && a.says.includes(`${a.n} pieces into ${a.fns} functions: each gets its function’s label, and its category if it has none.`), a);
+  const first = await el(page, (b) => { const g = b._mgr; return g.cands[[...g.sel][0]].key; });
+  await fbq(page, `.page .cand[data-key="${first}"] [data-act="mgr-expand"]`).click();
+  await fbq(page, `.page .cand[data-key="${first}"] input[data-cmem]`).first().click();
+  const c = await until(async () => { const v = await foot(); return v.n === a.n - 1 ? v : null; }, 4000).catch(foot);
+  check('0.39.0b10 ... a piece unticked is one fewer', c.n === a.n - 1 && c.says.includes(`${c.n} pieces into ${c.fns} functions`), c);
+  check('0.39.0b10 Sort: no errors', page.logs.length === 0, page.logs);
 });
 
 test.afterAll(() => done());

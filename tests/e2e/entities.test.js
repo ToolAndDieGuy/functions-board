@@ -71,11 +71,11 @@ test('entities', async ({ browser }) => {
   // the board finds nothing left: the version Home Assistant made active is the active one, no unsaved changes
   if ((await el(page, (b) => b._lensOf && b._lensOf())) !== 'versions') await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 20000 });
-  // (the version a function is, at the top and marked active; "Changed since it was saved" is there instead when it is no version)
+  // (the version a function is, at the top and marked active; "Running now", a row of its own, is there instead when it is no version)
   const rows = async () => el(page, (b) => [...b._$.drawer.querySelectorAll('.vlist .vrow')].map((r) => ({ name: (r.querySelector('.vh b') || {}).textContent, on: r.classList.contains('on'), top: r.classList.contains('top') })));
   await until(async () => (await rows()).some((r) => r.name === 'After' && r.on && r.top) || null, 15000);
-  const list = await fbq(page, '.drawer .vlist').textContent();
-  check('0.38.0 the board then finds nothing left to do: After is the active version, nothing unsaved', !/Changed since it was saved/.test(list) && (await rows()).filter((r) => r.on).map((r) => r.name).join() === 'After', { rows: await rows() });
+  const own = await fbq(page, '.drawer .vlist .vrow.cur').count();
+  check('0.38.0 the board then finds nothing left to do: After is the active version, nothing unsaved', own === 0 && (await rows()).filter((r) => r.on).map((r) => r.name).join() === 'After', { rows: await rows() });
 
   // Pause and Resume through the switch: the board's own
   const autos = (await ws(page, { type: 'config/entity_registry/list' })).filter((e) => e.labels.includes(label) && e.entity_id.startsWith('automation.') && !e.disabled_by).map((e) => e.entity_id);

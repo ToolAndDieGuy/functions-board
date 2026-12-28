@@ -682,7 +682,7 @@ test('0.9.0 saved checks: a sandbox run kept with what should come of it, replay
   await api(page, 'POST', 'config/script/config/close_garage', Object.assign({}, script0, { sequence: script0.sequence.filter((x) => x.action !== 'cover.close_cover') }));
   await el(page, (b) => b._configChanged());
   const fail = await until(() => el(page, (b) => (b._model && (b._model.problems || []).find((p) => p.kind === 'c_failed')) || null), 25000);
-  check('0.9.0 after an edit that stops it working, the check fails as a problem, saying what it got', !!fail && /Left open: closes itself/.test(fail.name) && /Garage Door ends closed \(got open\)/.test(fail.detail), fail);
+  check('0.9.0 after an edit that stops it working, the check fails as a problem, saying what it got', !!fail && /Left open: closes itself/.test(fail.name) && /Garage Door should end closed; it ended open/.test(fail.detail), fail);
   check('0.9.0 ... counted in the header', /problem/.test(await el(page, (b) => (b.shadowRoot.querySelector('.pchip') || {}).textContent || '')));
   // fixed: it passes again
   await api(page, 'POST', 'config/script/config/close_garage', script0);

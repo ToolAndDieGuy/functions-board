@@ -345,6 +345,6 @@ export const sandboxPartFlow = {
       const run = this._litRun, r = run && run.e && run.e.run;
       if (!r) return;
       this._openDrawer(`/config/${r.domain}/trace/${encodeURIComponent(r.item_id)}?run_id=${encodeURIComponent(r.run_id)}`,
-        T('trace', { boxName: this._boxName(run.e.key), extra: run.tr ? ' · ' + clock(run.tr.timestamp && run.tr.timestamp.start) : '' }), { back: true });
+        T('trace', { boxName: this._boxName(run.e.key), extra: run.tr ? ' · ' + clock(run.tr.timestamp && run.tr.timestamp.start) : '' }), { from: { word: T('go_back_run'), at: { fn: this._data.ui.current, panel: 'history', keep: true, item: run.e.id } } });
     },
 };

@@ -30,6 +30,7 @@ import { listPart } from './ui/list.js';
 import { functionsPart } from './ui/functions.js';
 import { managerPart } from './ui/manager.js';
 import { mergePart } from './ui/merge.js';
+import { goPart } from './ui/go.js';
 import { problemsPart } from './ui/problems.js';
 import { toolsPart } from './ui/tools.js';
 import { debugPart } from './ui/debug.js';
@@ -72,6 +73,7 @@ if (loaded && !loaded.__fbLoader) {
 } else {
   mixParts(FunctionsBoard, [
     ['pages', pagesPart],
+    ['go', goPart],
     ['model', modelPart],
     ['layout', layoutPart],
     ['drawing', drawingPart],

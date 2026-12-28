@@ -135,8 +135,8 @@ Every piece the board shows is a row, under what it is to the function:
 | **Related** | not in the function: related automations and Node-RED flows that use its pieces |
 
 A row has the piece's name and kind, the state line its box has ("On · ran 5 minutes ago"), what it's wired to in a
-sentence ("Triggered by Garage Door. Changes Garage open timer."), and its first problem in [Problems](problems.md)'
-own words. **Outside** marks a piece the function uses without it carrying the function's label, as most devices are.
+sentence ("Triggered by Garage Door. Changes Garage open timer."; on a phone one line of it, and all of it on the row you
+pick), and its first problem in [Problems](problems.md)' own words. **Outside** marks a piece the function uses without it carrying the function's label, as most devices are.
 Test buttons and monitors live on the board only. What **Layout → Show** hides on the board is hidden here too.
 
 - **Click a row** to select it. That is the same as selecting its box: [the panel](#the-panel) opens beside the list
@@ -172,24 +172,19 @@ bottom): drag it onto another box to [draw an arrow](building.md#drawing-an-arro
 
 Selecting a box opens the panel beside the board, on that box. Everything you can do with the box is there; nothing
 floats over the board. Select another box and the panel moves to it, on the tab you last used for that kind of piece;
-let go of the selection (or press the panel's **✕**) and it closes. The panel is narrow, and the board moves the box
-you picked into sight beside it.
+let go of the selection (or press the panel's **✕**) and it closes. The panel is narrow. When it covers some of what the box is
+joined to, the board brings the box and its neighbors into the room beside it, the nearest first and as many as can still be read;
+when the panel closes, the board is as it was.
 
 At the top, under the box's name, are its actions:
 
 - **Edit**: Home Assistant's own editor (or a helper's settings), in the panel, without leaving the board. For a
   device, **Device**; for a Node-RED flow, **Open in Node-RED**.
-- **Turn off** / **Turn on** (an automation) and **Test**, when the box has them.
+- **Test**, when the box has it. Its dialog says of each way where it happens: **Try in sandbox**, or **Run at home**.
 - **⋯ More**: everything else that applies to this box ([the More menu](#the-more-menu)).
+- **Turn off** / **Turn on** (an automation), apart at the end: it changes your home now.
 
 With the keyboard, **Tab** from the selected box goes to these actions.
-
-### Its size
-
-Drag the panel's left edge to size it. A box's panel, the sandbox and the rest (History, Versions, Edit, Problems, Home Assistant's
-editor) each keep the width you gave them, for you, on every device. Let go near the width it comes with and it goes with the
-window again. **Click** the edge for the whole width, to read a long history or work in the editor, and click it again to have the
-board back beside it. With the keyboard, the left and right arrow keys size it and **Enter** switches.
 
 Under them are the box's tabs, so you can go from one to another without going back to the box:
 
@@ -204,6 +199,13 @@ Under them are the box's tabs, so you can go from one to another without going b
 A box has the tabs that fit it: one that can't be edited here has no Edit, and an event or a test button has its Overview
 only. While a box's History tab shows, the toolbar's lens stays on **Now**: the History lens is the whole function's.
 
+### Its size
+
+Drag the panel's left edge to size it. A box's panel, the sandbox and the rest (History, Versions, Edit, Problems, Home Assistant's
+editor) each keep the width you gave them, for you, on every device. Let go near the width it comes with and it goes with the
+window again. **Click** the edge for the whole width, to read a long history or work in the editor, and click it again to have the
+board back beside it. With the keyboard, the left and right arrow keys size it and **Enter** switches.
+
 ### The function's own panel
 
 With no box selected, **Edit** in the toolbar and the problems chip in the function's header open the panel on the
@@ -212,8 +214,8 @@ function itself, under its name, with three tabs:
 - **Edit**: the function's control panel, the steps and values pinned from all its parts
   ([the function's Edit](edit.md#the-functions-edit)).
 - **Problems**, with how many there are ([Problems](problems.md)).
-- **Checks**, with how many are saved: each saved check with how it does on the function as it is now, **Run**,
-  **Replay** in the sandbox, and edit, share and delete in its menu ([Saved checks](testing.md#saved-checks)).
+- **Checks**, with how many are saved: what they came to together, and each saved check with how it does on the function as it is now, **Replay** in the sandbox and
+  **Run again**, and edit, share and delete in its menu ([Saved checks](testing.md#saved-checks)).
 
 It is only there when you ask for it: its **✕** (or a click on the board's empty space) closes it, and clicking a box
 moves the panel to that box. A version shown on the board has no Checks tab.
@@ -352,7 +354,8 @@ Frames, notes and positions belong to the function and are shared with every adm
 - **Drag** the board's empty space to move around; on a touch screen, swipe.
 - **Scroll** (or pinch) to zoom, toward the pointer.
 - The **− ▢ +** buttons at the bottom right zoom out, fit and zoom in. **Fit** first fits everything at a readable
-  size; pressed again on a big function it zooms out to show everything, and again goes back to a readable size.
+  size; pressed again on a big function it zooms out to show everything, and again goes back to a readable size. With a box
+  selected there is one more, **Fit the selection**: the box and what it is joined to, in the room there is.
 - Selecting something out of view (from Find, Problems, a run, a step in the sandbox) brings it into view.
 
 The board remembers where you were in each function, for you.

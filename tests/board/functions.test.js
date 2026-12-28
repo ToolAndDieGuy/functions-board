@@ -98,7 +98,7 @@ test('0.21.0 a new function under a name already used says so, in the dialog', a
   await fbq(page, '.modal input[name="name"]').fill('Garage');
   await fbq(page, '.modal [data-act="modal-save"]').click();
   await fbq(page, '.modal .clash').waitFor({ timeout: 5000 }).catch(() => {});
-  const c = await el(page, (b) => { const x = b._$.modal.querySelector('.clash'); return x ? { inBody: !!x.closest('.dbd'), text: x.textContent, go: !!x.querySelector('.fbb[data-act="fn-goto"]'), prim: b._$.modal.querySelectorAll('.fbb-primary').length } : null; });
+  const c = await el(page, (b) => { const x = b._$.modal.querySelector('.clash'); return x ? { inBody: !!x.closest('.dbd'), text: x.textContent, go: !!x.querySelector('.fbb[data-act="go"]'), prim: b._$.modal.querySelectorAll('.fbb-primary').length } : null; });
   check('0.21.0 the used name is said in the dialog\'s body, with the way to it, and still one primary', !!c && c.inBody && /already a function/.test(c.text) && c.go && c.prim === 1, c);
   check('0.21.0 name used: no errors', page.logs.length === 0, page.logs);
   await ctx.close();

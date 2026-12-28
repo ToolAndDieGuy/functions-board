@@ -141,8 +141,8 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
   const L = require('./lib/board-lib');
   const a = { ran: 18, failed: 1, stopped: 4, more: true }, say = (c, got) => L.cardFigures(c, got).map((f) => (f.v == null ? '-' : f.v) + (f.more ? '+' : '') + (f.of ? '/' + f.of : '') + (f.bad ? '!' : '') + (f.warn ? '?' : '')).join(' ');
   const c = { autos: 2, na: 0, checks: 3, checkOk: 2, checkFailed: 1, runBad: 1 };
-  check('0.39.0b7 a card\'s figures: runs, failed (marked), stopped (more than counted), checks passed of all', say(c, { a, days: 14 }) === '18 1! 4+ 2/3?', say(c, { a, days: 14 }));
-  check('0.39.0b8 ... runs that failed and one since that didn\'t are a number like the others', say(Object.assign({}, c, { runBad: 0 }), { a, days: 14 }) === '18 1 4+ 2/3?', say(Object.assign({}, c, { runBad: 0 }), { a, days: 14 }));
+  check('0.39.0b7 a card\'s figures: runs, failed (marked), stopped (more than counted), checks passed of all', say(c, { a, days: 14 }) === '18 1! 4+ 2/3!', say(c, { a, days: 14 }));
+  check('0.39.0b8 ... runs that failed and one since that didn\'t are a number like the others', say(Object.assign({}, c, { runBad: 0 }), { a, days: 14 }) === '18 1 4+ 2/3!', say(Object.assign({}, c, { runBad: 0 }), { a, days: 14 }));
   check('0.39.0b7 ... none failed isn\'t marked, and checks never run are only counted', say({ autos: 1, checks: 3 }, { a: { ran: 0, failed: 0, stopped: 0, more: true }, days: 3 }) === '0 0 0 3', say({ autos: 1, checks: 3 }, { a: { ran: 0, failed: 0, stopped: 0, more: true }, days: 3 }));
   const trend = (t) => L.cardFigures(c, { a, days: 14, trend: t })[0].trend;
   check('0.39.0b7 ... and whether the runs are clearly more or fewer lately; about the same says nothing', trend('up') === 'up' && trend('down') === 'down' && trend('same') === null && trend(null) === null);
@@ -153,7 +153,14 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
 // 0.39.0b9 a function's saved checks in words, as they stand now
 {
   const { checkWords, cardFigures } = require('./lib/board-lib');
-  const w = (checks, checkOk, checkFailed, checkUnsure) => checkWords({ checks, checkOk, checkFailed, checkUnsure }), fig = (checks, checkOk, checkFailed) => { const f = cardFigures({ autos: 1, checks, checkOk, checkFailed }, null).find((x) => x.k === 'checks'); return f.v + '/' + f.of + (f.warn ? '!' : ''); };
+  const w = (checks, checkOk, checkFailed, checkUnsure) => checkWords({ checks, checkOk, checkFailed, checkUnsure }), fig = (checks, checkOk, checkFailed) => { const f = cardFigures({ autos: 1, checks, checkOk, checkFailed }, null).find((x) => x.k === 'checks'); return f.v + '/' + f.of + (f.bad ? '!' : f.warn ? '?' : ''); };
   check('0.39.0b9 all passed, some failed, some couldn\'t tell, none run yet', w(2, 2, 0, 0) === '2 checks passed' && w(1, 1, 0, 0) === '1 check passed' && w(2, 1, 1, 0) === '1 of 2 checks failed' && w(3, 1, 1, 1) === '1 of 3 checks failed' && w(2, 0, 0, 1) === "1 of 2 checks couldn't tell, 1 not run since it changed" && w(1, 0, 1, 0) === 'Its check failed' && w(2, 0, 0, 0) === '2 saved checks' && w(0, 0, 0, 0) === '');
-  check('0.39.0b9 ... one added since the other was run isn\'t passed: it hasn\'t been run', w(2, 1, 0, 0) === '1 of 2 checks passed, 1 not run since it changed' && fig(2, 1, 0) === '1/2' && fig(2, 2, 0) === '2/2' && fig(2, 1, 1) === '1/2!' && fig(2, 0, 0) === '2/null', [w(2, 1, 0, 0), fig(2, 1, 0)]);
+  check('0.39.0b9 ... one added since the other was run isn\'t passed: it hasn\'t been run', w(2, 1, 0, 0) === '1 of 2 checks passed, 1 not run since it changed' && fig(2, 1, 0) === '1/2' && fig(2, 2, 0) === '2/2' && fig(2, 1, 1) === '1/2!' && cardFigures({ autos: 1, checks: 1, checkUnsure: 1 }, null).find((x) => x.k === 'checks').warn && fig(2, 0, 0) === '2/null', [w(2, 1, 0, 0), fig(2, 1, 0)]);
+}
+// 0.39.0b10 a failed check is said as that, not as a problem beside it
+{
+  const { homeNeeds } = require('./lib/board-lib');
+  const both = homeNeeds({ probs: { e: 1, w: 1, ce: 1, cw: 1 }, checkFailed: 1, checkUnsure: 1 }), mixed = homeNeeds({ probs: { e: 2, w: 0, ce: 1, cw: 0 }, checkFailed: 1 }), unsure = homeNeeds({ probs: { e: 0, w: 1, ce: 0, cw: 1 }, checkUnsure: 1 });
+  check('0.39.0b10 a check that failed is counted once, as a check; what else is broken comes before it', both.map((x) => x.k + x.n).join() === 'check2' && mixed.map((x) => x.k + x.n).join() === 'problem1,check1', [both, mixed]);
+  check('0.39.0b10 ... red for one that failed, amber for one that can\'t say', (both[0] || {}).tone === 'red' && (unsure[0] || {}).tone === 'amber', [both, unsure]);
 }

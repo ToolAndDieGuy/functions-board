@@ -13,7 +13,7 @@
 #                                    (FB_SUITES="a b c": only those of the suites asked for, as CI hands them on)
 # Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap identity recorder joined boardsync frames drag drawer tune steps uses health cause impact bundles labels change router home looked loose tpltrue outline timeline inspector laywork offload compare rules fnmap early fnlog palette explore activity evidence reference merge stopped backend diff tplha | board-smoke board-a11y board-layout
 # board-snapshots board-leak board-draw board-gallery board-hostile, and by feature: board-builders canvas compare edit explore functions
-# health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions
+# go health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions
 # (the board on the fake Home Assistant) | core-compare core-delete core-pause core-recorded core-restart core-sequences core-snapshots core-versions (the board on Home Assistant's core) | with --ha: apitest e2e-isolation e2e-contract e2e-ui e2e-regress
 # e2e-tools e2e-sync e2e-sandbox e2e-versions e2e-entities e2e-builder e2e-privacy (e2e-size). Exits 1 if anything failed.
 cd "$(dirname "$0")/.."
@@ -99,7 +99,7 @@ pages() {
   echo $(( $(date +%s) - t0 )) > "$R/$layer.secs"
 }
 # the board on the fake Home Assistant (layer 3)
-BOARD="smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit explore fnlog functions health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions"
+BOARD="smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit explore fnlog functions go health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions"
 pages board $BOARD
 # the board on Home Assistant's own core, a new one for every test (layer 3 too: tests/core/README.md)
 CORE="compare delete merge pause recorded restart saved sequences snapshots versions"

@@ -102,6 +102,14 @@ export const snapsPart = {
       if (op === 'create') return T('snap_cause_create', { what: noun });
       return T('snap_cause_update', { what: noun });
     },
+    // (0.39.0b10) what it holds, and can put back, by kind (one from before the integration counted them: how many things)
+    _snapHolds(s) {
+      const k = s.kinds || {}, n = (...ks) => ks.reduce((a, x) => a + (k[x] || 0), 0), a = n('automation'), sc = n('script'), se = n('scene'), h = n('helper', 'entry');
+      const says = [a && P('n_automations', a), sc && P('n_scripts', sc), se && P('n_scenes', se), h && P('n_helpers', h)].filter(Boolean);
+      if (n('entity', 'device', 'area', 'label', 'category')) says.push(T('snap_h_regs'));
+      if (n('board')) says.push(T('snap_h_board'));
+      return says.length ? T('snap_holds', { what: says.join(', ') }) : P('snap_items', s.count || 0);
+    },
     _snapRow(s) {
       const r = this._snr;
       if (r.delId === s.id) {
@@ -119,7 +127,7 @@ export const snapsPart = {
       // (0.24.0) an automatic one looked at again since, with nothing changed: said so (none is kept twice)
       const checked = s.reason !== 'named' && s.checked && s.checked - s.at > 60 ? T('snap_checked', { when: this._snapWhen(s.checked) }) : '';
       // (0.37.0rc3) ... and where: the function that was open when the change was made
-      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : s.reason === 'write' ? this._snapCause(s.cause) + (s.desc ? ' ' + T('snap_in_fn', { name: s.desc }) : '') : '', checked, P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
+      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : s.reason === 'write' ? this._snapCause(s.cause) + (s.desc ? ' ' + T('snap_in_fn', { name: s.desc }) : '') : '', checked, this._snapHolds(s)].filter(Boolean).join(' · ');
       return row({
         key: s.id, title: esc(this._snapLabel(s)), sub: esc(sub),
         actions: [

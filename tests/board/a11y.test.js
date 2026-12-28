@@ -219,12 +219,12 @@ test('a11y', async ({ browser }) => {
     });
     await until(() => el(page, (b) => { const c = b._$.drawer.querySelector('.cmp'); return (c && c.dataset.phase === 'done') || null; }), 15000);
     await audit(page, 'compare', found);
-    const cmp = await el(page, (b) => [...b._$.drawer.querySelectorAll('.cmpr .fbtag, .cmpfirst .cmpft, .cb-bad')].map((x) => x.textContent || 'bar'));
-    check('X1 ... the comparison audited has an answer of each kind on it', cmp.some((x) => /Newly broken/.test(x)) && cmp.some((x) => /Can.t tell/.test(x)) && cmp.some((x) => /First difference/.test(x)) && cmp.includes('bar'), cmp);
+    const cmp = await el(page, (b) => [...b._$.drawer.querySelectorAll('.cmpr .fbtag, .cmpm .cmpmn, .cb-bad')].map((x) => x.textContent || 'bar'));
+    check('X1 ... the comparison audited has an answer of each kind on it', cmp.some((x) => /Newly broken/.test(x)) && cmp.some((x) => /Can.t tell/.test(x)) && cmp.some((x) => /first difference/.test(x)) && cmp.includes('bar'), cmp);
     await fbq(page, '.drawer [data-act="rules-edit"][data-add="1"]').first().click(); await fbq(page, '.modal .ckrl').first().waitFor();
     await audit(page, 'a rule of a check', found);
     await el(page, (b) => b._closeModal());
-    await fbq(page, '.drawer [data-act="cmp-show"]').click(); await fbq(page, '.drawer .sbcmp .cmpt').waitFor({ timeout: 15000 });
+    await fbq(page, '.drawer .cmpm [data-act="cmp-show"]').first().click(); await fbq(page, '.drawer .sbcmp .cmpt').first().waitFor({ timeout: 15000 });
     await audit(page, 'the first difference in the sandbox', found);
     await el(page, async (b) => { b._closeDrawer(); await fbSeed(b, b._data.ui.current, []); b._tune.drafts.clear(); b._openTune(b._model.nodes.get('automation.garage_left_open')); });
     await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
@@ -310,7 +310,8 @@ test('a11y', async ({ browser }) => {
     // (0.37.0: a page, its sections as tabs; on a tab with rows, and back to the board after)
     await el(page, (b) => b._hhOpen()); await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 10000 });
     await audit(page, 'home health', found);
-    await fbq(page, '.page .hhtabs [data-v="orph"]').click(); await page.waitForTimeout(300);
+    // (a section with nothing in it is behind the last tab, in a fold: it is gone to by its name, wherever it is)
+    await el(page, (b) => b._hhOpen('orph')); await page.waitForTimeout(600);
     await audit(page, 'home health, helpers nothing uses', found);
     // (0.37.0) the Templates tab, with one not true in a while and one dismissed
     { const now = Date.now() / 1000, f = current.fake;

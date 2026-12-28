@@ -1,4 +1,4 @@
-import { ago, btn, cardFigures, checkWords, cssColor, dragPlace, errText, esc, healthLook, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeCounts, homeFilter, homeGroups, HOME_FILTERS, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeTag, homeView, homeViewSet, html, lead, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, seg, T, tag, uid } from '../lib/index.js';
+import { ago, btn, cardFigures, checkBad, checkWords, cssColor, dragPlace, errText, esc, healthLook, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeCounts, homeFilter, homeGroups, HOME_FILTERS, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeNeeds, homeView, homeViewSet, html, lead, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, seg, T, tag, uid } from '../lib/index.js';
 
 /* The Home page.
 
@@ -13,9 +13,9 @@ export const homePart = {
         // (0.38.0) the order being arranged: its name as it's typed
         input: (t) => { if (!this._harr || !t.classList.contains('harrname')) return false; this._harr.name = t.value; return true; },
         actions: {
-          // (0.39.0b6) a count pressed shows its functions; a card's link opens that function at its Edit, Checks or History
+          // (0.39.0b6) a count pressed shows its functions
           'home-flt': (el) => { this._homeFlt = el.dataset.v; this._renderHome(); const on = this._$.page.querySelector('.hmet[aria-pressed="true"]'); if (on) on.focus({ preventScroll: true }); },
-          'home-go': (el) => this._homeGo(el.dataset.label, el.dataset.v),
+          'home-more': (el) => { this._homeMoreMenu(el); },
           // (0.39.0b6) cards or rows: kept as the person's own, for this width of screen
           'home-view': (el) => { const u = this._data.ui; u.homeView = homeViewSet(u, this._olKey(), el.dataset.v); this._save(); this._renderHome(); const on = this._$.page.querySelector('.hvsw [aria-checked="true"]'); if (on) on.focus({ preventScroll: true }); },
           'home-by': (el) => { this._homeSortMenu(el); },
@@ -44,13 +44,13 @@ export const homePart = {
       const runs = mem.filter((e) => /^(automation|script)\./.test(e.entity_id))
         .map((e) => { const st = this._hass.states[e.entity_id]; return st && st.attributes ? Date.parse(st.attributes.last_triggered || '') : NaN; })
         .filter((t) => isFinite(t));
-      const ck = this._checkStand(lid);
+      const ck = this._checkStand(lid), runBad = this._hhFailed(mem.map((e) => e.entity_id));
       // its automations Home Assistant has a state for (one disabled in the registry has none, and isn't counted)
       const autos = homeOff(mem.map((e) => e.entity_id).filter((id) => id.startsWith('automation.') && this._hass.states[id]), (id) => this._onOff(id));
       return {
         label: lid, name: l.name || lid, icon: l.icon || 'mdi:puzzle-outline', color: l.color,
         what: [this._countText(mem.map((e) => e.entity_id)), devs ? P('n_devices', devs) : ''].filter(Boolean).join(' · '),
-        probs: this._probCount(lid), runBad: this._hhFailed(mem.map((e) => e.entity_id)), checks: ck.n, checkOk: ck.ok, checkFailed: ck.failed, checkUnsure: ck.unsure, paused: this._pauseOf(lid).paused, autos: autos.n, off: autos.off, na: autos.na,
+        probs: this._probCount(lid), runBad: runBad.length, badRun: runBad[0] || null, checks: ck.n, checkOk: ck.ok, checkFailed: ck.failed, checkUnsure: ck.unsure, paused: this._pauseOf(lid).paused, autos: autos.n, off: autos.off, na: autos.na,
         ran: runs.length ? Math.max(...runs) : null,
         size: mem.length + devs, changed: (this._sync.changed || {})[lid] || null, areas: this._areasOf(lid).map((a) => this._areaMap.get(a).name),
       };
@@ -175,37 +175,43 @@ export const homePart = {
         + `<div class="harrf"><label class="fbfld"><span class="fbl">${T('name')}</span><input class="harrname" maxlength="40" value="${esc(a.name)}"></label><span class="harrb">${btn({ kind: 'text', act: 'home-arr-x', text: T('cancel') })}${btn({ kind: 'primary', act: 'home-arr-save', text: T('save') })}</span></div>`
         + `<span class="srt" role="status">${esc(a.said)}</span></div><div class="hcards harrs">${a.order.map(one).join('')}</div></section></div>`;
     },
-    _homeTagHtml(c) {
-      const t = homeTag(c);
-      if (t === 'problem') return tag(esc(P('home_probs', c.probs.e)), 'red');
-      if (t === 'run') return tag(esc(P('home_run_bad', c.runBad)), 'red');
-      if (t === 'check') return tag(esc(P('home_check_bad', c.checkFailed + c.checkUnsure)), 'amber');
-      if (t === 'look') return tag(esc(P('home_worth', c.probs.w)), 'amber');
-      if (t === 'paused') return tag(T('home_paused'), 'amber');
-      if (t === 'off') return tag(esc(offWords(c.off, c.autos, c.na)), 'neutral');
-      return '';
+    // what a function is, beside its name: a state, not a fault (what is wrong is a line of its own: _homeNeedHtml)
+    _homeTagHtml(c) { return c.paused ? tag(T('home_paused'), 'neutral') : c.off || c.na ? tag(esc(offWords(c.off, c.autos, c.na)), 'neutral') : ''; },
+    // (0.39.0b10) why it needs a look, the most pressing of it, as the way there: that check, that automation's runs, its Problems.
+    // It was a tag, and what it was about had to be found
+    // when: when it ran, at the end of that line in a phone's rows, where there is room for it
+    _homeNeedHtml(c, when) {
+      const x = homeNeeds(c)[0];
+      if (!x) return '';
+      const [words, icon, at] = x.k === 'check' ? [checkBad(c), c.checkFailed ? 'mdi:close-circle' : 'mdi:help-circle-outline', { panel: 'checks', item: this._checkFirstBad(c.label) }]
+        : x.k === 'run' ? [P('home_run_bad', x.n), 'mdi:alert-circle', { panel: 'history', key: c.badRun }]
+          : [x.k === 'problem' ? P('home_probs', x.n) : P('home_worth', x.n), x.k === 'problem' ? 'mdi:alert-circle' : 'mdi:alert-outline', { panel: 'problems' }];
+      return html`<button class="hneed t-${x.tone}" data-act="go" data-label="${c.label}" data-panel="${at.panel}" data-key="${at.key || ''}" data-item="${at.item || ''}" aria-label="${T('home_need_a', { name: c.name, what: words })}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span>${words}</span><ha-icon icon="mdi:chevron-right" aria-hidden="true"></ha-icon><small aria-hidden="true">${when}</small></button>`;
     },
-    // Worth a look: what Home health counted in its newest look this session (it makes a light one for Home when there
-    // is none), each count a way into its section; the last Check every function; and both ways in. A number is shown
-    // only once it has been worked out.
+    // the places people go from Home, a function's Edit, its saved checks and its History: buttons under its card, or behind its ⋮ in
+    // a phone's rows
+    _homeLinks() { return [{ panel: 'edit', icon: 'mdi:tune-variant', text: T('tune_btn') }, { panel: 'checks', icon: 'mdi:flask-outline', text: T('checks') }, { panel: 'history', icon: 'mdi:timeline-clock-outline', text: T('lens_history') }]; },
+    _homeMoreMenu(el) { const label = el.dataset.label; this._menu(el, this._homeLinks().map(({ panel, icon, text }) => ({ act: 'go', data: { label, panel }, icon, text })), this._fnName(label)); },
+    // Across the home (0.39.0b10; Worth a look, a card with an amber edge, before that): what Home health counted in its newest look
+    // this session (it makes a light one for Home when there is none), in a line. It says it is of the whole home, as the counts at
+    // the head are of functions; each count leads into its section. A number is shown only once it has been worked out. What the
+    // saved checks came to is on each function; here it is said only that they want running again
     _homeLook() {
-      const sum = this._hhSummary(), run = this._hhRunLine(), stale = this._hhStale();
+      const sum = this._hhSummary(), stale = this._hhStale();
       const say = { conf: (n) => P('home_n_conf', n), logic: (n) => P('home_n_logic', n), tpl: (n) => P('home_n_tpl', n), gone: (n) => P('home_n_gone', n), orph: (n) => P('home_n_orph', n), cfg: (n) => P('home_n_cfg', n), runs: (n) => P('home_n_runs', n), park: (n) => P('home_n_park', n) };
       // before the traps are read (the light look), the templates not true in a while are counted by themselves
       const early = !!sum && sum.n.tpl == null && sum.n.truth > 0;
       // (0.39.0b8) what the page counts, less what is no fault and only a text editor can end (healthLook)
       const some = sum ? HEALTH_TABS.filter((k) => healthLook(sum.n, k) > 0 || (k === 'tpl' && early)) : [];
-      const tags = some.map((k) => `<button class="hlk fbtag fbtag-${k === 'orph' ? 'blue' : 'amber'}" data-act="home-look" data-v="${k}">${esc(k === 'tpl' && early ? P('home_n_true', sum.n.truth) : say[k](healthLook(sum.n, k)))}</button>`).join('');
+      // (a phone's line is one way in, as a whole: its counts are words)
+      const count = (k) => { const w = esc(k === 'tpl' && early ? P('home_n_true', sum.n.truth) : say[k](healthLook(sum.n, k))), cls = `hlk${k === 'orph' ? '' : ' t-amber'}`; return this._compact ? `<span class="${cls}">${w}</span>` : `<button class="${cls}" data-act="home-look" data-v="${k}">${w}</button>`; };
       // (0.39.0b9) a section that couldn't be read is said, whatever the others found: it isn't one with nothing in it
       const part = !!sum && Object.keys(sum.missed).length > 0;
-      const state = !sum ? `<span class="muted" role="status">${T('home_look_reading')}</span>`
-        : some.length ? `<div class="hlks">${tags}</div>` : `<span class="muted">${part ? T('home_look_none_part') : T('home_look_none')}</span>`;
-      const note = sum ? `<span class="muted hlnote">${part ? `<span class="hlpart">${T('home_look_part')}</span> ` : ''}${esc(T('home_look_as_of', { t: ago(new Date(sum.at).toISOString()) }))}${sum.full || this._compact ? '' : ' ' + T('home_look_light')}</span>` : '';
-      const checks = this._data.functions.some((l) => this._checksOf(l).length);
-      return `<section class="hlook" aria-labelledby="fbhomelook"><div class="hlt"><h2 id="fbhomelook">${T('home_look_title')}</h2>${state}${note}`
-        + (run ? `<span class="muted${stale ? ' hhnew' : ''}">${run}</span>` : '') + '</div><div class="hla">'
-        + (checks ? btn({ kind: 'secondary', act: 'home-run', icon: 'mdi:flask-outline', text: T('home_run') }) : '')
-        + btn({ kind: 'primary', act: 'hh-open', icon: 'mdi:heart-pulse', text: T('home_open_health') }) + '</div></section>';
+      const bits = !sum ? [T('home_look_reading')] : (some.length ? some.map(count) : [part ? T('home_look_none_part') : T('home_look_none')]).concat(part && some.length ? [`<span class="hlpart">${T('home_look_part')}</span>`] : [], esc(T('home_look_as_of', { t: ago(new Date(sum.at).toISOString()) })) + (sum.full ? '' : T('home_look_light')));
+      const checks = this._data.functions.some((l) => this._checksOf(l).length), again = stale ? `<p class="hlnew">${T('home_look_stale')}</p>` : '';
+      return `<section class="hlook" aria-labelledby="fbhomelook"><div class="hlt"><h2 id="fbhomelook">${T('home_look_title')}</h2><p class="hlw" role="status">${bits.join('<span aria-hidden="true"> · </span>')}</p>${again}</div>`
+        + (this._compact ? `<button class="hlgo" data-act="hh-open" aria-label="${T('home_open_health')}"><ha-icon icon="mdi:chevron-right" aria-hidden="true"></ha-icon></button>`
+          : `<div class="hla">${checks ? btn({ kind: 'text', act: 'home-run', icon: 'mdi:flask-outline', text: T('home_run') }) : ''}${btn({ kind: 'secondary', act: 'hh-open', icon: 'mdi:heart-pulse', text: T('home_open_health') })}</div>`) + '</section>';
     },
     // Not in any function yet (lib/loose.js): the automations and scripts no function has, each with the function it's
     // wired to, if any, and a way into any function. Read a moment after Home shows, from the import's own scan of what
@@ -288,16 +294,6 @@ export const homePart = {
         [{ text: T('undo'), fn: this._undoLast() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
     },
     _homeLooseShow(k) { if (this._loose) { this._loose[k] = !this._loose[k]; this._pageRefresh(); } },
-    // to a function at one of its panels, from its card. The function is opened first; a panel that arrives after the
-    // person has gone somewhere else isn't put over where they went
-    async _homeGo(label, what) {
-      if (!this._data.functions.includes(label)) return;
-      this._closeDrawer();
-      const opening = this._open(label), gen = this._navGen;
-      await opening;
-      if (!this.isConnected || this._navGen !== gen || this._page || this._ver || this._dw.state || !this._model || this._model.label !== label) return;
-      if (what === 'edit') await this._openFnTune(); else if (what === 'checks') this._openChecks(); else if (what === 'history') await this._openDebug();
-    },
     _renderHome() {
       const pg = this._$.page;
       if (!pg || !this._page || this._page.page !== 'home') return;
@@ -309,32 +305,36 @@ export const homePart = {
       const every = this._homeCards(), counts = homeCounts(every), flt = HOME_FILTERS.includes(this._homeFlt) ? this._homeFlt : 'all';
       const cards = homeFilter(every, flt), v = this._sync.home, own = homeCustom(v), by = own ? own.name : (this._homeSorts().find(([k]) => k === v.sort) || this._homeSorts()[0])[1];
       const MET = { all: ['mdi:view-grid-outline', T('home_m_all')], review: ['mdi:alert-circle-outline', T('home_m_review')], paused: ['mdi:pause-circle-outline', T('home_m_paused')] };
-      const mets = `<div class="hmets" role="group" aria-label="${T('home_m_a')}">${HOME_FILTERS.map((k) => `<button class="hmet" data-act="home-flt" data-v="${k}" aria-pressed="${k === flt}"${k === 'review' ? ` title="${T('home_m_review_t')}"` : ''}><ha-icon icon="${MET[k][0]}" aria-hidden="true"></ha-icon><span>${MET[k][1]}</span><strong>${counts[k]}</strong></button>`).join('')}</div>`;
-      // ... and under each card, the three places people go from Home: its Edit, its saved checks, its History
-      const LINKS = [{ k: 'edit', icon: 'mdi:tune-variant', text: T('tune_btn') }, { k: 'checks', icon: 'mdi:flask-outline', text: T('checks') }, { k: 'history', icon: 'mdi:timeline-clock-outline', text: T('lens_history') }];
-      const links = (c) => html`<div class="hlinks" role="group" aria-label="${c.name}">` + LINKS.map(({ k, icon, text }) => html`<button data-act="home-go" data-label="${c.label}" data-v="${k}" aria-label="${T('home_go_a', { what: text, name: c.name })}" title="${T('home_go_a', { what: text, name: c.name })}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span>${text}</span></button>`).join('') + '</div>';
+      // (amber where there is something to look at: a count of none is a number like the others)
+      const mets = `<div class="hmets" role="group" aria-label="${T('home_m_a')}">${HOME_FILTERS.map((k) => `<button class="hmet${counts[k] ? ' has' : ''}" data-act="home-flt" data-v="${k}" aria-pressed="${k === flt}"${k === 'review' ? ` title="${T('home_m_review_t')}"` : ''}><ha-icon icon="${MET[k][0]}" aria-hidden="true"></ha-icon><span>${MET[k][1]}</span><strong>${counts[k]}</strong></button>`).join('')}</div>`;
       // ... as cards, or as rows one to a line: the same card either way, laid out by the class on its list
       const view = homeView(this._data && this._data.ui, this._olKey()), vopt = (k, icon, text, tip) => [k, `<ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span>${text}</span>`, tip];
       const vsw = seg({ act: 'home-view', value: view, label: T('home_view_a'), cls: 'hvsw', options: [vopt('cards', 'mdi:view-grid-outline', T('home_cards'), T('home_cards_t')), vopt('rows', 'mdi:view-list-outline', T('home_rows'), T('home_rows_t'))] });
-      // (0.39.0b8) ... but not on a row on a phone: there a row is the function's name, its tag and a line, and opens it
-      const bare = this._compact && homeView(this._data && this._data.ui, this._olKey()) === 'rows';
-      // the last word on a card: what it is in order by, when nothing else on it says so, or its saved checks when it has any
-      const last = (c) => (v.sort === 'changed' ? (c.changed ? T('home_changed', { t: ago(new Date(c.changed).toISOString()) }) : '') : v.sort === 'prob' && c.probs && c.probs.w && homeTag(c) !== 'look' ? P('home_worth', c.probs.w)
-        : view !== 'rows' && this._actCard(c.label) ? '' : checkWords(c));
+      // (0.39.0b10: on a phone's row the three places are behind its ⋮; there was no way to them there)
+      const links = (c) => (this._compact && view === 'rows' ? btn({ kind: 'icon', act: 'home-more', icon: 'mdi:dots-vertical', cls: 'hmore', data: { label: c.label }, label: T('home_more_a', { name: c.name }) }).replace('<button ', '<button aria-haspopup="menu" ')
+        : html`<div class="hlinks" role="group" aria-label="${c.name}">` + this._homeLinks().map(({ panel, icon, text }) => html`<button data-act="go" data-label="${c.label}" data-panel="${panel}" aria-label="${T('home_go_a', { what: text, name: c.name })}" title="${T('home_go_a', { what: text, name: c.name })}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span>${text}</span></button>`).join('') + '</div>');
       // (0.39.0b7) what a card has room for and a row hasn't: its two weeks across, and its figures. The chart says the first three
       // in words for whoever can't see them, so the figures themselves are for the eye, and the checks are said beside them
       const FIG = { runs: [T('hc_runs'), T('hc_runs_t')], failed: [T('hc_failed'), T('hc_failed_t')], stopped: [T('hc_stopped'), T('hc_stopped_t')], checks: [T('checks'), T('hc_checks_t')] };
       const many = (x) => x.toLocaleString(this._hass.language || undefined, x > 9999 ? { notation: 'compact', maximumFractionDigits: 1 } : {});
+      // (0.39.0b10: one with nothing recorded says so in a line. An empty chart over three dashes looked like something still coming)
       const figs = (c) => {
-        const got = view === 'rows' ? null : this._actCard(c.label);
-        if (!got) return '';
-        const none = !(c.autos + (c.na || 0)), when = got.wait ? '' : none ? T('hc_no_autos') : got.days ? P('hc_days', got.days) : T('hc_none');
-        return `<span class="hstat">${!got.wait && !none && got.days ? this._actSpark(c.label, 14, 280, 36, got.days) : '<span class="actsp wide"></span>'}<span class="hstw" aria-hidden="true"><span>${T('hc_a_day')}</span><span>${when}</span></span>`
+        const got = view === 'rows' ? null : this._actCard(c.label), a = got && got.a;
+        if (!got || !(c.autos + (c.na || 0)) || (got.wait && c.ran == null)) return '';
+        if (!got.wait && !(got.days && a.ran + a.failed + a.stopped)) return got.days ? `<span class="hstat"><span class="hstn">${P('hc_quiet', got.days)}</span></span>` : '';
+        return `<span class="hstat">${got.wait ? '<span class="actsp wide"></span>' : this._actSpark(c.label, 14, 280, 36, got.days)}<span class="hstw" aria-hidden="true"><span>${T('hc_a_day')}</span><span>${got.wait ? '' : P('hc_days', got.days)}</span></span>`
           + `<span class="hfigs" aria-hidden="true">${cardFigures(c, got).map((f) => `<span class="hfig${f.bad ? ' bad' : f.warn ? ' warn' : ''}" data-k="${f.k}" title="${esc(FIG[f.k][1] + (f.trend ? '. ' + (f.trend === 'up' ? T('hc_up') : T('hc_down')) : ''))}"><b>${f.v == null ? '–' : many(f.v) + (f.more ? '+' : '') + (f.of ? '/' + many(f.of) : '')}${f.trend ? `<ha-icon class="at-${f.trend}" icon="${f.trend === 'up' ? 'mdi:trending-up' : 'mdi:trending-down'}"></ha-icon>` : ''}</b><span>${FIG[f.k][0]}</span></span>`).join('')}</span>`
           + `<span class="srt">${checkWords(c)}</span></span>`;
       };
-      const card = (c) => html`<div class="hcardw" data-key="w|${c.label}"><button class="hcard" data-fn="${c.label}"><span class="hch"><ha-icon icon="${c.icon}" style="color:${raw(cssColor(c.color))}"></ha-icon><span class="hcn">${c.name}</span>${raw(this._homeTagHtml(c))}</span>`
-        + html`<span class="hcw">${[(v.sort === 'area' ? c.areas.slice(1) : c.areas).join(', '), c.what || T('home_empty_fn')].filter(Boolean).join(' · ')}</span>${raw(figs(c))}<span class="hcf"><span>${c.ran == null ? T('home_never') : T('home_ran', { t: ago(new Date(c.ran).toISOString()) })}</span>${raw(figs(c) ? '' : this._actSpark(c.label))}<span>${last(c)}</span></span></button>` + (bare ? '' : links(c)) + '</div>';
+      // the last word on a card: what it is in order by, when nothing else on it says so, or its saved checks when it has any (said
+      // among its figures, and in the line of why it needs a look)
+      const last = (c, need, fig) => (v.sort === 'changed' ? (c.changed ? T('home_changed', { t: ago(new Date(c.changed).toISOString()) }) : '') : v.sort === 'prob' && c.probs && c.probs.w > (c.probs.cw || 0) && need !== 'look' ? P('home_worth', c.probs.w - (c.probs.cw || 0))
+        : fig.includes('hfigs') || need === 'check' ? '' : checkWords(c));
+      const card = (c) => {
+        const fig = figs(c), need = (homeNeeds(c)[0] || {}).k, when = c.ran == null ? T('home_never') : T('home_ran', { t: ago(new Date(c.ran).toISOString()) });
+        return html`<div class="hcardw${need ? ' need' : ''}" data-key="w|${c.label}"><button class="hcard" data-fn="${c.label}"><span class="hch"><ha-icon icon="${c.icon}" style="color:${raw(cssColor(c.color))}"></ha-icon><span class="hcn">${c.name}</span>${raw(this._homeTagHtml(c))}</span>`
+          + html`<span class="hcw">${[(v.sort === 'area' ? c.areas.slice(1) : c.areas).join(', '), c.what || T('home_empty_fn')].filter(Boolean).join(' · ')}</span>${raw(fig)}<span class="hcf"><span>${when}</span>${raw(fig ? '' : this._actSpark(c.label))}<span>${last(c, need, fig)}</span></span></button>` + this._homeNeedHtml(c, when) + links(c) + '</div>';
+      };
       // (0.39.0) what each function did in the past two weeks, read once the page shows
       this._actPrime(() => { if (this._page && this._page.page === 'home') this._pageRefresh(); });
       // a look at the whole home for the card above and whose last run failed, a moment after Home shows; and (0.39.0b9) again when it is
@@ -343,7 +343,7 @@ export const homePart = {
       if (due) this._clock.after('hh-again', due, look); else this._clock.once('hh-prime', 3000, look);
       // what no function has yet, a moment after that (and again when what it was made from has changed)
       if (!this._loose || (!this._loose.busy && this._loose.key !== this._looseKey())) this._clock.once('loose-prime', this._loose ? 1500 : 3500, () => { if (this._page && this._page.page === 'home') this._loosePrime(); });
-      this._put(pg, `<div class="pg home"><header class="hmhd"><div><h2 class="hmt">${T('home_h')}</h2>${lead(T('home_lead'), { phone: this._compact, cls: 'pglead' })}</div>${helpBtn('home', T('help_this_page'))}</header>${every.length ? mets : ''}` + this._homeLook()
+      this._put(pg, `<div class="pg home"><header class="hmhd"><div><h2 class="hmt">${T('home_h')}</h2>${this._compact ? '' : lead(T('home_lead'), { cls: 'pglead' })}</div>${helpBtn('home', T('help_this_page'))}</header>${every.length ? mets : ''}` + this._homeLook()
         + `<section class="hsec" aria-labelledby="fbhomefns"><div class="hsh"><h2 id="fbhomefns">${T('functions')}</h2><span class="muted hfn" role="status">${esc(flt === 'all' ? P('home_fns_n', cards.length) : T('home_fns_of', { n: cards.length, total: every.length }))}</span>${every.length ? vsw : ''}${btn({ kind: 'secondary', act: 'home-by', icon: 'mdi:sort', text: T('home_by', { by }), title: T('home_by_title') }).replace('<button ', '<button aria-haspopup="menu" ')}</div>`
         + (!cards.length && flt !== 'all' ? `<div class="hnone">${T('home_m_none')} ${btn({ act: 'home-flt', data: { v: 'all' }, kind: 'text', text: T('home_m_showall') })}</div>` : '')
         // (b8) every function's card, on a phone too: the page scrolls, nothing is behind a button

@@ -380,6 +380,8 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   // typed last, so only saving reads it
   await fbq(page, '.modal .ckdlg input[name="ckname"]').fill('Door open, timer on');
   await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  // (the dialog closes once it is saved)
+  await until(() => D((b) => b._$.modal.hidden || null), 8000);
   const c = await D((b, label) => JSON.parse(JSON.stringify(b._checksOf(label)[0])), garage);
   check('0.11.2 editing keeps the check (same id) with the new name, step order and values, and expectations', c.id === 'fbck1' && c.name === 'Door open, timer on'
     && c.steps[0].op === 'set' && c.steps[0].state === 'opening' && c.steps[1].op === 'advance' && c.steps[1].ms === 120000
@@ -398,6 +400,7 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   check('0.11.2 Import refuses text that isn\'t a shared check', /isn't a check copied with Share/.test(bad), bad);
   await fbq(page, '.modal textarea.ckjson').fill(text.replace('Door open, timer on', 'From a friend'));
   await fbq(page, '.modal [data-act="chk-import-go"]').click();
+  await until(() => D((b) => b._$.modal.hidden || null), 8000);
   const list = await D((b, label) => b._checksOf(label).map((x) => ({ id: x.id, name: x.name, steps: x.steps.length })), garage);
   check('0.11.2 ... and adds a shared one as a new check with its own id', list.length === 2 && list[1].name === 'From a friend' && list[1].id !== 'fbck1' && list[1].steps === 2, list);
   const rows = await fbq(page, '.drawer .sbchk').innerText();
@@ -783,7 +786,7 @@ test('0.37.0 Test buttons belong to the sandbox: under its lens they act there a
   // on the board as it is: the button asks first
   await fbq(page, `.node[data-key="${key}"] [data-act="tool-run"]`).click();
   const d1 = await until(dlgOf, 5000).catch(() => null);
-  check('0.37.0 a test button pressed outside the sandbox asks first: what it would do, Try in the sandbox as the main button, Run for real beside it, and what each means', !!d1 && /Try it, or run it for real/.test(d1.title) && /Garage Door/.test(d1.text) && d1.primary === 'test-sbx:Try in the sandbox' && d1.acts === 'test-confirm,modal-cancel,test-sbx' && d1.warn === 1 && d1.ok === 1, d1);
+  check('0.37.0 a test button pressed outside the sandbox asks first: what it would do, Try in the sandbox as the main button, Run for real beside it, and what each means', !!d1 && /Try it, or run it for real/.test(d1.title) && /Garage Door/.test(d1.text) && d1.primary === 'test-sbx:Try in sandbox' && d1.acts === 'test-confirm,modal-cancel,test-sbx' && d1.warn === 1 && d1.ok === 1, d1);
   check('0.37.0 ... and nothing has been done yet', real() === 0 && await el(page, (b) => !b._sbxOn()));
   // Try in the sandbox
   await fbq(page, '.modal [data-act="test-sbx"]').click();
@@ -797,12 +800,12 @@ test('0.37.0 Test buttons belong to the sandbox: under its lens they act there a
   // the dialog that writes a test says the same: with the sandbox open there is one way to run it
   await el(page, (b) => b._testDialog('cover.garage_door'));
   const c1 = await until(dlgOf, 5000).catch(() => null);
-  check('0.37.0 Test… with the sandbox open: its one button tries it there, and says nothing is sent', !!c1 && c1.primary === 'test-run:Try in the sandbox' && !/test-run-sbx/.test(c1.acts) && c1.ok === 1 && c1.warn === 0, c1);
+  check('0.37.0 Test… with the sandbox open: its one button tries it there, and says nothing is sent', !!c1 && c1.primary === 'test-run:Try in sandbox' && !/test-run-sbx/.test(c1.acts) && c1.ok === 1 && c1.warn === 0, c1);
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   await el(page, (b) => b._closeDrawer());
   await el(page, (b) => b._testDialog('cover.garage_door'));
   const c2 = await until(dlgOf, 5000).catch(() => null);
-  check('0.37.0 Test… on the board as it is: Try in the sandbox is the main button, Run for real the other, with what it means', !!c2 && c2.primary === 'test-run-sbx:Try in the sandbox' && /(^|,)test-run(,|$)/.test(c2.acts) && c2.warn === 1 && /Run for real/.test(c2.text), c2);
+  check('0.37.0 Test… on the board as it is: Try in the sandbox is the main button, Run for real the other, with what it means', !!c2 && c2.primary === 'test-run-sbx:Try in sandbox' && /(^|,)test-run(,|$)/.test(c2.acts) && c2.warn === 1 && /Run at home/.test(c2.text), c2);
   await fbq(page, '.modal [data-act="test-run-sbx"]').click();
   const sb2 = await until(() => el(page, (b) => (b._sbxOn() && b._sbx && !b._sbx.busy && b._sbx.eng.log.some((e) => e.key === 'cover.garage_door') ? true : null)), 15000).catch(() => null);
   check('0.37.0 ... and its Try in the sandbox opens the sandbox and runs it there (the door as it is, set again: the sandbox says so)', !!sb2 && real() === 0);
@@ -815,7 +818,7 @@ test('0.37.0 Test buttons belong to the sandbox: under its lens they act there a
   check('0.37.0 Run for real does it in Home Assistant, and says so', !!sent && sent.modal && !sent.sbx && /Test sent/.test(sent.toast), sent);
   await press();
   const d3 = await until(dlgOf, 5000).catch(() => null);
-  check('0.37.0 ... and the next press asks again: running for real is never one click', !!d3 && d3.primary === 'test-sbx:Try in the sandbox' && real() === 1, d3);
+  check('0.37.0 ... and the next press asks again: running for real is never one click', !!d3 && d3.primary === 'test-sbx:Try in sandbox' && real() === 1, d3);
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   check('0.37.0 Test buttons: no errors', page.logs.length === 0, page.logs);
   await ctx.close();

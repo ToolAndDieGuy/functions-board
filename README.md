@@ -27,11 +27,12 @@ device, right where it was. Take the board out and everything keeps running
 
 ## Home
 
-The board opens on **Home**: a card for each function, the ones that need you first (a problem, a check that fails,
-automations paused or off), then what's worth a look across the whole home, and the automations and scripts no
-function has yet, each with the function it's wired to.
+The board opens on **Home**: a card for each function with what it did in the past two weeks. One that needs a look says why (a
+check that failed, a run that ended in an error, something it uses that is gone), and that line takes you right there. Over the
+cards is what's worth a look across the whole home, in a line, and under them the automations and scripts no function has yet,
+each with the function it's wired to.
 
-![Home: a card per function with what it's made of, when it last ran and what needs attention; over them, what Home health counted across the whole home; under them, the automations and scripts not in any function yet](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/home.png)
+![Home: a card per function with its past two weeks, when it last ran and why it needs a look; over them, a line with what Home health found across the whole home; under them, the automations and scripts not in any function yet](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/home.png)
 
 ## A function, as a board and as a list
 
@@ -51,7 +52,7 @@ a function with fifty pieces.
 beside it: **Overview** (what it does, in sentences), **Edit**, **History** and **Uses** (everything that names it,
 before you change or delete it).
 
-![Clicking "Garage: left open" lights up its chain and opens its panel beside the board: Open in Home Assistant, Turn off and Test at the top, then Overview, Edit, History and Uses](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/focus.png)
+![Clicking "Garage: left open" lights up its chain and opens its panel beside the board: Open in Home Assistant, Test and Turn off at the top, then Overview, Edit, History and Uses](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/focus.png)
 
 - **Change the wiring by drawing.** Draw an arrow from one box to another to add a trigger, a condition or an action;
   the board shows what it will write first.

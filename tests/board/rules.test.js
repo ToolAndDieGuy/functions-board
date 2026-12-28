@@ -27,6 +27,10 @@ const saw = (page, where, sel) => el(page, (b, [w, s]) => [...b._$[w].querySelec
 const says = (page) => el(page, (b) => { const r = [...b._$.modal.querySelectorAll('.ckrl')].pop(); return r ? r.querySelector('.cket').textContent.replace(/\s+/g, ' ') : null; });
 const pick = (page, f, v) => fbq(page, `.modal .ckrl >> nth=-1 >> [data-f="${f}"]`).selectOption(v);
 
+// (0.39.0b10) a check that passes is a line until it is opened: what is said of it closed, and every row opened
+const weakOf = (page) => el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, (r.querySelector('.ckweak') || { textContent: '' }).textContent])));
+const openRows = (page) => el(page, (b) => { [...b._$.drawer.querySelectorAll('.ckr:not(.open) .rst')].map((x) => x.dataset.id).forEach((id) => b._chkFold(id, true)); });
+
 test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake);
   await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
@@ -34,7 +38,7 @@ test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', a
   await fbq(page, '.menu [data-act="chk-rule"]').click();
   await fbq(page, '.modal .ckrl').waitFor();
   const kinds = await el(page, (b) => [...b._$.modal.querySelectorAll('.ckrl select[data-f="k"] option')].map((x) => x.textContent));
-  check('0.39.0 a rule is one of five kinds, picked where it stands, by name', kinds.join() === 'Never together,Not for too long,In time,How many times,Left alone', kinds);
+  check('0.39.0 a rule is one of five kinds, picked where it stands, by name', kinds.join() === 'Never together,Not for too long,Left alone,Answered in time,How many times', kinds);
   // (0.39.0b8) it starts with nothing said, and can't be kept so
   const blank = await el(page, (b) => { const m = b._$.modal, r = m.querySelector('.ckrl'), go = m.querySelector('[data-act="chk-edit-go"]'); return { id: r.querySelector('[data-f="id"]').value, picks: r.querySelector('[data-f="id"]').selectedOptions[0].textContent, other: (r.querySelector('[data-f="other"]') || {}).value, off: go.disabled, why: (m.querySelector('.dreason') || { textContent: '' }).textContent }; });
   check('0.39.0b8 a rule starts with nothing said, and Save says what is missing', blank.id === '' && blank.other === '' && blank.off && /\S/.test(blank.why), blank);
@@ -67,11 +71,11 @@ test('0.39.0 Rules are the function\'s own: made with no saved check, and held o
   const { page, lid } = await ready(browser, fake, undefined, { one: true });
   await el(page, (b) => b._openChecks());
   const lead = (await saw(page, 'drawer', '.fnrules'))[0];
-  check('0.39.0 fn rules: the Checks tab says what a rule is and that it needs no saved check', /Rules What must always hold here/.test(lead) && /needs no saved check/.test(lead), lead);
+  check('0.39.0 fn rules: the Checks tab says in a line what a rule is, with the way to one', /^Rules none yet\. What must always hold here, whatever is tried ?Add a rule$/.test(lead), lead);
   await fbq(page, '.drawer .fnrules [data-act="rules-edit"][data-add="1"]').click();
   await fbq(page, '.modal .ckrl').waitFor();
   const kinds = await el(page, (b) => [...b._$.modal.querySelectorAll('.ckrl select[data-f="k"] option')].map((x) => x.textContent));
-  check('0.39.0 fn rules: its kinds, how many times left to a check to say', kinds.join() === 'Never together,Not for too long,In time,Left alone', kinds);
+  check('0.39.0 fn rules: its kinds, how many times left to a check to say', kinds.join() === 'Never together,Not for too long,Left alone,Answered in time', kinds);
   await pick(page, 'k', 'atmost'); await pick(page, 'id', LAMP); await pick(page, 'is', 'on'); await pick(page, 'unit', '60');
   await fbq(page, '.modal .ckrl input[data-f="secs"]').fill('30');
   await fbq(page, '.modal [data-act="chk-edit-go"]').click();
@@ -95,9 +99,12 @@ test('0.39.0 Rules: a rule that didn\'t come up is said so, and a check of nothi
   const ends = Object.assign({ id: 'ends', name: 'Nobody, and it stays dark', steps: [{ op: 'advance', ms: 11000 }], expect: [{ k: 'state', id: LAMP, state: 'off' }, soon] }, base);
   await el(page, async (b, [l, cs, fr]) => { await fbSeed(b, l, cs); await fbRules(b, l, [fr]); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [still, moved, ends], { k: 'apart', id: LAMP, is: 'on', other: AWAY, otherIs: 'on', secs: 5 }]);
   await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.ckr.ck-ok, .ckr.ck-unsure, .ckr.ck-bad').length === 3 ? true : null)), 15000);
+  const weak = await weakOf(page);
+  check('0.39.0b10 closed, a pass that rests on less than it seems says so in a word: a rule that didn\'t come up', weak['Nobody, and it stays dark'] === "1 rule didn't come up" && weak['Someone in the hall'] === '', weak);
+  await openRows(page);
   const rows = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, { how: [...r.classList].find((c) => /^ck-/.test(c)), says: r.querySelector('.ckhow').textContent.replace(/\s+/g, ' ').trim(), rest: [...r.querySelectorAll('.ckrest')].map((x) => [x.textContent.trim(), x.classList.contains('idle')]) }])));
   const a = rows['Nobody in the hall'], b2 = rows['Someone in the hall'], c = rows['Nobody, and it stays dark'];
-  check('0.39.0 a check whose only rule had nothing to wait for is no pass: it couldn\'t be told, and it says why', !!a && a.how === 'ck-unsure' && /Couldn.t be told: nothing it expects came up/.test(a.says) && a.rest.length === 1 && /^Didn.t come up in this check/.test(a.rest[0][0]) && a.rest[0][1] === true, a);
+  check('0.39.0 a check whose only rule had nothing to wait for is no pass: it couldn\'t be told, and it says why', !!a && a.how === 'ck-unsure' && /Couldn.t tell: nothing it expects came up/.test(a.says) && a.rest.length === 1 && /^Didn.t come up in this check/.test(a.rest[0][0]) && a.rest[0][1] === true, a);
   check('0.39.0 ... the same rule with the motion it waits for came up once and held: a pass', !!b2 && b2.how === 'ck-ok' && b2.rest.length === 1 && b2.rest[0][0] === 'Came up once, and held.' && b2.rest[0][1] === false, b2);
   check('0.39.0 ... a check that ends as it expects passes on that, its rule still said not to have come up', !!c && c.how === 'ck-ok' && c.rest.some(([t, idle]) => /^Didn.t come up/.test(t) && idle), c);
   const cover = await el(page, (b) => [...b._$.drawer.querySelectorAll('.fnrl .ckrule')].map((x) => [x.textContent.replace(/\s+/g, ' ').trim(), !!x.querySelector('.ckrest.idle')]));
@@ -180,9 +187,12 @@ test('0.39.0 A check that ends with a run not over: not told what the run comes 
     expect: [{ k: 'within', id: LAMP, is: 'off', other: MOTION, otherIs: 'on', secs: 2 }] }, base);
   await el(page, async (b, [l, cs]) => { await fbSeed(b, l, cs); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [mid, ranq, notq, whole, late]]);
   await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.ckr.ck-ok, .ckr.ck-unsure, .ckr.ck-bad').length === 5 ? true : null)), 15000).catch(() => null);
+  const weak = await weakOf(page);
+  check('0.39.0b10 ... nor does a closed one hide that something was still running', weak['A second in'] === 'something was still running when it ended' && weak['Four seconds in'] === '', weak);
+  await openRows(page);
   const rows = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, { how: [...r.classList].find((c) => /^ck-/.test(c)) || '', says: r.querySelector('.ckhow').textContent.replace(/\s+/g, ' ').trim(), go: [...r.querySelectorAll('.ckgo')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join('|') }])));
   const r = (n) => rows[n] || { how: '', says: '', go: '' };
-  check('0.39.0b4 to run to the end, with its run not over as the check ends: it couldn\'t be told, and it says the run was still going', r('Runs to the end').how === 'ck-unsure' && /Couldn.t be told: Night light off was still running when it ended/.test(r('Runs to the end').says), r('Runs to the end'));
+  check('0.39.0b4 to run to the end, with its run not over as the check ends: it couldn\'t be told, and it says the run was still going', r('Runs to the end').how === 'ck-unsure' && /Couldn.t tell: Night light off was still running when it ended/.test(r('Runs to the end').says), r('Runs to the end'));
   check('0.39.0b4 ... not to run, the same: no pass on a run that has begun', r('Does not run').how === 'ck-unsure' && /Night light off was still running when it ended/.test(r('Does not run').says), r('Does not run'));
   check('0.39.0b4 what something is as the check ends still passes, with the run that wasn\'t over said beside it', r('A second in').how === 'ck-ok' && /^Still running when it ended: Night light off\. What comes after isn.t in this check\.$/.test(r('A second in').go), r('A second in'));
   check('0.39.0b4 ... one that lets the run end says none of that', r('Four seconds in').how === 'ck-ok' && r('Four seconds in').go === '' && r('Runs to the end').go === '', [r('Four seconds in'), r('Runs to the end').go]);
@@ -445,7 +455,7 @@ test('0.39.0 A rule and a check about an attribute: picked beside the thing, sai
   const rows = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, { how: [...r.classList].find((c) => /^ck-/.test(c)), text: r.textContent.replace(/\s+/g, ' ').trim() }])));
   const res = await el(page, (b, l) => Object.fromEntries([...b._checkResOf(l)].map(([id, r]) => [id, r.res.map((x) => [x.ok, x.got, x.asked == null ? null : x.asked])])), lid);
   check('0.39.0 a check that expects the fan mode on passes, held to the rule, which came up once', !!rows['Hob on'] && rows['Hob on'].how === 'ck-ok' && JSON.stringify(res.fan) === JSON.stringify([[true, 'on', null], [true, null, 1]]), { rows, res });
-  check('0.39.0 ... one that expects another mode fails, and says what the attribute was', !!rows['Hob on, low'] && rows['Hob on, low'].how === 'ck-bad' && /Zone fan mode ends low \(got on\)/.test(rows['Hob on, low'].text), rows);
+  check('0.39.0 ... one that expects another mode fails, and says what the attribute was', !!rows['Hob on, low'] && rows['Hob on, low'].how === 'ck-bad' && /Zone fan mode should end low; it ended on\./.test(rows['Hob on, low'].text), rows);
   // in a check's editor: the expectation with its value, and one added of another attribute
   await fbq(page, '.drawer .ckr [data-act="chk-more"]').first().click(); await fbq(page, '.menu [data-act="chk-edit"]').click(); await fbq(page, '.modal [data-act="chk-edit-go"]').waitFor();
   const ed = await el(page, (b) => { const m = b._$.modal, li = m.querySelector('.cked li[data-key="x0"]'); return { text: li.querySelector('.cket').textContent.trim(), value: li.querySelector('input[data-ckx]').value, attrSel: m.querySelector('select[name="ckxa"]').hidden }; });
@@ -606,8 +616,18 @@ test('0.39.0 A conflict and a rule on a phone: everything fits', async ({ browse
   const one = await fits('.cfldlg');
   check('0.39.0 a conflict looked into fits a phone', !!one && one.length === 0, one);
   await el(page, (b) => b._closeModal());
-  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._checkEditDlg('hall'); }, { id: 'hall', name: 'Hall', at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }, { k: 'times', id: EV, how: 'eq', n: 1 }] });
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._checkEditDlg('hall'); }, { id: 'hall', name: 'Hall', at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'advance', ms: 1000 }, { op: 'set', id: LAMP, state: 'on' }], answers: [], expect: [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }, { k: 'times', id: EV, how: 'eq', n: 1 }] });
   const two = await fits('.ckdlg');
   check('0.39.0 ... and so does a check\'s editor with its rules', !!two && two.length === 0, two);
+  // (0.39.0b10: a field was as wide as the longest name in its list)
+  await fake.setState(LAMP, 'off', Object.assign({}, fake.states.get(LAMP).attributes, { friendly_name: 'The lamp by the stairs that somebody gave a very long name in the spring' }));
+  await el(page, (b) => { b._closeModal(); return b._reload(); });
+  const named = await until(() => el(page, (b, k) => (/very long name/.test(b._boxName(k)) ? true : null), LAMP), 5000).catch(() => false);
+  await el(page, (b) => b._checkEditDlg('hall'));
+  const three = await fits('.ckdlg'), side = await el(page, (b) => { const d = b._$.modal.querySelector('.dbd'); return [d.scrollWidth, d.clientWidth]; });
+  check('0.39.0b10 on a phone: a long name stays inside the dialog', named && !!three && three.length === 0 && side[0] <= side[1], { named, three, side });
+  // (... and what a step says isn't under its value)
+  const lay = await el(page, (b) => [...b._$.modal.querySelectorAll('.cked li')].map((x) => { const w = x.querySelector('.cket'), i = x.querySelector(':scope > input'), t = w.getBoundingClientRect(), q = i && i.getBoundingClientRect(); return q ? { says: w.textContent.slice(0, 40), whole: w.scrollWidth <= w.clientWidth + 1, clear: q.top >= t.bottom - 1 || q.left >= t.right - 1 } : null; }).filter(Boolean));
+  check('0.39.0b10 ... and each step of a check is whole there, its value beside or under it', lay.length === 2 && lay.every((x) => x.whole && x.clear), lay);
   done();
 });

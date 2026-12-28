@@ -4,7 +4,7 @@ What the board opens on: every function in this home, in the order you choose, w
 whole home above them and what no function has yet below.
 
 - [Getting there](#getting-there)
-- [Worth a look](#worth-a-look)
+- [Across the home](#across-the-home)
 - [Functions](#functions)
 - [The order they are in](#the-order-they-are-in)
 - [A function's areas](#a-functions-areas)
@@ -20,39 +20,46 @@ whole-home tools: Sort into functions, Home health, Labels, Snapshots, Replace, 
 
 With no functions yet there is no Home: the board shows the welcome, and [Import](import.md) is the way in.
 
-## Worth a look
+## Across the home
 
-[Home health](home-health.md)'s counts, each one a way into its section: conflicts, steps that can't work as written,
-templates to look at, what reads something that's gone, helpers and blueprints nothing uses, configuration, runs.
+One line about the whole home, where the counts above it are about functions: what [Home health](home-health.md) found, and
+when that was read. "Across the home · 1 conflict · 2 not used by anything · read 2 minutes ago". With nothing to look at it says
+**Nothing found**. Each count is a way into its section; on a phone the line as a whole opens Home health.
 
-- Home looks at the whole home by itself a moment after it shows, and says when it read it ("As of 2 minutes ago").
-- Template traps and attributes take longer to read, so they're counted once Home health has been opened. Until
-  then Home counts the [templates not true in a while](home-health.md#templates-not-true-in-a-while) by themselves.
-  Home never shows a number it hasn't worked out. It looks again when its last look is more than ten minutes old, and
-  within a minute of a change to an automation, a script or a label. If something couldn't be read, it says so.
+- Home looks at the whole home by itself a moment after it shows. It looks again when its last look is more than ten minutes
+  old, and within a minute of a change to an automation, a script or a label.
+- Template traps and attributes take longer to read, so they're counted once Home health has been opened, and until then the
+  line ends in "without the templates". The [templates not true in a while](home-health.md#templates-not-true-in-a-while)
+  are counted by themselves meanwhile. Home never shows a number it hasn't worked out.
+- If something couldn't be read, the line says so: "not everything could be read", or "Nothing found in what could be read".
 - What you [dismissed in Home health](home-health.md#dismissing-a-row) isn't counted, and neither is an automation written in
   YAML without an `id`: that is listed there, and nothing is wrong with it.
-- **Check every function** runs every function's saved checks. The line beside it says [how they
-  stand](home-health.md#check-every-function), whoever ran them last, and since when.
+- **Check every function** runs every function's saved checks. (On a phone it is in Home health.) When Home Assistant was updated
+  since they last ran, the line says that too. How each function's checks stand is on its own card.
 - None of it is an error by itself, and nothing here means something is safe to remove.
 
 ## Functions
 
-At the head of Home are three counts: **All**, **With problems** and **Paused**. Each is also a filter: press one and
+At the head of Home are three counts: **All**, **Need a look** and **Paused**. Each is also a filter: press one and
 only those functions' cards show, in the order you have them, with "2 of 9" beside the heading. They overlap (a paused
 function may also have a problem). A count that has come down to none says so, with **Show all**.
 
-**With problems** counts a function that has a problem, an automation whose last run failed, a saved check that fails or
-can't say, or something worth a look on its board. The tag on its card says which, and the order **Problems, most first**
-goes by the same. Something [dismissed](home-health.md#dismissing-a-row) on another device leaves the count here too, at once.
+**Need a look** counts a function that has a problem, an automation whose last run failed, a saved check that fails or
+can't say, or something worth a look on its board. The order **Problems, most first** goes by the same. Something
+[dismissed](home-health.md#dismissing-a-row) on another device leaves the count here too, at once.
+
+A function that needs a look says why in **a line of its own under its name**: "1 of 2 checks failed", "2 problems", "Last run
+failed", "1 worth a look". The most pressing one, when there are several. Press the line and you are there: at that check, open,
+or in History at the runs of the automation that failed, or in the function's Problems. The arrow at the top (**Back to Home**), or the browser's Back,
+brings you back to that line. The name opens the function's board.
 
 Under each card are three ways in: **Edit**, **Checks** and **History** open that function at its own Edit, its saved
-checks or its History.
+checks or its History. On a phone's rows they are behind the **⋮** at the end.
 
 **Cards | Rows**, beside the order, shows the functions as cards or one to a line: a row has the same name, tag,
 last run and checks as its card, with the three ways in as icons at its end, so many more functions are in sight at
 once. The choice is your own and kept, one for a wide screen and one for a phone. A phone starts with rows: there a row
-is the function's name, its tag and when it last ran, and a tap opens it.
+is the function's name, when it last ran and why it needs a look, if it does.
 
 A card for each function: its name and icon, what's in it, when it last ran, and at most one tag. Across it are **the
 past two weeks**, a bar a day for how often its automations ran, the part that failed marked in red. Under that are
@@ -67,27 +74,31 @@ figures for the same days:
   changed since it was run, or whose function changed, isn't among those that pass.
 
 The integration counts these itself, from when 0.39.0 is installed. Until it has two weeks, a card says how many days
-its figures are of. A dash means nothing was counted: a function with no automations, for one. Scripts aren't counted.
+its figures are of. A function whose automations didn't run on any of those days says that in a line ("No runs recorded in the past
+14 days"), and one with no automations has no figures. Scripts aren't counted.
 
 As rows, a function has the small bars and its checks in words; point at the bars for the numbers.
 
-The tags:
+Why a function needs a look, on its line:
 
 - **N problems** (red): something it uses is broken or gone. See [Problems](problems.md). While Home Assistant is
   still starting, nothing is counted (integrations being set up have no entities or actions yet); the count comes as
   soon as it has started.
 - **Last run failed** (red): the newest run of one of its automations ended in an error, as [Home
   health](home-health.md#runs) lists it.
-- **N checks to look at** (amber): a saved check fails, or can't say.
+- **1 of 2 checks failed** (red): a saved check didn't come out as it should. "Couldn't tell" (amber): one can't say.
 - **N worth a look** (amber): something in its Problems that isn't an error.
-- **Paused** (amber): you, or an automation, paused it with [Pause](building.md#pause-and-resume), and nobody has
+
+And beside its name, how much of it is on:
+
+- **Paused** (gray): you, or an automation, paused it with [Pause](building.md#pause-and-resume), and nobody has
   resumed it yet. A function with some automations off for your own reasons is not called paused.
 - **3 of 10 automations off** (gray): how many of its automations are turned off right now, whoever turned them off.
   It is a count, not a warning: one may be off for the season, or left off after trying something. An automation
   that is unavailable (neither on nor off) isn't counted as off: it is said apart (**1 unavailable**). All of them off
   reads **All 10 automations off**. An automation disabled in Home Assistant's own settings isn't counted.
 
-A tag moves no card: they stay in the order you chose. A click opens the function. Every function has its card here on
+None of it moves a card: they stay in the order you chose. A click opens the function. Every function has its card here on
 a phone too: the page scrolls.
 
 ## The order they are in

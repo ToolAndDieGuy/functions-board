@@ -200,7 +200,10 @@ them.
   device, a time or an event, `WHY_DEPTH` steps at most. A step's actions: its trace at that run (`?run_id=`), its
   function. A button's data must not be `data-run` (the Runs list's rows; `_onClick` takes it first). Stepping
   (0.37.0): `_cz.step` (0 the change asked about), `_causeGo(dir)`, `_causeAt(i)`, `_causeShow()` lights what led to
-  the step picked at once; a step's actions are in `.czacts` under it only while it is picked.
+  the step picked at once; a step's actions are in `.czacts` under it only while it is picked. **The answer comes first** (0.39.0b10): the
+  chain, `evid` with where it was read and how far back, then the other changes. Asked of a run its conditions stopped (`o.q`: that run in
+  History's own words), the run stands over the answer (`_causeAskHtml`), and the answer says how long before it was. `_cz.of` is the
+  question as asked, so a trace opened from there comes back to it (`o.pick`: the row and the step).
 - **Impact Preview** (0.27.0, `lib/impact.js`; `ui/removal.js`'s `_impactRead(dash)`, `_impactFor(read, ids, skip)`,
   `_impactWho`, `_impactHtml`, `_fnsOfKey`): the delete dialogs, Versions' Make active and Tune's Review all ask the
   uses engine (`_usesRead`) now; 0.11.0's `_usedBy` and `_outsideUses` are gone. Deleting a function with its items
@@ -283,7 +286,7 @@ them.
   again. A function has a row however small. **Pick items' filters** (`g.pf`: area, dc, int) are fields of the index
   rows (`area`, `dcs`, `ints`; a device has its entities' classes and platforms). **Whose a piece is**: `_homeOf(key,
   but)` (`ui/functions.js`: its own label or its device's, other than this function) for outside and related boxes
-  (tooltip, `aria-label`, the list's `.olhome` tag, the panel's "Belongs to" with `fn-goto` carrying `key`).
+  (tooltip, `aria-label`, the list's `.olhome` tag, the panel's "Belongs to" with a `go` to that piece).
 - **One home for a piece unless chosen** (0.39.0b5, the soft rule; the maintainer's). `_label(id, label, add, withCat,
   rec, opt)` (`ui/functions.js`): added, a piece loses the labels of the other functions it has itself (`_ownFns`; a
   label on its device isn't its own to lose) unless `opt.keep`; it answers `from`. `_labelMany` and `_importGroup`

@@ -100,6 +100,8 @@ export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => 
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const unhtml = (s) => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/&(?:quot|#39|lt|gt|amp);/g, (m) => ({
   '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' })[m]);
+// a reason that stands as a sentence of its own: with its full stop (one that has an end already keeps it)
+export const ended = (s) => (s && !/[.!?)]$/.test(unhtml(s)) ? s + '.' : s || '');
 export const toList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 // An MQTT trigger's own settings, wherever they are written. Home Assistant's editor writes them under options since
 // 2026.12 ({ trigger: 'mqtt', options: { topic, payload, … } }); core takes that and the older flat form
@@ -169,7 +171,7 @@ export const SBX_PRESS = '\u0001press:';
 export const VER_HELPERS = new Set(['input_boolean', 'input_number', 'input_text', 'input_select', 'input_datetime', 'input_button', 'counter', 'timer', 'schedule']);
 export const VER_DOMAINS = new Set(['automation', 'script', 'scene', ...VER_HELPERS]);
 // what may be clicked on a saved version's board: looking, the sandbox, and the versions themselves
-export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|legend|layout-menu|hl|hl-.+|lens|sbx-.+|flow-.+|lit-.+|edge|close|back|newtab|modal-.+|ver-.+|vtab.*|ol-.+|insp-tab|sheet-size|node-more|cx-go|tl-.+|sec-open|sec-close|sec-fold|sec-unfold|go-home|fm-.+|import|snap-open|lm-open|hh-open|rep-open|tw-open|about|diag|diag-.+|problems|prob-.+|pquiet-.+|impact|impact-.+|chk-run|chk-replay|hint-x|pal-.+|tight|nav-more|toast-act|tx-src|tx-copy|tx-fix|tx-hi|tx-back|ts-inspect|nr-open|yaml-.+|bp-open)$/;
+export const VER_OK_ACTS = /^(zoomin|zoomout|fit|fit-sel|togglelist|hamenu|legend|layout-menu|hl|hl-.+|lens|sbx-.+|flow-.+|lit-.+|edge|close|go|go-back|newtab|modal-.+|ver-.+|vtab.*|ol-.+|insp-tab|sheet-size|node-more|cx-go|tl-.+|sec-open|sec-close|sec-fold|sec-unfold|go-home|fm-.+|import|snap-open|lm-open|hh-open|rep-open|tw-open|about|diag|diag-.+|problems|prob-.+|pquiet-.+|impact|impact-.+|chk-run|chk-replay|hint-x|pal-.+|tight|nav-more|toast-act|tx-src|tx-copy|tx-fix|tx-hi|tx-back|ts-inspect|nr-open|yaml-.+|bp-open)$/;
 // (0.37.1, a second review: H1) what makes an automation or script behave, in one form: its triggers, conditions and
 // steps (a singular key as the plural, one without a list as a list of one, none as an empty list), its mode (none:
 // single), how many runs at once (none: 10), its variables, fields and blueprint, whether it comes up on (`initial_state`). Two configs alike here do the same

@@ -200,4 +200,17 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
   const cutH = L.sbxHistory({ [LAMP]: [{ s: 'off', lu: EV0 / 1000 - 10 }, { s: 'on', lu: sec(100) }] }, { inputs: [LAMP], from: EV0, to: EV0 + 600e3, events: [{ t: EV0 + 20e3, type: 'remote', data: {} }], starts: [], short: EV0 + 50e3 });
   check('past: only part of the events read: played as far as they go, and it says it was cut', cutH.cut && cutH.until === EV0 + 50e3 && cutH.steps.map((x) => x.op + (x.ms || '')).join() === 'advance20000,event,advance30000', cutH);
   check('past: a tag keeps what it was read by', JSON.stringify(L.pastStep({ t: 1, type: 'tag_scanned', data: { tag_id: 'x', device_id: 'd' } })) === JSON.stringify({ op: 'tag', tag: 'x', device: 'd' }));
+  // ---- 0.39.0b10 what became of the first thing done differently, and where a rule breaks
+  {
+    const eff = (t, key, sig) => ({ t, key, sig, lid: 'e' + t, e: { kind: 'state', to: sig } }), of = (saved, edited) => { const d = L.cmpDiffs(saved, edited); return { diffs: d, first: d[0] || null }; };
+    const moved = (a, b) => { const m = L.cmpMoved(of(a, b)); return m && [m.side, m.x && m.x.sig, m.twin].join(); };
+    check('moved: the same thing done earlier than as saved, and when that was', moved([eff(30, 'l', 'on')], [eff(10, 'l', 'on')]) === 'edited,on,30', moved([eff(30, 'l', 'on')], [eff(10, 'l', 'on')]));
+    check('moved: ... and later', moved([eff(10, 'l', 'on')], [eff(30, 'l', 'on')]) === 'saved,on,30', moved([eff(10, 'l', 'on')], [eff(30, 'l', 'on')]));
+    check('moved: something only one of the two does has no other time', moved([], [eff(10, 'l', 'on')]) === 'edited,on,' && moved([eff(10, 'l', 'on')], []) === 'saved,on,');
+    check('moved: something else done at the same moment is each version\'s own', moved([eff(10, 'l', 'off')], [eff(10, 'l', 'on')]) === 'both,,');
+    check('moved: the same thing of another, or another thing of the same, isn\'t it moved; nothing different is nothing', moved([eff(30, 'k', 'on'), eff(40, 'l', 'off')], [eff(10, 'l', 'on')]) === 'edited,on,' && moved([], []) === null, moved([eff(30, 'k', 'on'), eff(40, 'l', 'off')], [eff(10, 'l', 'on')]));
+    const row = (outcome, at, to) => ({ outcome, x: { k: outcome + at }, saved: null, edited: at == null ? { ok: false } : { ok: false, at, to } });
+    const br = L.cmpBreak({ rows: [row('same', 5, 6), row('broken', 40, 50), row('broken', 20, 30), row('broken', null)] }, 'edited', ['broken']);
+    check('break: where it breaks first, of the rows asked about that say when', !!br && br.t === 20 && br.to === 30 && L.cmpBreak({ rows: [row('broken', null)] }, 'edited', ['broken']) === null && L.cmpBreak({ rows: [row('broken', 20, 30)] }, 'saved', ['broken']) === null, br);
+  }
 })();

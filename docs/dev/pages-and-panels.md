@@ -13,7 +13,8 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   keeps its size and state underneath); `_leavePage()` (from `_open`) takes it off;
   `_pageDraw(name)`/`_pageTitle(name)` are the tables a new page joins. The panel opened at its own address shows Home
   and reads no function until one is opened; with no functions there is no Home (the welcome). Home's cards:
-  `_homeCard`, one tag (`homeTag`: the first of `homeNeeds`, else paused, off) and the order (`homeOrder`, the person's choice since
+  `_homeCard`, a tag for paused or off (`_homeTagHtml`), a line of its own for why it needs a look (0.39.0b10, `_homeNeedHtml`: the first
+  of `homeNeeds`, as a `go` to that check, that automation's runs or its Problems) and the order (`homeOrder`, the person's choice since
   0.38.0: see Home's order). The left column (`ui/list.js`) is navigation: `.lnav` (Home, Map, Sort into functions,
   Home health, and since 0.39.0 **Tools**, a fold over the rest: `_navTools`, `ui.navMore`; a tool's page showing keeps its button), the
   functions, `.lfoot` (Help). A card says **Paused** only while the function has a hold (`_pauseOf`, the
@@ -27,9 +28,9 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   its class, `.hhdlg`); `_pageLeft(name)` is what a page stops when it's left (`_closeModal` no longer ends Home
   health's look), `_pageToBoard()` goes from a page to the function's board under it. `_hhPage` starts the look when
   the page shows and keeps it while it does; `_hhDraw` draws every section and shows one (`HEALTH_TABS`,
-  `healthCounts(res)` in `lib/health.js`; `hh-tab` replaces the address); on a phone (0.39.0b8) `_hhStack` puts the sections with
-  something in them under one another, those with nothing (a count of 0; null is still being read, and is shown) under one
-  fold, and `_hhToSec` goes to the one the address names. `_hhOpen` while it
+  `healthCounts(res)` in `lib/health.js`; `hh-tab` replaces the address). `_hhSections` (0.39.0b10) shows those
+  with something in them, or not read whole, as tabs, and on a phone under one another with a button for each; those with nothing (a count
+  of 0; null is still being read, and is shown) are together behind the last, and `_hhToSec` goes to the one the address names. `_hhOpen` while it
   shows looks again. Home's card reads `_hhSummary()`: the newest look at the whole home is the store's answer `"home"`
   (0.39.0b9: the page's own look, or `_hhPrime`'s light one, `_hhLoad(r, { light })`: no template traps, no attributes; what
   the page read of those holds until a config is saved), counted anew at each draw (`_hhNow`) and never stamped by one. It is
@@ -144,8 +145,7 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   Runs tab or when narrowed (`_dbgShown`), under the `.dbold` line. `_dbgPause` (`_dbg.paused`: `_dbgResume` leaves it
   alone). The reach is `_dbgBack` (`_data.ui.dbgBack`: 15, 60, 360 or 1440 minutes, `DBG_MAX` entries). A row picked
   keeps its chain (`_dbg.chain`, ids oldest first) and `.dstep` has the timeline's step bar (`_dbgStep`: that moment
-  at once, `_lightSteps(…, { atOnce: true })`) and `dbg-why` (`_openCause(key, { at, back })`; Why?'s `cause-back` is
-  `_causeBack`). The sandbox's log is the timeline's rows too (`_sbxRow`) and its flow bar has the same step bar
+  at once, `_lightSteps(…, { atOnce: true })`) and `dbg-why` (`_go` to the place `why`, with the way back to that run: `docs/dev/structure.md`, Going somewhere). The sandbox's log is the timeline's rows too (`_sbxRow`) and its flow bar has the same step bar
   (`_flowStep`). **Test buttons** (`_toolRun`): under the Sandbox lens they act on the sandbox at once; anywhere else
   `_confirmTest` asks every time, `test-sbx` (`_testTry`: opens the sandbox without its intro and runs it there) or
   `test-confirm` (for real). The Test dialog's foot is `_testFoot` (`test-run-sbx` and `test-run`). A
@@ -212,16 +212,17 @@ What was taken, and where it is:
   Each scrolls its section to the top and gives its heading the focus.
 - **Home's counts** are `homeCounts` and `homeFilter` (`lib/home.js`, `HOME_FILTERS`): one rule counts and filters, so
   a count never says a number its list doesn't show. **What needs a look** is `homeNeeds(card)` (0.39.0b8: problem, run,
-  check, look), and the count, the filter, the order `prob`, the tag and the red of the Failed figure all ask it. `runBad` is
+  check, look), and the count, the filter, the order `prob`, the line on the card and the red of the Failed figure all ask it. A failed check is counted
+  as a check and not as a problem too (`probs.ce`, `cw`). `runBad` is
   Home health's own list (`_hhFailed`: `lastFailed(res)`), so it is known once Home has looked. `healthLook(n, k)` is what of
   a section Home counts: the page's number, less an automation in YAML without an id. The filter is `_homeFlt`, the page's own, never kept, and never
-  the order's (Arrange has every function). **A card's links** are `home-go` → `_homeGo(label, what)`: the function
-  opened, then its Edit, Checks or History, unless the person went elsewhere meanwhile (`_navGen`).
+  the order's (Arrange has every function). **A card's links** (`_homeLinks`) are `go` with a
+  panel: Edit, Checks, History; in a phone's rows they are the menu of its ⋮ (`home-more`).
 - **Home as rows** (asked for after the rest): `homeView(ui, key)` and `homeViewSet` (`lib/home.js`, `HOME_VIEWS`).
   The choice is in the person's own `ui.homeView`, by the same width key as Board | List (`_olKey`, which the list
   offers). There is one card markup: rows are the class `hrows` on each `.hcards` and the rules under it in
-  `lib/styles.js` (the links' words are hidden to the eye only; a phone's row drops what the function is made of,
-  its bars and, 0.39.0b8, its links: `bare`). With none chosen a phone has rows and a wide board cards. A new thing on a card needs a place in the row too. Arrange keeps its own layout.
+  `lib/styles.js` (the links' words are hidden to the eye only; a phone's row drops what the function is made of
+  and its bars, and has its links behind ⋮). With none chosen a phone has rows and a wide board cards. A new thing on a card needs a place in the row too. Arrange keeps its own layout.
 - **A card's figures** (0.39.0b7): `cardFigures` (`lib/home.js`) from what `_actCard` (`ui/early.js`) gives; drawn as
   cards only, where a row has the small bars. They read nothing new: the same `functions_board/activity` answer.
   `activityCounted` says how many of the 14 days were counted, and a figure nobody worked out is a dash, never 0. Checks is
@@ -261,7 +262,9 @@ store, with what caused each. `_dbgFill` reads the logbook backwards from there,
 
 `_viewRoom` (`ui/view.js`), asked from `_inspWidth` at every draw and answered when the room changed: `_room` keeps the view
 from before and the one it made. Closed, the view goes back **only if it is still the one it made**; moved meanwhile, by a
-person or by a moment lit, it stays. A box's own panel moves nothing. The view it makes isn't saved. It goes no smaller than
+person or by a moment lit, it stays. A box's own panel (0.39.0b10) brings the box and those an arrow joins it to into the room
+(`_selRoom`: nothing moves when they are in sight already; else the nearest first, as many as can be read together), 320 ms after it
+opens, so that the second press of a double one still finds its box. **Fit the selection** (`fit-sel`) is the same, asked for. The view it makes isn't saved. It goes no smaller than
 half size (0.39.0b8: at 40% no name can be read), and a panel starts at 45% of the board, 620 px at most.
 
 ## A phone's own layout (0.39.0b7)
@@ -276,3 +279,23 @@ the HTML differs); a wide board keeps its words in sight.
 - The list's head is `shut` behind the jump bar's first button. Closing it clears what was typed.
 - Undo and Redo are hidden while there is nothing to undo, not merely off.
 
+## What came of something (0.39.0b10)
+
+From an outside review of the screens. The rules people see are in `docs/design.md` (Result, Evidence, its buttons, and the rules at
+its end); this is where they are.
+
+- **One way to show an outcome**, `lib/kit.js`: `sign(how)` (`SIGNS`: a shape for each, held apart by `tests/kit.test.js`), `result({…})`,
+  `evid(text)`, `acts(list, apart)`. Home health, Problems, Checks, Compare, Explore and History draw with them. A new list of
+  outcomes is a `result` per line, not markup of its own; what sets a line aside goes in `apart`.
+- **Checks** (`ui/inspector.js`: `_checksHtml`, also the sandbox's tab): what they came to together (`_chkSumHtml`, from `_checkStand`), each
+  as a `result` (open when it failed or can't tell, else once pressed: `_inspState().chk`), the rules, the ways to more. A closed row still
+  says what weakens its pass (`.ckweak`). The order is the person's; a failed one is gone to, not moved up.
+- **The words of a check's outcome** are `_expText(x, got, r)`: with what came, "Garage open timer should end idle; it ended active".
+  `ended(s)` (`lib/constants.js`) gives a reason its full stop where one follows another.
+- **A sheet's height**: `_inspFull()` (`S.full`, by hand; a comparison on a phone has it by itself unless it was made lower, `S.low`).
+- **A message** (`_toast`) stands where `_toastPlace()` puts it: in the part of the board a panel leaves, over the foot, the step bar or the
+  zoom buttons. Asked again whenever those move (`_fitLitbar`, `_inspWidth`).
+- **A dialog closed** gives the focus back to what it was opened from, as it is drawn now (`sameAct`, `ui/tools.js`), unless whoever closed it put
+  the focus somewhere already.
+- **What is drawn differently on a narrow board** is drawn again when the board crosses that width (`_checkCompact`: the page and the
+  sandbox). A new view whose HTML asks `this._compact` has to be one of those, or drawn at each change anyway.

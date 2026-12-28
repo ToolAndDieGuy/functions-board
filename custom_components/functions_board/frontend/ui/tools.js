@@ -1,5 +1,11 @@
 import { btn, clock, clockShort, dialog, dialogFoot, dialogOpen, errText, esc, helpBtn, NO_MONITOR, OUTCOME, P, parseLoose, scalar, shorten, T, TEST_WARN, toList, TPL_RE, whyStopped, XW, NOTIFY_EVENTS, toLoose, uid } from '../lib/index.js';
 
+// (0.39.0b10) the button that does what this one did, as it is drawn now: what a dialog was opened from may be drawn again under it
+const sameAct = (el, roots) => {
+  const of = (x) => JSON.stringify(Object.entries(x.dataset).sort()), act = el && el.dataset && el.dataset.act;
+  return (act && roots.flatMap((r) => [...r.querySelectorAll('[data-act]')]).find((x) => x.dataset.act === act && x.offsetParent && !x.disabled && of(x) === of(el))) || null;
+};
+
 export const toolsPart = {
     /* ======================================================================================================
        part: tools: the developer tools on the board: test steps, monitors, watched triggers, the messages drawer Owns
@@ -13,7 +19,6 @@ export const toolsPart = {
         // the developer tools (Phase 9)
         actions: {
           'impact': () => { if (this._sel) this._openImpact(this._sel); },
-          'impact-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
           'impact-ha': (el) => { this._impactOpenHA(el.dataset.key); },
           'impact-dash': (el) => { this._goTo('/' + el.dataset.path); },
           'messages': () => { if (this._sel) this._openMessages(this._sel); },
@@ -214,7 +219,7 @@ export const toolsPart = {
       el.textContent = (test ? this._describeTest(test) + '. ' : '') + (extra[spec.kind] || '');
     },
     // (0.37.0) A test belongs to the sandbox. Under the Sandbox lens there is one way to run it: there. Anywhere else
-    // the main button tries it in the sandbox (opening it), and Run for real is the other, said to change the home.
+    // the main button tries it in the sandbox (opening it), and Run at home is the other, said to change it.
     _testFoot(saved) {
       const save = saved ? [btn({ kind: 'text', act: 'test-save', text: T('save') })] : [];
       if (this._sbxOn()) return dialogFoot({ left: save, primary: { act: 'test-run', text: T('test_try') } });
@@ -584,7 +589,7 @@ export const toolsPart = {
       d.hidden = false;
       const tok = this._impactTok = (this._impactTok || 0) + 1;
       const title = T('imp_title', { name: esc(n.name) });
-      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${helpBtn('where-used', T('imp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${this._inspBarHtml(key, 'uses')}<div class="impact"><div class="muted pad">${T('imp_reading')}</div></div>`);
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${title}</span>${helpBtn('where-used', T('imp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${this._inspBarHtml(key, 'uses')}<div class="impact"><div class="muted pad">${T('imp_reading')}</div></div>`);
       this._fitLitbar && this._fitLitbar();
 
       const isDev = key.startsWith('device:');
@@ -618,7 +623,7 @@ export const toolsPart = {
         action: T('imp_role_action'), call: T('imp_role_call'), template: T('imp_role_template'),
       })[r] || r;
       const fnChips = (id, fns) => (fns.length
-        ? fns.map((l) => `<button class="chip" data-act="impact-go" data-label="${esc(l)}" data-key="${esc(id)}">${this._fnIconHtml(l)}${esc(this._fnName(l))}</button>`).join('')
+        ? fns.map((l) => `<button class="chip" data-act="go" data-label="${esc(l)}" data-key="${esc(id)}">${this._fnIconHtml(l)}${esc(this._fnName(l))}</button>`).join('')
         : `<span class="muted small">${T('imp_no_fn')}</span><button class="chip" data-act="impact-ha" data-key="${esc(id)}"><ha-icon icon="mdi:open-in-new"></ha-icon>${T('imp_open_ha')}</button>`);
 
       const summaryParts = [];
@@ -633,7 +638,7 @@ export const toolsPart = {
       const unreadNote = unread && summaryParts.length ? `<div class="dwarn imp-unread" role="status"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(T('imp_more_unread', { what: unread }))}</p></div></div>` : '';
 
       const secFns = ownFns.length
-        ? `<div class="imp-sec"><h4>${T('imp_sec_fns')} (${ownFns.length})</h4><div class="imp-acts">${ownFns.map((l) => `<button class="chip" data-act="impact-go" data-label="${esc(l)}" data-key="${esc(key)}">${this._fnIconHtml(l)}${esc(this._fnName(l))}</button>`).join('')}</div></div>` : '';
+        ? `<div class="imp-sec"><h4>${T('imp_sec_fns')} (${ownFns.length})</h4><div class="imp-acts">${ownFns.map((l) => `<button class="chip" data-act="go" data-label="${esc(l)}" data-key="${esc(key)}">${this._fnIconHtml(l)}${esc(this._fnName(l))}</button>`).join('')}</div></div>` : '';
       const secLogic = logicHits.length
         ? `<div class="imp-sec"><h4>${T('imp_sec_logic')} (${logicHits.length})</h4>${logicHits.map((x) => `<div class="imp-row"><div class="imp-top"><span class="tag">${esc(this._tagOf(x.id))}</span><b>${esc(x.name)}</b><small>${esc(x.id)}</small></div><div class="imp-roles">${x.roles.map((r) => `<span class="imp-role">${esc(roleLbl(r))}</span>`).join('')}${x.via.length ? `<span class="imp-via">${esc(T('imp_via', { what: x.via.map((v) => this._impactVia(v)).join(', ') }))}</span>` : ''}</div><div class="imp-acts">${fnChips(x.id, x.fns)}</div></div>`).join('')}</div>` : '';
       const secGroups = groupHits.length
@@ -646,7 +651,7 @@ export const toolsPart = {
       const secDash = dashHits.length
         ? `<div class="imp-sec"><h4>${T('imp_sec_dash')} (${dashHits.length})</h4>${dashHits.map((x) => `<div class="imp-row"><div class="imp-top"><span class="tag">${T('imp_dash_tag')}</span><b>${esc(x.title)}</b></div><div class="imp-acts"><button class="chip" data-act="impact-dash" data-path="${esc(x.path || 'lovelace')}"><ha-icon icon="mdi:open-in-new"></ha-icon>${T('imp_dash_open')}</button></div></div>`).join('')}</div>` : '';
 
-      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${helpBtn('where-used', T('imp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${title}</span>${helpBtn('where-used', T('imp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + this._inspBarHtml(key, 'uses')
         + `<div class="impact"><div class="imp-sum"><span>${esc(sumText)}</span>${this._ver ? '' : `<button class="chip" data-act="imp-replace" data-ref="${esc(key)}"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon>${T('rep_btn')}</button>`}</div>${unreadNote}${secFns}${secLogic}${secHelpers}${secGroups}${secNr}${secDash}</div>`);
     },
@@ -707,8 +712,11 @@ export const toolsPart = {
           this._clock.after('modal-focus', 60, () => { if (md.hidden) return; const f = md.querySelector('input:not([type=hidden]):not([disabled]), textarea, select, button.primary:not([disabled]), button.fbb-primary:not([disabled])') || md.querySelector('button'); if (f && !md.contains(this.shadowRoot.activeElement)) f.focus({ preventScroll: true }); });
         } else if (!open && this._modalOpen) {
           this._modalOpen = false;
-          const back = this._modalBack && this._modalBack.isConnected ? this._modalBack : null, box = this._roveKey && this._els.get(this._roveKey);
+          const was = this._modalBack, a = this.shadowRoot.activeElement, box = this._roveKey && this._els.get(this._roveKey);
           this._modalBack = null;
+          // (0.39.0b10) whoever closed it may have put the focus where it belongs already: on what it just said, with its Undo
+          if (a && !md.contains(a)) return;
+          const back = was && was.isConnected ? was : sameAct(was, [this._$.drawer, this._$.page]);
           if (back) back.focus(); else if (box) box.focus();
         }
       }).observe(md, { attributes: true, attributeFilter: ['hidden'], childList: true });

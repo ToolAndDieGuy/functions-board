@@ -312,8 +312,8 @@
  {
   "name": "rules: a board test file left out of run.sh's board suites",
   "file": "tests/run.sh",
-  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit explore fnlog functions health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
-  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare early edit explore fnlog functions health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit explore fnlog functions go health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare early edit explore fnlog functions go health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
   "suite": "static",
   "expect": "every test file in tests/board is a board suite"
  },
@@ -3018,8 +3018,8 @@
  {
   "name": "versions: saved version blocks Layout menu and phone HA menu (0.18.3)",
   "file": "custom_components/functions_board/frontend/lib/constants.js",
-  "find": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|legend|layout-menu|",
-  "replace": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|legend|",
+  "find": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|fit-sel|togglelist|hamenu|legend|layout-menu|",
+  "replace": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|fit-sel|togglelist|legend|",
   "suite": "board-versions",
   "only": "0.18.3",
   "expect": "saved version allows Layout menu"
@@ -5900,7 +5900,7 @@
   "find": "    if (bad) throw bad.reason;",
   "replace": "    if (bad) { this.forget(); throw bad.reason; }",
   "suite": "boardsync",
-  "expect": "0\\.36\\.7 \\(C02\\)"
+  "expect": "write: after a failure what failed is written again on the next save, and only that"
  },
  {
   "name": "boardsync: a failed job doesn't put back what it noted as stored (0.36.7, C02)",
@@ -6327,8 +6327,8 @@
  {
   "name": "Home health: a tab is a new place in history (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },",
-  "replace": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }); },",
+  "find": "parts: [HEALTH_ADDR[v] || v] }, { replace: true }); },",
+  "replace": "parts: [HEALTH_ADDR[v] || v] }); },",
   "suite": "board-health",
   "only": "0.25.0 Home health",
   "expect": "0.37.0 another tab is another address in the same place in history"
@@ -6854,8 +6854,8 @@
  {
   "name": "health: a tab chosen writes its short name into the address (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },",
-  "replace": "'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }, { replace: true }); },",
+  "find": "parts: [HEALTH_ADDR[v] || v] }, { replace: true }); },",
+  "replace": "parts: [v] }, { replace: true }); },",
   "suite": "board-health",
   "only": "0.25.0 Home health: check every",
   "expect": "0.37.0 a section's address is a word, not the board's own short name for it"
@@ -7503,8 +7503,8 @@
  {
   "name": "lenses: History isn't shown as the lens while it's open (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "(m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
-  "replace": "m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
+  "find": "(m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && ['history', 'why'].includes(this._goSince())) ? 'history' : 'now';",
+  "replace": "m === 'cause' || (m === 'frame' && ['history', 'why'].includes(this._goSince())) ? 'history' : 'now';",
   "suite": "board-history",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 History opens in the drawer and is the lens showing"
@@ -7512,8 +7512,8 @@
  {
   "name": "lenses: Why? isn't under the History lens (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "(m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
-  "replace": "(m === 'debug' && !this._dbgOnly()) || (m === 'frame' && st.back) ? 'history' : 'now';",
+  "find": "(m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && ['history', 'why'].includes(this._goSince())) ? 'history' : 'now';",
+  "replace": "(m === 'debug' && !this._dbgOnly()) || (m === 'frame' && ['history', 'why'].includes(this._goSince())) ? 'history' : 'now';",
   "suite": "board-history",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 Why. asked of a row opens Why. for that piece"
@@ -7637,9 +7637,9 @@
  },
  {
   "name": "history: Why. asked of a row comes back to History narrowed, not as it was (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/cause.js",
-  "find": "if (z) this._openDebug(z.back ? { keep: true } : { key: z.key });",
-  "replace": "if (z) this._openDebug({ key: z.key });",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "open: (at) => this._openDebug(at.keep ? { keep: true } : { key: at.key, tab: at.tab })",
+  "replace": "open: (at) => this._openDebug({ key: at.keep ? (this._cz || {}).key : at.key, tab: at.tab })",
   "suite": "board-history",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 ... and back is History as it was left"
@@ -7974,8 +7974,8 @@
  {
   "name": "panel: a lens gives way to a box selected (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "if (this._lensOf() !== 'now' || (mode === 'frame' && !!st.edKey)",
-  "replace": "if ((mode === 'frame' && !!st.edKey)",
+  "find": "if ((this._lensOf() !== 'now' && mode !== 'frame') || (mode === 'frame' && !!st.edKey) ||",
+  "replace": "if ((mode === 'frame' && !!st.edKey) ||",
   "suite": "board-panel",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 a lens that's on keeps the panel"
@@ -8126,8 +8126,8 @@
  {
   "name": "fn panel: a failed check doesn't say what it expected (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "const i = how === 'bad' && r.res ? r.res.findIndex((x) => !x.ok) : -1;",
-  "replace": "const i = -1;",
+  "find": "i = how === 'bad' && r.res ? r.res.findIndex((x) => !x.ok) : -1;",
+  "replace": "i = -1;",
   "suite": "board-panel",
   "only": "0.37.0 The function's panel",
   "expect": "0.37.0 ... how each did in words"
@@ -8135,8 +8135,8 @@
  {
   "name": "fn panel: Run all with no checks (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "        + (list.length ? btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-box-multiple-outline'",
-  "replace": "        + (true ? btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-box-multiple-outline'",
+  "find": "${acts([save, find('secondary'), record, imp])}</div>${more}${rules}",
+  "replace": "${acts([save, btn({ kind: 'text', act: 'chk-run', text: T('chk_run_all') }), find('secondary'), record, imp])}</div>${more}${rules}",
   "suite": "board-panel",
   "only": "0.37.0 The function's panel",
   "expect": "0.37.0 with no saved checks the tab says how to make one"
@@ -8180,8 +8180,8 @@
  {
   "name": "fn panel: how a check did is an icon only (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "sub: `<span class=\"ckhow\">${esc(WORD[how])}${why ? `: ${why}` : ''}</span>",
-  "replace": "sub: `<span class=\"ckhow\">${why ? `: ${why}` : ''}</span>",
+  "find": "say = `<span class=\"ckhow\">${why ? (how === 'bad' ? `<span class=\"srt\">${esc(WORD.bad)}: </span>${whole}` : `${esc(WORD[how])}: ${whole}`) : esc(WORD[how])}</span>",
+  "replace": "say = `<span class=\"ckhow\">${why ? whole : ''}</span>",
   "suite": "board-panel",
   "only": "0.37.0 The function's panel",
   "expect": "0.37.0 ... how each did in words"
@@ -8270,7 +8270,7 @@
  {
   "name": "sheet: the grip tapped does nothing (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "      S.full = !S.full;\n      this._inspWidth();",
+  "find": "      this._inspFullSet(!this._inspFull());\n      this._inspWidth();",
   "replace": "      this._inspWidth();",
   "suite": "board-panel",
   "only": "0.37.0 The phone's sheet",
@@ -8297,8 +8297,8 @@
  {
   "name": "sheet: dragged up it stays two thirds (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "        S.full = part > 0.82;",
-  "replace": "        S.full = false;",
+  "find": "        this._inspFullSet(part > 0.82);",
+  "replace": "        this._inspFullSet(false);",
   "suite": "board-panel",
   "only": "0.37.0 The phone's sheet",
   "expect": "0.37.0 the grip dragged up"
@@ -8315,7 +8315,7 @@
  {
   "name": "sheet: the grip doesn't say what it is at (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "      g.setAttribute('aria-expanded', String((sheet || side) && !!S.full));\n",
+  "find": "      g.setAttribute('aria-expanded', String(all));\n",
   "replace": "",
   "suite": "board-panel",
   "only": "0.37.0 The phone's sheet",
@@ -9302,8 +9302,8 @@
  {
   "name": "off: the Home card's tag is amber (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "      if (t === 'off') return tag(esc(offWords(c.off, c.autos, c.na)), 'neutral');",
-  "replace": "      if (t === 'off') return tag(esc(offWords(c.off, c.autos, c.na)), 'amber');",
+  "find": "c.off || c.na ? tag(esc(offWords(c.off, c.autos, c.na)), 'neutral') : ''",
+  "replace": "c.off || c.na ? tag(esc(offWords(c.off, c.autos, c.na)), 'amber') : ''",
   "suite": "board-home",
   "only": "0.37.0 How many automations are off",
   "expect": "its Home card says the same count, in neutral"
@@ -9903,9 +9903,9 @@
  },
  {
   "name": "studio: the sandbox has no way back to it (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": ": opt.studio ? btn({ kind: 'icon', act: 'tw-back', icon: 'mdi:arrow-left', label: T('tw_back_studio') }) : ''}",
-  "replace": ": ''}",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "studio: true, from: { word: T('tw_back_studio'), at: { page: 'studio' } } }",
+  "replace": "studio: true }",
   "suite": "board-studio",
   "only": "0.37.0 Template Studio, mended",
   "expect": "Try in sandbox keeps the template"
@@ -12875,9 +12875,8 @@
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
   "find": "        if (e && e.carryOn) { held = held || e; continue; }\n",
   "replace": "",
-  "suite": "core-delete",
-  "only": "Undo of a deleted function that Home Assistan",
-  "expect": "the function is back, the item not, said, and still the step to undo"
+  "suite": "recorder",
+  "expect": "0.37.2 .R5. a step that stopped with carryOn: the rest is done"
  },
  {
   "name": "board: items not all back taken as undone (0.37.2, R5)",
@@ -17231,13 +17230,13 @@
   "expect": "0.38.0rc25 phone: a page reaches the bottom"
  },
  {
-  "name": "rc25 look: the search box in Edit squeezed",
+  "name": "Edit on a phone: the ways to its parts squeezed by what is under them (0.38.0rc25)",
   "file": "custom_components/functions_board/frontend/lib/styles.js",
-  "find": ".tune>*{flex:none}\n",
-  "replace": "",
+  "find": ".jump{display:flex;align-items:center;gap:var(--fb-s1);flex:none;",
+  "replace": ".jump{display:flex;align-items:center;gap:var(--fb-s1);",
   "suite": "board-shell",
   "only": "0.38.0rc25 The GUI looked over on a phone",
-  "expect": "0.38.0rc25 phone: the search box in a function's Edit"
+  "expect": "0.39.0b10 phone: ... nor the ways to its parts"
  },
  {
   "name": "rc25 look: the browser can scroll the board away",
@@ -17664,7 +17663,7 @@
   "replace": "",
   "suite": "core-delete",
   "only": "A function with parked pieces deleted",
-  "expect": "nothing went wrong on the page"
+  "expect": "no function left: nothing stays open beside the first screen"
  },
  {
   "name": "live checks: a condition that names something gone is a failure of the board's (0.38.1)",
@@ -18740,8 +18739,8 @@
  {
   "name": "panel: a click on the edge does nothing",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "      const w = !side ? '' : S.full ? '100%' :",
-  "replace": "      const w = !side ? '' :",
+  "find": "w = !side ? '' : all ? '100%' : kept ?",
+  "replace": "w = !side ? '' : kept ?",
   "suite": "board-palette",
   "expect": "clicked: the whole width",
   "only": "0.39.0 The panel's edge"
@@ -18801,8 +18800,8 @@
  {
   "name": "early: what is not as usual isn't counted with the function's problems",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      return p || l ? { e: p ? p.e : 0, w: (p ? p.w : 0) + l } : null;",
-  "replace": "      return p || null;",
+  "find": "return p || l ? Object.assign({ ce: 0, cw: 0 }, p, { e: p ? p.e : 0, w: (p ? p.w : 0) + l }) : null;",
+  "replace": "return p || null;",
   "suite": "board-early",
   "expect": "they count on the tab, in the header"
  },
@@ -19231,8 +19230,8 @@
  {
   "name": "explore: one stopped by its conditions can't be shown",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "acts(p.key ? show(p.key) : null, meantBtn(p.id)) });",
-  "replace": "acts(meantBtn(p.id)) });",
+  "find": "actions: [!meant && p.key ? show1(p.key) : null],",
+  "replace": "actions: [],",
   "suite": "board-explore",
   "expect": "it can be shown, and said to be intended",
   "only": "finds a way to run each piece"
@@ -19258,10 +19257,10 @@
  {
   "name": "explore: Keep all keeps what was kept already too",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "(key === 'all' ? x.res.scenarios.filter((s) => !this._sbxExKept(s.key)) :",
-  "replace": "(key === 'all' ? x.res.scenarios :",
+  "find": "g.exKeep = x.res.scenarios.filter((s) => !this._sbxExKept(s.key)).map(",
+  "replace": "g.exKeep = x.res.scenarios.map(",
   "suite": "board-explore",
-  "expect": "all at once: every scenario not kept yet becomes a check",
+  "expect": "0.39.0b10 keeping several asks first",
   "only": "finds a way to run each piece"
  },
  {
@@ -19917,8 +19916,8 @@
  {
   "name": "map setting: its value can't be changed there",
   "file": "custom_components/functions_board/frontend/ui/map.js",
-  "find": "return back + this._fmLive(m, s.id) + section({ key: 'felt',",
-  "replace": "return back + section({ key: 'felt',",
+  "find": "return back + this._fmLive(m, s.id) + section({ key: 'direct',",
+  "replace": "return back + section({ key: 'direct',",
   "suite": "board-map",
   "expect": "picked, its value is there to change",
   "only": "a setting several"
@@ -20614,7 +20613,7 @@
  {
   "name": "explore, board: a check's menu has no way into Explore",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "          { act: 'chk-explore-from', icon: 'mdi:compass-outline', text: T('chk_explore_from'), data: { id: c.id } },\n",
+  "find": "        { act: 'chk-explore-from', icon: 'mdi:compass-outline', text: T('chk_explore_from'), data: { id: c.id } },\n",
   "replace": "",
   "suite": "board-rules",
   "expect": "0.39.0 a check's menu has Explore from here: the sandbox opens on Explore with the check played",
@@ -20876,8 +20875,8 @@
   "find": "want = !!(m && m.nodes.length && (f.sel || f.list));",
   "replace": "want = !!(m && m.nodes.length && (f.sel || f.list || this._compact));",
   "suite": "board-map",
-  "expect": "on a phone the picture is what is seen first",
-  "only": "Map on a phone"
+  "only": "Map on a phone",
+  "expect": "0.39.0 ... and List let go, the picture is nearly all of the page"
  },
  {
   "name": "map, phone: its drawer takes the whole screen",
@@ -20885,8 +20884,8 @@
   "find": "(open && this._dw.state.mode === 'map') || ",
   "replace": "",
   "suite": "board-map",
-  "expect": "a function picked on a phone: what is said of it is a sheet under the picture",
-  "only": "Map on a phone"
+  "only": "Map on a phone",
+  "expect": "0.39.0b8 on a phone the Map opens on its List: every connection in words"
  },
  {
   "name": "map, phone: what was picked is left under the sheet",
@@ -21088,8 +21087,8 @@
  {
   "name": "attr, board: an attribute expected is said of the thing",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "name: x.k === 'attr' ? esc(this._subjName(x.id, x.attr)) : nm,",
-  "replace": "name: nm,",
+  "find": "esc(state ? this._subjName(x.id, x.k === 'attr' ? x.attr : null) : this._checkName(x.id))",
+  "replace": "esc(this._checkName(x.id))",
   "suite": "board-rules",
   "expect": "one that expects another mode fails, and says what the attribute was",
   "only": "about an attribute"
@@ -21308,7 +21307,7 @@
   "find": "typeof x.k === 'string' && !expKnown(x));",
   "replace": "typeof x.k === 'string' && !expKnown({ k: x.k }));",
   "suite": "boardsync",
-  "expect": "0.39.0b4 ... a rule like that counts as what a newer board expects"
+  "expect": "what a newer board expects of a check is counted"
  },
  {
   "name": "going, board: no word under a check of the run not over",
@@ -21629,7 +21628,7 @@
  {
   "name": "vary, board: not in a check's menu",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "          { act: 'chk-vary', icon: 'mdi:vector-difference', text: T('chk_vary'), data: { id: c.id } },\n",
+  "find": "        { act: 'chk-vary', icon: 'mdi:vector-difference', text: T('chk_vary'), data: { id: c.id } },\n",
   "replace": "",
   "suite": "board-rules",
   "expect": "0.39.0b4 a saved check's menu has Try variations",
@@ -22135,9 +22134,9 @@
  },
  {
   "name": "home of a piece: Go there doesn't pick it",
-  "file": "custom_components/functions_board/frontend/ui/list.js",
-  "find": "if (k && this._model && this._model.label === l && this._model.nodes.has(k)) this._select(k); },",
-  "replace": "},",
+  "file": "custom_components/functions_board/frontend/ui/go.js",
+  "find": "        if (has) { this._select(at.key); this._inspFollow(true); this._centerOn(at.key); }\n",
+  "replace": "",
   "suite": "board-panel",
   "expect": "0.39.0b4 Go there opens that function with the piece picked",
   "only": "says which function it belongs to"
@@ -22302,15 +22301,15 @@
  {
   "name": "home counts: worth a look leaves out a check that fails",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "{ k: 'check', n: c && (c.checkFailed || 0) + (c.checkUnsure || 0) }, ",
-  "replace": "",
+  "find": "{ k: 'check', n: c && (c.checkFailed || 0) + (c.checkUnsure || 0), tone: c && c.checkFailed ? 'red' : 'amber' },\n",
+  "replace": "\n",
   "suite": "home",
   "expect": "0.39.0b6 Home's counts: all of them, what needs a look"
  },
  {
   "name": "home counts: worth a look leaves out a thing worth a look",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": ", { k: 'look', n: p.w }]",
+  "find": "{ k: 'look', n: less(p.w, p.cw), tone: 'amber' }]",
   "replace": "]",
   "suite": "home",
   "expect": "0.39.0b6 Home's counts: all of them, what needs a look"
@@ -22352,21 +22351,21 @@
  },
  {
   "name": "home: a card's Checks opens its Edit",
-  "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "if (what === 'edit') await this._openFnTune(); else if (what === 'checks') this._openChecks();",
-  "replace": "if (what === 'edit' || what === 'checks') await this._openFnTune();",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "return this._openChecks(); }, find:",
+  "replace": "return this._openFnTune(); }, find:",
   "suite": "board-home",
-  "expect": "0.39.0b6 Checks: with its saved checks",
-  "only": "counts that filter"
+  "only": "counts that filter",
+  "expect": "0.39.0b6 Checks: with its saved checks"
  },
  {
   "name": "home: a card's History opens nothing",
-  "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": " else if (what === 'history') await this._openDebug();",
-  "replace": "",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "open: (at) => this._openDebug(at.keep ? { keep: true } : { key: at.key, tab: at.tab })",
+  "replace": "open: () => null",
   "suite": "board-home",
-  "expect": "0.39.0b6 History: with what ran and what changed",
-  "only": "counts that filter"
+  "only": "counts that filter",
+  "expect": "0.39.0b6 History: with what ran and what changed"
  },
  {
   "name": "home: a card's links aren't named for their function",
@@ -22453,8 +22452,8 @@
   "find": "const view = homeView(this._data && this._data.ui, this._olKey()),",
   "replace": "const view = homeView(this._data && this._data.ui, 'wide'),",
   "suite": "board-home",
-  "expect": "0.39.0b6 a phone has its own choice",
-  "only": "Home as rows"
+  "only": "Home as rows",
+  "expect": "0.39.0b8 ... cards are a press away there"
  },
  {
   "name": "home rows: chosen on a phone, it is kept for the wide screen",
@@ -22462,8 +22461,8 @@
   "find": "u.homeView = homeViewSet(u, this._olKey(), el.dataset.v);",
   "replace": "u.homeView = homeViewSet(u, 'wide', el.dataset.v);",
   "suite": "board-home",
-  "expect": "0.39.0b6 ... and rows on a phone are shorter than its cards",
-  "only": "Home as rows"
+  "only": "Home as rows",
+  "expect": "0.39.0b8 ... cards are a press away there"
  },
  {
   "name": "home rows: the choice isn't kept",
@@ -22527,8 +22526,8 @@
  {
   "name": "card figures: a row has them too",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "const got = view === 'rows' ? null : this._actCard(c.label);",
-  "replace": "const got = this._actCard(c.label);",
+  "find": "const got = view === 'rows' ? null : this._actCard(c.label), a =",
+  "replace": "const got = this._actCard(c.label), a =",
   "suite": "board-home",
   "expect": "0.39.0b7 ... a row stays short",
   "only": "what it did in two weeks"
@@ -22536,8 +22535,8 @@
  {
   "name": "card figures: the foot says the checks again",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": ": view !== 'rows' && this._actCard(c.label) ? '' : checkWords(c));",
-  "replace": ": checkWords(c));",
+  "find": ": fig.includes('hfigs') || need === 'check' ? '' : checkWords(c));",
+  "replace": ": need === 'check' ? '' : checkWords(c));",
   "suite": "board-home",
   "only": "what it did in two weeks",
   "expect": "0.39.0b8 ... one that has a saved check has it as a figure"
@@ -22548,8 +22547,8 @@
   "find": "${f.bad ? ' bad' : f.warn ? ' warn' : ''}",
   "replace": "${f.warn ? ' warn' : ''}",
   "suite": "board-home",
-  "expect": "0.39.0b7 a card has its two weeks across it and four figures",
-  "only": "what it did in two weeks"
+  "only": "a function whose last run failed",
+  "expect": "0.39.0b8 its last run failed: the count at the head has it"
  },
  {
   "name": "card figures: the days before the counting are drawn as days without runs",
@@ -22636,8 +22635,8 @@
  {
   "name": "card figures: a check that failed isn't marked",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "warn: (c.checkFailed || 0) + (c.checkUnsure || 0) > 0 }]",
-  "replace": "warn: false }]",
+  "find": "bad: c.checkFailed > 0, warn: !c.checkFailed && c.checkUnsure > 0 }]",
+  "replace": "bad: false, warn: false }]",
   "suite": "home",
   "expect": "0.39.0b7 a card's figures"
  },
@@ -22657,7 +22656,7 @@
   "replace": "true && (from",
   "suite": "board-history",
   "only": "0\\.39\\.0b7 History",
-  "expect": "0.39.0b7 ... and no further back than that takes"
+  "expect": "0.39.0b7 ... with no choice to make for it, and no further back than that takes"
  },
  {
   "name": "history: Show older asks for no more",
@@ -22755,13 +22754,13 @@
   "expect": "0.39.0b7 ... moved by hand meanwhile"
  },
  {
-  "name": "room: a box's panel moves the board",
+  "name": "room: a box's panel moves the board at once, from under a second press (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/view.js",
-  "find": "!!this._dw.state && !this._inspBox() && !this._inspFull();",
-  "replace": "!!this._dw.state && !this._inspFull();",
+  "find": "      if (box && !due) {",
+  "replace": "      if (false) {",
   "suite": "board-panel",
   "only": "0\\.39\\.0b7 The room",
-  "expect": "0.39.0b7 ... a box's own panel doesn't move the board"
+  "expect": "0.39.0b10 ... a box's own panel"
  },
  {
   "name": "fit: a function whole at half size is cut off",
@@ -22810,8 +22809,8 @@
  {
   "name": "phone: every control crowds the sandbox's result out",
   "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
-  "find": "split = !!this._compact, see",
-  "replace": "split = !!this._compact && !this._sbxAllOn(), see",
+  "find": "split = !!this._compact || !!g.split, see",
+  "replace": "split = (!!this._compact && !this._sbxAllOn()) || !!g.split, see",
   "suite": "board-sandbox",
   "only": "0.37.0 the sandbox on a phone",
   "expect": "0.39.0b7 every control asked for"
@@ -22966,7 +22965,7 @@
  {
   "name": "home: a last run that failed isn't why a function needs a look",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "{ k: 'run', n: c && c.runBad }, ",
+  "find": "{ k: 'run', n: c && c.runBad, tone: 'red' }, ",
   "replace": "",
   "suite": "home",
   "expect": "0.39.0b8 what a function needs a look for"
@@ -23072,8 +23071,8 @@
  {
   "name": "health, board: a phone names the sections still being read as empty",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "const none = this._hh.order.filter((k) => n[k] === 0 && !miss[k]);",
-  "replace": "const none = this._hh.order.slice(1);",
+  "find": "none = order.filter((k) => n[k] === 0 && !miss[k]),",
+  "replace": "none = order.slice(1),",
   "suite": "board-health",
   "only": "0\\.39\\.0 Home health: a row dismissed",
   "expect": "0.39.0b8 ... and those looked at with nothing in them are named in one line"
@@ -23081,8 +23080,8 @@
  {
   "name": "health, board: an address of an empty section leaves its line shut",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "if (f) f.open = true;",
-  "replace": "",
+  "find": "f = f.parentElement && f.parentElement.closest('details')) f.open = true;\n      if (el && this._compact)",
+  "replace": "f = f.parentElement && f.parentElement.closest('details')) f.open = f.open;\n      if (el && this._compact)",
   "suite": "board-health",
   "only": "0\\.39\\.0 Home health: a row dismissed",
   "expect": "0.39.0b8 ... which opens on one an address names"
@@ -23090,8 +23089,8 @@
  {
   "name": "home, board: whose last run failed isn't handed to the cards",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "runBad: this._hhFailed(mem.map((e) => e.entity_id)),",
-  "replace": "runBad: 0,",
+  "find": "runBad: runBad.length, badRun",
+  "replace": "runBad: 0, badRun",
   "suite": "board-home",
   "only": "a function whose last run failed needs a look",
   "expect": "0.39.0b8 its last run failed"
@@ -23108,8 +23107,8 @@
  {
   "name": "home, board: buttons in a phone's rows",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "+ (bare ? '' : links(c))",
-  "replace": "+ links(c)",
+  "find": "const links = (c) => (this._compact && view === 'rows' ? btn(",
+  "replace": "const links = (c) => (false ? btn(",
   "suite": "board-home",
   "only": "Home as rows",
   "expect": "0.39.0b8 a phone starts with rows"
@@ -23216,8 +23215,8 @@
  {
   "name": "versions: the setting for a switch is asked with no version",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "(!r.vs.length ? '' : field({ cls: 'vextrafn',",
-  "replace": "(false ? '' : field({ cls: 'vextrafn',",
+  "find": "(!r.vs.length ? '' : fold({ key: 'vset',",
+  "replace": "(false ? '' : fold({ key: 'vset',",
   "suite": "board-panel",
   "only": "0\\.39\\.0b7",
   "expect": "0.39.0b8 ... and what Home Assistant does with one"
@@ -23549,8 +23548,8 @@
  {
   "name": "health: one that couldn't look is among those with nothing in them (0.39.0b9)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "filter((k) => n[k] === 0 && !miss[k]);",
-  "replace": "filter((k) => n[k] === 0);",
+  "find": "none = order.filter((k) => n[k] === 0 && !miss[k]),",
+  "replace": "none = order.filter((k) => n[k] === 0),",
   "suite": "board-health",
   "only": "what couldn't be read is said where it matters",
   "expect": "on a phone its warning is in sight"
@@ -23638,7 +23637,7 @@
   "replace": "",
   "suite": "board-compare",
   "only": "another function it reaches is changed on another board",
-  "expect": "its check changed on another board: the pass goes|at no moment was the old pass there"
+  "expect": "at no moment was the old pass there beside|changed while the sandbox was open on it: back at the comparison the old pass is gone"
  },
  {
   "name": "compare: a rule given to that function changes nothing it is held to (0.39.0b9)",
@@ -23930,5 +23929,588 @@
   "suite": "board-health",
   "only": "what couldn't be read is said where it matters",
   "expect": "with a \\? in its heading, not a 0"
+ },
+ {
+  "name": "signs: two outcomes have one shape (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "bad: 'mdi:close-circle', unsure:",
+  "replace": "bad: 'mdi:alert-circle', unsure:",
+  "suite": "kit",
+  "expect": "0.39.0b10 sign: every outcome has a shape of its own"
+ },
+ {
+  "name": "result: closed, its buttons are there all the same (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "${open ? body + acts(actions, apart) : ''}</div>",
+  "replace": "${body + acts(actions, apart)}</div>",
+  "suite": "kit",
+  "expect": "0.39.0b10 ... closed, the body and the buttons aren't there"
+ },
+ {
+  "name": "result: one that leads somewhere is something to open (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "  if (go) { open = false; more =",
+  "replace": "  if (go) { more =",
+  "suite": "kit",
+  "expect": "0.39.0b10 ... one that leads somewhere is a way there"
+ },
+ {
+  "name": "result: what sets it aside is beside what looks into it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "${a ? `<span class=\"rap\">${a}</span>` : ''}</div>`",
+  "replace": "${a}</div>`",
+  "suite": "kit",
+  "expect": "0.39.0b10 result: open, its title closes it"
+ },
+ {
+  "name": "evid: what weakens an answer looks like the rest (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "<p class=\"evid${tone ? ' t-' + tone : ''}",
+  "replace": "<p class=\"evid${''}",
+  "suite": "kit",
+  "expect": "0.39.0b10 evid: what it rests on, marked where that is weak"
+ },
+ {
+  "name": "home needs: a failed check is a problem too (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "{ k: 'problem', n: less(p.e, p.ce),",
+  "replace": "{ k: 'problem', n: p.e,",
+  "suite": "home",
+  "expect": "0.39.0b10 a check that failed is counted once, as a check"
+ },
+ {
+  "name": "home needs: one that can't say is as red as one that failed (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "tone: c && c.checkFailed ? 'red' : 'amber' }",
+  "replace": "tone: 'red' }",
+  "suite": "home",
+  "expect": "0.39.0b10 ... red for one that failed, amber for one that can't say"
+ },
+ {
+  "name": "compare: the first difference isn't said to be the same thing at another time (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "return { side, x, twin: twin ? twin.t : null };",
+  "replace": "return { side, x, twin: null };",
+  "suite": "compare",
+  "expect": "moved: the same thing done earlier than as saved"
+ },
+ {
+  "name": "compare: where a rule breaks is the last place (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "r: r[side] })).sort((a, b) => a.t - b.t)[0] || null;",
+  "replace": "r: r[side] })).sort((a, b) => b.t - a.t)[0] || null;",
+  "suite": "compare",
+  "expect": "break: where it breaks first"
+ },
+ {
+  "name": "rules dialog: what a time comes to exactly isn't said (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "    _ruleEdge(x) {\n",
+  "replace": "    _ruleEdge(x) {\n      if (x) return '';\n",
+  "suite": "board-compare",
+  "only": "what breaks, changed again where it is",
+  "expect": "0.39.0b10 the dialog says whose rules these are"
+ },
+ {
+  "name": "rules dialog: what a time comes to stays as it was while it is typed (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "!== 'secs') return false; this._checkEdge(t); return true; },",
+  "replace": "!== 'secs') return false; return true; },",
+  "suite": "board-compare",
+  "only": "what breaks, changed again where it is",
+  "expect": "0.39.0b10 ... as it is typed: nought is not even for a moment"
+ },
+ {
+  "name": "compare: rules saved from it are said in a message over it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (d.fn && this._cmpRulesSaved(undo[0].fn)) return;\n",
+  "replace": "",
+  "suite": "board-compare",
+  "only": "what breaks, changed again where it is",
+  "expect": "0.39.0b10 the rule saved from here is said here"
+ },
+ {
+  "name": "dialogs: closed, the focus leaves where the dialog's action put it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "          if (a && !md.contains(a)) return;\n",
+  "replace": "",
+  "suite": "board-compare",
+  "only": "what breaks, changed again where it is",
+  "expect": "0.39.0b10 ... the focus is on that Undo, not lost with the dialog"
+ },
+ {
+  "name": "compare: only the first difference can be gone to (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "      else if (b) { const log = one.edited.log,",
+  "replace": "      else if (false) { const log = one.edited.log,",
+  "suite": "board-compare",
+  "only": "what breaks, changed again where it is",
+  "expect": "0.39.0b10 both moments are there to go to"
+ },
+ {
+  "name": "compare: the results are counted, not the scenarios (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "P('cmp_tried', ones.length)}</h4>",
+  "replace": "P('cmp_tried', ones.reduce((n, x) => n + x.rows.length, 0))}</h4>",
+  "suite": "board-compare",
+  "only": "what breaks, changed again where it is",
+  "expect": "0.39.0b10 the scenarios are counted, not the results"
+ },
+ {
+  "name": "compare: Show goes to the first difference whichever was pressed (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "m = ms.find((x) => x.at === at) || ms[0];",
+  "replace": "m = ms[0];",
+  "suite": "board-compare",
+  "only": "the first difference in the sandbox and back",
+  "expect": "0.39.0b10 ... and where the rule breaks"
+ },
+ {
+  "name": "sandbox: a replay opens on its controls on a wide screen (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      if (check) { g.split = true; g.view = 'see'; }\n",
+  "replace": "",
+  "suite": "board-compare",
+  "only": "the first difference in the sandbox and back",
+  "expect": "0.39.0b10 a replay opens on what came of it"
+ },
+ {
+  "name": "compare: two thirds of a phone's height, like any panel (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "return this._compact && this._cmpOn() ? !S.low : !!S.full; },",
+  "replace": "return !!S.full; },",
+  "suite": "board-compare",
+  "only": "Compare on a phone",
+  "expect": "0.39.0b10 on a phone a comparison has the whole height"
+ },
+ {
+  "name": "compare: made lower once, every comparison after it is (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      if (!this._cmpOn()) S.low = false;\n",
+  "replace": "",
+  "suite": "board-compare",
+  "only": "Compare on a phone",
+  "expect": "0.39.0b10 ... Edit is as high as it was before"
+ },
+ {
+  "name": "go: what was meant is left under the screen's end (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/go.js",
+  "find": "      inSight(el);\n",
+  "replace": "",
+  "suite": "board-go",
+  "only": "Home leads to the check that failed",
+  "expect": "0.39.0b10 pressed .the arrow.: that check, open, in sight"
+ },
+ {
+  "name": "go: nothing pressed on a page leaves a way back (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/go.js",
+  "find": "      if (!on && !(pg && src && this._$.drawer.contains(src))) return null;",
+  "replace": "      if (pg) return null;",
+  "suite": "board-go",
+  "only": "Home leads to the check that failed",
+  "expect": "0.39.0b10 pressed .the arrow.: that check, open, in sight"
+ },
+ {
+  "name": "go: back on a page the focus is on the row's first button (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/go.js",
+  "find": "(press && all.find((x) => sameData(x, press))) || all[0] || el;",
+  "replace": "all[0] || el;",
+  "suite": "board-go",
+  "only": "Home leads to the check that failed",
+  "expect": "0.39.0b10 ... and by the arrow: Home again, on that line"
+ },
+ {
+  "name": "home: a failed check's line says a problem (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "x.k === 'check' ? [checkBad(c),",
+  "replace": "x.k === 'check' ? [P('home_probs', 1),",
+  "suite": "board-go",
+  "only": "Home leads to the check that failed",
+  "expect": "0.39.0b10 ... and the line of the one that needs a look says what it is"
+ },
+ {
+  "name": "home: a phone's row has no way into History (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "this._menu(el, this._homeLinks().map(",
+  "replace": "this._menu(el, this._homeLinks().slice(0, 2).map(",
+  "suite": "board-go",
+  "only": "Home leads to the check that failed",
+  "expect": "0.39.0b10 a phone.s row has Edit, Checks and History"
+ },
+ {
+  "name": "go: a way back stays for a panel opened by hand later (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/go.js",
+  "find": "c.fn !== this._data.ui.current || (c.state && c.state !== st)) return null;",
+  "replace": "c.fn !== this._data.ui.current) return null;",
+  "suite": "board-go",
+  "only": "Home leads to the check that failed",
+  "expect": "0.39.0b10 closed, and opened by hand after that: no way back"
+ },
+ {
+  "name": "go: what it went back to is gone, and nothing says so (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/go.js",
+  "find": "      if (!there && c.at.item && this._goNow(c.at)) this._toast(T('go_gone_item'));\n",
+  "replace": "",
+  "suite": "board-go",
+  "only": "A replay goes back to the row",
+  "expect": "0.39.0b10 a check deleted while it was replayed"
+ },
+ {
+  "name": "go: still looking for what was meant while the person scrolls (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/go.js",
+  "find": "      ACTS.forEach((k) => board.addEventListener(k, stop, { passive: true }));\n",
+  "replace": "",
+  "suite": "board-go",
+  "only": "A replay goes back to the row",
+  "expect": "0.39.0b10 looking for what was meant ends as the person scrolls"
+ },
+ {
+  "name": "problems: a replay from Problems has no way back (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "this._dw.is('problems') ? { word:",
+  "replace": "false ? { word:",
+  "suite": "board-go",
+  "only": "A replay goes back to the row",
+  "expect": "0.39.0b10 a check replayed from Problems"
+ },
+ {
+  "name": "go: a way back forgets the one before it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/go.js",
+  "find": "p.prev : { word: p.word, at: p.at, prev: p.prev } }, from);",
+  "replace": "p.prev : null }, from);",
+  "suite": "board-go",
+  "only": "goes back to the run it was asked of",
+  "expect": "0.39.0b10 a trace opened from Why.: back to Why."
+ },
+ {
+  "name": "lenses: a trace opened from Why? isn't History's (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/go.js",
+  "find": "return (c && c.at.panel) || ''; },",
+  "replace": "return ''; },",
+  "suite": "board-go",
+  "only": "goes back to the run it was asked of",
+  "expect": "0.39.0b10 a trace opened from Why.: back to Why."
+ },
+ {
+  "name": "history: back from Why?, the run it was asked of has to be found again (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "panel: 'history', keep: true, item: e.id } };",
+  "replace": "panel: 'history', keep: true } };",
+  "suite": "board-go",
+  "only": "goes back to the run it was asked of",
+  "expect": "0.39.0b10 back from Why. to the run"
+ },
+ {
+  "name": "checks: over them, that they pass (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const [how, words] = st.failed ? ['bad', P('cks_failed', n, { k: st.failed })] :",
+  "replace": "const [how, words] = false ? ['bad', ''] :",
+  "suite": "board-panel",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.39.0b10 over them what they came to together"
+ },
+ {
+  "name": "checks: one that passes can't be opened (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "          'chk-fold': (el) => { this._chkFold(el.dataset.id); },",
+  "replace": "          'chk-fold': () => {},",
+  "suite": "board-panel",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.39.0b10 ... a tap on one that passes opens it"
+ },
+ {
+  "name": "room: a box's panel covers what it is joined to (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "        if (box) to = this._selRoom(box, v, W);\n",
+  "replace": "        if (box) to = v;\n",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7 The room",
+  "expect": "0.39.0b10 ... a box's own panel: the box is in sight beside it"
+ },
+ {
+  "name": "board: Fit the selection does nothing (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "this._selRoom(this._sel, this._view, this._openWidth(), 1.2));",
+  "replace": "this._view);",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7 The room",
+  "expect": "0.39.0b10 Fit selection"
+ },
+ {
+  "name": "problems: what sets a row aside is beside what fixes it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "apart: cfl ? cfl.slice(1) : [dis && b2(dis)],",
+  "replace": "apart: [],",
+  "suite": "board-problems",
+  "only": "0.21.0 Problems",
+  "expect": "0.39.0b10 ... what fixes it first, and what sets it aside apart"
+ },
+ {
+  "name": "checks: closed, a pass with a rule that didn't come up says nothing of it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "[idle ? P('chk_idle_n', idle) : '',",
+  "replace": "['',",
+  "suite": "board-rules",
+  "only": "a rule that didn't come up is said so",
+  "expect": "0.39.0b10 closed, a pass that rests on less than it seems says so"
+ },
+ {
+  "name": "checks: closed, one with something still running says nothing of it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "going ? T('chk_going_w') : ''].filter",
+  "replace": "''].filter",
+  "suite": "board-rules",
+  "only": "ends with a run not over",
+  "expect": "0.39.0b10 ... nor does a closed one hide that something was still running"
+ },
+ {
+  "name": "explore: a tick taken out keeps it all the same (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "y.on = t.checked; this._sbxExKeepDraw(); },",
+  "replace": "},",
+  "suite": "board-explore",
+  "only": "finds a way to run each piece",
+  "expect": "0.39.0b10 ... one unticked is left out"
+ },
+ {
+  "name": "board: the sandbox stays laid out for a phone when the window is widened (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (this._sbx) this._renderSbx();\n      if (this._model && this._data) {",
+  "replace": "      if (this._model && this._data) {",
+  "suite": "board-explore",
+  "only": "Explore on a phone",
+  "expect": "0.39.0b9 on a wide screen both sides show"
+ },
+ {
+  "name": "why: the run it was asked of isn't over the answer (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "      const q = this._cz.q;\n",
+  "replace": "      const q = null;\n",
+  "suite": "board-history",
+  "only": "of a moment: nothing from after it",
+  "expect": "0.39.0b10 ... under the run it was asked of"
+ },
+ {
+  "name": "map: what is only reached through something else is with what uses it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "const far = felt.all.filter((x) => x.steps > 1 || !goes.has(x.label));",
+  "replace": "const far = [];",
+  "suite": "board-map",
+  "only": "keep a board's rules",
+  "expect": "0.39.0b10 what uses something is by function"
+ },
+ {
+  "name": "versions: how far what runs now is from its version isn't said (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "return n ? P('ver_now_dn', n, { name: this._verName(v) }) : ''; },",
+  "replace": "return ''; },",
+  "suite": "board-versions",
+  "only": "what runs now is said by how many",
+  "expect": "0.39.0b10 a piece changed since: what is running now"
+ },
+ {
+  "name": "versions: Make active is after the ways to look (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "disabled: isOn(v) })}${look(v)}</div></div>`;",
+  "replace": "disabled: isOn(v) })}</div></div>`.replace('<div class=\"vb\">', '<div class=\"vb\">' + look(v));",
+  "suite": "board-versions",
+  "only": "what runs now is said by how many",
+  "expect": "0.39.0b10"
+ },
+ {
+  "name": "sort: what is written counts what was unticked (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "((g.cands || [])[i] ? this._mgrIn(g.cands[i]) : [])",
+  "replace": "((g.cands || [])[i] ? g.cands[i].members : [])",
+  "suite": "board-import",
+  "only": "how many pieces go into how many functions",
+  "expect": "0.39.0b10 ... a piece unticked is one fewer"
+ },
+ {
+  "name": "snapshots: a row says how many things, not what (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "return says.length ? T('snap_holds', { what: says.join(', ') }) : P('snap_items', s.count || 0);",
+  "replace": "return P('snap_items', s.count || 0);",
+  "suite": "board-snaps",
+  "only": "0.23.0 Snapshots",
+  "expect": "0.39.0b10 a snapshot says what it holds"
+ },
+ {
+  "name": "first screen: no example (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
+  "find": "${box('mdi:motion-sensor', T('wel_ex_1'), T('wel_ex_1s'))}${to}",
+  "replace": "",
+  "suite": "board-home",
+  "only": "with no functions yet there is no Home",
+  "expect": "0.39.0b10 the first screen: one function as an example"
+ },
+ {
+  "name": "edit: Arrange is there with nothing to arrange (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
+  "find": "const cfg = pins.length || (this._tunePanel(c.label).groups || []).length ? btn(",
+  "replace": "const cfg = true ? btn(",
+  "suite": "board-edit",
+  "only": "Edit with nothing pinned",
+  "expect": "0.39.0b10 each part is there with one step to pin"
+ },
+ {
+  "name": "edit: with nothing pinned and no numbers there is nothing to begin with (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
+  "find": "T('tune_fn_none')}</p>` + this._tuneStartsHtml(c);",
+  "replace": "T('tune_fn_none')}</p>`;",
+  "suite": "board-edit",
+  "only": "Edit with nothing pinned",
+  "expect": "0.39.0b10 each part is there with one step to pin"
+ },
+ {
+  "name": "messages: in the middle of the screen, over a panel (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      t.style.left = room / 2 + 'px'; t.style.maxWidth = Math.min(560, room - 24) + 'px';",
+  "replace": "      t.style.left = R.width / 2 + 'px';",
+  "suite": "board-shell",
+  "only": "A message stands clear",
+  "expect": "0.39.0b10 beside a panel: in the part of the board it leaves"
+ },
+ {
+  "name": "messages: over what is at the bottom (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      t.style.bottom = Math.round(R.bottom - Math.min(R.bottom, ...under.map((r) => r.top)) + 12) + 'px';\n",
+  "replace": "      t.style.bottom = '12px';\n",
+  "suite": "board-shell",
+  "only": "A message stands clear",
+  "expect": "0.39.0b10"
+ },
+ {
+  "name": "replace: what the list shows reads as where it is replaced (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "`<span class=\"replab\">${T('rep_pool_shows')}</span>` + seg(",
+  "replace": "'' + seg(",
+  "suite": "board-replace",
+  "only": "0.21.0 Replace: the job in order",
+  "expect": "0.39.0b10 Replace: what the list to pick from shows"
+ },
+ {
+  "name": "go: each moment gone through in the sandbox is a step back of its own (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/go.js",
+  "find": "to(p.at) === to(from.at) ? p.prev : {",
+  "replace": "false ? p.prev : {",
+  "suite": "board-compare",
+  "only": "the first difference in the sandbox and back",
+  "expect": "0.39.0b10 ... with no way back left over"
+ },
+ {
+  "name": "styles: a class of a screen that was made over is left behind (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "\n.lfoot{",
+  "replace": "\n.fbgone{margin:0}\n.lfoot{",
+  "suite": "static",
+  "expect": "0.39.0b10 every class in the board's styles is one something draws"
+ },
+ {
+  "name": "history: on a phone what it follows takes the room of the panel's name (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .dhead .rec.on{position:absolute;width:1px;",
+  "replace": ".board.compact .dhead .rec.on{",
+  "suite": "board-go",
+  "only": "Home leads to the check that failed",
+  "expect": "0.39.0b10 ... with its name whole beside the way back"
+ },
+ {
+  "name": "home: on a narrow phone the way into Home health is on a line of its own (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "\n.board.compact .hlook{flex-wrap:nowrap}\n",
+  "replace": "\n",
+  "suite": "board-home",
+  "only": "as rows",
+  "expect": "0.39.0b10 on a phone 360 wide the way into Home health"
+ },
+ {
+  "name": "home: a phone's row cuts what is wrong to say when it ran (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .hrows .hneed{flex-wrap:wrap;",
+  "replace": ".board.compact .hrows .hneed{",
+  "suite": "board-go",
+  "only": "Home leads to the check that failed",
+  "expect": "0.39.0b10 ... whole, with when it ran at the end of the line"
+ },
+ {
+  "name": "rules dialog: a long name makes its field wider than the dialog (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".dlg.ckdlg .cked .ckrl .cket{display:flex;flex-wrap:wrap;max-width:100%;",
+  "replace": ".dlg.ckdlg .cked .ckrl .cket{display:flex;flex-wrap:wrap;",
+  "suite": "board-rules",
+  "only": "on a phone: everything fits",
+  "expect": "0.39.0b10 on a phone: a long name stays inside the dialog"
+ },
+ {
+  "name": "compare: closed, Edit stays as high as the comparison was (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "this is as high as it was before it\n      this._inspWidth();\n",
+  "replace": "this is as high as it was before it\n",
+  "suite": "board-compare",
+  "only": "Compare on a phone",
+  "expect": "0.39.0b10 ... Edit is as high as it was before"
+ },
+ {
+  "name": "edit: a time changed is written as the config has it, whatever the profile says (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "if (f.kind === 'time') return clockText(String(v)",
+  "replace": "if (f.kind === 'time') return (String(v)",
+  "suite": "board-compare",
+  "only": "what breaks, changed again where it is",
+  "expect": "0.39.0b10 a time that was changed is written as the profile writes"
+ },
+ {
+  "name": "check's editor: on a phone a step's words are under its value (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "li:has(>input,>button~button){flex-wrap:wrap;",
+  "replace": "li:has(>input,>button~button){",
+  "suite": "board-rules",
+  "only": "on a phone: everything fits",
+  "expect": "0.39.0b10 ... and each step of a check is whole there"
+ },
+ {
+  "name": "styles: a list is as wide as the longest name in it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "\nselect{max-width:100%}\n",
+  "replace": "\n",
+  "suite": "board-rules",
+  "only": "on a phone: everything fits",
+  "expect": "0.39.0b10 on a phone: a long name stays inside the dialog"
+ },
+ {
+  "name": "home health: nothing found in templates there are none of (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "t.n ? T('hh_tpl_none') : T('hh_tpl_zero'), missed)",
+  "replace": "T('hh_tpl_none'), missed)",
+  "suite": "board-snapshots",
+  "expect": "S1 home health: as in its snapshot"
+ },
+ {
+  "name": "checks: only the words of the first line lead to the one that failed (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".cksumb::after{content:\"\";position:absolute;inset:0}\n",
+  "replace": "",
+  "suite": "board-panel",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.39.0b10 ... the first line leads there from anywhere on it"
+ },
+ {
+  "name": "checks: an open one is closed by the words of its name alone (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".rsr.open button.rst::after{inset-block-end:auto;height:var(--fb-h-form)}\n",
+  "replace": ".rsr.open button.rst::after{content:none}\n",
+  "suite": "board-panel",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.39.0b10 ... the first line leads there from anywhere on it"
+ },
+ {
+  "name": "panel: a trace opened from Why. stays when a box is picked (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "(this._lensOf() !== 'now' && mode !== 'frame')",
+  "replace": "this._lensOf() !== 'now'",
+  "suite": "board-history",
+  "only": "0.26.0 Why. on a box",
+  "expect": "0.39.0b10 a box picked while a trace is open"
  }
 ]

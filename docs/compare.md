@@ -32,7 +32,17 @@ didn't come up. A line under the answer says that nothing changed in the time lo
 An attribute set on something whose state stays as it was counts as something it does: a thermostat's fan set to another
 mode, a light to another brightness, is a difference.
 
-**What happens differently** shows even when everything passes: the first difference, when it is and which automation makes it; for how long things are on, before and after; and what each thing did, as bars. **See it in the sandbox** opens the sandbox at that moment, with your change running. There you can switch to the saved version. The arrow at the top brings you back.
+The answer says when it breaks, and what the rule allows: *Newly broken at 05:10. Bed Light and Away are on together for 10 min. The rule allows 5 s.* On a phone Compare has the whole height of the screen, so the answer, both moments and the bars are seen together; drag the handle, or tap it, for less.
+
+**What happens differently** shows even when everything passes (*Still passes. Bed Light is on for 30 min longer.*):
+
+- **The moments that matter, each with Show.** *The first difference*: when it is, what is different and which automation does it, with how much earlier or later than as saved. And, when something breaks, *where the rule is broken from*. They can be minutes apart.
+- For how long things are on, before and after, in words.
+- What each thing did, as bars, as saved and with your change. The part that breaks is striped.
+
+**Show** opens the sandbox at that moment, with your change running, and the timeline in front of you. Over it is where you are: which check this is, **With your change** or **As saved**, and both moments to go between. **Back to comparison** brings you back to where you were.
+
+Under that is every scenario that was tried (*2 scenarios tried*), each with what it came to for everything it expects.
 
 Your change is at the top of the page with its control. Change it again there and the answer follows. An answer for an older value is taken away at once, so what you see is always for the value you see.
 
@@ -42,6 +52,10 @@ A check looks at how things end. A [rule](rules.md) looks at everything in betwe
 on, for longer than 5 seconds.* Add one with **Add a rule** here, or in the function's **Checks**: a rule is the function's own, and needs no saved check. Rules are tried on recorded
 history too, except the ones that say how many times something happens: that is said of one scenario, not of whatever your days
 brought.
+
+The dialog says whose rules they are: *Rules for every check of Garage*. Saving them saves the rules, and not the change you are trying.
+Compare says so (*The rules of Garage are saved. Your change to Dawn light is still a draft.*), with an **Undo** for the rules, and
+the answer is held to them at once. Discarding your change afterwards leaves the rules.
 
 ## Other functions
 
