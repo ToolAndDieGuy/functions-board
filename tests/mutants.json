@@ -25276,5 +25276,14 @@
   "suite": "board-rules",
   "only": "made with no saved check",
   "expect": "0.39.0b10 ... a thing the function has since is in the list"
+ },
+ {
+  "name": "open: an earlier reading of a function is put over a newer one once its layout is in (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "model.turn !== this._token || ",
+  "replace": "",
+  "suite": "board-canvas",
+  "only": "0.37.0 Off the page: a big function's layout ",
+  "expect": "0.39.0b10 a function read again while the layout"
  }
 ]

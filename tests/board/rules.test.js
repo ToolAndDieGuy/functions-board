@@ -20,7 +20,8 @@ async function ready(browser, fake, opts, o = {}) {
   await addPiece(page, fake, EV, cfg('Evening light', 'turn_on'), [lid]);
   if (!o.one) await addPiece(page, fake, NI, cfg('Night light off', 'turn_off', ifAway, [{ delay: 3 }]), [lid]);
   await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
-  await until(() => el(page, (b, k) => (b._model && k.every((x) => b._model.nodes.has(x))) || null, o.one ? [EV] : [EV, NI]), 8000);
+  // (0.39.0b10: with what their configs bring: one that comes to the board before its state does is read again once that is there)
+  await until(() => el(page, (b, k) => (b._model && k.every((x) => b._model.nodes.has(x))) || null, o.one ? [EV, LAMP] : [EV, NI, LAMP, AWAY]), 15000);
   return { ctx, page, lid };
 }
 const saw = (page, where, sel) => el(page, (b, [w, s]) => [...b._$[w].querySelectorAll(s)].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), [where, sel]);

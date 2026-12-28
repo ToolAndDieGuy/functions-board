@@ -835,7 +835,8 @@ export class FunctionsBoard extends HTMLElement {
       const warm = model && this._data.ui.current === label && (this._navGen || 0) === navGen ? this._layWarmFor(model) : null;
       if (warm) { this._layWait(true); await warm; this._layWait(false); }
       this._$.loading.hidden = true;
-      if (!model || this._data.ui.current !== label || (this._navGen || 0) !== navGen) return;
+      // (0.39.0b10: turn: read again since, while this one's layout was worked out, it isn't put over what is newer)
+      if (!model || model.turn !== this._token || this._data.ui.current !== label || (this._navGen || 0) !== navGen) return;
       model.probSig = this._probSig(model, st0);
       this._model = model;
       this._applyCheckProblems(label);

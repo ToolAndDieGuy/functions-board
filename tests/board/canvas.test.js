@@ -1398,6 +1398,24 @@ test('0.37.0 Off the page: a big function\'s layout and routes come from the wor
   });
   check('0.37.0 a box moved three times before its routes are in: the arrows dim, and are drawn once, as the page would draw them for where the box is now', drag.differ && drag.asks === 3 && drag.stale && !drag.staleAfter && drag.draws === 1 && drag.same, drag);
 
+  // (0.39.0b10) and the newest reading of the function: one whose layout is still being worked out as it is read again isn't put over the
+  // newer one when that comes in (a piece added and taken back at once: the layout of what is there now is known already)
+  const turn = await el(page, async (b, g) => {
+    let go = null;
+    b._layWarmFor = () => new Promise((r) => { go = r; });
+    const first = b._open(g, true);
+    for (let i = 0; i < 200 && !go; i++) await new Promise((r) => setTimeout(r, 20));
+    b._layWarmFor = () => null;
+    await b._open(g, true);
+    const newer = b._model;
+    if (go) go();
+    await first;
+    delete b._layWarmFor;
+    return { waited: !!go, stays: !!newer && b._model === newer };
+  }, garage);
+  check('0.39.0b10 a function read again while the layout of an earlier reading is worked out: the newer one stays', turn.waited && turn.stays, turn);
+  await quiet();
+
   // another function opened: while its routes are on their way, the arrows kept are not the last function's
   const other = await el(page, async (b, g) => {
     const l = b._data.functions.find((x) => x !== g);
