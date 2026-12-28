@@ -24850,5 +24850,32 @@
   "suite": "board-versions",
   "only": "a version's tab: Sandbox",
   "expect": "0.39.0b10 a list starts under a version's strip"
+ },
+ {
+  "name": "versions: the room of one function's tabs stays over the next one's list (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "el.hidden = true; el.innerHTML = ''; this._olTop(); return; }",
+  "replace": "el.hidden = true; el.innerHTML = ''; return; }",
+  "suite": "board-panel",
+  "only": "Nothing of one function is left",
+  "expect": "0.39.0b10 a list on a phone: opened after a function"
+ },
+ {
+  "name": "board: the arrows one function traced stay traced (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": " this._edgeHoverEnd(); this._setTrace(null, true);",
+  "replace": " this._edgeHoverEnd();",
+  "suite": "board-panel",
+  "only": "Nothing of one function is left",
+  "expect": "0.39.0b10 a board: opened after a function"
+ },
+ {
+  "name": "outline: its find row stays open in the next function (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "S.q = ''; S.find = false; S.rove = null; }",
+  "replace": "S.q = ''; S.rove = null; }",
+  "suite": "board-panel",
+  "only": "Nothing of one function is left",
+  "expect": "0.39.0b10 a list on a phone: opened after a function"
  }
 ]

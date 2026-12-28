@@ -297,5 +297,10 @@ its end); this is where they are.
   zoom buttons. Asked again whenever those move (`_fitLitbar`, `_inspWidth`).
 - **A dialog closed** gives the focus back to what it was opened from, as it is drawn now (`sameAct`, `ui/tools.js`), unless whoever closed it put
   the focus somewhere already.
+- **What lies over the top of a list** (the version tabs with their strip, a section's bar) says where its rows start: `_olTop()`, asked
+  whenever their size changes (core's `_watchSizes`, one `ResizeObserver`) and when the tabs are drawn. **Nothing of one function is left on
+  the next**: what it had open, lit or put over it is let go in `_open` (`!keep`). `panel.test.js` opens a function after several such
+  things and holds the board's own parts (classes, styles, places) to how it is by itself: something new that leaves a mark on them gets a
+  line there.
 - **What is drawn differently on a narrow board** is drawn again when the board crosses that width (`_checkCompact`: the page and the
   sandbox). A new view whose HTML asks `this._compact` has to be one of those, or drawn at each change anyway.

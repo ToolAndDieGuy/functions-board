@@ -1,7 +1,7 @@
 // The list, a box's panel, the function's panel, and the phone's sheet.
 const { test } = require('./fixtures');
 const { ws, fbq, board, barAct, barItem, until, suite, openFn } = require('./helpers');
-const { GARAGE, imported, el, shown, rows, addPiece } = require('./common');
+const { GARAGE, imported, el, shown, rows, addPiece, verSetup } = require('./common');
 const { check, done } = suite('board-panel');
 
 test('0.24.0 the box\'s bar: a helper with nothing to change keeps Edit, off with the reason, and Details in More', async ({ browser }) => {
@@ -749,4 +749,47 @@ test('0.39.0b7 A phone: the header is one line, the list starts under it, and a 
   await fbq(page, '.drawer .tsugh [data-act="tune-sug"]').click();
   check('0.39.0b7 a phone: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
+});
+
+// What one function had open, lit or put over it is its own: opened after it, another is as it is opened by itself. The room of one function's
+// version tabs stayed over the next one's list, its find row stayed open, and the arrows it traced stayed traced (0.39.0b10)
+const SHAPE = (b) => {
+  const at = b.getBoundingClientRect(), out = {}, even = (x) => String(x || '').replace(/-?\d+\.\d+/g, (n) => String(Math.round(+n))).replace(/;\s*$/, '');
+  for (const k of ['board', 'stage', 'vp', 'outline', 'drawer', 'tools', 'vtabs', 'litbar', 'page', 'zoom', 'shgrip', 'sbxpill', 'secbar', 'modal', 'viewsw']) {
+    const e = b._$[k] || b.shadowRoot.querySelector('.' + k), r = e && e.getBoundingClientRect();
+    if (!e || (k !== 'board' && !e.offsetWidth)) { out[k] = null; continue; }
+    out[k] = [[...e.classList].sort().join('.'), even(e.getAttribute('style')).split(/;\s*/).sort().join('; '), [r.left - at.left, r.top - at.top, r.width, r.height].map(Math.round).join()].join(' | ');
+  }
+  out.rows = [...b.shadowRoot.querySelectorAll('.outline .olhead, .outline .oljump, .outline .olrow')].map((e) => [...e.classList].join('.') + '@' + Math.round(e.getBoundingClientRect().top - at.top)).join(' ');
+  out.boxes = [...b.shadowRoot.querySelectorAll('.nodes .node')].map((e) => e.dataset.key + ':' + [...e.classList].sort().join('.')).join(' ');
+  out.on = [b._lensOf(), b._sel, b._dw.state && b._dw.state.mode, b._ol && b._ol.q].join();
+  return out;
+};
+test('0.39.0 Nothing of one function is left on the next', async ({ browser, fake }) => {
+  const { page, saveVer } = await verSetup(browser, fake);
+  await saveVer('Winter');
+  const label = (re) => fake.labels.find((l) => re.test(l.name)).label_id, settled = async () => { await fake.idle(); await page.waitForTimeout(700); };
+  const go = async (re) => { await el(page, (b, id) => b.shadowRoot.querySelector(`.fns [data-fn="${id}"]`).click(), label(re)); await settled(); };
+  const box = async () => { await el(page, (b) => { b._select('automation.garage_left_open'); b._inspShow(true); }); await page.waitForTimeout(500); };
+  const had = {
+    'a version\'s tab': async () => { await el(page, (b) => b._openVersions()); await fbq(page, '.drawer [data-act="ver-open"]').first().click(); await until(() => el(page, (b) => (b._ver && !!b._$.vtabs.querySelector('.vban')) || null), 8000); },
+    'History over it': async () => { await el(page, (b) => b._openDebug()); await page.waitForTimeout(700); },
+    'words in its field': async () => { await fbq(page, '.outline .olfb').click({ timeout: 700 }).catch(() => 0); await fbq(page, '.outline .olq').fill('timer', { timeout: 700 }).catch(() => 0); },
+    'a box picked, with its panel': box,
+    '... over the whole width': async () => { await box(); await el(page, (b) => { b._inspFullSet(true); b._inspWidth(); b._fitLitbar(); }); await page.waitForTimeout(300); },
+  };
+  for (const [w, h, view] of [[1400, 860, 'board'], [412, 915, 'list']]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500);
+    await go(/furnace/i);
+    if ((await el(page, (b) => (b._olOn() ? 'list' : 'board'))) !== view) await fbq(page, `.viewsw [data-act="ol-view"][data-v="${view}"]`).click();
+    await go(/morning/i); await go(/furnace/i);
+    const own = await el(page, SHAPE), left = [];
+    for (const [what, open] of Object.entries(had)) {
+      await go(/garage/i); await open(); await go(/furnace/i);
+      const now = await el(page, SHAPE);
+      Object.keys(own).forEach((k) => { if (own[k] !== now[k]) left.push([what, k, String(own[k]).slice(0, 120), String(now[k]).slice(0, 120)]); });
+    }
+    check(`0.39.0b10 ${view === 'list' ? 'a list on a phone' : 'a board'}: opened after a function with something open, lit or put over it, another is as it is by itself`, left.length === 0, left);
+  }
+  done();
 });
