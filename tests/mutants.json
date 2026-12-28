@@ -24562,8 +24562,8 @@
  {
   "name": "compare: a state within a sentence as Home Assistant writes it alone (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "esc(this._fmtState(x.id, v.got).toLowerCase())",
-  "replace": "esc(this._fmtState(x.id, v.got))",
+  "find": "T('cmp_ends', { state: esc(String(this._subjVal(x.id, x.attr, v.got)).toLowerCase()) })",
+  "replace": "T('cmp_ends', { state: esc(String(this._subjVal(x.id, x.attr, v.got))) })",
   "suite": "board-compare",
   "only": "own Edit",
   "expect": "0.39.0b10 ... a state within a sentence is written small"

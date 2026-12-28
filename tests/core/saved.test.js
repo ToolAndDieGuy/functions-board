@@ -145,8 +145,16 @@ test('0.39.0b11 An answer that comes after the configuration changed is none, an
   const there = (await two.board.checks())[0].how, kept = await answer(home);
   check('a second board runs it on what there is now: it fails, which is kept', there === 'fails' && kept.how === 'failed' && kept.current === true, { there, kept });
   const three = await another();
+  // (this core keeps no logbook: History says so)
+  three.page.allowFail = [/logbook\//];
   await three.board.open('Morning');
   check('... on the Checks tab, too, where the page is loaded anew', (await three.board.checks())[0].how === 'fails', await three.board.checksShown());
+  // (a look at the function's History, and back; then Home)
+  await three.board.lens('History');
+  check('... after a look at History and back', (await three.board.checks())[0].how === 'fails' && (await answer(home)).current === true, await three.board.checksShown());
+  await three.board.goTo('Home');
+  const said = await three.board.words();
+  check('... and on Home', /Its check failed/.test(said || ''), said);
   await home.store('automation.dawn_light', auto);
   const last = await answer(home);
   check('put back: what is kept from before that is no answer now (looked at again since, it passes)', last.current === false || last.how === 'ok', last);

@@ -23,8 +23,8 @@ Nothing in your home has changed: it is unsaved until you press Save. [Edit](edi
 
 ## 3. See what the change does
 
-At the foot of Edit it already says what came of it: *Tried on 2 saved checks: Still passes. Den light brightness 90 instead of
-220.* Both checks pass, and still something is different. A check only says what somebody thought to expect. This one
+At the foot of Edit it already says what came of it: *Tried on 2 saved checks: Still passes. Den light has brightness 90
+instead of 220.* Both checks pass, and still something is different. A check only says what somebody thought to expect. This one
 expects that the light ends **on**, and 90 is as much *on* as 220 was. Press **See what changes** for all of it: which things
 are done differently, when and by which automation, and the last days of recorded history played through both versions.
 [Compare](compare.md)
