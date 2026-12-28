@@ -25,7 +25,8 @@ FB_JITTER=7 npx playwright test -c tests/core.config.js     # answers late and o
    clicks, types and reads what's on the page: a step no person can take isn't a step.
 2. **Nothing is waited for with a time.** Everything done ends *settled*: Home Assistant has nothing in hand, what it said is
    on the page, the page asked nothing more and has no redraw or save still to come. Waits of two seconds or less that the
-   page set are run at once, in the order they were due. Longer ones (a message left up to be read) keep their time.
+   page set are run at once, in the order they were due. Longer ones (a message left up to be read) keep their time, and so does
+   what waits for the person (0.39.0b11): with a field in hand, another device's change is put off until it is let go of.
    `home.meanwhile(…)` does something with nobody waiting for it; `home.slow(type)` holds one kind of answer until `go()`.
    `home.later(seconds)` is time passing in Home Assistant.
    `home.restart({ cut })` is Home Assistant stopped and started again on the same folder; with `cut` the power went, so

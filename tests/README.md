@@ -165,6 +165,11 @@ logged with its test and try (`tests/lib/checks.js`): only a test's last try cou
 then passed is **flaky**: the run passes and its summary (`tests/.results/summary.md`, and the CI job's summary)
 lists it. The weekly strict run (`FB_STRICT=1`) fails on any flaky test.
 
+What an earlier try failed for is printed with what the check said, whatever the last try came to (0.39.0b11). Read it: a
+green run with a flaky test in it has a cause to find, and a second try can fail for what the first one left behind
+rather than for the fault. It is a warning on the run's page on GitHub, and in the job's log under "flaky:" or "an earlier try
+of".
+
 A check that fails for a reason that can't be fixed at once can be put in `tests/quarantine.json`
 (`{ "suite": "e2e-tools", "check": "part of its name", "why": "…", "since": "YYYY-MM-DD" }`). It still runs and
 shows in the summary, but its failure doesn't fail the run. The weekly strict run fails on an entry more than 30

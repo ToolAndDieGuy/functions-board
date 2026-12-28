@@ -54,9 +54,11 @@ for (const name of want) {
     out(name, `${r.tests - held.length}/${r.tests} passed` + (r.skipped ? ` (${r.skipped} skipped)` : '') + (held.length ? `, ${held.length} quarantined failing` : '') + (flaky.length ? `, ${flaky.length} flaky` : ''));
   }
   held.forEach((f) => { const q = quarantined(name, f); note(`quarantined, failed: ${f.slice(0, 200)} (${q.why}; since ${q.since})`); });
+  // (a warning on GitHub's page of the run: a green run with one was taken for a clean one)
+  const warn = (f) => { if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Needed two tries (${name})::${f.test} failed first for: ${f.failed.map((n) => n + ((f.why || {})[n] ? ' -- ' + f.why[n] : '')).join('; ').replace(/\s+/g, ' ').slice(0, 700)}`); };
   const saidThen = (f) => f.failed.slice(0, 3).forEach((n) => { const y = (f.why || {})[n]; if (y) console.log('        ' + y.slice(0, 600).split('\n').join('\n        ')); });
-  flaky.forEach((f) => { note(`flaky: ${f.test}: failed first, passed again (${f.failed.slice(0, 3).join('; ').slice(0, 300)})`); saidThen(f); });
-  tried.forEach((f) => { note(`an earlier try of ${f.test} failed for: ${f.failed.slice(0, 3).join('; ').slice(0, 300)}`); saidThen(f); });
+  flaky.forEach((f) => { note(`flaky: ${f.test}: failed first, passed again (${f.failed.slice(0, 3).join('; ').slice(0, 300)})`); saidThen(f); warn(f); });
+  tried.forEach((f) => { note(`an earlier try of ${f.test} failed for: ${f.failed.slice(0, 3).join('; ').slice(0, 300)}`); saidThen(f); warn(f); });
   if (strict && flaky.length) { bad++; note('FAILED: the weekly run allows no flaky tests'); }
 }
 // a layer exited with an error while no suite of it reports a failure of its own: it crashed part way (a

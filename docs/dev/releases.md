@@ -78,7 +78,8 @@ then look at what was published: the tag first in the list, the latest release, 
   rule; a new kind of step changes what every seed does), a state that may happen to change, or a look that may come first. See
   the check pass on the good code before believing that it caught anything.
 - **Flaky and quarantined** (`tests/lib/checks.js`, `tests/quarantine.json`): CI runs a failed browser test once more;
-  one that passes then is flaky, passes, and is listed in the run's summary. A check that can't be fixed at once can
+  one that passes then is flaky, passes, and is listed in the run's summary with what the first try failed for (0.39.0b11). It
+  has a cause: find it before the release, as for a red one. A check that can't be fixed at once can
   be quarantined (suite, check, why, since): it still runs and shows, but doesn't fail the run. Fix it within 30 days;
   the weekly strict run fails after that.
 

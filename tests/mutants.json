@@ -56,6 +56,22 @@
   "expect": "passes on its second try"
  },
  {
+  "name": "checks: what an earlier try failed for is dropped (0.39.0b11)",
+  "file": "tests/lib/checks.js",
+  "find": "(cases.some((e) => e.test === t && !e.ok) ? tried : flaky)",
+  "replace": "(cases.some((e) => e.test === t && !e.ok) ? [] : flaky)",
+  "suite": "selftest",
+  "expect": "what an earlier try failed for is printed too when the last one fails for something else"
+ },
+ {
+  "name": "report: a test that needed two tries is no warning on GitHub (0.39.0b11)",
+  "file": "tests/lib/report.js",
+  "find": "if (process.env.GITHUB_ACTIONS) console.log(`::warning",
+  "replace": "if (false) console.log(`::warning",
+  "suite": "selftest",
+  "expect": "on GitHub it is a warning on the run"
+ },
+ {
   "name": "fixtures: a test that stops part way is not named in its report",
   "file": "tests/board/fixtures.js",
   "find": "own.check(testInfo.title + ' (ran to the end)'",

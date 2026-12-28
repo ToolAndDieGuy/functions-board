@@ -75,6 +75,7 @@ const rep2 = (env) => spawnSync(process.execPath, [path.join(__dirname, '..', 'l
 const easy = rep2({ FB_STRICT: '' });
 cases.push({ name: 'a test that passes on its second try passes the run, listed as flaky', ok: easy.status === 0 && /self-flaky .*1 flaky/.test(easy.stdout) && /flaky: planted test/.test(easy.stdout), detail: easy.stdout });
 cases.push({ name: 'what a flaky test\'s first try failed for is printed under it', ok: /flaky: planted test.*\n\s+planted words/.test(easy.stdout), detail: easy.stdout });
+cases.push({ name: '... and on GitHub it is a warning on the run\'s page', ok: /::warning title=Needed two tries \(self-flaky\)::planted test failed first for: b -- planted words/.test(rep2({ FB_STRICT: '', GITHUB_ACTIONS: 'true' }).stdout) && !/::warning/.test(rep2({ FB_STRICT: '', GITHUB_ACTIONS: '' }).stdout), detail: '' });
 // ... and what the first try of a test that failed again had failed for: the second's own reason can be the first's leftovers
 {
   jsonl('self-twice', [{ name: 'a', ok: false, detail: 'the cause', retry: 0 }, { name: 'b', ok: true, retry: 0 }, { name: 'a', ok: true, retry: 1 }, { name: 'b', ok: false, detail: 'its leftovers', retry: 1 }]); writeSuite(self, 'self-twice');

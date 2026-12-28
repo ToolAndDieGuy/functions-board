@@ -185,6 +185,9 @@ library section defines.
   new check can fail (break the code on purpose once).
 - `tools.test.js` 9.2 is timing-sensitive and fails now and then; CI's retry shows it as flaky. If it starts failing
   for real, quarantine it rather than letting the run go red for a reason everyone ignores.
+- What a test made on the real Home Assistant is deleted after it, and a helper is put back to its start before that
+  (`tests/e2e/ha-api.js`, `START`, 0.39.0b11): Home Assistant keeps the last state of what is gone, and gives it to what is made
+  again under the same entity ID.
 - One real-HA suite at a time: they share the Home Assistant. The board suites run in parallel, a fake each. The
   Python suites (backend, diff, tplha) run in `venv314` on Home Assistant's own `pytest-homeassistant` of the same
   version (published from 2026.12, 0.20.1; `sh tests/setup.sh backend`, or `python` for that alone). On the oldest

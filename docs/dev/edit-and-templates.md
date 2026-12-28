@@ -78,7 +78,9 @@
   known: a count over it is "at least". `stopsBy(stops, from, edited, cut)`: `cut` is when the last stop let go was (`stops_cut`, kept by
   the integration), and a count begins after it.
 - **A live setting says who else goes by it** (0.39.0b11): `_tuneSetSays` from `_hhReaders(eid)` (part `health`: `readers` in the look at
-  the whole home). With no look yet, or one from before a change, it asks for one, and Edit is drawn again when it is there.
+  the whole home). With no look yet, or one from before a change, it asks for one, and Edit is drawn again when it is there. It asks a
+  moment after Edit was drawn last (`LOOK_SETTLE_MS`), never at once: Home Assistant answers a save and sets what was saved up again after
+  it, and read in between, its config is the old one or `not_found`.
 - **Tune panel** (0.24.0, `ui/tune.js` and `ui/tune/`: a function's own settings, one setting, steps; part `tune`, owns `_tune`): a drawer (mode `tune`) over a list of items
   (`_tune.cur = { mode: one | fn, label, items }`; an item `{ key, kind: logic | helper, dom, id, base, draft, ro,
   meta, stale, bp }`). A box's **Tune** tab (`_openTune(n)`, there when `_canTune(n)`): an automation or script (its
